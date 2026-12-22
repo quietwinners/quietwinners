@@ -16,7 +16,7 @@
   "output": {
     "type": "object",
     "properties": {
-      "site": { "$ref": "#/$defs/host_name" },
+      "site": { "$ref": "#/$defs/site" },
       "registered_on": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
       "months": {
         "type": "array",
@@ -31,7 +31,7 @@
         }
       },
       "months_of_history": { "type": "integer", "minimum": 0 },
-      "redirect_target": { "$ref": "#/$defs/host_name" },
+      "redirect_target": { "$ref": "#/$defs/site" },
       "lookups": {
         "type": "object",
         "properties": {

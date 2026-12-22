@@ -6,21 +6,35 @@ Verify a private playbook against its original sources
 
 ## Description
 
-Verify a saved or updated Quiet Winners private playbook against its original source pages before releasing its shareable `url`. Spends no credits. Call `inspect` first so the server fetches every public source URL, checks every quote verbatim against its cited source page, and returns a version-bound `review_token`, a sanitized draft (without private source notes, revision history, or project logs), project briefs (`project_id`, `name`, `my_domain`, `pitch`), source overviews and bounded matched-quote excerpts (under 40,000 characters), unmatched quotes with the closest passage on the page, the 9-question review checklist, and a `submit_template` to fill in and send back. If fetching is still in progress (`fetching`), call `inspect` again right away. Use `read_source` with `source_ref` and `page` (about 30,000 characters per page) or `query` to read full source pages — always read full pages for official platform/store/card rules before `q5`, and inspect any source flagged `possible_unreadable_page`. Then call `submit` with the `review_token` from `inspect`, answers to all 9 questions (`checks`), optional `accept_closest` (unmatched quotes to replace with that passage), optional `unreadable_sources` (only for zero-match pages confirmed unreadable), and any in-place fixes (`title`, `summary`, `applies_to`, `patch`, or `my_notes`); fixes do not bump `base_version`, `version_label`, or `content.history`. If the playbook changed after `inspect`, `submit` fails with `PRIVATE_PLAYBOOK_VERSION_CONFLICT` so you re-run `inspect`. Once every quote on readable pages matches verbatim, the server marks the playbook verified and returns its `url`. Checking against the source is part of saving: in your reply, give the result (the linked title), not the process; if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not.
+Check a saved private Quiet Winners playbook against its original source pages. A finished playbook gets its shareable `url` only here. Spends no credits. `action` says what to do, in this order:
+- `inspect` with `private_playbook_id`, or `private_playbook_ids` for all entries of one article: fetches every public source and looks up each quote word for word on the page it cites. `reviews` has, for each, the draft, a `review_token`, page overviews with matched excerpts, and the quotes that did not match with the closest passage on the page. The 9 review questions, short project briefs, and a `submit_template` to fill in come once. While it answers `fetching`, call it again right away.
+- `read_source` with `private_playbook_id`, `source_ref` and `page` (about 30,000 characters each) or `query`: reads a source in full. Do this for official platform, store, or card rules before answering `q5`, and for any source flagged `possible_unreadable_page`.
+- `submit` with `private_playbook_id`, its `review_token` and the answers to all 9 questions (`checks`). Also takes `accept_closest` (unmatched quotes to replace with that passage), `unreadable_sources` (only pages with no match that you confirmed cannot be read), and fixes in place (`title`, `summary`, `applies_to`, `patch`, `my_notes`), which leave `base_version`, `version_label`, and `content.history` as they are.
+
+Once every quote on a readable page matches word for word, the playbook is marked verified and its `url` comes back. If the playbook changed after `inspect`, `submit` fails with `PRIVATE_PLAYBOOK_VERSION_CONFLICT`: call `inspect` again.
 
 ## Local description
 
-Verify a saved or updated Quiet Winners private playbook (`local_pb_<slug>`) on this self-hosted server against its original source pages before releasing its local viewer `url`. Spends no credits. Call `inspect` first so the server fetches public source URLs, checks every quote verbatim against its cited source page, and returns a version-bound `review_token`, a sanitized draft (without private source notes, revision history, or project logs), local project briefs (`project_id`, `name`, `my_domain`, `pitch`), source overviews and bounded matched-quote excerpts (under 40,000 characters), unmatched quotes with the closest passage on the page, the 9-question review checklist, and a `submit_template` to fill in and send back. If fetching is still in progress (`fetching`), call `inspect` again right away. Use `read_source` with `source_ref` and `page` (about 30,000 characters per page) or `query` to read full source pages — always read full pages for official platform/store/card rules before `q5`, and inspect any source flagged `possible_unreadable_page`. Then call `submit` with the `review_token` from `inspect`, answers to all 9 questions (`checks`), optional `accept_closest` (unmatched quotes to replace with that passage), optional `unreadable_sources` (only for zero-match pages confirmed unreadable), and any in-place fixes (`title`, `summary`, `applies_to`, `patch`, or `my_notes`); fixes do not bump `base_version`, `version_label`, or `content.history`. If the playbook changed after `inspect`, `submit` fails with `PRIVATE_PLAYBOOK_VERSION_CONFLICT` so you re-run `inspect`. Once every quote on readable pages matches verbatim, the server marks the playbook verified and returns its `url`. Checking against the source is part of saving: in your reply, give the result (the linked title), not the process; if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not.
+Check a saved private Quiet Winners playbook (`local_pb_<slug>`) on this self-hosted server against its original source pages. A finished playbook gets its viewer `url` only here. Spends no credits. `action` says what to do, in this order:
+- `inspect` with `private_playbook_id`, or `private_playbook_ids` for all entries of one article: fetches every public source and looks up each quote word for word on the page it cites. `reviews` has, for each, the draft, a `review_token`, page overviews with matched excerpts, and the quotes that did not match with the closest passage on the page. The 9 review questions, short briefs of local projects, and a `submit_template` to fill in come once. While it answers `fetching`, call it again right away.
+- `read_source` with `private_playbook_id`, `source_ref` and `page` (about 30,000 characters each) or `query`: reads a source in full. Do this for official platform, store, or card rules before answering `q5`, and for any source flagged `possible_unreadable_page`.
+- `submit` with `private_playbook_id`, its `review_token` and the answers to all 9 questions (`checks`). Also takes `accept_closest` (unmatched quotes to replace with that passage), `unreadable_sources` (only pages with no match that you confirmed cannot be read), and fixes in place (`title`, `summary`, `applies_to`, `patch`, `my_notes`), which leave `base_version`, `version_label`, and `content.history` as they are.
+
+Once every quote on a readable page matches word for word, the playbook is marked verified and its `url` comes back. If the playbook changed after `inspect`, `submit` fails with `PRIVATE_PLAYBOOK_VERSION_CONFLICT`: call `inspect` again.
 
 ## Parameters
 
 ### action
 
-Operation: `inspect` (fetch sources, verify quotes, and return the review packet), `read_source` (read another page or search within a long fetched source), or `submit` (submit the 9 answers and optional in-place fixes to release `url`). Defaults to `submit` when `checks` is provided, `read_source` when `source_ref` is provided without `checks`, otherwise `inspect`.
+`inspect` fetches the sources and returns the review packet, `read_source` reads a page of a long source or searches it, and `submit` sends the 9 answers and any fixes.
 
 ### private_playbook_id
 
 Private playbook identifier returned by `save_my_playbook`, `update_my_playbook`, or `get_my_playbooks` (`local_pb_<slug>` locally or a hosted UUID).
+
+### private_playbook_ids
+
+Up to 5 private playbooks to `inspect` in one call, such as every entry saved from one article. Read sources and submit one at a time, with `private_playbook_id`.
 
 ### source_ref
 
@@ -112,11 +126,7 @@ Optional list of BCP 47 language tags (such as en or zh-Hans).
 
 ### patch
 
-Optional partial structured patch applied in place during `submit` without changing `base_version`, `version_label`, or `content.history`. Never combine a replacement key and an append key for the same field.
-
-### patch.knowledge_status
-
-Optional updated status (`draft`, `active`, `contested`, or `superseded`).
+Optional fixes to the text, applied in place during `submit` without changing `base_version`, `version_label`, or `content.history`. For a small fix use `update_proof`, `update_steps`, or `update_sources`; a `set_` key replaces the whole field. Status, links between playbooks, and the official base are changed with `update_my_playbook`.
 
 ### patch.evidence_level
 
@@ -158,45 +168,13 @@ Replacement short phrase naming who it fits best.
 
 Optional replacement short phrase naming who should skip it, or null.
 
-### patch.append_why_it_works
-
-Source-backed reasons to append to `why_it_works`. Active entries require supporting quotes.
-
 ### patch.set_why_it_works
 
 Replacement list of source-backed reasons (`[]` with `set_why_it_works_quotes` null to clear).
 
-### patch.append_why_it_works_quotes
-
-New verbatim quotes to append to `why_it_works_quotes`.
-
-### patch.append_why_it_works_quotes[].ref
-
-Source ref.
-
-### patch.append_why_it_works_quotes[].text
-
-Exact continuous quote in source language (max 500 chars).
-
-### patch.append_why_it_works_quotes[].from_image
-
-True if from an image.
-
 ### patch.set_why_it_works_quotes
 
-Replacement list of verbatim quotes backing `why_it_works`, or null to clear when `why_it_works` is empty.
-
-### patch.set_why_it_works_quotes[].ref
-
-Source ref.
-
-### patch.set_why_it_works_quotes[].text
-
-Exact continuous quote in source language (max 500 chars).
-
-### patch.set_why_it_works_quotes[].from_image
-
-True if from an image.
+Replacement list of verbatim quotes backing `why_it_works`, or null to clear when `why_it_works` is empty. Same fields as `patch.set_proof[].quotes`.
 
 ### patch.set_flow
 
@@ -209,62 +187,6 @@ Short step name.
 ### patch.set_flow[].sub
 
 Optional brief subtitle.
-
-### patch.append_proof
-
-Additional proof rows to append to `proof`.
-
-### patch.append_proof[].subject
-
-Site, product, or study.
-
-### patch.append_proof[].outcome
-
-Proof outcome.
-
-### patch.append_proof[].metric
-
-Tactic metric.
-
-### patch.append_proof[].takeaway
-
-Standalone factual summary.
-
-### patch.append_proof[].host
-
-Optional host.
-
-### patch.append_proof[].when
-
-If event date differs from source `published_at`.
-
-### patch.append_proof[].caveat
-
-Reader caveat: one or two short sentences. Swap a weaker point for a more important one instead of adding to it.
-
-### patch.append_proof[].quotes
-
-Source quotes.
-
-### patch.append_proof[].quotes[].ref
-
-Source ref.
-
-### patch.append_proof[].quotes[].text
-
-Exact continuous quote in source language (max 500 chars).
-
-### patch.append_proof[].quotes[].from_image
-
-True if from an image.
-
-### patch.append_proof[].verified_at
-
-YYYY-MM-DD checked.
-
-### patch.append_proof[].data_sources
-
-Data sources.
 
 ### patch.set_proof
 
@@ -286,9 +208,9 @@ Tactic metric.
 
 Standalone factual summary.
 
-### patch.set_proof[].host
+### patch.set_proof[].site
 
-Optional host.
+Website the case is about, such as example.com. Leave it out when the source names none.
 
 ### patch.set_proof[].when
 
@@ -324,55 +246,11 @@ Data sources.
 
 ### patch.update_proof
 
-Changes to listed cases matched by `index`; send only the fields that change. Prefer it over `set_proof` for a fix.
+Changes to single cases, matched by `index`; send only the fields that change, and null to clear an optional one. Prefer it over `set_proof` for a fix; `quotes` replaces the quotes of that case only. Same fields as `patch.set_proof`.
 
 ### patch.update_proof[].index
 
 Position of the case in `proof`, counting from 0.
-
-### patch.update_proof[].subject
-
-Site, product, or study.
-
-### patch.update_proof[].host
-
-Corrected host, or null to clear.
-
-### patch.update_proof[].outcome
-
-Proof outcome.
-
-### patch.update_proof[].metric
-
-Corrected tactic metric, or null to clear.
-
-### patch.update_proof[].takeaway
-
-Standalone factual summary.
-
-### patch.update_proof[].when
-
-Corrected event date, or null to clear.
-
-### patch.update_proof[].caveat
-
-Reader caveat: one or two short sentences. Swap a weaker point for a more important one instead of adding to it. Null clears it.
-
-### patch.update_proof[].quotes
-
-Replaces the quotes of this case only.
-
-### patch.update_proof[].quotes[].ref
-
-Source ref.
-
-### patch.update_proof[].quotes[].text
-
-Exact continuous quote in source language (max 500 chars).
-
-### patch.update_proof[].quotes[].from_image
-
-True if from an image.
 
 ### patch.set_comparison_table
 
@@ -396,71 +274,11 @@ Ordered cell values matching `columns`.
 
 ### patch.set_comparison_table.quotes
 
-Verbatim original-language quotes backing table figures.
-
-### patch.set_comparison_table.quotes[].ref
-
-Source ref.
-
-### patch.set_comparison_table.quotes[].text
-
-Exact continuous quote in source language (max 500 chars).
-
-### patch.set_comparison_table.quotes[].from_image
-
-True if from an image.
+Verbatim original-language quotes backing table figures. Same fields as `patch.set_proof[].quotes`.
 
 ### patch.set_prerequisites
 
 Optional replacement `prerequisites` string for `how_to`, or null to clear.
-
-### patch.append_steps
-
-Execution steps to append to `content.how_to.steps`.
-
-### patch.append_steps[].id
-
-Omit on `append_steps`; the server assigns fresh step ids.
-
-### patch.append_steps[].title
-
-Step title.
-
-### patch.append_steps[].detail
-
-Optional detail.
-
-### patch.append_steps[].caution
-
-Only a source-named trap or costly mistake; numbers from platform rules or proof quotes.
-
-### patch.append_steps[].examples
-
-Optional copyable example with a made-up product when the step needs one.
-
-### patch.append_steps[].examples[].kind
-
-Example kind.
-
-### patch.append_steps[].examples[].label
-
-Short heading.
-
-### patch.append_steps[].examples[].bad
-
-Bad version.
-
-### patch.append_steps[].examples[].good
-
-Good version.
-
-### patch.append_steps[].examples[].text
-
-Copy-ready text.
-
-### patch.append_steps[].examples[].style
-
-Snippet style.
 
 ### patch.set_steps
 
@@ -512,51 +330,7 @@ Snippet style.
 
 ### patch.update_steps
 
-Changes to listed steps matched by `id`; send only the fields that change. Prefer it over `set_steps` for a fix.
-
-### patch.update_steps[].id
-
-Current step `id` (such as s1).
-
-### patch.update_steps[].title
-
-Step title.
-
-### patch.update_steps[].detail
-
-Corrected detail, or null to clear.
-
-### patch.update_steps[].caution
-
-Corrected caution, or null to clear.
-
-### patch.update_steps[].examples
-
-Replaces the examples of this step only; null clears them.
-
-### patch.update_steps[].examples[].kind
-
-Example kind.
-
-### patch.update_steps[].examples[].label
-
-Short heading.
-
-### patch.update_steps[].examples[].bad
-
-Bad version.
-
-### patch.update_steps[].examples[].good
-
-Good version.
-
-### patch.update_steps[].examples[].text
-
-Copy-ready text.
-
-### patch.update_steps[].examples[].style
-
-Snippet style.
+Changes to single steps, matched by `id`; send only the fields that change, and null to clear an optional one. Prefer it over `set_steps` for a fix. Same fields as `patch.set_steps`.
 
 ### patch.append_sources
 
@@ -612,51 +386,7 @@ Optional AI-facing provenance note (never shown on the page).
 
 ### patch.update_sources
 
-Corrections to existing sources matched by `ref`; send only fields that change.
-
-### patch.update_sources[].ref
-
-Citation id of the source to correct.
-
-### patch.update_sources[].title
-
-Corrected title.
-
-### patch.update_sources[].author
-
-Corrected author or handle.
-
-### patch.update_sources[].publisher
-
-Corrected publisher or platform name.
-
-### patch.update_sources[].locator
-
-Corrected non-URL location, or null to clear.
-
-### patch.update_sources[].evidence_level
-
-Corrected evidence grade (`L1` through `L5`).
-
-### patch.update_sources[].origin
-
-Corrected evidence origin.
-
-### patch.update_sources[].published_at
-
-Corrected publication date, or null when undated.
-
-### patch.update_sources[].date_note
-
-Corrected timing explanation, or null to clear.
-
-### patch.update_sources[].verified_at
-
-YYYY-MM-DD date when this source was re-read.
-
-### patch.update_sources[].note
-
-Corrected AI-facing provenance note, or null to clear.
+Corrections to existing sources, matched by `ref`; send only the fields that change, and null to clear an optional one. Same fields as `patch.append_sources`.
 
 ### patch.set_claim_verdict
 
@@ -678,54 +408,6 @@ What is actually true and why.
 
 Only exceptions the source states.
 
-### patch.add_conflicts
-
-New conflict entries to append.
-
-### patch.add_conflicts[].side_a
-
-Position A.
-
-### patch.add_conflicts[].side_b
-
-Position B.
-
-### patch.add_conflicts[].side_a_quotes
-
-Quotes for `side_a`.
-
-### patch.add_conflicts[].side_a_quotes[].ref
-
-Source ref.
-
-### patch.add_conflicts[].side_a_quotes[].text
-
-Exact continuous quote in source language (max 500 chars).
-
-### patch.add_conflicts[].side_a_quotes[].from_image
-
-True if from an image.
-
-### patch.add_conflicts[].side_b_quotes
-
-Quotes for `side_b`.
-
-### patch.add_conflicts[].side_b_quotes[].ref
-
-Source ref.
-
-### patch.add_conflicts[].side_b_quotes[].text
-
-Exact continuous quote in source language (max 500 chars).
-
-### patch.add_conflicts[].side_b_quotes[].from_image
-
-True if from an image.
-
-### patch.add_conflicts[].open_question
-
-Specific question or test needed to settle the conflict.
-
 ### patch.set_conflicts
 
 Replacement list of conflict entries (or empty array once settled).
@@ -740,115 +422,15 @@ Position B.
 
 ### patch.set_conflicts[].side_a_quotes
 
-Quotes for `side_a`.
-
-### patch.set_conflicts[].side_a_quotes[].ref
-
-Source ref.
-
-### patch.set_conflicts[].side_a_quotes[].text
-
-Exact continuous quote in source language (max 500 chars).
-
-### patch.set_conflicts[].side_a_quotes[].from_image
-
-True if from an image.
+Quotes for `side_a`. Same fields as `patch.set_proof[].quotes`.
 
 ### patch.set_conflicts[].side_b_quotes
 
-Quotes for `side_b`.
-
-### patch.set_conflicts[].side_b_quotes[].ref
-
-Source ref.
-
-### patch.set_conflicts[].side_b_quotes[].text
-
-Exact continuous quote in source language (max 500 chars).
-
-### patch.set_conflicts[].side_b_quotes[].from_image
-
-True if from an image.
+Quotes for `side_b`. Same fields as `patch.set_proof[].quotes`.
 
 ### patch.set_conflicts[].open_question
 
 Specific question or test needed to settle the conflict.
-
-### patch.append_related
-
-New related playbook links (`id` and `why`) to append.
-
-### patch.append_related[].id
-
-Playbook id.
-
-### patch.append_related[].why
-
-Relation note.
-
-### patch.set_related
-
-Replacement list of related links (or empty array to clear).
-
-### patch.set_related[].id
-
-Playbook id.
-
-### patch.set_related[].why
-
-Relation note.
-
-### patch.set_superseded
-
-Optional tombstone (`at`, `by`, `reason`), or null to clear.
-
-### patch.set_superseded.at
-
-YYYY-MM-DD date retired.
-
-### patch.set_superseded.by
-
-Optional replacement playbook id, or null.
-
-### patch.set_superseded.reason
-
-Why retired or replaced.
-
-### patch.set_upstream
-
-Optional official base `{ playbook_id, version }`, or null to clear.
-
-### patch.set_upstream.playbook_id
-
-Official id.
-
-### patch.set_upstream.version
-
-Official version.
-
-### patch.set_official_relations
-
-Optional replacement judgments about official playbooks, or null to clear.
-
-### patch.set_official_relations[].playbook_id
-
-Official id.
-
-### patch.set_official_relations[].version
-
-Official version reviewed.
-
-### patch.set_official_relations[].relation
-
-Official relation kind.
-
-### patch.set_official_relations[].reason
-
-Evidence-backed explanation.
-
-### patch.mark_official_checked
-
-Set true to mark official playbooks checked.
 
 ### patch.set_notes
 
@@ -967,15 +549,3 @@ Local playbook id (`local_pb_<slug>`) returned by `save_my_playbook`, `update_my
 ### patch.set_tags
 
 Optional replacement list of 1 to 3 lowercase underscore tag slugs (0 to 3 on drafts).
-
-### patch.set_upstream
-
-Not used on a self-hosted server: official playbooks live in the Quiet Winners cloud version.
-
-### patch.set_official_relations
-
-Not used on a self-hosted server: official playbooks live in the Quiet Winners cloud version.
-
-### patch.mark_official_checked
-
-Not used on a self-hosted server: official playbooks live in the Quiet Winners cloud version.

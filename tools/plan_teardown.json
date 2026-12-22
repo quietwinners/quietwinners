@@ -25,16 +25,16 @@
         "uniqueItems": true
       },
       "max_credits": { "$ref": "#/$defs/credits" },
-      "host": { "$ref": "#/$defs/host" },
+      "host_capabilities": { "$ref": "#/$defs/host_capabilities" },
       "skill_version": { "$ref": "#/$defs/semver" }
     },
-    "required": ["site", "host"],
+    "required": ["site", "host_capabilities"],
     "additionalProperties": false
   },
   "output": {
     "type": "object",
     "properties": {
-      "site": { "$ref": "#/$defs/host_name" },
+      "site": { "$ref": "#/$defs/site" },
       "on_board": { "type": "boolean" },
       "scope": {
         "type": "object",
@@ -165,7 +165,8 @@
         ]
       },
       "plan_token": { "$ref": "#/$defs/plan_token" },
-      "plan_token_expires_at": { "$ref": "#/$defs/datetime" }
+      "plan_token_expires_at": { "$ref": "#/$defs/datetime" },
+      "quick_guide": { "type": "string" }
     },
     "required": ["site", "on_board", "scope", "cards_preview", "auto_fetched_on_confirm", "agent_triggered_sources", "judgments", "quote", "official_report", "plan_token", "plan_token_expires_at"]
   },

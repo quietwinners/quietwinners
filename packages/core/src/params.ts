@@ -76,7 +76,7 @@ export function checkQueryItems(
 }
 
 const PARAM_FIELDS = [
-  "host",
+  "rival_site",
   "keyword",
   "country",
   "language",
@@ -100,7 +100,7 @@ export function canonicalParams(
     const raw = item[field];
     if (typeof raw !== "string") continue;
     let value = raw;
-    if (field === "host") {
+    if (field === "rival_site") {
       const host = deps.normalizeHost(raw);
       if (!host) return { ok: false, field, problem: "not a valid host name" };
       value = host;

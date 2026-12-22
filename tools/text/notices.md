@@ -2,7 +2,7 @@
 
 ## SKILL_NOT_INSTALLED
 
-No `skill_version` was sent, so the Quiet Winners skill looks uninstalled; install it for full research methods or follow the included quick guide.
+No `skill_version` was sent, so the Quiet Winners skill looks uninstalled. Follow `quick_guide` in this reply, or install the skill for the full research methods.
 
 ## SKILL_OUTDATED
 
@@ -26,7 +26,7 @@ You already have an active teardown plan for this site; pick it up with `get_sit
 
 ## HANDS_ON_SKIPPED
 
-Because `host.browser` is false, `hands_on` questions were dropped from this plan and marked untested.
+Because `host_capabilities.browser` is false, `hands_on` questions were dropped from this plan and marked untested.
 
 ## BACKGROUND_QUESTIONS_ADDED
 

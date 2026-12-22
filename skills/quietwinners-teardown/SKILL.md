@@ -7,6 +7,8 @@ description: Tear down any website with Quiet Winners data and methods to explai
 
 Explain how one website makes money and grows, backed by evidence. Findings stay in private **Site Research** and can be reused; `mode` plans also save a private report to **My reports**.
 
+The tools come from the Quiet Winners MCP server (`quietwinners`). If you have none of them, it is not connected: say so, point to the setup guides under `install/` in `quietwinners/quietwinners`, and do not tear the site down from memory or web search instead.
+
 Tool descriptions, `next` hints, and error messages explain how each call works and what each code means. Follow them; this file covers what they leave out.
 
 ## Pick the scope
@@ -20,7 +22,7 @@ Combine `focus` with `find-a-direction` or `full`, never `quick`. Read question 
 
 Use a lighter tool when it is enough. On the cloud version: `lookup_site_traffic` for traffic or registration date, `get_teardown_report` for an official report. On either: `query_site_data` for a few data questions about one site.
 
-Hosted teardowns run by Quiet Winners (`request_hosted_teardown`, cloud version) are coming soon: do not suggest them unprompted. If the user asks for one, say it is not open yet and offer to run the teardown here with their own AI instead, without retrying.
+If the user wants Quiet Winners to run the teardown for them and none of your tools does that, say so and offer to run it here.
 
 ## Flow
 
@@ -34,13 +36,13 @@ Copy this checklist into your notes and tick it off:
 - [ ] Judgments recorded, none outdated
 - [ ] Report saved, or the question answered
 
-1. **Plan**: if no site was named, suggest three from `search_leaderboard` (cloud version) or ask which site (self-hosted server). Otherwise call `plan_teardown` with a truthful `host` and `skill_version` `0.1.0` (`mode` `full` unless the user asked for entry angles, a fast check, or specific questions). If `official_report.exists` is `true`, read [references/official-report.md](references/official-report.md) before you quote.
+1. **Plan**: if no site was named, suggest three from `search_leaderboard` (cloud version) or ask which site (self-hosted server). Otherwise call `plan_teardown` with truthful `host_capabilities` and `skill_version` `0.1.0` (`mode` `full` unless the user asked for entry angles, a fast check, or specific questions). If `official_report.exists` is `true`, read [references/official-report.md](references/official-report.md) before you quote.
 2. **Ask**: one short message with what the user needs to decide: the price (`quote.credits`, at most `quote.max_credits`), their balance (`quote.balance_credits`), how long it takes (`host_effort.minutes_low`–`minutes_high`), and how much of their own AI it uses (`host_effort.tokens_low`–`tokens_high`, mostly cached reads). Leave out field names, ids and breakdowns unless asked; say so when `full` skips hands-on testing for lack of a browser. If your client has a choice prompt, offer at most three one-line options, the recommended one first: this scope, a lighter one, not now. Wait for approval unless `quote.credits` is `0`. When `quote.enough_balance` is `false`, say how much is missing, suggest a narrower scope or a lower `max_credits`, and share `top_up_url` and `plans_url` from `ADD_CREDITS` instead.
 3. **Confirm**: call `confirm_teardown_plan` (`action` `confirm`, `plan_token`). Pass its `plan_id` on every later call; its `cards` replace the quote's preview.
 4. **Open judgments**: while automatic sources run, read the homepage and pricing page and note three to six judgments whose answer would change the report (what mainly drives growth, whether growth is proven), each with a rival explanation. Being proved wrong is progress. Then call `get_task_result`: it waits for the data itself. A failed source is a gap, not a blocker. Share a 2-3 sentence first read.
 5. **Research**: hand out every card nothing holds back in one go, and the others as soon as they turn up in `ready_cards` (see Split the work). `cards_out` are with an agent already. Share a short takeaway now and then, without card names or ids.
 6. **Compare**: after each card returns, read `get_site_research` with `detail` `overview` (see Compare answers).
-7. **Hands-on** (when `host.browser` is `true` and in scope): follow [references/hands-on.md](references/hands-on.md) yourself, or through a browser subagent. Do the logged-out checks first; when a login wall blocks the core output, ask the user whether they want to sign in themselves or keep the logged-out result.
+7. **Hands-on** (when `host_capabilities.browser` is `true` and in scope): follow [references/hands-on.md](references/hands-on.md) yourself, or through a browser subagent. Do the logged-out checks first; when a login wall blocks the core output, ask the user whether they want to sign in themselves or keep the logged-out result.
 8. **Judge**, once research is settled: record your own judgments per [references/judgment.md](references/judgment.md), and call `run_site_judgment` for each `revenue` or `engine` judgment the plan lists. Judge again whatever `outdated_judgments` names.
 9. **Deliver**: answer every question in `coverage.missing` first, as `uncertain` or `not_found` when nothing turned up; failed automatic data and unrunnable judgments stay gaps. Finishing or saving ends the plan.
    - `focus` only: call `confirm_teardown_plan` (`action` `complete`), then answer in chat with numbers, calculations, source links, and quoted vs. actual `spent_credits`.
@@ -49,13 +51,13 @@ Copy this checklist into your notes and tick it off:
 
 ## Split the work
 
-- **One card, one subagent**: start a `researcher` for each card with `runner` `subagent`. Its message holds only the site, `plan_id`, card name, report language, and the absolute paths of [references/worker-brief.md](references/worker-brief.md) and the card's `method_files`. It fetches its questions and the site baseline itself, so repeat nothing.
+- **One card, one subagent**: start a `researcher` (`quietwinners:researcher` in Claude Code) for each card with `runner` `subagent`. Its message holds only the site, `plan_id`, card name, report language, and the absolute paths of [references/worker-brief.md](references/worker-brief.md) and the card's `method_files`. It fetches its questions and the site baseline itself, so repeat nothing.
 - **Cut by work, not by count**: on a small site, give one subagent several light units; split a unit when it has many things to check or scattered sources. Such a card gets a name of its own and its `questions`.
 - Only your client and the limit of five slow calls at a time (cloud version) hold back how many run at once.
 - **General-purpose subagents**: where the client lets you choose their tools, give them search, page reading, file reading and the four tools in the brief, never file writing or a terminal.
 - **Browser subagent**: give it the site, the core action to try, the hands-on questions, and what to bring back (each step, what the page showed, where it stopped). It stops at a sign-in, payment or permission wall and reports; asking the user and recording are yours.
 - **Cut off halfway**: what a card recorded is saved. Continue the same subagent if you can; otherwise read the overview and hand out only its open `questions` under a new card name. A writer that broke off continues with the same `idempotency_key` and its last `draft_id`.
-- **Writer** (`mode` plans only): one `writer` for the whole report, filling [references/writer-brief.md](references/writer-brief.md). The report is delivered only once you give the user its link: wait for the writer where your client can; otherwise say it is being written and send the link when it finishes.
+- **Writer** (`mode` plans only): one `writer` (`quietwinners:writer` in Claude Code) for the whole report, filling [references/writer-brief.md](references/writer-brief.md). The report is delivered only once you give the user its link: wait for the writer where your client can; otherwise say it is being written and send the link when it finishes.
 - **Without subagents**: work the cards yourself in `step` order, following the same briefs, one card at a time: fetch, research, record, wrap up, then go by the overview, not by chat memory. A `full` run is more than one context can hold; suggest `quick` or a single question first.
 - On `PLAN_CAP_REACHED` from a subagent (cloud version), relay its numbers and ask before `raise_cap`.
 
@@ -80,11 +82,11 @@ Copy this checklist into your notes and tick it off:
 
 ## Self-hosted server
 
-When the server says it is self-hosted (no leaderboard, official report, traffic lookup, hosted teardown, or account tools):
+When the server says it is self-hosted (no leaderboard, official report, traffic lookup, or account tools):
 
 - Take the site from the user's message, or ask which site if none was named; resume via `get_site_research` with `plan_id`.
 - Plans quote 0 credits with no balance or top-up: confirm without asking. Call `run_site_judgment` for each listed judgment; it records revenue and growth-engine judgments as unjudged. Host judgments still run.
-- Failed `auto_data` items include a `note`. If it names a key to add, tell the user which key supplies it and where it goes; automatic data cannot be recorded by hand, so it remains a gap. If it quotes Quiet Winners data credits, share that number; only after the user agrees, call `query_site_data` with the same `host`, `questions`, `params`, and `max_credits` set to the approved amount. On `QUOTE_CHANGED`, ask again; never raise `max_credits` on your own.
+- Failed `auto_data` items include a `note`. If it names a key to add, tell the user which key supplies it and where it goes; automatic data cannot be recorded by hand, so it remains a gap. If it quotes Quiet Winners data credits, share that number; only after the user agrees, call `query_site_data` with the same `site`, `questions`, `params`, and `max_credits` set to the approved amount. On `QUOTE_CHANGED`, ask again; never raise `max_credits` on your own.
 - When sharing the saved report's `url`, pass along how to open it: the local viewer needs to be running, using the command the server gives.
 
 ## Resume

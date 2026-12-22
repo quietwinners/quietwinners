@@ -24,7 +24,18 @@
     "RATE_LIMITED": {
       "retryable": true,
       "data": {
-        "retry_after_seconds": { "type": "integer", "minimum": 1 }
+        "retry_after_seconds": { "type": "integer", "minimum": 1 },
+        "running": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "task_id": { "$ref": "#/$defs/task_id" },
+              "tool": { "type": "string", "x-contract": "tools" }
+            },
+            "required": ["task_id", "tool"]
+          }
+        }
       }
     },
     "DAILY_FREE_LIMIT_REACHED": {
@@ -42,7 +53,7 @@
       }
     },
     "FREE_POOL_PAUSED": {
-      "retryable": true,
+      "retryable": false,
       "data": {
         "resets_at": { "$ref": "#/$defs/datetime" }
       }
@@ -281,7 +292,7 @@
       "retryable": false,
       "data": {
         "watch_id": { "$ref": "#/$defs/watch_id" },
-        "site": { "$ref": "#/$defs/host_name" }
+        "site": { "$ref": "#/$defs/site" }
       }
     },
     "WATCH_QUESTION_FREQUENCY_NOT_ALLOWED": {
@@ -362,7 +373,7 @@
       "retryable": false,
       "data": {
         "operator_slug": { "anyOf": [{ "$ref": "#/$defs/operator_slug" }, { "type": "null" }] },
-        "host": { "anyOf": [{ "$ref": "#/$defs/host_name" }, { "type": "null" }] }
+        "host": { "anyOf": [{ "$ref": "#/$defs/site" }, { "type": "null" }] }
       }
     },
     "OPERATOR_SLOT_LIMIT_REACHED": {
@@ -378,13 +389,13 @@
     "XRAY_NO_SIGNALS_FOUND": {
       "retryable": false,
       "data": {
-        "host": { "$ref": "#/$defs/host_name" }
+        "host": { "$ref": "#/$defs/site" }
       }
     },
     "XRAY_NO_SOURCES_AVAILABLE": {
       "retryable": true,
       "data": {
-        "host": { "$ref": "#/$defs/host_name" }
+        "host": { "$ref": "#/$defs/site" }
       }
     },
     "XRAY_TOKEN_EXPIRED": {

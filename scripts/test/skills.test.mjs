@@ -166,7 +166,7 @@ test('--strict fails while placeholders are left, and passes once they are fille
   }
   for (const [path, lines] of files) write(dir, `${TEARDOWN}/${path}`, lines.join('\n'));
   const fill = (s) => s.replace(/\bTODO\b[^\n]*/g, 'Written.');
-  for (const path of [`${TEARDOWN}/SKILL.md`, 'skills/quietwinners-board/SKILL.md', 'skills/quietwinners-board/references/watches.md', 'skills/quietwinners-board/references/operators.md', 'skills/quietwinners-playbook/SKILL.md', 'skills/quietwinners-playbook/references/playbook-rubric.md', `${TEARDOWN}/references/worker-brief.md`, `${TEARDOWN}/references/writer-brief.md`, `${TEARDOWN}/references/writing.md`, 'agents/researcher.md', 'agents/writer.md', 'commands/qw-board.md', 'commands/qw-playbook.md', 'commands/qw-site.md', 'commands/qw-teardown.md']) {
+  for (const path of [`${TEARDOWN}/SKILL.md`, 'skills/quietwinners-board/SKILL.md', 'skills/quietwinners-board/references/projects.md', 'skills/quietwinners-playbook/SKILL.md', 'skills/quietwinners-playbook/references/playbook-rubric.md', `${TEARDOWN}/references/worker-brief.md`, `${TEARDOWN}/references/writer-brief.md`, `${TEARDOWN}/references/writing.md`, 'agents/researcher.md', 'agents/writer.md', 'commands/qw-board.md', 'commands/qw-playbook.md', 'commands/qw-site.md', 'commands/qw-teardown.md']) {
     edit(dir, path, fill);
   }
   for (const path of ['.claude-plugin/plugin.json', '.cursor-plugin/plugin.json']) editJson(dir, path, (m) => { m.description = 'Written.'; });
@@ -174,4 +174,33 @@ test('--strict fails while placeholders are left, and passes once they are fille
   const r = check(dir, '--strict');
   assert.equal(r.status, 0, r.out);
   assert.match(r.out, /no placeholders left/);
+});
+
+test('a released plugin version cannot carry other skills, and the versions agree', () => {
+  const dir = copy();
+  const git = (...args) => {
+    const r = spawnSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8', env: ENV });
+    assert.equal(r.status, 0, r.stderr);
+  };
+  const { version } = JSON.parse(read(dir, '.claude-plugin/plugin.json'));
+  git('init', '--quiet');
+  git('add', '-A');
+  git('commit', '--quiet', '-m', 'one', '--no-verify');
+  edit(dir, 'commands/qw-site.md', (s) => `${s}\nSay hello.\n`);
+  assert.equal(check(dir).status, 0, 'a version that is not out yet may change');
+  git('checkout', '--quiet', '--', 'commands');
+  git('tag', `plugin-v${version}`);
+  assert.equal(check(dir).status, 0);
+  edit(dir, 'commands/qw-site.md', (s) => `${s}\nSay hello.\n`);
+  const refused = check(dir);
+  assert.equal(refused.status, 1);
+  assert.match(refused.out, /1 file\(s\) changed since plugin-v[\d.]+ \(commands\/qw-site\.md\); raise the version/);
+  const next = version.replace(/\d+$/, (n) => String(Number(n) + 1));
+  for (const path of ['.claude-plugin/plugin.json', '.cursor-plugin/plugin.json']) editJson(dir, path, (m) => { m.version = next; });
+  assert.match(check(dir).out, new RegExp(`skill_version must be the plugin version ${next}`));
+  edit(dir, 'skills/quietwinners-teardown/SKILL.md', (s) => s.replace(`\`skill_version\` \`${version}\``, `\`skill_version\` \`${next}\``));
+  const bumped = check(dir);
+  assert.ok(!/raise the version|skill_version must be/.test(bumped.out), bumped.out);
+  editJson(dir, 'tools/index.json', (i) => { i.min_skill_version = '99.0.0'; });
+  assert.match(check(dir).out, /min_skill_version 99\.0\.0 is newer than the plugin/);
 });

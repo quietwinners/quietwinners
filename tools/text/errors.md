@@ -2,11 +2,11 @@
 
 ## INVALID_ARGUMENTS
 
-One or more arguments are invalid or conflict; check `fields` in the error data, fix them, and try again.
+One or more arguments are invalid or conflict. Fix what `fields` lists and send a new call: the same one fails again.
 
 ## INSUFFICIENT_CREDITS
 
-Your balance is below `required_credits` for this step. Add credits at `top_up_url`, compare memberships at `plans_url`, or narrow the scope, then try again.
+The balance is below `required_credits`, so nothing ran. Add credits at `top_up_url`, compare memberships at `plans_url`, or narrow the scope: the same call fails until the balance covers it.
 
 ## MEMBERSHIP_REQUIRED
 
@@ -14,31 +14,31 @@ This requires a higher Quiet Winners tier (`required_tier`); upgrade your member
 
 ## RATE_LIMITED
 
-Too many requests in a short window, or five slow background tasks are already running on your account (including `confirm_teardown_plan` collection and on-demand fetches). Wait `retry_after_seconds` and try again.
+Too many calls in a short window, or five slow requests already running on this account: `running` lists those, take their results with `get_task_result` first. Wait `retry_after_seconds`, then send the same call again.
 
 ## DAILY_FREE_LIMIT_REACHED
 
-You have used today's free traffic lookup allowance; wait until `resets_at` or run a teardown via `plan_teardown` for full site data.
+Today's free traffic lookups are used up. The same call works after `resets_at`; for full site data now, run a teardown with `plan_teardown`.
 
 ## DAILY_ROW_LIMIT_REACHED
 
-You hit the daily leaderboard row cap; all further `search_leaderboard` calls (including single-site lookups) are blocked until `resets_at` (00:00 UTC). Wait until then to try again.
+The daily leaderboard row cap is reached, and every `search_leaderboard` call is blocked, single-site lookups included. The same call works after `resets_at` (00:00 UTC).
 
 ## FREE_POOL_PAUSED
 
-The shared free allowance is paused until `resets_at`; wait for the reset or upgrade to a paid membership to keep going now.
+The shared free allowance is paused. The same call works after `resets_at`; a paid membership keeps going now.
 
 ## NEW_SITE_HOURLY_LIMIT
 
-Accounts without a paid membership or credit purchase have an hourly cap on starting teardowns for new sites. Wait `retry_after_seconds`, or subscribe or buy credits to lift it.
+Accounts without a paid membership or credit purchase have an hourly cap on starting teardowns for new sites. Wait `retry_after_seconds`, then send the same call again; a membership or a credit purchase lifts the cap.
 
 ## CLIENT_OUTDATED
 
-Your Quiet Winners skill or registry version is below the minimum supported release; update the skill and try again.
+The installed Quiet Winners skill is too old for this server. Stop and tell the user to update it: the same call fails until they do.
 
 ## SITE_UNREACHABLE
 
-The target site could not be reached right now; check the hostname and try again in a moment.
+The target site could not be reached just now. Check the hostname; if it is right, wait a minute and send the same call again.
 
 ## SITE_RESTRICTED
 
@@ -62,15 +62,15 @@ This `plan_token` is invalid or belongs to another account; call `plan_teardown`
 
 ## PLAN_TOKEN_EXPIRED
 
-This confirmation token expired; call `plan_teardown` or `get_watchlist` (with `preview_cost`) for a new quote and confirm it with the user.
+This quote expired. Get a new one from the tool that gave it, such as `plan_teardown`, and confirm it with the user.
 
 ## QUOTE_CHANGED
 
-The estimated cost went up before confirmation, so nothing was charged; share the new quote with the user and confirm with the updated `plan_token` or `confirm_token`, or re-quote via `quote_operator_xray`.
+The price went up before confirmation, so nothing was charged. Share the new price with the user, and once they agree, confirm with the new `plan_token`, or send `max_credits` set to the new price.
 
 ## MAX_CREDITS_OUT_OF_RANGE
 
-`max_credits` is outside the allowed range (`min_credits` to `max_credits`); repeat the same call with a cap inside that range.
+`max_credits` is outside the allowed range (`min_credits` to `max_credits`). Send the call with a cap inside that range.
 
 ## PLAN_ALREADY_ACTIVE
 
@@ -106,7 +106,7 @@ The server fetched `url` but could not find the exact `quote`. If the reply's `c
 
 ## SOURCE_UNAVAILABLE
 
-This data source is unavailable right now and nothing was charged; try again shortly or continue with the other sources.
+This data source is unavailable just now, and nothing was charged. Wait a minute and send the same call again, or go on with the other sources.
 
 ## SOURCE_ITEM_LIMIT_REACHED
 
@@ -114,7 +114,7 @@ This automatic source was already retried as often as one plan allows (`items_li
 
 ## JUDGMENT_INPUTS_MISSING
 
-Required prerequisite findings are still missing, so nothing was charged; record the questions in `missing` and call `run_site_judgment` again.
+Findings this judgment needs are still missing, so nothing was charged. Record the questions in `missing` first, then call `run_site_judgment` again.
 
 ## JUDGMENT_RUN_LIMIT_REACHED
 
@@ -122,11 +122,11 @@ This judgment hit its run limit (`runs_limit`) for this plan; use the latest jud
 
 ## INTERNAL_ERROR
 
-Quiet Winners hit an internal error and nothing was charged; wait a moment and retry once, and if it still fails, tell the user and stop.
+Quiet Winners hit an internal error, and nothing was charged. Wait a minute and send the same call once more; if it fails again, tell the user and stop.
 
 ## SERVICE_UNAVAILABLE
 
-The verification or judgment service is unavailable right now and nothing was charged; wait a moment and try again.
+The verification or judgment service is unavailable just now, and nothing was charged. Wait a minute and send the same call again.
 
 ## HOSTED_UNAVAILABLE
 
@@ -138,7 +138,7 @@ You hit the limit (`max_pending`) of pending hosted teardown orders; wait for an
 
 ## TASK_NOT_FOUND
 
-No background task with this `task_id` was found or its result expired; check `get_site_research` for current state or rerun the tool.
+No task with this `task_id` was found, or it started more than 24 hours ago. Check `get_site_research` for the current state, or run the tool again.
 
 ## PLAYBOOK_NOT_FOUND
 
@@ -158,7 +158,7 @@ This project is read-only because your account exceeds the active project limit 
 
 ## PROJECT_VERSION_CONFLICT
 
-This project changed since `base_version` (now at `current_version` via `updated_via`); call `get_my_projects`, check the differences with the user, and try again.
+This project changed since `base_version` (now at `current_version` via `updated_via`). Call `get_my_projects`, check the differences with the user, and send the change with the new `base_version`.
 
 ## PROJECT_LIMIT_REACHED
 
@@ -206,7 +206,7 @@ No private playbook with this `private_playbook_id` was found; call `get_my_play
 
 ## PRIVATE_PLAYBOOK_VERSION_CONFLICT
 
-This private playbook changed since `base_version` (now `current_version`, updated at `updated_at`); call `get_my_playbooks`, check the differences with the user, and try again.
+This private playbook changed since `base_version` (now `current_version`, updated at `updated_at`). Call `get_my_playbooks`, check the differences with the user, and send the change with the new `base_version`.
 
 ## PRIVATE_PLAYBOOK_LIMIT_REACHED
 
@@ -218,7 +218,7 @@ Revision `requested_version` is no longer available for this private playbook; c
 
 ## PLAYBOOK_VALIDATION_FAILED
 
-Playbook content, notes, review checks, or local file failed the checks in `issues`. Fix each reported `path` and retry `save_my_playbook`, `update_my_playbook`, or `verify_my_playbook`.
+Playbook content, notes, review checks, or the local file failed the checks in `issues`. Fix each reported `path` and send the call with the fixes.
 
 ## PLAYBOOK_DUPLICATE_DETECTED
 

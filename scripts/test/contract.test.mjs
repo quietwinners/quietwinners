@@ -164,7 +164,7 @@ test('contract 1.3.0 defines data-month leaderboard issues, optional related_bri
   assert.equal(tools.get_playbook.annotations.readOnlyHint, true);
   assert.equal(tools.get_my_projects.annotations.readOnlyHint, true);
   assert.equal(tools.save_my_project.annotations.readOnlyHint, false);
-  assert.equal(tools.save_my_project.annotations.destructiveHint, false);
+  assert.equal(tools.save_my_project.annotations.destructiveHint, true);
 
   const contract = json(join(ROOT, 'contract', 'tools.json'));
   assert.ok(contract.errors.some((e) => e.code === 'PROJECT_FROZEN'));
@@ -184,7 +184,7 @@ test('contract 1.4.0 defines query_site_data, force_refresh_questions, and watch
   assert.equal(byName.query_site_data.definition.annotations.destructiveHint, true);
   assert.equal(byName.query_site_data.contract.spends_credits, true);
   assert.equal(byName.query_site_data.contract.slow, true);
-  assert.deepEqual(tools.query_site_data.inputSchema.required, ['host', 'questions']);
+  assert.deepEqual(tools.query_site_data.inputSchema.required, ['site', 'questions']);
 
   // plan_teardown force_refresh_questions & record_findings CHECK_SITE_RESEARCH hint
   assert.ok('force_refresh_questions' in tools.plan_teardown.inputSchema.properties);
@@ -246,8 +246,8 @@ test('contract 2.3.0 keeps backlinks and exact rankings out of teardown plans an
 
 test('contract 2.4.0 returns spent_credits on save_teardown_report and removes planned learn-growth and build-one presets', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '3.13.0');
-  assert.equal(contract.registry_version, '3.13.0');
+  assert.equal(contract.interface_version, '4.0.0');
+  assert.equal(contract.registry_version, '4.0.0');
   assert.equal(contract.tools.length, 23);
 
   const tools = builtTools();
@@ -290,8 +290,8 @@ test('contract 2.6.0 slims get_my_projects and save_my_project to basic project 
 
 test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verify_my_playbook and pending_verification, quotes/my_notes/dedup mode, drops removed fields and inference ratio checks, and keeps save_my_playbook compact', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '3.13.0');
-  assert.equal(contract.registry_version, '3.13.0');
+  assert.equal(contract.interface_version, '4.0.0');
+  assert.equal(contract.registry_version, '4.0.0');
   assert.equal(contract.tools.length, 23);
 
   const tools = builtTools();
@@ -321,7 +321,7 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
   // Self-hosted parameter wording: each local parameter text belongs to a real parameter
   // and never sends the AI to a cloud-only tool
   const withLocalParams = contract.tools.filter((t) => t.contract.local_parameters).map((t) => t.definition.name).sort();
-  assert.deepEqual(withLocalParams, ['confirm_teardown_plan', 'get_my_playbooks', 'get_playbook', 'plan_teardown', 'query_data_source', 'query_site_data', 'record_findings', 'run_site_judgment', 'save_my_playbook', 'save_my_project', 'save_teardown_report', 'search_playbooks', 'update_my_playbook', 'verify_my_playbook']);
+  assert.deepEqual(withLocalParams, ['confirm_teardown_plan', 'get_my_playbooks', 'get_playbook', 'plan_teardown', 'query_data_source', 'query_site_data', 'record_findings', 'run_site_judgment', 'save_my_playbook', 'save_teardown_report', 'search_playbooks', 'update_my_playbook', 'verify_my_playbook']);
   // 2.13.2: search_playbooks no longer points a self-hosted client to the empty tag catalog
   assert.ok(!/discover live slugs/.test(byName.search_playbooks.contract.local_parameters.tags));
   for (const name of withLocalParams) {
@@ -330,7 +330,6 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
       for (const cloudOnly of cloudOnlyNames) assert.ok(!text.includes(`\`${cloudOnly}\``), `${name} ${path} names ${cloudOnly}`);
     }
   }
-  assert.ok(!byName.save_my_project.contract.local_parameters.archived.includes('billing'));
 
   // 2.1.0 focus-only teardown contract updates
   assert.equal('units' in tools.plan_teardown.inputSchema.properties, false);
@@ -429,7 +428,6 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
     'action',
     'playbook_id',
     'private_playbook_id',
-    'storage',
     'title',
     'custom_tags',
     'summary',
@@ -473,8 +471,8 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
   assert.ok(pendingShape.required.includes('private_playbook_id'));
   const saveTool = contract.tools.find((t) => t.definition.name === 'save_my_playbook');
   for (const description of [tools.save_my_playbook.description, saveTool.contract.local_description]) {
-    assert.match(description, /Ask the user once before saving: list what you would save in plain words/);
-    assert.match(description, /linking each `url` on its title/);
+    assert.match(description, /Ask the user once before saving, with one plain line for each playbook/);
+    assert.match(description, /`pending_verification`, without a `url`: run `verify_my_playbook`/);
   }
   const savedShape = tools.save_my_playbook.outputSchema.oneOf.find((v) => v.properties.status.const === 'saved');
   assert.ok(savedShape.required.includes('url'));
@@ -628,7 +626,7 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
     'analytics',
     'ops',
   ]);
-  for (const param of ['tag', 'tags', 'group', 'budget', 'cadence', 'team_size', 'time_to_results', 'site_only', 'sort', 'page', 'limit', 'include_superseded']) {
+  for (const param of ['tag', 'tags', 'group', 'budget', 'cadence', 'team_size', 'time_to_results', 'site_only', 'sort', 'cursor', 'limit', 'include_superseded']) {
     assert.ok(param in tools.search_playbooks.inputSchema.properties, `search_playbooks missing ${param}`);
   }
   for (const dropped of ['phase', 'category', 'goal', 'growth_engine']) {
@@ -860,8 +858,8 @@ for (const [runner, run] of [
 
 test('contract 3.3.0 adds v2_mcp overview fields on get_teardown_report and aligns teardown pricing, coming-soon, and API tokens wording', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '3.13.0');
-  assert.equal(contract.registry_version, '3.13.0');
+  assert.equal(contract.interface_version, '4.0.0');
+  assert.equal(contract.registry_version, '4.0.0');
 
   const tools = builtTools();
   const reportOut = tools.get_teardown_report.outputSchema;
@@ -874,10 +872,9 @@ test('contract 3.3.0 adds v2_mcp overview fields on get_teardown_report and alig
 
   assert.match(tools.get_teardown_report.description, /v2_mcp/);
   assert.match(tools.plan_teardown.description, /quote_check_fetches.*zero credits/i);
-  assert.match(tools.plan_teardown.description, /official_report\.price_credits/);
+  assert.match(tools.plan_teardown.description, /`official_report`.*`price_credits`/);
   assert.match(tools.record_findings.description, /zero credits/i);
   assert.match(tools.query_data_source.description, /demand_terms\.volume/);
-  assert.match(tools.get_site_research.description, /get_operator_profile.*coming soon/i);
 
   const errorText = JSON.stringify(contract.errors);
   assert.ok(!/Connect AI/.test(errorText), 'error messages must refer to the API tokens page');
@@ -887,8 +884,8 @@ test('contract 3.3.0 adds v2_mcp overview fields on get_teardown_report and alig
 
 test('contract 3.4.0 adds official report comparison metadata, wall-clock duration bounds, and chapter section_count', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '3.13.0');
-  assert.equal(contract.registry_version, '3.13.0');
+  assert.equal(contract.interface_version, '4.0.0');
+  assert.equal(contract.registry_version, '4.0.0');
 
   const tools = builtTools();
   const planOut = tools.plan_teardown.outputSchema;
@@ -921,8 +918,8 @@ test('contract 3.4.0 adds official report comparison metadata, wall-clock durati
 
 test('contract 3.6.0 adds optional timeline on save_teardown_report', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '3.13.0');
-  assert.equal(contract.registry_version, '3.13.0');
+  assert.equal(contract.interface_version, '4.0.0');
+  assert.equal(contract.registry_version, '4.0.0');
 
   const tools = builtTools();
   const saveIn = tools.save_teardown_report.inputSchema;

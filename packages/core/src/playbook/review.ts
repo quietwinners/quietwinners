@@ -245,7 +245,7 @@ export const PLAYBOOK_REVIEW_CHECKLIST: PlaybookReviewChecklist = {
     "To submit, copy submit_template, set each verdict to ok or fixed, and write one short sentence in each note; a fixed q1 to q5 also needs source_evidence [{ ref, text }]. To change a case or a step, add patch.update_proof [{ index, only the changed fields }] (index counts from 0) or patch.update_steps [{ id, only the changed fields }]; never resend whole cases or steps for a small fix. Any other patch key is the field name with set_ in front, such as set_at_a_glance or set_comparison_table (evidence_level has no prefix); send set_why_it_works together with set_why_it_works_quotes.",
     "For every item in unmatched_quotes: when closest.text is the passage the draft meant and it supports the claim, put that item's path in accept_closest and the server copies the exact page text; never type a mismatched quote again. Otherwise quote another passage, correct ref, or remove the claim.",
     "Quotes marked from_image come from images, charts, or screenshots and will not appear in plain page text.",
-    "proof[].host names the site the case is about, not the website hosting the article.",
+    "proof[].site names the site the case is about, not the website hosting the article.",
     "When a source is flagged possible_unreadable_page, inspect it with read_source: if the server only captured a bot check, login wall, or empty JS shell without article text, list it in unreadable_sources on submit as { ref, reason, detail }, with reason blocked, login_wall, empty_shell, or not_text, and check against any raw source excerpts provided alongside the task; never mark a page unreadable when it actually contains readable content or when any quote matched on it.",
     "When a source page could not be fetched, check against any raw source excerpts provided alongside the task; do not invent fixes without evidence.",
   ],
@@ -1347,6 +1347,61 @@ export interface BoundedInspectPayload {
   unverified_quotes: PlaybookReviewUnverifiedQuote[];
   checklist: PlaybookReviewChecklist;
   submit_template: PlaybookReviewSubmitTemplate;
+}
+
+/** What `inspect` answers for one or several playbooks: a packet each, and once what they share. */
+export interface PlaybookReviewBatch {
+  status: "ready";
+  storage: "hosted" | "local";
+  reviews: Omit<BoundedInspectPayload, "status" | "storage" | "projects" | "checklist" | "submit_template">[];
+  projects: PlaybookReviewProjectBrief[];
+  checklist: PlaybookReviewChecklist;
+  submit_template: PlaybookReviewSubmitTemplate;
+}
+
+export function joinReviewPackets(packets: readonly [BoundedInspectPayload, ...BoundedInspectPayload[]]): PlaybookReviewBatch {
+  const [first] = packets;
+  return {
+    status: "ready",
+    storage: first.storage,
+    reviews: packets.map(({ status: _s, storage: _w, projects: _p, checklist: _c, submit_template: _t, ...packet }) => packet),
+    projects: first.projects,
+    checklist: first.checklist,
+    submit_template:
+      packets.length === 1
+        ? first.submit_template
+        : {
+            ...first.submit_template,
+            private_playbook_id: "the private_playbook_id of one review",
+            review_token: "the review_token of the same review",
+          },
+  };
+}
+
+/**
+ * The playbooks a call of `verify_my_playbook` is about: one id for every action, or a list to inspect
+ * several at once, such as all entries saved from one article.
+ */
+export function reviewedPlaybookIds(args: Readonly<Record<string, unknown>>): {
+  ids: string[];
+  problems: { path: string; problem: string }[];
+} {
+  const one = typeof args.private_playbook_id === "string" ? args.private_playbook_id.trim() : "";
+  const several = Array.isArray(args.private_playbook_ids) ? args.private_playbook_ids.map((id) => String(id).trim()) : null;
+  if (several && args.action !== "inspect") {
+    return { ids: [], problems: [{ path: "private_playbook_ids", problem: 'only used when action is "inspect"; send private_playbook_id' }] };
+  }
+  if (several && one) {
+    return { ids: [], problems: [{ path: "private_playbook_ids", problem: "send either private_playbook_id or private_playbook_ids, not both" }] };
+  }
+  const ids = [...new Set(several ?? [one])].filter(Boolean);
+  return ids.length ? { ids, problems: [] } : { ids, problems: [{ path: "private_playbook_id", problem: "required" }] };
+}
+
+/** The characters each of `count` packets may take, so that together they stay near one full reply. */
+export function reviewPacketChars(count: number): number {
+  // The checklist is part of every packet as it is built, and is sent once
+  return Math.floor(MAX_VERIFY_RESPONSE_CHARS / count) + (count > 1 ? JSON.stringify(PLAYBOOK_REVIEW_CHECKLIST).length : 0);
 }
 
 /**

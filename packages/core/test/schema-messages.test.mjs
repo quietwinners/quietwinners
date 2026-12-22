@@ -16,9 +16,9 @@ describe("argument errors", () => {
     })), {
       "checks[0].verdict": 'must be one of "ok", "fixed"; got "pass"',
       "checks[0].source_evidence[0]": "must be an object { ref, text, from_image? }, got null",
-      "patch.proof": "is not a parameter here; did you mean append_proof, set_proof, update_proof?",
+      "patch.proof": "is not a parameter here; did you mean set_proof, update_proof?",
       "patch.update_proof[0]":
-        "must be an object { index, subject?, host?, outcome?, metric?, takeaway?, when?, caveat?, quotes? }, got null",
+        "must be an object { index, subject?, site?, outcome?, metric?, takeaway?, when?, caveat?, quotes? }, got null",
     });
     const board = problems("search_leaderboard", { issue: "Dec 2026", limit: 500, sites: "example.com" });
     assert.match(board.issue, /^must match the pattern .*, got "Dec 2026"\. .*YYYY-MM/);
@@ -41,7 +41,7 @@ describe("argument errors", () => {
     const secret = "private words ".repeat(20);
     const asArgument = problems("verify_my_playbook", reviewed({ checks: nine({ verdict: secret }) }))["checks[0].verdict"];
     assert.ok(asArgument.length < 120 && asArgument.includes("…"), asArgument);
-    const asResult = validateToolResult("verify_my_playbook", { status: secret, storage: secret });
+    const asResult = validateToolResult("verify_my_playbook", { action: "inspect", status: secret, storage: secret });
     assert.ok(asResult.length > 0);
     assert.equal(JSON.stringify(asResult).includes("private words"), false);
   });
@@ -50,8 +50,11 @@ describe("argument errors", () => {
     const values = Array.from({ length: 40 }, (_, i) => `topic_${i}.points`).concat("revenue_claims.points");
     const [problem] = validateSchema({ enum: values }, "revenue_claims", {}, "question", { showValue: true });
     assert.equal(problem.problem, 'must be one of "revenue_claims.points" (41 values in all); got "revenue_claims"');
+    // With nothing close, every value is named, so the next call can pick one; only a very long set is cut
     const [far] = validateSchema({ enum: values }, "zzz", {}, "question");
-    assert.match(far.problem, /, and 29 more; got string$/);
+    for (const value of values) assert.ok(far.problem.includes(`"${value}"`), value);
+    const [cut] = validateSchema({ enum: Array.from({ length: 90 }, (_, i) => `x${i}`) }, "zzz", {}, "question");
+    assert.match(cut.problem, /, and 30 more; got string$/);
   });
 
   test("keep different mistakes at the same path apart", () => {

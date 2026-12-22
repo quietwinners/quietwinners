@@ -58,7 +58,7 @@
       "storage": { "type": "string", "enum": ["hosted", "local"] },
       "watch_id": { "$ref": "#/$defs/watch_id" },
       "target_type": { "$ref": "#/$defs/watch_target_type" },
-      "site": { "$ref": "#/$defs/host_name" },
+      "site": { "$ref": "#/$defs/site" },
       "watch_status": { "$ref": "#/$defs/watch_status" },
       "account_pinned": { "type": "boolean" },
       "project_ids": { "type": "array", "items": { "$ref": "#/$defs/project_id" } },

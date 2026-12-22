@@ -10,7 +10,7 @@ Read the full Quiet Winners founder playbook for one `playbook_id`, or a batch o
 
 Call this only for the 1 to 5 playbooks shortlisted via `search_playbooks` for the current question; do not bulk-export the library. Pass `project_id` or `context_override` so site examples match the user's product and stage; `project_id` also filters returned `my_notes` (omit to see all personal notes with `project_name`).
 
-Hosted playbooks return structured `content`, `body_markdown`, monthly adoption/tracking `stats` (no causal win-rate claims), and `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free samples (`is_sample` true) open on any tier; other hosted playbooks need Pro or Max (`MEMBERSHIP_REQUIRED`). Signed-in users also get `my_version` (their copy and whether it is behind) and `invalidated_for_me` (an entry of theirs replaces or disproves it): advise from their copy and skip invalidated ones. Name versions to people by `version_label` (and `latest_version_label` on single reads).
+Hosted playbooks return structured `content`, monthly adoption/tracking `stats` (no causal win-rate claims), and `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free samples (`is_sample` true) open on any tier; other hosted playbooks need Pro or Max (`MEMBERSHIP_REQUIRED`). Signed-in users also get `my_version` (their copy and whether it is behind) and `invalidated_for_me` (an entry of theirs replaces or disproves it): advise from their copy and skip invalidated ones. Name versions to people by `version_label` (and `latest_version_label` on single reads).
 
 ## Local description
 
@@ -52,7 +52,7 @@ Optional list of BCP 47 language tags (such as en or es).
 
 ### context_override.budget_tier
 
-Optional marketing budget tier: `bootstrapped`, `low`, `medium`, or `high`.
+Optional marketing budget of the user's own project: `bootstrapped`, `low`, `medium`, or `high`.
 
 ### context_override.channels
 

@@ -17,6 +17,7 @@ import {
   type McpHeaderReader,
   type McpToolName,
   type McpToolOutcome,
+  type ToolCallOrigin,
 } from "@quietwinners/core";
 import {
   getLocaleMessages,
@@ -295,6 +296,7 @@ async function dispatchHttpTool(
   runtime: LocalRuntime,
   name: McpToolName,
   args: Record<string, unknown>,
+  origin?: ToolCallOrigin,
 ): Promise<McpToolOutcome> {
   const problems = validateToolArguments(name, args);
   if (problems) {
@@ -306,7 +308,7 @@ async function dispatchHttpTool(
     );
   }
   try {
-    return await runtime.dispatch(name, args);
+    return await runtime.dispatch(name, args, origin);
   } catch (err) {
     if (err instanceof McpToolError) {
       return err.toOutcome();
@@ -979,8 +981,7 @@ export async function startLocalHttpServer(
             const { color, ...projectArgs } = body;
             const out = await dispatchHttpTool(runtime, "save_my_project", {
               ...projectArgs,
-              updated_via: "user_ui",
-            });
+            }, { editor: "user_ui" });
             if (
               out.type === "ok" &&
               typeof color === "string" &&
@@ -1010,8 +1011,7 @@ export async function startLocalHttpServer(
             const out = await dispatchHttpTool(runtime, "save_my_project", {
               ...body,
               project_id: projectId,
-              updated_via: "user_ui",
-            });
+            }, { editor: "user_ui" });
             sendToolOutcomeAsHttpJson(res, out);
             return;
           }
@@ -1040,8 +1040,7 @@ export async function startLocalHttpServer(
                     : {}),
                 },
               ],
-              updated_via: "user_ui",
-            });
+            }, { editor: "user_ui" });
             sendToolOutcomeAsHttpJson(res, out);
             return;
           }
@@ -1056,8 +1055,7 @@ export async function startLocalHttpServer(
             const out = await dispatchHttpTool(runtime, "save_my_project", {
               project_id: projectId,
               append_logs: [body],
-              updated_via: "user_ui",
-            });
+            }, { editor: "user_ui" });
             sendToolOutcomeAsHttpJson(res, out);
             return;
           }
@@ -1070,7 +1068,7 @@ export async function startLocalHttpServer(
               return;
             }
             const out = await dispatchHttpTool(runtime, "query_site_data", {
-              host: hostParam,
+              site: hostParam,
               questions: Array.isArray(body.questions) ? body.questions : [],
               ...(typeof body.params === "object" && body.params !== null
                 ? { params: body.params }

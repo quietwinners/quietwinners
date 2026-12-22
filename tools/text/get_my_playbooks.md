@@ -10,9 +10,9 @@ List, read, or audit the user's private Quiet Winners playbooks. Read-only and s
 
 In `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`) without full bodies. Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.
 
-Pass `private_playbook_id` (or `mode` `detail`) for full structured `content`, `body_markdown`, and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), with optional `fields`, `include_related`, and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries and entries unverified for > 180 days).
+Pass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), with optional `fields`, `include_related`, and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries and entries unverified for > 180 days).
 
-When you name a playbook to the user, link its title to its `url`. Checking against the source is part of saving: if a detail read returns `VERIFY_PLAYBOOK` without a `url`, verify via `verify_my_playbook` (reviewer subagent when available), then reply with the result (linked titles), not the process; if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not. Name versions by `version_label` (such as 2.1); saves take integer `base_version`. Copies on an official playbook carry `upstream` (`version`, `behind`, `current_version`, `withdrawn`). `official_relations` lists official playbooks an entry replaces, disproves, or duplicates. Archived entries carry `archive_note` and, after a merge, `merged_into` (plus `merged_into_withdrawn`). `audit` also returns `upstream_behind_ids`, `upstream_withdrawn_ids`, `align_candidate_ids`, and `relation_recheck_ids`.
+A finished entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one. Name versions by `version_label` (such as 2.1); saves take integer `base_version`. Copies on an official playbook carry `upstream` (`version`, `behind`, `current_version`, `withdrawn`). `official_relations` lists official playbooks an entry replaces, disproves, or duplicates. Archived entries carry `archive_note` and, after a merge, `merged_into` (plus `merged_into_withdrawn`). `audit` also returns `upstream_behind_ids`, `upstream_withdrawn_ids`, `align_candidate_ids`, and `relation_recheck_ids`.
 
 ## Local description
 
@@ -20,7 +20,7 @@ List, read, or audit the user's own Quiet Winners playbooks on this self-hosted 
 
 In `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`) without full bodies. Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.
 
-Pass `private_playbook_id` (or `mode` `detail`) for full structured `content`, `body_markdown`, and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), with optional `fields`, `include_related`, and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries and entries unverified for > 180 days). Official playbooks and forks live in the Quiet Winners cloud version. When you name a playbook to the user, link its title to its `url`. Checking against the source is part of saving: if a detail read returns `VERIFY_PLAYBOOK` without a `url`, verify the entry first via `verify_my_playbook` (using the playbook-reviewer subagent when available), then reply with the result (the linked titles), not the process — do not narrate the review, the reviewer subagent, or which entries were checked. If the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not. Name versions to people by `version_label` (such as 2.1); updates take integer `base_version`.
+Pass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), with optional `fields`, `include_related`, and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries and entries unverified for > 180 days). Official playbooks and forks live in the Quiet Winners cloud version. A finished entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one. Name versions to people by `version_label` (such as 2.1); updates take integer `base_version`.
 
 ## Parameters
 
@@ -30,7 +30,7 @@ Mode: `list` (compact metadata, default), `dedup` (minimal 6-field list for inta
 
 ### private_playbook_id
 
-Optional private playbook id (`local_pb_<slug>` locally, or a hosted UUID). Returns structured `content`, `body_markdown`, `my_notes`, and optional `revisions`.
+Optional private playbook id (`local_pb_<slug>` locally, or a hosted UUID). Returns structured `content`, `my_notes`, and optional `revisions`.
 
 ### project_id
 
@@ -70,7 +70,7 @@ Include entries with `knowledge_status` `superseded` in `list` or `dedup` mode. 
 
 ### include_revisions
 
-When true with `private_playbook_id`, returns up to five recent revisions (`revisions`) so the user can review history or pick a `rollback_to_version`. Each revision carries its `version_label` and the `change_type` that produced it (null when no content changed or no type was recorded). Defaults to false.
+When true with `private_playbook_id`, returns up to five recent revisions (`revisions`) so the user can review history or pick a `rollback_to_version`. Each revision carries its `version_label` and the `change_type` that produced it, when one was recorded. Defaults to false.
 
 ### include_related
 
@@ -88,8 +88,8 @@ Optional list of tag slugs to filter the user's playbooks in `list` or `dedup` m
 
 ### private_playbook_id
 
-Optional playbook id (`local_pb_<slug>`). Returns structured `content`, `body_markdown`, and optional `revisions`.
+Optional playbook id (`local_pb_<slug>`). Returns structured `content`, `my_notes`, and optional `revisions`; `body_markdown` too when the file was written or edited by hand and its text differs from `content`.
 
 ### include_revisions
 
-When true with `private_playbook_id`, returns the five most recent content versions (`revisions`) for review or `rollback_to_version`. Archiving, restoring, and checks change no text, so they renumber the current version's revision instead of adding one. Each revision carries its `version_label` and the `change_type` that produced it (null when unrecorded). Defaults to false.
+When true with `private_playbook_id`, returns the five most recent content versions (`revisions`) for review or `rollback_to_version`. Archiving, restoring, and checks change no text, so they renumber the current version's revision instead of adding one. Each revision carries its `version_label` and the `change_type` that produced it, when one was recorded. Defaults to false.

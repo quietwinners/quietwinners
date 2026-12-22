@@ -42,7 +42,7 @@
   "output": {
     "type": "object",
     "properties": {
-      "site": { "$ref": "#/$defs/host_name" },
+      "site": { "$ref": "#/$defs/site" },
       "plan": {
         "type": ["object", "null"],
         "properties": {
@@ -185,7 +185,7 @@
               "names": {
                 "type": "object",
                 "properties": {
-                  "site": { "$ref": "#/$defs/host_name" },
+                  "site": { "$ref": "#/$defs/site" },
                   "brand": { "type": ["string", "null"] },
                   "search_as": { "type": "array", "items": { "type": "string" } },
                   "check_only": { "type": "array", "items": { "type": "string" } },
@@ -261,25 +261,12 @@
               { "type": "null" }
             ]
           },
-          "operators": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "operator_id": { "type": "string" },
-                "name": { "type": "string" },
-                "confidence": { "$ref": "#/$defs/attribution_confidence" },
-                "evidence_urls": { "type": "array", "items": { "$ref": "#/$defs/url" } }
-              },
-              "required": ["name", "confidence", "evidence_urls"]
-            }
-          },
           "related_sites": {
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
-                "site": { "$ref": "#/$defs/host_name" },
+                "site": { "$ref": "#/$defs/site" },
                 "relationship": { "type": "string" },
                 "confidence": { "$ref": "#/$defs/attribution_confidence" },
                 "update_hint": { "type": ["string", "null"] },

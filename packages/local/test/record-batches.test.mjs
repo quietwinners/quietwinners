@@ -49,8 +49,8 @@ describe("a batch of evidence and findings", () => {
       assert.equal(validateToolResult(name, structuredContent), null, JSON.stringify(validateToolResult(name, structuredContent)));
       return structuredContent;
     };
-    const plan = await call("plan_teardown", { site: "acme.example", mode: "full", host: { browser: false, subagents: false } });
-    const confirmed = await call("confirm_teardown_plan", { plan_token: plan.plan_token });
+    const plan = await call("plan_teardown", { site: "acme.example", mode: "full", host_capabilities: { browser: false, subagents: false } });
+    const confirmed = await call("confirm_teardown_plan", { action: "confirm", plan_token: plan.plan_token });
     record = (question, evidence, findings) =>
       call("record_findings", { plan_id: confirmed.plan_id, card: question.split(".")[0], evidence, findings });
   });

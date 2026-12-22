@@ -8,17 +8,17 @@ Search founder playbooks
 
 Search Quiet Winners founder playbooks in three steps: browse live tags (`mode` `catalog`), filter paginated lists (`mode` `list`), or read a one-page topic overview (`mode` `summary`). Read-only and spends no credits.
 
-Pass the user's `language` on every call. Call `mode` `catalog` first to see live two-level tags, groups, counts, and notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, `query`, `page`, and `limit` (or `project_id` / `context_override` for project-matched picks). Call `mode` `summary` with `tag` for a one-page topic overview.
+Pass the user's `language` on every call. Call `mode` `catalog` first to see live two-level tags, groups, counts, and notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, and `query` (or `project_id` / `context_override` for project-matched picks); page with `cursor` and `limit`. Call `mode` `summary` with `tag` for a one-page topic overview.
 
-In `list` mode, returns `catalog_size`, `total`, `page`, `limit`, `has_more`, and compact summaries (`playbook_id`, `url`, `title`, `summary`, `tags`, `conditions`, `best_for`, `skip_if`, `rising_sites_count`, `is_sample`, `fit_reason`, `version_label`, `updated_at`, `requires_membership`) so you can pick 1 to 5 before calling `get_playbook`. Free samples (`is_sample` true) open on any tier; other hosted bodies need Pro or Max (`MEMBERSHIP_REQUIRED`). With `include_private` true, also returns `private_playbooks` metadata only for local selection and never sends private playbook body content to external models; call `get_my_playbooks` for full bodies. Signed-in rows also include `my_version` and `invalidated_for_me`: open their version instead and skip invalidated ones. When you name a playbook to the user, link its title to its `url`.
+In `list` mode, returns `catalog_size`, `total`, `next_cursor` while there is more, and compact summaries (`playbook_id`, `url`, `title`, `summary`, `tags`, `conditions`, `best_for`, `skip_if`, `rising_sites_count`, `is_sample`, `fit_reason`, `version_label`, `updated_at`, `requires_membership`) so you can pick 1 to 5 before calling `get_playbook`. Free samples (`is_sample` true) open on any tier; other hosted bodies need Pro or Max (`MEMBERSHIP_REQUIRED`). With `include_private` true, also returns `private_playbooks` metadata only for local selection and never sends private playbook body content to external models; call `get_my_playbooks` for full bodies. Signed-in rows also include `my_version` and `invalidated_for_me`: open their version instead and skip invalidated ones.
 
 ## Local description
 
 Search the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder). Read-only and spends no credits.
 
-Call `mode` `list` with `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `query`, `page`, and `limit` (or `project_id` / `context_override`). The official tag catalog (`catalog`), topic overviews (`summary`), and official library live in the Quiet Winners cloud version; here those modes return no entries plus `local_guidance`.
+Call `mode` `list` with `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), and `query` (or `project_id` / `context_override`); page with `cursor` and `limit`. The official tag catalog (`catalog`), topic overviews (`summary`), and official library live in the Quiet Winners cloud version; here those modes return no entries plus `local_guidance`.
 
-In `list` mode, returns `total`, `page`, `limit`, `has_more`, compact summaries (`playbook_id`, `title`, `summary`, `tags`, `conditions`, `best_for`, `skip_if`, `version_label`, `updated_at`), and `local_guidance`; call `get_playbook` with a returned `playbook_id` to read one. With `include_private` true, also returns `private_playbooks` metadata only; call `get_my_playbooks` with `private_playbook_id` for the full body.
+In `list` mode, returns `total`, `next_cursor` while there is more, compact summaries (`playbook_id`, `title`, `summary`, `tags`, `conditions`, `best_for`, `skip_if`, `version_label`, `updated_at`), and `local_guidance`; call `get_playbook` with a returned `playbook_id` to read one. With `include_private` true, also returns `private_playbooks` metadata only; call `get_my_playbooks` with `private_playbook_id` for the full body.
 
 ## Parameters
 
@@ -56,7 +56,7 @@ Optional BCP 47 language tags (such as en or es).
 
 ### context_override.budget_tier
 
-Optional marketing budget tier: `bootstrapped`, `low`, `medium`, or `high`.
+Optional marketing budget of the user's own project: `bootstrapped`, `low`, `medium`, or `high`. To filter playbooks by what they cost, use `budget`.
 
 ### context_override.channels
 
@@ -92,7 +92,7 @@ Optional top-level tag group filter: `research`, `product`, `qa_infra`, `acquisi
 
 ### budget
 
-Optional budget filter: `zero_budget`, `low_budget`, or `high_budget`.
+Optional filter on what a tactic costs to run: `zero_budget`, `low_budget`, or `high_budget`. The user's own marketing budget goes in `context_override.budget_tier`.
 
 ### cadence
 
@@ -126,9 +126,9 @@ Include playbooks marked `superseded`. Defaults to false.
 
 The user's language as a BCP 47 tag (such as zh-Hans). Tag names and notes in `catalog`, titles and summaries in `list`, and the overview in `summary` come back in it, or in English when omitted or not available. Use those names and titles when you write to the user.
 
-### page
+### cursor
 
-1-based page number for `list` mode. Defaults to 1.
+`next_cursor` from the last page of the same search, for `list` mode. Omit it for the first page.
 
 ## Local parameters
 

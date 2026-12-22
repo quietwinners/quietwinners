@@ -77,7 +77,7 @@ const CONFIRM_FIELDS: Readonly<Record<string, { required: readonly string[]; for
 
 /** What is wrong with the ids a call of confirm_teardown_plan gives for its action. */
 export function confirmPlanProblems(args: Readonly<Record<string, unknown>>): FieldProblem[] {
-  const action = args.action === undefined ? "confirm" : args.action;
+  const { action } = args;
   const rule = typeof action === "string" && Object.hasOwn(CONFIRM_FIELDS, action) ? CONFIRM_FIELDS[action]! : null;
   if (!rule) return [{ path: "action", problem: `unknown action \`${String(action)}\`` }];
   return [

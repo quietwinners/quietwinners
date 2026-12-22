@@ -1,6 +1,7 @@
 ---
 description: Look up a website's monthly traffic history, domain registration date, and Quiet Winners leaderboard status without starting a teardown.
 argument-hint: <site>
+disable-model-invocation: true
 ---
 
 Follow `quietwinners-board` for the site in the arguments, without starting a teardown.

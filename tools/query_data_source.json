@@ -18,7 +18,7 @@
         "items": {
           "type": "object",
           "properties": {
-            "host": { "$ref": "#/$defs/site" },
+            "rival_site": { "$ref": "#/$defs/site" },
             "keyword": { "type": "string", "minLength": 1, "maxLength": 100},
             "country": { "$ref": "#/$defs/country" },
             "language": { "$ref": "#/$defs/language" },

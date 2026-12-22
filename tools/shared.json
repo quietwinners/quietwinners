@@ -5,11 +5,6 @@
       "minLength": 1,
       "maxLength": 253
     },
-    "host_name": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 253
-    },
     "issue": {
       "type": "string",
       "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
@@ -407,7 +402,7 @@
         "outcome": { "$ref": "#/$defs/playbook_proof_outcome" },
         "metric": { "type": ["string", "null"] },
         "takeaway": { "type": "string" },
-        "host": { "type": ["string", "null"] },
+        "site": { "type": ["string", "null"] },
         "when": { "type": ["string", "null"] },
         "caveat": { "type": ["string", "null"] },
         "quotes": {
@@ -878,7 +873,7 @@
             "properties": {
               "index": { "type": "integer", "minimum": 0 },
               "subject": { "type": "string" },
-              "host": { "type": ["string", "null"] },
+              "site": { "type": ["string", "null"] },
               "outcome": { "$ref": "#/$defs/playbook_proof_outcome" },
               "metric": { "type": ["string", "null"] },
               "takeaway": { "type": "string" },
@@ -1103,7 +1098,6 @@
         "custom_tags",
         "summary",
         "content",
-        "body_markdown",
         "source",
         "created_at"
       ]
@@ -1202,7 +1196,6 @@
         "source_urls",
         "related_ids",
         "content",
-        "body_markdown",
         "base_version",
         "version_label",
         "archived",
@@ -1630,7 +1623,7 @@
     "query_params": {
       "type": "object",
       "properties": {
-        "host": {
+        "rival_site": {
           "$ref": "#/$defs/site"
         },
         "keyword": {
@@ -1823,7 +1816,7 @@
       "type": "object",
       "properties": {
         "site": {
-          "$ref": "#/$defs/host_name"
+          "$ref": "#/$defs/site"
         },
         "status": {
           "$ref": "#/$defs/site_disposition"
@@ -1876,7 +1869,7 @@
         "site": {
           "anyOf": [
             {
-              "$ref": "#/$defs/host_name"
+              "$ref": "#/$defs/site"
             },
             {
               "type": "null"
@@ -1916,7 +1909,7 @@
             "type": "object",
             "properties": {
               "site": {
-                "$ref": "#/$defs/host_name"
+                "$ref": "#/$defs/site"
               },
               "is_self": {
                 "type": "boolean"
@@ -2013,7 +2006,7 @@
         "my_domain": {
           "anyOf": [
             {
-              "$ref": "#/$defs/host_name"
+              "$ref": "#/$defs/site"
             },
             {
               "type": "null"
@@ -2249,7 +2242,7 @@
         "problem"
       ]
     },
-    "host": {
+    "host_capabilities": {
       "type": "object",
       "properties": {
         "browser": {

@@ -8,11 +8,12 @@
   "input": {
     "type": "object",
     "properties": {
-      "action": { "type": "string", "enum": ["confirm", "cancel", "raise_cap", "complete"], "default": "confirm" },
+      "action": { "type": "string", "enum": ["confirm", "cancel", "raise_cap", "complete"] },
       "plan_token": { "$ref": "#/$defs/plan_token" },
       "plan_id": { "$ref": "#/$defs/plan_id" },
       "confirm_code": { "$ref": "#/$defs/confirm_code" }
     },
+    "required": ["action"],
     "additionalProperties": false
   },
   "output": {
@@ -21,7 +22,7 @@
         "type": "object",
         "properties": {
           "plan_id": { "$ref": "#/$defs/plan_id" },
-          "site": { "$ref": "#/$defs/host_name" },
+          "site": { "$ref": "#/$defs/site" },
           "mode": { "type": ["string", "null"] },
           "task_id": { "$ref": "#/$defs/task_id" },
           "retry_after_seconds": { "type": "integer", "minimum": 1 },

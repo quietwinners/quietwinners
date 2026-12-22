@@ -6,7 +6,7 @@ Inspect watched sites, operators, limits, and cost previews
 
 ## Description
 
-Coming soon: until watchlists open on Quiet Winners, this tool replies that the feature is not open yet and spends no credits. List watched sites and operators, monitoring items, mute rules, slot limits, and monthly credit usage on Quiet Winners. Read-only and spends no credits.
+List watched sites and operators, monitoring items, mute rules, slot limits, and monthly credit usage on Quiet Winners. Read-only and spends no credits.
 
 Call this before editing watches to check what is already tracked across projects (shared account-level items never double-charge), how many site slots (`limits`) and operator slots (`operator_slots`, separate pool; Free accounts have none) are active or in cooldown, and what schedules run. Operator watches use `target_type` `operator` and return `seed:<host>` in `target_key`, `watch_items[].site`, and `preview_cost.site` so merges never break watches (inputs accept a plain hostname or `seed:<host>`). Pass `project_id` for one project, or omit it for the full account.
 
@@ -54,7 +54,7 @@ Pass `pricing` for `page_check`, a watchable registry question id (such as `traf
 
 Optional parameters for parameterized on-demand questions (such as `traffic.rivals` or `social.mentions`).
 
-### preview_cost.items[].params_json.host
+### preview_cost.items[].params_json.rival_site
 
 Secondary or rival hostname for the watched question.
 

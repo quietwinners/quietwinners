@@ -11,7 +11,6 @@
       "action": { "type": "string", "enum": ["create", "note"] },
       "playbook_id": { "$ref": "#/$defs/playbook_id" },
       "private_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
-      "storage": { "type": "string", "enum": ["hosted", "local"] },
       "title": { "type": "string", "minLength": 1 },
       "custom_tags": {
         "type": "array",
@@ -27,6 +26,7 @@
       "validate_only": { "type": "boolean", "default": false },
       "import_key": { "type": "string", "minLength": 1, "maxLength": 120 }
     },
+    "required": ["action"],
     "additionalProperties": false
   },
   "output": {
@@ -61,7 +61,7 @@
             "type": "array",
             "items": { "$ref": "#/$defs/playbook_same_source_match" }
           },
-          "my_notes": { "anyOf": [{ "$ref": "#/$defs/playbook_my_notes_output" }, { "type": "null" }] },
+          "my_notes": { "type": ["object", "null"] },
           "my_notes_error": { "type": ["string", "null"] },
           "quality_report": { "$ref": "#/$defs/playbook_quality_report" },
           "normalizations": {
@@ -118,7 +118,7 @@
             "type": "array",
             "items": { "$ref": "#/$defs/playbook_same_source_match" }
           },
-          "my_notes": { "anyOf": [{ "$ref": "#/$defs/playbook_my_notes_output" }, { "type": "null" }] },
+          "my_notes": { "type": ["object", "null"] },
           "my_notes_error": { "type": ["string", "null"] },
           "quality_report": { "$ref": "#/$defs/playbook_quality_report" },
           "normalizations": {
@@ -164,7 +164,7 @@
           "notes_notice": { "type": ["string", "null"] },
           "redirected_from_playbook_id": { "type": ["string", "null"] },
           "url": { "$ref": "#/$defs/url" },
-          "my_notes": { "anyOf": [{ "$ref": "#/$defs/playbook_my_notes_output" }, { "type": "null" }] },
+          "my_notes": { "type": ["object", "null"] },
           "updated_at": { "$ref": "#/$defs/datetime" }
         },
         "required": [

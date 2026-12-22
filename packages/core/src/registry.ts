@@ -53,6 +53,7 @@ export interface RawQuestion {
   requires_params?: string[];
   alternate_params?: string[];
   override_params?: string[];
+  plan_only?: boolean;
   quote_items?: number;
   quote_items_by_mode?: Record<string, number>;
   when?: string;
@@ -137,6 +138,8 @@ export interface QuestionInfo {
   /** What an on-demand item may give instead of `requiresParams`: these parameters, and no others. */
   alternateParams: readonly string[];
   overrideParams: readonly string[];
+  /** Collected only inside a teardown plan; `query_site_data` does not take it. */
+  planOnly: boolean;
   quoteItems: number | null;
   /** Items to quote for one teardown mode, where it differs from `quoteItems`. */
   quoteItemsByMode: Readonly<Record<string, number>>;
@@ -202,6 +205,7 @@ export function readRegistry(raw: RawRegistry): Registry {
       requiresParams: q.requires_params ?? [],
       alternateParams: q.alternate_params ?? [],
       overrideParams: q.override_params ?? [],
+      planOnly: q.plan_only === true,
       quoteItems: q.quote_items ?? null,
       quoteItemsByMode: q.quote_items_by_mode ?? {},
       when: q.when ?? null,

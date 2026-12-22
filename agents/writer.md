@@ -1,6 +1,6 @@
 ---
 name: writer
-description: Draft a Quiet Winners teardown report from a site's research in the user's language, validate figures and prose with save_teardown_report, save to My reports, and return the link.
+description: Draft a Quiet Winners teardown report from a site's research in the user's language, validate figures and prose with save_teardown_report, save to My reports, and return the link. Use once the research and judgments of a Quiet Winners plan are recorded; not for other writing.
 tools: Read, mcp__plugin_quietwinners_quietwinners__get_site_research, mcp__plugin_quietwinners_quietwinners__save_teardown_report, mcp__plugin_quietwinners_quietwinners__get_task_result, mcp__quietwinners__get_site_research, mcp__quietwinners__save_teardown_report, mcp__quietwinners__get_task_result
 omitClaudeMd: true
 ---

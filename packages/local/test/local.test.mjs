@@ -488,7 +488,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       const planOut = await callToolChecked("plan_teardown", {
         site: "acmemetrics.example",
         mode: "quick",
-        host: { browser: false, subagents: false },
+        host_capabilities: { browser: false, subagents: false },
       });
       assert.equal(planOut.site, "acmemetrics.example");
       assert.equal(planOut.quote.credits, 0);
@@ -880,7 +880,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         const fullPlan = await callToolChecked("plan_teardown", {
           site: "acmemetrics.example",
           mode: "full",
-          host: { browser: false, subagents: true },
+          host_capabilities: { browser: false, subagents: true },
         });
         assert.ok(fullPlan.scope.reused > 0);
         const fullConf = await callToolChecked("confirm_teardown_plan", {
@@ -1096,7 +1096,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       const cancelPlan = await callToolChecked("plan_teardown", {
         site: "cancelcheck.example",
         mode: "quick",
-        host: { browser: false, subagents: false },
+        host_capabilities: { browser: false, subagents: false },
       });
       const cancelConfirm = await callToolChecked("confirm_teardown_plan", {
         action: "confirm",
@@ -1160,7 +1160,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
             arguments: {
               site: "focuscheck.example",
               units: ["pricing"],
-              host: { browser: false, subagents: false },
+              host_capabilities: { browser: false, subagents: false },
             },
           },
         }),
@@ -1174,7 +1174,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       const focusPlan = await callToolChecked("plan_teardown", {
         site: "focuscheck.example",
         focus: ["how-much-it-makes"],
-        host: { browser: false, subagents: false },
+        host_capabilities: { browser: false, subagents: false },
       });
       assert.equal(focusPlan.scope.mode, undefined);
       assert.deepEqual(focusPlan.scope.focus, ["how-much-it-makes"]);
@@ -1336,7 +1336,6 @@ describe("Local projects SQLite boundary and local playbooks guidance", () => {
         my_domain: "https://www.indiemetrics.example/app",
         pitch: "Zero-cookie analytics for solo SaaS builders.",
         matrix_columns: ["traffic.visits", "pricing.plans"],
-        updated_via: "claude_code",
         dispositions: [
           { site: "https://rival.example/pricing", status: "core_rival", reason: "Direct competitor" },
           { site: "bigcorp.example", status: "dismissed", reason: "VC-funded enterprise" },
@@ -1354,7 +1353,7 @@ describe("Local projects SQLite boundary and local playbooks guidance", () => {
       assert.equal(created.created, true);
       assert.equal(created.project_status, "active");
       assert.equal(created.base_version, 1);
-      assert.equal(created.updated_via, "claude_code");
+      assert.equal(created.updated_via, "local_mcp");
       assert.equal(created.dispositions_saved, 2);
       assert.equal(created.logs_appended, 1);
       const projectId = created.project_id;
@@ -1423,10 +1422,9 @@ describe("Local projects SQLite boundary and local playbooks guidance", () => {
         base_version: 1,
         name: "Indie Metrics Pro",
         pitch: "   ",
-        updated_via: "cursor",
       });
       assert.equal(updated.base_version, 2);
-      assert.equal(updated.updated_via, "cursor");
+      assert.equal(updated.updated_via, "local_mcp");
 
       // 4. Read via get_my_projects with context_packet + matrix_snapshot + small logs_limit
       const listed = await callChecked("get_my_projects", {
@@ -1447,8 +1445,8 @@ describe("Local projects SQLite boundary and local playbooks guidance", () => {
       assert.equal("channels" in proj, false);
       assert.equal("exclusions" in proj, false);
       assert.equal(proj.base_version, 2);
-      assert.equal(proj.updated_via, "cursor");
-      assert.equal(proj.context_packet.updated_via, "cursor");
+      assert.equal(proj.updated_via, "local_mcp");
+      assert.equal(proj.context_packet.updated_via, "local_mcp");
       assert.ok(proj.context_packet.approx_tokens > 0 && proj.context_packet.approx_tokens <= 800);
       assert.ok(
         proj.context_packet.text.includes("pb-free-tools [testing]"),

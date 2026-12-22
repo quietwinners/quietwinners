@@ -24,8 +24,8 @@ describe("only a checked draft can be saved", () => {
   let now = Date.parse("2026-12-01T08:00:00.000Z");
 
   async function openPlan(site, mode) {
-    const plan = await call("plan_teardown", { site, mode, host: { browser: false, subagents: false } });
-    return call("confirm_teardown_plan", { plan_token: plan.plan_token });
+    const plan = await call("plan_teardown", { site, mode, host_capabilities: { browser: false, subagents: false } });
+    return call("confirm_teardown_plan", { action: "confirm", plan_token: plan.plan_token });
   }
 
   /** Records the plans on sale, or that there are none, under one finding id. */

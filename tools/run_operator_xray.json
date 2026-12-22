@@ -17,7 +17,7 @@
   "output": {
     "type": "object",
     "properties": {
-      "host": { "$ref": "#/$defs/host_name" },
+      "host": { "$ref": "#/$defs/site" },
       "operator_slug": { "anyOf": [{ "$ref": "#/$defs/operator_slug" }, { "type": "null" }] },
       "run_id": { "type": "string", "minLength": 1, "maxLength": 128 },
       "charged_credits": { "$ref": "#/$defs/credits" },
@@ -28,7 +28,7 @@
         "items": {
           "type": "object",
           "properties": {
-            "host": { "$ref": "#/$defs/host_name" },
+            "host": { "$ref": "#/$defs/site" },
             "tier": { "$ref": "#/$defs/attribution_confidence" },
             "matched_signals": { "type": "array", "items": { "type": "string" } },
             "verified_reachable": { "type": "boolean" },

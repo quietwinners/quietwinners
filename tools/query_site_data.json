@@ -3,30 +3,31 @@
   "caller": "any",
   "spends_credits": true,
   "slow": true,
+  "text_only": true,
   "always_load": false,
   "max_result_chars": 150000,
   "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": true },
   "input": {
     "type": "object",
     "properties": {
-      "host": { "$ref": "#/$defs/site" },
+      "site": { "$ref": "#/$defs/site" },
       "questions": {
         "type": "array",
         "minItems": 1,
         "maxItems": 15,
         "uniqueItems": true,
-        "items": { "$ref": "#/$defs/question_id" }
+        "items": { "type": "string", "x-registry": "direct" }
       },
       "params": { "$ref": "#/$defs/query_params" },
       "max_credits": { "$ref": "#/$defs/credits" }
     },
-    "required": ["host", "questions"],
+    "required": ["site", "questions"],
     "additionalProperties": false
   },
   "output": {
     "type": "object",
     "properties": {
-      "host": { "$ref": "#/$defs/host_name" },
+      "site": { "$ref": "#/$defs/site" },
       "provider": { "type": "string" },
       "results": {
         "type": "array",
@@ -51,7 +52,7 @@
       "charged_credits": { "$ref": "#/$defs/credits" },
       "balance_credits": { "type": ["number", "null"], "minimum": 0 }
     },
-    "required": ["host", "results", "charged_credits"]
+    "required": ["site", "results", "charged_credits"]
   },
   "errors": [
     "INVALID_ARGUMENTS",

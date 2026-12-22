@@ -6,35 +6,47 @@ Save a private playbook or personal notes
 
 ## Description
 
-Create a private Quiet Winners playbook or attach `my_notes` to a private or official playbook. Spends no credits; never hard-deletes. To edit, fork, roll back, or archive, call `update_my_playbook`. Ask the user once before saving: list what you would save in plain words, one line each, in the user's language, without field names, types, tags, evidence levels, or ids; save on approval. Non-draft creates return `pending_verification` with `private_playbook_id` and no `url`: run `verify_my_playbook` (reviewer subagent if available), then reply in the user's language linking each `url` on its title, not the process or body; if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not. Drafts and `note` saves return `url` directly. Never call from scheduled runs.
+Save a growth tactic or a checked claim as a private Quiet Winners playbook, or the user's own notes on one. Spends no credits and never deletes anything. `action` says what to do:
+- `create` with `title`, `summary`, `content`, and optional `my_notes`: a new private playbook.
+- `note` with `my_notes` and either `private_playbook_id` or `playbook_id`: notes on one of the user's playbooks or an official one.
 
-Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. Keep the body general and shareable; put user product details, project examples, `first_test`, and `runs` inside `my_notes`.
+To edit, fork, roll back, or archive one, call `update_my_playbook`.
 
-Write directly in the user's language like a builder sharing notes with a peer:
-- Draft every field natively, and write `title` freshly from the body (never translate titles).
+Ask the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A finished playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. Drafts and `note` return their `url` directly.
+
+Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. Keep the body general and shareable; put the user's product details, project examples, `first_test`, and `runs` in `my_notes`.
+
+Write in the user's language, like a builder sharing notes with a peer:
+- Draft every field natively, and write `title` from the finished body (never translate the source's title).
 - Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote.
-- Active `tactic` needs quoted `proof` or `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional. Active `L4` or `L5` `claim_check` needs >= 2 sources.
+- An active `tactic` needs quoted `proof` or `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional. An active `L4` or `L5` `claim_check` needs at least 2 sources.
 
-Saves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Multiple tactics from one URL return `same_source_playbooks`. Use `create` with `title`, `summary`, `content`, and optional `my_notes`; or `note` with `playbook_id` / `private_playbook_id` and `my_notes`.
+Saves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Several tactics from one URL return `same_source_playbooks`.
 
 ## Local description
 
-Create a private Quiet Winners playbook locally (`local_pb_<slug>`) or attach `my_notes` stored alongside it. Spends no credits; never hard-deletes. To edit, fork, roll back, or archive, call `update_my_playbook`. Ask the user once before saving: list what you would save in plain words, one line each, in the user's language, without field names, types, tags, evidence levels, or ids; save on approval. Non-draft creates return `pending_verification` with `private_playbook_id` and no `url`: run `verify_my_playbook` (reviewer subagent if available), then reply in the user's language linking each `url` on its title, not the process or body; if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not. Drafts and `note` saves return `url` directly. Never call from scheduled runs.
+Save a growth tactic or a checked claim as a private Quiet Winners playbook in a local file (`local_pb_<slug>`), or the user's own notes on one. Spends no credits and never deletes anything. `action` says what to do:
+- `create` with `title`, `summary`, `content`, and optional `my_notes`: a new private playbook.
+- `note` with `my_notes` and either `private_playbook_id` or `playbook_id`: notes kept alongside a playbook.
 
-Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. Keep the body general and shareable; put user product details, project examples, `first_test`, and `runs` inside `my_notes`.
+To edit, fork, roll back, or archive one, call `update_my_playbook`.
 
-Write directly in the user's language like a builder sharing notes with a peer:
-- Draft every field natively, and write `title` freshly from the body (never translate titles).
+Ask the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A finished playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. Drafts and `note` return their `url` directly.
+
+Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. Keep the body general and shareable; put the user's product details, project examples, `first_test`, and `runs` in `my_notes`.
+
+Write in the user's language, like a builder sharing notes with a peer:
+- Draft every field natively, and write `title` from the finished body (never translate the source's title).
 - Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote.
-- Active `tactic` needs quoted `proof` or `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional. Active `L4` or `L5` `claim_check` needs >= 2 sources.
+- An active `tactic` needs quoted `proof` or `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional. An active `L4` or `L5` `claim_check` needs at least 2 sources.
 
-Saves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Multiple tactics from one URL return `same_source_playbooks`. Use `create` with `title`, `summary`, `content`, and optional `my_notes`; or `note` with `playbook_id` / `private_playbook_id` and `my_notes`.
+Saves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Several tactics from one URL return `same_source_playbooks`.
 
 ## Parameters
 
 ### action
 
-Operation: `create` (new private playbook, with optional `my_notes`) or `note` (attach or update `my_notes` on an existing private or official playbook without changing its body). Defaults to `note` when `playbook_id` or `private_playbook_id` is passed without `content`, otherwise `create`.
+`create` saves a new private playbook; `note` attaches or updates `my_notes` on an existing one without changing its body.
 
 ### playbook_id
 
@@ -43,10 +55,6 @@ Target private or official playbook identifier when `action` is `note`. If an ac
 ### private_playbook_id
 
 Target private playbook identifier when `action` is `note` (`local_pb_<slug>` locally or a hosted UUID). Omit for `create`.
-
-### storage
-
-Target storage (`hosted` or `local`) for `create` or `note`. Cloud servers store `hosted`; self-hosted servers store `local` and reject `hosted`.
 
 ### title
 
@@ -130,19 +138,7 @@ Only the reason the source itself gives. Omit when the source does not explain w
 
 ### content.why_it_works_quotes
 
-Required on active entries whenever `why_it_works` is present.
-
-### content.why_it_works_quotes[].ref
-
-Source citation id in `content.sources` (such as R1).
-
-### content.why_it_works_quotes[].text
-
-One continuous passage copied exactly from the source, in its original language, no longer than it takes to prove the point. No "..." joins; one list item per quote.
-
-### content.why_it_works_quotes[].from_image
-
-Set true when the quote was transcribed from an image or chart rather than page text.
+Required on active entries whenever `why_it_works` is present. Same fields as `content.proof[].quotes`.
 
 ### content.flow
 
@@ -176,9 +172,9 @@ Optional short metric specific to this tactic, never overall unrelated site traf
 
 Standalone factual summary of who they are, what they did, and observed before/after numbers. With three or more pairs of numbers, give only the headline pair here and put the rest in `comparison_table`.
 
-### content.proof[].host
+### content.proof[].site
 
-Optional normalized website hostname for display.
+Website the case is about, such as example.com. Leave it out when the source names none.
 
 ### content.proof[].when
 
@@ -234,19 +230,7 @@ Ordered cell values matching `columns`.
 
 ### content.comparison_table.quotes
 
-Verbatim original-language quotes from `sources` backing figures in the table.
-
-### content.comparison_table.quotes[].ref
-
-Source citation id in `content.sources`.
-
-### content.comparison_table.quotes[].text
-
-One continuous passage copied exactly from the source, in its original language, no longer than it takes to prove the point. No "..." joins; one list item per quote.
-
-### content.comparison_table.quotes[].from_image
-
-Set true when transcribed from an image or chart.
+Verbatim original-language quotes from `sources` backing figures in the table. Same fields as `content.proof[].quotes`.
 
 ### content.how_to
 
@@ -390,35 +374,11 @@ Opposing observation or source position.
 
 ### content.conflicts[].side_a_quotes
 
-Verbatim source quotes supporting `side_a`.
-
-### content.conflicts[].side_a_quotes[].ref
-
-Source citation id in `content.sources`.
-
-### content.conflicts[].side_a_quotes[].text
-
-One continuous passage copied exactly from the source, in its original language, no longer than it takes to prove the point. No "..." joins; one list item per quote.
-
-### content.conflicts[].side_a_quotes[].from_image
-
-Set true when transcribed from an image or chart.
+Verbatim source quotes supporting `side_a`. Same fields as `content.proof[].quotes`.
 
 ### content.conflicts[].side_b_quotes
 
-Verbatim source quotes supporting `side_b`.
-
-### content.conflicts[].side_b_quotes[].ref
-
-Source citation id in `content.sources`.
-
-### content.conflicts[].side_b_quotes[].text
-
-One continuous passage copied exactly from the source, in its original language, no longer than it takes to prove the point. No "..." joins; one list item per quote.
-
-### content.conflicts[].side_b_quotes[].from_image
-
-Set true when transcribed from an image or chart.
+Verbatim source quotes supporting `side_b`. Same fields as `content.proof[].quotes`.
 
 ### content.conflicts[].open_question
 

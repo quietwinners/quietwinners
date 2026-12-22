@@ -25,6 +25,7 @@ import {
   defaultCapUnits,
   defaultProvidersConfig,
   createToolDispatcher,
+  encodeCursor,
   defaultRegistry,
   doesMuteRuleMatch,
   encodeWatchCursor,
@@ -120,7 +121,7 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 105 questions, blocks, watch metadata, and 23 tools", () => {
     assert.equal(reg.questions.size, 105);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "3.13.0");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "4.0.0");
     assert.equal(MCP_CONTRACT.tools.length, 23);
     assert.equal(MCP_TOOL_NAMES.length, 23);
     assert.equal(MCP_ERROR_CODES.length, 47);
@@ -271,7 +272,7 @@ describe("plan state machine", () => {
 
 describe("validation, rules, judgments, and drafts", () => {
   test("validates tool arguments and answer values", () => {
-    assert.equal(validateToolArguments("plan_teardown", { site: "example.com", host: { browser: false, subagents: true } }), null);
+    assert.equal(validateToolArguments("plan_teardown", { site: "example.com", host_capabilities: { browser: false, subagents: true } }), null);
     const bad = validateToolArguments("plan_teardown", { site: "" });
     assert.ok(bad && bad.length > 0);
 
@@ -326,7 +327,7 @@ describe("validation, rules, judgments, and drafts", () => {
   });
 
   test("checks query items, freshness, judgments, and draft limits", () => {
-    assert.equal(checkQueryItems(reg, "traffic.rivals", [{ host: "stripe.com" }]).length, 0);
+    assert.equal(checkQueryItems(reg, "traffic.rivals", [{ rival_site: "stripe.com" }]).length, 0);
     assert.ok(checkQueryItems(reg, "traffic.rivals", [{}]).length > 0);
     assert.equal(ttlDays(reg, "timeline_data.registered"), Number.POSITIVE_INFINITY);
     assert.equal(ttlDays(reg, "traffic.visits"), 31);
@@ -1082,7 +1083,7 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
   test("validates query_site_data arguments", () => {
     assert.equal(
       validateToolArguments("query_site_data", {
-        host: "example.com",
+        site: "example.com",
         questions: ["traffic.visits", "search.overview"],
         max_credits: 10,
       }),
@@ -1242,7 +1243,6 @@ describe("contract 1.7.0 structured private playbooks", () => {
         custom_tags: ["bofu"],
         summary: "Capture switching intent.",
         content: makeSampleActiveContent(),
-        storage: "local",
       }),
       null,
     );
@@ -1259,7 +1259,6 @@ describe("contract 1.7.0 structured private playbooks", () => {
       validateToolArguments("update_my_playbook", {
         action: "fork",
         source_playbook_id: "pb_programmatic_seo",
-        storage: "local",
       }),
       null,
     );
@@ -1297,7 +1296,6 @@ describe("contract 1.7.0 structured private playbooks", () => {
           tags: [],
           notes: "Quick inbox idea without sources or tags yet.",
         },
-        storage: "local",
       }),
       null,
     );
@@ -1309,7 +1307,7 @@ describe("contract 1.7.0 structured private playbooks", () => {
         budget: "zero_budget",
         site_only: false,
         sort: "updated",
-        page: 1,
+        cursor: encodeCursor(5),
         include_private: true,
         limit: 5,
       }),
@@ -1322,9 +1320,6 @@ describe("contract 1.7.0 structured private playbooks", () => {
         source: "local",
         catalog_size: 0,
         total: 0,
-        page: 1,
-        limit: 20,
-        has_more: false,
         playbooks: [],
         private_playbooks: [
           {
@@ -2257,10 +2252,9 @@ describe("operator clues, watch estimates and the tools a self-hosted server off
         }
       }
     }
-    const archivedLocal = localTools.find((t) => t.name === "save_my_project").inputSchema.properties.archived.description;
-    assert.equal(archivedLocal, mcpToolTerms("save_my_project").local_parameters.archived);
-    const archivedCloud = listed.body.result.tools.find((t) => t.name === "save_my_project").inputSchema.properties.archived.description;
-    assert.match(archivedCloud, /get_watchlist/);
+    const tagsOf = (tools) => tools.find((t) => t.name === "search_playbooks").inputSchema.properties.tags.description;
+    assert.equal(tagsOf(localTools), mcpToolTerms("search_playbooks").local_parameters.tags);
+    assert.notEqual(tagsOf(localTools), tagsOf(listed.body.result.tools));
     const planLocal = localTools.find((t) => t.name === "plan_teardown").description;
     const planCloud = names.length && listed.body.result.tools.find((t) => t.name === "plan_teardown").description;
     assert.notEqual(planLocal, planCloud);

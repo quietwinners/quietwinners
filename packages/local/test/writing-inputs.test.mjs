@@ -52,9 +52,9 @@ describe("what a report is written from", () => {
     const offer = await call("plan_teardown", {
       site: SITE,
       mode: "find-a-direction",
-      host: { browser: false, subagents: false },
+      host_capabilities: { browser: false, subagents: false },
     });
-    plan = await call("confirm_teardown_plan", { plan_token: offer.plan_token });
+    plan = await call("confirm_teardown_plan", { action: "confirm", plan_token: offer.plan_token });
   });
 
   after(async () => {

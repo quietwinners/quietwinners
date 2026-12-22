@@ -6,13 +6,17 @@ Confirm, complete, cancel, or raise a plan
 
 ## Description
 
-For the main agent: confirm a Quiet Winners teardown quote with `plan_token` to create the plan, reserve credits, and start automatic data collection; complete a focused plan; cancel an active plan; or raise its credit cap. Research subagents must never call this tool.
+Act on a Quiet Winners teardown plan. `action` says what to do:
+- `confirm` with `plan_token`: creates the plan, reserves its credits and starts collecting data. Only after the user agrees to the quote of `plan_teardown`, or right away when `quote.credits` is 0.
+- `complete` with `plan_id`: closes a `focus`-only plan once its research is done, without a report. Settles the reservation and keeps every finding.
+- `raise_cap` with `plan_id` and `confirm_code`: raises the credit cap after the user agrees (`PLAN_CAP_REACHED`).
+- `cancel` with `plan_id`: stops the plan. Sources not started yet are not charged; collected data is not refunded.
 
-Use `action` `confirm` only after the user approves the quote from `plan_teardown` (or right away if `quote.credits` is 0). Use `complete` to close a `focus`-only plan once research finishes without saving a report (settling open reservations and keeping all findings; repeating returns `completed` with `CACHED_RESULT`). Use `cancel` to stop an active plan (unstarted sources are not charged; collected data is non-refundable), or `raise_cap` with `confirm_code` after user approval on `PLAN_CAP_REACHED`.
+For the main agent: research subagents never call this.
 
-Confirming returns `status` `collecting` with `plan_id`, `task_id`, `cards`, `agent_triggered_sources`, `reserved_credits`, and `max_credits`. A card is one short job: the questions of one unit, with the method files to follow. `waits_for` names the cards whose answers it builds on; `step` is the resulting order. Read the homepage and pricing page while data collects, call `get_task_result`, then hand out every card that waits for nothing at once, one subagent each when `runner` is `subagent`. Small cards may be merged. Failed admission checks close the plan (`SITE_NOT_ACCEPTED`) and release all reserved credits. Failed automatic sources return `PARTIAL_FAILURE` at zero charge; continue normally.
+Confirming returns `status` `collecting` with `plan_id`, `task_id`, `cards`, `agent_triggered_sources`, `reserved_credits`, and `max_credits`. A card is one short job: the questions of one unit, with the method files to follow. `waits_for` names the cards whose answers it builds on; `step` is the resulting order. Read the homepage and pricing page while data collects, call `get_task_result`, then hand out every card that waits for nothing at once, one subagent each when `runner` is `subagent`. Small cards may be merged. A site that fails the admission check closes the plan (`SITE_NOT_ACCEPTED`) and releases everything reserved. Failed automatic sources return `PARTIAL_FAILURE` at zero charge; continue normally.
 
-Repeating the same `plan_token` returns the first result while open (`PLAN_CLOSED` once closed). Price increases charge nothing and return `QUOTE_CHANGED` with a fresh `plan_token`; an active plan for the same site returns `PLAN_ALREADY_ACTIVE`.
+Repeating a `plan_token` returns the first result while the plan is open, then `PLAN_CLOSED`; repeating a `complete` returns the first result with `CACHED_RESULT`. A price increase charges nothing and returns `QUOTE_CHANGED` with a fresh `plan_token`; an active plan for the same site returns `PLAN_ALREADY_ACTIVE`.
 
 Examples:
 ```json
@@ -24,13 +28,16 @@ Examples:
 
 ## Local description
 
-For the main agent: confirm a Quiet Winners teardown with `plan_token` on this self-hosted server to create the plan and start automatic data collection; complete a focused plan; or cancel an active plan. Spends no Quiet Winners credits; research subagents must never call this tool.
+Act on a Quiet Winners teardown plan on this self-hosted server. Spends no Quiet Winners credits. `action` says what to do:
+- `confirm` with `plan_token`: creates the plan and starts collecting data. Call it right after `plan_teardown`.
+- `complete` with `plan_id`: closes a `focus`-only plan once its research is done, without a report. Every finding stays saved.
+- `cancel` with `plan_id`: stops the plan.
 
-Use `action` `confirm` right after `plan_teardown`. Use `complete` to close a `focus`-only plan once research finishes without saving a report (all findings stay saved; repeating returns `completed` with `CACHED_RESULT`). Use `cancel` to stop an active plan.
+For the main agent: research subagents never call this.
 
-Confirming returns `status` `collecting` with `plan_id`, `task_id`, `cards`, and `agent_triggered_sources`. A card is one short job: the questions of one unit, with the method files to follow. `waits_for` names the cards whose answers it builds on; `step` is the resulting order. Read the homepage and pricing page while data collects, call `get_task_result`, then hand out every card that waits for nothing at once, one subagent each when `runner` is `subagent`. Failed admission checks close the plan (`SITE_NOT_ACCEPTED`). The finished task lists each automatic source in `collected`; failed ones include a `note` (such as which keys supply it). Failed sources are gaps, not blockers: keep going.
+Confirming returns `status` `collecting` with `plan_id`, `task_id`, `cards`, and `agent_triggered_sources`. A card is one short job: the questions of one unit, with the method files to follow. `waits_for` names the cards whose answers it builds on; `step` is the resulting order. Read the homepage and pricing page while data collects, call `get_task_result`, then hand out every card that waits for nothing at once, one subagent each when `runner` is `subagent`. A site that fails the admission check closes the plan (`SITE_NOT_ACCEPTED`). The finished task lists each automatic source in `collected`; failed ones include a `note` (such as which keys supply it). Failed sources are gaps, not blockers: keep going.
 
-Repeating the same `plan_token` returns the first result while open, or `PLAN_CLOSED` once closed; an active plan for the same site returns `PLAN_ALREADY_ACTIVE`.
+Repeating a `plan_token` returns the first result while the plan is open, then `PLAN_CLOSED`; repeating a `complete` returns the first result with `CACHED_RESULT`; an active plan for the same site returns `PLAN_ALREADY_ACTIVE`.
 
 Examples:
 ```json
@@ -43,7 +50,7 @@ Examples:
 
 ### action
 
-Operation to run: `confirm` (default; creates the plan and starts collection with `plan_token`), `complete` (closes an active `plan_id` without saving a report and settles reservations), `cancel` (stops an active `plan_id` so unstarted sources are not charged), or `raise_cap` (raises the cap on `plan_id` with `confirm_code` from `PLAN_CAP_REACHED` after user approval).
+Operation to run: `confirm` creates the plan and starts collection, `complete` closes a finished plan without a report, `cancel` stops one, and `raise_cap` raises its credit cap. Each takes the fields listed for it in the description.
 
 ### plan_token
 
@@ -55,13 +62,13 @@ Plan id from an earlier `confirm` call. Required for `complete`, `cancel`, and `
 
 ### confirm_code
 
-One-time code from `PLAN_CAP_REACHED`. Required for `raise_cap` after the user approves the new cap; omit otherwise.
+One-time code from `PLAN_CAP_REACHED`, valid for 10 minutes. Required for `raise_cap` after the user approves the new cap; omit otherwise.
 
 ## Local parameters
 
 ### action
 
-Operation to run: `confirm` (default; creates the plan and starts collection with `plan_token`), `complete` (closes an active `plan_id` without saving a report), or `cancel` (stops an active `plan_id`). `raise_cap` does not apply on a self-hosted server.
+Operation to run: `confirm` creates the plan and starts collection, `complete` closes a finished plan without a report, and `cancel` stops one. `raise_cap` does not apply on a self-hosted server.
 
 ### confirm_code
 

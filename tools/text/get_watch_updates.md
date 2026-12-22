@@ -6,7 +6,7 @@ Read recent watchlist changes and radar updates
 
 ## Description
 
-Coming soon: until watchlists open on Quiet Winners, this tool replies that the feature is not open yet and spends no credits. Read recent changes for watched sites and operators on Quiet Winners, along with project radar alerts and private watch diffs. Read-only and spends no credits; cursors stay stateless on the client, so polling here never marks web items read or suppresses weekly digests.
+Read recent changes for watched sites and operators on Quiet Winners, along with project radar alerts and private watch diffs. Read-only and spends no credits; cursors stay stateless on the client, so polling here never marks web items read or suppresses weekly digests.
 
 Pass `project_id` for one project, `host` to match updates whose affected `host` equals that hostname (not `seed_host`), or omit both for the all-projects feed. Items carry `diff_source` (`site_diffs`, `user_watch_diffs`, or `project_radar_items`), `diff_type` (`pricing_changed`, `pricing_variants_detected`, `pricing_promo_detected`, `traffic_surge`, `traffic_drop`, `new_entrant`, `rank_jump`, `crash_watch_entered`, `site_down`, `sitemap_surge`, `blindspot`, `playbook_alert`, `operator_new_site_discovered`, `operator_site_traffic_event`, `operator_site_status_changed`, or future strings), `host`, `project_ids`, `account_level`, `data_month`, `summary`, and `created_at`.
 

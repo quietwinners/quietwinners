@@ -61,8 +61,8 @@ describe("reviews collected when a plan is confirmed", () => {
       assert.equal(validateToolResult(name, result), null, name);
       return result;
     };
-    const plan = await call("plan_teardown", { site: "acme.example", mode: "full", host: { browser: false, subagents: false } });
-    planId = (await call("confirm_teardown_plan", { plan_token: plan.plan_token })).plan_id;
+    const plan = await call("plan_teardown", { site: "acme.example", mode: "full", host_capabilities: { browser: false, subagents: false } });
+    planId = (await call("confirm_teardown_plan", { action: "confirm", plan_token: plan.plan_token })).plan_id;
   });
 
   after(async () => {

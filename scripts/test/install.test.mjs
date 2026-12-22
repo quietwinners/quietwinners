@@ -85,6 +85,17 @@ test('a guide that no host produces fails the check', () => {
   assert.match(r.out, /install\/old-agent\.md: no host in install\/hosts\.json produces it/);
 });
 
+test('a guide leaves scheduled prompts out until servers list the tool they call', () => {
+  const data = JSON.parse(readFileSync(join(ROOT, 'install', 'hosts.json'), 'utf8'));
+  const index = JSON.parse(readFileSync(join(ROOT, 'tools', 'index.json'), 'utf8'));
+  const listed = index.tools.includes(data.scheduled_tasks_need);
+  for (const host of data.hosts.filter((h) => h.scheduled_tasks?.length)) {
+    const text = readFileSync(join(ROOT, 'install', `${host.id}.md`), 'utf8');
+    assert.equal(text.includes(`## ${data.labels.scheduled_tasks}`), listed, host.id);
+    assert.equal(text.includes(data.scheduled_tasks_need), listed, host.id);
+  }
+});
+
 test('scheduled task templates default only to get_watch_updates with read-only token and 401 expiry guidance', () => {
   const data = JSON.parse(readFileSync(join(ROOT, 'install', 'hosts.json'), 'utf8'));
   const withSchedules = data.hosts.filter((h) => Array.isArray(h.scheduled_tasks) && h.scheduled_tasks.length > 0);

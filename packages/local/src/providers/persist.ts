@@ -70,7 +70,7 @@ export function deriveProviderFindingIdentity(
   }
   const hash = createHash("sha256").update(canonical).digest("hex").slice(0, 12);
   const paramLabel =
-    params?.host ??
+    params?.rival_site ??
     params?.keyword ??
     params?.query ??
     params?.url ??

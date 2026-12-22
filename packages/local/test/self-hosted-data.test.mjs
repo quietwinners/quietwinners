@@ -125,7 +125,7 @@ function qwPriced(needed) {
     return {
       structuredContent: {
         status: "done",
-        host: call.args.host,
+        site: call.args.site,
         provider: "quietwinners",
         results: call.args.questions.map((question) => ({
           question,
@@ -133,7 +133,7 @@ function qwPriced(needed) {
           charged_credits: needed / call.args.questions.length,
           as_of: "2026-12-01",
           value: { note: `fake ${question}` },
-          summary: `Fake ${question} for ${call.args.host}.`,
+          summary: `Fake ${question} for ${call.args.site}.`,
           error_code: null,
         })),
         charged_credits: needed,
@@ -173,11 +173,12 @@ async function teardown(runtime) {
   const plan = await runtime.dispatch("plan_teardown", {
     site: "example.com",
     mode: "find-a-direction",
-    host: { browser: true, subagents: true },
+    host_capabilities: { browser: true, subagents: true },
   });
   assert.equal(plan.type, "ok", JSON.stringify(plan));
   assert.equal(plan.value.quote.credits, 0, "a self-hosted plan quotes no credits");
   const confirmed = await runtime.dispatch("confirm_teardown_plan", {
+    action: "confirm",
     plan_token: plan.value.plan_token,
   });
   assert.equal(confirmed.type, "ok", JSON.stringify(confirmed));
@@ -294,7 +295,7 @@ describe("self-hosted data providers in teardowns", () => {
       // query_site_data behaves the same: the error comes back, nothing switches provider.
       const before = fake.calls.length;
       const direct = await runtime.dispatch("query_site_data", {
-        host: "example.com",
+        site: "example.com",
         questions: ["traffic.visits"],
         max_credits: 10,
       });
@@ -319,7 +320,7 @@ describe("Quiet Winners data credits", () => {
     });
     try {
       const quoteOnly = await runtime.dispatch("query_site_data", {
-        host: "example.com",
+        site: "example.com",
         questions: ["ads.libraries"],
       });
       assert.equal(quoteOnly.type, "error");
@@ -328,7 +329,7 @@ describe("Quiet Winners data credits", () => {
       assert.match(quoteOnly.message ?? "", /for 6 credits/);
 
       const tooLow = await runtime.dispatch("query_site_data", {
-        host: "example.com",
+        site: "example.com",
         questions: ["ads.libraries"],
         max_credits: 2,
       });
@@ -344,7 +345,7 @@ describe("Quiet Winners data credits", () => {
       );
 
       const approved = await runtime.dispatch("query_site_data", {
-        host: "example.com",
+        site: "example.com",
         questions: ["ads.libraries"],
         max_credits: 6,
       });
@@ -382,7 +383,7 @@ describe("Quiet Winners data credits", () => {
     });
     try {
       const out = await runtime.dispatch("query_site_data", {
-        host: "example.com",
+        site: "example.com",
         questions: ["traffic.visits"],
         max_credits: 3,
       });
@@ -410,7 +411,7 @@ describe("Quiet Winners data credits", () => {
     });
     try {
       const out = await runtime.dispatch("query_site_data", {
-        host: "example.com",
+        site: "example.com",
         questions: ["ads.libraries"],
         max_credits: 1,
       });
@@ -465,11 +466,11 @@ describe("a self-hosted teardown without keys has no dead ends", () => {
       const plan = await runtime.dispatch("plan_teardown", {
         site: "example.com",
         mode: "quick",
-        host: { browser: false, subagents: false },
+        host_capabilities: { browser: false, subagents: false },
       });
       assert.equal(plan.type, "ok", JSON.stringify(plan));
       assert.equal(plan.value.quote.credits, 0);
-      const confirmed = await runtime.dispatch("confirm_teardown_plan", { plan_token: plan.value.plan_token });
+      const confirmed = await runtime.dispatch("confirm_teardown_plan", { action: "confirm", plan_token: plan.value.plan_token });
       assert.equal(confirmed.type, "ok", JSON.stringify(confirmed));
       const planId = confirmed.value.plan_id;
 
@@ -544,9 +545,9 @@ describe("a self-hosted teardown without keys has no dead ends", () => {
       const plan = await runtime.dispatch("plan_teardown", {
         site: "example.com",
         mode: "quick",
-        host: { browser: false, subagents: false },
+        host_capabilities: { browser: false, subagents: false },
       });
-      const confirmed = await runtime.dispatch("confirm_teardown_plan", { plan_token: plan.value.plan_token });
+      const confirmed = await runtime.dispatch("confirm_teardown_plan", { action: "confirm", plan_token: plan.value.plan_token });
       assert.equal(confirmed.type, "ok", JSON.stringify(confirmed));
       const planId = confirmed.value.plan_id;
       await runtime.dispatch("confirm_teardown_plan", { action: "cancel", plan_id: planId });
@@ -581,9 +582,9 @@ async function saveQuickReport(runtime, key) {
   const plan = await runtime.dispatch("plan_teardown", {
     site: "example.com",
     mode: "quick",
-    host: { browser: false, subagents: false },
+    host_capabilities: { browser: false, subagents: false },
   });
-  const confirmed = await runtime.dispatch("confirm_teardown_plan", { plan_token: plan.value.plan_token });
+  const confirmed = await runtime.dispatch("confirm_teardown_plan", { action: "confirm", plan_token: plan.value.plan_token });
   assert.equal(confirmed.type, "ok", JSON.stringify(confirmed));
   const research = await runtime.dispatch("get_site_research", {
     site: "example.com",
@@ -732,9 +733,9 @@ describe("judgments this server does not run", () => {
       const plan = await runtime.dispatch("plan_teardown", {
         site: "example.com",
         mode: "quick",
-        host: { browser: false, subagents: false },
+        host_capabilities: { browser: false, subagents: false },
       });
-      const confirmed = await runtime.dispatch("confirm_teardown_plan", { plan_token: plan.value.plan_token });
+      const confirmed = await runtime.dispatch("confirm_teardown_plan", { action: "confirm", plan_token: plan.value.plan_token });
       const planId = confirmed.value.plan_id;
       for (const judgment of ["revenue", "engine"]) {
         const judged = await runtime.dispatch("run_site_judgment", { plan_id: planId, judgment, level: "quick" });
@@ -789,9 +790,9 @@ describe("judgment hints follow the research", () => {
       const plan = await runtime.dispatch("plan_teardown", {
         site: "example.com",
         mode: "quick",
-        host: { browser: false, subagents: false },
+        host_capabilities: { browser: false, subagents: false },
       });
-      const confirmed = await runtime.dispatch("confirm_teardown_plan", { plan_token: plan.value.plan_token });
+      const confirmed = await runtime.dispatch("confirm_teardown_plan", { action: "confirm", plan_token: plan.value.plan_token });
       const planId = confirmed.value.plan_id;
       const before = await runtime.dispatch("get_site_research", { site: "example.com", plan_id: planId });
       assert.equal((before.next ?? []).some((n) => n.hint === "RUN_JUDGMENT"), false);

@@ -4,6 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import {
   defaultRegistry,
   isMcpToolName,
+  MCP_CONTRACT,
   MCP_TOOL_NAMES,
   type McpErrorCode,
   mcpToolDefinition,
@@ -180,6 +181,12 @@ import {
   validatePlaybookMyNotes,
   validatePlaybookReviewChecks,
   verifyPlaybookQuotesAgainstPages,
+  storedCaseArgs,
+  toolCaseOutcome,
+  joinReviewPackets,
+  reviewedPlaybookIds,
+  reviewPacketChars,
+  type BoundedInspectPayload,
 } from "./playbook/index.js";
 import type {
   AppendProjectLogInput,
@@ -424,7 +431,7 @@ async function handlePlanTeardown(
   args: Record<string, unknown>,
 ): Promise<McpToolOutcome> {
   const site = requireSite(args.site);
-  const hostCaps = args.host as { browser: boolean; subagents: boolean };
+  const hostCaps = args.host_capabilities as { browser: boolean; subagents: boolean };
   const scoped = normalizeScope(reg, {
     mode: args.mode as string | undefined,
     focus: args.focus as string[] | undefined,
@@ -520,7 +527,9 @@ async function handlePlanTeardown(
   if (isLongWithoutSubagents(cards, hostCaps)) {
     notices.push(notice("LONG_RUN_WITHOUT_SUBAGENTS", "host_effort"));
   }
-  next.push(nextStep(quote.totalUnits === 0 ? "CONFIRM_FREE_PLAN" : "CONFIRM_AFTER_USER_AGREES"));
+  next.push(
+    nextStep(quote.totalUnits === 0 ? "CONFIRM_FREE_PLAN" : "CONFIRM_AFTER_USER_AGREES", { action: "confirm" }),
+  );
 
   return okOutcome(
     {
@@ -579,6 +588,7 @@ async function handlePlanTeardown(
       official_report: official,
       plan_token: token,
       plan_token_expires_at: expiresAt.toISOString(),
+      ...(skill ? {} : { quick_guide: MCP_CONTRACT.skillGuide }),
     },
     { notices, next },
   );
@@ -613,7 +623,7 @@ async function handleConfirmTeardownPlan(
   reg: Registry,
   args: Record<string, unknown>,
 ): Promise<McpToolOutcome> {
-  const action = args.action === undefined ? "confirm" : args.action;
+  const { action } = args;
   const now = ports.clock.now();
 
   const argProblems = confirmPlanProblems(args);
@@ -2462,7 +2472,7 @@ async function handleQueryDataSource(
         layer: "private",
         findingId: dataFindingId(question, paramsSha),
         question,
-        param: item.params.host ?? stableParamsJson(item.params),
+        param: item.params.rival_site ?? stableParamsJson(item.params),
         level: "quick",
         status: findingStatus,
         state: "valid",
@@ -3330,6 +3340,21 @@ async function findActiveForkForOfficialPlaybook(
   );
 }
 
+/**
+ * The text of a playbook file when it says something its structured content does not: it was written
+ * by hand, or edited since. Otherwise the text is the content over again, and is left out.
+ */
+function handWrittenBody(item: {
+  title: string;
+  summary: string;
+  content: PlaybookContent;
+  bodyMarkdown: string;
+}): string | null {
+  const words = (text: string) => text.replace(/\s+/g, " ").trim();
+  const rendered = renderPlaybookMarkdown(item.title, item.summary, item.content);
+  return words(item.bodyMarkdown) === words(rendered) ? null : item.bodyMarkdown;
+}
+
 function formatPrivatePlaybookDetail(
   ports: CorePorts,
   item: StoredPrivatePlaybookDetail,
@@ -3339,15 +3364,10 @@ function formatPrivatePlaybookDetail(
   options?: { withholdUrl?: boolean },
 ): Record<string, unknown> {
   const contentWithIds = ensurePlaybookStepIds(item.content);
-  const projectedContent = projectPlaybookContentFields(contentWithIds, fields);
-  const bodyMarkdown =
-    fields && fields.length > 0
-      ? renderPlaybookMarkdown(item.title, item.summary, projectedContent)
-      : item.bodyMarkdown;
   return {
     ...formatPrivatePlaybookSummary(ports, item, options),
-    content: projectedContent,
-    body_markdown: bodyMarkdown,
+    content: projectPlaybookContentFields(contentWithIds, fields),
+    body_markdown: handWrittenBody(item),
     ...(myNotes !== undefined ? { my_notes: myNotes } : {}),
     ...(includeRevisions
       ? {
@@ -3360,7 +3380,7 @@ function formatPrivatePlaybookDetail(
             summary: rev.summary,
             applies_to: rev.appliesTo,
             content: rev.content,
-            body_markdown: rev.bodyMarkdown,
+            body_markdown: handWrittenBody(rev),
             source: rev.source,
             created_at: rev.createdAt,
           })),
@@ -3506,9 +3526,6 @@ async function handleSearchPlaybooks(
         source: "local",
         catalog_size: 0,
         total: 0,
-        page: 1,
-        limit: 20,
-        has_more: false,
         playbooks: [],
         summary_page: null,
         local_guidance:
@@ -3535,9 +3552,6 @@ async function handleSearchPlaybooks(
         source: "local",
         catalog_size: localCatalogSize,
         total: 0,
-        page: 1,
-        limit: 20,
-        has_more: false,
         playbooks: [],
         catalog: { groups: [] },
         local_guidance:
@@ -3557,12 +3571,7 @@ async function handleSearchPlaybooks(
   const includePrivate = args.include_private === true;
   const includeSuperseded = args.include_superseded === true;
   const siteOnly = args.site_only === true;
-  const page =
-    typeof args.page === "number" && Number.isInteger(args.page) && args.page >= 1 ? args.page : 1;
-  const limit =
-    typeof args.limit === "number" && Number.isInteger(args.limit)
-      ? Math.max(1, Math.min(50, args.limit))
-      : 20;
+  const limit = typeof args.limit === "number" ? args.limit : 20;
 
   const ctxOverride =
     args.context_override && typeof args.context_override === "object"
@@ -3661,10 +3670,7 @@ async function handleSearchPlaybooks(
     );
   }
 
-  const total = allLocalMatched.length;
-  const offset = (page - 1) * limit;
-  const localItems = allLocalMatched.slice(offset, offset + limit);
-  const hasMore = offset + localItems.length < total;
+  const { items: localItems, next: nextCursor } = pageOf(allLocalMatched, args, 50);
 
   const dirNote = ports.playbooks
     ? `This self-hosted server reads only your own YAML or Markdown playbooks from ${ports.playbooks.playbooksDir} (set QUIETWINNERS_PLAYBOOKS_DIR to use another folder).`
@@ -3689,10 +3695,8 @@ async function handleSearchPlaybooks(
       as_of_month: null,
       source: "local",
       catalog_size: localCatalogSize,
-      total,
-      page,
-      limit,
-      has_more: hasMore,
+      total: allLocalMatched.length,
+      next_cursor: nextCursor,
       playbooks: localItems.map((item) => ({
         playbook_id: item.playbookId,
         title: item.title,
@@ -3782,10 +3786,6 @@ async function handleGetPlaybook(
       ? await resolveLocalRelatedPlaybooks(ports, contentWithIds.related)
       : undefined;
     const projectedContent = projectPlaybookContentFields(contentWithIds, fields);
-    const bodyMarkdown =
-      fields && fields.length > 0
-        ? renderPlaybookMarkdown(localMatch.title, localMatch.summary, projectedContent)
-        : localMatch.bodyMarkdown;
     const steps = contentWithIds.how_to?.steps ?? [];
     const prefixedPrivateId = isLocalPrivatePlaybookId(localMatch.playbookId)
       ? null
@@ -3829,7 +3829,7 @@ async function handleGetPlaybook(
         is_sample: false,
         applies_to: localMatch.appliesTo,
         content: projectedContent,
-        body_markdown: bodyMarkdown,
+        body_markdown: handWrittenBody(localMatch),
         ...(ports.playbookNotes ? { my_notes: myNotes } : {}),
       },
       stats: null,
@@ -4103,7 +4103,7 @@ async function handleGetMyPlaybooks(
           next_cursor: null,
         },
         withholdUrl
-          ? { next: [nextStep("VERIFY_PLAYBOOK", { private_playbook_id: found.privatePlaybookId })] }
+          ? { next: [nextStep("VERIFY_PLAYBOOK", { action: "inspect", private_playbook_id: found.privatePlaybookId })] }
           : {},
       );
     };
@@ -4369,8 +4369,8 @@ function mapSavePrivatePlaybookResult(
       updated_at: pb.updatedAt,
     };
     const nextSteps: McpNextStep[] = [
-      nextStep("VERIFY_PLAYBOOK", { private_playbook_id: pb.privatePlaybookId }),
-      ...(catchupIds ?? []).map((id) => nextStep("VERIFY_PLAYBOOK", { private_playbook_id: id })),
+      nextStep("VERIFY_PLAYBOOK", { action: "inspect", private_playbook_id: pb.privatePlaybookId }),
+      ...(catchupIds ?? []).map((id) => nextStep("VERIFY_PLAYBOOK", { action: "inspect", private_playbook_id: id })),
     ];
     return okOutcome(pendingPayload, { next: nextSteps });
   }
@@ -4419,8 +4419,8 @@ function mapSavePrivatePlaybookResult(
   const nextSteps: McpNextStep[] = [
     ...(url
       ? [nextStep("SHARE_LINK", { url })]
-      : [nextStep("VERIFY_PLAYBOOK", { private_playbook_id: pb.privatePlaybookId })]),
-    ...(catchupIds ?? []).map((id) => nextStep("VERIFY_PLAYBOOK", { private_playbook_id: id })),
+      : [nextStep("VERIFY_PLAYBOOK", { action: "inspect", private_playbook_id: pb.privatePlaybookId })]),
+    ...(catchupIds ?? []).map((id) => nextStep("VERIFY_PLAYBOOK", { action: "inspect", private_playbook_id: id })),
   ];
   return okOutcome(saved, { next: nextSteps });
 }
@@ -4433,46 +4433,6 @@ const CHANGE_TYPE_CHOICES =
 const CHANGE_TYPE_PROBLEM = `must be one of ${CHANGE_TYPE_CHOICES}`;
 // The only patch keys a CHECK takes: judgments about official playbooks and the official base.
 const CHECK_PATCH_KEYS = new Set(["mark_official_checked", "set_official_relations", "set_upstream"]);
-
-function resolveSavePlaybookAction(args: Record<string, unknown>): SavePlaybookAction {
-  if (args.action === "create" || args.action === "note") {
-    return args.action;
-  }
-  if (args.content !== undefined) return "create";
-  if (
-    args.my_notes !== undefined &&
-    (args.private_playbook_id !== undefined || args.playbook_id !== undefined)
-  ) {
-    return "note";
-  }
-  return "create";
-}
-
-function resolveUpdatePlaybookAction(args: Record<string, unknown>): UpdatePlaybookAction {
-  if (
-    args.action === "evolve" ||
-    args.action === "fork" ||
-    args.action === "rollback" ||
-    args.action === "archive"
-  ) {
-    return args.action;
-  }
-  if (args.source_playbook_id !== undefined) return "fork";
-  if (args.rollback_to_version !== undefined) return "rollback";
-  if (args.evolution_action !== undefined || args.patch !== undefined) return "evolve";
-  if (
-    args.archived !== undefined &&
-    args.title === undefined &&
-    args.custom_tags === undefined &&
-    args.summary === undefined &&
-    args.content === undefined &&
-    args.applies_to === undefined &&
-    args.my_notes === undefined
-  ) {
-    return "archive";
-  }
-  return "evolve";
-}
 
 function asPlaybookAppliesTo(raw: unknown): PlaybookAppliesTo | undefined {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
@@ -4603,7 +4563,7 @@ async function handleSaveMyPlaybook(
       });
     }
   }
-  if (args.action !== undefined && args.action !== "create" && args.action !== "note") {
+  if (args.action !== "create" && args.action !== "note") {
     problems.push({
       path: "action",
       problem: 'save_my_playbook supports "create" or "note"; use update_my_playbook for evolve, fork, rollback, or archive',
@@ -4632,9 +4592,7 @@ async function handleSaveMyPlaybook(
     problems.push({ path: "validate_only", problem: "must be a boolean" });
   }
 
-  const requestedStorage =
-    args.storage === "hosted" || args.storage === "local" ? args.storage : undefined;
-  const action = resolveSavePlaybookAction(args);
+  const action = args.action as SavePlaybookAction;
   const nowIso = ports.clock.now().toISOString();
   const validateOnly = args.validate_only === true;
   const dryRun = validateOnly ? { dryRun: true } : {};
@@ -4857,7 +4815,7 @@ async function handleSaveMyPlaybook(
         updated_at: nowIso,
       },
       withholdUrl
-        ? { next: [nextStep("VERIFY_PLAYBOOK", { private_playbook_id: targetPlaybookId })] }
+        ? { next: [nextStep("VERIFY_PLAYBOOK", { action: "inspect", private_playbook_id: targetPlaybookId })] }
         : url
           ? { next: [nextStep("SHARE_LINK", { url })] }
           : {},
@@ -4892,19 +4850,6 @@ async function handleSaveMyPlaybook(
 
   const parsedMyNotes = parseMyNotesArg(args.my_notes);
 
-  const targetStorage =
-    requestedStorage ?? (ports.privatePlaybooks?.storage === "hosted" ? "hosted" : "local");
-  if (targetStorage === "hosted" && ports.privatePlaybooks?.storage !== "hosted") {
-    throw new McpToolError("INVALID_ARGUMENTS", {
-      fields: [
-        {
-          path: "storage",
-          problem:
-            "hosted storage is part of the Quiet Winners cloud version; this self-hosted server keeps playbooks as local files",
-        },
-      ],
-    });
-  }
   if (!ports.privatePlaybooks) {
     throw new McpToolError(
       "SERVICE_UNAVAILABLE",
@@ -5051,9 +4996,7 @@ async function handleUpdateMyPlaybook(
     }
   }
 
-  const requestedStorage =
-    args.storage === "hosted" || args.storage === "local" ? args.storage : undefined;
-  const action = resolveUpdatePlaybookAction(args);
+  const action = args.action as UpdatePlaybookAction;
   const nowIso = ports.clock.now().toISOString();
   const validateOnly = args.validate_only === true;
   const dryRun = validateOnly ? { dryRun: true } : {};
@@ -5136,20 +5079,6 @@ async function handleUpdateMyPlaybook(
 
     const parsedMyNotes = parseMyNotesArg(args.my_notes);
 
-    const targetStorage =
-      requestedStorage ?? (ports.privatePlaybooks?.storage === "hosted" ? "hosted" : "local");
-
-    if (targetStorage === "hosted" && ports.privatePlaybooks?.storage !== "hosted") {
-      throw new McpToolError("INVALID_ARGUMENTS", {
-        fields: [
-          {
-            path: "storage",
-            problem:
-              "hosted storage is part of the Quiet Winners cloud version; this self-hosted server keeps playbooks as local files",
-          },
-        ],
-      });
-    }
 
     if (!ports.privatePlaybooks) {
       throw new McpToolError(
@@ -5396,20 +5325,8 @@ async function handleUpdateMyPlaybook(
     });
   }
 
-  const isLocalId = isLocalPrivatePlaybookId(rawId);
-  if (isLocalId && requestedStorage === "hosted") {
-    problems.push({
-      path: "storage",
-      problem: "local private_playbook_id cannot target hosted storage",
-    });
-  }
-  if (!isLocalId && requestedStorage === "local") {
-    problems.push({
-      path: "storage",
-      problem: "hosted private_playbook_id cannot target local storage",
-    });
-  }
 
+  const isLocalId = isLocalPrivatePlaybookId(rawId);
   if (action === "rollback") {
     if (args.rollback_to_version === undefined) {
       problems.push({
@@ -5824,13 +5741,36 @@ async function handleUpdateMyPlaybook(
 
 type VerifyPlaybookAction = "inspect" | "read_source" | "submit";
 
-function resolveVerifyPlaybookAction(args: Record<string, unknown>): VerifyPlaybookAction {
-  if (args.action === "inspect" || args.action === "read_source" || args.action === "submit") {
-    return args.action;
+/** A playbook a reviewer may work on: stored here, and not archived. */
+async function reviewablePlaybook(
+  store: NonNullable<CorePorts["privatePlaybooks"]>,
+  id: string,
+): Promise<StoredPrivatePlaybookDetail> {
+  const isLocalId = isLocalPrivatePlaybookId(id);
+  if (isLocalId && store.storage !== "local") {
+    throw new McpToolError("PRIVATE_PLAYBOOK_NOT_FOUND", { private_playbook_id: id });
   }
-  if (args.checks !== undefined) return "submit";
-  if (args.source_ref !== undefined) return "read_source";
-  return "inspect";
+  if (!isLocalId && store.storage !== "hosted") {
+    throw new McpToolError(
+      "PRIVATE_PLAYBOOK_NOT_FOUND",
+      { private_playbook_id: id },
+      undefined,
+      "This self-hosted server verifies only your own local playbook files, whose ids start with `local_pb_`.",
+    );
+  }
+  const detail = await store.getPrivatePlaybook(id);
+  if (!detail) throw new McpToolError("PRIVATE_PLAYBOOK_NOT_FOUND", { private_playbook_id: id });
+  if (detail.archived) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [
+        {
+          path: "private_playbook_id",
+          problem: `${id} is archived and cannot be verified; restore it first`,
+        },
+      ],
+    });
+  }
+  return detail;
 }
 
 async function handleVerifyMyPlaybook(
@@ -5838,26 +5778,22 @@ async function handleVerifyMyPlaybook(
   args: Record<string, unknown>,
 ): Promise<McpToolOutcome> {
   const problems: Array<{ path: string; problem: string }> = [];
-  if (
-    args.action !== undefined &&
-    args.action !== "inspect" &&
-    args.action !== "read_source" &&
-    args.action !== "submit"
-  ) {
+  if (args.action !== "inspect" && args.action !== "read_source" && args.action !== "submit") {
     problems.push({
       path: "action",
       problem: 'must be one of "inspect", "read_source", or "submit"',
     });
   }
-  const rawId = typeof args.private_playbook_id === "string" ? args.private_playbook_id : "";
-  if (!isSafePrivatePlaybookId(rawId)) {
+  const reviewed = reviewedPlaybookIds(args);
+  problems.push(...reviewed.problems);
+  if (!reviewed.ids.every(isSafePrivatePlaybookId)) {
     problems.push({
-      path: "private_playbook_id",
-      problem: "valid private playbook identifier is required",
+      path: args.private_playbook_ids === undefined ? "private_playbook_id" : "private_playbook_ids",
+      problem: "not a valid private playbook id",
     });
   }
 
-  const action = resolveVerifyPlaybookAction(args);
+  const action = args.action as VerifyPlaybookAction;
   if (action === "inspect") {
     for (const key of [
       "source_ref",
@@ -5964,33 +5900,9 @@ async function handleVerifyMyPlaybook(
     );
   }
 
-  const isLocalId = isLocalPrivatePlaybookId(rawId);
-  if (isLocalId && ports.privatePlaybooks.storage !== "local") {
-    throw new McpToolError("PRIVATE_PLAYBOOK_NOT_FOUND", { private_playbook_id: rawId });
-  }
-  if (!isLocalId && ports.privatePlaybooks.storage !== "hosted") {
-    throw new McpToolError(
-      "PRIVATE_PLAYBOOK_NOT_FOUND",
-      { private_playbook_id: rawId },
-      undefined,
-      "This self-hosted server verifies only your own local playbook files, whose ids start with `local_pb_`.",
-    );
-  }
-
-  const detail = await ports.privatePlaybooks.getPrivatePlaybook(rawId);
-  if (!detail) {
-    throw new McpToolError("PRIVATE_PLAYBOOK_NOT_FOUND", { private_playbook_id: rawId });
-  }
-  if (detail.archived) {
-    throw new McpToolError("INVALID_ARGUMENTS", {
-      fields: [
-        {
-          path: "private_playbook_id",
-          problem: "archived playbooks cannot be verified; restore the playbook before verifying",
-        },
-      ],
-    });
-  }
+  const store = ports.privatePlaybooks;
+  const details = await Promise.all(reviewed.ids.map((id) => reviewablePlaybook(store, id)));
+  const detail = details[0]!;
 
   const nowIso = ports.clock.now().toISOString();
   const playbookUrl = ports.privatePlaybooks.playbookUrl?.bind(ports.privatePlaybooks);
@@ -6004,59 +5916,69 @@ async function handleVerifyMyPlaybook(
     okOutcome(
       {
         status: "fetching",
-        private_playbook_id: detail.privatePlaybookId,
+        private_playbook_ids: reviewed.ids,
         retry_after_seconds: fetched.retryAfterSeconds,
         fetched_urls: fetched.fetchedUrls,
         pending_urls: fetched.pendingUrls,
         total_urls: fetched.totalUrls,
       },
-      { next: [nextStep("VERIFY_PLAYBOOK", { private_playbook_id: detail.privatePlaybookId })] },
+      {
+        next: [
+          nextStep(
+            "VERIFY_PLAYBOOK",
+            action === "read_source" ? { ...args } : { action: "inspect", private_playbook_ids: reviewed.ids },
+          ),
+        ],
+      },
     );
 
   // ---- Action: inspect ----
   if (action === "inspect") {
-    const urls = collectFetchableSourceUrls(detail.content.sources);
+    const verification = ports.playbookVerification;
+    const urls = [...new Set(details.flatMap((d) => collectFetchableSourceUrls(d.content.sources)))];
     const fetched =
       urls.length > 0
-        ? await ports.playbookVerification.fetchSourcePages(urls)
+        ? await verification.fetchSourcePages(urls)
         : ({ status: "ready", pages: new Map() } as const);
     if (fetched.status === "fetching") {
       return fetchingOutcome(fetched);
     }
-
-    const fingerprint = computePlaybookReviewFingerprint(detail);
-    const reviewToken = generatePlaybookReviewToken(detail.baseVersion, fingerprint);
-    const existingState = await ports.playbookVerification.getVerificationState(detail.privatePlaybookId);
-    await ports.playbookVerification.setVerificationState({
-      privatePlaybookId: detail.privatePlaybookId,
-      status: existingState?.status ?? (detail.knowledgeStatus === "draft" ? "not_required" : "unverified"),
-      verifiedAt: existingState?.verifiedAt ?? null,
-      nudgeCount: existingState?.nudgeCount ?? 0,
-      lastNudgedAt: existingState?.lastNudgedAt ?? null,
-      sourceState: existingState?.sourceState ?? null,
-      updatedAt: existingState?.updatedAt ?? nowIso,
-      inspectToken: reviewToken,
-      inspectFingerprint: fingerprint,
-      verifiedFingerprint: existingState?.verifiedFingerprint ?? null,
-    });
-
-    const quoteReport = verifyPlaybookQuotesAgainstPages(detail.content, fetched.pages);
     const projects = ports.projects
       ? sanitizeProjectsForReview(await ports.projects.listProjects({ includeArchived: false }))
       : [];
 
-    const payload = buildBoundedInspectPayload({
-      storage: detail.storage,
-      privatePlaybookId: detail.privatePlaybookId,
-      reviewToken,
-      playbook: sanitizePlaybookForReview(detail),
-      projects,
-      sources: detail.content.sources ?? [],
-      pagesByNormalizedUrl: fetched.pages,
-      quoteReport,
-    });
-
-    return okOutcome({ ...payload });
+    const packets: BoundedInspectPayload[] = [];
+    for (const item of details) {
+      const fingerprint = computePlaybookReviewFingerprint(item);
+      const reviewToken = generatePlaybookReviewToken(item.baseVersion, fingerprint);
+      const existingState = await verification.getVerificationState(item.privatePlaybookId);
+      await verification.setVerificationState({
+        privatePlaybookId: item.privatePlaybookId,
+        status: existingState?.status ?? (item.knowledgeStatus === "draft" ? "not_required" : "unverified"),
+        verifiedAt: existingState?.verifiedAt ?? null,
+        nudgeCount: existingState?.nudgeCount ?? 0,
+        lastNudgedAt: existingState?.lastNudgedAt ?? null,
+        sourceState: existingState?.sourceState ?? null,
+        updatedAt: existingState?.updatedAt ?? nowIso,
+        inspectToken: reviewToken,
+        inspectFingerprint: fingerprint,
+        verifiedFingerprint: existingState?.verifiedFingerprint ?? null,
+      });
+      packets.push(
+        buildBoundedInspectPayload({
+          storage: item.storage,
+          privatePlaybookId: item.privatePlaybookId,
+          reviewToken,
+          playbook: sanitizePlaybookForReview(item),
+          projects,
+          sources: item.content.sources ?? [],
+          pagesByNormalizedUrl: fetched.pages,
+          quoteReport: verifyPlaybookQuotesAgainstPages(item.content, fetched.pages),
+          maxResponseChars: reviewPacketChars(details.length),
+        }),
+      );
+    }
+    return okOutcome({ ...joinReviewPackets(packets as [BoundedInspectPayload, ...BoundedInspectPayload[]]) });
   }
 
   // ---- Action: read_source ----
@@ -6118,7 +6040,7 @@ async function handleVerifyMyPlaybook(
         private_playbook_id: detail.privatePlaybookId,
         current_base_version: detail.baseVersion,
       },
-      [nextStep("VERIFY_PLAYBOOK", { private_playbook_id: detail.privatePlaybookId })],
+      [nextStep("VERIFY_PLAYBOOK", { action: "inspect", private_playbook_id: detail.privatePlaybookId })],
       'The playbook changed after inspect or the review_token is invalid/expired. Call verify_my_playbook with action "inspect" first and submit against the current version.',
     );
   }
@@ -6302,7 +6224,7 @@ async function handleVerifyMyPlaybook(
         unmatched_quotes: quoteReport.unmatched_quotes,
         unmatched_evidence: checksResult.unmatched_evidence,
       },
-      { next: [nextStep("VERIFY_PLAYBOOK", { private_playbook_id: detail.privatePlaybookId })] },
+      { next: [nextStep("VERIFY_PLAYBOOK", { action: "inspect", private_playbook_id: detail.privatePlaybookId })] },
     );
   }
 
@@ -6542,6 +6464,7 @@ async function handleSaveMyProject(
   ports: CorePorts,
   reg: Registry,
   args: Record<string, unknown>,
+  editor?: string,
 ): Promise<McpToolOutcome> {
   if (!ports.projects) {
     throw new McpToolError(
@@ -6658,12 +6581,7 @@ async function handleSaveMyProject(
   }
 
   const nowIso = ports.clock.now().toISOString();
-  const updatedVia =
-    typeof args.updated_via === "string" && args.updated_via.trim()
-      ? args.updated_via.trim()
-      : ports.projects.storage === "local"
-        ? "local_mcp"
-        : "mcp";
+  const updatedVia = editor ?? (ports.projects.storage === "local" ? "local_mcp" : "mcp");
 
   const isCreate = args.project_id === undefined;
   if (isCreate) {
@@ -6823,10 +6741,38 @@ function cloudOnlyToolError(name: McpToolName): McpToolError {
 }
 
 /** Creates a unified MCP tool dispatcher backed by the pluggable ports. */
+/** What a server knows about a call that its arguments do not say. */
+export interface ToolCallOrigin {
+  /** Who edits a saved project, when it is not an agent: the server's own web pages say `user_ui`. */
+  editor?: string;
+}
+
 export function createToolDispatcher(ports: CorePorts) {
   const reg = ports.registry ?? defaultRegistry();
 
-  return async (name: McpToolName, args: Record<string, unknown>): Promise<McpToolOutcome> => {
+  return async (
+    name: McpToolName,
+    args: Record<string, unknown>,
+    { editor }: ToolCallOrigin = {},
+  ): Promise<McpToolOutcome> => {
+    try {
+      return toolCaseOutcome(name, await run(name, storedCaseArgs(name, args), editor));
+    } catch (error) {
+      if (!(error instanceof McpToolError)) throw error;
+      const { data, next, message } = toolCaseOutcome(name, {
+        data: error.data,
+        next: error.next,
+        message: error.detailMessage,
+      });
+      throw new McpToolError(error.code, data, next, message);
+    }
+  };
+
+  async function run(
+    name: McpToolName,
+    args: Record<string, unknown>,
+    editor: string | undefined,
+  ): Promise<McpToolOutcome> {
     if (CLOUD_ONLY_TOOL_NAMES.has(name)) {
       throw cloudOnlyToolError(name);
     }
@@ -6865,7 +6811,7 @@ export function createToolDispatcher(ports: CorePorts) {
       case "get_my_projects":
         return handleGetMyProjects(ports, reg, args);
       case "save_my_project":
-        return handleSaveMyProject(ports, reg, args);
+        return handleSaveMyProject(ports, reg, args, editor);
       case "query_site_data":
         throw new McpToolError(
           "SERVICE_UNAVAILABLE",
@@ -6876,5 +6822,5 @@ export function createToolDispatcher(ports: CorePorts) {
       default:
         throw new McpToolError("INTERNAL_ERROR", undefined, undefined, `Unhandled tool: ${name}`);
     }
-  };
+  }
 }

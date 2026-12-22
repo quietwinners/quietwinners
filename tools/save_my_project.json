@@ -4,7 +4,7 @@
   "spends_credits": false,
   "slow": false,
   "always_load": false,
-  "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
+  "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false },
   "input": {
     "type": "object",
     "properties": {
@@ -15,7 +15,6 @@
       "pitch": { "type": "string", "minLength": 1, "maxLength": 600 },
       "matrix_columns": { "type": "array", "maxItems": 20, "uniqueItems": true, "items": { "$ref": "#/$defs/question_id" } },
       "archived": { "type": "boolean" },
-      "updated_via": { "type": "string", "minLength": 1, "maxLength": 64 },
       "dispositions": {
         "type": "array",
         "minItems": 1,

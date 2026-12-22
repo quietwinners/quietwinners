@@ -530,13 +530,17 @@ describe("Free public sources: llms.txt and payment processor fingerprints", () 
       },
     });
     try {
-      const out = await callChecked(runtime.dispatch, "query_site_data", {
-        host: "acme.example",
-        questions: ["admission.identity", "stack.fingerprint"],
+      // Only a plan collects these two, so query_site_data turns them down and says what it takes.
+      const refused = await callExpectError(runtime.dispatch, "query_site_data", {
+        site: "acme.example",
+        questions: ["admission.identity"],
       });
+      assert.equal(refused.code, "INVALID_ARGUMENTS");
+      assert.match(refused.data.fields[0].problem, /must be one of .*"traffic\.visits".*"search\.backlinks"/);
+      const free = (await runtime.listProviders()).find((p) => p.id === "free_public");
+      const out = await free.fetch({ host: "acme.example", questions: ["admission.identity", "stack.fingerprint"] });
       assert.equal(out.status, "done");
-      assert.equal(out.provider, "free_public");
-      assert.equal(out.charged_credits, 0);
+      assert.equal(out.chargedCredits ?? 0, 0);
       const idRes = out.results.find((r) => r.question === "admission.identity");
       assert.equal(idRes.status, "ok");
       assert.ok(String(idRes.value).includes("llms.txt: Zero-cookie web metrics."));
@@ -578,7 +582,7 @@ describe("Resilient QuietWinnersDataClient and QuietWinnersDataProvider", () => 
         sent.push({ url: String(url), method: init?.method, headers: init?.headers, req });
         return mcpJsonResponse(req.id, {
           status: "done",
-          host: "acme.example",
+          site: "acme.example",
           provider: "quietwinners",
           charged_credits: 7,
           balance_credits: 93,
@@ -598,7 +602,7 @@ describe("Resilient QuietWinnersDataClient and QuietWinnersDataProvider", () => 
     });
     try {
       const out = await callChecked(runtime.dispatch, "query_site_data", {
-        host: "acme.example",
+        site: "acme.example",
         questions: ["traffic.visits"],
         max_credits: 15,
       });
@@ -615,7 +619,7 @@ describe("Resilient QuietWinnersDataClient and QuietWinnersDataProvider", () => 
       assert.equal(sent[0].req.method, "tools/call");
       assert.equal(sent[0].req.params.name, "query_site_data");
       assert.deepEqual(sent[0].req.params.arguments, {
-        host: "acme.example",
+        site: "acme.example",
         questions: ["traffic.visits"],
         max_credits: 15,
       });
@@ -631,7 +635,7 @@ describe("Resilient QuietWinnersDataClient and QuietWinnersDataProvider", () => 
 
       // Without max_credits the request is sent with max_credits 0, so nothing can be charged.
       await callChecked(runtime.dispatch, "query_site_data", {
-        host: "acme.example",
+        site: "acme.example",
         questions: ["traffic.visits"],
       });
       assert.equal(sent.length, 2);
@@ -745,7 +749,7 @@ describe("Resilient QuietWinnersDataClient and QuietWinnersDataProvider", () => 
     const runtime401 = dataKeyRuntime({ byokFetchImpl: fetch401 });
     try {
       const err = await callExpectError(runtime401.dispatch, "query_site_data", {
-        host: "acme.example",
+        site: "acme.example",
         questions: ["traffic.visits"],
       });
       assert.equal(err.code, "SERVICE_UNAVAILABLE");
@@ -880,7 +884,7 @@ describe("Resilient QuietWinnersDataClient and QuietWinnersDataProvider", () => 
           task_id: "task_slow_1",
           tool: "query_site_data",
           result: {
-            host: "slowsite.example",
+            site: "slowsite.example",
             charged_credits: 3,
             results: [
               {
@@ -899,7 +903,7 @@ describe("Resilient QuietWinnersDataClient and QuietWinnersDataProvider", () => 
 
     try {
       const out = await callChecked(runtime.dispatch, "query_site_data", {
-        host: "slowsite.example",
+        site: "slowsite.example",
         questions: ["traffic.visits"],
       });
       assert.equal(out.status, "done");
@@ -943,7 +947,7 @@ describe("Resilient QuietWinnersDataClient and QuietWinnersDataProvider", () => 
       });
       try {
         const pendingOut = await callChecked(rt1.dispatch, "query_site_data", {
-          host: "resume.example",
+          site: "resume.example",
           questions: ["traffic.visits", "traffic.channels"],
         });
         assert.equal(pendingOut.status, "pending");
@@ -965,7 +969,7 @@ describe("Resilient QuietWinnersDataClient and QuietWinnersDataProvider", () => 
           const req = readRpc(init);
           proc2ToolsCalled.push(req.params.name);
           if (req.params.name === "query_site_data") {
-            assert.equal(req.params.arguments.host, "old.example");
+            assert.equal(req.params.arguments.site, "old.example");
             return hostedVisitsAnswer(req.id, "old.example", 9000);
           }
           assert.equal(req.params.name, "get_task_result");
@@ -975,7 +979,7 @@ describe("Resilient QuietWinnersDataClient and QuietWinnersDataProvider", () => 
             task_id: "task_restart_abc",
             tool: "query_site_data",
             result: {
-              host: "resume.example",
+              site: "resume.example",
               charged_credits: 12,
               results: [
                 { question: "traffic.visits", status: "ok", charged_credits: 7, as_of: "2026-11-30", value: { low: 50000 } },
@@ -987,7 +991,7 @@ describe("Resilient QuietWinnersDataClient and QuietWinnersDataProvider", () => 
       });
       try {
         const resumedOut = await callChecked(rt2.dispatch, "query_site_data", {
-          host: "resume.example",
+          site: "resume.example",
           questions: ["traffic.channels", "traffic.visits"], // reversed order still matches canonical key!
         });
         assert.equal(resumedOut.status, "done");
@@ -1009,7 +1013,7 @@ describe("Resilient QuietWinnersDataClient and QuietWinnersDataProvider", () => 
           updatedAt: "2026-12-09T00:00:00.000Z",
         });
         const freshOut = await callChecked(rt2.dispatch, "query_site_data", {
-          host: "old.example",
+          site: "old.example",
           questions: ["traffic.visits"],
         });
         assert.equal(freshOut.status, "done");
@@ -1048,7 +1052,7 @@ describe("Resilient QuietWinnersDataClient and QuietWinnersDataProvider", () => 
       });
       try {
         const pendingBudgetOut = await callChecked(rtBudget.dispatch, "query_site_data", {
-          host: "budget-slow.example",
+          site: "budget-slow.example",
           questions: ["traffic.visits"],
         });
         assert.equal(pendingBudgetOut.status, "pending");
@@ -1104,7 +1108,7 @@ describe("Resilient QuietWinnersDataClient and QuietWinnersDataProvider", () => 
       });
       try {
         const pending = await callChecked(rtA.dispatch, "query_site_data", {
-          host: "cap.example",
+          site: "cap.example",
           questions: ["traffic.visits"],
         });
         assert.equal(pending.status, "pending");
@@ -1132,7 +1136,7 @@ describe("Resilient QuietWinnersDataClient and QuietWinnersDataProvider", () => 
             task_id: "task_quote_only",
             tool: "query_site_data",
             result: {
-              host: "cap.example",
+              site: "cap.example",
               charged_credits: 0,
               results: [
                 {
@@ -1149,7 +1153,7 @@ describe("Resilient QuietWinnersDataClient and QuietWinnersDataProvider", () => 
       });
       try {
         const approved = await callChecked(rtB.dispatch, "query_site_data", {
-          host: "cap.example",
+          site: "cap.example",
           questions: ["traffic.visits"],
           max_credits: 5,
         });
@@ -1164,7 +1168,7 @@ describe("Resilient QuietWinnersDataClient and QuietWinnersDataProvider", () => 
 
         // A later request with the same cap as the saved one (0) resumes it instead of re-sending.
         const resumed = await callChecked(rtB.dispatch, "query_site_data", {
-          host: "cap.example",
+          site: "cap.example",
           questions: ["traffic.visits"],
         });
         assert.equal(resumed.status, "done");
@@ -1324,7 +1328,7 @@ describe("Resilient QuietWinnersDataClient and QuietWinnersDataProvider", () => 
             result: {
               structuredContent: {
                 status: "done",
-                host: "acme.example",
+                site: "acme.example",
                 charged_credits: 2,
                 results: [
                   {
@@ -1401,7 +1405,7 @@ describe("Resilient QuietWinnersDataClient and QuietWinnersDataProvider", () => 
       });
       try {
         const err = await callExpectError(rt.dispatch, "query_site_data", {
-          host: "acme.example",
+          site: "acme.example",
           questions: ["traffic.visits"],
         });
         assert.equal(err.code, "SERVICE_UNAVAILABLE");
@@ -1521,7 +1525,7 @@ describe("Optional BYOK official API adapters (offline official-doc fixtures)", 
     const out = await provider.fetch({
       host: "acme.example",
       questions: ["traffic.visits", "traffic.channels", "traffic.geo_device", "traffic.rivals"],
-      params: { host: "rival.example" },
+      params: { rival_site: "rival.example" },
     });
     assert.equal(out.status, "done");
     assert.equal(out.providerId, "similarweb");
@@ -1852,7 +1856,7 @@ describe("Provider routing: free, keyed and custom tiers, strict no-silent-fallb
           assert.deepEqual(req.params.arguments.questions, ["search.overview"]);
           return mcpJsonResponse(req.id, {
             status: "done",
-            host: "acme.example",
+            site: "acme.example",
             charged_credits: 0,
             results: [
               {
@@ -1869,7 +1873,7 @@ describe("Provider routing: free, keyed and custom tiers, strict no-silent-fallb
       const rt = fileKeyRuntime(bothPath, { byokFetchImpl: fake.fetchImpl });
       try {
         const out = await callChecked(rt.dispatch, "query_site_data", {
-          host: "acme.example",
+          site: "acme.example",
           questions: ["traffic.visits"],
         });
         assert.equal(out.status, "done");
@@ -1880,7 +1884,7 @@ describe("Provider routing: free, keyed and custom tiers, strict no-silent-fallb
 
         // In the same batch, a question no third-party key answers here goes to Quiet Winners data.
         const mixed = await callChecked(rt.dispatch, "query_site_data", {
-          host: "acme.example",
+          site: "acme.example",
           questions: ["traffic.visits", "search.overview"],
         });
         assert.equal(mixed.status, "done");
@@ -1910,7 +1914,7 @@ describe("Provider routing: free, keyed and custom tiers, strict no-silent-fallb
       const rtQw = fileKeyRuntime(qwOnlyPath, { byokFetchImpl: fallthrough.fetchImpl });
       try {
         const out = await callChecked(rtQw.dispatch, "query_site_data", {
-          host: "acme.example",
+          site: "acme.example",
           questions: ["traffic.visits"],
         });
         assert.equal(out.provider, "quietwinners");
@@ -1942,7 +1946,7 @@ describe("Provider routing: free, keyed and custom tiers, strict no-silent-fallb
       const rtSw = fileKeyRuntime(defaultPath, { byokFetchImpl: swFails.fetchImpl });
       try {
         const err = await callExpectError(rtSw.dispatch, "query_site_data", {
-          host: "acme.example",
+          site: "acme.example",
           questions: ["traffic.visits"],
         });
         assert.equal(err.code, "SOURCE_UNAVAILABLE");
@@ -1972,7 +1976,7 @@ describe("Provider routing: free, keyed and custom tiers, strict no-silent-fallb
       const rtQw = fileKeyRuntime(overridePath, { byokFetchImpl: qwFails.fetchImpl });
       try {
         const err = await callExpectError(rtQw.dispatch, "query_site_data", {
-          host: "acme.example",
+          site: "acme.example",
           questions: ["traffic.visits"],
         });
         assert.equal(err.code, "INSUFFICIENT_CREDITS");
@@ -2010,13 +2014,13 @@ describe("Provider routing: free, keyed and custom tiers, strict no-silent-fallb
         [DATA_KEY_HOST]: async (_url, init) => {
           const req = readRpc(init);
           assert.deepEqual(req.params.arguments, {
-            host: "acme.example",
+            site: "acme.example",
             questions: ["traffic.channels"],
             max_credits: 0,
           });
           return mcpJsonResponse(req.id, {
             status: "done",
-            host: "acme.example",
+            site: "acme.example",
             charged_credits: 0,
             results: [
               {
@@ -2034,7 +2038,7 @@ describe("Provider routing: free, keyed and custom tiers, strict no-silent-fallb
       try {
         // Mixed batch: traffic.visits -> Similarweb (default order), traffic.channels -> Quiet Winners data (override).
         const out = await callChecked(runtime.dispatch, "query_site_data", {
-          host: "acme.example",
+          site: "acme.example",
           questions: ["traffic.visits", "traffic.channels"],
         });
         assert.equal(out.status, "done");
@@ -2077,7 +2081,7 @@ describe("Provider routing: free, keyed and custom tiers, strict no-silent-fallb
       const qwFailRuntime = fileKeyRuntime(providersPath, { byokFetchImpl: qwLimited.fetchImpl });
       try {
         const err = await callExpectError(qwFailRuntime.dispatch, "query_site_data", {
-          host: "acme.example",
+          site: "acme.example",
           questions: ["traffic.channels"],
         });
         assert.equal(err.code, "RATE_LIMITED");
@@ -2103,7 +2107,7 @@ describe("Provider routing: free, keyed and custom tiers, strict no-silent-fallb
       const swFailRuntime = fileKeyRuntime(swOverridePath, { byokFetchImpl: swLimited.fetchImpl });
       try {
         const err = await callExpectError(swFailRuntime.dispatch, "query_site_data", {
-          host: "acme.example",
+          site: "acme.example",
           questions: ["traffic.visits"],
         });
         assert.equal(err.code, "RATE_LIMITED");
@@ -2129,7 +2133,7 @@ describe("Provider routing: free, keyed and custom tiers, strict no-silent-fallb
     try {
       // Without any key or custom provider -> guidance that names the keys that could answer.
       const adsErr = await callExpectError(runtime.dispatch, "query_site_data", {
-        host: "acme.example",
+        site: "acme.example",
         questions: ["ads.libraries"],
       });
       assert.equal(adsErr.code, "SERVICE_UNAVAILABLE");
@@ -2140,7 +2144,7 @@ describe("Provider routing: free, keyed and custom tiers, strict no-silent-fallb
       assert.match(adsErr.message, /QUIETWINNERS_API_KEY/);
 
       const visitsErr = await callExpectError(runtime.dispatch, "query_site_data", {
-        host: "acme.example",
+        site: "acme.example",
         questions: ["traffic.visits"],
       });
       assert.equal(visitsErr.code, "SERVICE_UNAVAILABLE");
@@ -2183,7 +2187,7 @@ describe("Provider routing: free, keyed and custom tiers, strict no-silent-fallb
       });
 
       const out = await callChecked(runtime.dispatch, "query_site_data", {
-        host: "acme.example",
+        site: "acme.example",
         questions: ["ads.libraries"],
       });
       assert.equal(out.status, "done");
@@ -2385,7 +2389,7 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
       });
       try {
         const pending = await callChecked(rt1.dispatch, "query_site_data", {
-          host: "acme.example",
+          site: "acme.example",
           questions: ["search.rankings"],
           params: { keyword: "analytics", country: "US" },
         });
@@ -2419,7 +2423,7 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
           if (req.params.name === "query_site_data") {
             return mcpJsonResponse(req.id, {
               status: "done",
-              host: "acme.example",
+              site: "acme.example",
               charged_credits: 1,
               results: [
                 {
@@ -2439,7 +2443,7 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
             task_id: "task_params_alpha",
             tool: "query_site_data",
             result: {
-              host: "acme.example",
+              site: "acme.example",
               charged_credits: 1,
               results: [
                 {
@@ -2457,7 +2461,7 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
       try {
         // Different params -> fresh query_site_data call.
         await callChecked(rt2.dispatch, "query_site_data", {
-          host: "acme.example",
+          site: "acme.example",
           questions: ["search.rankings"],
           params: { keyword: "metrics", country: "US" },
         });
@@ -2466,7 +2470,7 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
 
         // Omitted params -> fresh query_site_data call.
         await callChecked(rt2.dispatch, "query_site_data", {
-          host: "acme.example",
+          site: "acme.example",
           questions: ["search.rankings"],
         });
         assert.equal(rt2Calls[1].tool, "query_site_data");
@@ -2474,7 +2478,7 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
 
         // Matching params with reversed key order -> resumes task_params_alpha via get_task_result!
         const resumed = await callChecked(rt2.dispatch, "query_site_data", {
-          host: "acme.example",
+          site: "acme.example",
           questions: ["search.rankings"],
           params: { country: "US", keyword: "analytics" },
         });
@@ -2548,7 +2552,7 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
     });
     try {
       const err = await callExpectError(runtime.dispatch, "query_site_data", {
-        host: "acme.example",
+        site: "acme.example",
         questions: ["traffic.visits"],
         max_credits: 3,
       });
@@ -2561,7 +2565,7 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
     }
   });
 
-  it("blocks path traversal in Similarweb params.host, SSRF URLs in Firecrawl params.url, and invalid hosts across all BYOK adapters", async () => {
+  it("blocks path traversal in Similarweb params.rival_site, SSRF URLs in Firecrawl params.url, and invalid hosts across all BYOK adapters", async () => {
     let fetchCalled = 0;
     const guardFetch = async () => {
       fetchCalled += 1;
@@ -2573,9 +2577,9 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
       const res = await sw.fetch({
         host: "acme.example",
         questions: ["traffic.rivals"],
-        params: { host: badHost },
+        params: { rival_site: badHost },
       });
-      assert.equal(res.status, "error", `Expected Similarweb to reject params.host="${badHost}"`);
+      assert.equal(res.status, "error", `Expected Similarweb to reject params.rival_site="${badHost}"`);
       assert.equal(res.code, "INVALID_ARGUMENTS");
     }
 
@@ -2697,7 +2701,7 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
           task_id: "task_direct_done",
           tool: "query_site_data",
           result: {
-            host: "direct.example",
+            site: "direct.example",
             charged_credits: 2,
             results: [
               {
@@ -2762,7 +2766,7 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
         toolName: "query_site_data",
         host: "direct.example",
         questions: ["traffic.rivals"],
-        params: { host: "rival-a.example" },
+        params: { rival_site: "rival-a.example" },
         maxCredits: 2,
         status: "pending",
         retryAfterSeconds: 15,
@@ -2844,7 +2848,7 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
         if (q === "social.company_accounts") {
           return mcpJsonResponse(req.id, {
             status: "done",
-            host: "acme.example",
+            site: "acme.example",
             charged_credits: 1,
             results: [
               {
@@ -2861,7 +2865,7 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
         const rivalHost = req.params.arguments.params?.host ?? "unknown.example";
         return mcpJsonResponse(req.id, {
           status: "done",
-          host: "acme.example",
+          site: "acme.example",
           charged_credits: 1,
           results: [
             {
@@ -2879,7 +2883,7 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
     try {
       // social.company_accounts routes to Quiet Winners data instead of FreePublicProvider.
       const socOut = await callChecked(rt.dispatch, "query_site_data", {
-        host: "acme.example",
+        site: "acme.example",
         questions: ["social.company_accounts"],
       });
       assert.equal(socOut.provider, "quietwinners");
@@ -2887,17 +2891,17 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
 
       // Two parameterized traffic.rivals queries produce two distinct valid findings without overwriting each other.
       await callChecked(rt.dispatch, "query_site_data", {
-        host: "acme.example",
+        site: "acme.example",
         questions: ["traffic.rivals"],
-        params: { host: "rival-a.example" },
+        params: { rival_site: "rival-a.example" },
       });
       await callChecked(rt.dispatch, "query_site_data", {
-        host: "acme.example",
+        site: "acme.example",
         questions: ["traffic.rivals"],
-        params: { host: "rival-b.example" },
+        params: { rival_site: "rival-b.example" },
       });
       assert.equal(dataCalls.length, 3);
-      assert.deepEqual(dataCalls[1].params, { host: "rival-a.example" });
+      assert.deepEqual(dataCalls[1].params, { rival_site: "rival-a.example" });
 
       const validRivals = (await rt.siteResearch.getFindings("acme.example")).filter(
         (f) => f.question === "traffic.rivals" && f.state === "valid",
@@ -2941,7 +2945,7 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
         });
         try {
           const err = await callExpectError(rt.dispatch, "query_site_data", {
-            host: "acme.example",
+            site: "acme.example",
             questions: ["traffic.visits"],
           });
           assert.equal(err.code, "INVALID_ARGUMENTS");
@@ -3035,13 +3039,12 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
           expectedMatch: /QUIETWINNERS_API_KEY|not configured/i,
         },
         {
-          label: "Quiet Winners data override for a question it does not answer",
+          label: "Firecrawl override for a question it does not answer",
           config: {
             version: 1,
             byok: { firecrawl: { enabled: true, apiKey: "test-fc-key" } },
-            questionOverrides: { "pricing.plans": "quietwinners" },
+            questionOverrides: { "traffic.visits": "firecrawl" },
           },
-          question: "pricing.plans",
           expectedCode: "INVALID_ARGUMENTS",
           expectedMatch: /does not support/,
         },
@@ -3062,7 +3065,7 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
         });
         try {
           const err = await callExpectError(rt.dispatch, "query_site_data", {
-            host: "acme.example",
+            site: "acme.example",
             questions: [tc.question ?? "traffic.visits"],
           });
           assert.equal(err.code, tc.expectedCode, `Case "${tc.label}" expected ${tc.expectedCode}`);
@@ -3098,7 +3101,7 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
       const rtFail = fileKeyRuntime(providersPath, { byokFetchImpl: fakeFail.fetchImpl });
       try {
         const out = await callChecked(rtFail.dispatch, "query_site_data", {
-          host: "acme.example",
+          site: "acme.example",
           questions: ["traffic.visits", "search.overview"],
         });
         assert.equal(fakeFail.count(SIMILARWEB_HOST), 1);
@@ -3140,7 +3143,7 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
       });
       try {
         const out = await callChecked(rtPending.dispatch, "query_site_data", {
-          host: "acme.example",
+          site: "acme.example",
           questions: ["search.overview", "traffic.visits"],
         });
         assert.equal(
@@ -3289,7 +3292,7 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
       const rt = fileKeyRuntime(providersPath);
       try {
         const mcpErr = await callExpectError(rt.dispatch, "query_site_data", {
-          host: "acme.example",
+          site: "acme.example",
           questions: ["traffic.visits"],
         });
         assert.equal(mcpErr.code, "INVALID_ARGUMENTS");
@@ -3395,7 +3398,7 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
             task_id: "task_host_pin",
             tool: "query_site_data",
             result: {
-              host: "spoofed.other.example",
+              site: "spoofed.other.example",
               charged_credits: 2,
               results: [
                 {
@@ -3420,7 +3423,7 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
       try {
         // 1. Mixed query: Quiet Winners data returns pending while the Similarweb group fails with AUTH_INVALID.
         const out = await callChecked(rt.dispatch, "query_site_data", {
-          host: "acme.example",
+          site: "acme.example",
           questions: ["search.overview", "traffic.visits"],
         });
         assert.equal(out.status, "pending");

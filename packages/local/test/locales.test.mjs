@@ -73,7 +73,7 @@ describe("Local CLI export and HTTP viewer localization", () => {
       const plan = await callOk("plan_teardown", {
         site: "localesample.example",
         mode: "quick",
-        host: { browser: false, subagents: false },
+        host_capabilities: { browser: false, subagents: false },
       });
       const confirmed = await callOk("confirm_teardown_plan", {
         action: "confirm",

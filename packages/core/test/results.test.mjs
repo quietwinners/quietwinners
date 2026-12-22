@@ -10,7 +10,9 @@ import {
   isTaskFailure,
   MCP_CONTRACT,
   okOutcome,
+  parseToolResultText,
   taskFailedOutcome,
+  toolResultText,
   validateToolResult,
   withoutEmptyFields,
 } from "../dist/index.js";
@@ -85,6 +87,26 @@ describe("a field without a value", () => {
   test("does not stand in for one the result has to have", () => {
     const problems = validateToolResult("search_leaderboard", { rows: null, facets: {} });
     assert.ok(problems?.some((p) => /rows/.test(p.path + p.problem)), JSON.stringify(problems));
+  });
+});
+
+describe("a reply with a long text in it", () => {
+  const markdown = `# Growth\n\n${"Search brings most visits.\n".repeat(20)}\n\nchapter.markdown is quoted here: "like this".`;
+  const value = { site: "example.com", chapter: { chapter: "growth", markdown, evidence: [{ no: 1, quote: "one" }, { no: 2, quote: "two" }] } };
+  const text = toolResultText(["chapter.markdown"], value);
+
+  test("gives the text as written, after the object, so a saved copy pages by line", () => {
+    const [head] = text.split("\n\nchapter.markdown:\n\n");
+    assert.equal(JSON.parse(head).chapter.markdown, "(its text follows this object)");
+    assert.ok(text.endsWith(markdown));
+    assert.ok(Math.max(...text.split("\n").map((line) => line.length)) < 200);
+    assert.deepEqual(parseToolResultText(["chapter.markdown"], text), value);
+  });
+
+  test("keeps a short one, and a reply without one, a single JSON object", () => {
+    for (const same of [{ chapter: { markdown: "Short." } }, { chapter: null }, { one_pager: "x" }]) {
+      assert.deepEqual(JSON.parse(toolResultText(["chapter.markdown"], same)), same);
+    }
   });
 });
 

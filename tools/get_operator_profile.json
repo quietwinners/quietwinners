@@ -52,7 +52,7 @@
         "items": {
           "type": "object",
           "properties": {
-            "host": { "$ref": "#/$defs/host_name" },
+            "host": { "$ref": "#/$defs/site" },
             "slug": { "type": ["string", "null"] },
             "tier": { "$ref": "#/$defs/attribution_confidence" },
             "link_status": { "$ref": "#/$defs/operator_link_status" },
@@ -112,7 +112,7 @@
                 "items": {
                   "type": "object",
                   "properties": {
-                    "host": { "$ref": "#/$defs/host_name" },
+                    "host": { "$ref": "#/$defs/site" },
                     "tier": { "$ref": "#/$defs/attribution_confidence" },
                     "matched_signals": { "type": "array", "items": { "type": "string" } },
                     "rationale": { "type": "string" }

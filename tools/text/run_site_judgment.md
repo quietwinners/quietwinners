@@ -6,7 +6,7 @@ Run revenue or engine judgment
 
 ## Description
 
-For the main agent: run a Quiet Winners server-side `revenue` estimate or `engine` (growth engine) judgment inside a confirmed teardown plan at `quick` (initial) or `deep` (final) depth. Spends credits and requires an active `plan_id`.
+Have the Quiet Winners server estimate a site's revenue (`revenue`) or judge its growth engine (`engine`) inside a confirmed teardown plan, at `quick` (initial) or `deep` (final) depth. Spends credits and requires an active `plan_id`. For the main agent.
 
 Runs ONLY `revenue` and `engine`. Judge `top_dependency`, `build_time`, `direction_verdict`, and `scores` yourself following the judgment methods and save them with `record_findings`.
 
@@ -16,7 +16,7 @@ Prices appear in `plan_teardown`'s `judgments` quote; a fresh leaderboard `engin
 
 ## Local description
 
-For the main agent: record the Quiet Winners `revenue` estimate and `engine` (growth engine) judgment for a confirmed teardown plan on this self-hosted server. A self-hosted server does not run these judgments: each call marks the judgment's questions unjudged, spends nothing, and needs no prerequisite findings.
+Record the Quiet Winners `revenue` estimate and `engine` (growth engine) judgment for a confirmed teardown plan on this self-hosted server. For the main agent. A self-hosted server does not run these judgments: each call marks the judgment's questions unjudged, spends nothing, and needs no prerequisite findings.
 
 Covers ONLY `revenue` and `engine`. Judge `top_dependency`, `build_time`, `direction_verdict`, and `scores` yourself and save them with `record_findings`.
 

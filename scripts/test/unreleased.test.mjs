@@ -63,14 +63,28 @@ test('an unreleased tool and the codes only it uses are in nothing a client read
   for (const hint of contract.hints) assert.ok(hint.tool === null || index.tools.includes(hint.tool), hint.code);
 });
 
-test('releasing a tool takes moving its name, and brings its codes along', () => {
-  const dir = copyRepo();
+const release = (dir, name) => {
   const path = join(dir, 'tools', 'index.json');
   const next = json(path);
-  next.unreleased = next.unreleased.filter((name) => name !== 'get_operator_profile');
-  next.tools.push('get_operator_profile');
+  next.unreleased = next.unreleased.filter((other) => other !== name);
+  next.tools.push(name);
   writeFileSync(path, `${JSON.stringify(next, null, 2)}\n`);
-  assert.equal(node(dir, 'build-tools.mjs', '--check').status, 1, 'the old contract is out of date');
+};
+const rewrite = (dir, file, change) => writeFileSync(join(dir, file), change(readFileSync(join(dir, file), 'utf8')));
+
+test('releasing a tool takes moving its name, and brings its codes along', () => {
+  const dir = copyRepo();
+  release(dir, 'get_operator_profile');
+  assert.equal(node(dir, 'build-tools.mjs').status, 0);
+  // What the names of a listed tool have to look like is asked for now, not before.
+  const refused = node(dir, 'check-tools.mjs').stderr;
+  assert.match(refused, /get_operator_profile\.json: a field named "host"/);
+  assert.match(refused, /names quote_operator_xray, which no server lists yet/);
+  rewrite(dir, 'tools/get_operator_profile.json', (s) => s.replaceAll('"host":', '"site":').replaceAll('"host"', '"site"'));
+  rewrite(dir, 'tools/text/get_operator_profile.md', (s) => s.replaceAll('"host"', '"site"').replaceAll('### host', '### site').replaceAll('`host`', '`site`').replace(/ Call `quote_operator_xray`[^\n]*/, '').replace(', or `get_watch_updates`', ''));
+  rewrite(dir, 'tools/messages.json', (s) => s.replaceAll('"host":', '"site":'));
+  rewrite(dir, 'tools/text/errors.md', (s) => s.replace(/ Paid members can call `quote_operator_xray`[^\n]*/, ''));
+  assert.equal(node(dir, 'build-tools.mjs', '--check').status, 1, 'the contract is out of date');
   assert.equal(node(dir, 'build-tools.mjs').status, 0);
   const checked = node(dir, 'check-tools.mjs');
   assert.equal(checked.status, 0, checked.stderr);

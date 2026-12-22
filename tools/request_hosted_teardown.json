@@ -20,7 +20,7 @@
       "draft_id": { "type": "string" },
       "confirm_url": { "$ref": "#/$defs/url" },
       "expires_at": { "$ref": "#/$defs/datetime" },
-      "site": { "$ref": "#/$defs/host_name" },
+      "site": { "$ref": "#/$defs/site" },
       "mode": { "type": "string" },
       "public_allowed": { "type": "boolean" },
       "price_range": { "$ref": "#/$defs/hosted_price_range" },

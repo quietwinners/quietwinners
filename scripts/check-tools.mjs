@@ -20,6 +20,7 @@ import {
   allNames,
   allTools,
   buildContract,
+  describedAt,
   isPlaceholder,
   keywordPaths,
   loadContract,
@@ -77,6 +78,12 @@ for (const name of listed) {
   if (!CALLERS.has(src.caller)) fail(`${where}: "caller" must be one of main, worker, any`);
   for (const k of ['spends_credits', 'slow', 'always_load']) if (typeof src[k] !== 'boolean') fail(`${where}: "${k}" must be true or false`);
   if (src.text_only !== undefined && src.text_only !== true) fail(`${where}: "text_only" is either true or left out`);
+  if (src.asks_user !== undefined && !(src.asks_user === true && src.spends_credits)) {
+    fail(`${where}: "asks_user" is either true or left out, and is for tools that spend credits`);
+  }
+  if (src.text_after !== undefined && !(src.text_only && Array.isArray(src.text_after) && src.text_after.length)) {
+    fail(`${where}: "text_after" is a list of result fields and needs "text_only"`);
+  }
   if (src.max_result_chars !== undefined && !(Number.isInteger(src.max_result_chars) && src.max_result_chars > 0 && src.max_result_chars <= LIMITS.resultChars)) {
     fail(`${where}: "max_result_chars" must be an integer up to ${LIMITS.resultChars}`);
   }
@@ -150,6 +157,36 @@ for (const key of Object.keys(contract.schemas)) checkRequired(contract.schemas[
   const fields = new Set(Object.keys(items?.properties ?? {}));
   for (const p of ids.params) if (!fields.has(p)) fail(`tools/query_data_source.json: items lack the registry parameter "${p}"`);
   for (const f of fields) if (!ids.params.includes(f)) fail(`tools/query_data_source.json: item field "${f}" is not a registry parameter`);
+}
+
+// ---------------------------------------------------------------- what a server lists
+
+// Rules for the tools servers list: their names and values are fixed once published. An unreleased
+// tool has to meet them when it is released.
+{
+  const { contract: released } = buildContract(c);
+  const unreleased = c.index.unreleased ?? [];
+  const codeValues = new Set([...codes.errors, ...codes.notices, ...codes.hints, ...listed]);
+  for (const { definition: d, contract: k } of released.tools) {
+    const where = `tools/${d.name}.json`;
+    const fields = new Set([...allNames(d.inputSchema), ...allNames(d.outputSchema), ...allNames(k.background_result)]);
+    if (fields.has('host')) fail(`${where}: a field named "host" can mean a website or the agent's own environment; use "site", "rival_site" or "host_capabilities"`);
+    if (d.inputSchema.properties?.action && !d.inputSchema.required?.includes('action')) {
+      fail(`${where}: a tool that does different things by "action" must require it`);
+    }
+    for (const value of [...allEnumValues(d.outputSchema), ...allEnumValues(k.background_result)]) {
+      if (codeValues.has(value)) fail(`${where}: the result lists "${value}" in an enum; leave codes and tool names open, a client may check results against an older list`);
+    }
+  }
+  if ('host' in (c.registry.params ?? {})) fail('registry/registry.json: name the parameter "rival_site", not "host"');
+  const mentions = (value, where) => {
+    if (typeof value === 'string') {
+      for (const name of unreleased) if (new RegExp(`\\b${name}\\b`).test(value)) fail(`${where}: names ${name}, which no server lists yet`);
+    } else if (value && typeof value === 'object') {
+      for (const [key, child] of Object.entries(value)) mentions(child, `${where} ${child?.definition?.name ?? child?.code ?? key}`);
+    }
+  };
+  mentions(released, 'contract:');
 }
 
 // ---------------------------------------------------------------- names the wording may mention
@@ -325,6 +362,13 @@ for (const { definition: d } of contract.tools) {
   for (const p of paths) {
     const ownBody = own.get(p);
     const hasShared = c.text.shared.sections.has(p);
+    let elsewhere = ownBody === undefined && !hasShared ? describedAt(c.text, name, p) : null;
+    if (elsewhere) {
+      // It may repeat a parameter that repeats another in turn; somewhere it has to be written.
+      for (let hops = 0; hops < 5 && elsewhere && paths.includes(elsewhere) && !own.has(elsewhere); hops += 1) elsewhere = describedAt(c.text, name, elsewhere);
+      if (!elsewhere || !own.has(elsewhere)) fail(`${file}: ${p} is said to repeat another parameter that has no wording; write it`);
+      continue;
+    }
     if (ownBody !== undefined && !isPlaceholder(ownBody)) {
       checkText(ownBody, `${file} ${p}`, { hard: LIMITS.paramHard, soft: LIMITS.paramWarn, file, label: p });
     } else if (!hasShared) {

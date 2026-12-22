@@ -6,7 +6,7 @@ Install the Quiet Winners plugin. One install adds the MCP server, all three ski
 
 ## What you get
 
-- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks (which automatically check saved playbooks against their original sources using your AI's own quota), project memory and teardown plans, with site tracking coming soon.
+- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks (which automatically check saved playbooks against their original sources using your AI's own quota), project memory and teardown plans.
 - The teardown, leaderboard, and playbook skills, which tell your agent how to research sites, distill and verify growth playbooks against their original sources, and write reports.
 - Four slash commands: qw-teardown, qw-site, qw-board and qw-playbook.
 - The research, writing, and playbook-review subagents the teardown and playbook skills hand work to.
@@ -91,16 +91,6 @@ claude mcp remove quietwinners
 ## Check that it works
 
 Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" It should call the leaderboard tool and list sites.
-
-## Scheduled tracking checks (coming soon)
-
-Create a read-only personal access token on the Quiet Winners API tokens page so unattended runs cannot write project memory or spend credits. Point your scheduled job at a prompt that calls only `get_watch_updates`:
-
-```text
-Call Quiet Winners `get_watch_updates` using the saved cursor (omit cursor on the first run) and summarize any material rival changes for this repo.
-Do not call write tools or credit-spending tools. Save the new `next_cursor` locally.
-If the server returns HTTP 401, stop and tell me that my read-only personal access token may have reached its 1-year expiry and needs to be regenerated on the API tokens page.
-```
 
 ## Self-hosted server
 

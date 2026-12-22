@@ -16,7 +16,7 @@
   "output": {
     "type": "object",
     "properties": {
-      "host": { "$ref": "#/$defs/host_name" },
+      "host": { "$ref": "#/$defs/site" },
       "operator_slug": { "anyOf": [{ "$ref": "#/$defs/operator_slug" }, { "type": "null" }] },
       "quote_token": { "$ref": "#/$defs/quote_token" },
       "expires_at": { "$ref": "#/$defs/datetime" },

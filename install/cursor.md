@@ -6,7 +6,7 @@ Install the Quiet Winners plugin in Cursor, which is now called Grok Build. One 
 
 ## What you get
 
-- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks (which automatically check saved playbooks against their original sources using your AI's own quota), project memory and teardown plans, with site tracking coming soon.
+- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks (which automatically check saved playbooks against their original sources using your AI's own quota), project memory and teardown plans.
 - The teardown, leaderboard, and playbook skills, which tell your agent how to research sites, distill and verify growth playbooks against their original sources, and write reports.
 - Four slash commands: qw-teardown, qw-site, qw-board and qw-playbook.
 - The research, writing, and playbook-review subagents the teardown and playbook skills hand work to.
@@ -52,15 +52,6 @@ rm -r ~/.cursor/plugins/local/quietwinners
 ## Check that it works
 
 Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" It should call the leaderboard tool and list sites.
-
-## Scheduled tracking checks (coming soon)
-
-For scheduled background runs, use a read-only personal access token from the Quiet Winners API tokens page and call only `get_watch_updates` by default:
-
-```text
-Call `get_watch_updates` with the last cursor, summarize material changes, and store `next_cursor`.
-Never call write or credit-spending tools. On HTTP 401, alert me that the read-only token may have expired (tokens expire after up to 1 year) and needs to be regenerated.
-```
 
 ## Self-hosted server
 

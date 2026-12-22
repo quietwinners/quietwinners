@@ -42,7 +42,8 @@ async function callChecked(dispatch, toolName, args, seqRef) {
     undefined,
     `Unexpected tool error on ${toolName}: ${JSON.stringify(reply.body.result)}`,
   );
-  const structured = reply.body.result.structuredContent;
+  const { structuredContent, content } = reply.body.result;
+  const structured = structuredContent ?? (reply.body.result.isError ? undefined : JSON.parse(content[0].text));
   const problems = validateToolResult(toolName, structured);
   assert.equal(problems, null, `Output schema violation for ${toolName}: ${JSON.stringify(problems)}`);
   return structured;

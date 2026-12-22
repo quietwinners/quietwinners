@@ -1,6 +1,7 @@
 ---
 description: Browse the Quiet Winners monthly leaderboard of fast-growing websites for the latest or a chosen issue.
 argument-hint: [YYYY-MM]
+disable-model-invocation: true
 ---
 
 Follow `quietwinners-board` to browse the monthly leaderboard.

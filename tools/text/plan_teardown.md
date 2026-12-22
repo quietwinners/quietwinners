@@ -6,36 +6,36 @@ Plan and quote a site teardown
 
 ## Description
 
-For the main agent: calculate the scope, research cards, data lists, and credit quote for a Quiet Winners site teardown, returning a signed `plan_token`. Read-only: spends or reserves nothing.
+Plan a Quiet Winners teardown of a website: the questions to answer, the research cards to hand out, the data collected automatically, and the price in credits. Read-only: nothing is spent or reserved until `confirm_teardown_plan`. For the main agent.
 
 Use when the user asks to tear down a site, see how it grew or makes money, or decide whether to build one. Default `mode` is `full` unless they ask for entry angles (`find-a-direction`), a fast check (`quick`), or `focus`. Use `lookup_site_traffic` for traffic/age or `get_teardown_report` for an official report.
 
-Returns `scope`, `cards_preview`, `auto_fetched_on_confirm`, `agent_triggered_sources`, `usage_charges` (`site_screenshots`, `evidence_screenshots`, `quote_check_fetches` at zero credits up to the cap), `judgments`, `quote`, `host_effort` (rough `tokens_low`-`tokens_high` the user's AI reads, mostly cached, and `minutes_low`-`minutes_high`; follow-ups add to both), `official_report` (`issue`, `data_as_of`, `price_credits`, `languages`, `chapters_count`, `has_scorecard`), optional `full_mode_comparison`, and `plan_token`.
+Returns `scope`, `cards_preview`, `auto_fetched_on_confirm`, `agent_triggered_sources`, `usage_charges` (`site_screenshots`, `evidence_screenshots`, `quote_check_fetches` at zero credits up to the cap), `judgments`, `quote` (`credits`, the cap `max_credits`, `balance_credits`), `host_effort` (rough `tokens_low`-`tokens_high` the user's AI reads, mostly cached, and `minutes_low`-`minutes_high`; follow-ups add to both), optional `full_mode_comparison`, and `plan_token`, valid for 30 minutes. `official_report` says whether Quiet Winners already has its own report on this site (`exists`), whether the user owns it (`purchased`), its `price_credits`, and how fresh its data is (`freshness`).
 
-Share exact `quote.credits`, cap (`quote.max_credits`), `quote.balance_credits`, wait time, and AI effort plainly without reservation/question breakdowns; confirm only after approval (or directly if 0). If `official_report.purchased`, suggest reading it first. If `official_report.exists` and not purchased, skip `get_teardown_report` just to quote and offer a two-way choice: `official_report.price_credits` (instant, zero AI quota; recommended while `freshness` is `current` or `aging`, not when it is `dated`) vs. `quote.credits` (note `full_mode_comparison` only if narrower). If short, share `ADD_CREDITS`.
+Confirm only once the user has seen the price, the cap, their balance and how long it takes, and has agreed. A quote of 0 credits can be confirmed right away. When `official_report.exists`, tell the user before anything is spent: it may already answer the question.
 
 Examples:
 ```json
-{"site":"example.com","mode":"full","host":{"browser":true,"subagents":true},"skill_version":"0.1.0"}
-{"site":"example.com","mode":"find-a-direction","host":{"browser":true,"subagents":true},"skill_version":"0.1.0"}
-{"site":"example.com","focus":["how-much-it-makes"],"host":{"browser":false,"subagents":false}}
+{"site":"example.com","mode":"full","host_capabilities":{"browser":true,"subagents":true},"skill_version":"0.1.0"}
+{"site":"example.com","mode":"find-a-direction","host_capabilities":{"browser":true,"subagents":false}}
+{"site":"example.com","focus":["how-much-it-makes"],"host_capabilities":{"browser":false,"subagents":false}}
 ```
 
 ## Local description
 
-For the main agent: calculate the scope, research cards, and data lists for a Quiet Winners website teardown on this self-hosted server, returning a signed `plan_token`. Read-only: creates no plan. A self-hosted server spends no Quiet Winners credits, so `quote.credits` is always 0 and balance fields do not apply.
+Plan a Quiet Winners teardown of a website on this self-hosted server: the questions to answer, the research cards to hand out, and the data collected automatically. Read-only: creates no plan. For the main agent. A self-hosted server spends no Quiet Winners credits, so `quote.credits` is always 0 and balance fields do not apply.
 
 Use this when the user asks to tear down a site, see how it grew or makes money, or decide whether to build something similar.
 
-Returns `scope` (questions vs. reused local findings and `hands_on` status), `cards_preview` (provisional; the final `cards` come from `confirm_teardown_plan`), `auto_fetched_on_confirm` (free public sources plus configured user keys; do not query manually), `agent_triggered_sources`, `judgments`, `quote`, `host_effort` (rough `tokens_low`-`tokens_high` the user's AI reads, mostly cached, and `minutes_low`-`minutes_high`; follow-ups add to both), and a short-lived `plan_token` (`plan_token_expires_at`). `official_report` is always empty and `on_board` always false here.
+Returns `scope` (questions vs. reused local findings and `hands_on` status), `cards_preview` (provisional; the final `cards` come from `confirm_teardown_plan`), `auto_fetched_on_confirm` (free public sources plus configured user keys; do not query manually), `agent_triggered_sources`, `judgments`, `quote`, `host_effort` (rough `tokens_low`-`tokens_high` the user's AI reads, mostly cached, and `minutes_low`-`minutes_high`; follow-ups add to both), and a `plan_token` valid for 30 minutes. `official_report` is always empty and `on_board` always false here.
 
 Call `confirm_teardown_plan` with `plan_token` right away: nothing needs approval. An automatic source with no covering key fails after confirming and names the keys that supply it.
 
 Examples:
 ```json
-{"site":"example.com","mode":"full","host":{"browser":true,"subagents":true},"skill_version":"0.1.0"}
-{"site":"example.com","mode":"find-a-direction","host":{"browser":true,"subagents":true},"skill_version":"0.1.0"}
-{"site":"example.com","focus":["how-much-it-makes"],"host":{"browser":false,"subagents":false}}
+{"site":"example.com","mode":"full","host_capabilities":{"browser":true,"subagents":true},"skill_version":"0.1.0"}
+{"site":"example.com","mode":"find-a-direction","host_capabilities":{"browser":true,"subagents":false}}
+{"site":"example.com","focus":["how-much-it-makes"],"host_capabilities":{"browser":false,"subagents":false}}
 ```
 
 ## Parameters
@@ -56,21 +56,21 @@ Optional list of question ids to fetch fresh instead of reusing recent findings.
 
 Optional custom credit cap inside `quote.max_credits_min` to `quote.max_credits_max` (else `MAX_CREDITS_OUT_OF_RANGE`). Call `plan_teardown` again with a new cap to change it before confirming.
 
-### host
+### host_capabilities
 
-Capabilities of the calling AI environment, used to decide `hands_on` scope and who works each card.
+What your own environment can do. Decides whether `hands_on` is in scope and who works each card.
 
-### host.browser
+### host_capabilities.browser
 
 Whether your environment can open and test live pages in a browser. If false, `hands_on` questions are dropped and marked untested.
 
-### host.subagents
+### host_capabilities.subagents
 
 Whether your environment can run parallel research subagents. Decides the `runner` of each card.
 
 ### skill_version
 
-Installed Quiet Winners skill version in semver format. Pass whenever installed; omit if not installed.
+Version of the installed Quiet Winners skill, as written in the skill. Leave it out when no skill is installed: the reply then says how to get one.
 
 ## Local parameters
 

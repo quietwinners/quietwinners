@@ -7,6 +7,8 @@ description: Turn growth articles, threads, site teardowns, official playbooks, 
 
 Turn product and growth lessons into **standalone, reusable private playbooks**. Keep the playbook body general for any product — put what happened on a named site in `proof`, and put anything tied to the user's own project, words, or data in `my_notes`. Saves locally (`QUIETWINNERS_PLAYBOOKS_DIR`) or hosted (Pro/Max) at zero credits.
 
+The tools come from the Quiet Winners MCP server (`quietwinners`). If you have none of them, it is not connected: say so and point to the setup guides under `install/` in `quietwinners/quietwinners`. Nothing can be saved until then.
+
 Two types: a **`tactic`** is something to carry out; a **`claim_check`** corrects a market-wide belief and has no steps or conditions.
 
 - Read [references/playbook-rubric.md](references/playbook-rubric.md) before Deep Distill.
@@ -55,7 +57,7 @@ Apply [references/playbook-rubric.md](references/playbook-rubric.md) (§1-§2, �
 ### Step 3: Live tag catalog, deduplication, and opposing links
 
 1. Call `search_playbooks` (`mode` `catalog`; pass the user's `language` on every call) once when connected for live tags, aliases, and `ai_note` boundaries — never guess slugs.
-2. **Same-tag sweep**: pass the candidate's tags, each tag's parent, and the children of any parent tag (at most 10 tags per call; split longer lists) as `tags` to `get_my_playbooks` (`mode` `dedup`, `include_superseded` `true`) and to `search_playbooks` (`mode` `list`). Read every page (`limit` 50, follow `next_cursor` or `has_more`), then run one plain-words `query` search. Judge the tactic against all matches (note `catalog_size`).
+2. **Same-tag sweep**: pass the candidate's tags, each tag's parent, and the children of any parent tag (at most 10 tags per call; split longer lists) as `tags` to `get_my_playbooks` (`mode` `dedup`, `include_superseded` `true`) and to `search_playbooks` (`mode` `list`). Read every page (`limit` 50, follow `next_cursor`), then run one plain-words `query` search. Judge the tactic against all matches (note `catalog_size`).
 3. **Private match or opposing result**: on a matching tactic, inspect it via `get_my_playbooks` (`private_playbook_id`) and plan an update via [references/editing-playbooks.md](references/editing-playbooks.md). When an existing entry reports the opposite result, note its ID to link via `related`.
 4. **Official already covers it**: if nothing new, save nothing and name the official playbook (the user can read it, add personal notes via `save_my_playbook` `action` `note`, or log it on a project). If adding body evidence, steps, or limits, follow [references/editing-playbooks.md](references/editing-playbooks.md) (`fork` or `official_relations`). Without access to its body (not `is_sample` on a free account), offer to save the additions as the user's own entry written only from their sources.
 5. **Public cohort baseline**: read matching official playbooks with `get_playbook` (`playbook_id` or `playbook_ids`, 1-10) and cite cohort stats strictly as observed correlation. Keep reads targeted; on `PLAYBOOK_READ_LIMIT_REACHED`, share `resets_at` and pause further reads until reset.
@@ -73,9 +75,9 @@ List what you would save, best first, in the user's language, the way you would 
 
 Never fabricate sites or spend credits without approval.
 
-- **No named site**: an unnamed case still counts. Set `subject` to a plain description the source supports (such as "An online store, reported by the author"), omit `host`, and quote the source. A missing name never blocks `active`. Never invent a name.
+- **No named site**: an unnamed case still counts. Set `subject` to a plain description the source supports (such as "An online store, reported by the author"), omit `site`, and quote the source. A missing name never blocks `active`. Never invent a name.
 - **Site not in graph**: call free `lookup_site_traffic` on 1-3 hosts (`pending` -> wait >= `retry_after_seconds` -> `get_task_result`; note `redirect_target` / `DOMAIN_REDIRECTS`; stop on `SITE_RESTRICTED`; share `resets_at` on `DAILY_FREE_LIMIT_REACHED` / `FREE_POOL_PAUSED`). Quote costs and get approval before paid `query_site_data` or `quietwinners-teardown` (`plan_teardown` + `confirm_teardown_plan`).
-- **Site in graph**: inspect free `search_leaderboard`, `get_site_research`, owned `get_teardown_report`, or `get_watch_updates`; never expose `LOCKED_ROWS_HIDDEN`, and quote `price_credits` + `balance_credits` before `buy_teardown_report`. Record verified sites in `proof`.
+- **Site in graph**: inspect free `search_leaderboard`, `get_site_research`, or an owned `get_teardown_report`; never expose `LOCKED_ROWS_HIDDEN`, and quote `price_credits` + `balance_credits` before `buy_teardown_report`. Record verified sites in `proof`.
 
 ### Step 6: Write it, separate `my_notes`, and read it back
 
@@ -89,7 +91,7 @@ Write every reader-facing field in the language the user is using in this chat, 
 1. **Save**: call `save_my_playbook` (`action` `create`, plus `my_notes` if any); it runs every check, writes nothing when one fails, and tells you which `path` to fix. Non-draft saves return `status` `pending_verification` with `private_playbook_id` and `VERIFY_PLAYBOOK` (no `url` yet); `draft` saves return `url` immediately. When the user picked several entries from one source, save them one call at a time without asking again. Multiple distinct tactics from the same URL save without blocking (`same_source_playbooks`). On `PLAYBOOK_DUPLICATE_DETECTED` (same title), read `existing_playbook_id`: if it is a genuinely different tactic, retry with `allow_duplicate` `true` without asking; if it is the same tactic, ask the user whether to update the existing entry instead. Never set `allow_duplicate` before a save is refused.
 2. **Link while saving**: put links in `content.related` when you create the entry. Link only in three cases: an opposite result, the next step of the same procedure, or entries split from the same source (so readers see the full picture through links instead of merging them). Do not edit a saved entry just to add the return link.
 3. **Verify before sharing links**: whenever `save_my_playbook`, `update_my_playbook`, or `get_my_playbooks` returns `VERIFY_PLAYBOOK` (or `pending_verification_ids`), run post-save verification per [references/reviewer-brief.md](references/reviewer-brief.md) to get the verified `url`.
-   - On clients with the installed `playbook-reviewer` subagent (Claude Code, Cursor), dispatch it once per article with ONLY that article's `private_playbook_id`s (plus raw source passages or image transcriptions ONLY for offline, image-only, or unfetchable sources).
+   - On clients with the installed `playbook-reviewer` subagent (`quietwinners:playbook-reviewer` in Claude Code, `playbook-reviewer` in Cursor), dispatch it once per article with ONLY that article's `private_playbook_id`s (plus raw source passages or image transcriptions ONLY for offline, image-only, or unfetchable sources).
    - On clients with generic subagents (such as Antigravity, Codex, or OpenCode), start one fresh subagent per article (never one per entry) with MCP tool access, pass the **Reviewer instructions** section from [references/reviewer-brief.md](references/reviewer-brief.md), and pass ONLY the `private_playbook_id`(s) (plus raw excerpts ONLY for offline, image-only, or unfetchable sources).
    - On clients without subagents, call `verify_my_playbook` yourself (`inspect` -> `read_source` -> `submit` with `review_token`).
    - If reading an existing entry triggered catch-up verification and `applied_fixes` is `true`, re-read the updated entry before advising or editing.

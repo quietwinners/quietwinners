@@ -107,7 +107,7 @@ function directQueryProblems(args, section) {
 
 /** The site a call is about, whatever the tool. Placeholder names pass: only the spelling is checked. */
 const siteProblems = (args) =>
-  ['site', 'host'].filter((name) => typeof args[name] === 'string' && !normalizeHost(args[name])).map((name) => `${name}: not a host name`);
+  typeof args.site === 'string' && !normalizeHost(args.site) ? ['site: not a host name'] : [];
 
 /**
  * Rules a tool applies on top of its schema. The tools left out have no rule that can be run here:

@@ -1,0 +1,177 @@
+// What contract 4.0.0 asks of a call, through a running self-hosted server: one name for a website,
+// an `action` that is always said, pages by cursor, and questions picked from a list.
+import assert from "node:assert/strict";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, describe, it } from "node:test";
+
+import { handleMcpMessage, MCP_CONTRACT } from "@quietwinners/core";
+
+import { createLocalRuntime } from "../dist/index.js";
+
+let dir;
+let runtime;
+let site;
+before(async () => {
+  dir = mkdtempSync(join(tmpdir(), "qw-contract-"));
+  site = createServer((_req, res) => {
+    res.writeHead(200, { "content-type": "text/html" });
+    res.end("<!doctype html><title>Acme</title><h1>Acme</h1>");
+  });
+  await new Promise((resolve) => site.listen(0, "127.0.0.1", resolve));
+  runtime = createLocalRuntime({
+    dbPath: ":memory:",
+    playbooksDir: join(dir, "playbooks"),
+    providersConfigPath: join(dir, "none.json"),
+    env: {},
+    fetchOptions: { allowPrivateHosts: true },
+    dataFetcherOptions: { disableExternalApis: true, siteBaseUrl: () => `http://127.0.0.1:${site.address().port}` },
+  });
+});
+after(async () => {
+  runtime.close();
+  await new Promise((resolve) => site.close(resolve));
+  rmSync(dir, { recursive: true, force: true });
+});
+
+async function call(name, args) {
+  const reply = await handleMcpMessage(
+    JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
+    runtime.dispatch,
+    { selfHosted: true },
+  );
+  const body = JSON.parse(reply.body.result.content[0].text);
+  return reply.body.result.isError ? { error: body.error } : { value: body };
+}
+const field = (out, path) => out.error?.data?.fields?.find((f) => f.path === path)?.problem;
+
+const caseOf = (extra) => ({ subject: "Example Calc", outcome: "positive", takeaway: "Free calculators brought most visits.", quotes: [], ...extra });
+const draft = (proof) => ({ entry_kind: "tactic", knowledge_status: "draft", evidence_level: "L4", tags: [], notes: "An early idea.", proof });
+
+describe("a website has one name", () => {
+  it("in the plan, in direct data and for a rival; the old names are unknown parameters", async () => {
+    const plan = await call("plan_teardown", { site: "acme.example", mode: "quick", host_capabilities: { browser: false, subagents: false } });
+    assert.equal(plan.value.site, "acme.example");
+    assert.match(field(await call("plan_teardown", { site: "acme.example", host: { browser: false, subagents: false } }), "host"), /not a parameter here/);
+
+    assert.equal((await call("query_site_data", { site: "acme.example", questions: ["search.clusters"] })).value.site, "acme.example");
+    // No key here answers this one, which is only found out once the parameters are fine
+    const rival = await call("query_site_data", { site: "acme.example", questions: ["traffic.rivals"], params: { rival_site: "rival.example" } });
+    assert.notEqual(rival.error?.code, "INVALID_ARGUMENTS", JSON.stringify(rival));
+    assert.match(field(await call("query_site_data", { host: "acme.example", questions: ["traffic.visits"] }), "host"), /did you mean|not a parameter here/);
+    const old = await call("query_site_data", { site: "acme.example", questions: ["traffic.rivals"], params: { host: "rival.example" } });
+    assert.match(field(old, "params.host"), /not a parameter here/);
+  });
+
+  it("in a playbook case, in and out, while the file keeps its own name for it", async () => {
+    const saved = await call("save_my_playbook", { action: "create", title: "Free calculators", summary: "Small tools bring visits.", content: draft([caseOf({ site: "Example-Calc.com" })]) });
+    assert.equal(saved.value?.status, "saved", JSON.stringify(saved));
+    const id = saved.value.private_playbook_id;
+    const read = async () => (await call("get_my_playbooks", { private_playbook_id: id })).value.playbook;
+    const [first] = (await read()).content.proof;
+    assert.equal(first.site, "example-calc.com");
+    assert.ok(!("host" in first));
+    const texts = readdirSync(join(dir, "playbooks"), { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => readFileSync(join(entry.parentPath, entry.name), "utf8"));
+    assert.ok(texts.some((text) => /host"?: "?example-calc\.com/.test(text)), texts.join("\n---\n"));
+
+    const changed = await call("update_my_playbook", {
+      action: "evolve",
+      private_playbook_id: id,
+      base_version: (await read()).base_version,
+      evolution_action: "REFINE",
+      change_type: "correction",
+      change_reason: "The case is about another site.",
+      patch: { update_proof: [{ index: 0, site: "other-calc.com" }] },
+    });
+    assert.equal(changed.value?.status, "saved", JSON.stringify(changed));
+    assert.equal((await read()).content.proof[0].site, "other-calc.com");
+
+    assert.match(field(await call("save_my_playbook", { action: "create", title: "Old name", summary: "x", content: draft([caseOf({ host: "example.com" })]) }), "content.proof[0].host"), /not a parameter here/);
+  });
+});
+
+describe("a tool that does different things", () => {
+  it("asks which one instead of guessing it from the other fields", async () => {
+    const calls = {
+      confirm_teardown_plan: [{ plan_token: "x" }, /"confirm".*"complete"/],
+      save_my_playbook: [{ title: "T", summary: "S", content: draft([]) }, /"create", "note"/],
+      update_my_playbook: [{ private_playbook_id: "local_pb_x", archived: true, base_version: 1 }, /"evolve", "fork", "rollback", "archive"/],
+      verify_my_playbook: [{ private_playbook_id: "local_pb_x" }, /"inspect", "read_source", "submit"/],
+    };
+    for (const [tool, [args, choices]] of Object.entries(calls)) {
+      const out = await call(tool, args);
+      assert.equal(out.error?.code, "INVALID_ARGUMENTS", tool);
+      assert.match(field(out, "action"), /required/, tool);
+      assert.match(field(out, "action"), choices, tool);
+    }
+  });
+});
+
+describe("direct data", () => {
+  it("names every question it takes when one is not on the list", async () => {
+    const listed = MCP_CONTRACT.tools.find((t) => t.name === "query_site_data").inputSchema.properties.questions.items.enum;
+    for (const id of ["traction.time", "admission.identity", "pricing.plans", "traffic.nope"]) {
+      const problem = field(await call("query_site_data", { site: "acme.example", questions: [id] }), "questions[0]");
+      for (const question of listed) assert.ok(problem.includes(`"${question}"`), `${id}: ${question} is not named in ${problem}`);
+    }
+  });
+});
+
+describe("a list of playbooks", () => {
+  it("is read page by page with a cursor, and turns down one it never gave", async () => {
+    for (const n of [1, 2, 3]) {
+      const saved = await call("save_my_playbook", { action: "create", title: `Paged idea ${n}`, summary: "One of three.", content: draft([]) });
+      assert.equal(saved.value?.status, "saved", JSON.stringify(saved));
+    }
+    const seen = [];
+    let cursor;
+    let total;
+    do {
+      const { value } = await call("search_playbooks", { mode: "list", query: "Paged idea", limit: 2, ...(cursor ? { cursor } : {}) });
+      assert.ok(value.playbooks.length <= 2);
+      for (const gone of ["page", "has_more", "limit"]) assert.ok(!(gone in value), gone);
+      seen.push(...value.playbooks.map((p) => p.title));
+      total ??= value.total;
+      assert.equal(value.total, total);
+      cursor = value.next_cursor;
+    } while (cursor);
+    assert.equal(seen.length, total);
+    assert.equal(new Set(seen).size, seen.length, "a playbook came twice");
+    for (const n of [1, 2, 3]) assert.ok(seen.includes(`Paged idea ${n}`));
+    assert.match(field(await call("search_playbooks", { mode: "list", cursor: "bm9wZQ" }), "cursor"), /not a cursor/);
+  });
+});
+
+describe("the skill an agent has", () => {
+  const plan = (extra) => call("plan_teardown", { site: "acme.example", mode: "quick", host_capabilities: { browser: false, subagents: false }, ...extra });
+  const codes = ({ value }) => (value.notices ?? []).map((n) => n.code);
+
+  it("is asked for when none is named, with a short guide to go on without it", async () => {
+    const out = await plan({});
+    assert.ok(codes(out).includes("SKILL_NOT_INSTALLED"));
+    assert.equal(out.value.quick_guide, MCP_CONTRACT.skillGuide);
+    assert.match(out.value.quick_guide, /`get_site_research`/);
+  });
+
+  it("is called out of date when it is older than the tools expect, and left alone otherwise", async () => {
+    const old = await plan({ skill_version: "0.0.9" });
+    assert.ok(codes(old).includes("SKILL_OUTDATED"));
+    assert.ok(!("quick_guide" in old.value));
+    const current = await plan({ skill_version: MCP_CONTRACT.minSkillVersion });
+    assert.deepEqual(codes(current).filter((code) => code.startsWith("SKILL_")), []);
+  });
+});
+
+describe("who edited a project", () => {
+  it("is what the server knows, not what a call says", async () => {
+    const out = await call("save_my_project", { name: "Mine", updated_via: "someone_else" });
+    assert.match(field(out, "updated_via"), /not a parameter here/);
+    assert.equal((await call("save_my_project", { name: "Mine" })).value.updated_via, "local_mcp");
+    const web = await runtime.dispatch("save_my_project", { name: "From the page" }, { editor: "user_ui" });
+    assert.equal(web.value.updated_via, "user_ui");
+  });
+});

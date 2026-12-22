@@ -166,6 +166,12 @@ export function registryIds(registry) {
       const q = registry.questions[id];
       return planned.has(id) && (q.fetch_mode === 'on_demand' || Array.isArray(q.override_params));
     }),
+    // Questions query_site_data takes: collected data, without what is worked out from other answers
+    // and what only a teardown plan collects.
+    direct: Object.keys(registry.questions).filter((id) => {
+      const q = registry.questions[id];
+      return registry.units[id.split('.')[0]].kind === 'data' && q.fetch_mode !== 'derived' && !q.plan_only;
+    }),
     params: Object.keys(registry.params ?? {}),
     blocks: Object.keys(registry.blocks ?? {}),
     allPresets: Object.keys(registry.presets),
@@ -190,8 +196,15 @@ export function resolveRefs(node, defs, problems, where, stack = []) {
       problems.push(`${where}: reference cycle through ${m[1]}`);
       return {};
     }
-    const { $ref, ...rest } = node;
-    return { ...resolveRefs(clone(defs[m[1]]), defs, problems, where, [...stack, m[1]]), ...resolveRefs(rest, defs, problems, where, stack) };
+    const { $ref, 'x-omit': omit, ...rest } = node;
+    const target = resolveRefs(clone(defs[m[1]]), defs, problems, where, [...stack, m[1]]);
+    // "x-omit" beside a reference leaves out fields this tool has no use for
+    for (const field of omit ?? []) {
+      if (!target.properties?.[field]) problems.push(`${where}: x-omit names "${field}", which ${m[1]} does not have`);
+      else delete target.properties[field];
+      if (target.required?.includes(field)) problems.push(`${where}: x-omit names "${field}", which ${m[1]} requires`);
+    }
+    return { ...target, ...resolveRefs(rest, defs, problems, where, stack) };
   }
   const out = {};
   for (const [k, v] of Object.entries(node)) out[k] = resolveRefs(v, defs, problems, where, stack);
@@ -329,6 +342,17 @@ export function paramText(text, tool, path) {
   return { body: own ?? shared ?? null, from: own !== undefined ? 'tool' : shared !== undefined ? 'shared' : null };
 }
 
+// A parameter whose fields repeat another's says "Same fields as `x`", and its own fields go without
+// wording: they are described once, at `x`. Returns the path there, or null when nothing says so.
+export function describedAt(text, tool, path) {
+  for (let at = path.lastIndexOf('.'); at !== -1; at = path.lastIndexOf('.', at - 1)) {
+    const parent = path.slice(0, at).replace(/(\[\])+$/, '');
+    const same = /Same fields as `([^`]+)`/.exec(paramText(text, tool, parent).body ?? '');
+    if (same) return `${same[1]}${path.slice(parent.length)}`;
+  }
+  return null;
+}
+
 const sectionBody = (doc, name) => doc?.sections.get(name)?.body;
 const wording = (body) => (isPlaceholder(body) ? 'TODO' : body);
 
@@ -424,6 +448,7 @@ function withDescriptions(schema, tool, text) {
     const node = nodeAt(out, path);
     if (!node) continue;
     const t = paramText(text, tool, path);
+    if (isPlaceholder(t.body) && describedAt(text, tool, path)) continue;
     const desc = wording(t.body);
     // Put the description first so it reads first in the generated file.
     const rest = { ...node };
@@ -492,6 +517,8 @@ export function buildContract(c, { tools: toolNames = c.index.tools } = {}) {
     const meta = {
       ...(src.always_load ? { 'anthropic/alwaysLoad': true } : {}),
       ...(src.max_result_chars ? { 'anthropic/maxResultSizeChars': src.max_result_chars } : {}),
+      // The host asks the user before every call, also when it approves other tools on its own
+      ...(src.asks_user ? { 'anthropic/requiresUserInteraction': true } : {}),
     };
     if (Object.keys(meta).length) definition._meta = meta;
     tools.push({
@@ -504,6 +531,9 @@ export function buildContract(c, { tools: toolNames = c.index.tools } = {}) {
         // hand the model the structured one on a single line. `definition.outputSchema` still says what
         // the text holds; servers check replies against it and leave it out of the tool list.
         ...(src.text_only ? { text_only: true } : {}),
+        // Fields holding a page or a chapter: their text follows the object as it is, one line per line,
+        // instead of standing in it as a single line of escaped JSON.
+        ...(src.text_after ? { text_after: src.text_after } : {}),
         errors: src.errors ?? [],
         ...(src.item_errors ? { item_errors: src.item_errors } : {}),
         ...(src.background_result

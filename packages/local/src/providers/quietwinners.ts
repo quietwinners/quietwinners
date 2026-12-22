@@ -590,7 +590,7 @@ export class QuietWinnersDataClient {
     }
 
     const initial = await this.call("query_site_data", {
-      host: options.host,
+      site: options.host,
       questions: [...options.questions],
       ...(Object.keys(params).length > 0 ? { params } : {}),
       max_credits: maxCredits,

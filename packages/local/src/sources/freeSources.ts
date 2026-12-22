@@ -1653,7 +1653,7 @@ export class LocalDataFetcher implements DataFetcherPort {
       return Promise.all(
         items.map(async (params) => {
           const query = String(
-            params.query ?? params.keyword ?? params.handle ?? params.host ?? "",
+            params.query ?? params.keyword ?? params.handle ?? "",
           ).trim();
           const platform = typeof params.platform === "string" ? params.platform.toLowerCase() : "";
           if (params.url !== undefined) {

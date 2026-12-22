@@ -77,8 +77,8 @@ async function server(keys, data, { page = () => ({ status: "rejected", reasonCo
     assert.equal(validateToolResult(name, structuredContent), null, name);
     return structuredContent;
   };
-  const plan = await call("plan_teardown", { site: "acme.example", mode: "full", host: { browser: false, subagents: false } });
-  const confirmed = await call("confirm_teardown_plan", { plan_token: plan.plan_token });
+  const plan = await call("plan_teardown", { site: "acme.example", mode: "full", host_capabilities: { browser: false, subagents: false } });
+  const confirmed = await call("confirm_teardown_plan", { action: "confirm", plan_token: plan.plan_token });
   return {
     requests,
     call,
@@ -119,7 +119,7 @@ describe("posts from keyed providers", () => {
       assert.equal(read.status, "failed");
       const missing = /No key is configured for social\.mentions by link\. Add a key for Quiet Winners data /;
       assert.match(read.summary, missing);
-      const direct = await s.call("query_site_data", { host: "acme.example", questions: ["social.mentions"], params: { url: POST } });
+      const direct = await s.call("query_site_data", { site: "acme.example", questions: ["social.mentions"], params: { url: POST } });
       assert.match(direct.failed, missing);
       assert.deepEqual(s.requests, []);
     }
@@ -199,7 +199,7 @@ describe("posts from keyed providers", () => {
     assert.equal(quoted.status, "failed");
     assert.match(quoted.summary, /for 0\.5 credits.*query_site_data with the same question and params, and max_credits 0\.5/);
 
-    const pending = await s.call("query_site_data", { host: "acme.example", questions: ["social.mentions"], params: { url: POST }, max_credits: 0.5 });
+    const pending = await s.call("query_site_data", { site: "acme.example", questions: ["social.mentions"], params: { url: POST }, max_credits: 0.5 });
     assert.equal(pending.status, "pending");
     const done = await s.call("get_task_result", { task_id: pending.task_id });
     assert.deepEqual(done.result.results[0].records.map((r) => r.ref), ["s1-1", "s1-2"]);
@@ -275,7 +275,7 @@ describe("posts from keyed providers", () => {
     let cap = 0;
     // Another cap each time, so that a query is sent again instead of picking up the task before it
     const ask = (max_credits = (cap += 1)) =>
-      s.call("query_site_data", { host: "acme.example", questions: ["social.mentions"], params: { url: POST }, max_credits });
+      s.call("query_site_data", { site: "acme.example", questions: ["social.mentions"], params: { url: POST }, max_credits });
     const shown = ({ results: [{ status, records }] }) => [status, records.map((r) => [r.ref, r.text])];
     const task = async (id) => shown((await s.call("get_task_result", { task_id: id })).result);
 

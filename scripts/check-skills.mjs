@@ -10,6 +10,7 @@
 // Wording that is still a TODO placeholder is reported, not failed, unless --strict is given.
 // Every unit's method file must exist and give each of its questions a section.
 // Usage: node scripts/check-skills.mjs [--strict] [--missing]
+import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,7 +51,7 @@ const read = (p) => readFileSync(join(ROOT, p), 'utf8');
 
 const index = JSON.parse(read('tools/index.json'));
 const reg = JSON.parse(read('registry/registry.json'));
-const TOOLS = new Set([...index.tools, ...(index.unreleased ?? [])]);
+const TOOLS = new Set(index.tools);
 const SERVER = index.server?.name;
 const MCP_PLUGIN_PREFIX = `mcp__plugin_${PLUGIN}_${SERVER}__`;
 const MCP_SERVER_PREFIX = `mcp__${SERVER}__`;
@@ -84,11 +85,6 @@ if (exists('contract/tools.json')) {
     collectSchemaNames(t.definition.inputSchema);
     collectSchemaNames(t.definition.outputSchema);
   }
-}
-for (const name of index.unreleased ?? []) {
-  const tool = JSON.parse(read(`tools/${name}.json`));
-  collectSchemaNames(tool.input);
-  collectSchemaNames(tool.output);
 }
 if (exists('contract/answers.schema.json')) collectSchemaNames(JSON.parse(read('contract/answers.schema.json')));
 
@@ -342,6 +338,25 @@ if (plugin) {
   for (const k of ['description', 'author', 'license', 'privacyPolicyUrl']) if (!plugin[k]) fail(`.claude-plugin/plugin.json: missing "${k}"`);
   if (plugin.privacyPolicyUrl && !/^https:\/\//.test(plugin.privacyPolicyUrl)) fail('.claude-plugin/plugin.json: privacyPolicyUrl must be an https URL');
   if (/^TODO\b/.test(plugin.description ?? '')) placeholders.set('.claude-plugin/plugin.json', 1);
+}
+// Claude Code keeps the copy of a plugin it has until the version changes, so once a version is out
+// (tagged plugin-vX.Y.Z), what the plugin installs may only change together with that number.
+if (plugin && exists('.git')) {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+  const git = (...args) => spawnSync('git', ['-C', ROOT, ...args], { encoding: 'utf8', env });
+  const tag = `plugin-v${plugin.version}`;
+  if (git('rev-parse', '--quiet', '--verify', `refs/tags/${tag}`).status === 0) {
+    const changed = git('diff', '--name-only', tag, '--', 'skills', 'commands', 'agents').stdout.split('\n').filter(Boolean);
+    if (changed.length) fail(`.claude-plugin/plugin.json: ${changed.length} file(s) changed since ${tag} (${changed[0]}); raise the version, or installed plugins never get them`);
+  }
+}
+// The skill tells the server its version, and the server says which one it still works with.
+if (plugin) {
+  const teardown = 'skills/quietwinners-teardown/SKILL.md';
+  if (exists(teardown) && !read(teardown).includes(`\`skill_version\` \`${plugin.version}\``)) fail(`${teardown}: skill_version must be the plugin version ${plugin.version}`);
+  const [need, have] = [index.min_skill_version, plugin.version].map((v) => String(v).split('-')[0].split('.').map(Number));
+  const at = need.findIndex((part, i) => part !== have[i]);
+  if (at !== -1 && need[at] > have[at]) fail(`tools/index.json: min_skill_version ${index.min_skill_version} is newer than the plugin (${plugin.version})`);
 }
 if (market) {
   if (!market.name || !market.owner?.name || !market.description) fail('.claude-plugin/marketplace.json: needs "name", "owner.name" and "description"');

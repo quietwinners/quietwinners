@@ -195,7 +195,7 @@ A tactic (`title` and `summary` are top-level arguments; the JSON below is `cont
   ],
   "proof": [
     {
-      "subject": "Example Calc", "host": "example-calc.com", "outcome": "positive",
+      "subject": "Example Calc", "site": "example-calc.com", "outcome": "positive",
       "metric": "Organic sign-ups +34% in six weeks",
       "takeaway": "In its blog post, Example Calc, a freelance invoicing app, reported replacing static tax guides with interactive calculators. Organic sign-ups rose 34% in six weeks while paid conversion stayed flat.",
       "when": "2026-08",
@@ -260,7 +260,7 @@ A claim check (`title` and `summary` are top-level arguments; the JSON below is 
   },
   "proof": [
     {
-      "subject": "Example App", "host": "example-app.com", "outcome": "cautionary",
+      "subject": "Example App", "site": "example-app.com", "outcome": "cautionary",
       "metric": "Views +60%, sign-ups -4%",
       "takeaway": "Example App, a project tracker, tested splitting one pricing page into five sub-pages. Page views rose 60% the same week while sign-ups fell 4%.",
       "quotes": [

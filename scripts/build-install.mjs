@@ -38,6 +38,8 @@ const VALUES = {
 const data = json('install/hosts.json');
 const labels = data.labels ?? {};
 const PARTS = Object.keys(labels.parts ?? {});
+// Scheduled prompts call one tool. Until servers list it, the guides leave them out.
+const schedulable = index.tools.includes(data.scheduled_tasks_need);
 const SECTIONS = ['install', 'sign_in', 'update', 'remove'];
 const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 
@@ -91,7 +93,7 @@ function guide(host) {
     }
   }
   lines.push(`## ${labels.try}`, '', fill(host.try ?? labels.try_text, where), '');
-  if (host.scheduled_tasks?.length) {
+  if (host.scheduled_tasks?.length && schedulable) {
     lines.push(`## ${labels.scheduled_tasks}`, '');
     host.scheduled_tasks.forEach((item, i) => lines.push(step(item, `${where} scheduled_tasks[${i}]`), ''));
   }

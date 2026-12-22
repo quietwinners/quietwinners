@@ -26,6 +26,8 @@ export interface McpToolTerms {
   slow: boolean;
   /** Replies are text laid out by line, never structured content; the tool list then has no `outputSchema`. */
   text_only?: boolean;
+  /** Fields of a text-only reply whose text follows the object instead of standing in it. */
+  text_after?: string[];
   errors: string[];
   notices?: string[];
   hints?: string[];
@@ -70,7 +72,7 @@ interface McpContractFile {
     title: string;
     instructions: string;
     local_instructions: string;
-    skill_guide?: string;
+    skill_guide: string;
   };
   tools: { definition: McpToolDefinition; contract: McpToolTerms }[];
   errors: CatalogError[];
@@ -188,6 +190,8 @@ export const MCP_CONTRACT = {
   instructions: contract.server.instructions,
   /** Server instructions for a self-hosted server, which offers only `SELF_HOSTED_TOOL_NAMES`. */
   localInstructions: contract.server.local_instructions,
+  /** How to run a teardown without the skill; `plan_teardown` gives it to an agent that has none. */
+  skillGuide: contract.server.skill_guide,
   /** The tools as a server lists them. */
   tools: contract.tools.map((entry): ListedTool => {
     if (!entry.contract.text_only) return entry.definition;

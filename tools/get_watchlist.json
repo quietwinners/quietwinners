@@ -77,7 +77,7 @@
           "properties": {
             "watch_id": { "$ref": "#/$defs/watch_id" },
             "target_type": { "$ref": "#/$defs/watch_target_type" },
-            "target_key": { "$ref": "#/$defs/host_name" },
+            "target_key": { "$ref": "#/$defs/site" },
             "account_pinned": { "type": "boolean" },
             "project_ids": { "type": "array", "items": { "$ref": "#/$defs/project_id" } },
             "status": { "$ref": "#/$defs/watch_status" },
@@ -105,7 +105,7 @@
           "properties": {
             "watch_item_id": { "$ref": "#/$defs/watch_item_id" },
             "watch_id": { "$ref": "#/$defs/watch_id" },
-            "site": { "$ref": "#/$defs/host_name" },
+            "site": { "$ref": "#/$defs/site" },
             "item_kind": { "$ref": "#/$defs/watch_item_kind" },
             "question": { "type": "string" },
             "params_json": { "type": ["object", "null"] },
@@ -159,7 +159,7 @@
           {
             "type": "object",
             "properties": {
-              "site": { "$ref": "#/$defs/host_name" },
+              "site": { "$ref": "#/$defs/site" },
               "estimated_monthly_credits": { "$ref": "#/$defs/credits" },
               "balance_credits": { "$ref": "#/$defs/credits" },
               "enough_balance": { "type": "boolean" },

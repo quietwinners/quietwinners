@@ -193,6 +193,45 @@ export function resultText(value: unknown, key = ""): string {
   return JSON.stringify(value) ?? "null";
 }
 
+const AFTER_NOTE = "(its text follows this object)";
+
+/**
+ * The text of a reply. A field listed in `text_after`, a chapter or a page, comes after the object
+ * under its own name, so it reads as written and pages by line; a short one stays in its place.
+ */
+export function toolResultText(textAfter: readonly string[] | undefined, value: Record<string, unknown>): string {
+  let head = value;
+  const after: string[] = [];
+  for (const path of textAfter ?? []) {
+    const [outer, inner] = path.split(".") as [string, string];
+    const holder = head[outer] as Record<string, unknown> | undefined;
+    const text = holder?.[inner];
+    if (typeof text !== "string" || text.length <= ONE_LINE_CHARS) continue;
+    head = { ...head, [outer]: { ...holder, [inner]: AFTER_NOTE } };
+    after.push(`${path}:\n\n${text}`);
+  }
+  return [resultText(head), ...after].join("\n\n");
+}
+
+/** The object of a reply with the texts after it put back in their fields: for programs that read replies. */
+export function parseToolResultText(textAfter: readonly string[] | undefined, text: string): Record<string, unknown> {
+  let head = text;
+  const found: [string, string][] = [];
+  for (const path of [...(textAfter ?? [])].reverse()) {
+    const mark = `\n\n${path}:\n\n`;
+    const at = head.indexOf(mark);
+    if (at === -1) continue;
+    found.push([path, head.slice(at + mark.length)]);
+    head = head.slice(0, at);
+  }
+  const value = JSON.parse(head) as Record<string, unknown>;
+  for (const [path, body] of found) {
+    const [outer, inner] = path.split(".") as [string, string];
+    (value[outer] as Record<string, unknown>)[inner] = body;
+  }
+  return value;
+}
+
 export function formatMcpToolOutcome(tool: McpToolName, outcome: McpToolOutcome): Record<string, unknown> {
   const _meta = { [MCP_CONTRACT.versionsMeta]: contractVersions() };
   if (outcome.type === "error") {
@@ -217,7 +256,8 @@ export function formatMcpToolOutcome(tool: McpToolName, outcome: McpToolOutcome)
     ...(outcome.notices?.length ? { notices: outcome.notices } : {}),
     ...(outcome.next?.length ? { next: outcome.next } : {}),
   });
-  const content = [{ type: "text", text: resultText(structured) }];
-  if (mcpToolTerms(tool).text_only) return { content, _meta };
+  const { text_only: textOnly, text_after: textAfter } = mcpToolTerms(tool);
+  const content = [{ type: "text", text: toolResultText(textAfter, structured) }];
+  if (textOnly) return { content, _meta };
   return { structuredContent: structured, content, _meta };
 }

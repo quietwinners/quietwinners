@@ -196,7 +196,7 @@ function fakeDataEndpoint(advertise = () => ({})) {
     } else {
       const structured = {
         status: "done",
-        host: args.host,
+        site: args.site,
         charged_credits: 5,
         balance_credits: 35,
         results: (args.questions ?? []).map((question) => ({
@@ -249,7 +249,8 @@ async function callChecked(dispatch, toolName, args, seqRef) {
     undefined,
     `Unexpected tool error on ${toolName}: ${JSON.stringify(reply.body.result)}`,
   );
-  const structured = reply.body.result.structuredContent;
+  const { structuredContent, content } = reply.body.result;
+  const structured = structuredContent ?? (reply.body.result.isError ? undefined : JSON.parse(content[0].text));
   const schemaProblems = validateToolResult(toolName, structured);
   assert.equal(
     schemaProblems,
@@ -410,7 +411,9 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
         seq,
       );
       assert.equal(fetched1.playbook.private_playbook_id, pbId);
-      assert.match(fetched1.playbook.body_markdown, /SecretBodyTokenV1/);
+      assert.match(JSON.stringify(fetched1.playbook.content), /SecretBodyTokenV1/);
+      assert.ok(!("body_markdown" in fetched1.playbook), "the same text is not given twice");
+      assert.ok(fetched1.playbook.revisions.every((rev) => rev.content && !("body_markdown" in rev)));
       assert.equal(fetched1.playbook.content.sources.length, 1);
       assert.equal(fetched1.playbook.revisions.length, 1);
 
@@ -422,9 +425,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
       );
       assert.equal(projected.playbook.content.proof.length, 1);
       assert.equal(projected.playbook.content.why_it_works.length, 0);
-      assert.equal(projected.playbook.body_markdown.includes("## Sources"), false);
-      assert.equal(projected.playbook.body_markdown.includes("## Why it works"), false);
-      assert.ok(projected.playbook.body_markdown.includes("## Real examples"));
+      assert.ok(!("body_markdown" in projected.playbook));
 
       // 4. Evolve with REINFORCE + stale base_version triggers PRIVATE_PLAYBOOK_VERSION_CONFLICT.
       const v2 = await callChecked(
@@ -527,7 +528,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
         { private_playbook_id: pbId, include_revisions: true },
         seq,
       );
-      assert.match(afterRollback.playbook.body_markdown, /Version 2 prerequisites note/);
+      assert.match(JSON.stringify(afterRollback.playbook.content), /Version 2 prerequisites note/);
       assert.equal(afterRollback.playbook.content.notes, undefined);
 
       // 5b. Audit mode validates the local directory cleanly.
@@ -824,7 +825,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
         seq,
       );
       assert.equal(localRead.storage, "local");
-      assert.match(localRead.playbook.body_markdown, /CONFIDENTIAL_LOCAL_BODY_ONE/);
+      assert.match(JSON.stringify(localRead.playbook.content), /CONFIDENTIAL_LOCAL_BODY_ONE/);
 
       // 2. Any other id is refused on reads and writes, and cross-storage or hosted writes are
       //    argument errors; none of them changes a file in the playbooks folder.
@@ -869,58 +870,6 @@ CONFIDENTIAL_LOCAL_BODY_TWO
         assert.match(writeMiss.message, /ids start with `local_pb_`/);
       }
 
-      const localToHosted = await callExpectError(
-        rt.dispatch,
-        "update_my_playbook",
-        {
-          action: "evolve",
-          private_playbook_id: "local_pb_local-one",
-          storage: "hosted",
-          base_version: 1,
-          evolution_action: "REFINE",
-          change_type: "addition",
-          change_reason: "Cross-write local to hosted",
-          patch: {},
-        },
-        "INVALID_ARGUMENTS",
-        seq,
-      );
-      assert.ok(localToHosted.data.fields.some((f) => f.path === "storage"));
-
-      const otherToLocal = await callExpectError(
-        rt.dispatch,
-        "update_my_playbook",
-        {
-          action: "evolve",
-          private_playbook_id: hostedStyleId,
-          storage: "local",
-          base_version: 2,
-          evolution_action: "REFINE",
-          change_type: "addition",
-          change_reason: "Cross-write hosted to local",
-          patch: {},
-        },
-        "INVALID_ARGUMENTS",
-        seq,
-      );
-      assert.ok(otherToLocal.data.fields.some((f) => f.path === "storage"));
-
-      const hostedCreate = await callExpectError(
-        rt.dispatch,
-        "save_my_playbook",
-        {
-          action: "create",
-          storage: "hosted",
-          title: "Hosted Only Playbook",
-          content: makeDraftContent("Hosted storage is not part of a self-hosted server."),
-        },
-        "INVALID_ARGUMENTS",
-        seq,
-      );
-      assert.ok(
-        hostedCreate.data.fields.some((f) => f.path === "storage" && /cloud version/.test(f.problem)),
-      );
-
       assert.deepEqual(snapshotTree(playbooksDir), treeBefore);
 
       // 3. A local evolve writes its own file and leaves the other playbook alone.
@@ -956,7 +905,6 @@ CONFIDENTIAL_LOCAL_BODY_TWO
         "save_my_playbook",
         {
           action: "create",
-          storage: "local",
           title: "Pure Local Playbook",
           content: makeDraftContent("Stays on disk only."),
         },
@@ -1037,14 +985,6 @@ CONFIDENTIAL_LOCAL_BODY_TWO
         seq,
       );
       assert.deepEqual(officialFork.data, { playbook_id: "pb_official_sample" });
-      const hostedFork = await callExpectError(
-        rt.dispatch,
-        "update_my_playbook",
-        { action: "fork", source_playbook_id: sourceId, storage: "hosted", change_type: "addition", patch: { set_notes: "x" } },
-        "INVALID_ARGUMENTS",
-        seq,
-      );
-      assert.ok(hostedFork.data.fields.some((f) => f.path === "storage"));
       const forkInto = await callExpectError(
         rt.dispatch,
         "update_my_playbook",
@@ -1293,7 +1233,7 @@ describe("Non-blocking contract version update notice", () => {
         onUpdateNotice: (n) => notices.push(n),
         now: () => new Date("2026-12-12T12:00:00.000Z"),
       });
-    const ask = { host: "acme.example", questions: ["traffic.visits"] };
+    const ask = { site: "acme.example", questions: ["traffic.visits"] };
 
     try {
       // 1. Newer: the first response only carries the version in a quote error envelope, the second

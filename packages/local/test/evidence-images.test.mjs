@@ -92,10 +92,10 @@ async function openPlan(call) {
   const plan = await call("plan_teardown", {
     site: "example.com",
     mode: "full",
-    host: { browser: true, subagents: false },
+    host_capabilities: { browser: true, subagents: false },
   });
   assert.equal(plan.type, "ok", JSON.stringify(plan));
-  const confirmed = await call("confirm_teardown_plan", { plan_token: plan.value.plan_token });
+  const confirmed = await call("confirm_teardown_plan", { action: "confirm", plan_token: plan.value.plan_token });
   assert.equal(confirmed.type, "ok", JSON.stringify(confirmed));
   return confirmed.value.plan_id;
 }

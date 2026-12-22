@@ -50,6 +50,8 @@ export interface DescribeOptions {
 }
 
 const MAX_LISTED = 12;
+/** Values to pick from are all named when none is close to the one given: no list of questions is longer. */
+const MAX_LISTED_VALUES = 60;
 const MAX_VALUE_CHARS = 40;
 
 const TYPE_WORDS: Readonly<Record<string, string>> = {
@@ -83,7 +85,7 @@ function objectFields(schema: Record<string, unknown>): string {
 /** What a schema expects, in a few words: `an object { ref, text, from_image? }`. */
 function expected(schema: JsonSchema | undefined, root: Record<string, unknown>): string {
   const s = resolveRef(schema, root);
-  if (Array.isArray(s.enum)) return `one of ${listed(s.enum.map((e) => JSON.stringify(e)))}`;
+  if (Array.isArray(s.enum)) return `one of ${listed(s.enum.map((e) => JSON.stringify(e)), MAX_LISTED_VALUES)}`;
   if ("const" in s) return JSON.stringify(s.const);
   if (s.type === undefined) return "a value";
   const types = Array.isArray(s.type) ? (s.type as string[]) : [String(s.type)];
@@ -135,7 +137,7 @@ export function describeSchemaViolation(
     case "enum": {
       const options = (schema.enum as unknown[]).map((entry) => JSON.stringify(entry));
       const near = typeof value === "string" ? similarNames(value, options) : [];
-      const shown = options.length > MAX_LISTED && near.length > 0 ? `${listed(near)} (${options.length} values in all)` : listed(options);
+      const shown = options.length > MAX_LISTED && near.length > 0 ? `${listed(near)} (${options.length} values in all)` : listed(options, MAX_LISTED_VALUES);
       return `must be one of ${shown}; got ${given}`;
     }
     case "const":

@@ -33,7 +33,6 @@ async function callChecked(dispatch, tool, args) {
   assert.equal(outcome.type, "ok", `${tool} failed: ${JSON.stringify(outcome)}`);
   const payload = {
     ...outcome.value,
-    versions: { registry: "3.13.0", interface: "3.13.0", min_skill_version: null },
     ...(outcome.notices?.length ? { notices: outcome.notices } : {}),
     ...(outcome.next?.length ? { next: outcome.next } : {}),
   };
@@ -301,8 +300,8 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
         private_playbook_id: pbId,
       });
       assert.equal(inspected.value.status, "ready");
-      assert.equal(typeof inspected.value.review_token, "string");
-      assert.ok(inspected.value.review_token.length > 10);
+      assert.equal(typeof inspected.value.reviews[0].review_token, "string");
+      assert.ok(inspected.value.reviews[0].review_token.length > 10);
       assert.equal("url" in inspected.value, false);
       const inspectJson = JSON.stringify(inspected.value);
       assert.ok(inspectJson.length < 40_000);
@@ -320,12 +319,12 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
           pitch: "Subscription billing tracker for indie apps",
         },
       ]);
-      assert.equal(inspected.value.quote_summary.total, 2);
-      assert.equal(inspected.value.quote_summary.matched, 2);
-      assert.equal(inspected.value.unmatched_quotes.length, 0);
-      assert.equal(inspected.value.sources[0].fetch_status, "ok");
+      assert.equal(inspected.value.reviews[0].quote_summary.total, 2);
+      assert.equal(inspected.value.reviews[0].quote_summary.matched, 2);
+      assert.equal(inspected.value.reviews[0].unmatched_quotes.length, 0);
+      assert.equal(inspected.value.reviews[0].sources[0].fetch_status, "ok");
       assert.ok(
-        inspected.value.sources[0].content.includes("annual subscribers cannot stack a second pause"),
+        inspected.value.reviews[0].sources[0].content.includes("annual subscribers cannot stack a second pause"),
         "collapsed <details> DOM text must be extracted",
       );
       assert.equal(inspected.value.checklist.questions.length, 9);
@@ -334,7 +333,7 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
       const badSubmit = await callChecked(rt.dispatch, "verify_my_playbook", {
         action: "submit",
         private_playbook_id: pbId,
-        review_token: inspected.value.review_token,
+        review_token: inspected.value.reviews[0].review_token,
         title: "Adjust regional subscription prices carefully",
         checks: makeAllOkChecks({
           q5: {
@@ -345,7 +344,7 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
         }),
       });
       assert.equal(badSubmit.value.status, "needs_revision");
-      assert.equal(badSubmit.value.review_token, inspected.value.review_token);
+      assert.equal(badSubmit.value.review_token, inspected.value.reviews[0].review_token);
       assert.equal("url" in badSubmit.value, false);
       assert.equal(badSubmit.value.unmatched_evidence.length, 1);
       assert.equal(badSubmit.next[0].hint, "VERIFY_PLAYBOOK");
@@ -364,7 +363,7 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
       const verified = await callChecked(rt.dispatch, "verify_my_playbook", {
         action: "submit",
         private_playbook_id: pbId,
-        review_token: inspected.value.review_token,
+        review_token: inspected.value.reviews[0].review_token,
         title: "Adjust regional subscription prices carefully",
         patch: {
           // Only the changed fields of the first case; its subject and outcome stay as saved.
@@ -503,12 +502,12 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
           rt.dispatch("verify_my_playbook", {
             action: "submit",
             private_playbook_id: pbId,
-            review_token: inspectBeforeRace.value.review_token,
+            review_token: inspectBeforeRace.value.reviews[0].review_token,
             checks: makeAllOkChecks({
               q6: { verdict: "fixed", note: "Stale step tweak." },
             }),
             patch: {
-              set_steps: inspectBeforeRace.value.playbook.content.how_to.steps,
+              set_steps: inspectBeforeRace.value.reviews[0].playbook.content.how_to.steps,
             },
           }),
         (err) => err?.code === "PRIVATE_PLAYBOOK_VERSION_CONFLICT",
@@ -622,8 +621,8 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
       });
       const id = created.value.private_playbook_id;
       const inspected = await callChecked(rt.dispatch, "verify_my_playbook", { action: "inspect", private_playbook_id: id });
-      assert.equal(inspected.value.quote_summary.matched, 1);
-      const [near, invented] = inspected.value.unmatched_quotes;
+      assert.equal(inspected.value.reviews[0].quote_summary.matched, 1);
+      const [near, invented] = inspected.value.reviews[0].unmatched_quotes;
       assert.equal(near.path, "content.proof[0].quotes[0]");
       assert.deepEqual(near.closest, {
         text: pageSentence,
@@ -639,7 +638,7 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
         callChecked(rt.dispatch, "verify_my_playbook", {
           action: "submit",
           private_playbook_id: id,
-          review_token: inspected.value.review_token,
+          review_token: inspected.value.reviews[0].review_token,
           checks: makeAllOkChecks(),
           ...extra,
         });
@@ -696,13 +695,35 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
         }),
       });
       const secondId = second.value.private_playbook_id;
+      // Both in one call: a packet each, and what they share once. Each packet's own token is the one to submit with.
+      const both = await callChecked(rt.dispatch, "verify_my_playbook", { action: "inspect", private_playbook_ids: [id, secondId] });
+      assert.equal(both.value.status, "ready");
+      assert.deepEqual(both.value.reviews.map((r) => r.private_playbook_id), [id, secondId]);
+      assert.equal(new Set(both.value.reviews.map((r) => r.review_token)).size, 2);
+      assert.equal(both.value.checklist.questions.length, 9);
+      for (const review of both.value.reviews) assert.ok(!("checklist" in review) && !("projects" in review));
+      assert.match(both.value.submit_template.review_token, /same review/);
+      assert.ok(JSON.stringify(both.value).length < 60_000);
+      for (const args of [
+        { action: "inspect" },
+        { action: "inspect", private_playbook_id: id, private_playbook_ids: [secondId] },
+        { action: "read_source", private_playbook_ids: [id], source_ref: "R1" },
+        { action: "inspect", private_playbook_ids: ["../etc"] },
+      ]) {
+        await assert.rejects(() => rt.dispatch("verify_my_playbook", args), (err) => err?.code === "INVALID_ARGUMENTS", JSON.stringify(args));
+      }
+      await assert.rejects(
+        () => rt.dispatch("verify_my_playbook", { action: "inspect", private_playbook_ids: [id, "local_pb_gone"] }),
+        (err) => err?.code === "PRIVATE_PLAYBOOK_NOT_FOUND" && err.data.private_playbook_id === "local_pb_gone",
+      );
+
       const look = await callChecked(rt.dispatch, "verify_my_playbook", { action: "inspect", private_playbook_id: secondId });
       const done = await callChecked(rt.dispatch, "verify_my_playbook", {
         action: "submit",
         private_playbook_id: secondId,
-        review_token: look.value.review_token,
+        review_token: look.value.reviews[0].review_token,
         checks: makeAllOkChecks({ q1: { verdict: "fixed", note: "Quote now matches the page." } }),
-        accept_closest: [look.value.unmatched_quotes[0].path],
+        accept_closest: [look.value.reviews[0].unmatched_quotes[0].path],
       });
       assert.equal(done.value.status, "verified");
       assert.equal(done.value.applied_fixes, true);
@@ -1063,18 +1084,18 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
         private_playbook_id: pbId,
       });
       assert.equal(ready.value.status, "ready");
-      assert.equal(ready.value.quote_summary.matched, 2);
-      assert.equal(ready.value.quote_summary.from_image, 1);
-      assert.equal(ready.value.quote_summary.source_unfetchable, 2);
-      assert.equal(ready.value.unmatched_quotes.length, 0);
-      assert.equal(ready.value.unverified_quotes.length, 3);
+      assert.equal(ready.value.reviews[0].quote_summary.matched, 2);
+      assert.equal(ready.value.reviews[0].quote_summary.from_image, 1);
+      assert.equal(ready.value.reviews[0].quote_summary.source_unfetchable, 2);
+      assert.equal(ready.value.reviews[0].unmatched_quotes.length, 0);
+      assert.equal(ready.value.reviews[0].unverified_quotes.length, 3);
 
-      const r1Source = ready.value.sources.find((s) => s.ref === "R1");
+      const r1Source = ready.value.reviews[0].sources.find((s) => s.ref === "R1");
       assert.equal(r1Source.truncated, true);
       assert.ok(r1Source.total_pages >= 2);
-      const r2Source = ready.value.sources.find((s) => s.ref === "R2");
+      const r2Source = ready.value.reviews[0].sources.find((s) => s.ref === "R2");
       assert.equal(r2Source.fetch_status, "blocked");
-      const r3Source = ready.value.sources.find((s) => s.ref === "R3");
+      const r3Source = ready.value.reviews[0].sources.find((s) => s.ref === "R3");
       assert.equal(r3Source.fetch_status, "offline");
 
       // Paginate R1 via read_source (page 1 starts at Section 1, page 2 continues, each < 40k chars, plus query).
@@ -1113,7 +1134,7 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
       const submitted = await callChecked(rt.dispatch, "verify_my_playbook", {
         action: "submit",
         private_playbook_id: pbId,
-        review_token: ready.value.review_token,
+        review_token: ready.value.reviews[0].review_token,
         checks: makeAllOkChecks(),
       });
       assert.equal(submitted.value.status, "verified");
@@ -1202,14 +1223,14 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
         action: "inspect",
         private_playbook_id: pbId,
       });
-      assert.equal(ins.value.sources[0].fetch_status, "ok");
-      assert.equal(ins.value.sources[0].possible_unreadable_page, true);
+      assert.equal(ins.value.reviews[0].sources[0].fetch_status, "ok");
+      assert.equal(ins.value.reviews[0].sources[0].possible_unreadable_page, true);
 
       // Without unreadable_sources -> needs_revision.
       const withoutFlag = await callChecked(rt.dispatch, "verify_my_playbook", {
         action: "submit",
         private_playbook_id: pbId,
-        review_token: ins.value.review_token,
+        review_token: ins.value.reviews[0].review_token,
         checks: makeAllOkChecks(),
       });
       assert.equal(withoutFlag.value.status, "needs_revision");
@@ -1218,7 +1239,7 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
       const withFlag = await callChecked(rt.dispatch, "verify_my_playbook", {
         action: "submit",
         private_playbook_id: pbId,
-        review_token: ins.value.review_token,
+        review_token: ins.value.reviews[0].review_token,
         unreadable_sources: [
           {
             ref: "R1",

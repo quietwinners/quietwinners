@@ -3,6 +3,8 @@
   "caller": "any",
   "spends_credits": false,
   "slow": false,
+  "text_only": true,
+  "text_after": ["chapter.markdown"],
   "always_load": false,
   "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
   "input": {
@@ -21,7 +23,7 @@
     "type": "object",
     "properties": {
       "format_version": { "type": "string", "enum": ["v1_legacy", "v2_mcp"] },
-      "site": { "$ref": "#/$defs/host_name" },
+      "site": { "$ref": "#/$defs/site" },
       "report": {
         "type": "object",
         "properties": {

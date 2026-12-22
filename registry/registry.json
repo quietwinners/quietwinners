@@ -1,5 +1,5 @@
 {
-  "version": "3.13.0",
+  "version": "4.0.0",
   "levels": {
     "quick": "quick: from our data plus at most a page or two; answers the main question only",
     "deep": "deep: every sub-item answered, each with evidence checked on the original page"
@@ -23,7 +23,7 @@
     "derived": "Worked out by our servers from other data."
   },
   "params": {
-    "host": "Host name of another site, such as a rival.",
+    "rival_site": "Host name of a rival or another site to compare with.",
     "keyword": "A search keyword.",
     "country": "Two-letter country code.",
     "language": "Language code.",
@@ -295,6 +295,7 @@
       "title": "Is the site reachable (down only after two failed checks in a row)",
       "answer": "enum",
       "fetch_mode": "auto_on_confirm",
+      "plan_only": true,
       "format": {
         "values": [
           "reachable",
@@ -310,6 +311,7 @@
       "title": "Is the site restricted or out of scope, such as a private individual's site",
       "answer": "enum",
       "fetch_mode": "auto_on_confirm",
+      "plan_only": true,
       "format": {
         "values": [
           "in_scope",
@@ -326,6 +328,7 @@
       "title": "Canonical host, one-line summary, category and operator hints",
       "answer": "text",
       "fetch_mode": "auto_on_confirm",
+      "plan_only": true,
       "watch_detect": "not_watchable",
       "watch_default_frequency": null,
       "watch_max_frequency": null,
@@ -335,6 +338,7 @@
       "title": "Does the site show crawlers different content than people",
       "answer": "enum",
       "fetch_mode": "auto_on_confirm",
+      "plan_only": true,
       "format": {
         "values": [
           "not_cloaked",
@@ -368,6 +372,7 @@
       "title": "First mentions on Hacker News, Product Hunt and Reddit",
       "answer": "list",
       "fetch_mode": "auto_on_confirm",
+      "plan_only": true,
       "format": {
         "item": {
           "platform": {
@@ -480,7 +485,7 @@
       "param": "rival",
       "fetch_mode": "on_demand",
       "requires_params": [
-        "host"
+        "rival_site"
       ],
       "quote_items": 5,
       "param_count": {
@@ -820,6 +825,7 @@
       "title": "Front-end framework, CMS, payments, analytics and ad tags, CDN",
       "answer": "list",
       "fetch_mode": "auto_on_confirm",
+      "plan_only": true,
       "format": {
         "item": {
           "category": "text",
@@ -855,6 +861,7 @@
       "title": "Similar sites in our index",
       "answer": "list",
       "fetch_mode": "auto_on_confirm",
+      "plan_only": true,
       "format": {
         "item": {
           "site": "host",

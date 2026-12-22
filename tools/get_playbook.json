@@ -3,6 +3,7 @@
   "caller": "any",
   "spends_credits": false,
   "slow": false,
+  "text_only": true,
   "always_load": false,
   "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
   "input": {
@@ -58,7 +59,7 @@
               "my_version": { "$ref": "#/$defs/playbook_my_version" },
               "invalidated_for_me": { "$ref": "#/$defs/playbook_invalidated_for_me" }
             },
-            "required": ["playbook_id", "title", "summary", "is_sample", "content", "body_markdown"]
+            "required": ["playbook_id", "title", "summary", "is_sample", "content"]
           },
           { "type": "null" }
         ]
@@ -88,7 +89,7 @@
                 "my_version": { "$ref": "#/$defs/playbook_my_version" },
                 "invalidated_for_me": { "$ref": "#/$defs/playbook_invalidated_for_me" }
               },
-              "required": ["playbook_id", "title", "summary", "is_sample", "content", "body_markdown"]
+              "required": ["playbook_id", "title", "summary", "is_sample", "content"]
             },
             "stats": { "type": ["object", "null"], "additionalProperties": true },
             "examples": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
@@ -124,7 +125,7 @@
         "items": {
           "type": "object",
           "properties": {
-            "site": { "$ref": "#/$defs/host_name" },
+            "site": { "$ref": "#/$defs/site" },
             "role": { "type": "string", "enum": ["benchmark", "crash", "recovery"] },
             "period": { "$ref": "#/$defs/month" },
             "summary": { "type": "string" },

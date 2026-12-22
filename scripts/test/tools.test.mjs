@@ -58,12 +58,12 @@ test('written wording is merged into the definitions and the reference', () => {
   edit(dir, 'tools/text/plan_teardown.md', (md) =>
     setSection(md, '## Description', 'Quiet Winners plans a teardown. It returns a quote. Call it first.'),
   );
-  edit(dir, 'tools/text/plan_teardown.md', (md) => setSection(md, '### host.browser', 'Whether you can open web pages in a browser.'));
+  edit(dir, 'tools/text/plan_teardown.md', (md) => setSection(md, '### host_capabilities.browser', 'Whether you can open web pages in a browser.'));
   assert.equal(run(dir, 'build-tools.mjs').status, 0);
   const contract = JSON.parse(read(dir, 'contract/tools.json'));
   const plan = contract.tools.find((t) => t.definition.name === 'plan_teardown').definition;
   assert.equal(plan.description, 'Quiet Winners plans a teardown. It returns a quote. Call it first.');
-  assert.equal(plan.inputSchema.properties.host.properties.browser.description, 'Whether you can open web pages in a browser.');
+  assert.equal(plan.inputSchema.properties.host_capabilities.properties.browser.description, 'Whether you can open web pages in a browser.');
   assert.match(read(dir, 'docs/tools.md'), /Quiet Winners plans a teardown/);
   assert.equal(run(dir, 'build-tools.mjs', '--check').status, 0);
 });
@@ -363,4 +363,22 @@ test('the combinator search reads keywords, not property names or enum values', 
     },
   };
   assert.deepEqual(keywordPaths(schema, ['oneOf', 'anyOf', 'not']), [{ keyword: 'oneOf', path: 'list[].pick' }]);
+});
+
+test('annotations say what a call can undo, and buying asks the user every time', () => {
+  const contract = JSON.parse(readFileSync(join(ROOT, 'contract', 'tools.json'), 'utf8'));
+  const byName = Object.fromEntries(contract.tools.map((t) => [t.definition.name, t.definition]));
+  // Both change or close what is there, which "not destructive" would deny
+  for (const name of ['save_my_project', 'save_teardown_report']) assert.equal(byName[name].annotations.destructiveHint, true, name);
+  const asking = contract.tools.filter((t) => t.definition._meta?.['anthropic/requiresUserInteraction'] === true).map((t) => t.definition.name);
+  assert.deepEqual(asking, ['buy_teardown_report']);
+});
+
+test('an error that says to wait for a reset is not marked as one to send again', () => {
+  const contract = JSON.parse(readFileSync(join(ROOT, 'contract', 'tools.json'), 'utf8'));
+  for (const { code, retryable, message, data } of contract.errors) {
+    if (data?.properties?.resets_at) assert.equal(retryable, false, code);
+    if (retryable) assert.match(message, /send the same call (again|once more)/, code);
+    else assert.doesNotMatch(message, /\b(try again|retry)\b/i, code);
+  }
 });

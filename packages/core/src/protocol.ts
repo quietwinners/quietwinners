@@ -13,6 +13,7 @@ import {
   withSelfHostedWording,
 } from "./outcome.js";
 import { checkToolCall } from "./recordInput.js";
+import type { ToolCallOrigin } from "./handlers.js";
 import { validateToolArguments } from "./schema.js";
 
 export const MODERN_PROTOCOL_VERSION = "2026-07-28";
@@ -354,6 +355,7 @@ export function toolsListResult(
 export type ToolDispatcher = (
   name: McpToolName,
   args: Record<string, unknown>,
+  origin?: ToolCallOrigin,
 ) => Promise<McpToolOutcome>;
 
 /** Dispatches a single raw JSON-RPC message through protocol classification and tool validation. */

@@ -182,8 +182,12 @@ for (const [id, q] of Object.entries(reg.questions)) {
       if (q.fetch_mode !== 'auto_on_confirm') fail(`question ${id}: override_params needs fetch_mode auto_on_confirm`);
       else checkParams(q.override_params, `question ${id} override_params`);
     }
+    // Collected only inside a teardown plan: query_site_data does not take it.
+    if (q.plan_only !== undefined && (q.plan_only !== true || q.fetch_mode !== 'auto_on_confirm')) {
+      fail(`question ${id}: plan_only is true or left out, and needs fetch_mode auto_on_confirm`);
+    }
   } else {
-    for (const k of ['fetch_mode', 'override_params', ...ON_DEMAND_ONLY]) {
+    for (const k of ['fetch_mode', 'override_params', 'plan_only', ...ON_DEMAND_ONLY]) {
       if (k in q) fail(`question ${id}: "${k}" is only for data questions`);
     }
   }

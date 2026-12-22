@@ -428,12 +428,12 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
   const baseDispatch = createToolDispatcher(ports);
 
   async function querySiteData(args: Record<string, unknown>): Promise<McpToolOutcome> {
-    const checked = checkAnalyzableHost(String(args.host ?? ""));
+    const checked = checkAnalyzableHost(String(args.site ?? ""));
     if (!checked.ok) {
       return errorOutcome("INVALID_ARGUMENTS", {
         fields: [
           {
-            path: "host",
+            path: "site",
             problem:
               checked.problem === "shared_host"
                 ? "sites on shared hosting subdomains are not supported"
@@ -572,7 +572,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     return okOutcome(
       {
         status: "done",
-        host: checked.site.host,
+        site: checked.site.host,
         provider: routed.providerIds.join(","),
         results: routed.results.map((r) => formatContractQuestionResult(saved.get(r.question) ?? r)),
         charged_credits: routed.chargedCredits,
@@ -697,7 +697,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         }
         const targetHost =
           remoteTask.host.trim() ||
-          (typeof resultObj.host === "string" && resultObj.host.trim() ? resultObj.host.trim() : "");
+          (typeof resultObj.site === "string" && resultObj.site.trim() ? resultObj.site.trim() : "");
         if (targetHost && normalizedItems.length > 0) {
           await persistProviderResultsToSiteResearch({
             siteResearch,
@@ -729,10 +729,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     return polled;
   }
 
-  const dispatch: ToolDispatcher = async (
-    name: McpToolName,
-    args: Record<string, unknown>,
-  ): Promise<McpToolOutcome> => {
+  const dispatch: ToolDispatcher = async (name, args, origin) => {
     if (name === "query_site_data") {
       return querySiteData(args);
     }
@@ -745,7 +742,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
       }
     }
 
-    const baseOutcome = await baseDispatch(name, args);
+    const baseOutcome = await baseDispatch(name, args, origin);
     if (
       name === "save_teardown_report" &&
       baseOutcome.type === "ok" &&

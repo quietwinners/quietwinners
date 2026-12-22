@@ -55,15 +55,15 @@ test('the rules on top of the schema are run, not only the schema', () => {
   assert.match(problemsOf('record_findings', (args) => (args.evidence ? { ...args, evidence: undefined } : null))[0], /no evidence with this ref/);
   // A parameter the source does not use
   assert.match(
-    problemsOf('query_data_source', (args) => (args.question === 'traffic.rivals' ? { ...args, items: [{ host: 'rival.example', name: 'Rival' }] } : null))[0],
+    problemsOf('query_data_source', (args) => (args.question === 'traffic.rivals' ? { ...args, items: [{ rival_site: 'rival.example', name: 'Rival' }] } : null))[0],
     /not used by traffic\.rivals/,
   );
   // More than one page of more than one lookup, both ways to name posts, a host that is none
   assert.match(problemsOf('query_data_source', (args) => (args.items?.length === 2 ? { ...args, limit: 5 } : null))[0], /limit: paging works only with a single item/);
   assert.match(problemsOf('query_data_source', (args) => (args.refs ? { ...args, items: [{ url: 'https://redd.it/1abc2de' }] } : null))[0], /not both/);
   assert.match(
-    problemsOf('query_data_source', (args) => (args.question === 'traffic.rivals' ? { ...args, items: [{ host: 'not a host' }] } : null))[0],
-    /items\[0\]\.host: not a valid host name/,
+    problemsOf('query_data_source', (args) => (args.question === 'traffic.rivals' ? { ...args, items: [{ rival_site: 'not a host' }] } : null))[0],
+    /items\[0\]\.rival_site: not a valid host name/,
   );
   assert.match(problemsOf('plan_teardown', (args) => ({ ...args, site: 'not a host' }))[0], /site: not a host name/);
   // A platform only a self-hosted server searches, in the example for the cloud version

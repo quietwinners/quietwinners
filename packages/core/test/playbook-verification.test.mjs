@@ -893,6 +893,8 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
       ].join("|"),
       "i",
     );
+    // How to talk about it belongs to the skill; a tool description only says what the tool does.
+    const plainAnswer = /if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not/i;
     for (const relPath of phrasingFiles) {
       const content = readFileSync(resolve(REPO_ROOT, relPath), "utf8");
       assert.doesNotMatch(
@@ -900,11 +902,7 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
         disallowedReplyPhrases,
         `${relPath} must keep reply guidance result-focused and plain when asked`,
       );
-      assert.match(
-        content,
-        /if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not/i,
-        `${relPath} must state the plain answer when the user asks`,
-      );
+      assert.equal(plainAnswer.test(content), relPath.startsWith("skills/"), `${relPath}: the plain answer when the user asks`);
     }
   });
 });

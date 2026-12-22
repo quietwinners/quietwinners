@@ -489,7 +489,7 @@ describe("Self-hosted MCP boundary: watch tools are part of the cloud version", 
 
       // A paid question without a data key is refused and nothing is sent anywhere.
       const out = await rt.dispatch("query_site_data", {
-        host: "rival.example",
+        site: "rival.example",
         questions: ["team_data.headcount"],
       });
       assert.equal(out.type, "error");

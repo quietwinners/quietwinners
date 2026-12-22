@@ -395,14 +395,14 @@ export class SimilarwebProvider implements DataSourceProvider {
         if (!res.ok) return res.outcome;
         results.push(res.item);
       } else if (question === "traffic.rivals") {
-        const rawRival = request.params?.host;
+        const rawRival = request.params?.rival_site;
         const rivalDomain = rawRival !== undefined ? validatePublicHost(rawRival) : domain;
         if (!rivalDomain) {
           return makeByokError(
             this.id,
             "INVALID_ARGUMENTS",
             false,
-            `${this.displayName} requires a valid public website host in params.host.`,
+            `${this.displayName} requires a valid public website host in params.rival_site.`,
           );
         }
         const res = await this.fetchVisits(rivalDomain, "traffic.rivals", country, range);

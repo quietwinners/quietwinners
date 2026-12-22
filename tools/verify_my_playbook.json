@@ -3,6 +3,8 @@
   "caller": "any",
   "spends_credits": false,
   "slow": false,
+  "text_only": true,
+  "text_after": ["source.content"],
   "always_load": false,
   "annotations": {
     "readOnlyHint": false,
@@ -18,6 +20,13 @@
         "enum": ["inspect", "read_source", "submit"]
       },
       "private_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
+      "private_playbook_ids": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 5,
+        "uniqueItems": true,
+        "items": { "$ref": "#/$defs/private_playbook_id" }
+      },
       "source_ref": { "type": "string", "minLength": 1, "maxLength": 16 },
       "page": { "type": "integer", "minimum": 1, "maximum": 200 },
       "query": { "type": "string", "minLength": 1, "maxLength": 200 },
@@ -39,10 +48,26 @@
       "title": { "type": "string", "minLength": 1 },
       "summary": { "type": "string", "minLength": 1 },
       "applies_to": { "$ref": "#/$defs/playbook_applies_to" },
-      "patch": { "$ref": "#/$defs/playbook_evolution_patch" },
+      "patch": {
+        "$ref": "#/$defs/playbook_evolution_patch",
+        "x-omit": [
+          "knowledge_status",
+          "append_why_it_works",
+          "append_why_it_works_quotes",
+          "append_proof",
+          "append_steps",
+          "add_conflicts",
+          "append_related",
+          "set_related",
+          "set_superseded",
+          "set_upstream",
+          "set_official_relations",
+          "mark_official_checked"
+        ]
+      },
       "my_notes": { "$ref": "#/$defs/playbook_my_notes_input" }
     },
-    "required": ["private_playbook_id"],
+    "required": ["action"],
     "additionalProperties": false
   },
   "output": {
@@ -50,60 +75,39 @@
       "fetching": {
         "type": "object",
         "properties": {
-          "private_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
+          "private_playbook_ids": { "type": "array", "items": { "$ref": "#/$defs/private_playbook_id" } },
           "retry_after_seconds": { "type": "integer", "minimum": 1 },
           "fetched_urls": { "type": "array", "items": { "type": "string" } },
           "pending_urls": { "type": "array", "items": { "type": "string" } },
           "total_urls": { "type": "integer", "minimum": 1 }
         },
-        "required": [
-          "private_playbook_id",
-          "retry_after_seconds",
-          "fetched_urls",
-          "pending_urls",
-          "total_urls"
-        ]
+        "required": ["private_playbook_ids", "retry_after_seconds", "fetched_urls", "pending_urls", "total_urls"]
       },
       "ready": {
         "type": "object",
         "properties": {
           "storage": { "type": "string", "enum": ["hosted", "local"] },
-          "private_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
-          "review_token": { "type": "string", "minLength": 1 },
-          "playbook": { "$ref": "#/$defs/playbook_review_draft" },
-          "projects": {
+          "reviews": {
             "type": "array",
-            "items": { "$ref": "#/$defs/playbook_review_project_brief" }
+            "items": {
+              "type": "object",
+              "properties": {
+                "private_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
+                "review_token": { "type": "string", "minLength": 1 },
+                "playbook": { "$ref": "#/$defs/playbook_review_draft" },
+                "sources": { "type": "array", "items": { "$ref": "#/$defs/playbook_review_source_page" } },
+                "quote_summary": { "$ref": "#/$defs/playbook_review_quote_summary" },
+                "unmatched_quotes": { "type": "array", "items": { "$ref": "#/$defs/playbook_review_unmatched_quote" } },
+                "unverified_quotes": { "type": "array", "items": { "$ref": "#/$defs/playbook_review_unverified_quote" } }
+              },
+              "required": ["private_playbook_id", "review_token", "playbook", "sources", "quote_summary", "unmatched_quotes", "unverified_quotes"]
+            }
           },
-          "sources": {
-            "type": "array",
-            "items": { "$ref": "#/$defs/playbook_review_source_page" }
-          },
-          "quote_summary": { "$ref": "#/$defs/playbook_review_quote_summary" },
-          "unmatched_quotes": {
-            "type": "array",
-            "items": { "$ref": "#/$defs/playbook_review_unmatched_quote" }
-          },
-          "unverified_quotes": {
-            "type": "array",
-            "items": { "$ref": "#/$defs/playbook_review_unverified_quote" }
-          },
+          "projects": { "type": "array", "items": { "$ref": "#/$defs/playbook_review_project_brief" } },
           "checklist": { "$ref": "#/$defs/playbook_review_checklist" },
           "submit_template": { "$ref": "#/$defs/playbook_review_submit_template" }
         },
-        "required": [
-          "storage",
-          "private_playbook_id",
-          "review_token",
-          "playbook",
-          "projects",
-          "sources",
-          "quote_summary",
-          "unmatched_quotes",
-          "unverified_quotes",
-          "checklist",
-          "submit_template"
-        ]
+        "required": ["storage", "reviews", "projects", "checklist", "submit_template"]
       },
       "source_page": {
         "type": "object",

@@ -1,6 +1,7 @@
 ---
 description: Start an evidence-backed Quiet Winners teardown for a website in quick, find-a-direction, or full mode.
 argument-hint: <site> [quick|find-a-direction|full]
+disable-model-invocation: true
 ---
 
 Follow `quietwinners-teardown` for the site in the arguments.

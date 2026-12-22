@@ -6,7 +6,7 @@ Archive watch updates, manage mutes, or record feedback
 
 ## Description
 
-Coming soon: until watchlists open on Quiet Winners, this tool replies that the feature is not open yet and spends no credits. For the main agent: archive updates, manage mutes, or send item feedback on Quiet Winners without spending credits. Supports `archive` (hide a change across all projects, or dismiss a radar item for one project), `mute` (add an `account` or `project` mute rule), `unmute` (remove a rule by `rule_id`), and `feedback` (report a wrong fact or rate relevance).
+For the main agent: archive updates, manage mutes, or send item feedback on Quiet Winners without spending credits. Supports `archive` (hide a change across all projects, or dismiss a radar item for one project), `mute` (add an `account` or `project` mute rule), `unmute` (remove a rule by `rule_id`), and `feedback` (report a wrong fact or rate relevance).
 
 For `mute`, set `scope` explicitly to `account` (omit `project_id`; blocks matching updates everywhere) or `project` (pass `project_id`; silences that project only) alongside `scope_json`.
 

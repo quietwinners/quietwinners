@@ -6,25 +6,37 @@ Update, fork, roll back, or archive a private playbook
 
 ## Description
 
-Evolve, fork, roll back, or soft-archive an existing private Quiet Winners playbook. Spends no credits and never hard-deletes. To create a new playbook or attach standalone personal notes (`my_notes`), call `save_my_playbook`. Ask the user before applying changes. Checking against the source is part of saving: non-draft content edits, draft promotions, and non-draft forks return `pending_verification` with `private_playbook_id` and no `url` — run `verify_my_playbook` (via the playbook-reviewer subagent when available) to get the `url`, then reply in the user's language with the result (the `url` linked on its title), not the review process or the entry's content; if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not. Metadata-only edits (tags, status without promoting a draft, `my_notes`, `CHECK`), `archive`, `rollback`, and `draft` edits skip verification and return `saved`. Never call this from scheduled or automated runs.
+Change one of the user's private Quiet Winners playbooks: edit, fork, roll back, or archive it. Spends no credits and never deletes anything. `action` says what to do:
+- `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `change_reason`, a partial `patch`, and `change_type` (not for `CHECK`): edits the content.
+- `fork` with `source_playbook_id` and `change_type`: the user's own copy of an official playbook or of one of theirs.
+- `rollback` with `private_playbook_id`, `base_version`, and `rollback_to_version`: brings back an earlier text.
+- `archive` with `private_playbook_id`, `base_version`, `archived`, and `change_reason`: archives it, or restores it with `archived` false.
 
-Keep the playbook body general and shareable; put user-specific step notes, project-tailored examples, `first_test`, and `runs` inside `my_notes`. Stable step ids (`id`, such as s1, s2) are preserved across edits so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
+To create a playbook, or save notes on one, call `save_my_playbook`.
 
-Use `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `change_reason`, a partial `patch`, and `change_type` (except for `CHECK`); `fork` with `source_playbook_id` and `change_type`; `rollback` with `private_playbook_id`, `base_version`, and `rollback_to_version`; or `archive` with `private_playbook_id`, `base_version`, `archived`, and `change_reason`.
+Ask the user before applying changes; never call from scheduled or automated runs. Content edits to a finished playbook, a draft made final, and a fork come back as `pending_verification`, without a `url`: run `verify_my_playbook` to check the text against its source and get the `url`. Tags, status, `my_notes`, `CHECK`, `archive`, `rollback`, and edits to a draft skip that and return `saved`.
+
+Keep the playbook body general and shareable; put user-specific step notes, project-tailored examples, `first_test`, and `runs` inside `my_notes`. Step ids (`id`, such as s1, s2) stay the same across edits, so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
 
 ## Local description
 
-Evolve, fork, roll back, or soft-archive one of the user's own Quiet Winners playbooks on this self-hosted server (`local_pb_<slug>` files in the local playbooks directory). Spends no credits and never hard-deletes. To create a new playbook or attach standalone personal notes (`my_notes`), call `save_my_playbook`. Ask the user before applying changes. Checking against the source is part of saving: non-draft content edits, draft promotions, and non-draft forks return `pending_verification` with `private_playbook_id` and no `url` — run `verify_my_playbook` (via the playbook-reviewer subagent when available) to get the `url`, then reply in the user's language with the result (the `url` linked on its title), not the review process or the entry's content; if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not. Metadata-only edits (tags, status without promoting a draft, `my_notes`, `CHECK`), `archive`, `rollback`, and `draft` edits skip verification and return `saved`. Never call this from scheduled or automated runs.
+Change one of the user's own Quiet Winners playbooks on this self-hosted server (`local_pb_<slug>` files in the local playbooks folder): edit, fork, roll back, or archive it. Spends no credits and never deletes anything. `action` says what to do:
+- `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `change_reason`, a partial `patch`, and `change_type` (not for `CHECK`): edits the content.
+- `fork` with `source_playbook_id` and `change_type`: a copy of another local playbook (official ones live in the cloud version).
+- `rollback` with `private_playbook_id`, `base_version`, and `rollback_to_version`: brings back an earlier text.
+- `archive` with `private_playbook_id`, `base_version`, `archived`, and `change_reason`: archives it, or restores it with `archived` false.
 
-Keep the playbook body general and shareable; put user-specific step notes, project-tailored examples, `first_test`, and `runs` inside `my_notes`. Stable step ids (`id`, such as s1, s2) are preserved across edits so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
+To create a playbook, or save notes on one, call `save_my_playbook`.
 
-Use `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `change_reason`, a partial `patch`, and `change_type` (except for `CHECK`); `fork` with `source_playbook_id` (another local playbook; official playbooks live in the cloud version) and `change_type`; `rollback` with `private_playbook_id`, `base_version`, and `rollback_to_version`; or `archive` with `private_playbook_id`, `base_version`, `archived`, and `change_reason`.
+Ask the user before applying changes; never call from scheduled or automated runs. Content edits to a finished playbook, a draft made final, and a fork come back as `pending_verification`, without a `url`: run `verify_my_playbook` to check the text against its source and get the `url`. Tags, status, `my_notes`, `CHECK`, `archive`, `rollback`, and edits to a draft skip that and return `saved`.
+
+Keep the playbook body general and shareable; put user-specific step notes, project-tailored examples, `first_test`, and `runs` inside `my_notes`. Step ids (`id`, such as s1, s2) stay the same across edits, so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
 
 ## Parameters
 
 ### action
 
-Operation: `evolve`, `fork`, `rollback`, or `archive`. Omit only when unambiguous from the other parameters.
+`evolve` edits the content, `fork` makes a copy, `rollback` brings back an earlier text, and `archive` archives or restores. Each takes the fields listed for it in the description.
 
 ### private_playbook_id
 
@@ -33,10 +45,6 @@ Existing private playbook identifier from `get_my_playbooks` (`local_pb_<slug>` 
 ### source_playbook_id
 
 Official playbook to fork when `action` is `fork` (for example pb_programmatic_seo or a slug). Pass either `patch` (applied to the official text) or rebuilt `content`, not both.
-
-### storage
-
-Target storage (`hosted` or `local`). Must match the ID prefix when `private_playbook_id` is supplied; self-hosted servers reject `hosted`.
 
 ### base_version
 
@@ -124,19 +132,7 @@ Only the reason the source itself gives. Omit when the source does not explain w
 
 ### content.why_it_works_quotes
 
-Required on active entries whenever `why_it_works` is present.
-
-### content.why_it_works_quotes[].ref
-
-Source ref.
-
-### content.why_it_works_quotes[].text
-
-Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
-
-### content.why_it_works_quotes[].from_image
-
-True if from an image.
+Required on active entries whenever `why_it_works` is present. Same fields as `content.proof[].quotes`.
 
 ### content.flow
 
@@ -170,9 +166,9 @@ Tactic metric.
 
 Standalone factual summary.
 
-### content.proof[].host
+### content.proof[].site
 
-Optional host.
+Website the case is about, such as example.com. Leave it out when the source names none.
 
 ### content.proof[].when
 
@@ -228,19 +224,7 @@ Ordered cell values matching `columns`.
 
 ### content.comparison_table.quotes
 
-Verbatim original-language quotes backing table figures.
-
-### content.comparison_table.quotes[].ref
-
-Source ref.
-
-### content.comparison_table.quotes[].text
-
-Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
-
-### content.comparison_table.quotes[].from_image
-
-True if from an image.
+Verbatim original-language quotes backing table figures. Same fields as `content.proof[].quotes`.
 
 ### content.how_to
 
@@ -384,35 +368,11 @@ Position B.
 
 ### content.conflicts[].side_a_quotes
 
-Quotes for `side_a`.
-
-### content.conflicts[].side_a_quotes[].ref
-
-Source ref.
-
-### content.conflicts[].side_a_quotes[].text
-
-Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
-
-### content.conflicts[].side_a_quotes[].from_image
-
-True if from an image.
+Quotes for `side_a`. Same fields as `content.proof[].quotes`.
 
 ### content.conflicts[].side_b_quotes
 
-Quotes for `side_b`.
-
-### content.conflicts[].side_b_quotes[].ref
-
-Source ref.
-
-### content.conflicts[].side_b_quotes[].text
-
-Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
-
-### content.conflicts[].side_b_quotes[].from_image
-
-True if from an image.
+Quotes for `side_b`. Same fields as `content.proof[].quotes`.
 
 ### content.conflicts[].open_question
 
@@ -528,35 +488,11 @@ Optional replacement catalog tag slug list (1 to 3 active, 0 to 3 draft; first i
 
 ### patch.set_conditions
 
-Optional replacement conditions object (`budget`, `cadence`, `team_size`, `time_to_results`), or null to clear.
-
-### patch.set_conditions.budget
-
-Budget tier, or null.
-
-### patch.set_conditions.cadence
-
-Cadence, or null.
-
-### patch.set_conditions.team_size
-
-Team size, or null.
-
-### patch.set_conditions.time_to_results
-
-Time to results, or null.
+Optional replacement conditions object (`budget`, `cadence`, `team_size`, `time_to_results`), or null to clear. Same fields as `content.conditions`.
 
 ### patch.set_at_a_glance
 
-Optional replacement `at_a_glance` object (`best_for`, optional `skip_if`), or null to clear.
-
-### patch.set_at_a_glance.best_for
-
-Replacement short phrase naming who it fits best.
-
-### patch.set_at_a_glance.skip_if
-
-Optional replacement short phrase naming who should skip it, or null.
+Optional replacement `at_a_glance` object (`best_for`, optional `skip_if`), or null to clear. Same fields as `content.at_a_glance`.
 
 ### patch.append_why_it_works
 
@@ -568,247 +504,35 @@ Only reasons the source itself gives (replacement list; `[]` with `set_why_it_wo
 
 ### patch.append_why_it_works_quotes
 
-New verbatim quotes to append to `why_it_works_quotes` (required when appending to `why_it_works` on active entries; cannot combine with `set_why_it_works_quotes`).
-
-### patch.append_why_it_works_quotes[].ref
-
-Source ref.
-
-### patch.append_why_it_works_quotes[].text
-
-Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
-
-### patch.append_why_it_works_quotes[].from_image
-
-True if from an image.
+New verbatim quotes to append to `why_it_works_quotes` (required when appending to `why_it_works` on active entries; cannot combine with `set_why_it_works_quotes`). Same fields as `content.why_it_works_quotes`.
 
 ### patch.set_why_it_works_quotes
 
-Required on active entries whenever `why_it_works` is present (replacement list, or null to clear when `why_it_works` is empty).
-
-### patch.set_why_it_works_quotes[].ref
-
-Source ref.
-
-### patch.set_why_it_works_quotes[].text
-
-Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
-
-### patch.set_why_it_works_quotes[].from_image
-
-True if from an image.
+Required on active entries whenever `why_it_works` is present (replacement list, or null to clear when `why_it_works` is empty). Same fields as `content.why_it_works_quotes`.
 
 ### patch.set_flow
 
-Only when the source lays out a real multi-stage funnel or loop (or null to remove).
-
-### patch.set_flow[].label
-
-Short step name.
-
-### patch.set_flow[].sub
-
-Optional brief subtitle.
+Only when the source lays out a real multi-stage funnel or loop (or null to remove). Same fields as `content.flow`.
 
 ### patch.append_proof
 
-Additional proof rows to append to `proof`.
-
-### patch.append_proof[].subject
-
-Site, product, or study.
-
-### patch.append_proof[].outcome
-
-Proof outcome.
-
-### patch.append_proof[].metric
-
-Tactic metric.
-
-### patch.append_proof[].takeaway
-
-Standalone factual summary.
-
-### patch.append_proof[].host
-
-Optional host.
-
-### patch.append_proof[].when
-
-If event date differs from source `published_at`.
-
-### patch.append_proof[].caveat
-
-Reader caveat: one or two short sentences. Swap a weaker point for a more important one instead of adding to it.
-
-### patch.append_proof[].quotes
-
-Source quotes.
-
-### patch.append_proof[].quotes[].ref
-
-Source ref.
-
-### patch.append_proof[].quotes[].text
-
-Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
-
-### patch.append_proof[].quotes[].from_image
-
-True if from an image.
-
-### patch.append_proof[].verified_at
-
-YYYY-MM-DD checked.
-
-### patch.append_proof[].data_sources
-
-Data sources.
+Cases to add to `proof`. Same fields as `content.proof`.
 
 ### patch.set_proof
 
-Replacement list of proof rows (cannot combine with `append_proof`).
-
-### patch.set_proof[].subject
-
-Site, product, or study.
-
-### patch.set_proof[].outcome
-
-Proof outcome.
-
-### patch.set_proof[].metric
-
-Tactic metric.
-
-### patch.set_proof[].takeaway
-
-Standalone factual summary.
-
-### patch.set_proof[].host
-
-Optional host.
-
-### patch.set_proof[].when
-
-If event date differs from source `published_at`.
-
-### patch.set_proof[].caveat
-
-Reader caveat: one or two short sentences. Swap a weaker point for a more important one instead of adding to it.
-
-### patch.set_proof[].quotes
-
-Source quotes.
-
-### patch.set_proof[].quotes[].ref
-
-Source ref.
-
-### patch.set_proof[].quotes[].text
-
-Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
-
-### patch.set_proof[].quotes[].from_image
-
-True if from an image.
-
-### patch.set_proof[].verified_at
-
-YYYY-MM-DD checked.
-
-### patch.set_proof[].data_sources
-
-Data sources.
+Replaces the whole list of cases (not together with `append_proof`). Same fields as `content.proof`.
 
 ### patch.update_proof
 
-Changes to listed cases matched by `index`; send only the fields that change. Prefer it over `set_proof` for a fix.
+Changes to single cases, matched by `index`; send only the fields that change, and null to clear an optional one. Prefer it over `set_proof` for a fix; `quotes` replaces the quotes of that case only. Same fields as `content.proof`.
 
 ### patch.update_proof[].index
 
 Position of the case in `proof`, counting from 0.
 
-### patch.update_proof[].subject
-
-Site, product, or study.
-
-### patch.update_proof[].host
-
-Corrected host, or null to clear.
-
-### patch.update_proof[].outcome
-
-Proof outcome.
-
-### patch.update_proof[].metric
-
-Corrected tactic metric, or null to clear.
-
-### patch.update_proof[].takeaway
-
-Standalone factual summary.
-
-### patch.update_proof[].when
-
-Corrected event date, or null to clear.
-
-### patch.update_proof[].caveat
-
-Reader caveat: one or two short sentences. Swap a weaker point for a more important one instead of adding to it. Null clears it.
-
-### patch.update_proof[].quotes
-
-Replaces the quotes of this case only.
-
-### patch.update_proof[].quotes[].ref
-
-Source ref.
-
-### patch.update_proof[].quotes[].text
-
-Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
-
-### patch.update_proof[].quotes[].from_image
-
-True if from an image.
-
 ### patch.set_comparison_table
 
-Optional replacement comparison table, or null to remove.
-
-### patch.set_comparison_table.caption
-
-Optional short heading.
-
-### patch.set_comparison_table.columns
-
-Column header labels, at least 2.
-
-### patch.set_comparison_table.rows
-
-At least 2 rows, each with one cell per column.
-
-### patch.set_comparison_table.rows[].cells
-
-Ordered cell values matching `columns`.
-
-### patch.set_comparison_table.quotes
-
-Verbatim original-language quotes backing table figures.
-
-### patch.set_comparison_table.quotes[].ref
-
-Source ref.
-
-### patch.set_comparison_table.quotes[].text
-
-Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
-
-### patch.set_comparison_table.quotes[].from_image
-
-True if from an image.
+Optional replacement comparison table, or null to remove. Same fields as `content.comparison_table`.
 
 ### patch.set_prerequisites
 
@@ -816,387 +540,43 @@ Optional replacement `prerequisites` string for `how_to`, or null to clear.
 
 ### patch.append_steps
 
-Execution steps to append to `content.how_to.steps`. New steps receive fresh stable ids.
-
-### patch.append_steps[].id
-
-Omit on `append_steps`; the server assigns the next unused id.
-
-### patch.append_steps[].title
-
-Step title.
-
-### patch.append_steps[].detail
-
-Optional detail.
-
-### patch.append_steps[].caution
-
-Only a source-named trap or costly mistake; numbers from platform rules or proof quotes.
-
-### patch.append_steps[].examples
-
-Required when the step asks the reader to write copy, lay out a page, or paste code: one short example with a made-up product. Omit it for any other step. Examples tailored to the user's own product go in `my_notes.step_notes`.
-
-### patch.append_steps[].examples[].kind
-
-Example kind.
-
-### patch.append_steps[].examples[].label
-
-Short heading.
-
-### patch.append_steps[].examples[].bad
-
-Bad version.
-
-### patch.append_steps[].examples[].good
-
-Good version.
-
-### patch.append_steps[].examples[].text
-
-Copy-ready text.
-
-### patch.append_steps[].examples[].style
-
-Snippet style.
+Steps to add at the end. Same fields as `content.how_to.steps`.
 
 ### patch.set_steps
 
-Replacement ordered list of execution steps (cannot combine with `append_steps`). Keep each unchanged step's existing `id` so `my_notes.step_notes` stay attached; removed step ids are never reused.
-
-### patch.set_steps[].id
-
-Current version step `id` (such as s1) to preserve note attachments, or omit for a new step. Unknown or deleted ids are rejected.
-
-### patch.set_steps[].title
-
-Step title.
-
-### patch.set_steps[].detail
-
-Optional detail.
-
-### patch.set_steps[].caution
-
-Only a source-named trap or costly mistake; numbers from platform rules or proof quotes.
-
-### patch.set_steps[].examples
-
-Required when the step asks the reader to write copy, lay out a page, or paste code: one short example with a made-up product. Omit it for any other step. Examples tailored to the user's own product go in `my_notes.step_notes`.
-
-### patch.set_steps[].examples[].kind
-
-Example kind.
-
-### patch.set_steps[].examples[].label
-
-Short heading.
-
-### patch.set_steps[].examples[].bad
-
-Bad version.
-
-### patch.set_steps[].examples[].good
-
-Good version.
-
-### patch.set_steps[].examples[].text
-
-Copy-ready text.
-
-### patch.set_steps[].examples[].style
-
-Snippet style.
+Replacement ordered list of execution steps (cannot combine with `append_steps`). Keep each unchanged step's existing `id` so `my_notes.step_notes` stay attached; removed step ids are never reused. Same fields as `content.how_to.steps`.
 
 ### patch.update_steps
 
-Changes to listed steps matched by `id`; send only the fields that change. Prefer it over `set_steps` for a fix.
-
-### patch.update_steps[].id
-
-Current step `id` (such as s1).
-
-### patch.update_steps[].title
-
-Step title.
-
-### patch.update_steps[].detail
-
-Corrected detail, or null to clear.
-
-### patch.update_steps[].caution
-
-Corrected caution, or null to clear.
-
-### patch.update_steps[].examples
-
-Replaces the examples of this step only; null clears them.
-
-### patch.update_steps[].examples[].kind
-
-Example kind.
-
-### patch.update_steps[].examples[].label
-
-Short heading.
-
-### patch.update_steps[].examples[].bad
-
-Bad version.
-
-### patch.update_steps[].examples[].good
-
-Good version.
-
-### patch.update_steps[].examples[].text
-
-Copy-ready text.
-
-### patch.update_steps[].examples[].style
-
-Snippet style.
+Changes to single steps, matched by `id`; send only the fields that change, and null to clear an optional one. Prefer it over `set_steps` for a fix. Same fields as `content.how_to.steps`.
 
 ### patch.append_sources
 
-New source records to append using unused ref ids (R2, R3, ...).
-
-### patch.append_sources[].ref
-
-Unique unused citation id.
-
-### patch.append_sources[].title
-
-Source title.
-
-### patch.append_sources[].author
-
-Author or handle.
-
-### patch.append_sources[].publisher
-
-Publisher or platform.
-
-### patch.append_sources[].url
-
-http(s) URL, or null.
-
-### patch.append_sources[].locator
-
-Non-URL location.
-
-### patch.append_sources[].evidence_level
-
-Evidence grade.
-
-### patch.append_sources[].origin
-
-Source origin.
-
-### patch.append_sources[].published_at
-
-YYYY-MM-DD, YYYY-MM, or null (with `date_note`).
-
-### patch.append_sources[].date_note
-
-Timing note when undated/month-only.
-
-### patch.append_sources[].verified_at
-
-YYYY-MM-DD read date.
-
-### patch.append_sources[].note
-
-Optional AI-facing provenance note (never shown on the page). Put reader caveats in `proof[].caveat`.
+New source records to append using unused ref ids (R2, R3, ...). Same fields as `content.sources`.
 
 ### patch.update_sources
 
-Corrections to existing sources matched by `ref`; send only fields that change.
-
-### patch.update_sources[].ref
-
-Citation id of the source to correct.
-
-### patch.update_sources[].title
-
-Corrected title.
-
-### patch.update_sources[].author
-
-Corrected author or handle.
-
-### patch.update_sources[].publisher
-
-Corrected publisher or platform name.
-
-### patch.update_sources[].locator
-
-Corrected non-URL location, or null to clear.
-
-### patch.update_sources[].evidence_level
-
-Corrected evidence grade (`L1` through `L5`).
-
-### patch.update_sources[].origin
-
-Corrected evidence origin.
-
-### patch.update_sources[].published_at
-
-Corrected publication date, or null when undated.
-
-### patch.update_sources[].date_note
-
-Corrected timing explanation, or null to clear.
-
-### patch.update_sources[].verified_at
-
-YYYY-MM-DD date when this source was re-read.
-
-### patch.update_sources[].note
-
-Corrected AI-facing provenance note, or null to clear. Put reader caveats in `proof[].caveat`.
+Corrections to existing sources, matched by `ref`; send only the fields that change, and null to clear an optional one. Same fields as `content.sources`.
 
 ### patch.set_claim_verdict
 
-Optional replacement `claim_verdict` object, or null to clear.
-
-### patch.set_claim_verdict.statement
-
-The belief as people state it.
-
-### patch.set_claim_verdict.verdict
-
-Claim verdict.
-
-### patch.set_claim_verdict.reasoning
-
-What is actually true and why.
-
-### patch.set_claim_verdict.exceptions
-
-Only exceptions the source states.
+Optional replacement `claim_verdict` object, or null to clear. Same fields as `content.claim_verdict`.
 
 ### patch.add_conflicts
 
-New conflict entries to append; required when `evolution_action` is `CONFLICT`.
-
-### patch.add_conflicts[].side_a
-
-Position A.
-
-### patch.add_conflicts[].side_b
-
-Position B.
-
-### patch.add_conflicts[].side_a_quotes
-
-Quotes for `side_a`.
-
-### patch.add_conflicts[].side_a_quotes[].ref
-
-Source ref.
-
-### patch.add_conflicts[].side_a_quotes[].text
-
-Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
-
-### patch.add_conflicts[].side_a_quotes[].from_image
-
-True if from an image.
-
-### patch.add_conflicts[].side_b_quotes
-
-Quotes for `side_b`.
-
-### patch.add_conflicts[].side_b_quotes[].ref
-
-Source ref.
-
-### patch.add_conflicts[].side_b_quotes[].text
-
-Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
-
-### patch.add_conflicts[].side_b_quotes[].from_image
-
-True if from an image.
-
-### patch.add_conflicts[].open_question
-
-Specific question or test needed to settle the conflict.
+New conflict entries to append; required when `evolution_action` is `CONFLICT`. Same fields as `content.conflicts`.
 
 ### patch.set_conflicts
 
-Replacement list of conflict entries (or empty array once settled).
-
-### patch.set_conflicts[].side_a
-
-Position A.
-
-### patch.set_conflicts[].side_b
-
-Position B.
-
-### patch.set_conflicts[].side_a_quotes
-
-Quotes for `side_a`.
-
-### patch.set_conflicts[].side_a_quotes[].ref
-
-Source ref.
-
-### patch.set_conflicts[].side_a_quotes[].text
-
-Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
-
-### patch.set_conflicts[].side_a_quotes[].from_image
-
-True if from an image.
-
-### patch.set_conflicts[].side_b_quotes
-
-Quotes for `side_b`.
-
-### patch.set_conflicts[].side_b_quotes[].ref
-
-Source ref.
-
-### patch.set_conflicts[].side_b_quotes[].text
-
-Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
-
-### patch.set_conflicts[].side_b_quotes[].from_image
-
-True if from an image.
-
-### patch.set_conflicts[].open_question
-
-Specific question or test needed to settle the conflict.
+Replacement list of conflict entries (or empty array once settled). Same fields as `content.conflicts`.
 
 ### patch.append_related
 
-New related playbook links (`id` and `why`) to append.
-
-### patch.append_related[].id
-
-Playbook id.
-
-### patch.append_related[].why
-
-Relation note.
+New related playbook links (`id` and `why`) to append. Same fields as `content.related`.
 
 ### patch.set_related
 
-Replacement list of related links (or empty array to clear).
-
-### patch.set_related[].id
-
-Playbook id.
-
-### patch.set_related[].why
-
-Relation note.
+Replacement list of related links (or empty array to clear). Same fields as `content.related`.
 
 ### patch.set_superseded
 
@@ -1228,23 +608,7 @@ Official version.
 
 ### patch.set_official_relations
 
-Replace judgments about official playbooks, or null to clear.
-
-### patch.set_official_relations[].playbook_id
-
-Official id.
-
-### patch.set_official_relations[].version
-
-Official version reviewed.
-
-### patch.set_official_relations[].relation
-
-Official relation kind.
-
-### patch.set_official_relations[].reason
-
-Evidence-backed explanation.
+Replace judgments about official playbooks, or null to clear. Same fields as `content.official_relations`.
 
 ### patch.mark_official_checked
 

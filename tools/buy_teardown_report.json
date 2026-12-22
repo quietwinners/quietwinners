@@ -4,6 +4,7 @@
   "spends_credits": true,
   "slow": false,
   "always_load": false,
+  "asks_user": true,
   "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false },
   "input": {
     "type": "object",
@@ -17,7 +18,7 @@
   "output": {
     "type": "object",
     "properties": {
-      "site": { "$ref": "#/$defs/host_name" },
+      "site": { "$ref": "#/$defs/site" },
       "issue": { "$ref": "#/$defs/issue" },
       "already_owned": { "type": "boolean" },
       "charged_credits": { "$ref": "#/$defs/credits" },

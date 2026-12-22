@@ -6,19 +6,23 @@ Save project profile, dispositions, or logs
 
 ## Description
 
-Create or update a Quiet Winners project (name, domain, pitch, comparison columns), site dispositions (`core_rival`, `reference`, `dismissed`, `due_diligence`), or append-only logs and playbook statuses. Never hard-deletes data (archive with `archived` `true`). Edits, dispositions, and logs spend no credits, though restoring an archived project (`archived` `false`) reactivates any paused paid watches linked to it and resumes their recurring credit billing.
+Save what the user decides about their own Quiet Winners project: its profile, how other sites relate to it (`core_rival`, `reference`, `dismissed`, `due_diligence`), and a log of launches, decisions, and playbooks tried. Spends no credits and never deletes anything, but edits and archiving change what is there. What to pass:
+- Create one: `name`, without `project_id`.
+- Edit the profile (`name`, `my_domain`, `pitch`, `matrix_columns`): `project_id`, `base_version`, and the fields to change.
+- Archive or restore: `project_id`, `base_version`, and `archived` true or false.
+- Record sites or notes only: `project_id` with `dispositions` or `append_logs`. No `base_version` needed.
 
-Always confirm exact changes with the user first, and never call this in scheduled or automated runs. Omit `project_id` (and pass `name`) to create a project; pass `project_id` to update one. Changing profile fields or `archived` requires `base_version` (`PROJECT_VERSION_CONFLICT` if stale); appending `append_logs` or `dispositions` alone needs no `base_version`.
-
-Writing to a frozen project returns `PROJECT_FROZEN`.
+Confirm the exact changes with the user first, and never call this in scheduled or automated runs. A stale `base_version` returns `PROJECT_VERSION_CONFLICT`; a frozen project returns `PROJECT_FROZEN`.
 
 ## Local description
 
-Create or update a Quiet Winners project on this self-hosted server (name, domain, pitch, comparison columns), site dispositions (`core_rival`, `reference`, `dismissed`, `due_diligence`), or append-only logs and playbook statuses. Never hard-deletes data (archive with `archived` `true`) and spends no credits.
+Save what the user decides about their own project on this self-hosted Quiet Winners server: its profile, how other sites relate to it (`core_rival`, `reference`, `dismissed`, `due_diligence`), and a log of launches, decisions, and playbooks tried. Spends no credits and never deletes anything, but edits and archiving change what is there. All of it stays in this server's local database (`storage` `local`) and is never uploaded. What to pass:
+- Create one: `name`, without `project_id`.
+- Edit the profile (`name`, `my_domain`, `pitch`, `matrix_columns`): `project_id`, `base_version`, and the fields to change.
+- Archive or restore: `project_id`, `base_version`, and `archived` true or false.
+- Record sites or notes only: `project_id` with `dispositions` or `append_logs`. No `base_version` needed.
 
-Always confirm exact changes with the user first, and never call this in scheduled or automated runs. Omit `project_id` (and pass `name`) to create a project; pass `project_id` to update one. Changing profile fields or `archived` requires `base_version` (`PROJECT_VERSION_CONFLICT` if stale); appending `append_logs` or `dispositions` alone needs no `base_version`.
-
-Writing to a frozen project returns `PROJECT_FROZEN`. All project data stays in this server's local database (`storage` `local`) and is never uploaded.
+Confirm the exact changes with the user first, and never call this in scheduled or automated runs. A stale `base_version` returns `PROJECT_VERSION_CONFLICT`; a frozen project returns `PROJECT_FROZEN`.
 
 ## Parameters
 
@@ -48,11 +52,7 @@ Optional list of registry question ids (such as `traffic.visits` or `pricing.pla
 
 ### archived
 
-Set `true` to archive an existing project (requires `base_version`), or `false` to restore it. On the cloud version, restoring also reactivates any linked paused paid watches and resumes their recurring credit billing; check `get_watchlist` and confirm with the user first.
-
-### updated_via
-
-Optional short label naming the client surface making this edit (such as local_mcp or web_ui). Hosted servers may override this from the signed-in client.
+`true` archives the project, `false` restores it. Requires `project_id` and `base_version`.
 
 ### dispositions
 
@@ -93,13 +93,3 @@ Optional website hostname tied to this log entry.
 ### append_logs[].note
 
 Short plain-language note describing the decision, launch change, or playbook update (up to 500 characters).
-
-## Local parameters
-
-### archived
-
-Set `true` to archive an existing project (requires `base_version`), or `false` to restore it.
-
-### updated_via
-
-Optional short label naming the client surface making this edit (such as local_mcp or web_ui).

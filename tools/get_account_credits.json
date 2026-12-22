@@ -76,7 +76,7 @@
           "type": "object",
           "properties": {
             "plan_id": { "$ref": "#/$defs/plan_id" },
-            "site": { "$ref": "#/$defs/host_name" },
+            "site": { "$ref": "#/$defs/site" },
             "status": { "type": "string" },
             "spent_credits": { "$ref": "#/$defs/credits" },
             "max_credits": { "$ref": "#/$defs/credits" }
@@ -89,7 +89,7 @@
         "items": {
           "type": "object",
           "properties": {
-            "site": { "$ref": "#/$defs/host_name" },
+            "site": { "$ref": "#/$defs/site" },
             "issue": { "$ref": "#/$defs/issue" },
             "purchased_at": { "$ref": "#/$defs/datetime" }
           },

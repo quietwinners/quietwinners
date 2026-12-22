@@ -6,7 +6,7 @@ Add, edit, link, or stop watched sites, operators, and items
 
 ## Description
 
-Coming soon: until watchlists open on Quiet Winners, this tool replies that the feature is not open yet and spends no credits. For the main agent: add, edit, link, unlink, pause, or stop watched sites, operators, and items on Quiet Winners. Active paid items spend credits over time, so preview costs via `get_watchlist` (`preview_cost`) and get user approval before passing `confirm_token`.
+For the main agent: add, edit, link, unlink, pause, or stop watched sites, operators, and items on Quiet Winners. Active paid items spend credits over time, so preview costs via `get_watchlist` (`preview_cost`) and get user approval before passing `confirm_token`.
 
 Set `target_type` to `site` (default) or `operator`. For `operator`, pass a seed hostname or `seed:<host>` in `site` (returned as `seed:<host>`) and use `operator_free_monitor` (`event_driven`) or `operator_reverse_lookup`; operator slots are pooled separately (`OPERATOR_SLOT_LIMIT_REACHED`, none on Free).
 
@@ -69,7 +69,7 @@ Pass `pricing` for `page_check`, a watchable registry question id (such as `traf
 
 Optional parameters for parameterized on-demand questions (such as `traffic.rivals` or `social.mentions`).
 
-### items[].params_json.host
+### items[].params_json.rival_site
 
 Secondary or rival hostname for the watched question.
 

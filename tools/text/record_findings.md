@@ -6,7 +6,7 @@ Record evidence and findings
 
 ## Description
 
-For research subagents (or the main agent working directly): save evidence and findings in your private Quiet Winners site research. Fetches public URLs to verify quotes (zero credits up to the cap); charges only new screenshots (`usage_charges`), and past a cap skips the screenshot or saves `host_quoted_unverified`.
+Save evidence and findings in your private Quiet Winners site research. For whoever works a card: a research subagent, or the main agent when it works alone. Fetches public URLs to verify quotes (zero credits up to the cap); charges only new screenshots (`usage_charges`), and past a cap skips the screenshot or saves `host_quoted_unverified`.
 
 Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back `rejected` with what to fix; the rest is saved: resend only that one. Your own judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) go here too. Each question holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
 
@@ -20,7 +20,7 @@ Examples:
 
 ## Local description
 
-For research subagents (or the main agent working directly): save evidence and findings in this self-hosted server's Quiet Winners site research. Fetches public URLs to verify quotes at zero cost; slow calls return `pending` with `task_id` for `get_task_result`.
+Save evidence and findings in this self-hosted server's Quiet Winners site research. For whoever works a card: a research subagent, or the main agent when it works alone. Fetches public URLs to verify quotes at zero cost; slow calls return `pending` with `task_id` for `get_task_result`.
 
 Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back `rejected` with what to fix; the rest is saved: resend only that one. Your own judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) go here too. Each question holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
 

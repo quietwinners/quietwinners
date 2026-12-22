@@ -62,7 +62,7 @@ function open() {
 }
 
 async function confirmed(call, input = { mode: "full" }, host = { browser: false, subagents: true }) {
-  const plan = await call("plan_teardown", { site: "example.com", ...input, host });
+  const plan = await call("plan_teardown", { site: "example.com", ...input, host_capabilities: host });
   const out = await call("confirm_teardown_plan", { action: "confirm", plan_token: plan.value.plan_token });
   return { plan, planId: out.value.plan_id, cards: out.value.cards, out };
 }
@@ -468,9 +468,9 @@ describe("one card from start to follow-up", () => {
   it("says so when a full teardown would have to fit one context", async () => {
     const { call, close } = open();
     try {
-      const alone = await call("plan_teardown", { site: "example.com", mode: "full", host: { browser: false, subagents: false } });
+      const alone = await call("plan_teardown", { site: "example.com", mode: "full", host_capabilities: { browser: false, subagents: false } });
       assert.ok(alone.notices.some((n) => n.code === "LONG_RUN_WITHOUT_SUBAGENTS"));
-      const quick = await call("plan_teardown", { site: "example.com", mode: "quick", host: { browser: false, subagents: false } });
+      const quick = await call("plan_teardown", { site: "example.com", mode: "quick", host_capabilities: { browser: false, subagents: false } });
       assert.equal(quick.notices.some((n) => n.code === "LONG_RUN_WITHOUT_SUBAGENTS"), false);
     } finally {
       close();
