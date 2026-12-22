@@ -15,7 +15,6 @@ Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept `f:` 
 Examples:
 ```json
 {"plan_id":"plan_123","idempotency_key":"labels-v1","figures":[{"id":"traffic","chapter":"growth","kind":"data_block","block":"traffic-block","title":"Search brings most visits"}]}
-{"plan_id":"plan_123","idempotency_key":"labels-v1","draft_id":"task_1a2b","one_pager":{"headline":"Label maker earns $16K/month.","why_it_grew":"Ranks for bakery queries [e4].","channels":"Search [e5].","revenue":"Estimated [e9].","time_to_build":"Weeks [e10].","main_risk":"Relies on search [e5]."}}
 {"plan_id":"plan_123","idempotency_key":"labels-v1","draft_id":"task_5c6d","edits":[{"find":"about 40% of visits","replace":"about 34% of visits"}]}
 {"plan_id":"plan_123","idempotency_key":"labels-v1","draft_id":"task_7q2m"}
 ```

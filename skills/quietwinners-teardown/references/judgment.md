@@ -2,12 +2,14 @@
 
 **Every evidence `quote` must keep the exact original language of the source page; never translate quotes.** Write finding statements and sub-item answers in English by default.
 
-This file defines the four host-run judgments evaluated after research finishes: `top_dependency.fact` and `build_time.estimate` (from `quick` onward), `direction_verdict.verdict` (from `find-a-direction` onward), and the five-dimension scorecard (`scores.demand`, `scores.growth`, `scores.entry`, `scores.playbook`, `scores.build` in `full`). Save every judgment via `record_findings` under the `assignment_id` from `confirm_teardown_plan` that owns these questions (whether run by the main agent or a subagent). Stop at `@quick` once the main question is answered from recorded quick findings; at `@deep`, fill every listed sub-item with permanent site research evidence IDs.
+This file defines the four host-run judgments evaluated after research finishes: `top_dependency.fact` and `build_time.estimate` (from `quick` onward), `direction_verdict.verdict` (from `find-a-direction` onward), and the five-dimension scorecard (`scores.demand`, `scores.growth`, `scores.entry`, `scores.playbook`, `scores.build` in `full`). Save every judgment via `record_findings` (`card` `judgments`). Stop at `@quick` once the main question is answered from recorded quick findings; at `@deep`, fill every listed sub-item with permanent site research evidence IDs.
 
 ## Shared judgment rules
 
-- **Read only from site research**: run after research units finish by calling `get_site_research` with `detail: "findings"` (filtered with `units` when helpful). Base every judgment strictly on findings and server data already in site research, weighing every required input instead of cherry-picking one finding; never add unrecorded web claims.
-- **Assignment ID and saving**: submit every judgment via `record_findings` under the `assignment_id` from `confirm_teardown_plan` that lists these questions (same rule whether `runner` is `main` or `subagent`). Saved reports render scorecards directly from site research (`save_teardown_report` with `include_scorecard: true`); never copy hand-written scores into prose.
+- **Read only from site research**: once research has settled, read `get_site_research` with `detail` `overview`: every answer, its basis and its weak spots side by side. Open a finding in full (`detail` `findings` with `questions`) only where the line does not settle the point. Weigh every required input instead of picking one, and add no web claims of your own.
+- **Weak inputs**: contradicting answers are settled before you judge on them. An input marked `source_failed`, `self_reported_only` or `exhausted` counts for less; say so in `derivation`, and when it was the deciding one, do not judge around it.
+- **Judge again when an input changes**: `outdated_judgments` in the overview lists judgments made on answers that were replaced since. Send the new one with its `base_version`.
+- **Where scores appear**: saved reports draw the scorecard from site research (`include_scorecard`); never copy scores into prose.
 - **Evidence IDs and `derivation`**: attach the **permanent server-assigned evidence IDs (`e12`)** carried by the underlying findings you relied on in both `evidence` and `sub_items[].evidence`; **never cite temporary `ref` IDs (such as `q1` or `obs_flow_1`) from earlier `record_findings` calls**. In `derivation`, state which prerequisite questions you relied on and how the judgment follows.
 - **`claim_type`**: `build_time.estimate`, `direction_verdict.verdict`, and all five `scores.*` always use `claim_type: "estimated"` (so `derivation` is always required). `top_dependency.fact` inherits `claim_type` from its exposure fact (`estimated` when relying on estimated data like `traffic.channels`; `verified` when relying on verified primary records like official store fees). Any `uncertain` finding weighing conflicting sides uses the weakest tier among the sides relied on (`verified` > `self_reported` > `estimated`).
 - **Server-owned judgments**: do not judge revenue (`revenue.estimate`, `revenue.fact`) or growth engine and site type (`engine.primary`, `engine.site_type`) here; call `run_site_judgment` for those.
@@ -16,7 +18,7 @@ This file defines the four host-run judgments evaluated after research finishes:
 ## top_dependency.fact
 
 - **What to answer**: The single dependency with the biggest business impact, its category, and factual exposure (`@quick` and `@deep`). `value`: `text`. Deep `sub_items`: `target` (the single biggest dependency), `kind` (`search`, `social_platform`, `app_store`, `marketplace`, `paid_ads`, `ai_model`, `partner`, `key_person`, or `other`), `exposure` (verifiable number or concrete fact).
-- **Inputs and method**: Read `traffic.channels`, all four `deps.*` findings, and `team.channels` (if recorded) via `get_site_research` (`detail: "findings"`). Compare acquisition channels, upstream models/APIs, stores, payment rails, partners, and key people; pick the **one** dependency whose loss hits hardest and state its exposure factually.
+- **Inputs and method**: Read `traffic.channels`, all four `deps.*` findings, and `team.channels` (if recorded). Compare acquisition channels, upstream models/APIs, stores, payment rails, partners, and key people; pick the **one** dependency whose loss hits hardest and state its exposure factually.
 - **Required sources**: `our_data`, `platform_policies`.
 - **Status**: `supported` when site research establishes the biggest dependency. **When two dependencies are close, pick the one with deeper exposure for `target` and record `status: "supported"` normally; do not downgrade to `uncertain` on a tie** (mention the runner-up in `statement` or `derivation`). Match `claim_type` to the exposure source (`estimated` + `derivation` when citing estimated data like `traffic.channels`; `verified` for primary records like official store fees; `self_reported` for operator self-reports). Use `uncertain` (`derivation`) only when key inputs are missing or contradictory; `not_found` (`search_scope`) if inputs are absent.
 - **Pitfalls**: Pick **one** dependency only. Give concrete exposure facts ("an estimated ~64% of visits come from organic search"), never risk adjectives ("high risk"). Use exact `kind` tokens.
@@ -26,7 +28,7 @@ This file defines the four host-run judgments evaluated after research finishes:
 ## build_time.estimate
 
 - **What to answer**: Steps, time range, and upfront cash cost for **one person with an AI coding assistant** to ship a first paid version (`@quick` and `@deep`). `value`: `text`. Deep `sub_items`: `steps`, `time`, `cost` (including accounts and licenses).
-- **Inputs and method**: Read `product.core` and `build.*` (plus `stack.fingerprint` at `@deep`) via `get_site_research` (`detail: "findings"`). Order the milestones to take a first payment, size build and content work as a range, separate calendar waits and user testing from coding time, and sum startup cash costs.
+- **Inputs and method**: Read `product.core` and `build.*` (plus `stack.fingerprint` at `@deep`). Order the milestones to take a first payment, size build and content work as a range, separate calendar waits and user testing from coding time, and sum startup cash costs.
 - **Required sources**: `our_data`.
 - **Status**: `supported` (`claim_type: "estimated"`, requires `derivation`) when grounded; `uncertain` (`claim_type: "estimated"`, `derivation`) when a major unknown widens the range; `not_found` (`search_scope`) if inputs are missing.
 - **Pitfalls**: Separate human and calendar wait time (account approval, store review, recruiting and testing with users) from coding time in both `time` and `derivation`. Express time and cost as ranges with `claim_type: "estimated"` and `derivation`.
@@ -36,7 +38,7 @@ This file defines the four host-run judgments evaluated after research finishes:
 ## direction_verdict.verdict
 
 - **What to answer**: One verdict **per candidate entry direction** (`param` = candidate `id`, min 3 findings; `@deep` only; `when: "has-directions"`). `value`: `enum` (`open`: genuine unmet opening confirmed by all three checks; `taken`: already served by this site or an active rival; `insufficient`: evidence is missing, unresolved, or does not confirm real demand). Deep `sub_items`: `basis`.
-- **Inputs and method**: Read that candidate's `directions.check` via `get_site_research` (`detail: "findings"`). Apply four hard rules: (1) **`open` requires all three conditions at once**: this site does not do it (`site_does_it`), rivals do not actively do it or prior attempts shut down (`rivals_do_it`), and at least one evidence-backed demand signal exists (`demand`); (2) **if this site already does it, it cannot be `open`**; (3) **judging `taken` requires at least one permanent evidence ID** showing this site or an active rival does it; (4) **if any check is unresolved, no demand signal turned up, or evidence shows nobody wants it, judge `insufficient`** (never lean optimistic toward `open` or invent another enum value; state clearly in `basis` and `derivation` whether demand evidence was missing or negative).
+- **Inputs and method**: Read that candidate's `directions.check`. Apply four hard rules: (1) **`open` requires all three conditions at once**: this site does not do it (`site_does_it`), rivals do not actively do it or prior attempts shut down (`rivals_do_it`), and at least one evidence-backed demand signal exists (`demand`); (2) **if this site already does it, it cannot be `open`**; (3) **judging `taken` requires at least one permanent evidence ID** showing this site or an active rival does it; (4) **if any check is unresolved, no demand signal turned up, or evidence shows nobody wants it, judge `insufficient`** (never lean optimistic toward `open` or invent another enum value; state clearly in `basis` and `derivation` whether demand evidence was missing or negative).
 - **Required sources**: `our_data`.
 - **Status**: Always `claim_type: "estimated"` with `derivation`. Use `status: "supported"` for `open` or `taken`; use `status: "uncertain"` (`derivation` naming the gap or lack of demand) when `value` is `insufficient`. **When `directions.candidates` is `not_applicable` (shut-down site, deceptive billing, or scam only), the server marks `direction_verdict.verdict` `not_applicable` automatically; do not submit findings for it.**
 - **Pitfalls**: Match `param` verbatim to `directions.candidates`; separate active rivals from shut-down ones before calling `taken` or `open`; never mark `open` without backed `demand` evidence.
@@ -53,7 +55,7 @@ This file defines the four host-run judgments evaluated after research finishes:
 ## scores.demand
 
 - **What to answer**: Demand proof: is there solid evidence real users need and use it, and does usage hold up? (`@quick` and `@deep`; `full` uses `@deep`). `value`: `enum` `[1, 2, 3, 4, 5, "undetermined"]`. Deep `sub_items`: `basis`.
-- **Inputs and rubric**: Read `audience.*` and `usage.*` via `get_site_research` (`detail: "findings"`).
+- **Inputs and rubric**: Read `audience.*` and `usage.*`.
   - `5` Sustained demand verified: repeat use across periods, repeat purchases, or ongoing core tasks across distinct users or reliable cohort data (subscriber counts or total revenue show payment happened, not repeat retention).
   - `4` Real demand verified: verifiable actual usage or transactions, persistence unverified.
   - `3` Early signals: independent trial feedback, concrete buying intent, or specific actions without verified usage/transactions.
@@ -68,7 +70,7 @@ This file defines the four host-run judgments evaluated after research finishes:
 ## scores.growth
 
 - **What to answer**: Growth proof: in a clear time window, which moves brought what acquisition result, and can the same method repeat? (`@quick` and `@deep`; `full` uses `@deep`). `value`: `enum` `[1, 2, 3, 4, 5, "undetermined"]`. Deep `sub_items`: `basis`.
-- **Inputs and rubric**: Read `traffic.visits`, `traffic.channels`, `traction.time`, `acquisition.*`, `conversion.*`, and `origin.*` via `get_site_research` (`detail: "findings"`).
+- **Inputs and rubric**: Read `traffic.visits`, `traffic.channels`, `traction.time`, `acquisition.*`, `conversion.*`, and `origin.*`.
   - `5` Repeatable effect verified: same method steadily brought verifiable acquisition across multiple cycles/cohorts, main rival explanations checked.
   - `4` Mechanism effect verified: move, path, and result line up and can repeat; cross-cycle repeatability unverified.
   - `3` Partial proof: result signals with incomplete attribution, or one-off spike only.
@@ -83,7 +85,7 @@ This file defines the four host-run judgments evaluated after research finishes:
 ## scores.entry
 
 - **What to answer**: Room to enter: in a clear audience, scenario, geography, and window, is there a reachable opening with real demand for a newcomer? (`@quick` and `@deep`; `full` uses `@deep`). `value`: `enum` `[1, 2, 3, 4, 5, "undetermined"]`. Deep `sub_items`: `basis`.
-- **Inputs and rubric**: Read `rivals.*`, `category.*`, and (`@deep`) `direction_verdict.verdict` via `get_site_research` (`detail: "findings"`).
+- **Inputs and rubric**: Read `rivals.*`, `category.*`, and (`@deep`) `direction_verdict.verdict`.
   - `5` Clear, reachable opening: unmet demand independently backed, current options have concrete flaws, buyers reachable, prerequisites obtainable.
   - `4` Clear gap: concrete audience/scenario/delivery gap with demand proof; some entry conditions still unverified.
   - `3` Enterable, edge unproven: no confirmed blocker and category demand exists, but no backed differentiation.
@@ -92,13 +94,13 @@ This file defines the four host-run judgments evaluated after research finishes:
 - **Required sources**: `our_data`.
 - **Status**: See `Scorecard rules`: always include `value`, `claim_type: "estimated"`, and `derivation` (`1`-`5` use `supported`; `"undetermined"` uses `uncertain`).
 - **Pitfalls**: Few rivals does not guarantee upside (demand may be weak); many rivals does not mean closed. "Cheaper" or "better UX" needs real evidenced user pain. This site running poorly does not prove category room. If every candidate in `direction_verdict.verdict` is `taken`, do not score 4 or 5. When demand or competition is unclear, use `"undetermined"`; never default to `3`.
-- **Example (illustrative)**: `level: "deep"`, `status: "supported"`, `claim_type: "estimated"`, `evidence: ["e12", "e18", "e21"]`, `value: 4`, `sub_items: [{ "id": "basis", "status": "found", "answer": "cottage-bakery-batch-labels is open with churn-backed demand while existing tools omit batch-cost sheets; acquisition path remains to test.", "evidence": ["e12", "e18", "e21"] }]`, `derivation: "From rivals.list, rivals.why_switch, category.why_now, and direction_verdict.verdict: one open demand-backed gap with unverified distribution fits tier 4."`, `statement: "scores.entry = 4 around example.com given one open demand-backed gap with unverified distribution."`
+- **Example (illustrative)**: `level: "deep"`, `status: "supported"`, `claim_type: "estimated"`, `evidence: ["e12", "e18", "e21"]`, `value: 2`, `sub_items: [{ "id": "basis", "status": "found", "answer": "Two incumbents bundle labels free with their bakery software, and the one open direction (batch-cost sheets) reaches only shops outside both, which no channel in research reaches.", "evidence": ["e12", "e18", "e21"] }]`, `derivation: "From rivals.list, rivals.why_switch, category.why_now, and direction_verdict.verdict: bundling closes the main path and leaves one hard niche, fitting tier 2."`, `statement: "scores.entry = 2 around example.com: two incumbents bundle the feature free, leaving one niche that is hard to reach."`
 - **Acceptance**: Shared/scorecard rules; `value` in `[1, 2, 3, 4, 5, "undetermined"]`; `@deep` requires `basis`.
 
 ## scores.playbook
 
 - **What to answer**: Playbook learnability: can a newcomer get what is needed to run the verified acquisition method in a similar niche, and does it still work? (`@quick` and `@deep`; `full` uses `@deep`). `value`: `enum` `[1, 2, 3, 4, 5, "undetermined", "not_applicable"]`. Deep `sub_items`: `basis`.
-- **Inputs and rubric**: Read `acquisition.*`, `team.*`, and `deps.*` via `get_site_research` (`detail: "findings"`).
+- **Inputs and rubric**: Read `acquisition.*`, `team.*`, and `deps.*`.
   - `5` Directly learnable: clear core steps, widely obtainable prerequisites, no major blocker, no known adverse rule change since verification.
   - `4` Learnable with investment: transferable with clear budget, skills, content work, or ramp time; same rule-stability check.
   - `3` Partly transferable: some pieces usable, key parts need substitute resources or another wedge.
@@ -108,13 +110,13 @@ This file defines the four host-run judgments evaluated after research finishes:
 - **Required sources**: `our_data`.
 - **Status**: See `Scorecard rules`: always include `value`, `claim_type: "estimated"`, and `derivation` (`1`-`5` and `"not_applicable"` use `supported`; `"undetermined"` uses `uncertain`).
 - **Pitfalls**: Cite both the playbook's latest check date (`acquisition.verified_at`) and dependent platform rules (`deps.rule_changes`) in `basis`. **If dependent rules changed after verification with no newer proof it still works, do not assign 4 or 5.** If acquisition effect is unverified, mechanics are unclear, or inputs are missing, score `"undetermined"` (`status: "uncertain"`), not `"not_applicable"`. Stopping acquisition today does not bar scoring a historical playbook; market room goes in `scores.entry`.
-- **Example (illustrative)**: `level: "deep"`, `status: "supported"`, `claim_type: "estimated"`, `evidence: ["e6", "e16", "e25"]`, `value: 4`, `sub_items: [{ "id": "basis", "status": "found", "answer": "Allergen-page SEO verified working through 2026-10 (after Example Search Platform's 2026-07 templated-page update); replicable with 6-12 months of content and link work.", "evidence": ["e6", "e16", "e25"] }]`, `derivation: "From acquisition.search_read, acquisition.verified_at, team.unfair_edge, and deps.rule_changes: verified after the 2026-07 rule shift and replicable with 6-12 months ramp, fitting tier 4."`, `statement: "scores.playbook = 4 for example.com: allergen-page SEO stays verified after the 2026-07 search update, needing 6-12 months ramp."`
+- **Example (illustrative)**: `level: "deep"`, `status: "uncertain"`, `claim_type: "estimated"`, `evidence: ["e6", "e16"]`, `value: "undetermined"`, `sub_items: [{ "id": "basis", "status": "inferred", "answer": "Creator videos line up with the September jump, but the founder also bought ads that month and the ad library could not be read, so what worked is unknown.", "evidence": ["e6", "e16"] }]`, `derivation: "From acquisition.content, traction.time, and acquisition.paid_read: two moves share one jump and the paid side could not be read (source_failed), so neither can be called learnable."`, `statement: "scores.playbook is undetermined for example.com: videos and ads ran in the same month, and the ads could not be checked."`
 - **Acceptance**: Shared/scorecard rules; `value` in `[1, 2, 3, 4, 5, "undetermined", "not_applicable"]`; `@deep` requires `basis`.
 
 ## scores.build
 
 - **What to answer**: Ease of building: can **one person with an AI coding assistant**, using obtainable tech, content, and data, deliver the same core value? (`@quick` and `@deep`; `full` uses `@deep`). `value`: `enum` `[1, 2, 3, 4, 5, "undetermined"]`. Deep `sub_items`: `basis`.
-- **Inputs and rubric**: Read `build.*`, `product.*`, (`@deep`) `build_time.estimate`, and `hands_on.core_flow` when available via `get_site_research` (`detail: "findings"`).
+- **Inputs and rubric**: Read `build.*`, `product.*`, (`@deep`) `build_time.estimate`, and `hands_on.core_flow` when available.
   - `5` Assemblable with off-the-shelf tools and AI coding.
   - `4` Needs modest custom code or content work.
   - `3` Real technical or content hurdles (complex integrations, specialist content, data pipelines, accuracy review).

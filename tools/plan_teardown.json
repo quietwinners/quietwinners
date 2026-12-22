@@ -135,6 +135,7 @@
           "purchased": { "type": "boolean" },
           "issue": { "anyOf": [{ "$ref": "#/$defs/issue" }, { "type": "null" }] },
           "data_as_of": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
+          "freshness": { "anyOf": [{ "type": "string", "enum": ["current", "aging", "dated"] }, { "type": "null" }] },
           "published_at": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
           "price_credits": { "type": ["number", "null"] },
           "languages": { "type": "array", "items": { "$ref": "#/$defs/language" } },
