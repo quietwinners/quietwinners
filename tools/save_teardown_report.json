@@ -4,13 +4,14 @@
   "spends_credits": false,
   "slow": true,
   "always_load": false,
+  "max_result_chars": 150000,
   "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false},
   "input": {
     "type": "object",
     "properties": {
       "plan_id": { "$ref": "#/$defs/plan_id" },
       "idempotency_key": { "type": "string", "minLength": 8, "maxLength": 64},
-      "dry_run": { "type": "boolean", "default": false},
+      "draft_id": { "$ref": "#/$defs/draft_id" },
       "language": { "$ref": "#/$defs/language" },
       "one_pager": { "$ref": "#/$defs/one_pager" },
       "chapters": {
@@ -199,6 +200,7 @@
         "properties": {
           "plan_id": { "$ref": "#/$defs/plan_id" },
           "ok": { "type": "boolean" },
+          "draft_id": { "$ref": "#/$defs/draft_id" },
           "errors": { "type": "array", "items": { "$ref": "#/$defs/problem" } },
           "warnings": { "type": "array", "items": { "$ref": "#/$defs/problem" } },
           "figures": {
@@ -251,7 +253,7 @@
       }
     }
   },
-  "errors": ["INVALID_ARGUMENTS", "INSUFFICIENT_SCOPE", "PLAN_NOT_FOUND", "PLAN_CLOSED", "DRAFT_HARD_LIMIT_EXCEEDED", "RATE_LIMITED", "INTERNAL_ERROR"],
+  "errors": ["INVALID_ARGUMENTS", "INSUFFICIENT_SCOPE", "PLAN_NOT_FOUND", "PLAN_CLOSED", "RATE_LIMITED", "INTERNAL_ERROR"],
   "notices": ["SOFT_LIMIT_EXCEEDED", "NUMBER_MISMATCH", "CACHED_RESULT"],
   "hints": ["FIX_AND_RECHECK", "SAVE_AFTER_CHECK", "SHARE_LINK", "CHECK_TASK"]
 }

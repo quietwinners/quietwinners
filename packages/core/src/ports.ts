@@ -46,6 +46,7 @@ import type {
   StoredPrivatePlaybookDetail,
   StoredPrivatePlaybookSummary,
 } from "./privatePlaybooks.js";
+import type { ClosestPassage } from "./quote/passage.js";
 import type { LevelName, Registry } from "./registry.js";
 import type { ClaimType, FindingStatus, SubItemInput } from "./rules.js";
 import type { SavedAnswer, SavedScore } from "./savedAnswers.js";
@@ -124,6 +125,8 @@ export interface StoredPlanScope {
   background: Record<string, LevelName>;
   not_tested: Record<string, LevelName>;
   assignments: Assignment[];
+  /** Set once the plan has queried what people post about the site, whether or not it found any. */
+  posts_searched?: boolean;
 }
 
 export interface StoredPlan {
@@ -229,6 +232,11 @@ export interface SiteResearchPort {
   /** Collected data by data block. */
   getPanels(host: string): Promise<Record<string, BlockData>>;
   storeEvidence(host: string, items: readonly NewEvidenceInput[]): Promise<StoredEvidence[]>;
+  /**
+   * Saves a finding. The posts of a `social.mentions` query, in `extra.records`, come back numbered
+   * (see `numberPosts`): the number is taken as they are saved, so queries that run at the same time
+   * never share one.
+   */
   writeFinding(host: string, finding: NewFindingInput): Promise<StoredFinding>;
   countQuestionRejections(planId: string, question: string): Promise<number>;
   findOpenPlan(host: string): Promise<StoredPlan | null>;
@@ -283,6 +291,8 @@ export interface QuoteVerifyResult {
   status: "verified" | "host_quoted_unverified" | "rejected";
   reasonCode?: "QUOTE_NOT_FOUND" | "SITE_UNREACHABLE" | "INVALID_ARGUMENTS";
   detail?: string;
+  /** For a quote that is not on the page, the passage it most resembles, to send instead if it is the one. */
+  closest?: ClosestPassage;
   title?: string;
 }
 

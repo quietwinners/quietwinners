@@ -253,6 +253,7 @@ export function quotePlan(
   delta: PlanDelta,
   prices: PriceList,
   strategy?: PricingStrategy,
+  mode: string | null = null,
 ): PlanQuote {
   const quoteAuto = (id: string) =>
     strategy?.quoteAutoUnits
@@ -280,7 +281,7 @@ export function quotePlan(
         question: id,
         needs: [...q.requiresParams],
         after: prerequisitesOf(reg, id),
-        quoteItems: q.quoteItems ?? 1,
+        quoteItems: (mode !== null ? q.quoteItemsByMode[mode] : undefined) ?? q.quoteItems ?? 1,
         unitsPerItem: quoteOnDemandItem(id),
       });
     } else if (q.kind === "judgment") {

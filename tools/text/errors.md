@@ -102,7 +102,7 @@ This question hit the rejection limit for this plan; record it as `uncertain` (w
 
 ## QUOTE_NOT_FOUND
 
-The server fetched `url` but could not find the exact `quote`; check the verbatim original-language text on the page and resubmit.
+The server fetched `url` but could not find the exact `quote`. If the reply's `closest` passage is the one you meant, send its text; otherwise copy the original-language text from the page again.
 
 ## SOURCE_UNAVAILABLE
 
@@ -110,7 +110,7 @@ This data source is unavailable right now and nothing was charged; try again sho
 
 ## SOURCE_ITEM_LIMIT_REACHED
 
-This data source hit its per-plan item limit (`items_limit`); continue with the results already collected.
+This automatic source was already retried as often as one plan allows (`items_limit`); continue with the results already collected.
 
 ## JUDGMENT_INPUTS_MISSING
 
@@ -127,10 +127,6 @@ Quiet Winners hit an internal error and nothing was charged; wait a moment and r
 ## SERVICE_UNAVAILABLE
 
 The verification or judgment service is unavailable right now and nothing was charged; wait a moment and try again.
-
-## DRAFT_HARD_LIMIT_EXCEEDED
-
-The draft breaks one or more hard length limits in `violations`; trim those fields and call `save_teardown_report` again.
 
 ## HOSTED_UNAVAILABLE
 

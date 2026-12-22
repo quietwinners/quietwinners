@@ -591,12 +591,19 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
             kind: "quote",
             url: `${mockSite.baseUrl}/pricing`,
             quote: "Starter tier costs $19/month for up to 100k monthly pageviews.",
+            screenshot: true,
           },
           {
             ref: "q_fake",
             kind: "quote",
             url: `${mockSite.baseUrl}/pricing`,
             quote: "This fabricated quote definitely does not exist on the page.",
+          },
+          {
+            ref: "q_near",
+            kind: "quote",
+            url: `${mockSite.baseUrl}/pricing`,
+            quote: "Starter tier costs $29/month for up to 100k monthly pageviews.",
           },
         ],
         findings: [
@@ -628,11 +635,32 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       assert.equal(goodEv.check, "verified");
       assert.equal(fakeEv.check, "rejected");
       assert.equal(fakeEv.reason_code, "QUOTE_NOT_FOUND");
+      // A quote close to the page's text comes back with that text, and sending it is enough.
+      assert.equal("closest" in fakeEv, false);
+      const nearEv = recOut.evidence.find((e) => e.ref === "q_near");
+      assert.equal(nearEv.reason_code, "QUOTE_NOT_FOUND");
+      assert.deepEqual(nearEv.closest, {
+        text: "Starter tier costs $19/month for up to 100k monthly pageviews.",
+        differences: ['you wrote "costs $29/month", the page says "costs $19/month"'],
+      });
+      const resent = await callToolChecked("record_findings", {
+        plan_id: planId,
+        assignment_id: pricingAssign.assignment_id,
+        evidence: [
+          { ref: "q_near", kind: "quote", url: `${mockSite.baseUrl}/pricing`, quote: nearEv.closest.text },
+        ],
+      });
+      assert.equal(resent.evidence[0].check, "verified");
+      // The server takes no screenshots and says so, but only where one was asked for.
+      assert.equal(goodEv.screenshot, "skipped");
+      assert.match(goodEv.screenshot_note, /takes no screenshots/);
+      assert.equal(fakeEv.screenshot, "none");
+      assert.equal("screenshot_note" in fakeEv, false);
       assert.equal(recOut.findings[0].result, "accepted");
       assert.equal(typeof recOut.progress.done, "number");
       assert.equal(typeof recOut.progress.total, "number");
 
-      // 4. Save report (dry_run + save + replay) in stdio mode -> strictly validates http:// URL & outputSchema
+      // 4. Save report (check + save + replay) in stdio mode -> strictly validates http:// URL & outputSchema
       const evId = goodEv.evidence_id;
       const draftBase = {
         plan_id: planId,
@@ -662,17 +690,22 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         figures: [],
       };
 
-      const dryOut = await callToolChecked("save_teardown_report", { ...draftBase, dry_run: true });
-      assert.equal(dryOut.status, "checked");
-      assert.equal(dryOut.ok, true);
+      const checkOut = await callToolChecked("save_teardown_report", draftBase);
+      assert.equal(checkOut.status, "checked");
+      assert.equal(checkOut.ok, true);
 
-      const saveOut = await callToolChecked("save_teardown_report", { ...draftBase, dry_run: false });
+      const saveArgs = {
+        plan_id: planId,
+        idempotency_key: draftBase.idempotency_key,
+        draft_id: checkOut.draft_id,
+      };
+      const saveOut = await callToolChecked("save_teardown_report", saveArgs);
       assert.equal(saveOut.status, "saved");
       assert.equal(saveOut.spent_credits, 0);
       assert.match(saveOut.url, /^http:\/\/127\.0\.0\.1:\d+\/teardowns\//);
       const teardownId = String(saveOut.teardown_id);
 
-      const replayOut = await callToolChecked("save_teardown_report", { ...draftBase, dry_run: false });
+      const replayOut = await callToolChecked("save_teardown_report", saveArgs);
       assert.equal(replayOut.replayed, true);
       assert.equal(replayOut.teardown_id, teardownId);
       assert.equal(replayOut.spent_credits, 0);
@@ -880,10 +913,9 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
           assertNoAccountSignIn(mentions.summary, `social.mentions summary for ${platform}`);
         }
 
-        const fullSave = await callToolChecked("save_teardown_report", {
+        const fullCheck = await callToolChecked("save_teardown_report", {
           plan_id: fullPlanId,
           idempotency_key: "local-e2e-full-1",
-          dry_run: false,
           language: "en",
           one_pager: draftBase.one_pager,
           chapters: [
@@ -909,6 +941,11 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
               takeaway: "Blog and tools directories account for most indexed paths.",
             },
           ],
+        });
+        const fullSave = await callToolChecked("save_teardown_report", {
+          plan_id: fullPlanId,
+          idempotency_key: "local-e2e-full-1",
+          draft_id: fullCheck.draft_id,
         });
         const fullUrl = `${httpSrv.url}/teardowns/${fullSave.teardown_id}/print`;
         const fullHtml = await (await fetch(fullUrl)).text();
@@ -1163,7 +1200,6 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
             arguments: {
               plan_id: focusConfirm.plan_id,
               idempotency_key: "focus-save-reject-v1",
-              dry_run: true,
               figures: [],
             },
           },

@@ -6,27 +6,28 @@ Validate or save a teardown report
 
 ## Description
 
-For the main agent or writing subagent: validate or save a draft to the user's private My reports on Quiet Winners. Works on plans with a `mode` (`quick`, `find-a-direction`, or `full`); `focus`-only plans cannot save a report (`INVALID_ARGUMENTS`) and close via `confirm_teardown_plan` with `action` `complete`. Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`. Final save (`dry_run` false) completes the plan, so record findings and judgments first; unaccepted plans return `PLAN_CLOSED`.
+For the main agent or writing subagent: check a draft, then save it to the user's private My reports on Quiet Winners. A call that carries a draft only checks it; nothing is saved. When the draft is complete (`one_pager`, plus `chapters` unless the plan is `quick`) and has no `errors`, the reply gives a `draft_id`, good for 24 hours. To save, call again with only `plan_id`, `idempotency_key`, and `draft_id`: the server checks the draft against current site research once more, saves it, and completes the plan, so record findings and judgments first. `focus`-only plans have no report; close them via `confirm_teardown_plan` (`complete`). Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`.
 
-Four passes: (1) `dry_run` true, `figures` only to check refs and read `shows`; (2) `one_pager` only for length; (3) full `dry_run` true to clear `errors` and review `warnings`; (4) `dry_run` false to save and get `url` and `spent_credits`. Note unfillable gaps briefly in reader terms; they stay in `coverage.missing` and `warnings`.
+Check in three passes: (1) `figures` only, for refs and `shows`; (2) `one_pager` only, for length; (3) the complete draft, to clear `errors` and review `warnings`. Note unfillable gaps briefly in reader terms.
 
-Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept `f:` or `b:` `ref` only (plus positive `value` on `calc`; lists go in `refs`). Use e12 in cells only for quotes in `table`, `bull_bear`, or `probe_log`, and `text` for labels. Verify prose numbers yourself. Hard caps (`DRAFT_HARD_LIMIT_EXCEEDED`) block `one_pager`, subtitles, and headings; chapters warn (`SOFT_LIMIT_EXCEEDED`) and fail past 5x. Reuse `idempotency_key` on retries.
+Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept `f:` or `b:` `ref` only (plus positive `value` on `calc`; lists go in `refs`). Use e12 in cells only for quotes in `table`, `bull_bear`, or `probe_log`, and `text` for labels. Verify prose numbers yourself. `one_pager`, subtitles, and headings have hard length caps; chapters warn (`SOFT_LIMIT_EXCEEDED`) and fail past 5x.
 
 Examples:
 ```json
-{"plan_id":"plan_123","idempotency_key":"labels-v1","dry_run":true,"figures":[{"id":"traffic","chapter":"growth","kind":"data_block","block":"traffic-block","title":"Search brings most visits"}]}
-{"plan_id":"plan_123","idempotency_key":"labels-v1","dry_run":false,"language":"en","one_pager":{"headline":"Label maker earns $16K/month on 22K visits.","why_it_grew":"Allergen pages rank for bakery queries [e4].","channels":"Search leads; ads are minor [e5].","revenue":"Estimated from visits and pricing [e9].","time_to_build":"Weeks for a paid MVP [e10].","main_risk":"Search ranking dependency [e5]."}}
+{"plan_id":"plan_123","idempotency_key":"labels-v1","figures":[{"id":"traffic","chapter":"growth","kind":"data_block","block":"traffic-block","title":"Search brings most visits"}]}
+{"plan_id":"plan_123","idempotency_key":"labels-v1","one_pager":{"headline":"Label maker earns $16K/month.","why_it_grew":"Allergen pages rank for bakery queries [e4].","channels":"Search leads; ads are minor [e5].","revenue":"Estimated from visits and pricing [e9].","time_to_build":"Weeks for a paid MVP [e10].","main_risk":"Search ranking dependency [e5]."}}
+{"plan_id":"plan_123","idempotency_key":"labels-v1","draft_id":"task_7q2m"}
 ```
 
 ## Parameters
 
 ### idempotency_key
 
-Stable key (8-64 characters) for this save. Reuse the exact same key when retrying after a timeout so the report is saved only once.
+Stable key (8-64 characters) for this report. Checks do not use it up. Reuse the exact same key when retrying a save after a timeout so the report is saved only once.
 
-### dry_run
+### draft_id
 
-Set to true to validate without saving (returns `checked` with resolved `figures`, `errors`, `warnings` including remaining gaps, and `lengths` with soft and hard limits). Pass only `figures` first, then only `one_pager`, then the full draft; set to false for the final save, which completes the plan.
+Id of a complete draft that passed its check, copied from `draft_id` in that reply. Send it with only `plan_id` and `idempotency_key` to save that draft; leave it out to check one.
 
 ### language
 
@@ -34,7 +35,7 @@ Report language as a BCP 47 tag (such as en or zh-Hans). Write directly in the u
 
 ### one_pager
 
-One-page summary, required on final save (`dry_run` false). Keep `headline` under 20 words and each of the five fields to one sentence of ~30 words (30/65 chars in Chinese, 50/80 in Japanese, 15/22 words in Korean). Combined cap, excluding bracketed evidence ids: 200 words (230 words in Spanish, 230 words in Portuguese, 150 words in Korean, 570 characters in Japanese, 440 characters in Chinese). Cite at least one evidence id (`[e12]`) per factual sentence in the five fields; leave ids out of `headline`, and never put `[fig:...]` tags in `one_pager`.
+One-page summary; a draft without it can be checked but not saved. Keep `headline` under 20 words and each of the five fields to one sentence of ~30 words (30/65 chars in Chinese, 50/80 in Japanese, 15/22 words in Korean). Combined cap, excluding bracketed evidence ids: 200 words (230 words in Spanish, 230 words in Portuguese, 150 words in Korean, 570 characters in Japanese, 440 characters in Chinese). Cite at least one evidence id (`[e12]`) per factual sentence in the five fields; leave ids out of `headline`, and never put `[fig:...]` tags in `one_pager`.
 
 ### one_pager.headline
 
@@ -62,7 +63,7 @@ One sentence on the biggest dependency or risk.
 
 ### chapters
 
-Ordered list of report chapters. Optional for `quick` teardowns (which may save `one_pager` only) and for figures-only `dry_run` checks.
+Ordered list of report chapters. Optional for `quick` teardowns (which may save `one_pager` only) and when checking `figures` or `one_pager` alone.
 
 ### chapters[].key
 
@@ -74,7 +75,7 @@ Concise chapter title (hard length limit enforced).
 
 ### chapters[].subtitle
 
-Optional short subtitle giving the chapter's main point, phrased naturally in the report language (hard length limit enforced; see `lengths` in `dry_run`).
+Optional short subtitle giving the chapter's main point, phrased naturally in the report language (hard length limit enforced; see `lengths` in the reply).
 
 ### chapters[].sections
 
@@ -94,7 +95,7 @@ Optional one-sentence takeaway adding a point the body does not already sum up.
 
 ### figures
 
-Structured charts, tables, quote cards, media, and data blocks placed in chapters. Check `figures` alone with `dry_run` true first so the server resolves numbers before you write prose.
+Structured charts, tables, quote cards, media, and data blocks placed in chapters. Check `figures` alone first so the server resolves numbers before you write prose.
 
 ### figures[].id
 
@@ -182,7 +183,7 @@ Display unit for the computed number: `number` for plain counts, `people` or `vi
 
 ### figures[].refs
 
-Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verbatim quotes, screenshots queued via `record_findings`, or media collected with automatic data. List-valued data questions go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. Omit when not needed.
+Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verbatim quotes, screenshots captured via `record_findings`, or media collected with automatic data. List-valued data questions go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. Omit when not needed.
 
 ### include_scorecard
 

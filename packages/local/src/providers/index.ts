@@ -223,7 +223,7 @@ export async function routeQuestionsAcrossProviders(
     if (overrideKey) {
       groupKey = `override::${overrideKey}`;
     } else {
-      const candidates = resolveProviderCandidates(question, providers, config);
+      const candidates = resolveProviderCandidates(question, providers, config, request.params);
       const chosen = candidates.find((p) => p.isConfigured()) ?? candidates[0] ?? null;
       groupKey = `tier::${chosen ? chosen.id : "__none__"}`;
     }

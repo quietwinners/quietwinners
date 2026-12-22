@@ -124,6 +124,25 @@ export function contractVersions(minSkillVersion: string | null = null): Record<
   };
 }
 
+/**
+ * A result as text: one JSON document in which every item of a list has a line of its own, so that a
+ * client that keeps a long result in a file can read it page by page.
+ */
+export function resultText(value: Readonly<Record<string, unknown>>): string {
+  const isRecord = (item: unknown): item is Record<string, unknown> =>
+    item !== null && typeof item === "object" && !Array.isArray(item);
+  const fields = Object.entries(value).flatMap(([key, item]) => {
+    if (item === undefined) return [];
+    const text = isRecord(item)
+      ? resultText(item)
+      : Array.isArray(item) && item.length > 1 && item.every(isRecord)
+        ? `[\n${item.map((entry) => JSON.stringify(entry)).join(",\n")}\n]`
+        : JSON.stringify(item);
+    return [`${JSON.stringify(key)}:${text}`];
+  });
+  return `{${fields.join(",")}}`;
+}
+
 export function formatMcpToolOutcome(
   outcome: McpToolOutcome,
   options: { minSkillVersion?: string | null } = {},
@@ -154,6 +173,6 @@ export function formatMcpToolOutcome(
   };
   return {
     structuredContent: structured,
-    content: [{ type: "text", text: JSON.stringify(structured) }],
+    content: [{ type: "text", text: resultText(structured) }],
   };
 }

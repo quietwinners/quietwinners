@@ -9,6 +9,7 @@ import {
   nextStep,
   notice,
   okOutcome,
+  POSTS_QUESTION,
   type CorePorts,
   type DataSourceProvider,
   type KeyPlaces,
@@ -32,6 +33,7 @@ import { LocalJudgmentRunner } from "./judgments.js";
 import type { SafeFetchOptions } from "./net/safeFetch.js";
 import {
   buildProviderChain,
+  deriveProviderFindingIdentity,
   FileProviderConfigStore,
   normalizeRemoteQuestionResult,
   persistProviderResultsToSiteResearch,
@@ -448,6 +450,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     const displayNames = new Map(resolved.providers.map((p) => [p.id, p.displayName]));
 
     const now = nowFn();
+    const saved = new Map<string, ProviderQuestionResult>();
     const routed = await routeQuestionsAcrossProviders(
       {
         host: checked.site.host,
@@ -461,7 +464,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         keyPlaces: keyPlaces(),
         // Persist every answered group at once so results are kept even if another group fails.
         onGroupDone: async (groupEvent) => {
-          await persistProviderResultsToSiteResearch({
+          const results = await persistProviderResultsToSiteResearch({
             siteResearch,
             registry,
             host: checked.site.host,
@@ -472,6 +475,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
             params,
             now,
           });
+          for (const result of results) saved.set(result.question, result);
         },
       },
     );
@@ -529,7 +533,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         status: "done",
         host: checked.site.host,
         provider: routed.providerIds.join(","),
-        results: routed.results.map(formatContractQuestionResult),
+        results: routed.results.map((r) => formatContractQuestionResult(saved.get(r.question) ?? r)),
         charged_credits: routed.chargedCredits,
         balance_credits: null,
       },
@@ -538,6 +542,27 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         ...(extraNext.length > 0 ? { next: extraNext } : {}),
       },
     );
+  }
+
+  /** The result of a direct query with its posts under this server's own numbers, as site research keeps them. */
+  async function withLocalPosts(
+    host: string,
+    params: Readonly<Record<string, string>> | null | undefined,
+    result: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    if (!Array.isArray(result.results)) return result;
+    const { findingId } = deriveProviderFindingIdentity(POSTS_QUESTION, params);
+    const saved = (await siteResearch.getFindings(host)).find(
+      (f) => f.findingId === findingId && f.state === "valid",
+    );
+    const records = saved?.extra?.records;
+    if (!Array.isArray(records)) return result;
+    return {
+      ...result,
+      results: result.results.map((raw: unknown) =>
+        isRecord(raw) && raw.question === POSTS_QUESTION ? { ...raw, records } : raw,
+      ),
+    };
   }
 
   /** Reads a slow Quiet Winners data request saved by this server, polling it with the data key. */
@@ -552,7 +577,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         status: "done",
         task_id: remoteTask.taskId,
         tool: remoteTask.toolName,
-        result: remoteTask.result,
+        result: await withLocalPosts(remoteTask.host, remoteTask.params, remoteTask.result),
       });
     }
     if (remoteTask.status === "failed") {
@@ -604,7 +629,8 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
       return polled;
     }
     if (polled.value.status === "done") {
-      const resultObj = isRecord(polled.value.result) ? polled.value.result : polled.value;
+      const nested = isRecord(polled.value.result);
+      let resultObj = isRecord(polled.value.result) ? polled.value.result : polled.value;
       siteResearch.updateRemoteTask(remoteTask.taskId, {
         status: "done",
         result: resultObj,
@@ -631,9 +657,12 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
             params: remoteTask.params,
             now: nowFn(),
           });
+          resultObj = await withLocalPosts(targetHost, remoteTask.params, resultObj);
         }
       }
-    } else if (polled.value.status === "failed") {
+      return { ...polled, value: nested ? { ...polled.value, result: resultObj } : resultObj };
+    }
+    if (polled.value.status === "failed") {
       siteResearch.updateRemoteTask(remoteTask.taskId, {
         status: "failed",
         result: isRecord(polled.value.error) ? polled.value.error : {},
@@ -672,7 +701,6 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     const baseOutcome = await baseDispatch(name, args);
     if (
       name === "save_teardown_report" &&
-      args.dry_run === false &&
       baseOutcome.type === "ok" &&
       baseOutcome.value.status === "saved" &&
       baseOutcome.value.replayed !== true &&

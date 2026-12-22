@@ -1,6 +1,6 @@
 # Product and Releases (`product`)
 
-**Every evidence `quote` must keep the exact original language of the source page; never translate quotes.** Write finding statements and sub-item answers in English by default.
+Quotes stay word for word. Write finding statements and sub-item answers in English by default.
 
 This unit covers five questions: `product.core`, `product.pitch`, `product.surfaces`, `product.diff` (`@deep` only), and `product.cadence`. `quick` requires only `product.core@quick`; `full` deepens all five. Expect to read two to four pages: homepage, feature and pricing pages, changelog or product blog, and app store listings if present. Always pass `detail: "findings"` (and `units` when helpful) to `get_site_research`, since default `detail: "gaps"` returns coverage only. Stop at `@quick` once the main question is grounded from site research plus one or two pages; at `@deep`, fill every sub-item with original-page evidence on `found` and `inferred` sub-items.
 

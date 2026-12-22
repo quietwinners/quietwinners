@@ -1,6 +1,6 @@
 // Query parameter validation and canonicalization for query_data_source.
 import type { FieldProblem } from "./planner.js";
-import type { Registry } from "./registry.js";
+import type { QuestionInfo, Registry } from "./registry.js";
 
 export type QueryKind = "on_demand" | "override";
 
@@ -12,6 +12,36 @@ export function queryKind(reg: Registry, question: string): QueryKind | null {
   return null;
 }
 
+/**
+ * What is wrong with the parameters one on-demand item gives: it takes all of `requires_params`, or
+ * all of `alternate_params` and nothing else.
+ */
+export function onDemandParamProblems(
+  q: Pick<QuestionInfo, "id" | "requiresParams" | "alternateParams">,
+  fields: readonly string[],
+): Array<{ field: string; problem: string }> {
+  const alternate =
+    q.alternateParams.length > 0 && fields.some((field) => q.alternateParams.includes(field));
+  const needed = alternate ? q.alternateParams : q.requiresParams;
+  const either = q.alternateParams.length
+    ? `: give ${q.requiresParams.join(", ")}, or ${q.alternateParams.join(", ")} alone`
+    : "";
+  return [
+    ...fields
+      .filter((field) => !needed.includes(field))
+      .map((field) => ({
+        field,
+        problem:
+          alternate && q.requiresParams.includes(field)
+            ? `cannot be combined with ${q.alternateParams.join(", ")}${either}`
+            : `not used by ${q.id}`,
+      })),
+    ...needed
+      .filter((field) => !fields.includes(field))
+      .map((field) => ({ field, problem: `required by ${q.id}${either}` })),
+  ];
+}
+
 export function checkQueryItems(
   reg: Registry,
   question: string,
@@ -21,24 +51,23 @@ export function checkQueryItems(
   const q = reg.questions.get(question);
   if (!kind || !q) return [{ path: "question", problem: `"${question}" cannot be queried` }];
   const problems: FieldProblem[] = [];
-  const allowed = new Set(kind === "on_demand" ? q.requiresParams : q.overrideParams);
   for (const [i, item] of items.entries()) {
     const fields = Object.keys(item).filter((k) => item[k] !== undefined);
+    if (kind === "on_demand") {
+      for (const { field, problem } of onDemandParamProblems(q, fields)) {
+        problems.push({ path: `items[${i}].${field}`, problem });
+      }
+      continue;
+    }
     for (const field of fields) {
-      if (!allowed.has(field)) {
+      if (!q.overrideParams.includes(field)) {
         problems.push({ path: `items[${i}].${field}`, problem: `not used by ${question}` });
       }
     }
-    if (kind === "on_demand") {
-      for (const field of q.requiresParams) {
-        if (!fields.includes(field)) {
-          problems.push({ path: `items[${i}].${field}`, problem: `required by ${question}` });
-        }
-      }
-    } else if (!fields.some((f) => allowed.has(f))) {
+    if (!fields.some((f) => q.overrideParams.includes(f))) {
       problems.push({
         path: `items[${i}]`,
-        problem: `give one of ${[...allowed].map((f) => `\`${f}\``).join(", ")} for ${question}`,
+        problem: `give one of ${q.overrideParams.map((f) => `\`${f}\``).join(", ")} for ${question}`,
       });
     }
   }

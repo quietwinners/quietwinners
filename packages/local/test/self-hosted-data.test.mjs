@@ -562,6 +562,18 @@ describe("a self-hosted teardown without keys has no dead ends", () => {
   });
 });
 
+/** Checks a complete draft and saves it by the `draft_id` of that check, returning the save outcome. */
+async function checkAndSave(runtime, draft) {
+  const checked = await runtime.dispatch("save_teardown_report", draft);
+  assert.equal(checked.type, "ok", JSON.stringify(checked));
+  assert.ok(checked.value.draft_id, JSON.stringify(checked.value));
+  return runtime.dispatch("save_teardown_report", {
+    plan_id: draft.plan_id,
+    idempotency_key: draft.idempotency_key,
+    draft_id: checked.value.draft_id,
+  });
+}
+
 /** A quick plan of example.com saved with a one-page summary, returning the save outcome. */
 async function saveQuickReport(runtime, key) {
   const plan = await runtime.dispatch("plan_teardown", {
@@ -580,10 +592,9 @@ async function saveQuickReport(runtime, key) {
   const evidence = research.value.findings.flatMap((f) => f.evidence ?? f.evidence_ids ?? []);
   assert.ok(evidence.length > 0, "automatic data left evidence to cite");
   const e = evidence[0];
-  const saved = await runtime.dispatch("save_teardown_report", {
+  const saved = await checkAndSave(runtime, {
     plan_id: confirmed.value.plan_id,
     idempotency_key: key,
-    dry_run: false,
     language: "en",
     one_pager: {
       headline: "A small example tool.",
@@ -747,11 +758,11 @@ describe("judgments this server does not run", () => {
           main_risk: `It depends on one page [${e}].`,
         },
       };
-      const checked = await runtime.dispatch("save_teardown_report", { ...draft, dry_run: true });
+      const checked = await runtime.dispatch("save_teardown_report", draft);
       const gaps = checked.value.warnings.find((w) => w.code === "COVERAGE_GAPS")?.problem ?? "";
       assert.doesNotMatch(gaps, /revenue\.|engine\./, "nothing the agent could still do about them");
 
-      const saved = await runtime.dispatch("save_teardown_report", { ...draft, dry_run: false });
+      const saved = await checkAndSave(runtime, draft);
       assert.equal(saved.type, "ok", JSON.stringify(saved));
       const stored = runtime.siteResearch.getTeardownById(saved.value.teardown_id);
       const evidence = await runtime.siteResearch.getEvidence("example.com");

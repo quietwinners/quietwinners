@@ -6,30 +6,30 @@ Record evidence and findings
 
 ## Description
 
-For research subagents (or main agent working directly or recording host judgments): batch-save evidence and findings in your private Quiet Winners site research. Fetches public URLs to verify quotes; charges only new screenshots (`usage_charges`) within the cap (quote verification fetches cost zero credits up to the cap), and past a cap skips the screenshot or saves `host_quoted_unverified`; slow calls return `pending` with `task_id` for `get_task_result`.
+For research subagents (or the main agent, also for host judgments): save evidence and findings in the private Quiet Winners site research. Checking quotes on their pages costs zero credits; only new screenshots are charged (`usage_charges`). Past the plan's cap, screenshots are skipped and quotes saved as `host_quoted_unverified`. Slow calls return `pending` with `task_id` for `get_task_result`.
 
-**Keep every `quote` verbatim in the source page's original language; never translate it.** Register evidence first or inline via `ref`. Limits: 40 evidence items and 25 findings per call, `statement` <= 300 chars, sub-item answers <= 500 chars. Save host judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use for reports (`save_teardown_report`), unbacked claims, or questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).
+Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back `rejected` with what to fix; the rest is saved: resend only that one. Save host judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use for reports, unbacked claims, or questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).
 
-Returns evidence statuses (`verified`, `host_quoted_unverified`, `observation`, `rejected`), finding statuses (`accepted`, `rejected` with `reason_code`, `problems`, `method_ref`), `progress`, `suggested_queries`, and `charged_credits`. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with `search_scope` is accepted.
+Returns evidence as `verified`, `host_quoted_unverified`, `observation`, or `rejected`, findings as `accepted` or `rejected` (with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), `progress`, `suggested_queries`, and `charged_credits`. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with `search_scope` is accepted.
 
 Examples:
 ```json
 {"plan_id":"plan_123","assignment_id":"asgn_1","evidence":[{"ref":"q1","kind":"quote","url":"https://example.com/pricing","quote":"Pro plan: $19/month"}],"findings":[{"finding_id":"f1","question":"pricing.plans","level":"quick","status":"supported","claim_type":"verified","value":[{"plan":"Pro","price":19,"currency":"USD","period":"month"}],"statement":"Pro plans start at $19/month.","evidence":["q1"]}]}
-{"plan_id":"plan_123","assignment_id":"asgn_1","findings":[{"finding_id":"f2","question":"usage.retention_outcome","level":"deep","status":"not_found","statement":"No public retention data found.","search_scope":{"source_types":["community","review_sites","our_data"],"queries":["example.com churn"]}}]}
+{"plan_id":"plan_123","assignment_id":"asgn_1","findings":[{"finding_id":"f2","question":"usage.retention_outcome","level":"deep","status":"not_found","statement":"No public retention data found.","sub_items":[{"id":"outcomes","status":"not_found","answer":"None is public."}],"search_scope":{"source_types":["community","review_sites","our_data"]}}]}
 ```
 
 ## Local description
 
 For research subagents (or main agent working directly or recording host judgments): batch-save evidence and findings in this self-hosted server's Quiet Winners site research. Fetches public URLs to verify quotes at zero cost; slow calls return `pending` with `task_id` for `get_task_result`.
 
-**Keep every `quote` verbatim in the source page's original language; never translate it.** Register evidence first or inline via `ref`. Limits: 40 evidence items and 25 findings per call, `statement` <= 300 chars, sub-item answers <= 500 chars. Save host judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use for reports (`save_teardown_report`), automatic data, unbacked claims, or questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).
+Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back `rejected` with what to fix; the rest is saved: resend only that one. Save host judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use for reports, automatic data, unbacked claims, or questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).
 
-Returns evidence statuses (`verified`, `host_quoted_unverified`, `observation`, `rejected`), finding statuses (`accepted`, `rejected` with `reason_code`, `problems`, `method_ref`), `progress`, and `suggested_queries`. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with `search_scope` is accepted.
+Returns evidence as `verified`, `host_quoted_unverified`, `observation`, or `rejected`, findings as `accepted` or `rejected` (with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), `progress`, and `suggested_queries`. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with `search_scope` is accepted.
 
 Examples:
 ```json
 {"plan_id":"plan_123","assignment_id":"asgn_1","evidence":[{"ref":"q1","kind":"quote","url":"https://example.com/pricing","quote":"Pro plan: $19/month"}],"findings":[{"finding_id":"f1","question":"pricing.plans","level":"quick","status":"supported","claim_type":"verified","value":[{"plan":"Pro","price":19,"currency":"USD","period":"month"}],"statement":"Pro plans start at $19/month.","evidence":["q1"]}]}
-{"plan_id":"plan_123","assignment_id":"asgn_1","findings":[{"finding_id":"f2","question":"usage.retention_outcome","level":"deep","status":"not_found","statement":"No public retention data found.","search_scope":{"source_types":["community","review_sites","our_data"],"queries":["example.com churn"]}}]}
+{"plan_id":"plan_123","assignment_id":"asgn_1","findings":[{"finding_id":"f2","question":"usage.retention_outcome","level":"deep","status":"not_found","statement":"No public retention data found.","sub_items":[{"id":"outcomes","status":"not_found","answer":"None is public."}],"search_scope":{"source_types":["community","review_sites","our_data"]}}]}
 ```
 
 ## Parameters
@@ -56,7 +56,7 @@ Full URL of the page where the `quote` appears or the `observation` took place.
 
 ### evidence[].quote
 
-**Keep the verbatim text in the source page's original language; never translate it.** Required for `quote`; must match text on `url` verbatim (`QUOTE_NOT_FOUND` otherwise). Keep to one short contiguous excerpt (up to 125 chars, or your fetch tool's verbatim limit if lower) without joining separate passages with ellipses. Omit for `observation`.
+**Copy the text word for word in the source page's original language; never translate or paraphrase it.** Required for `quote`; must match text on `url` exactly, so open the page instead of copying a search snippet. A `QUOTE_NOT_FOUND` reply gives the page's `closest` passage when one is similar: if it is the one you meant, send its text. Keep to one short contiguous excerpt (up to 125 chars, or your fetch tool's verbatim limit if lower) without joining separate passages with ellipses. Omit for `observation`.
 
 ### evidence[].steps
 
@@ -64,7 +64,7 @@ Ordered steps taken and screen outcomes seen during a browser test. Required for
 
 ### evidence[].screenshot
 
-Set true only when the report should display this public page as an image; each new capture costs credits (repeated requests for the same page reuse it free). Most quotes need none. Never upload local images.
+Set true only when the report should display this public page as an image; each new capture costs credits (repeated requests for the same page reuse it free). Most quotes need none. Never upload local images. When the reply says `failed` or `skipped`, the evidence is still saved and `screenshot_note` gives the reason.
 
 ### findings
 
@@ -104,11 +104,11 @@ Structured answer matching the question's registry format (date, enum, list, ran
 
 ### findings[].statement
 
-One- or two-sentence factual conclusion summarizing the finding (required, up to 300 characters). Write in English by default; Chinese is allowed only when both the site and report language are Chinese.
+One- or two-sentence factual conclusion summarizing the finding (required; aim for under 300 characters). Write in English by default; Chinese is allowed only when both the site and report language are Chinese.
 
 ### findings[].evidence
 
-Supporting permanent `evidence_id` values from earlier calls or same-call temporary `ref` ids. Required for supported, refuted, or evidence-backed claims.
+Supporting permanent `evidence_id` values from earlier calls, same-call temporary `ref` ids, or the `ref` of a post from `query_data_source` (such as s3-7), which is saved as evidence here. Required for supported, refuted, or evidence-backed claims.
 
 ### findings[].sub_items
 
@@ -124,11 +124,11 @@ Sub-item outcome: `found` (default; directly backed by evidence), `inferred` (re
 
 ### findings[].sub_items[].answer
 
-Short factual answer for this sub-item (up to 500 characters).
+Short factual answer for this sub-item (aim for under 500 characters).
 
 ### findings[].sub_items[].evidence
 
-Permanent `evidence_id` or same-call `ref` ids backing this sub-item.
+Permanent `evidence_id` values, same-call `ref` ids, or post `ref`s from `query_data_source` backing this sub-item.
 
 ### findings[].derivation
 
