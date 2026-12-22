@@ -170,7 +170,7 @@ Point your MCP client at `https://mcp.quietwinners.com/mcp`. Clients connected w
 
 Configuration syntax varies by client; see [install/README.md](install/README.md). For web chat connectors, see [install/chatgpt.md](install/chatgpt.md), [install/perplexity.md](install/perplexity.md), and [install/grok.md](install/grok.md).
 
-If too many requests from the same IP address fail authentication within a minute, the endpoint returns HTTP 429 with JSON-RPC error code `-32029` before any tool runs. Wait a minute, then reconnect. This limit is separate from tool-level error codes.
+If too many requests from the same IP address fail authentication within a minute, the endpoint returns HTTP 429 with JSON-RPC error code `429` before any tool runs. Wait a minute, then reconnect. This limit is separate from tool-level error codes.
 
 For full tool definitions, parameters, and error codes, see [docs/tools.md](docs/tools.md).
 

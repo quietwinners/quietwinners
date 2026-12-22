@@ -34,7 +34,9 @@ export const RPC_ERROR = {
   INTERNAL_ERROR: -32603,
   HEADER_MISMATCH: -32020,
   UNSUPPORTED_PROTOCOL_VERSION: -32022,
-  RATE_LIMITED: -32029,
+  // Our own code, sent with HTTP 429. The MCP specification keeps -32020 to -32099 for the codes it
+  // defines itself and asks for other codes to sit outside the JSON-RPC range (-32768 to -32000).
+  RATE_LIMITED: 429,
 } as const;
 
 export const DISCOVERY_TTL_MS = 60 * 60 * 1000;
