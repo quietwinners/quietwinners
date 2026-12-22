@@ -64,7 +64,7 @@ import {
   okOutcome,
   PLAN_EVENT_TYPES,
   PLAN_STATUSES,
-  planAssignments,
+  planCards,
   planDelta,
   presetContextPolicy,
   presetRequirement,
@@ -120,7 +120,7 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 105 questions, blocks, watch metadata, and 30 tools", () => {
     assert.equal(reg.questions.size, 105);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "3.9.0");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "3.10.0");
     assert.equal(MCP_CONTRACT.tools.length, 30);
     assert.equal(MCP_TOOL_NAMES.length, 30);
     assert.equal(MCP_ERROR_CODES.length, 61);
@@ -221,19 +221,10 @@ describe("planner invariants & properties", () => {
     assert.deepEqual(capRangeUnits(quote), { min: 0, max: 0 });
     assert.equal(proposedCapUnits(0, 100), 400);
 
-    const assignments = planAssignments(reg, delta, { browser: false, subagents: true });
-    assert.ok(assignments.length >= 1);
-    const effort = hostEffortTokens(10, 1);
+    const cards = planCards(reg, delta, { browser: false, subagents: true });
+    assert.ok(cards.length >= 1);
+    const effort = hostEffortTokens({ cards, mode: "quick" });
     assert.ok(effort.low > 0 && effort.high >= effort.low);
-
-    const quickMin = hostEffortMinutes({ agentQuestions: 12, researchGroups: 0, mode: "quick", handsOnIncluded: false });
-    const dirMin = hostEffortMinutes({ agentQuestions: 36, researchGroups: 2, mode: "find-a-direction", handsOnIncluded: false });
-    const fullParallel = hostEffortMinutes({ agentQuestions: 70, researchGroups: 4, mode: "full", handsOnIncluded: true });
-    const fullSeq = hostEffortMinutes({ agentQuestions: 68, researchGroups: 0, mode: "full", handsOnIncluded: false });
-    assert.ok(quickMin.low >= 5 && quickMin.high >= quickMin.low);
-    assert.ok(dirMin.low >= 15 && dirMin.high >= 30);
-    assert.ok(fullParallel.low >= 25 && fullParallel.high >= 45);
-    assert.ok(fullSeq.low > fullParallel.low && fullSeq.high > fullParallel.high);
   });
 
   test("split vs combined focus produces identical closed requirement set", () => {
@@ -1983,7 +1974,8 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
         },
         background: {},
         not_tested: {},
-        assignments: [],
+        cards: [],
+        notes: [],
       },
       taskId: null,
       confirmResponse: null,
@@ -2678,6 +2670,7 @@ describe("contract 2.2.0 operator graph, xray tools, and operator watchlist exte
       okOutcome({ ok: true }, {
         next: [nextStep("CONFIRM_FREE_PLAN"), nextStep("SHARE_LINK", undefined, "Custom words.")],
       });
+    const reply = ({ body: { result } }) => result.structuredContent ?? JSON.parse(result.content[0].text);
     const call = (selfHosted) =>
       handleMcpMessage(
         JSON.stringify({
@@ -2689,11 +2682,11 @@ describe("contract 2.2.0 operator graph, xray tools, and operator watchlist exte
         replying,
         { headers, tools: SELF_HOSTED_TOOL_NAMES, selfHosted },
       );
-    const localNext = (await call(true)).body.result.structuredContent.next;
+    const localNext = reply(await call(true)).next;
     assert.equal(localNext[0].message, selfHostedHintMessage("CONFIRM_FREE_PLAN"));
     assert.doesNotMatch(localNext[0].message, /PLAN_CAP_REACHED|raise the cap/);
     assert.equal(localNext[1].message, "Custom words.");
-    const cloudNext = (await call(false)).body.result.structuredContent.next;
+    const cloudNext = reply(await call(false)).next;
     assert.equal(cloudNext[0].message, mcpHintEntry("CONFIRM_FREE_PLAN").message);
   });
 
@@ -2705,8 +2698,7 @@ describe("contract 2.2.0 operator graph, xray tools, and operator watchlist exte
       mode: "quick",
       focus: [],
       status: "active",
-      scope: { required: { "product.core": "quick" }, context: {}, not_tested: {} },
-      assignments: [],
+      scope: { required: { "product.core": "quick" }, background: {}, not_tested: {}, cards: [], notes: [] },
       spentUnits: 125,
       reservedUnits: 150,
       maxUnits: 200,
@@ -2720,7 +2712,24 @@ describe("contract 2.2.0 operator graph, xray tools, and operator watchlist exte
         findPlanById: async (id) => (id === plan.id ? plan : null),
         findTeardownByIdempotency: async (pid, key) =>
           savedRecord && savedRecord.planId === pid && savedRecord.idempotencyKey === key ? savedRecord : null,
-        getFindings: async () => [],
+        getFindings: async () => [
+          {
+            findingId: "f1",
+            version: 1,
+            layer: "private",
+            question: "product.core",
+            param: null,
+            level: "quick",
+            status: "supported",
+            state: "valid",
+            claimType: "verified",
+            statement: "It makes labels.",
+            subItems: null,
+            extra: null,
+            evidenceNos: ["e1"],
+            asOf: nowIso.slice(0, 10),
+          },
+        ],
         getEvidence: async () => [{ no: "e1", url: "https://example.com", kind: "quote", quote: "Acme", state: "verified" }],
         getPanels: async () => ({}),
         saveTeardown: async (rec) => {

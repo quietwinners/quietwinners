@@ -49,19 +49,18 @@
         },
         "required": ["mode", "focus", "questions", "to_research", "reused", "hands_on"]
       },
-      "assignments_preview": {
+      "cards_preview": {
         "type": "array",
         "items": {
           "type": "object",
           "properties": {
-            "key": { "type": "string" },
+            "card": { "$ref": "#/$defs/card_name" },
             "title": { "type": "string" },
-            "units": { "type": "array", "items": { "type": "string" } },
             "question_count": { "type": "integer", "minimum": 0 },
-            "method_files": { "type": "array", "items": { "type": "string" } },
-            "runner": { "$ref": "#/$defs/runner" }
+            "runner": { "$ref": "#/$defs/runner" },
+            "step": { "type": "integer", "minimum": 1 }
           },
-          "required": ["key", "units", "question_count", "method_files", "runner"]
+          "required": ["card", "title", "question_count", "runner", "step"]
         }
       },
       "auto_fetched_on_confirm": {
@@ -136,6 +135,7 @@
           "purchased": { "type": "boolean" },
           "issue": { "anyOf": [{ "$ref": "#/$defs/issue" }, { "type": "null" }] },
           "data_as_of": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
+          "freshness": { "anyOf": [{ "type": "string", "enum": ["current", "aging", "dated"] }, { "type": "null" }] },
           "published_at": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
           "price_credits": { "type": ["number", "null"] },
           "languages": { "type": "array", "items": { "$ref": "#/$defs/language" } },
@@ -167,9 +167,9 @@
       "plan_token": { "$ref": "#/$defs/plan_token" },
       "plan_token_expires_at": { "$ref": "#/$defs/datetime" }
     },
-    "required": ["site", "on_board", "scope", "assignments_preview", "auto_fetched_on_confirm", "agent_triggered_sources", "judgments", "quote", "official_report", "plan_token", "plan_token_expires_at"]
+    "required": ["site", "on_board", "scope", "cards_preview", "auto_fetched_on_confirm", "agent_triggered_sources", "judgments", "quote", "official_report", "plan_token", "plan_token_expires_at"]
   },
   "errors": ["INVALID_ARGUMENTS", "MAX_CREDITS_OUT_OF_RANGE", "SITE_RESTRICTED", "SITE_UNREACHABLE", "CLIENT_OUTDATED", "RATE_LIMITED", "INTERNAL_ERROR"],
-  "notices": ["SKILL_NOT_INSTALLED", "SKILL_OUTDATED", "OFFICIAL_REPORT_PURCHASED", "OFFICIAL_REPORT_AVAILABLE", "ACTIVE_PLAN_EXISTS", "HANDS_ON_SKIPPED", "BACKGROUND_QUESTIONS_ADDED"],
+  "notices": ["SKILL_NOT_INSTALLED", "SKILL_OUTDATED", "OFFICIAL_REPORT_PURCHASED", "OFFICIAL_REPORT_AVAILABLE", "ACTIVE_PLAN_EXISTS", "HANDS_ON_SKIPPED", "BACKGROUND_QUESTIONS_ADDED", "LONG_RUN_WITHOUT_SUBAGENTS"],
   "hints": ["CONFIRM_AFTER_USER_AGREES", "CONFIRM_FREE_PLAN", "READ_OFFICIAL_REPORT", "RESUME_ACTIVE_PLAN", "INSTALL_SKILL", "ADD_CREDITS"]
 }

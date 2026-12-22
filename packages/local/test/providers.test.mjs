@@ -125,9 +125,10 @@ async function callChecked(dispatch, name, args) {
   assert.equal(reply.status, 200);
   const res = reply.body.result;
   assert.equal(res.isError, undefined, `Unexpected error from ${name}: ${JSON.stringify(res)}`);
-  const problems = validateToolResult(name, res.structuredContent);
+  const structured = res.structuredContent ?? JSON.parse(res.content[0].text);
+  const problems = validateToolResult(name, structured);
   assert.equal(problems, null, `${name} outputSchema mismatch: ${JSON.stringify(problems)}`);
-  return res.structuredContent;
+  return structured;
 }
 
 async function callExpectError(dispatch, name, args) {

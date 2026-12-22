@@ -37,8 +37,8 @@ describe("posts cited by their own number", () => {
   let dir;
   let runtime;
   let call;
+  let dispatchRaw;
   let planId;
-  let assignmentOf;
   const asked = [];
   let sourceDown = false;
   // What a source answers with instead of "ok", and how a page answers a quote
@@ -80,12 +80,20 @@ describe("posts cited by their own number", () => {
       },
     };
     const dispatch = createToolDispatcher(ports);
+    dispatchRaw = async (name, args) => {
+      const reply = await handleMcpMessage(
+        JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
+        dispatch,
+      );
+      return JSON.parse(reply.body.result.content[0].text);
+    };
     call = async (name, args) => {
       const reply = await handleMcpMessage(
         JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
         dispatch,
       );
-      const { structuredContent, isError, content } = reply.body.result;
+      const { isError, content } = reply.body.result;
+      const structuredContent = reply.body.result.structuredContent ?? JSON.parse(content[0].text);
       if (isError) return { failed: content[0].text };
       assert.equal(validateToolResult(name, structuredContent), null, name);
       return structuredContent;
@@ -93,20 +101,22 @@ describe("posts cited by their own number", () => {
     const plan = await call("plan_teardown", { site: "acme.example", mode: "full", host: { browser: false, subagents: false } });
     const confirmed = await call("confirm_teardown_plan", { plan_token: plan.plan_token });
     planId = confirmed.plan_id;
-    assignmentOf = (question) =>
-      confirmed.assignments.find((a) => a.questions.some((ref) => ref.startsWith(`${question}@`))).assignment_id;
   });
 
   after(async () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  const voices = (id, evidence, extra = {}) => ({
+  /** The version of the answer to usage.voices so far. */
+  let version;
+  /** An answer to usage.voices; `patch` adds fields such as the version it replaces. */
+  const voices = (id, evidence, extra = {}, patch = {}) => ({
     plan_id: planId,
-    assignment_id: assignmentOf("usage.voices"),
+    card: "usage",
     ...extra,
     findings: [
       {
+        ...patch,
         finding_id: id,
         question: "usage.voices",
         level: "deep",
@@ -115,7 +125,7 @@ describe("posts cited by their own number", () => {
         value: [{ kind: "complaint", summary: "Exports fail" }],
         statement: "Users complain that exports fail.",
         evidence,
-        search_scope: SCOPE,
+        search_scope: patch.search_scope ?? SCOPE,
         sub_items: [
           { id: "praise", status: "not_found", answer: "No praise found." },
           { id: "complaints", answer: "Exports fail.", evidence },
@@ -139,36 +149,80 @@ describe("posts cited by their own number", () => {
     const down = await call("query_data_source", { plan_id: planId, question: "social.mentions", items: [{ ...search, query: "down" }] });
     assert.equal(down.results[0].status, "failed");
     sourceDown = false;
-    const after = await call("record_findings", voices("v0", ["o1"], observation));
-    assert.equal(after.findings[0].result, "accepted");
+    // but what it says about posts has to say that they were not read.
+    const claimed = await call("record_findings", voices("v0", ["o1"], observation));
+    assert.match(JSON.stringify(claimed.findings[0].problems), /social\.mentions never came back in this plan: list community here/);
+    const unread = { source_types: SCOPE.source_types.filter((t) => t !== "community"), failed_source_types: ["community"] };
+    const after = await call("record_findings", voices("v0", ["o1"], observation, { search_scope: unread }));
+    assert.equal(after.findings[0].result, "accepted", JSON.stringify(after.findings));
+    version = after.findings[0].version;
   });
 
   it("numbers every post, pages through them and answers a repeated query from what it stored", async () => {
     asked.length = 0;
     const query = { plan_id: planId, question: "social.mentions", items: [search] };
-    const first = (await call("query_data_source", query)).results[0];
+    const first = (await call("query_data_source", { ...query, limit: 25 })).results[0];
     assert.equal(first.status, "ok");
     assert.equal(first.evidence_id, null);
     assert.equal(first.total_records, 30);
     assert.deepEqual(first.records.map((r) => r.ref), Array.from({ length: 25 }, (_, i) => `s1-${i + 1}`));
-    assert.equal(first.records[0].text.length, 300);
+    // Whole posts, and one line for every post of the query
+    assert.ok(first.records[0].text.length > 1_900);
+    assert.equal(first.index.length, 30);
+    assert.deepEqual(first.not_shown, ["s1-26", "s1-27", "s1-28", "s1-29", "s1-30"]);
+    assert.match(first.not_covered, /not Reddit or X/);
 
-    const second = (await call("query_data_source", { ...query, cursor: first.next_cursor })).results[0];
+    const second = (await call("query_data_source", { ...query, limit: 25, cursor: first.next_cursor })).results[0];
     assert.equal(second.status, "cached");
     assert.deepEqual(second.records.map((r) => r.ref), ["s1-26", "s1-27", "s1-28", "s1-29", "s1-30"]);
     assert.equal(second.next_cursor, null);
+    assert.equal(second.index, undefined);
 
-    const small = (await call("query_data_source", { ...query, limit: 4 })).results[0];
-    assert.equal(small.records.length, 4);
+    const whole = (await call("query_data_source", query)).results[0];
+    assert.equal(whole.records.length, 30);
     assert.equal(asked.length, 1);
 
     const thread = (await call("query_data_source", { ...query, items: [{ url: POST }] })).results[0];
     assert.deepEqual(thread.records.map((r) => r.ref), ["s2-1", "s2-2"]);
+
+    // By number: stored posts only, nothing asked for again
+    const byRef = await call("query_data_source", { plan_id: planId, question: "social.mentions", refs: ["s1-3", "s2-1"] });
+    assert.deepEqual(byRef.results[0].item, { refs: ["s1-3", "s2-1"] });
+    assert.deepEqual(byRef.results[0].records.slice(0, 2).map((r) => r.ref), ["s1-3", "s2-1"]);
+    assert.equal(byRef.charged_credits, 0);
+    assert.equal(asked.length, 2);
+    // Without items or numbers: everything the site's searches brought, without asking again
+    const all = (await call("query_data_source", { plan_id: planId, question: "social.mentions" })).results[0];
+    assert.equal(all.total_records, 32);
+    assert.equal(all.index.length, 32);
+    assert.equal(asked.length, 2);
+    for (const [args, path] of [
+      [{ refs: ["s8-1"] }, "refs[0]"],
+      [{ refs: ["s1-1"], items: [search] }, "refs"],
+      [{ question: "traffic.rivals", refs: ["s1-1"] }, "refs"],
+    ]) {
+      const refused = await dispatchRaw("query_data_source", { plan_id: planId, question: "social.mentions", ...args });
+      assert.equal(refused.error.data.fields[0].path, path, JSON.stringify(args));
+    }
+  });
+
+  it("gives searches that come back together numbers of their own, and one page between them", async () => {
+    const search = (query) => ({ query, platform: "hacker_news", since: "2026-01-01" });
+    const replies = await Promise.all(
+      ["alpha", "beta"].map((query) => call("query_data_source", { plan_id: planId, question: "social.mentions", items: [search(query)] })),
+    );
+    assert.ok(replies.every((r) => r.results), JSON.stringify(replies).slice(0, 400));
+    const refs = replies.flatMap((r) => r.results[0].records.map((x) => x.ref));
+    assert.equal(new Set(refs).size, refs.length, refs.slice(0, 4).join());
+
+    const many = await call("query_data_source", { plan_id: planId, question: "social.mentions", items: Array.from({ length: 10 }, (_, i) => search(`q${i}`)) });
+    assert.ok(JSON.stringify(many.results.map((r) => r.records)).length < 32_000);
+    for (const r of many.results) assert.equal(r.index.length, 30);
   });
 
   it("stores a post as evidence only when a finding cites it, once", async () => {
     const before = (await runtime.siteResearch.getEvidence("acme.example")).length;
-    const out = await call("record_findings", voices("v1", ["s1-3"]));
+    const out = await call("record_findings", voices("v1", ["s1-3"], {}, { base_version: version }));
     assert.equal(out.findings[0].result, "accepted");
     assert.deepEqual(out.evidence.map((e) => [e.ref, e.check]), [["s1-3", "verified"]]);
     const evidence = await runtime.siteResearch.getEvidence("acme.example");
@@ -178,23 +232,25 @@ describe("posts cited by their own number", () => {
     assert.equal(line.author, "user3");
     assert.equal(line.source_name, "news.ycombinator.com");
 
-    const again = await call("record_findings", voices("v2", ["s1-3"]));
+    const again = await call("record_findings", voices("v2", ["s1-3"], {}, { base_version: out.findings[0].version }));
     assert.equal(again.evidence[0].evidence_id, out.evidence[0].evidence_id);
     assert.equal((await runtime.siteResearch.getEvidence("acme.example")).length, before + 1);
 
     // The same comment quoted and cited in one call is one piece of evidence
     const both = await call("record_findings", {
-      ...voices("v4", ["s2-2", "q1"]),
+      ...voices("v4", ["s2-2", "q1"], {}, { base_version: again.findings[0].version }),
       evidence: [{ ref: "q1", kind: "quote", url: POST, quote: "I asked for a refund twice and never got one." }],
     });
     assert.equal(new Set(both.evidence.map((e) => e.evidence_id)).size, 1);
     assert.equal((await runtime.siteResearch.getEvidence("acme.example")).length, before + 2);
-
+    version = both.findings[0].version;
   });
 
   it("says in the finding that nobody gave out the number it cites, and counts it like any mistake", async () => {
     const results = [];
-    for (let i = 0; i < 4; i += 1) results.push(await call("record_findings", voices("v3", ["s99-1"])));
+    for (let i = 0; i < 4; i += 1) {
+      results.push(await call("record_findings", voices("v3", [`s99-${i + 1}`], {}, { base_version: version })));
+    }
     assert.deepEqual(results[0].evidence, []);
     const [first] = results[0].findings;
     assert.equal(first.result, "rejected");
@@ -212,20 +268,7 @@ describe("posts cited by their own number", () => {
     );
     const refs = replies.map((r) => r.results[0].records[0].ref);
     assert.equal(new Set(refs).size, names.length, refs.join(", "));
-    const out = await call("record_findings", {
-      plan_id: planId,
-      assignment_id: assignmentOf("pricing.plans"),
-      findings: refs.map((ref, i) => ({
-        finding_id: `n${i}`,
-        question: "pricing.plans",
-        level: "quick",
-        status: "supported",
-        claim_type: "verified",
-        value: [{ plan: "Pro", price: 9, currency: "USD", period: "month" }],
-        statement: "Pro costs $9.",
-        evidence: [ref],
-      })),
-    });
+    const out = await call("record_findings", voices("n1", refs, {}, { base_version: version }));
     const stored = new Map((await runtime.siteResearch.getEvidence("acme.example")).map((e) => [e.no, e.line.quote]));
     // Each number still leads to the post its own search returned
     assert.deepEqual(
@@ -262,7 +305,7 @@ describe("posts cited by their own number", () => {
     const quote = (ref, url, text) => ({ ref, kind: "quote", url, quote: text });
     const out = await call("record_findings", {
       plan_id: planId,
-      assignment_id: assignmentOf("usage.voices"),
+      card: "usage",
       evidence: [
         quote("q1", "https://old.reddit.com/r/startups/comments/1abc2de", "asked for a refund twice"),
         quote("q2", "https://news.ycombinator.com/item?id=100", "the export kept failing"),
@@ -292,7 +335,7 @@ describe("posts cited by their own number", () => {
     ];
     checkQuote = (r) =>
       r.ref === "q1" ? { status: "rejected", reasonCode: "QUOTE_NOT_FOUND", detail: "not on the page" } : { status: "host_quoted_unverified" };
-    const send = () => call("record_findings", { plan_id: planId, assignment_id: assignmentOf("usage.voices"), evidence });
+    const send = () => call("record_findings", { plan_id: planId, card: "usage", evidence });
     const out = await send();
     assert.equal(out.evidence.find((e) => e.ref === "q1").detail, "not on the page");
     const unverified = out.evidence.find((e) => e.ref === "q2");
@@ -304,6 +347,17 @@ describe("posts cited by their own number", () => {
     assert.equal(checked.check, "verified");
     assert.notEqual(checked.evidence_id, unverified.evidence_id);
     assert.equal((await send()).evidence.find((e) => e.ref === "q2").evidence_id, checked.evidence_id);
+  });
+
+  it("opens a post by the number it had, after a later plan asked the same again", async () => {
+    const first = (await call("query_data_source", { plan_id: planId, question: "social.mentions", refs: ["s1-1"] })).results[0].records;
+    await call("confirm_teardown_plan", { action: "cancel", plan_id: planId });
+    const plan = await call("plan_teardown", { site: "acme.example", mode: "full", host: { browser: false, subagents: false } });
+    planId = (await call("confirm_teardown_plan", { plan_token: plan.plan_token })).plan_id;
+    const again = (await call("query_data_source", { plan_id: planId, question: "social.mentions", items: [search] })).results[0];
+    assert.notEqual(again.records[0].ref, "s1-1");
+    const old = await call("query_data_source", { plan_id: planId, question: "social.mentions", refs: ["s1-1"] });
+    assert.deepEqual(old.results?.[0].records, first, old.failed);
   });
 
   it("rejects a cursor it never gave, and paging over several items", async () => {
