@@ -41,11 +41,11 @@ export function evidenceDetail(
 ): EvidenceDetail {
   const { kind, quote, author, source_name, title, url, published_at, media_sha256 } =
     evidenceInfo(line);
-  // Data under license is cited by its number: it has no page to open and no words to quote
-  const licensed = line.visibility === "desk";
+  // Collected data is cited by its number: it has no page to open and no words to quote
+  const collected = line.visibility === "desk";
   const said: Record<string, unknown> = {
     source_name,
-    ...(licensed
+    ...(collected
       ? {}
       : {
           quote: clipped(quote ?? ""),

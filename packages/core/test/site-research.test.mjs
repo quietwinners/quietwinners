@@ -166,7 +166,7 @@ test("asked for some units, evidence is what their answers and sub-items rest on
   assert.deepEqual(await ids({}), ["e1", "e2", "e3", "e4", "e5"], "also what no answer cites yet");
 });
 
-test("evidence lists what this account collected", async () => {
+test("only a reader's own research is listed, and collected data has no words to quote", async () => {
   const read = research({
     findings: [finding("traffic.visits", { layer: "official", evidenceNos: ["e1"] })],
     evidence: [

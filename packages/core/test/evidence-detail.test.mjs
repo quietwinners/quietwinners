@@ -39,7 +39,7 @@ test("evidence lists what a writer needs to quote and cite, and leaves out what 
   assert.ok(!long.includes("\uFFFD"), "characters are never cut in half");
 });
 
-test("an observation reads as its steps, and data under license only by the kind of source", () => {
+test("an observation reads as its steps, and collected data only by the kind of source", () => {
   assert.deepEqual(
     evidenceDetail("e90", {
       kind: "observation",

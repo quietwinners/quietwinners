@@ -81,7 +81,7 @@ function textSlots(draft: Draft): TextSlot[] {
   }
   for (const figure of draft.figures ?? []) {
     add(figure, ["title", "takeaway"]);
-    if (figure.columns) add(figure.columns, Object.keys(figure.columns));
+    for (const list of [figure.columns, figure.not_in_first]) if (list) add(list, Object.keys(list));
     for (const row of figure.rows ?? []) {
       add(row, ["label"]);
       for (const cell of row.cells) add(cell, ["text"]);
