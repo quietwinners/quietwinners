@@ -13,6 +13,7 @@ import {
 } from "./answers.js";
 import { buildBaseline, type SiteVisit } from "./baseline.js";
 import {
+  asCardInput,
   cardInputs,
   foldNotes,
   isAgentQuestion,
@@ -26,7 +27,6 @@ import {
   settleProblems,
   sharedFactsFor,
   storeIdsOf,
-  withoutSubItems,
   wrapUpEntry,
   type WrapUpInput,
 } from "./cards.js";
@@ -1359,7 +1359,7 @@ async function cardPack(
     ),
     inputs: findings
       .filter((f) => inputs.has(f.question) && !own.has(f.question))
-      .map((f) => withoutSubItems(presentFinding(f, reg, now))),
+      .map((f) => asCardInput(presentFinding(f, reg, now))),
     answered: findings.filter((f) => own.has(f.question)).map((f) => presentFinding(f, reg, now)),
     unfinished: near.unfinished,
     leads: near.leads.map(presentLead),

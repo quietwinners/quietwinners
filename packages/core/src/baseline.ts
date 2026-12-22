@@ -51,8 +51,8 @@ export function sortSitePages(
       url.search = "";
       const segments = url.pathname.split("/").filter(Boolean);
       const key = `${url.hostname}/${segments.join("/")}`.toLowerCase();
-      // The front page has its own excerpt.
-      if ((!segments.length && sameSite(url.hostname)) || ASSET_RE.test(url.pathname) || seen.has(key)) return [];
+      // The front page has its own excerpt; a CDN's own paths are not pages of the site.
+      if (!segments.length || segments[0] === "cdn-cgi" || ASSET_RE.test(url.pathname) || seen.has(key)) return [];
       seen.add(key);
       return [{ href: url.href.replace(/\/$/, ""), segments: segments.map((s) => s.toLowerCase().replace(/\.html?$/, "")) }];
     })

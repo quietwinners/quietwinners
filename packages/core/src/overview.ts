@@ -91,7 +91,8 @@ function answerRow<F extends ResearchFinding>(
     ...(subs.length ? { sub_items: Object.fromEntries(subs.map((s) => [s.id, s.status])) } : {}),
     ...(marks.length ? { marks } : {}),
     ...(failed.length ? { failed_source_types: failed } : {}),
-    ...(f.assignmentId ? { card: f.assignmentId } : {}),
+    // A unit's own card is the usual one to answer its questions; only another card is worth naming.
+    ...(f.assignmentId && f.assignmentId !== reg.questions.get(f.question)?.unit ? { card: f.assignmentId } : {}),
     version: f.version,
   };
 }

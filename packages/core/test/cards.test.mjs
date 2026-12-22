@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
 import {
+  asCardInput,
   answerConflict,
   answerMarks,
   buildBaseline,
@@ -321,6 +322,13 @@ describe("judgments and their inputs", () => {
   });
 });
 
+test("a card gets the answers it builds on without their sub-items, and posts only by their summary", () => {
+  const input = { question: "pricing.plans", value: [1], statement: "s", sub_items: [{ id: "a" }] };
+  assert.deepEqual(asCardInput(input), { question: "pricing.plans", value: [1], statement: "s" });
+  const posts = { question: "social.mentions", value: [{ text: "long" }], statement: "25 posts." };
+  assert.deepEqual(asCardInput(posts), { question: "social.mentions", statement: "25 posts." });
+});
+
 describe("the overview", () => {
   const { req, cards } = planned({ mode: "full" });
   const overview = (findings, patch = {}) =>
@@ -351,9 +359,14 @@ describe("the overview", () => {
       claim_type: "verified",
       statement: "pricing.plans answered.",
       evidence: ["e1"],
-      card: "pricing",
       version: 1,
     });
+  });
+
+  test("names the card only when it is not the unit's own", () => {
+    const { answers } = overview([finding("pricing.plans", { assignmentId: "pricing-recheck" }), finding("pricing.terms")]);
+    assert.equal(answers.find((a) => a.question === "pricing.plans@deep").card, "pricing-recheck");
+    assert.equal(answers.find((a) => a.question === "pricing.terms@deep").card, undefined);
   });
 
   test("marks what is weak: unread sources, one-sided backing, a search taken to its end", () => {

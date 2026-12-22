@@ -10,7 +10,7 @@ Read your private Quiet Winners site research for a site you are tearing down (o
 
 `detail` picks how much:
 - `gaps` (default): `plan` status and spend, `coverage` (`required`, `answered`, `missing`, `expired`, `not_tested`) and `auto_data` statuses (a failed source says why in `note`). Use it to resume a plan after switching chats or compaction, or before saving.
-- `overview`: one line per question for the main agent to compare answers: status, basis, conclusion, evidence ids, card, version and `marks` on weak answers (a source could not be read, only self-reported, only estimated, searched to the end, expired), then `ready_cards`, `waiting_cards`, `ready_judgments`, `outdated_judgments` (made before their inputs changed) and `open_leads`.
+- `overview`: one line per question for the main agent to compare answers: status, basis, conclusion, evidence ids, version, the card when it is not the unit's own, and `marks` on weak answers (a source could not be read, only self-reported, only estimated, searched to the end, expired), then `ready_cards`, `waiting_cards`, `ready_judgments`, `outdated_judgments` (made before their inputs changed) and `open_leads`.
 - `card`: what one card starts from: the site baseline (page excerpts as read when the plan was confirmed, names, real page addresses, what is missing or unreadable), the answers it builds on, and what earlier cards left behind.
 - `findings`: full findings, paginated (`cursor`, `limit`).
 
@@ -29,7 +29,7 @@ Read the Quiet Winners site research this self-hosted server stores for a site. 
 
 `detail` picks how much:
 - `gaps` (default): `plan` status, `coverage` (`required`, `answered`, `missing`, `expired`, `not_tested`) and `auto_data` statuses; failed sources include a `note` naming which keys supply them. Use it to resume a plan after switching chats or compaction, or before saving.
-- `overview`: one line per question for the main agent to compare answers: status, basis, conclusion, evidence ids, card, version and `marks` on weak answers (a source could not be read, only self-reported, only estimated, searched to the end, expired), then `ready_cards`, `waiting_cards`, `ready_judgments`, `outdated_judgments` (made before their inputs changed) and `open_leads`.
+- `overview`: one line per question for the main agent to compare answers: status, basis, conclusion, evidence ids, version, the card when it is not the unit's own, and `marks` on weak answers (a source could not be read, only self-reported, only estimated, searched to the end, expired), then `ready_cards`, `waiting_cards`, `ready_judgments`, `outdated_judgments` (made before their inputs changed) and `open_leads`.
 - `card`: what one card starts from: the site baseline (page excerpts as read when the plan was confirmed, names, real page addresses, what is missing or unreadable), the answers it builds on, and what earlier cards left behind.
 - `findings`: full findings, paginated (`cursor`, `limit`).
 

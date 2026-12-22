@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { type CoverageFinding, findingIsFresh, type SiteResearchCoverage } from "./coverage.js";
 import { JUDGMENT_UNITS, judgmentInputs, judgmentsReadyToRun, type JudgmentUnit } from "./judgments.js";
 import { McpToolError } from "./outcome.js";
+import { POSTS_QUESTION } from "./posts.js";
 import { agentPrerequisites, type Card, JUDGMENTS_CARD } from "./planner.js";
 import {
   AGENT_KINDS,
@@ -506,8 +507,13 @@ export function storeIdsOf(findings: readonly Pick<ResearchFinding, "question" |
   );
 }
 
-/** A finding without its sub-items: enough for a card that builds on it, at a fraction of the size. */
-export function withoutSubItems(finding: Record<string, unknown>): Record<string, unknown> {
+/**
+ * A finding as a card that builds on it gets it: without its sub-items, and without the posts of a
+ * community search, which are read by their refs through `query_data_source`.
+ */
+export function asCardInput(finding: Record<string, unknown>): Record<string, unknown> {
   const { sub_items: _subItems, ...rest } = finding;
-  return rest;
+  if (rest.question !== POSTS_QUESTION) return rest;
+  const { value: _value, ...summary } = rest;
+  return summary;
 }
