@@ -242,7 +242,7 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
         rejectedEvidence.add(ref);
         add(
           `${path}[${j}]`,
-          `${ref} was rejected (${found.rejected})${found.detail ? `: ${found.detail}` : ""}. Fix that evidence and send it again with this finding; the citations here can stay as they are`,
+          `${ref} was rejected (${found.rejected})${found.detail ? `: ${found.detail.replace(/\.$/, "")}` : ""}. Fix that evidence and send it again with this finding; the citations here can stay as they are`,
         );
         if (found.rejected !== "INVALID_ARGUMENTS" && !fromEvidence.reason) {
           fromEvidence.reason = found.rejected;
