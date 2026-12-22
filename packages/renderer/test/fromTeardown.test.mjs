@@ -4,7 +4,7 @@ import test from "node:test";
 import { teardownReport } from "../dist/report/fromTeardown.js";
 import "../dist/report/lib/allLocales.js";
 import { coverFacts } from "../dist/report/factModel.js";
-import { savedBlockDrawable, savedBlockSummary } from "../dist/report/lib/panels.js";
+import { savedBlockSummary } from "../dist/report/lib/panels.js";
 import { figureNumbering } from "../dist/report/lib/refs.js";
 import { compositeScore } from "../dist/report/lib/scores.js";
 import { shownAds } from "../dist/report/model.js";
@@ -192,7 +192,7 @@ test("ads are a figure once a library has some, and zeros alone are not", () => 
       data_blocks: { "ads-panel": ads },
     });
     const placed = Object.keys(report.data_blocks).length > 0;
-    assert.equal(savedBlockDrawable("ads-panel", ads), placed);
+    assert.equal(savedBlockSummary("ads-panel", ads) !== null, placed);
     return placed ? shownAds(report.channel_panel.ads).map(({ network }) => network) : [];
   };
   const none = library("empty");
@@ -238,7 +238,6 @@ test("a block says in a few words what it would draw, and nothing when it is lef
     ["weather-panel", { trend: [month(1)] }, null],
   ]) {
     assert.equal(savedBlockSummary(block, data), summary, block);
-    assert.equal(savedBlockDrawable(block, data), summary !== null, block);
   }
 });
 

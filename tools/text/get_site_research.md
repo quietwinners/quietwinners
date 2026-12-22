@@ -10,7 +10,7 @@ Read your private Quiet Winners site research for a site you are tearing down (o
 
 Each site keeps private research visible only to your account and reused across follow-up teardowns (leaderboard sites also include baseline traffic and registration data). Use this to resume an active plan after switching chats or compaction, inspect automatic data after `confirm_teardown_plan`, verify gaps before judging or saving, or load findings one chapter at a time while drafting. Use `get_teardown_report` for official published reports. Filter with `views` or `units` while drafting instead of pulling everything at once.
 
-Default `detail` `gaps` returns `plan` status/spend, `coverage` (`required`, `answered`, `missing`, `expired`, `not_tested`), and `auto_data` statuses (`empty` was looked up and has nothing; failed sources say why in `note`). Pass `detail` `findings` for paginated `findings` (`cursor`, `limit`). Hosted calls may also return read-only unverified leads in `related_brief`, including `related_brief.operator_clue` (`operator_slug`, `display_name`, `identity_tier`, `visible_site_count`, `link_tier`; ignore deprecated `related_brief.operators`); operator profile lookups (`get_operator_profile`) are coming soon, so do not offer them unprompted and verify original URLs before citing.
+Default `detail` `gaps` returns `plan` status/spend, `coverage` (`required`, `answered`, `missing`, `expired`, `not_tested`), `auto_data` statuses (`empty` was looked up and has nothing; failed sources say why in `note`), and `available_blocks`, the only data blocks this site has enough data to draw. Pass `detail` `findings` for paginated `findings`, or `evidence` for the evidence you can quote and cite (`cursor`, `limit`). Hosted calls may also return read-only unverified leads in `related_brief`, including `related_brief.operator_clue` (`operator_slug`, `display_name`, `identity_tier`, `visible_site_count`, `link_tier`; ignore deprecated `related_brief.operators`); operator profile lookups (`get_operator_profile`) are coming soon, so do not offer them unprompted and verify original URLs before citing.
 
 ## Local description
 
@@ -18,7 +18,7 @@ Read the Quiet Winners site research this self-hosted server stores for a site, 
 
 Use this to resume an active plan after switching chats or compaction, inspect automatic data after `confirm_teardown_plan`, check gaps before judging or saving, or load findings one chapter at a time while drafting. Filter with `views` or `units` instead of pulling everything at once.
 
-Default `detail` `gaps` returns `plan` status, `coverage` (`required`, `answered`, `missing`, `expired`, `not_tested`), and `auto_data` statuses (`empty` was looked up and has nothing); failed sources include a `note` naming which keys supply them. Automatic data cannot be recorded by hand: failed sources stay gaps until a key is added and the site is planned again. Pass `detail` `findings` for paginated `findings` (`cursor`, `limit`).
+Default `detail` `gaps` returns `plan` status, `coverage` (`required`, `answered`, `missing`, `expired`, `not_tested`), `auto_data` statuses (`empty` was looked up and has nothing), and `available_blocks`, the only data blocks this site has enough data to draw. Failed sources include a `note` naming which keys supply them. Automatic data cannot be recorded by hand: failed sources stay gaps until a key is added and the site is planned again. Pass `detail` `findings` for paginated `findings`, or `evidence` for the evidence you can quote and cite (`cursor`, `limit`).
 
 ## Parameters
 
@@ -28,20 +28,20 @@ Optional plan id from `confirm_teardown_plan`. Scopes `plan` and `coverage` gaps
 
 ### detail
 
-Detail level: `gaps` (default; plan status, `coverage` gaps, and `auto_data` only) or `findings` (adds paginated `findings` via `cursor` and `limit`).
+Detail level: `gaps` (default; plan status, `coverage` gaps, `auto_data`, and `available_blocks`), `findings` (adds paginated `findings`), or `evidence` (your evidence for this site by number: who said it, where and when, up to 300 characters of the words, and `has_media` when the server saved an image).
 
 ### views
 
-Optional report view ids (such as `one-pager`, `chapter-growth`, `scorecard`) limiting `coverage` and `findings` to those views (plus recorded data those questions can use, such as separately fetched backlinks). Useful for drafting one chapter at a time.
+Optional report view ids (such as `one-pager`, `chapter-growth`, `scorecard`) limiting `coverage`, `findings`, and the `evidence` behind them to those views (plus recorded data those questions can use, such as separately fetched backlinks). Useful for drafting one chapter at a time.
 
 ### units
 
-Optional registry unit ids (such as `traffic`, `pricing`, `rivals`) limiting `coverage` and `findings` to those units (plus usable recorded data). Omit for all units in scope.
+Optional registry unit ids (such as `traffic`, `pricing`, `rivals`) limiting `coverage`, `findings`, and the `evidence` behind them to those units (plus usable recorded data). Omit for all units in scope.
 
 ### cursor
 
-Opaque `next_cursor` token for the next page of `findings` when `detail` is `findings`. Omit on the first call.
+Opaque `next_cursor` token for the next page of `findings` or `evidence`. Omit on the first call.
 
 ### limit
 
-Maximum `findings` per page when `detail` is `findings`. Omit for the default.
+Items per page, 20 by default: at most 50 `findings` or 100 pieces of `evidence`.

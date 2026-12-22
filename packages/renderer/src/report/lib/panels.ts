@@ -112,7 +112,3 @@ export function savedBlockSummary(block: string, data: unknown): string | null {
     return null;
   }
 }
-
-/** Whether the data kept for a block has anything to draw. */
-export const savedBlockDrawable = (block: string, data: unknown): boolean =>
-  savedBlockSummary(block, data) !== null;

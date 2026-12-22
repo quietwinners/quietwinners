@@ -393,7 +393,7 @@ export async function resolveDraftFigures<F extends CitedFinding>(
         out.problems.push({
           code: "NO_BLOCK_DATA",
           path: `${path}.block`,
-          problem: `${draft.block} has nothing to draw for this site; leave this block out`,
+          problem: `${draft.block} has nothing to draw for this site; leave it out (available_blocks of get_site_research lists the blocks that have)`,
         });
       }
     }

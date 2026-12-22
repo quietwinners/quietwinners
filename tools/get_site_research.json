@@ -10,7 +10,7 @@
     "properties": {
       "site": { "$ref": "#/$defs/site" },
       "plan_id": { "$ref": "#/$defs/plan_id" },
-      "detail": { "type": "string", "enum": ["gaps", "findings"], "default": "gaps" },
+      "detail": { "type": "string", "enum": ["gaps", "findings", "evidence"], "default": "gaps" },
       "views": {
         "type": "array",
         "items": { "type": "string", "x-registry": "views" },
@@ -24,7 +24,7 @@
         "uniqueItems": true
       },
       "cursor": { "$ref": "#/$defs/cursor" },
-      "limit": { "type": "integer", "minimum": 1, "maximum": 50, "default": 20 }
+      "limit": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 }
     },
     "required": ["site"],
     "additionalProperties": false
@@ -78,7 +78,37 @@
           "required": ["question", "status"]
         }
       },
+      "available_blocks": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "block": { "type": "string", "x-registry": "blocks" },
+            "summary": { "type": "string" }
+          },
+          "required": ["block", "summary"]
+        }
+      },
       "findings": { "type": "array", "items": { "$ref": "#/$defs/finding_out" } },
+      "evidence": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": { "$ref": "#/$defs/evidence_id" },
+            "kind": { "type": "string" },
+            "source_name": { "type": "string" },
+            "quote": { "type": "string" },
+            "quote_lang": { "type": "string" },
+            "author": { "type": "string" },
+            "title": { "type": "string" },
+            "url": { "type": "string" },
+            "published_at": { "type": "string" },
+            "has_media": { "type": "boolean" }
+          },
+          "required": ["id", "kind"]
+        }
+      },
       "related_brief": {
         "type": ["object", "null"],
         "properties": {

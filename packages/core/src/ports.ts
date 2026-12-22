@@ -434,8 +434,8 @@ export interface FigurePort {
     index: number,
     context: { language: string; evidence: ReadonlyMap<string, EvidenceInfo> },
   ): { figure: FinishedFigure | null; problems: DraftProblem[] };
-  /** Whether the data of a block has anything to draw. */
-  blockDrawable(block: string, data: unknown): boolean;
+  /** What the data of a block would draw, in a few words. Null when there is nothing to draw. */
+  blockSummary(block: string, data: unknown): string | null;
 }
 
 export interface CreateProjectInput {

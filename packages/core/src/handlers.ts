@@ -17,7 +17,9 @@ import {
   textProblems,
   UNKNOWN_DRAFT_ID,
 } from "./draft.js";
+import { evidenceDetail } from "./evidenceDetail.js";
 import {
+  type BlockData,
   evidenceInfo,
   latestFindings,
   type RefContext,
@@ -225,6 +227,22 @@ function decodeCursor(cursor: string): number | null {
   } catch {
     return null;
   }
+}
+
+/** The page of a list that `cursor` and `limit` ask for, with the cursor of the page after it. */
+function pageOf<T>(
+  list: readonly T[],
+  args: Record<string, unknown>,
+  most: number,
+): { items: T[]; next: string | null } {
+  const offset = typeof args.cursor === "string" ? decodeCursor(args.cursor) : 0;
+  if (offset === null) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [{ path: "cursor", problem: "not a cursor this server returned" }],
+    });
+  }
+  const end = offset + Math.min(typeof args.limit === "number" ? args.limit : 20, most);
+  return { items: list.slice(offset, end), next: end < list.length ? encodeCursor(end) : null };
 }
 
 /** Records of one item that query_data_source gives when the call names no limit. */
@@ -1011,6 +1029,25 @@ function collectedEntry(
   };
 }
 
+/**
+ * The data blocks that have something to draw for a site, in the order of the registry. What is
+ * listed for whoever writes the report is what saving it accepts.
+ */
+async function drawableBlocks(
+  ports: CorePorts,
+  reg: Registry,
+  host: string,
+): Promise<Map<string, { panel: BlockData; summary: string }>> {
+  const panels = await ports.siteResearch.getPanels(host);
+  const blocks = new Map<string, { panel: BlockData; summary: string }>();
+  for (const block of Object.keys(reg.raw.blocks ?? {})) {
+    const panel = Object.hasOwn(panels, block) ? panels[block] : undefined;
+    const summary = panel ? ports.figures.blockSummary(block, panel.data) : null;
+    if (panel && summary !== null) blocks.set(block, { panel, summary });
+  }
+  return blocks;
+}
+
 async function handleGetSiteResearch(
   ports: CorePorts,
   reg: Registry,
@@ -1061,6 +1098,7 @@ async function handleGetSiteResearch(
     return kept.length && kept.every((f) => f.status === "not_found") ? "empty" : shown;
   };
 
+  const listsEvidence = args.detail === "evidence";
   const value: Record<string, unknown> = {
     site: site.host,
     plan: plan
@@ -1087,29 +1125,29 @@ async function handleGetSiteResearch(
       expired: refsOf(reg, expired),
       not_tested: refsOf(reg, notTested),
     },
-    auto_data: [...shownSources]
-      .sort((a, b) => reg.questions.get(a.question)!.order - reg.questions.get(b.question)!.order)
-      .map((s) => {
-        const status = autoDataStatus(s);
-        return {
-          question: s.question,
-          status,
-          as_of: s.asOf,
-          // The reason a source has no data, such as which provider key would supply it.
-          ...(status === "failed" && s.error ? { note: s.error } : {}),
-        };
-      }),
+    ...(listsEvidence
+      ? {}
+      : {
+          auto_data: [...shownSources]
+            .sort((a, b) => reg.questions.get(a.question)!.order - reg.questions.get(b.question)!.order)
+            .map((s) => {
+              const status = autoDataStatus(s);
+              return {
+                question: s.question,
+                status,
+                as_of: s.asOf,
+                // The reason a source has no data, such as which provider key would supply it.
+                ...(status === "failed" && s.error ? { note: s.error } : {}),
+              };
+            }),
+          available_blocks: [...(await drawableBlocks(ports, reg, site.host))].map(
+            ([block, { summary }]) => ({ block, summary }),
+          ),
+        }),
     next_cursor: null,
   };
 
-  if (args.detail === "findings") {
-    const offset = typeof args.cursor === "string" ? decodeCursor(args.cursor) : 0;
-    if (offset === null) {
-      throw new McpToolError("INVALID_ARGUMENTS", {
-        fields: [{ path: "cursor", problem: "not a cursor this server returned" }],
-      });
-    }
-    const limit = typeof args.limit === "number" ? args.limit : 20;
+  if (args.detail === "findings" || listsEvidence) {
     const readable = only ? readableQuestions(reg, only) : null;
     const list = findings
       .filter((f) => reg.questions.has(f.question) && (!readable || readable.has(f.question)))
@@ -1119,9 +1157,24 @@ async function handleGetSiteResearch(
           (a.layer === b.layer ? 0 : a.layer === "official" ? -1 : 1) ||
           (a.param ?? "").localeCompare(b.param ?? ""),
       );
-    const pageItems = list.slice(offset, offset + limit);
-    value.findings = pageItems.map((f) => presentFinding(f, reg, now));
-    value.next_cursor = offset + limit < list.length ? encodeCursor(offset + limit) : null;
+    if (listsEvidence) {
+      // Asked for some questions only, the evidence is what their answers rest on
+      const behind = new Set(
+        list.flatMap((f) => [...f.evidenceNos, ...(f.subItems ?? []).flatMap((s) => s.evidence ?? [])]),
+      );
+      const own = (await ports.siteResearch.getEvidence(site.host))
+        .filter((e) => e.layer === "private" && (!only || behind.has(e.no)))
+        .sort((a, b) => Number(a.no.slice(1)) - Number(b.no.slice(1)));
+      const page = pageOf(own, args, 100);
+      value.evidence = page.items.map((e) =>
+        evidenceDetail(e.no, { ...e.line, kind: e.kind, url: e.url }),
+      );
+      value.next_cursor = page.next;
+    } else {
+      const page = pageOf(list, args, 50);
+      value.findings = page.items.map((f) => presentFinding(f, reg, now));
+      value.next_cursor = page.next;
+    }
   }
 
   const next: McpNextStep[] = [];
@@ -2097,10 +2150,10 @@ async function handleSaveTeardownReport(
   }
 
   const now = ports.clock.now();
-  const [findings, evidenceRows, panels] = await Promise.all([
+  const [findings, evidenceRows, blocks] = await Promise.all([
     ports.siteResearch.getFindings(plan.host),
     ports.siteResearch.getEvidence(plan.host),
-    ports.siteResearch.getPanels(plan.host),
+    drawableBlocks(ports, reg, plan.host),
   ]);
   const validFindings = findings.filter((f) => f.state === "valid");
   const evidence = new Map(
@@ -2118,10 +2171,12 @@ async function handleSaveTeardownReport(
   const answers = { reg, findings: validFindings, now, numbersOf: refs.numbersOf };
   const lengthCheck = checkLengths(draft, language);
   const shapeErrs = figureShapeProblems(draft.figures ?? []);
-  const resolved = await resolveDraftFigures(refs, draft.figures ?? [], shapeErrs, async (block) => {
-    const panel = Object.hasOwn(panels, block) ? panels[block] : undefined;
-    return panel && ports.figures.blockDrawable(block, panel.data) ? panel : null;
-  });
+  const resolved = await resolveDraftFigures(
+    refs,
+    draft.figures ?? [],
+    shapeErrs,
+    async (block) => blocks.get(block)?.panel ?? null,
+  );
   const errors = [
     ...lengthCheck.hard,
     ...textProblems(draft, known),
