@@ -647,7 +647,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       });
       const resent = await callToolChecked("record_findings", {
         plan_id: planId,
-        assignment_id: pricingAssign.assignment_id,
+        card: pricingAssign.card,
         evidence: [
           { ref: "q_near", kind: "quote", url: `${mockSite.baseUrl}/pricing`, quote: nearEv.closest.text },
         ],

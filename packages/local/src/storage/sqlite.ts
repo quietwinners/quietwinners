@@ -38,14 +38,18 @@ import type {
 import {
   CHECKED_DRAFT_TTL_MS,
   DEFAULT_PROJECT_LOGS_RETENTION,
+  lastPostQueryNo,
   mergePlaybookMyNotes,
   normalizeHost,
+  numberPosts,
   type PlaybookFirstTest,
   type PlaybookPersonalRun,
   type PlaybookSourceVerificationState,
   type PlaybookStepNote,
   type PlaybookVerificationStateRecord,
   type PlaybookVerificationStatus,
+  hasTextRecords,
+  textQuestions,
   type StoredPlaybookMyNotes,
   type UpsertPlaybookMyNotesInput,
 } from "@quietwinners/core";
@@ -1081,11 +1085,32 @@ export class SqliteSiteResearchStore
     for (const f of findings) retire.run(host, f.findingId, f.version);
   }
 
-  async writeFinding(host: string, finding: NewFindingInput): Promise<StoredFinding> {
+  /**
+   * A finding with the texts of its query numbered after those of every earlier query about the site.
+   * Runs inside the transaction that saves it, so no other query takes the same number meanwhile.
+   */
+  private withPostNumbers(host: string, finding: NewFindingInput): NewFindingInput {
+    const records = finding.extra?.records;
+    if (!hasTextRecords(finding.question) || !Array.isArray(records) || !records.length) return finding;
+    const questions = textQuestions();
+    const first = this.db
+      .prepare(
+        `SELECT json_extract(extra_json, '$.records[0].ref') AS ref FROM findings
+         WHERE host = ? AND question IN (${questions.map(() => "?").join(", ")})`,
+      )
+      .all(host, ...questions) as Array<Record<string, unknown>>;
+    return {
+      ...finding,
+      extra: { ...finding.extra, records: numberPosts(records, lastPostQueryNo(first) + 1) },
+    };
+  }
+
+  async writeFinding(host: string, input: NewFindingInput): Promise<StoredFinding> {
     const now = new Date().toISOString();
     const id = randomUUID();
     this.db.exec("BEGIN IMMEDIATE");
     try {
+      const finding = this.withPostNumbers(host, input);
       const maxRow = this.db
         .prepare(
           // Answers to one question count their versions together, whatever id they came with, so a

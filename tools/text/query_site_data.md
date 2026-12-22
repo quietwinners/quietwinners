@@ -72,7 +72,7 @@ Person, brand, or advertiser name for the requested question.
 
 ### params.url
 
-Exact public page, store, or profile URL for the requested question.
+Exact public page, store, or profile URL for the requested question. With `social.mentions`, a Reddit post to read with its comments, sent alone.
 
 ### params.query
 

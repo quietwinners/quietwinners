@@ -8,6 +8,8 @@ export interface CoverageFinding {
   level: LevelName;
   status: string;
   asOf: string;
+  /** Read for the candidate directions: an answer that lists none leaves nothing to answer per direction. */
+  value: unknown;
 }
 
 export interface SiteResearchCoverage {
@@ -15,7 +17,11 @@ export interface SiteResearchCoverage {
   staleLevel(question: string): Level | 0;
 }
 
-export function findingIsFresh(reg: Registry, finding: CoverageFinding, now: Date): boolean {
+export function findingIsFresh(
+  reg: Registry,
+  finding: Pick<CoverageFinding, "question" | "status" | "asOf">,
+  now: Date,
+): boolean {
   if (!reg.questions.has(finding.question)) return false;
   const days = ttlDays(reg, finding.question);
   return isFresh(finding.asOf, finding.status === "not_found" ? notFoundTtlDays(days) : days, now);

@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  checkFinding,
   checkQueryItems,
   defaultRegistry,
   findPostQuote,
   isPostRef,
+  isRedditPost,
   lastPostQueryNo,
   numberPosts,
   postEvidenceLine,
@@ -140,8 +142,26 @@ describe("a page of posts", () => {
     assert.deepEqual(unknown, ["s9-9"]);
     // Asking for all of them: a thread two searches found counts once, with the comments of both
     assert.deepEqual(postsByRef(all, all.map((r) => r.ref)).records.map((r) => r.ref), ["s1-1", "s1-4", "s1-5", "s2-3", "s1-2", "s1-3", "s1-6"]);
+    assert.deepEqual(postsByRef(all, null), postsByRef(all, all.map((r) => r.ref)));
     // A comment asked for alone keeps its own address, because its post is not on the page
     assert.match(postPage(postsByRef(all, ["s1-6"]).records).records[0].url, /c3/);
+  });
+
+  it("counts a text read twice once, in the copy that says more", () => {
+    const x = (id) => `https://x.com/fan/status/${id}`;
+    const parent = { platform: "x", text: "acme?", url: x(1) };
+    const reply = { platform: "x", text: "It works", url: x(2), on: { url: x(1) } };
+    const bare = (words) => ({ platform: "reddit", text: words, url: POST, on: { url: POST } });
+    const excerpt = { platform: "reddit", text: "Is Acme worth it? ... two weeks, and then some more words", url: POST, search_excerpt: true };
+    const all = [
+      ...numberPosts([parent, reply, excerpt], 1),
+      ...numberPosts([parent, reply, posts[0], bare("First"), bare("Second")], 2),
+      ...numberPosts([bare("First")], 3),
+    ];
+    assert.deepEqual(postsByRef(all, null).records.map((r) => r.ref), ["s1-1", "s1-2", "s2-3", "s2-4", "s2-5"]);
+    // The copy asked for is the copy given
+    assert.deepEqual(postsByRef(all, ["s1-3"]).records.map((r) => r.ref), ["s1-3", "s2-4", "s2-5"]);
+    assert.deepEqual(postsByRef(all, ["s1-1", "s2-2"]).records.map((r) => r.ref), ["s1-1", "s2-2"]);
   });
 
   it("says what a search did not look at, and nothing about a thread read by its address", () => {
@@ -182,6 +202,14 @@ describe("quotes from posts", () => {
     }
   });
 
+  it("tells a Reddit thread from Reddit's other pages", () => {
+    assert.equal(isRedditPost(`${POST}p49gp3m/`), true);
+    assert.equal(isRedditPost("https://redd.it/1abc2de"), true);
+    for (const url of ["https://ads.reddit.com/pricing", "https://www.reddit.com/r/startups/wiki/index", "https://acme.example/r/x/comments/1/"]) {
+      assert.equal(isRedditPost(url), false, url);
+    }
+  });
+
   it("finds a quote in the post or in a comment under it, and nowhere else", () => {
     const inPost = findPostQuote(posts, "https://old.reddit.com/comments/1abc2de", "cancelled after two weeks");
     assert.equal(inPost.record.ref, "s3-1");
@@ -206,6 +234,45 @@ describe("quotes from posts", () => {
       published_at: "2026-11-03",
       observed_at: "2026-12-23",
     });
+  });
+});
+
+describe("answering what users say", () => {
+  const reg = defaultRegistry();
+  const question = reg.questions.get("usage.voices");
+  const answer = (overrides = {}) => ({
+    finding_id: "v1",
+    question: "usage.voices",
+    level: "deep",
+    status: "not_found",
+    statement: "No one writes about it.",
+    search_scope: { source_types: [...question.sources] },
+    sub_items: question.subItems.map((id) => ({ id, status: "not_found", answer: "Nothing found." })),
+    ...overrides,
+  });
+  const check = (finding, context = {}) =>
+    checkFinding(question, finding, {
+      index: 0,
+      rejectionLimitReached: false,
+      evidence: () => ({ found: false }),
+      candidateIds: null,
+      postsSearched: true,
+      ...context,
+    });
+
+  it("asks for a search first, but not once the question was turned down as often as allowed", () => {
+    const unsearched = check(answer(), { postsSearched: false });
+    assert.equal(unsearched.accepted, false);
+    assert.match(unsearched.problems[0].problem, /search what users post first/);
+    assert.equal(check(answer(), { postsSearched: false, rejectionLimitReached: true }).accepted, true);
+    assert.equal(check(answer()).accepted, true);
+  });
+
+  it("says a post number nobody gave is wrong in the finding, and counts it", () => {
+    const wrong = check(answer({ status: "supported", claim_type: "verified", value: [], evidence: ["s9-1"] }));
+    const [problem] = wrong.problems.filter((p) => p.path.endsWith("evidence[0]"));
+    assert.match(problem.problem, /cite a ref that query_data_source gave/);
+    assert.equal(wrong.counted, true);
   });
 });
 

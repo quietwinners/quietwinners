@@ -117,6 +117,11 @@ export class TavilyProvider implements DataSourceProvider {
     return SUPPORTED_QUESTIONS.has(question);
   }
 
+  /** It searches for posts; it cannot read the thread behind a link. */
+  takesParams(question: string, params: Readonly<Record<string, string>>): boolean {
+    return question !== "social.mentions" || params.url === undefined;
+  }
+
   isConfigured(): boolean {
     return this.enabled && Boolean(this.apiKey);
   }
@@ -249,7 +254,7 @@ export class TavilyProvider implements DataSourceProvider {
         continue;
       }
 
-      const records = res.results.map((item) => ({
+      const pages = res.results.map((item) => ({
         title: item.title,
         url: item.url,
         content: item.content,
@@ -258,14 +263,16 @@ export class TavilyProvider implements DataSourceProvider {
         platform: detectPlatform(item.url, requestedPlatform),
       }));
 
-      let value: unknown = records;
+      let records: Array<Record<string, unknown>> = pages;
+      let value: unknown = pages;
       if (question === "social.mentions") {
-        value = records.map((r) => ({
-          platform: r.platform,
-          url: r.url,
-          date: r.date,
-          text: r.content || r.title,
+        // Posts carry their words in `text`, whichever source found them; these are search excerpts
+        records = pages.map(({ content, ...page }) => ({
+          ...page,
+          text: content || page.title,
+          search_excerpt: true,
         }));
+        value = records.map(({ platform, url, date, text }) => ({ platform, url, date, text }));
       }
 
       results.push({

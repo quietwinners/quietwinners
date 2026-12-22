@@ -209,28 +209,52 @@ export function postPage(
 }
 
 /**
- * The posts with these short numbers, each with every comment read on it so far, whichever query
- * read them. `unknown` lists numbers no query of this site gave out.
+ * What makes a text the same one when it is read again: the address of the post or comment itself,
+ * and where several texts share an address, the words too.
+ */
+function sameText(record: PostRecord): string {
+  const page = postKeyOf(text(record.url));
+  const on = isComment(record) ? postKeyOf(text((record.on as { url?: unknown }).url)) : null;
+  // A comment without an address of its own carries the address of its thread
+  if (page && page.item !== on?.item) return `${page.site}:${page.thread}:${page.item}`;
+  const words = text(record.text);
+  return words ? [text(record.url), text(record.author), words].join("\n") : text(record.ref);
+}
+
+/** Whether `a` is the copy of a text to show rather than `b`: the one asked for, else the one that says more. */
+function betterCopy(a: PostRecord, b: PostRecord, asked: ReadonlySet<string>): boolean {
+  const wanted = (record: PostRecord) => asked.has(text(record.ref));
+  if (wanted(a) !== wanted(b)) return wanted(a);
+  if (isSearchExcerpt(a) !== isSearchExcerpt(b)) return isSearchExcerpt(b);
+  return text(a.text).length > text(b.text).length;
+}
+
+/**
+ * The posts with these short numbers, or all of them, each with every comment read on it so far,
+ * whichever query read them. `unknown` lists numbers no query of this site gave out.
  */
 export function postsByRef(
   records: readonly PostRecord[],
-  refs: readonly string[],
+  refs: readonly string[] | null,
 ): { records: PostRecord[]; unknown: string[] } {
   const byRef = new Map(records.map((r) => [text(r.ref), r]));
+  const asked = new Set(refs ?? []);
+  const copies = new Map<string, PostRecord>();
+  for (const record of records) {
+    const key = sameText(record);
+    const held = copies.get(key);
+    if (!held || betterCopy(record, held, asked)) copies.set(key, record);
+  }
   const out: PostRecord[] = [];
   const seen = new Set<string>();
   const add = (record: PostRecord) => {
-    // The same post read twice counts once; reviews that share one page address are different texts.
-    const page = postKeyOf(text(record.url));
-    // A comment without an address of its own carries the address of its thread
-    const own = page && !(isComment(record) && page.item === page.thread);
-    const key = own ? `${page.site}:${page.thread}:${page.item}` : text(record.ref);
+    const key = sameText(record);
     if (seen.has(key)) return;
     seen.add(key);
-    out.push(record);
+    out.push(copies.get(key)!);
   };
   const unknown: string[] = [];
-  for (const ref of refs) {
+  for (const ref of refs ?? byRef.keys()) {
     const record = byRef.get(ref);
     if (!record) {
       unknown.push(ref);
@@ -239,14 +263,7 @@ export function postsByRef(
     add(record);
     if (isComment(record)) continue;
     const thread = threadOfRecord(record);
-    const urls = new Set<string>();
-    for (const reply of records) {
-      if (!isComment(reply) || threadOfRecord(reply) !== thread) continue;
-      const url = text(reply.url);
-      if (urls.has(url)) continue;
-      urls.add(url);
-      add(reply);
-    }
+    for (const reply of records) if (isComment(reply) && threadOfRecord(reply) === thread) add(reply);
   }
   return { records: out, unknown };
 }
@@ -305,14 +322,17 @@ export function postKeyOf(url: string): PostKey | null {
   return null;
 }
 
-/** Whether a page belongs to Reddit, which answers servers with a sign-in check instead of the page. */
-export function isRedditUrl(url: string): boolean {
-  try {
-    const host = new URL(url.trim()).hostname.toLowerCase();
-    return host === "redd.it" || host === "reddit.com" || host.endsWith(".reddit.com");
-  } catch {
-    return false;
-  }
+/**
+ * Whether a link leads to a post or comment on Reddit, which answers servers with a sign-in check
+ * instead of the page. Such a thread is read with a query for its link.
+ */
+export function isRedditPost(url: string): boolean {
+  return postKeyOf(url)?.site === "reddit";
+}
+
+/** Whether a record holds what a web search showed of a page: the words may be cut or joined from several places. */
+export function isSearchExcerpt(record: PostRecord): boolean {
+  return record.search_excerpt === true;
 }
 
 /**
@@ -346,7 +366,9 @@ const SITE_NAMES: Readonly<Record<string, string>> = {
 
 /** What a whole post is quoted as: its text, or as many whole words of it as the preview holds. */
 export function postExcerpt(record: PostRecord): string {
-  const body = text(record.text) || text(record.title);
+  const whole = text(record.text) || text(record.title);
+  // A text that came already cut ends in an ellipsis the post does not have
+  const body = whole.endsWith("…") ? whole.slice(0, -1).trimEnd() : whole;
   if (body.length <= POST_PREVIEW_CHARS) return body;
   const cut = body.slice(0, POST_PREVIEW_CHARS);
   const lastBreak = Math.max(cut.lastIndexOf(" "), cut.lastIndexOf("\n"));
@@ -362,7 +384,7 @@ export function postEvidenceLine(
   return {
     kind: "quote",
     quote: options.quote ?? postExcerpt(record),
-    verbatim: true,
+    verbatim: !isSearchExcerpt(record),
     ...optional("quote_lang", text(record.lang)),
     ...optional("title", text(record.title)),
     ...optional("author", text(record.author)),

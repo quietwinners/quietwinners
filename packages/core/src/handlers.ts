@@ -104,10 +104,9 @@ import {
   hasTextRecords,
   findPostQuote,
   isPostRef,
-  isRedditUrl,
-  lastPostQueryNo,
+  isRedditPost,
+  isSearchExcerpt,
   listedValue,
-  numberPosts,
   postAnswer,
   postEvidenceLine,
   type PostRecord,
@@ -962,37 +961,33 @@ async function executeConfirmPlan(
           not_found: "not_found",
           not_applicable: "not_applicable",
         } as const;
-        const status = statusMap[item.status];
-        const store = async (textNo: number | null) =>
-          ports.siteResearch.writeFinding(payload.host, {
-            layer: "private",
-            findingId: dataFindingId(src.question, null),
-            question: src.question,
-            param: null,
-            level: "quick",
-            status,
-            state: "valid",
-            claimType: item.status === "ok" ? (item.claimType ?? "verified") : null,
-            value: item.status === "ok" ? (item.value ?? null) : null,
-            statement: item.statement ?? `${src.question}: ${item.status}`,
-            subItems: null,
-            extra:
-              item.asOf || textNo !== null
-                ? {
-                    ...(item.asOf ? { data_as_of: item.asOf } : {}),
-                    ...(textNo === null ? {} : { records: numberPosts(item.records ?? [], textNo) }),
-                  }
-                : null,
-            evidenceNos: evRows.map((e) => e.no),
-            source: "local",
-            planId,
-            assignmentId: null,
-            asOf: asOfToday,
-            registryVersion: reg.version,
-          });
-        if (hasTextRecords(src.question) && item.records?.length) {
-          await withTextNumber(ports, payload.host, async (textNo) => void (await store(textNo)));
-        } else await store(null);
+        const texts = hasTextRecords(src.question) && !!item.records?.length;
+        await ports.siteResearch.writeFinding(payload.host, {
+          layer: "private",
+          findingId: dataFindingId(src.question, null),
+          question: src.question,
+          param: null,
+          level: "quick",
+          status: statusMap[item.status],
+          state: "valid",
+          claimType: item.status === "ok" ? (item.claimType ?? "verified") : null,
+          value: item.status === "ok" ? (item.value ?? null) : null,
+          statement: item.statement ?? `${src.question}: ${item.status}`,
+          subItems: null,
+          extra:
+            item.asOf || texts
+              ? {
+                  ...(item.asOf ? { data_as_of: item.asOf } : {}),
+                  ...(texts ? { records: item.records } : {}),
+                }
+              : null,
+          evidenceNos: evRows.map((e) => e.no),
+          source: "local",
+          planId,
+          assignmentId: null,
+          asOf: asOfToday,
+          registryVersion: reg.version,
+        });
         await ports.siteResearch.updatePlanSource(planId, src.question, {
           status: item.status,
           asOf: asOfToday,
@@ -1445,9 +1440,15 @@ async function answerableData(
 /** Why a requested screenshot was not taken on a self-hosted server. */
 const NO_LOCAL_SCREENSHOTS = "A self-hosted server takes no screenshots; the evidence is saved as text.";
 
-/** Reddit cannot be opened to check a quote, so the post has to come through a query first. */
-export const UNREAD_REDDIT_QUOTE =
-  "Reddit pages cannot be opened to check a quote. Read the thread with query_data_source (question social.mentions, items [{\"url\": \"<the post's link>\"}]), then cite the ref of the post or comment.";
+const READ_THE_THREAD =
+  "Read the thread with query_data_source (question social.mentions, items [{\"url\": \"<the post's link>\"}]), then cite the ref of the post or comment.";
+
+/** For a server that never opens Reddit to check a quote: the post has to come through a query first. */
+export const UNREAD_REDDIT_QUOTE = `Reddit pages cannot be opened to check a quote. ${READ_THE_THREAD}`;
+
+/** A self-hosted server does open the page, but what Reddit gives it is often a sign-in check. */
+const REDDIT_QUOTE_NOT_SEEN = `Reddit often gives servers a sign-in check instead of the page, so this does not say the quote is wrong. ${READ_THE_THREAD} If no key on this server can read it, leave the quote out.`;
+
 /** The last writer per site: findings of one site are checked and written one call at a time. */
 const RECORDING = new WeakMap<CorePorts, Map<string, Promise<unknown>>>();
 
@@ -1465,17 +1466,6 @@ async function oneAtATime<T>(ports: CorePorts, host: string, write: () => Promis
   } finally {
     if (lines.get(host) === turn) lines.delete(host);
   }
-}
-
-/**
- * Gives a set of texts the next query number of the site and writes them in the same turn, so two
- * searches that come back together never hand out the same numbers.
- */
-async function withTextNumber(ports: CorePorts, host: string, write: (queryNo: number) => Promise<void>): Promise<void> {
-  await oneAtATime(ports, host, async () => {
-    const valid = (await ports.siteResearch.getFindings(host)).filter((f) => f.state === "valid");
-    await write(lastPostQueryNo(storedPosts(valid)) + 1);
-  });
 }
 
 async function handleRecordFindings(
@@ -1537,17 +1527,23 @@ async function handleRecordFindings(
   const existingEvidence = await ports.siteResearch.getEvidence(plan.host);
   const evidenceByNo = new Map(existingEvidence.map((e) => [e.no, e]));
 
-  const currentFindings = (await ports.siteResearch.getFindings(plan.host)).filter((f) => f.state === "valid");
+  const storedFindings = await ports.siteResearch.getFindings(plan.host);
+  const currentFindings = storedFindings.filter((f) => f.state === "valid");
   // A quote from a post the user's own queries returned is checked against that record: Reddit
-  // answers a server with a sign-in check instead of the page
-  const posts = storedPosts(currentFindings);
-  const quoted = new Map(
-    evidenceInputs.flatMap((e) => {
-      const found =
-        e.kind === "quote" ? findPostQuote(posts, String(e.url), String(e.quote)) : null;
-      return found ? [[String(e.ref), found] as const] : [];
-    }),
-  );
+  // answers a server with a sign-in check instead of the page. A number keeps its post after the
+  // query it came from has been asked again
+  const posts = storedPosts(storedFindings);
+  const quotedIn = (records: readonly PostRecord[]) =>
+    new Map(
+      evidenceInputs.flatMap((e) => {
+        const found =
+          e.kind === "quote" ? findPostQuote(records, String(e.url), String(e.quote)) : null;
+        return found ? [[String(e.ref), found] as const] : [];
+      }),
+    );
+  const quoted = quotedIn(posts.filter((record) => !isSearchExcerpt(record)));
+  // A search excerpt has the words but does not settle the quote: the page is opened first
+  const excerpted = quotedIn(posts.filter(isSearchExcerpt));
   // Posts cited by their number are stored as evidence here; numbers given to evidence above win
   const citedPosts = [
     ...new Set(
@@ -1560,7 +1556,7 @@ async function handleRecordFindings(
 
   // Verify the other quotes in batch via QuoteVerifierPort
   const quoteRequests = evidenceInputs
-    .filter((e) => e.kind === "quote" && !quoted.has(String(e.ref)) && !isRedditUrl(String(e.url)))
+    .filter((e) => e.kind === "quote" && !quoted.has(String(e.ref)))
     .map((e) => ({
       ref: String(e.ref),
       url: String(e.url),
@@ -1612,7 +1608,11 @@ async function handleRecordFindings(
     other.line.quote === item.line.quote &&
     JSON.stringify(other.line.steps) === JSON.stringify(item.line.steps);
   const store = (ref: string, item: NewEvidenceInput) => {
-    const same = existingEvidence.find((e) => sameAs(item, e));
+    // The one that was checked wins; a quote checked only now is worth a number of its own
+    const alike = existingEvidence.filter((e) => sameAs(item, e));
+    const same =
+      alike.find((e) => e.check !== "host_quoted_unverified") ??
+      (item.check === "verified" ? undefined : alike[0]);
     if (same) {
       refToStored.set(ref, same);
       evidenceOut.push({
@@ -1629,13 +1629,15 @@ async function handleRecordFindings(
   };
   const storePost = (ref: string, record: PostRecord, quote?: string) => {
     const line = postEvidenceLine(record, { observedOn: asOfToday, ...(quote ? { quote } : {}) });
-    store(ref, { kind: "quote", url: String(line.url), check: "verified", source: "host", line });
+    const check = isSearchExcerpt(record) ? "host_quoted_unverified" : "verified";
+    if (check === "host_quoted_unverified") hasUnverified = true;
+    store(ref, { kind: "quote", url: String(line.url), check, source: "host", line });
   };
   const postByRef = new Map(posts.map((record) => [String(record.ref), record]));
   for (const ref of citedPosts) {
+    // A number no query gave is wrong in the finding, which says so itself
     const record = postByRef.get(ref);
     if (record) storePost(ref, record);
-    else reject(ref, "INVALID_ARGUMENTS", "no post with this ref in your queries for this site");
   }
   for (const item of malformed.evidence) reject(item.ref, "INVALID_ARGUMENTS", malformedDetail(item));
   for (const rawEv of evidenceInputs) {
@@ -1648,13 +1650,16 @@ async function handleRecordFindings(
         storePost(ref, post.record, post.quote);
         continue;
       }
-      if (url && isRedditUrl(url)) {
-        reject(ref, "QUOTE_NOT_FOUND", UNREAD_REDDIT_QUOTE);
+      const checked = verifyByRef.get(ref);
+      const excerpt = excerpted.get(ref);
+      if (excerpt && checked?.status !== "verified") {
+        storePost(ref, excerpt.record, excerpt.quote);
         continue;
       }
-      const checked = verifyByRef.get(ref);
       if (checked?.status === "rejected") {
-        reject(ref, checked.reasonCode ?? "QUOTE_NOT_FOUND", checked.detail, checked.closest);
+        const reasonCode = checked.reasonCode ?? "QUOTE_NOT_FOUND";
+        const unseen = reasonCode === "QUOTE_NOT_FOUND" && !!url && isRedditPost(url);
+        reject(ref, reasonCode, unseen ? REDDIT_QUOTE_NOT_SEEN : checked.detail, checked.closest);
         continue;
       }
       const checkStatus =
@@ -1720,8 +1725,11 @@ async function handleRecordFindings(
     candidateFinding && Array.isArray(candidateFinding.value) ? candidateDirections([candidateFinding]) : null;
 
   const outcomes = await dataOutcomes(ports, plan);
-  // Whether posts were looked for: true once a query ran, and where no source could answer one
+  // Whether posts were looked for: true once a query ran, where no source could answer one, and
+  // where the plan has no credits left for one
+  const searchUnits = (await ports.billing.priceList(reg)).data[POSTS_QUESTION] ?? 0;
   const postsSearched =
+    plan.spentUnits + searchUnits > plan.maxUnits ||
     outcomes.has(POSTS_QUESTION) ||
     !planQuestions.has(POSTS_QUESTION) ||
     !(await answerableData(ports, reg, [POSTS_QUESTION]))(POSTS_QUESTION);
@@ -2175,7 +2183,7 @@ export function readPosts(
     });
   }
   // Everything there is: a post that several searches found counts once, with all the comments read on it
-  const { records, unknown } = postsByRef(posts, refs ?? posts.map((post) => String(post.ref)));
+  const { records, unknown } = postsByRef(posts, refs);
   if (unknown.length) {
     throw new McpToolError("INVALID_ARGUMENTS", {
       fields: unknown.map((ref) => ({
@@ -2248,15 +2256,20 @@ async function handleQueryDataSource(
     });
   }
 
-  const normalizedItems = rawItems.map((item, idx) => {
+  const shaOf = (params: Readonly<CanonicalParams>) =>
+    createHash("sha256").update(stableParamsJson(params)).digest("hex");
+  // The same query twice in one call is one query
+  const bySha = new Map<string, CanonicalParams>();
+  for (const [idx, item] of rawItems.entries()) {
     const res = canonicalParams(item, { normalizeHost });
     if (!res.ok) {
       throw new McpToolError("INVALID_ARGUMENTS", {
         fields: [{ path: `items[${idx}].${res.field}`, problem: res.problem }],
       });
     }
-    return res.params;
-  });
+    bySha.set(shaOf(res.params), res.params);
+  }
+  const normalizedItems = [...bySha.values()];
 
   const qInfo = reg.questions.get(question)!;
   const page = {
@@ -2269,8 +2282,6 @@ async function handleQueryDataSource(
   const storedFindings = (await ports.siteResearch.getFindings(plan.host)).filter(
     (f) => f.state === "valid" && f.question === question,
   );
-  const shaOf = (params: Readonly<CanonicalParams>) =>
-    createHash("sha256").update(stableParamsJson(params)).digest("hex");
   const answered = new Map(
     storedFindings
       .filter((f) => f.planId === plan.id && Array.isArray(f.extra?.records))
@@ -2313,6 +2324,7 @@ async function handleQueryDataSource(
     : [];
   const asOfToday = now.toISOString().slice(0, 10);
   let totalCharged = 0;
+
   // Searches asked for together share one page of posts; what does not fit is in the index
   const maxChars = Math.floor(POSTS_PAGE_CHARS / Math.max(1, normalizedItems.length));
   const paged = (records: readonly unknown[], params: Readonly<CanonicalParams>, read = true) => {
@@ -2346,35 +2358,40 @@ async function handleQueryDataSource(
       });
       continue;
     }
-    const result = fetched[next]!;
+    const item = fetched[next]!;
     next += 1;
-    // Posts become evidence one by one, when a finding cites them
-    const posts = question === POSTS_QUESTION && result.status === "ok";
-    const paramsSha = shaOf(result.params);
+    // `cached` is what a provider calls data it was paid for before: an answer like any other
+    const found = item.status === "ok" || item.status === "cached";
+    const posts = question === POSTS_QUESTION && found;
+    const paramsSha = shaOf(item.params);
     let evidenceId: string | null = null;
-    let item = posts ? { ...result, evidence: [] } : result;
-    const store = async (textNo: number | null) => {
-      if (textNo !== null) item = { ...item, records: numberPosts(item.records, textNo) };
-      if (item.status !== "ok" && item.status !== "not_found" && item.status !== "not_applicable") return;
-      const evRows = item.evidence?.length
-        ? await ports.siteResearch.storeEvidence(plan.host, item.evidence)
-        : [];
+    let records: readonly unknown[] = item.records;
+    if (found || item.status === "not_found" || item.status === "not_applicable") {
+      // A post becomes evidence when a finding cites it, not with the query
+      const evRows =
+        !posts && item.evidence?.length
+          ? await ports.siteResearch.storeEvidence(plan.host, item.evidence)
+          : [];
       evidenceId = evRows[0]?.no ?? null;
-      await ports.siteResearch.writeFinding(plan.host, {
+      const findingStatus = found
+        ? "supported"
+        : item.status === "not_found"
+          ? "not_found"
+          : "not_applicable";
+      const saved = await ports.siteResearch.writeFinding(plan.host, {
         layer: "private",
         findingId: dataFindingId(question, paramsSha),
         question,
         param: item.params.host ?? stableParamsJson(item.params),
         level: "quick",
-        status: item.status === "ok" ? "supported" : item.status,
+        status: findingStatus,
         state: "valid",
-        claimType: item.status === "ok" ? (item.claimType ?? "verified") : null,
-        value:
-          item.status !== "ok"
-            ? null
-            : posts
-              ? postAnswer(item.records as PostRecord[])
-              : (item.value ?? item.records),
+        claimType: found ? (item.claimType ?? "verified") : null,
+        value: !found
+          ? null
+          : posts
+            ? postAnswer(item.records as PostRecord[])
+            : (item.value ?? item.records),
         statement: item.summary,
         subItems: null,
         extra: { params: item.params, records: item.records },
@@ -2385,13 +2402,13 @@ async function handleQueryDataSource(
         asOf: asOfToday,
         registryVersion: reg.version,
       });
+      // Storing them gave the texts their numbers
+      if (hasTextRecords(question)) records = storedRecords(saved);
       if (item.chargedUnits && item.chargedUnits > 0) {
         totalCharged += item.chargedUnits;
         await ports.billing.charge(plan.id, item.chargedUnits, `q:${plan.id}:${question}:${paramsSha}`);
       }
-    };
-    if (hasTextRecords(question) && item.status === "ok") await withTextNumber(ports, plan.host, store);
-    else await store(null);
+    }
     const resultStatus =
       item.status === "cached"
         ? "cached"
@@ -2406,7 +2423,7 @@ async function handleQueryDataSource(
       charged_credits: credits(item.chargedUnits ?? 0),
       evidence_id: evidenceId,
       summary: item.summary,
-      ...paged(item.records, item.params, resultStatus === "ok" || resultStatus === "cached"),
+      ...paged(records, item.params, resultStatus === "ok" || resultStatus === "cached"),
       error_code: item.errorCode,
     });
   }

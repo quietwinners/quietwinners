@@ -238,6 +238,11 @@ export interface SiteResearchPort {
   /** Collected data by data block. */
   getPanels(host: string): Promise<Record<string, BlockData>>;
   storeEvidence(host: string, items: readonly NewEvidenceInput[]): Promise<StoredEvidence[]>;
+  /**
+   * Saves a finding. The posts of a `social.mentions` query, in `extra.records`, come back numbered
+   * (see `numberPosts`): the number is taken as they are saved, so queries that run at the same time
+   * never share one.
+   */
   writeFinding(host: string, finding: NewFindingInput): Promise<StoredFinding>;
   /** Marks findings as superseded without a successor, because what they answered no longer applies. */
   retireFindings(host: string, findings: ReadonlyArray<{ findingId: string; version: number }>): Promise<void>;
