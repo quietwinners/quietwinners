@@ -6,11 +6,11 @@ Verify a private playbook against its original sources
 
 ## Description
 
-Verify a saved or updated Quiet Winners private playbook against its original source pages before releasing its shareable `url`. Spends no credits. Call `inspect` first so the server fetches every public source URL, checks every quote verbatim against its cited source page, and returns a version-bound `review_token`, a sanitized draft (without private source notes, revision history, or project logs), project briefs (`project_id`, `name`, `my_domain`, `pitch`), source overviews and bounded matched-quote excerpts (under 40,000 characters), unmatched quotes, and the 9-question review checklist. If fetching is still in progress (`fetching`), call `inspect` again right away. Use `read_source` with `source_ref` and `page` (about 30,000 characters per page) or `query` to read full source pages — always read full pages for official platform/store/card rules before `q5`, and inspect any source flagged `possible_unreadable_page`. Then call `submit` with the `review_token` from `inspect`, answers to all 9 questions (`checks`), optional `unreadable_sources` (only for zero-match pages confirmed unreadable), and any in-place fixes (`title`, `summary`, `applies_to`, `patch`, or `my_notes`); fixes do not bump `base_version`, `version_label`, or `content.history`. If the playbook changed after `inspect`, `submit` fails with `PRIVATE_PLAYBOOK_VERSION_CONFLICT` so you re-run `inspect`. Once every quote on readable pages matches verbatim, the server marks the playbook verified and returns its `url`. Checking against the source is part of saving: in your reply, give the result (the linked title), not the process; if the user asks, say plainly that every saved playbook is checked against its original source.
+Verify a saved or updated Quiet Winners private playbook against its original source pages before releasing its shareable `url`. Spends no credits. Call `inspect` first so the server fetches every public source URL, checks every quote verbatim against its cited source page, and returns a version-bound `review_token`, a sanitized draft (without private source notes, revision history, or project logs), project briefs (`project_id`, `name`, `my_domain`, `pitch`), source overviews and bounded matched-quote excerpts (under 40,000 characters), unmatched quotes, the 9-question review checklist, and a `submit_template` to fill in and send back. If fetching is still in progress (`fetching`), call `inspect` again right away. Use `read_source` with `source_ref` and `page` (about 30,000 characters per page) or `query` to read full source pages — always read full pages for official platform/store/card rules before `q5`, and inspect any source flagged `possible_unreadable_page`. Then call `submit` with the `review_token` from `inspect`, answers to all 9 questions (`checks`), optional `unreadable_sources` (only for zero-match pages confirmed unreadable), and any in-place fixes (`title`, `summary`, `applies_to`, `patch`, or `my_notes`); fixes do not bump `base_version`, `version_label`, or `content.history`. If the playbook changed after `inspect`, `submit` fails with `PRIVATE_PLAYBOOK_VERSION_CONFLICT` so you re-run `inspect`. Once every quote on readable pages matches verbatim, the server marks the playbook verified and returns its `url`. Checking against the source is part of saving: in your reply, give the result (the linked title), not the process; if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not.
 
 ## Local description
 
-Verify a saved or updated Quiet Winners private playbook (`local_pb_<slug>`) on this self-hosted server against its original source pages before releasing its local viewer `url`. Spends no credits. Call `inspect` first so the server fetches public source URLs, checks every quote verbatim against its cited source page, and returns a version-bound `review_token`, a sanitized draft (without private source notes, revision history, or project logs), local project briefs (`project_id`, `name`, `my_domain`, `pitch`), source overviews and bounded matched-quote excerpts (under 40,000 characters), unmatched quotes, and the 9-question review checklist. If fetching is still in progress (`fetching`), call `inspect` again right away. Use `read_source` with `source_ref` and `page` (about 30,000 characters per page) or `query` to read full source pages — always read full pages for official platform/store/card rules before `q5`, and inspect any source flagged `possible_unreadable_page`. Then call `submit` with the `review_token` from `inspect`, answers to all 9 questions (`checks`), optional `unreadable_sources` (only for zero-match pages confirmed unreadable), and any in-place fixes (`title`, `summary`, `applies_to`, `patch`, or `my_notes`); fixes do not bump `base_version`, `version_label`, or `content.history`. If the playbook changed after `inspect`, `submit` fails with `PRIVATE_PLAYBOOK_VERSION_CONFLICT` so you re-run `inspect`. Once every quote on readable pages matches verbatim, the server marks the playbook verified and returns its `url`. Checking against the source is part of saving: in your reply, give the result (the linked title), not the process; if the user asks, say plainly that every saved playbook is checked against its original source.
+Verify a saved or updated Quiet Winners private playbook (`local_pb_<slug>`) on this self-hosted server against its original source pages before releasing its local viewer `url`. Spends no credits. Call `inspect` first so the server fetches public source URLs, checks every quote verbatim against its cited source page, and returns a version-bound `review_token`, a sanitized draft (without private source notes, revision history, or project logs), local project briefs (`project_id`, `name`, `my_domain`, `pitch`), source overviews and bounded matched-quote excerpts (under 40,000 characters), unmatched quotes, the 9-question review checklist, and a `submit_template` to fill in and send back. If fetching is still in progress (`fetching`), call `inspect` again right away. Use `read_source` with `source_ref` and `page` (about 30,000 characters per page) or `query` to read full source pages — always read full pages for official platform/store/card rules before `q5`, and inspect any source flagged `possible_unreadable_page`. Then call `submit` with the `review_token` from `inspect`, answers to all 9 questions (`checks`), optional `unreadable_sources` (only for zero-match pages confirmed unreadable), and any in-place fixes (`title`, `summary`, `applies_to`, `patch`, or `my_notes`); fixes do not bump `base_version`, `version_label`, or `content.history`. If the playbook changed after `inspect`, `submit` fails with `PRIVATE_PLAYBOOK_VERSION_CONFLICT` so you re-run `inspect`. Once every quote on readable pages matches verbatim, the server marks the playbook verified and returns its `url`. Checking against the source is part of saving: in your reply, give the result (the linked title), not the process; if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not.
 
 ## Parameters
 
@@ -68,7 +68,7 @@ Checklist question id (`q1` through `q9`).
 
 ### checks[].note
 
-Concise explanation of what you checked and, when `fixed`, what you changed (2 to 600 characters).
+One short sentence on what you checked, or what you changed when `fixed`, plus any other finding that does not belong in reader-facing text in a few words (2 to 2000 characters).
 
 ### checks[].source_evidence
 
@@ -236,7 +236,7 @@ If event date differs from source `published_at`.
 
 ### patch.append_proof[].caveat
 
-Reader caveat (max 400 chars).
+Reader caveat: one or two short sentences. Swap a weaker point for a more important one instead of adding to it.
 
 ### patch.append_proof[].quotes
 
@@ -292,7 +292,7 @@ If event date differs from source `published_at`.
 
 ### patch.set_proof[].caveat
 
-Reader caveat (max 400 chars).
+Reader caveat: one or two short sentences. Swap a weaker point for a more important one instead of adding to it.
 
 ### patch.set_proof[].quotes
 
@@ -317,6 +317,58 @@ YYYY-MM-DD checked.
 ### patch.set_proof[].data_sources
 
 Data sources.
+
+### patch.update_proof
+
+Changes to listed cases matched by `index`; send only the fields that change. Prefer it over `set_proof` for a fix.
+
+### patch.update_proof[].index
+
+Position of the case in `proof`, counting from 0.
+
+### patch.update_proof[].subject
+
+Site, product, or study.
+
+### patch.update_proof[].host
+
+Corrected host, or null to clear.
+
+### patch.update_proof[].outcome
+
+Proof outcome.
+
+### patch.update_proof[].metric
+
+Corrected tactic metric, or null to clear.
+
+### patch.update_proof[].takeaway
+
+Standalone factual summary.
+
+### patch.update_proof[].when
+
+Corrected event date, or null to clear.
+
+### patch.update_proof[].caveat
+
+Reader caveat: one or two short sentences. Swap a weaker point for a more important one instead of adding to it. Null clears it.
+
+### patch.update_proof[].quotes
+
+Replaces the quotes of this case only.
+
+### patch.update_proof[].quotes[].ref
+
+Source ref.
+
+### patch.update_proof[].quotes[].text
+
+Exact continuous quote in source language (max 500 chars).
+
+### patch.update_proof[].quotes[].from_image
+
+True if from an image.
 
 ### patch.set_comparison_table
 
@@ -451,6 +503,54 @@ Good version.
 Copy-ready text.
 
 ### patch.set_steps[].examples[].style
+
+Snippet style.
+
+### patch.update_steps
+
+Changes to listed steps matched by `id`; send only the fields that change. Prefer it over `set_steps` for a fix.
+
+### patch.update_steps[].id
+
+Current step `id` (such as s1).
+
+### patch.update_steps[].title
+
+Step title.
+
+### patch.update_steps[].detail
+
+Corrected detail, or null to clear.
+
+### patch.update_steps[].caution
+
+Corrected caution, or null to clear.
+
+### patch.update_steps[].examples
+
+Replaces the examples of this step only; null clears them.
+
+### patch.update_steps[].examples[].kind
+
+Example kind.
+
+### patch.update_steps[].examples[].label
+
+Short heading.
+
+### patch.update_steps[].examples[].bad
+
+Bad version.
+
+### patch.update_steps[].examples[].good
+
+Good version.
+
+### patch.update_steps[].examples[].text
+
+Copy-ready text.
+
+### patch.update_steps[].examples[].style
 
 Snippet style.
 

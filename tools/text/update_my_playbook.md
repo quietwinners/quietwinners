@@ -6,7 +6,7 @@ Update, fork, roll back, or archive a private playbook
 
 ## Description
 
-Evolve, fork, roll back, or soft-archive an existing private Quiet Winners playbook. Spends no credits and never hard-deletes. To create a new playbook or attach standalone personal notes (`my_notes`), call `save_my_playbook`. Ask the user before applying changes. Checking against the source is part of saving: non-draft content edits, draft promotions, and non-draft forks return `pending_verification` with `private_playbook_id` and no `url` — run `verify_my_playbook` (via the playbook-reviewer subagent when available) to get the `url`, then reply in the user's language with the result (the `url` linked on its title), not the review process or the entry's content; if the user asks, say plainly that every saved playbook is checked against its original source. Metadata-only edits (tags, status without promoting a draft, `my_notes`, `CHECK`), `archive`, `rollback`, and `draft` edits skip verification and return `saved`. Never call this from scheduled or automated runs.
+Evolve, fork, roll back, or soft-archive an existing private Quiet Winners playbook. Spends no credits and never hard-deletes. To create a new playbook or attach standalone personal notes (`my_notes`), call `save_my_playbook`. Ask the user before applying changes. Checking against the source is part of saving: non-draft content edits, draft promotions, and non-draft forks return `pending_verification` with `private_playbook_id` and no `url` — run `verify_my_playbook` (via the playbook-reviewer subagent when available) to get the `url`, then reply in the user's language with the result (the `url` linked on its title), not the review process or the entry's content; if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not. Metadata-only edits (tags, status without promoting a draft, `my_notes`, `CHECK`), `archive`, `rollback`, and `draft` edits skip verification and return `saved`. Never call this from scheduled or automated runs.
 
 Keep the playbook body general and shareable; put user-specific step notes, project-tailored examples, `first_test`, and `runs` inside `my_notes`. Stable step ids (`id`, such as s1, s2) are preserved across edits so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
 
@@ -14,7 +14,7 @@ Use `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `ch
 
 ## Local description
 
-Evolve, fork, roll back, or soft-archive one of the user's own Quiet Winners playbooks on this self-hosted server (`local_pb_<slug>` files in the local playbooks directory). Spends no credits and never hard-deletes. To create a new playbook or attach standalone personal notes (`my_notes`), call `save_my_playbook`. Ask the user before applying changes. Checking against the source is part of saving: non-draft content edits, draft promotions, and non-draft forks return `pending_verification` with `private_playbook_id` and no `url` — run `verify_my_playbook` (via the playbook-reviewer subagent when available) to get the `url`, then reply in the user's language with the result (the `url` linked on its title), not the review process or the entry's content; if the user asks, say plainly that every saved playbook is checked against its original source. Metadata-only edits (tags, status without promoting a draft, `my_notes`, `CHECK`), `archive`, `rollback`, and `draft` edits skip verification and return `saved`. Never call this from scheduled or automated runs.
+Evolve, fork, roll back, or soft-archive one of the user's own Quiet Winners playbooks on this self-hosted server (`local_pb_<slug>` files in the local playbooks directory). Spends no credits and never hard-deletes. To create a new playbook or attach standalone personal notes (`my_notes`), call `save_my_playbook`. Ask the user before applying changes. Checking against the source is part of saving: non-draft content edits, draft promotions, and non-draft forks return `pending_verification` with `private_playbook_id` and no `url` — run `verify_my_playbook` (via the playbook-reviewer subagent when available) to get the `url`, then reply in the user's language with the result (the `url` linked on its title), not the review process or the entry's content; if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not. Metadata-only edits (tags, status without promoting a draft, `my_notes`, `CHECK`), `archive`, `rollback`, and `draft` edits skip verification and return `saved`. Never call this from scheduled or automated runs.
 
 Keep the playbook body general and shareable; put user-specific step notes, project-tailored examples, `first_test`, and `runs` inside `my_notes`. Stable step ids (`id`, such as s1, s2) are preserved across edits so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
 
@@ -180,7 +180,7 @@ If event date differs from source `published_at`.
 
 ### content.proof[].caveat
 
-Optional limitation or confounder affecting how readers weigh this case (up to 400 characters).
+Optional. One or two short sentences with the fact that most changes how far readers can trust this result, never an inventory of what the source left out.
 
 ### content.proof[].quotes
 
@@ -640,7 +640,7 @@ If event date differs from source `published_at`.
 
 ### patch.append_proof[].caveat
 
-Reader caveat (max 400 chars).
+Reader caveat: one or two short sentences. Swap a weaker point for a more important one instead of adding to it.
 
 ### patch.append_proof[].quotes
 
@@ -696,7 +696,7 @@ If event date differs from source `published_at`.
 
 ### patch.set_proof[].caveat
 
-Reader caveat (max 400 chars).
+Reader caveat: one or two short sentences. Swap a weaker point for a more important one instead of adding to it.
 
 ### patch.set_proof[].quotes
 
@@ -721,6 +721,58 @@ YYYY-MM-DD checked.
 ### patch.set_proof[].data_sources
 
 Data sources.
+
+### patch.update_proof
+
+Changes to listed cases matched by `index`; send only the fields that change. Prefer it over `set_proof` for a fix.
+
+### patch.update_proof[].index
+
+Position of the case in `proof`, counting from 0.
+
+### patch.update_proof[].subject
+
+Site, product, or study.
+
+### patch.update_proof[].host
+
+Corrected host, or null to clear.
+
+### patch.update_proof[].outcome
+
+Proof outcome.
+
+### patch.update_proof[].metric
+
+Corrected tactic metric, or null to clear.
+
+### patch.update_proof[].takeaway
+
+Standalone factual summary.
+
+### patch.update_proof[].when
+
+Corrected event date, or null to clear.
+
+### patch.update_proof[].caveat
+
+Reader caveat: one or two short sentences. Swap a weaker point for a more important one instead of adding to it. Null clears it.
+
+### patch.update_proof[].quotes
+
+Replaces the quotes of this case only.
+
+### patch.update_proof[].quotes[].ref
+
+Source ref.
+
+### patch.update_proof[].quotes[].text
+
+Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
+
+### patch.update_proof[].quotes[].from_image
+
+True if from an image.
 
 ### patch.set_comparison_table
 
@@ -855,6 +907,54 @@ Good version.
 Copy-ready text.
 
 ### patch.set_steps[].examples[].style
+
+Snippet style.
+
+### patch.update_steps
+
+Changes to listed steps matched by `id`; send only the fields that change. Prefer it over `set_steps` for a fix.
+
+### patch.update_steps[].id
+
+Current step `id` (such as s1).
+
+### patch.update_steps[].title
+
+Step title.
+
+### patch.update_steps[].detail
+
+Corrected detail, or null to clear.
+
+### patch.update_steps[].caution
+
+Corrected caution, or null to clear.
+
+### patch.update_steps[].examples
+
+Replaces the examples of this step only; null clears them.
+
+### patch.update_steps[].examples[].kind
+
+Example kind.
+
+### patch.update_steps[].examples[].label
+
+Short heading.
+
+### patch.update_steps[].examples[].bad
+
+Bad version.
+
+### patch.update_steps[].examples[].good
+
+Good version.
+
+### patch.update_steps[].examples[].text
+
+Copy-ready text.
+
+### patch.update_steps[].examples[].style
 
 Snippet style.
 

@@ -138,7 +138,7 @@ Call `get_my_playbooks` with `private_playbook_id` to read the full entry, `base
 
 ## VERIFY_PLAYBOOK
 
-Run `verify_my_playbook` via reviewer subagent (`private_playbook_id` only) or directly. Reply with the linked title, not the process; if the user asks, say plainly that every saved playbook is checked against its original source.
+Run `verify_my_playbook` via reviewer subagent (`private_playbook_id` only) or directly. Reply with the linked title, not the process; if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not.
 
 ## MERGE_OFFICIAL_UPDATE
 

@@ -215,63 +215,76 @@ export interface PlaybookReviewProjectBrief {
 export interface PlaybookReviewChecklist {
   method: string[];
   questions: Array<{
-    id: PlaybookReviewQuestionId;
+    question: PlaybookReviewQuestionId;
     prompt: string;
   }>;
 }
+
+/** The submit call with everything known already filled in, so reviewers answer in the right shape the first time. */
+export interface PlaybookReviewSubmitTemplate {
+  action: "submit";
+  private_playbook_id: string;
+  review_token: string;
+  checks: Array<{ question: PlaybookReviewQuestionId; verdict: "ok | fixed"; note: "" }>;
+}
+
+/** Notes are asked to be one sentence; the limit only stops runaway text. */
+export const MAX_REVIEW_NOTE_CHARS = 2_000;
 
 export const PLAYBOOK_REVIEW_CHECKLIST: PlaybookReviewChecklist = {
   method: [
     "Do q5 first: call read_source to read the full source page(s) whenever a source is truncated — and ALWAYS read full source pages for official rules of platforms, card networks, or app stores — list every opposite result, caveat, eligibility requirement, time window, and exception from the source before comparing against the draft. Then cross-check each listed condition one by one against every actionable part of the draft — applicability (when_to_use, when_not_to_use, conditions), every step, every example (emails, UI copy, code), and every formula or worked calculation: does that part actually satisfy the condition? Any place that violates a condition is a defect to fix, even if the rule is quoted elsewhere.",
     "Check every fact one-to-one against the verbatim quotes beside it, paying close attention to denominators, baselines, sample scope, who made the claim, and whether a claim is speculation. Whenever the draft states a formula or calculation, plug in concrete values for every case the draft covers (such as monthly vs. annual billing, or different plans and durations) and verify the result and units hold in every case.",
-    "Fix only errors that would mislead a reader or cause wrong execution; do not add optional polish or bloat.",
+    "Fix only errors that would mislead a reader or cause wrong execution; do not add optional polish or bloat. Edit in place: a fixed field ends up about as long as it was, so swap a weaker point for a more important one instead of adding to it. Only an official rule the playbook relies on may grow, when a condition is missing. A condition counts as missing only when leaving it out would make a reader act wrongly. Put any other finding in that check's note in a few words: readers never see notes.",
+    "Keep the writing rules while you edit. proof[].caveat is one or two short sentences with the fact that most changes how far to trust that result, never an inventory of what the source left out. Three or more pairs of numbers in one case go in comparison_table, and the case text names only the headline pair. Name sources in words, never by ref id (R1): readers never see those ids.",
+    "To submit, copy submit_template, set each verdict to ok or fixed, and write one short sentence in each note; a fixed q1 to q5 also needs source_evidence [{ ref, text }]. To change a case or a step, add patch.update_proof [{ index, only the changed fields }] (index counts from 0) or patch.update_steps [{ id, only the changed fields }]; never resend whole cases or steps for a small fix. Any other patch key is the field name with set_ in front, such as set_at_a_glance or set_comparison_table (evidence_level has no prefix); send set_why_it_works together with set_why_it_works_quotes.",
     "Quotes marked from_image come from images, charts, or screenshots and will not appear in plain page text.",
     "proof[].host names the site the case is about, not the website hosting the article.",
-    "When a source is flagged possible_unreadable_page, inspect it with read_source: if the server only captured a bot check, login wall, or empty JS shell without article text, list that ref in unreadable_sources on submit and check against any raw source excerpts provided alongside the task; never mark a page unreadable when it actually contains readable content or when any quote matched on it.",
+    "When a source is flagged possible_unreadable_page, inspect it with read_source: if the server only captured a bot check, login wall, or empty JS shell without article text, list it in unreadable_sources on submit as { ref, reason, detail }, with reason blocked, login_wall, empty_shell, or not_text, and check against any raw source excerpts provided alongside the task; never mark a page unreadable when it actually contains readable content or when any quote matched on it.",
     "When a source page could not be fetched, check against any raw source excerpts provided alongside the task; do not invent fixes without evidence.",
   ],
   questions: [
     {
-      id: "q1",
+      question: "q1",
       prompt:
         "Does the source really say this without overstating it? Do steps add strategies or prerequisites the source never mentioned?",
     },
     {
-      id: "q2",
+      question: "q2",
       prompt:
         "Who said it, and whose result is it (author, third party, specific site, or user segment)?",
     },
     {
-      id: "q3",
+      question: "q3",
       prompt:
         "Did the source itself attribute cause and credit, or did the draft connect them? Were other changes made at the same time?",
     },
     {
-      id: "q4",
+      question: "q4",
       prompt:
         "For every percentage, number, or formula, what is it a percentage of, what is it compared against, and over what time window? Whenever the draft states a formula or calculation, substitute concrete values for every case the draft covers (such as monthly and annual billing, or different plans) and check whether the result and units still hold.",
     },
     {
-      id: "q5",
+      question: "q5",
       prompt:
         "Does the same source page contain opposite results or essential conditions left out of the draft? When covering official rules of platforms, card networks, or app stores, are all conditions and exceptions stated completely (such as price increases vs. decreases, all duration options, or monthly vs. annual billing)? Cross-check every condition listed from the source against every actionable part of the draft — applicability, every step, every example (emails, copy, code), and every formula or calculation — and confirm none violate a condition.",
     },
     {
-      id: "q6",
+      question: "q6",
       prompt:
         "Does the draft contradict itself across sections (or between earlier and newly updated parts)?",
     },
     {
-      id: "q7",
+      question: "q7",
       prompt:
         "Do step examples invent anything for a real website or the user's product? Do code examples match what the step describes?",
     },
     {
-      id: "q8",
+      question: "q8",
       prompt: "Are there mistranslations, inverted meanings, or opaque coined jargon?",
     },
     {
-      id: "q9",
+      question: "q9",
       prompt:
         "Did the user's own product, numbers, domain, or plans leak into the general playbook body? If so, move them into my_notes.",
     },
@@ -1273,6 +1286,7 @@ export interface BoundedInspectPayload {
   unmatched_quotes: PlaybookReviewUnmatchedQuote[];
   unverified_quotes: PlaybookReviewUnverifiedQuote[];
   checklist: PlaybookReviewChecklist;
+  submit_template: PlaybookReviewSubmitTemplate;
 }
 
 /**
@@ -1424,6 +1438,12 @@ export function buildBoundedInspectPayload(
     unmatched_quotes: unmatched,
     unverified_quotes: unverified,
     checklist: PLAYBOOK_REVIEW_CHECKLIST,
+    submit_template: {
+      action: "submit",
+      private_playbook_id: input.privatePlaybookId,
+      review_token: input.reviewToken,
+      checks: PLAYBOOK_REVIEW_QUESTION_IDS.map((question) => ({ question, verdict: "ok | fixed", note: "" })),
+    },
   });
 
   // Measure base payload size with zero embedded source text first.
@@ -1569,12 +1589,12 @@ export function validatePlaybookReviewChecks(
     if (verdict === "fixed") anyFixed = true;
 
     const note = typeof obj.note === "string" ? obj.note.trim() : "";
-    if (note.length < 2 || note.length > 600) {
+    if (note.length < 2 || note.length > MAX_REVIEW_NOTE_CHARS) {
       issues.push({
         severity: "error",
         code: "INVALID_REVIEW_NOTE",
         path: `${path}.note`,
-        message: "note must be between 2 and 600 characters.",
+        message: `note must be between 2 and ${MAX_REVIEW_NOTE_CHARS} characters.`,
       });
       continue;
     }

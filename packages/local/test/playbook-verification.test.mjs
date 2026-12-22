@@ -33,7 +33,7 @@ async function callChecked(dispatch, tool, args) {
   assert.equal(outcome.type, "ok", `${tool} failed: ${JSON.stringify(outcome)}`);
   const payload = {
     ...outcome.value,
-    versions: { registry: "3.5.1", interface: "3.5.1", min_skill_version: null },
+    versions: { registry: "3.7.0", interface: "3.7.0", min_skill_version: null },
     ...(outcome.notices?.length ? { notices: outcome.notices } : {}),
     ...(outcome.next?.length ? { next: outcome.next } : {}),
   };
@@ -367,10 +367,10 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
         review_token: inspected.value.review_token,
         title: "Adjust regional subscription prices carefully",
         patch: {
-          set_proof: [
+          // Only the changed fields of the first case; its subject and outcome stay as saved.
+          update_proof: [
             {
-              subject: "Store Billing Docs",
-              outcome: "reference",
+              index: 0,
               takeaway:
                 "Existing subscribers must consent to price increases in applicable regions, while price decreases automatically renew at the lower price.",
               quotes: [
@@ -429,6 +429,10 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
       assert.equal(afterFixDetail.value.playbook.version_label, labelBefore);
       assert.deepEqual(afterFixDetail.value.playbook.content.history, historyBefore);
       assert.equal(afterFixDetail.value.playbook.revisions.length, revisionsCountBefore);
+      const [caseBefore] = beforeFixDetail.value.playbook.content.proof;
+      const [caseAfter] = afterFixDetail.value.playbook.content.proof;
+      assert.match(caseAfter.takeaway, /renew at the lower price/);
+      assert.deepEqual([caseAfter.subject, caseAfter.outcome], [caseBefore.subject, caseBefore.outcome]);
       assert.ok(
         afterFixDetail.value.playbook.my_notes.some((n) =>
           n.step_notes.some((sn) => sn.note?.includes("PulseBill")),

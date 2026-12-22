@@ -210,6 +210,29 @@ export interface PlaybookSourceUpdate {
   note?: string | null;
 }
 
+/** Changes some fields of one case already listed. `index` counts from 0; null clears an optional field. */
+export interface PlaybookProofUpdate {
+  index: number;
+  subject?: string;
+  host?: string | null;
+  outcome?: PlaybookProofOutcome;
+  metric?: string | null;
+  takeaway?: string;
+  when?: string | null;
+  caveat?: string | null;
+  /** Replaces the quotes of this case only. */
+  quotes?: PlaybookQuote[];
+}
+
+/** Changes some fields of one step already listed, found by `id`; null clears an optional field. */
+export interface PlaybookStepUpdate {
+  id: string;
+  title?: string;
+  detail?: string | null;
+  caution?: string | null;
+  examples?: PlaybookExampleArtifact[] | null;
+}
+
 export interface PlaybookClaimVerdictRecord {
   /** The belief, in the words people use. */
   statement: string;
@@ -372,10 +395,12 @@ export interface PlaybookEvolutionPatch {
   set_flow?: PlaybookFlowStep[] | null;
   append_proof?: PlaybookProofItem[];
   set_proof?: PlaybookProofItem[];
+  update_proof?: PlaybookProofUpdate[];
   set_comparison_table?: PlaybookComparisonTable | null;
   set_prerequisites?: string | null;
   append_steps?: PlaybookStep[];
   set_steps?: PlaybookStep[];
+  update_steps?: PlaybookStepUpdate[];
   append_sources?: PlaybookSource[];
   update_sources?: PlaybookSourceUpdate[];
   set_claim_verdict?: PlaybookClaimVerdictRecord | null;

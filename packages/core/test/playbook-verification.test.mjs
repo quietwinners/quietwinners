@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -579,6 +579,20 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     );
     assert.equal(inspectPayload.sources.length, 8);
     assert.ok(inspectPayload.sources.every((s) => s.truncated === true && s.total_pages >= 3));
+
+    // The answer sheet uses the same key as the checklist, is refused when sent back blank, and is accepted once filled in.
+    const template = inspectPayload.submit_template;
+    assert.equal(template.private_playbook_id, "local_pb_big");
+    assert.equal(template.review_token, "rev_v1_abcdef123456_0011223344556677");
+    assert.deepEqual(template.checks.map((c) => c.question), [...PLAYBOOK_REVIEW_QUESTION_IDS]);
+    assert.deepEqual(inspectPayload.checklist.questions.map((q) => q.question), [...PLAYBOOK_REVIEW_QUESTION_IDS]);
+    const checkOptions = { hasAnyMutation: false, hasFetchedSourcePage: true, content: bigContent, pagesByNormalizedUrl: manyPages };
+    assert.ok(validatePlaybookReviewChecks(template.checks, checkOptions).issues.length >= 9);
+    const filledIn = template.checks.map((c) => ({ ...c, verdict: "ok", note: "Matches the page." }));
+    assert.deepEqual(validatePlaybookReviewChecks(filledIn, checkOptions).issues, []);
+    const withNote = (length) => filledIn.map((c, i) => (i === 0 ? { ...c, note: "n".repeat(length) } : c));
+    assert.deepEqual(validatePlaybookReviewChecks(withNote(2_000), checkOptions).issues, []);
+    assert.deepEqual(validatePlaybookReviewChecks(withNote(2_001), checkOptions).issues.map((i) => i.path), ["checks[0].note"]);
   });
 
   test("classifies dns_failed as source_unfetchable (not bad_source_url) and allows reviewer unreadable_sources ONLY for zero-match pages", () => {
@@ -759,7 +773,7 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
 
   test("encodes source-URL quote matching, user chat language, and complete official rule conditions in checklist, agent, and skills", () => {
     // 1. Official rules condition completeness in checklist q5, rubric, and reviewer brief.
-    const q5 = PLAYBOOK_REVIEW_CHECKLIST.questions.find((q) => q.id === "q5");
+    const q5 = PLAYBOOK_REVIEW_CHECKLIST.questions.find((q) => q.question === "q5");
     assert.ok(q5);
     assert.match(q5.prompt, /official rules of platforms, card networks, or app stores/i);
     assert.match(q5.prompt, /price increases vs\. decreases/i);
@@ -824,7 +838,7 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
 
     // 8. Reviewer cross-checks every listed condition against applicability, steps, examples, and formulas,
     // and substitutes concrete cases (such as monthly and annual billing) into formulas in q4.
-    const q4 = PLAYBOOK_REVIEW_CHECKLIST.questions.find((q) => q.id === "q4");
+    const q4 = PLAYBOOK_REVIEW_CHECKLIST.questions.find((q) => q.question === "q4");
     assert.ok(q4);
     assert.match(q4.prompt, /formula or calculation/i);
     assert.match(q4.prompt, /monthly and annual/i);
@@ -835,6 +849,29 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     assert.match(reviewerBriefMd, /monthly AND annual/i);
     assert.match(reviewerAgentMd, /cross-check it one by one against every actionable part/i);
     assert.match(reviewerAgentMd, /monthly AND annual/i);
+
+    // Every place that instructs the reviewer says how to answer, to edit single fields, and to start one reviewer per article.
+    const method = PLAYBOOK_REVIEW_CHECKLIST.method.join(" ");
+    for (const text of [method, reviewerBriefMd, reviewerAgentMd]) {
+      assert.match(text, /submit_template/);
+      assert.match(text, /update_proof/);
+      assert.match(text, /update_steps/);
+      assert.match(text, /comparison_table/);
+    }
+    // Patch keys and unreadable-page reasons named in those instructions are the ones the tool accepts.
+    const { $defs } = JSON.parse(readFileSync(resolve(REPO_ROOT, "tools/shared.json"), "utf8"));
+    const patchKeys = Object.keys($defs.playbook_evolution_patch.properties);
+    for (const text of [method, reviewerBriefMd, reviewerAgentMd]) {
+      const named = new Set(text.match(/\b(?:set|update|append)_[a-z_]+/g).filter((k) => !existsSync(resolve(REPO_ROOT, `tools/${k}.json`))));
+      assert.ok(named.size >= 5, [...named].join(", "));
+      for (const key of named) assert.ok(patchKeys.includes(key), `${key} is not a patch key`);
+      for (const reason of $defs.playbook_review_unreadable_source.properties.reason.enum) {
+        assert.match(text, new RegExp(`\\b${reason}\\b`));
+      }
+    }
+    assert.equal($defs.playbook_review_check.properties.note.maxLength, 2_000);
+    assert.match(reviewerBriefMd, /One reviewer per article/);
+    assert.match(skillMd, /one fresh subagent per article/);
 
     // 9. Reply guidance focuses on results (linked titles) and answers plainly when asked.
     const phrasingFiles = [
@@ -869,7 +906,7 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
       );
       assert.match(
         content,
-        /if the user asks, say plainly that every saved playbook is checked against its original source/i,
+        /if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not/i,
         `${relPath} must state the plain answer when the user asks`,
       );
     }

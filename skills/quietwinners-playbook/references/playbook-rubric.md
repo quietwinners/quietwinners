@@ -80,7 +80,7 @@ Write as an experienced builder sharing practical notes with a peer who never sa
 | `summary` | Method and one observed result taken from `proof` (or `my_notes.runs`); on a `claim_check`, what to look at or do instead |
 | `at_a_glance` | `best_for` (required, one sentence) and optional `skip_if` (only when there is a clear cutoff; hidden on the page, used for matching) |
 | `conditions` | Extra cash, cadence, people, and time to results |
-| `proof` | What happened on real sites, studies, or platform rules (`reference` when no result was reported), with `quotes`, optional `when` (if the event date differs from `published_at`), and optional `caveat` (one concrete fact that affects how readers weigh the result) |
+| `proof` | What happened on real sites, studies, or platform rules (`reference` when no result was reported), with `quotes`, optional `when` (if the event date differs from `published_at`), and optional `caveat` (one or two short sentences on what most changes how far to trust the result) |
 | `claim_verdict` | `claim_check` only: `statement` (the common belief), `verdict`, `reasoning` (using only facts backed by `proof` or `comparison_table`), and optional `exceptions` (only when stated in the source) |
 | `how_to` | Optional `prerequisites` (only when specific tools, accounts, or permissions are required) and ordered `steps` (one step if one suffices; optional `caution` and optional `examples`) |
 | `why_it_works` | Optional; include only when the source explains why, paired with verbatim `why_it_works_quotes` |
@@ -99,7 +99,7 @@ Write as an experienced builder sharing practical notes with a peer who never sa
 - Every number and causal claim in `takeaway`, `summary`, `why_it_works`, or `claim_verdict.reasoning` must appear in the attached `quotes`; if it is not in the quote, leave it out.
 - For official rules with no site case, put the rule quote in `proof` with `subject` set to the platform name. When covering official rules of platforms, card networks, or app stores, state every condition and exception completely (such as price increases vs. decreases, all selectable durations, monthly vs. annual billing, or pause/eligibility limits) — never write half a rule.
 - User-run experiment results belong in `my_notes.runs` without quotes; an `active` tactic backed only by `my_notes.runs` is valid with `proof: []`.
-- `[their spam policy](R2)` links words inline to a source (`ref` in parentheses, never a URL). Never write inline `[R1]`, `[Inference]`, or `[Unverified]` tags anywhere in the body. Note who reported an unverified claim naturally in prose (such as "In its public write-up, Example reported...").
+- `[their spam policy](R2)` links words inline to a source (`ref` in parentheses, never a URL). Never write `R1`, `[R1]`, `[Inference]`, or `[Unverified]` in the body: readers never see `ref` ids. Name the source, or who reported an unverified claim, in words ("In its public write-up, Example reported...").
 - Keep schema keys, tag slugs, condition enums, and `[link text](R2)` `ref` ids in ASCII in every language. Wrap code and HTML in backticks.
 
 ### Writing rules
@@ -286,7 +286,7 @@ Set the source aside and read the draft in the target language as a peer seeing 
 1. **Natural voice and fresh title**: Does every field read like natural, plain prose written directly in this language — free of translated phrasing, jargon, or repeated templates from earlier entries? Was `title` drafted freshly from this language's body?
 2. **Honest and self-contained**: Are results credited only where the source credits them, and does every `proof` row make sense without opening the source or decoding internal version names? Are key limits visible in `when` or `caveat`?
 3. **Clean separation and examples**: Are steps strictly how-to with no retold source facts or invented numbers, and is everything from the user's project profile, words, or data in `my_notes` rather than the playbook body? Does every step that asks the reader to write copy, lay out a page, or paste code carry one short example?
-4. **Numbers that line up sit in a table**: Count the pairs in every case, supporting ones too. Are three or more still in a sentence? Does `summary`, `takeaway`, or `caveat` repeat a table number besides the headline pair? Move those into `comparison_table`.
+4. **Numbers that line up sit in a table**: Count the pairs in every case, supporting ones too. Are three or more still in a sentence? Does `summary`, `takeaway`, or `caveat` repeat a table number besides the headline pair? Move those into the table.
 5. **Clean structure and sources**: No steps or conditions inside a `claim_check`, no unbacked numbers or claims, and no contradictions across fields or sources.
 
 Then open the source again for the last check:

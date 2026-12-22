@@ -1475,6 +1475,73 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.ok(md.includes("<mailto:team@example.com>"));
   });
 
+  test("changes single fields of a listed case or step and leaves everything else as it was", () => {
+    const base = validActiveContent();
+    base.proof.push({ subject: "second.example", outcome: "neutral", takeaway: "Kept as written.", quotes: base.proof[0].quotes });
+    const before = structuredClone(base);
+    const run = (patch) =>
+      applyPlaybookEvolutionPatch(base, patch, { action: "REFINE", changeReason: "Fix one field", todayIso: "2026-12-22T00:00:00Z" });
+
+    const fixed = run({
+      update_proof: [{ index: 0, caveat: "One launch, no baseline given.", when: null }],
+      update_steps: [{ id: "s2", detail: "Place one inline CTA beneath the result.", examples: null }],
+    });
+    assert.equal(fixed.ok, true, JSON.stringify(fixed));
+    const { when: _when, ...firstCase } = before.proof[0];
+    assert.deepEqual(fixed.content.proof, [{ ...firstCase, caveat: "One launch, no baseline given." }, before.proof[1]]);
+    const { examples: _examples, ...secondStep } = before.how_to.steps[1];
+    assert.deepEqual(fixed.content.how_to.steps, [
+      before.how_to.steps[0],
+      { ...secondStep, detail: "Place one inline CTA beneath the result." },
+    ]);
+    assert.equal(fixed.content.how_to.prerequisites, before.how_to.prerequisites);
+    assert.deepEqual(base, before, "the stored entry must not change in place");
+
+    // Field changes and additions work together; an addition never shifts what an index or id points to.
+    const grown = run({
+      update_proof: [{ index: 1, outcome: "positive" }],
+      append_proof: [{ subject: "third.example", outcome: "neutral", takeaway: "Added.", quotes: base.proof[0].quotes }],
+      update_steps: [{ id: "s1", title: "Build one calculator page" }],
+      append_steps: [{ title: "Link related calculators" }],
+    });
+    assert.equal(grown.ok, true, JSON.stringify(grown));
+    assert.deepEqual(grown.content.proof.map((p) => [p.subject, p.outcome]), [
+      ["calcexample.com", "positive"],
+      ["second.example", "positive"],
+      ["third.example", "neutral"],
+    ]);
+    assert.deepEqual(grown.content.how_to.steps.map((s) => [s.id, s.title]), [
+      ["s1", "Build one calculator page"],
+      ["s2", "Attach contextual product CTA"],
+      ["s3", "Link related calculators"],
+    ]);
+
+    const codes = (patch) => {
+      const result = run(patch);
+      assert.equal(result.ok, false, JSON.stringify(patch));
+      return result.issues.map((i) => `${i.code} ${i.path}`);
+    };
+    for (const index of [2, -1, 0.5, "0", undefined]) {
+      assert.deepEqual(codes({ update_proof: [{ index, caveat: "x" }] }), ["INVALID_VALUE patch.update_proof[0].index"], String(index));
+    }
+    // A case added in the same patch cannot be addressed by index.
+    assert.deepEqual(codes({ update_proof: [{ index: 2, caveat: "x" }], append_proof: [before.proof[0]] }), [
+      "INVALID_VALUE patch.update_proof[0].index",
+    ]);
+    assert.deepEqual(codes({ update_proof: [{ index: 0, caveat: "x" }, { index: 0, metric: "y" }] }), ["DUPLICATE_REF patch.update_proof[1].index"]);
+    assert.deepEqual(codes({ update_proof: [{ index: 0, caveats: "x" }] }), ["UNKNOWN_FIELD patch.update_proof[0].caveats"]);
+    assert.deepEqual(codes({ update_proof: [{ index: 0 }] }), ["REQUIRED_FIELD patch.update_proof[0]"]);
+    assert.deepEqual(codes({ update_proof: [{ index: 0, caveat: "x" }], set_proof: before.proof }), ["PATCH_CONFLICT patch.set_proof"]);
+    assert.deepEqual(codes({ update_steps: [{ id: "s9", title: "x" }] }), ["INVALID_STEP_ID patch.update_steps[0].id"]);
+    assert.deepEqual(codes({ update_steps: [{ title: "x" }] }), ["INVALID_STEP_ID patch.update_steps[0].id"]);
+    assert.deepEqual(codes({ update_steps: [{ id: "s1", title: "x" }, { id: "s1", detail: "y" }] }), ["DUPLICATE_STEP_ID patch.update_steps[1].id"]);
+    assert.deepEqual(codes({ update_steps: [{ id: "s1", title: "x" }], set_steps: before.how_to.steps }), ["PATCH_CONFLICT patch.set_steps"]);
+
+    // Null clears optional fields only: clearing a required one is still refused when the entry is validated.
+    const emptied = run({ update_proof: [{ index: 0, takeaway: null }] });
+    assert.equal(validatePlaybookContent(emptied.content, { title: "Calculator pages" }).ok, false);
+  });
+
   test("corrects a listed source, conflicts and related links in place without touching the rest", () => {
     const base = {
       ...validActiveContent(),

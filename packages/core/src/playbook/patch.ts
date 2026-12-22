@@ -9,7 +9,9 @@ import type {
   PlaybookOfficialRelation,
   PlaybookProofItem,
   PlaybookQuote,
+  PlaybookProofUpdate,
   PlaybookSourceUpdate,
+  PlaybookStepUpdate,
   PlaybookStep,
   PlaybookValidationIssue,
 } from "./types.js";
@@ -165,10 +167,12 @@ const ALLOWED_PATCH_KEYS: ReadonlySet<string> = new Set<keyof PlaybookEvolutionP
   "set_flow",
   "append_proof",
   "set_proof",
+  "update_proof",
   "set_comparison_table",
   "set_prerequisites",
   "append_steps",
   "set_steps",
+  "update_steps",
   "append_sources",
   "update_sources",
   "set_claim_verdict",
@@ -187,7 +191,9 @@ const PAIRED_BLOCK_KEYS: ReadonlyArray<readonly [keyof PlaybookEvolutionPatch, k
   ["set_why_it_works", "append_why_it_works"],
   ["set_why_it_works_quotes", "append_why_it_works_quotes"],
   ["set_proof", "append_proof"],
+  ["set_proof", "update_proof"],
   ["set_steps", "append_steps"],
+  ["set_steps", "update_steps"],
   ["set_conflicts", "add_conflicts"],
   ["set_related", "append_related"],
 ];
@@ -206,6 +212,53 @@ const SOURCE_UPDATE_KEYS: ReadonlySet<string> = new Set<keyof PlaybookSourceUpda
   "verified_at",
   "note",
 ]);
+/** What `update_proof` may change on one case, and which of those fields null removes. */
+const PROOF_UPDATE_KEYS: ReadonlySet<string> = new Set<keyof PlaybookProofUpdate>([
+  "subject",
+  "host",
+  "outcome",
+  "metric",
+  "takeaway",
+  "when",
+  "caveat",
+  "quotes",
+]);
+const CLEARABLE_PROOF_KEYS: ReadonlySet<string> = new Set(["host", "metric", "when", "caveat"]);
+/** What `update_steps` may change on one step, and which of those fields null removes. */
+const STEP_UPDATE_KEYS: ReadonlySet<string> = new Set<keyof PlaybookStepUpdate>(["title", "detail", "caution", "examples"]);
+const CLEARABLE_STEP_KEYS: ReadonlySet<string> = new Set(["detail", "caution", "examples"]);
+
+/** Writes only the given fields onto one listed item; null removes an optional field. */
+function applyFieldChanges(
+  target: object,
+  changes: Record<string, unknown>,
+  path: string,
+  allowed: ReadonlySet<string>,
+  clearable: ReadonlySet<string>,
+  issues: PlaybookValidationIssue[],
+): void {
+  const keys = Object.keys(changes).filter((key) => changes[key] !== undefined);
+  const unknown = keys.filter((key) => !allowed.has(key));
+  for (const key of unknown) {
+    issues.push({
+      severity: "error",
+      code: "UNKNOWN_FIELD",
+      path: `${path}.${key}`,
+      message: `Unknown field "${key}"; send only ${[...allowed].join(", ")}.`,
+    });
+  }
+  if (unknown.length > 0) return;
+  if (keys.length === 0) {
+    issues.push({ severity: "error", code: "REQUIRED_FIELD", path, message: `${path} must change at least one field.` });
+    return;
+  }
+  const row = target as Record<string, unknown>;
+  for (const key of keys) {
+    if (changes[key] === null && clearable.has(key)) delete row[key];
+    else row[key] = changes[key];
+  }
+}
+
 /** Optional source fields that null removes. `published_at` keeps null as its own value (an undated page). */
 const CLEARABLE_SOURCE_KEYS: ReadonlySet<string> = new Set(["locator", "date_note", "note"]);
 
@@ -260,14 +313,14 @@ export function applyPlaybookEvolutionPatch(
   }
 
   const conflictedSets = new Set<keyof PlaybookEvolutionPatch>();
-  for (const [setKey, appendKey] of PAIRED_BLOCK_KEYS) {
-    if (patch[setKey] !== undefined && patch[appendKey] !== undefined) {
+  for (const [setKey, otherKey] of PAIRED_BLOCK_KEYS) {
+    if (patch[setKey] !== undefined && patch[otherKey] !== undefined) {
       conflictedSets.add(setKey);
       issues.push({
         severity: "error",
         code: "PATCH_CONFLICT",
         path: `patch.${setKey}`,
-        message: `Cannot supply both ${setKey} and ${appendKey} in the same evolution patch; choose either block replacement or append.`,
+        message: `Cannot supply both ${setKey} and ${otherKey} in the same evolution patch; ${setKey} already replaces the whole block, so send only one of them.`,
       });
     }
   }
@@ -498,6 +551,25 @@ export function applyPlaybookEvolutionPatch(
       const items = checkObjectArrayField<PlaybookProofItem>(patch.set_proof, "patch.set_proof", issues);
       if (items) next.proof = items;
     } else {
+      const updates = checkObjectArrayField<PlaybookProofUpdate>(patch.update_proof, "patch.update_proof", issues) ?? [];
+      const listed = next.proof.length;
+      const seen = new Set<number>();
+      updates.forEach(({ index, ...changes }, i) => {
+        const path = `patch.update_proof[${i}]`;
+        if (!Number.isInteger(index) || index < 0 || index >= listed || seen.has(index)) {
+          issues.push({
+            severity: "error",
+            code: seen.has(index) ? "DUPLICATE_REF" : "INVALID_VALUE",
+            path: `${path}.index`,
+            message: seen.has(index)
+              ? `Case ${index} is updated twice in this patch; put all its changes in one item.`
+              : `${path}.index must be the position of a listed case, counting from 0 (this playbook has ${listed}); use append_proof for a new one.`,
+          });
+          return;
+        }
+        seen.add(index);
+        applyFieldChanges(next.proof[index]!, changes, path, PROOF_UPDATE_KEYS, CLEARABLE_PROOF_KEYS, issues);
+      });
       const items = checkObjectArrayField<PlaybookProofItem>(patch.append_proof, "patch.append_proof", issues);
       if (items?.length) next.proof.push(...items);
     }
@@ -589,6 +661,28 @@ export function applyPlaybookEvolutionPatch(
         }
       }
     } else {
+      const updates = checkObjectArrayField<PlaybookStepUpdate>(patch.update_steps, "patch.update_steps", issues) ?? [];
+      const editedSteps = cloneValue(currentStepsWithIds);
+      const seen = new Set<string>();
+      updates.forEach(({ id: rawId, ...changes }, i) => {
+        const path = `patch.update_steps[${i}]`;
+        const id = typeof rawId === "string" ? rawId.trim() : "";
+        const target = editedSteps.find((step) => step.id?.trim() === id);
+        if (!id || !target || seen.has(id)) {
+          issues.push({
+            severity: "error",
+            code: seen.has(id) ? "DUPLICATE_STEP_ID" : "INVALID_STEP_ID",
+            path: `${path}.id`,
+            message: seen.has(id)
+              ? `Step "${id}" is updated twice in this patch; put all its changes in one item.`
+              : `${path}.id must be the id of a listed step (${[...currentStepIds].join(", ") || "none"}); use append_steps for a new one.`,
+          });
+          return;
+        }
+        seen.add(id);
+        applyFieldChanges(target, changes, path, STEP_UPDATE_KEYS, CLEARABLE_STEP_KEYS, issues);
+      });
+      if (updates.length > 0) next.how_to.steps = editedSteps;
       const steps = checkObjectArrayField<PlaybookStep>(patch.append_steps, "patch.append_steps", issues);
       if (steps?.length) {
         let stepIdError = false;
@@ -604,7 +698,7 @@ export function applyPlaybookEvolutionPatch(
           }
         });
         if (!stepIdError) {
-          next.how_to.steps = assignPlaybookStepIds([...currentStepsWithIds, ...steps], reservedStepIds);
+          next.how_to.steps = assignPlaybookStepIds([...editedSteps, ...steps], reservedStepIds);
         }
       }
     }

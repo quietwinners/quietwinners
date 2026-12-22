@@ -6,7 +6,7 @@ Save a private playbook or personal notes
 
 ## Description
 
-Create a private Quiet Winners playbook or attach `my_notes` to a private or official playbook. Spends no credits; never hard-deletes. To edit, fork, roll back, or archive, call `update_my_playbook`. Ask the user once before saving: list what you would save in plain words, one line each, in the user's language, without field names, types, tags, evidence levels, or ids; save on approval. Non-draft creates return `pending_verification` with `private_playbook_id` and no `url`: run `verify_my_playbook` (reviewer subagent if available), then reply in the user's language linking each `url` on its title, not the process or body; if the user asks, say plainly that every saved playbook is checked against its original source. Drafts and `note` saves return `url` directly. Never call from scheduled runs.
+Create a private Quiet Winners playbook or attach `my_notes` to a private or official playbook. Spends no credits; never hard-deletes. To edit, fork, roll back, or archive, call `update_my_playbook`. Ask the user once before saving: list what you would save in plain words, one line each, in the user's language, without field names, types, tags, evidence levels, or ids; save on approval. Non-draft creates return `pending_verification` with `private_playbook_id` and no `url`: run `verify_my_playbook` (reviewer subagent if available), then reply in the user's language linking each `url` on its title, not the process or body; if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not. Drafts and `note` saves return `url` directly. Never call from scheduled runs.
 
 Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. Keep the body general and shareable; put user product details, project examples, `first_test`, and `runs` inside `my_notes`.
 
@@ -19,7 +19,7 @@ Saves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDA
 
 ## Local description
 
-Create a private Quiet Winners playbook locally (`local_pb_<slug>`) or attach `my_notes` stored alongside it. Spends no credits; never hard-deletes. To edit, fork, roll back, or archive, call `update_my_playbook`. Ask the user once before saving: list what you would save in plain words, one line each, in the user's language, without field names, types, tags, evidence levels, or ids; save on approval. Non-draft creates return `pending_verification` with `private_playbook_id` and no `url`: run `verify_my_playbook` (reviewer subagent if available), then reply in the user's language linking each `url` on its title, not the process or body; if the user asks, say plainly that every saved playbook is checked against its original source. Drafts and `note` saves return `url` directly. Never call from scheduled runs.
+Create a private Quiet Winners playbook locally (`local_pb_<slug>`) or attach `my_notes` stored alongside it. Spends no credits; never hard-deletes. To edit, fork, roll back, or archive, call `update_my_playbook`. Ask the user once before saving: list what you would save in plain words, one line each, in the user's language, without field names, types, tags, evidence levels, or ids; save on approval. Non-draft creates return `pending_verification` with `private_playbook_id` and no `url`: run `verify_my_playbook` (reviewer subagent if available), then reply in the user's language linking each `url` on its title, not the process or body; if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not. Drafts and `note` saves return `url` directly. Never call from scheduled runs.
 
 Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. Keep the body general and shareable; put user product details, project examples, `first_test`, and `runs` inside `my_notes`.
 
@@ -186,7 +186,7 @@ Only when the event date differs from the source's `published_at`.
 
 ### content.proof[].caveat
 
-Optional limitation, missing baseline, or confounding factor that affects how readers weigh this case (up to 400 characters).
+Optional. One or two short sentences with the fact that most changes how far readers can trust this result, never an inventory of what the source left out.
 
 ### content.proof[].quotes
 

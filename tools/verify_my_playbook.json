@@ -85,7 +85,8 @@
             "type": "array",
             "items": { "$ref": "#/$defs/playbook_review_unverified_quote" }
           },
-          "checklist": { "$ref": "#/$defs/playbook_review_checklist" }
+          "checklist": { "$ref": "#/$defs/playbook_review_checklist" },
+          "submit_template": { "$ref": "#/$defs/playbook_review_submit_template" }
         },
         "required": [
           "storage",
@@ -97,7 +98,8 @@
           "quote_summary",
           "unmatched_quotes",
           "unverified_quotes",
-          "checklist"
+          "checklist",
+          "submit_template"
         ]
       },
       "source_page": {
