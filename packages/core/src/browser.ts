@@ -11,6 +11,7 @@ export * from "./planner.js";
 export * from "./planStatus.js";
 export * from "./playbook/index.js";
 export * from "./ports.js";
+export * from "./posts.js";
 export * from "./privatePlaybooks.js";
 export * from "./projects.js";
 export * from "./protocol.js";

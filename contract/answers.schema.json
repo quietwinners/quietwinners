@@ -459,7 +459,8 @@
             "type": "string",
             "enum": [
               "reddit",
-              "x"
+              "x",
+              "hacker_news"
             ]
           },
           "url": {

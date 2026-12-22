@@ -24,7 +24,7 @@
             "name": { "type": "string", "minLength": 1, "maxLength": 100},
             "url": { "$ref": "#/$defs/url" },
             "query": { "type": "string", "minLength": 1, "maxLength": 200},
-            "platform": { "type": "string", "enum": ["reddit", "x"] },
+            "platform": { "type": "string", "enum": ["reddit", "x", "hacker_news"] },
             "since": { "$ref": "#/$defs/date" }
           },
           "minProperties": 1,
@@ -32,7 +32,7 @@
         }
       },
       "cursor": { "$ref": "#/$defs/cursor" },
-      "limit": { "type": "integer", "minimum": 1, "maximum": 25, "default": 10}
+      "limit": { "type": "integer", "minimum": 1, "maximum": 25, "default": 25}
     },
     "required": ["plan_id", "question", "items"],
     "additionalProperties": false
@@ -66,10 +66,9 @@
         "properties": {
           "spent_credits": { "$ref": "#/$defs/credits" },
           "max_credits": { "$ref": "#/$defs/credits" },
-          "items_used": { "type": "integer", "minimum": 0},
-          "items_limit": { "type": "integer", "minimum": 0}
+          "items_used": { "type": "integer", "minimum": 0}
         },
-        "required": ["spent_credits", "max_credits", "items_used", "items_limit"]
+        "required": ["spent_credits", "max_credits", "items_used"]
       }
     },
     "required": ["plan_id", "question", "results", "charged_credits", "plan"]

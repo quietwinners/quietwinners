@@ -52,6 +52,8 @@ export interface RuleContext {
   rejectionLimitReached: boolean;
   evidence(ref: string): EvidenceLookup;
   candidateIds: ReadonlySet<string> | null;
+  /** Whether posts about the site were looked for in this site's research; true when they cannot be. */
+  postsSearched: boolean;
 }
 
 export type FindingVerdict =
@@ -71,6 +73,9 @@ const ESTIMATED_JUDGMENT_UNITS: ReadonlySet<string> = new Set([
   "direction_verdict",
   "scores",
 ]);
+
+/** Questions about what users say, which a deep answer cannot settle without reading their posts. */
+const USER_VOICE_QUESTIONS: ReadonlySet<string> = new Set(["usage.voices", "rivals.why_switch"]);
 
 const DIRECTION_PARAM_QUESTIONS: ReadonlySet<string> = new Set([
   "directions.check",
@@ -195,6 +200,18 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
         `list every source type this question requires checking; missing ${skipped.join(", ")}`,
       );
     }
+  }
+
+  if (
+    USER_VOICE_QUESTIONS.has(q.id) &&
+    f.level === "deep" &&
+    f.status !== "not_applicable" &&
+    !ctx.postsSearched
+  ) {
+    add(
+      ".evidence",
+      "search what users post first: call query_data_source with social.mentions (reddit and x, several wordings), then answer from those posts",
+    );
   }
 
   const checkRefs = (refs: readonly string[] | undefined, path: string) => {
