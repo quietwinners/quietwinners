@@ -1,6 +1,6 @@
 {
-  "interface_version": "3.4.1",
-  "registry_version": "3.4.1",
+  "interface_version": "3.4.2",
+  "registry_version": "3.4.2",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -13088,7 +13088,7 @@
                         ]
                       },
                       "takeaway": {
-                        "description": "Standalone factual summary of who they are, what they did, and observed before/after numbers.",
+                        "description": "Standalone factual summary of who they are, what they did, and observed before/after numbers (only the headline one when `comparison_table` holds the rest).",
                         "type": "string"
                       },
                       "host": {
@@ -13178,7 +13178,7 @@
                   }
                 },
                 "comparison_table": {
-                  "description": "Optional 2 to 6 row by 2 to 4 column table for benchmarks, tiers, or trade-offs from sources.",
+                  "description": "Optional 2 to 6 row by 2 to 4 column table for benchmarks, tiers, or trade-offs from sources. Use it whenever two or more options in one case (versions, plans, before and after, a site and its industry average) each have two or more numbers, about six in all; `summary` and `proof` then name only the headline result and repeat none of its other numbers. Skip it for a single before-and-after pair of numbers.",
                   "type": "object",
                   "properties": {
                     "caption": {
@@ -16150,7 +16150,7 @@
                   }
                 },
                 "comparison_table": {
-                  "description": "Optional 2 to 6 row by 2 to 4 column comparison table.",
+                  "description": "Optional 2 to 6 row by 2 to 4 column comparison table. Use it whenever two or more options in one case each have two or more numbers, about six in all; `summary` and `proof` then name only the headline result.",
                   "type": "object",
                   "properties": {
                     "caption": {
