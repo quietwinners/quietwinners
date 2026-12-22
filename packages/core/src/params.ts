@@ -1,5 +1,6 @@
 // Query parameter validation and canonicalization for query_data_source.
 import type { FieldProblem } from "./planner.js";
+import { youtubeVideoId } from "./posts.js";
 import type { QuestionInfo, Registry } from "./registry.js";
 
 export type QueryKind = "on_demand" | "override";
@@ -130,6 +131,9 @@ function canonicalUrl(raw: string): string | null {
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return null;
   url.hash = "";
+  // One video has many addresses, and each would count as another query to pay for
+  const video = youtubeVideoId(url.toString());
+  if (video) return `https://www.youtube.com/watch?v=${video}`;
   const text = url.toString();
   return text.endsWith("/") ? text.slice(0, -1) : text;
 }

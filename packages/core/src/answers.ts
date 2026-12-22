@@ -104,7 +104,7 @@ export interface UnreadSource {
   serverOnly: boolean;
 }
 
-// Posts on Reddit and X only reach the agent through a query, but it can open other communities.
+// Posts on Reddit, X and TikTok only reach the agent through a query, but it can open other communities.
 // Review sites and app stores are pages it can open itself, so a failed query decides nothing there.
 const COMMUNITY_DATA = "social.mentions";
 const OPEN_PAGES_DATA: ReadonlySet<string> = new Set([

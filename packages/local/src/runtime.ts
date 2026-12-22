@@ -9,7 +9,7 @@ import {
   nextStep,
   notice,
   okOutcome,
-  POSTS_QUESTION,
+  hasTextRecords,
   withOwnNumbers,
   type CorePorts,
   type DataSourceProvider,
@@ -578,23 +578,29 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     );
   }
 
-  /** The result of a direct query with its posts under this server's own numbers instead of the cloud's. */
+  /** The result of a direct query with its texts under this server's own numbers instead of the cloud's. */
   async function withLocalPosts(
     host: string,
     params: Readonly<Record<string, string>> | null | undefined,
     result: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
     if (!Array.isArray(result.results)) return result;
-    const { findingId } = deriveProviderFindingIdentity(POSTS_QUESTION, params);
-    // Every answer to the same query: it may have been asked again since and brought other posts, or none
-    const own = (await siteResearch.getFindings(host))
-      .filter((f) => f.findingId === findingId)
-      .flatMap((f) => (Array.isArray(f.extra?.records) ? (f.extra.records as PostRecord[]) : []));
+    const findings = await siteResearch.getFindings(host);
+    // Every answer to the same query: it may have been asked again since and brought other texts, or none
+    const own = (question: string): PostRecord[] => {
+      const { findingId } = deriveProviderFindingIdentity(question, params);
+      return findings
+        .filter((f) => f.findingId === findingId)
+        .flatMap((f) => (Array.isArray(f.extra?.records) ? (f.extra.records as PostRecord[]) : []));
+    };
     return {
       ...result,
       results: result.results.map((raw: unknown) =>
-        isRecord(raw) && raw.question === POSTS_QUESTION && Array.isArray(raw.records)
-          ? { ...raw, records: withOwnNumbers(raw.records, own) }
+        isRecord(raw) &&
+        typeof raw.question === "string" &&
+        hasTextRecords(raw.question) &&
+        Array.isArray(raw.records)
+          ? { ...raw, records: withOwnNumbers(raw.records, own(raw.question)) }
           : raw,
       ),
     };

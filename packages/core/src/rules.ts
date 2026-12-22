@@ -256,7 +256,7 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
     method = true;
     add(
       ".evidence",
-      "search what users post first: call query_data_source with social.mentions (reddit and x, several wordings), then answer from those posts",
+      "search what users post first: call query_data_source with social.mentions (reddit, x and youtube, several wordings), then answer from those posts",
     );
   }
 

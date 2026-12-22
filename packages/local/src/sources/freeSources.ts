@@ -1,16 +1,31 @@
 // Free public zero-key data sources: homepage, sitemap, RDAP, web archive, Hacker News and app stores.
 // Paid data questions are answered by keyed providers through the routing layer instead.
 import {
+  APP_REVIEWS_QUESTION,
+  appReviewsAnswer,
+  type ArchiveReader,
+  archiveReader,
+  bannerAppUrl,
   type CanonicalParams,
   type CollectedSourceItem,
   type DataFetcherPort,
   EXCERPT_TOTAL_MAX_CHARS,
+  hackerNewsSearchUrl,
   type NewEvidenceInput,
   type NormalizedSite,
   type OnDemandQueryResult,
+  PAGE_HISTORY_QUESTION,
   type PageExcerpt,
+  pageHistoryAnswer,
+  parseHackerNews,
+  type PostRecord,
+  PRICING_SEGMENTS,
+  type ReviewedApp,
   type SiteVisit,
   sortSitePages,
+  trackedPageName,
+  type TrackedPageName,
+  trackPage,
 } from "@quietwinners/core";
 import type { ClusterCard } from "@quietwinners/renderer/report/types";
 
@@ -33,6 +48,7 @@ import {
   extractVisibleText,
   normalizeText,
 } from "../verify/quoteVerifier.js";
+import { appleReviews } from "./storeReviews.js";
 
 const ALT_USER_AGENT = "QuietWinnersLocalCheck/0.1 (+https://quietwinners.com)";
 
@@ -487,6 +503,27 @@ function extractAppStoreLinks(links: readonly string[]): {
   return { appleIds: [...apple], googlePlayIds: [...google] };
 }
 
+/** The pricing page the homepage links to: a same-site link whose last path segment names it. */
+export function findPricingLink(links: readonly string[], homeUrl: string): string | null {
+  const bare = (host: string) => host.toLowerCase().replace(/^www\./, "");
+  const home = new URL(homeUrl);
+  for (const link of links) {
+    let url: URL;
+    try {
+      url = new URL(link);
+    } catch {
+      continue;
+    }
+    const last = url.pathname.toLowerCase().split("/").filter(Boolean).at(-1) ?? "";
+    if (bare(url.hostname) === bare(home.hostname) && PRICING_SEGMENTS.has(last))
+      return `${url.origin}${url.pathname}`;
+  }
+  return null;
+}
+
+/** How long the archived copies of one site may take before the check stops with what it has. */
+const PAGE_HISTORY_BUDGET_MS = 75_000;
+
 function toClusterTemplate(urlStr: string): string | null {
   let u: URL;
   try {
@@ -562,14 +599,18 @@ export interface LocalDataFetcherOptions {
   disableExternalApis?: boolean;
   /** Optional base URL override for target site fetches during local tests. */
   siteBaseUrl?: (host: string) => string;
+  /** The wait before a request is tried again; tests pass one that returns at once. */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 export class LocalDataFetcher implements DataFetcherPort {
   private readonly fetchOptions: SafeFetchOptions;
   private readonly disableExternalApis: boolean;
   private readonly siteBaseUrl: (host: string) => string;
+  private readonly sleep: ((ms: number) => Promise<void>) | undefined;
 
   constructor(options: LocalDataFetcherOptions = {}) {
+    this.sleep = options.sleep;
     this.fetchOptions = options.fetchOptions ?? {};
     this.disableExternalApis = options.disableExternalApis ?? false;
     this.siteBaseUrl = options.siteBaseUrl ?? ((host) => `https://${host}`);
@@ -597,7 +638,8 @@ export class LocalDataFetcher implements DataFetcherPort {
         const ogSiteName = extractMeta(res.text, "og:site_name");
         const canonicalUrl = extractCanonical(res.text);
         const jsonLd = extractJsonLd(res.text);
-        const links = extractHrefLinks(res.text, res.url);
+        // The app a site announces in its banner tag is its own, so it goes before the ones it links to
+        const links = [bannerAppUrl(res.text) ?? [], extractHrefLinks(res.text, res.url)].flat();
         return {
           ok: res.status > 0 && res.status < 500,
           url: res.url,
@@ -890,12 +932,28 @@ export class LocalDataFetcher implements DataFetcherPort {
       tasks.push(this.collectFirstMentions(site, asOf));
     }
 
+    if (qSet.has(PAGE_HISTORY_QUESTION)) {
+      tasks.push(this.collectPageChanges(site, home, asOf));
+    }
+
     if (
       qSet.has("store.metrics") ||
       qSet.has("store.pricing") ||
       qSet.has("store.versions")
     ) {
       tasks.push(this.collectAppStores(home, qSet, asOf));
+    }
+
+    if (qSet.has(APP_REVIEWS_QUESTION)) {
+      tasks.push(
+        home.ok && home.status < 400
+          ? this.collectAppReviews(home.links, asOf)
+          : Promise.resolve({
+              question: APP_REVIEWS_QUESTION,
+              status: "failed" as const,
+              error: "The site's homepage could not be read to find its app store links.",
+            }),
+      );
     }
 
     if (qSet.has("peers.similar")) {
@@ -1308,6 +1366,128 @@ export class LocalDataFetcher implements DataFetcherPort {
     }
   }
 
+  private async collectPageChanges(
+    site: NormalizedSite,
+    home: HomepageSnapshot,
+    asOf: string,
+  ): Promise<CollectedSourceItem> {
+    const linked = home.ok ? findPricingLink(home.links, home.url) : null;
+    return this.trackPages(site, asOf, [
+      { name: "home", url: `https://${site.host}/` },
+      linked
+        ? { name: "pricing", url: linked }
+        : { name: "pricing", url: `https://${site.host}/pricing`, guessed: true },
+    ]);
+  }
+
+  /** One reader for all the pages of a call, so that together they keep to the archive's pace. */
+  private pageReader(): ArchiveReader {
+    const started = Date.now();
+    return archiveReader(
+      async (url) => {
+        const res = await safeFetch(url, {
+          timeoutMs: 20_000,
+          maxBytes: 2 * 1024 * 1024,
+          ...this.fetchOptions,
+        });
+        return { status: res.status, body: res.text };
+      },
+      {
+        keepGoing: () => Date.now() - started < PAGE_HISTORY_BUDGET_MS,
+        ...(this.sleep ? { sleep: this.sleep } : {}),
+      },
+    );
+  }
+
+  /** Compares archived copies of pages. A guessed address without copies is left out. */
+  private async trackPages(
+    site: NormalizedSite,
+    asOf: string,
+    wanted: ReadonlyArray<{ name: TrackedPageName; url: string; guessed?: boolean }>,
+    read: ArchiveReader = this.pageReader(),
+  ): Promise<CollectedSourceItem> {
+    const question = PAGE_HISTORY_QUESTION;
+    if (this.disableExternalApis) {
+      return {
+        question,
+        status: "not_found",
+        statement: "Archived page lookup skipped in offline test mode.",
+        asOf,
+      };
+    }
+    const results = await Promise.all(wanted.map(({ name, url }) => trackPage(name, url, read)));
+    const answer = pageHistoryAnswer(
+      site.host,
+      results.filter(
+        (page, i) => !wanted[i]!.guessed || ("captures" in page ? page.captures.length > 0 : !page.final),
+      ),
+      { observedOn: asOf },
+    );
+    if (answer.status === "unread") return { question, status: "failed", error: answer.statement, asOf };
+    return {
+      question,
+      status: answer.status,
+      value: answer.value,
+      statement: answer.statement,
+      asOf,
+      evidence: answer.evidence.map(({ url, text, observedAt }) =>
+        makeObservation(url, "Public web archive", [text], observedAt),
+      ),
+    };
+  }
+
+  /** The latest reviews of the app in each store linked from `links`. Only the App Store publishes them. */
+  private async collectAppReviews(
+    links: readonly string[],
+    asOf: string,
+  ): Promise<CollectedSourceItem> {
+    const question = APP_REVIEWS_QUESTION;
+    const { appleIds, googlePlayIds } = extractAppStoreLinks(links);
+    if (!appleIds.length && !googlePlayIds.length) {
+      return {
+        question,
+        status: "not_applicable",
+        statement: "No App Store or Google Play links were found on the site homepage.",
+        asOf,
+      };
+    }
+    if (this.disableExternalApis) {
+      return {
+        question,
+        status: "not_found",
+        statement: "App store review lookup skipped in offline test mode.",
+        asOf,
+      };
+    }
+    const apps: ReviewedApp[] = [];
+    if (appleIds[0]) {
+      apps.push({
+        store: "app_store",
+        url: `https://apps.apple.com/us/app/id${appleIds[0]}`,
+        reviews: await appleReviews(appleIds[0], this.fetchOptions, this.sleep),
+      });
+    }
+    if (googlePlayIds[0]) {
+      apps.push({
+        store: "google_play",
+        url: `https://play.google.com/store/apps/details?id=${googlePlayIds[0]}`,
+        reviews: null,
+        unread: "are not read by this server",
+      });
+    }
+    const answer = appReviewsAnswer(apps, { observedOn: asOf });
+    if (answer.status === "unread") return { question, status: "failed", error: answer.statement, asOf };
+    return {
+      question,
+      status: answer.status,
+      value: answer.value,
+      statement: answer.statement,
+      asOf,
+      evidence: answer.evidence.map(({ url, source, text }) => makeObservation(url, source, [text], asOf)),
+      records: answer.records,
+    };
+  }
+
   private async collectAppStores(
     home: HomepageSnapshot,
     qSet: Set<string>,
@@ -1431,10 +1611,44 @@ export class LocalDataFetcher implements DataFetcherPort {
   }
 
   async queryOnDemand(
-    _site: NormalizedSite,
+    site: NormalizedSite,
     question: string,
     items: ReadonlyArray<CanonicalParams>,
   ): Promise<OnDemandQueryResult[]> {
+    if (question === PAGE_HISTORY_QUESTION || question === APP_REVIEWS_QUESTION) {
+      const asOf = new Date().toISOString().slice(0, 10);
+      const read = this.pageReader();
+      return Promise.all(
+        items.map(async (params): Promise<OnDemandQueryResult> => {
+          const url = String(params.url ?? "");
+          if (question === APP_REVIEWS_QUESTION) {
+            const { appleIds, googlePlayIds } = extractAppStoreLinks([url]);
+            if (!appleIds.length && !googlePlayIds.length)
+              return {
+                params,
+                status: "rejected",
+                errorCode: "INVALID_ARGUMENTS",
+                summary: "Only the App Store or Google Play page of one app can be read for reviews.",
+                records: [],
+              };
+          }
+          const item =
+            question === APP_REVIEWS_QUESTION
+              ? await this.collectAppReviews([url], asOf)
+              : await this.trackPages(site, asOf, [{ name: trackedPageName(url), url }], read);
+          return {
+            params,
+            status: item.status === "failed" ? "failed" : item.status,
+            errorCode: item.status === "failed" ? "SOURCE_UNAVAILABLE" : null,
+            summary: item.statement ?? item.error ?? "",
+            records: item.records ?? (item.value as unknown[] | undefined) ?? [],
+            value: item.value,
+            evidence: item.evidence,
+          };
+        }),
+      );
+    }
+
     if (question === "social.mentions") {
       return Promise.all(
         items.map(async (params) => {
@@ -1497,48 +1711,17 @@ export class LocalDataFetcher implements DataFetcherPort {
     params: CanonicalParams,
     keyword: string,
   ): Promise<OnDemandQueryResult> {
-    const records: Array<Record<string, unknown>> = [];
+    let records: PostRecord[];
 
     try {
-      const from = params.since ? Math.floor(Date.parse(`${params.since}T00:00:00Z`) / 1000) : 0;
-      const hnUrl =
-        `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(keyword)}&hitsPerPage=8` +
-        (from > 0 ? `&numericFilters=${encodeURIComponent(`created_at_i>=${from}`)}` : "");
-      const res: SafeFetchResponse = await safeFetch(hnUrl, {
+      const res = await safeFetch(hackerNewsSearchUrl(keyword, { since: params.since }), {
         timeoutMs: 8_000,
         maxBytes: 512 * 1024,
         ...this.fetchOptions,
       });
-      const parsed = JSON.parse(requireSuccess(res).text) as {
-        hits?: Array<{
-          objectID?: string;
-          title?: string;
-          story_title?: string;
-          story_text?: string;
-          comment_text?: string;
-          author?: string;
-          num_comments?: number;
-          created_at?: string;
-          points?: number;
-        }>;
-      };
-      for (const h of parsed.hits ?? []) {
-        if (!h.objectID) continue;
-        const title = h.title ?? h.story_title ?? "";
-        const body = extractVisibleText(h.comment_text ?? h.story_text ?? "", "text/html");
-        records.push({
-          platform: "hacker_news",
-          kind: h.comment_text ? "comment" : "post",
-          title,
-          // A comment is quoted by its own words; its title belongs to the story it is on
-          text: h.comment_text ? body : [title, body].filter(Boolean).join("\n\n"),
-          author: h.author ?? null,
-          date: typeof h.created_at === "string" ? h.created_at.slice(0, 10) : null,
-          points: h.points ?? null,
-          comments: h.num_comments ?? null,
-          url: `https://news.ycombinator.com/item?id=${h.objectID}`,
-        });
-      }
+      const found = parseHackerNews(JSON.parse(requireSuccess(res).text));
+      if (!found) throw new Error("not a search reply");
+      records = found;
     } catch (error) {
       return {
         params,
@@ -1564,7 +1747,7 @@ export class LocalDataFetcher implements DataFetcherPort {
       status: "ok",
       errorCode: null,
       summary: `Found ${records.length} public Hacker News mention(s) for "${keyword}".`,
-      records,
+      records: [...records],
     };
   }
 }

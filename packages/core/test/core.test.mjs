@@ -117,10 +117,10 @@ describe("registry & closure snapshots", () => {
     }
   });
 
-  test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 31 tools", () => {
-    assert.equal(reg.questions.size, 103);
+  test("defaultRegistry loads all 105 questions, blocks, watch metadata, and 31 tools", () => {
+    assert.equal(reg.questions.size, 105);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "3.12.0");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "3.13.0");
     assert.equal(MCP_CONTRACT.tools.length, 31);
     assert.equal(MCP_TOOL_NAMES.length, 31);
     assert.equal(MCP_ERROR_CODES.length, 61);

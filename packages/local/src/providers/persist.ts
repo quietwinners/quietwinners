@@ -5,6 +5,7 @@ import {
   type FindingSource,
   postAnswer,
   type PostRecord,
+  hasTextRecords,
   POSTS_QUESTION,
   type ProviderQuestionResult,
   type Registry,
@@ -138,8 +139,9 @@ export async function persistProviderResultsToSiteResearch(
           ? "not_found"
           : "not_applicable";
     const { findingId, param } = deriveProviderFindingIdentity(item.question, input.params);
-    const posts =
-      item.question === POSTS_QUESTION && findingStatus === "supported" && item.records?.length
+    // What people wrote is kept in full, to read, quote and cite later
+    const texts =
+      hasTextRecords(item.question) && findingStatus === "supported" && item.records?.length
         ? item.records
         : null;
     const finding = await input.siteResearch.writeFinding(input.host, {
@@ -151,18 +153,19 @@ export async function persistProviderResultsToSiteResearch(
       status: findingStatus,
       state: "valid",
       claimType: findingStatus === "supported" ? "estimated" : null,
-      value: posts
-        ? postAnswer(posts as PostRecord[])
-        : findingStatus === "supported"
-          ? (item.value ?? null)
-          : null,
+      value:
+        texts && item.question === POSTS_QUESTION
+          ? postAnswer(texts as PostRecord[])
+          : findingStatus === "supported"
+            ? (item.value ?? null)
+            : null,
       statement: item.summary ?? `${item.question}: ${item.status}`,
       subItems: null,
       extra: {
         provider: input.providerId,
         data_as_of: asOf,
         ...(item.records ? { records_count: item.records.length } : {}),
-        ...(posts ? { records: posts } : {}),
+        ...(texts ? { records: texts } : {}),
       },
       evidenceNos: evidenceRows.map((e) => e.no),
       source: input.findingSource,
@@ -171,7 +174,7 @@ export async function persistProviderResultsToSiteResearch(
       asOf,
       registryVersion: input.registry.version,
     });
-    saved.push(posts ? { ...item, records: finding.extra?.records as unknown[] } : item);
+    saved.push(texts ? { ...item, records: finding.extra?.records as unknown[] } : item);
   }
   return saved;
 }
