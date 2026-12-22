@@ -1,0 +1,23 @@
+/*
+ * Styles of the report page, one file per area. Import order is cascade order, so the narrow-screen
+ * files come last. Colors, fonts, and the radii of cards and buttons are read from the host's custom
+ * properties and only named in base.css.
+ */
+@import "./styles/base.css";
+@import "./styles/rail.css";
+@import "./styles/radar.css";
+@import "./styles/stars.css";
+@import "./styles/status.css";
+@import "./styles/cover.css";
+@import "./styles/cites.css";
+@import "./styles/sources.css";
+@import "./styles/chapter-head.css";
+@import "./styles/chapter.css";
+@import "./styles/ending.css";
+@import "./styles/figures.css";
+@import "./styles/plan.css";
+@import "./styles/stores.css";
+@import "./styles/pending.css";
+@import "./styles/appendix.css";
+@import "./styles/responsive.css";
+@import "./styles/mobile.css";

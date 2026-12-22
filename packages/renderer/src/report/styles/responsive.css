@@ -1,0 +1,323 @@
+/*
+ * Narrower screens. Up to 1279px there are no margin sources, and key facts take two columns. Up to
+ * 1023px chapter tabs replace the rail. Up to 767px the margins shrink, and up to 719px the layout
+ * is for phones. Navigation that only narrow screens have is in mobile.css.
+ */
+
+.rq-tabs {
+  display: none;
+}
+
+@media (max-width: 1279.98px) {
+  /* The rail only has a radar from 1280px on, so the overview shows a larger one */
+  .rq-mobile-radar {
+    display: block;
+    max-width: 380px;
+    margin: 24px auto 0;
+  }
+
+  /* Two columns of key facts; an odd last one spans the row */
+  .rq-facts-row {
+    grid-template-columns: repeat(var(--fact-cols-narrow), minmax(0, 1fr));
+  }
+
+  /* A fact that spans the row sizes its number as if it took one column, to match the others: half
+     the row less the 1px gap, without its padding */
+  .rq-fact[data-span-narrow] {
+    --fact-cq: calc((100cqi + 2 * var(--fact-pad) - 1px) / 2 - 2 * var(--fact-pad));
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 1023.98px) {
+  /* Height of the chapter tabs, which anchors have to clear */
+  .rq-scope {
+    --rq-tabs-h: 50px;
+  }
+
+  .rq-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rq-rail {
+    display: none;
+  }
+
+  /* Chapter tabs. The background of the current one and the reading progress are in mobile.css. */
+  .rq-tabs {
+    position: sticky;
+    top: var(--rq-stick);
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid var(--rq-rule);
+    background: var(--rq-paper);
+  }
+
+  .rq-tabs-nav {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .rq-tabs-row {
+    display: flex;
+    gap: 24px;
+    padding: 0 32px;
+  }
+
+  .rq-tabs-row > :is(a, button) {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 0;
+    border-bottom: 2px solid transparent;
+    font-size: 14.5px;
+    color: var(--rq-ink-2);
+    white-space: nowrap;
+  }
+
+  .rq-tabs-row > [aria-current] {
+    border-bottom-color: var(--rq-ink);
+    color: var(--rq-ink);
+    font-weight: 500;
+  }
+
+  .rq-tabs-no {
+    color: var(--rq-ink-3);
+  }
+
+  .rq-tabs .rq-lock {
+    width: 12px;
+    height: 12px;
+  }
+
+  .rq-main {
+    padding: 24px 32px 80px;
+    border-left: 0;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .rq-tabs-row {
+    padding: 0 16px;
+  }
+
+  .rq-main {
+    padding: 24px 16px calc(80px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (max-width: 719.98px) {
+  /* The small visits line moves below its number and fills the cell */
+  .rq-facts-row {
+    --spark-room: 0px;
+  }
+
+  .rq-fact {
+    --fact-pad: 16px;
+    padding: 14px var(--fact-pad);
+  }
+
+  .rq-fact-main[data-trend] .rq-spark {
+    flex-basis: 100%;
+  }
+
+  .rq-fact-main[data-trend] .rq-spark-plot {
+    width: 100%;
+  }
+
+  .rq-fact-line {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px 16px;
+  }
+
+  .rq-fact-line .rq-fact-head {
+    padding-top: 0;
+  }
+
+  .rq-fact-text {
+    font-size: 15px;
+  }
+
+  .rq-revisions li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .rq-title {
+    font-size: 36px;
+    line-height: 1.1;
+  }
+
+  .rq-title:lang(zh) {
+    font-size: 30px;
+    line-height: 1.35;
+  }
+
+  .rq-standfirst,
+  .rq-standfirst:lang(zh) {
+    font-size: 18px;
+  }
+
+  .rq-two {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .rq-chapter-row {
+    grid-template-columns: 38px minmax(0, 1fr);
+  }
+
+  .rq-chapter-no {
+    font-size: 28px;
+  }
+
+  .rq-chapter-name {
+    font-size: 21px;
+  }
+
+  /* One below the other: name, question, score */
+  .rq-chapter-q {
+    grid-row: 2;
+  }
+
+  .rq-chapter-score {
+    grid-column: 2;
+    grid-row: 3;
+    margin-top: 8px;
+  }
+
+  .rq-ch-no,
+  .rq-ch-name {
+    font-size: 38px;
+  }
+
+  .rq-ch-name:lang(zh) {
+    font-size: 30px;
+  }
+
+  .rq-ch-q,
+  .rq-ch-q:lang(zh) {
+    font-size: 18px;
+  }
+
+  .rq-scorecard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The name of the score, with stars and level side by side below it */
+  .rq-scorecard-l {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--rq-rule);
+  }
+
+  .rq-scorecard-dim {
+    grid-column: 1 / -1;
+  }
+
+  .rq-scorecard-r {
+    padding: 16px 20px;
+  }
+
+  .rq-scorecard-title {
+    font-size: 23px;
+  }
+
+  .rq-scorecard-title:lang(zh) {
+    font-size: 20px;
+  }
+
+  .rq-section-h {
+    font-size: 23px;
+  }
+
+  .rq-section-h:lang(zh) {
+    font-size: 20px;
+  }
+
+  .rq-section-sub {
+    font-size: 19px;
+  }
+
+  .rq-section-sub:lang(zh) {
+    font-size: 17px;
+  }
+
+  .rq-fig {
+    margin-left: -8px;
+    margin-right: -8px;
+    padding: 16px 16px 12px;
+  }
+
+  /* Titles need the full width, so the switch between chart and table moves below the caption */
+  .rq-fig[data-switch] .rq-fig-cap {
+    padding-inline: 0;
+  }
+
+  .rq-view {
+    position: relative;
+    top: auto;
+    right: auto;
+    width: max-content;
+    margin: -4px 0 12px auto;
+  }
+
+  .rq-contrast,
+  .rq-probe,
+  .rq-media-file {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rq-next-no {
+    display: none;
+  }
+
+  .rq-next {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .rq-next-arrow {
+    grid-column: 2;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rq-pending .rq-ghost-line,
+  .rq-pending .rq-ghost-block {
+    animation: rq-pending-pulse 1.4s ease-in-out infinite;
+  }
+
+  .rq-chapter-row,
+  .rq-railnav > :is(a, button),
+  .rq-next,
+  .rq-btn {
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+
+  /* In step with a top bar that slides away, like the rail */
+  .rq-tabs {
+    transition: top 100ms ease-in-out;
+  }
+}
+
+/* Forced colors remove backgrounds, and bars are nothing else */
+@media (forced-colors: active) {
+  .rq-col-fill,
+  .rq-bar-fill,
+  .rq-change-bar > span,
+  .rq-stack > span {
+    background: CanvasText;
+  }
+}
+
+@keyframes rq-pending-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}

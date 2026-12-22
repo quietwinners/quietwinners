@@ -90,11 +90,16 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
       assert.equal(isSpaInternalPath("/watchlist"), false);
       assert.deepEqual(parseWorkspaceRoute("/settings", true), { page: "settings" });
 
-      // /teardowns/* and /api/* stay standard server links, not intercepted by SPA router.
+      // A teardown is a page of the app; its files and the API are the server's.
+      assert.deepEqual(parseWorkspaceRoute("/teardowns/td_123", true), {
+        page: "teardown",
+        id: "td_123",
+      });
       assert.equal(isSpaInternalPath("/matrix"), true);
       assert.equal(isSpaInternalPath("/sites/acme.example"), true);
-      assert.equal(isSpaInternalPath("/teardowns/td_123"), false);
-      assert.equal(isSpaInternalPath("/api/settings"), false);
+      assert.equal(isSpaInternalPath("/teardowns/td_123?page=growth#fig-traffic"), true);
+      for (const served of ["/teardowns/td_123/export", "/teardowns/td_123/print", "/api/settings"])
+        assert.equal(isSpaInternalPath(served), false, served);
 
       // Matrix view model adapter
       const sampleProject = {

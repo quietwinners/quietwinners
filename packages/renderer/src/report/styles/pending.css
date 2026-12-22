@@ -1,0 +1,39 @@
+/* In place of text still on its way: a skeleton, or a note with a retry button after a failure */
+
+.rq-pending {
+  margin-top: 32px;
+}
+
+.rq-pending-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 20px 24px;
+  border: 1px solid var(--rq-rule);
+  border-radius: var(--card-radius);
+  font-size: 15px;
+  color: var(--rq-ink-2);
+}
+
+/* The skeleton */
+.rq-ghosts {
+  display: grid;
+  gap: 16px;
+}
+
+.rq-ghost-line {
+  height: 12px;
+  border-radius: 2px;
+  background: var(--rq-panel);
+}
+
+.rq-ghost-line[data-short] {
+  width: 70%;
+}
+
+.rq-ghost-block {
+  height: 152px;
+  border-radius: var(--card-radius);
+  background: var(--rq-panel);
+}

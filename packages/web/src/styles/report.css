@@ -1,0 +1,16 @@
+/* The way back to the library: on top of the rail, or above the report where there is no rail. */
+
+.rq-rail .qw-report-back {
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.rq-actions .qw-report-back {
+  margin-right: auto;
+}
+
+@media (min-width: 1024px) {
+  .rq-actions .qw-report-back {
+    display: none;
+  }
+}

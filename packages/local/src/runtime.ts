@@ -21,6 +21,8 @@ import {
   type StoredProvidersConfig,
   type ToolDispatcher,
 } from "@quietwinners/core";
+import { finishFigure } from "@quietwinners/renderer/report/finishFigure";
+import { savedBlockDrawable } from "@quietwinners/renderer/report/lib/panels";
 import { homedir } from "node:os";
 import { sep } from "node:path";
 
@@ -373,6 +375,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     judgmentRunner,
     billing,
     clock,
+    figures: { finish: finishFigure, blockDrawable: savedBlockDrawable },
     projects: siteResearch,
     playbooks,
     privatePlaybooks: playbooks,

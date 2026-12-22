@@ -1,4 +1,4 @@
-import { Download, ExternalLink, Plus } from "lucide-react";
+import { Download, FileText, Plus } from "lucide-react";
 import { useState } from "react";
 
 import { WorkspaceSiteBadge } from "@quietwinners/renderer";
@@ -6,6 +6,7 @@ import { WorkspaceSiteBadge } from "@quietwinners/renderer";
 import { apiPost } from "../api.js";
 import { useWebI18n } from "../i18n.js";
 import type { WebMessageKey } from "../locales/index.js";
+import { AppLink } from "../navigation.js";
 import type {
   ProjectRecord,
   SiteReferenceBadge,
@@ -145,12 +146,12 @@ export function LibraryView({
                     <td style={{ whiteSpace: "nowrap" }}>{td.createdAt.slice(0, 10)}</td>
                     <td>
                       <div className="qw-row">
-                        <a
-                          href={`/teardowns/${encodeURIComponent(td.id)}`}
+                        <AppLink
+                          to={`/teardowns/${encodeURIComponent(td.id)}`}
                           className="qw-btn-subtle"
                         >
-                          <ExternalLink size={12} /> {t("library.viewBtn")}
-                        </a>
+                          <FileText size={12} /> {t("library.viewBtn")}
+                        </AppLink>
                         <a
                           href={`/teardowns/${encodeURIComponent(td.id)}/export`}
                           className="qw-btn-subtle"

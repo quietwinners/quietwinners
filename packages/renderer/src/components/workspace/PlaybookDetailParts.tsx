@@ -16,7 +16,7 @@ import { ArrowRight, Check, Copy, Database } from "lucide-react";
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { RendererLink, sanitizeRendererHref, useRendererContext } from "../../i18n.js";
-import { iconHost } from "../../model.js";
+import { iconHost } from "../../urls.js";
 import type {
   PlaybookCardViewProps,
   PlaybookExampleData,

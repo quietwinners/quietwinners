@@ -1,0 +1,621 @@
+/* The overview: title, key facts, product brief, and contents. Also running text (.rq-prose). */
+
+/* ---- Text column ---- */
+
+/* The line beside the rail belongs to the text and is as long as it is. It runs through the middle
+   of the gap (.rq-shell in base.css), so its 1px comes off the padding. */
+.rq-main {
+  min-width: 0;
+  padding: 40px var(--rq-gutter) 112px calc(var(--rq-gap) / 2 - 1px);
+  border-left: 1px solid var(--rq-rule);
+}
+
+
+.rq-title {
+  margin-top: 12px;
+  max-width: 16em;
+  font-family: var(--rq-head);
+  font-weight: var(--rq-head-weight);
+  font-size: 56px;
+  line-height: 1.05;
+  letter-spacing: -0.036em;
+  font-variation-settings: "opsz" 72;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.rq-title:lang(zh) {
+  font-size: 44px;
+  line-height: 1.25;
+  letter-spacing: 0;
+  text-wrap: pretty;
+}
+
+/* Chinese breaks after any character. On wide screens titles only break at spaces, punctuation, and
+   where Chinese meets Latin, which works as long as every piece in between fits on a line:
+   coverTitle (coverModel.ts) measures the longest and sets data-keep-from to the width it fits
+   from. Titles without it, and narrower screens, break anywhere. */
+@media (min-width: 1024px) {
+  .rq-title:lang(zh) {
+    max-width: 18em;
+    text-wrap: balance;
+  }
+
+  .rq-title:lang(zh)[data-keep-from="1024"] {
+    word-break: keep-all;
+  }
+}
+
+@media (min-width: 1280px) {
+  .rq-title:lang(zh)[data-keep-from] {
+    word-break: keep-all;
+  }
+}
+
+.rq-standfirst {
+  margin-top: 16px;
+  max-width: 40em;
+  font-size: 20px;
+  line-height: 1.55;
+  color: var(--rq-ink-2);
+  text-wrap: pretty;
+}
+
+.rq-standfirst:lang(zh) {
+  font-size: 18px;
+  line-height: 1.75;
+}
+
+/* The date of the data, or when the report was saved */
+.rq-byline {
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--rq-ink-3);
+}
+
+.rq-byline:lang(zh) {
+  font-size: 13.5px;
+}
+
+.rq-mobile-radar {
+  display: none;
+}
+
+/* ---- Key facts (FactCard.tsx): numbers in a row, facts in words, a footnote ---- */
+
+.rq-facts {
+  margin-top: 40px;
+}
+
+.rq-facts-card {
+  background: var(--rq-card);
+  border: 1px solid var(--rq-rule);
+  border-radius: var(--card-radius);
+  box-shadow: var(--rq-shadow);
+  overflow: hidden;
+}
+
+/* The lines between cells are the background showing through 1px gaps, which works for any number
+   of columns. --spark-room is the width of the small visits line and the gap before it. */
+.rq-facts-row {
+  --spark-room: 98px;
+  display: grid;
+  grid-template-columns: repeat(var(--fact-cols), minmax(0, 1fr));
+  gap: 1px;
+  background: var(--rq-rule);
+}
+
+.rq-fact {
+  --fact-pad: 20px;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 18px var(--fact-pad) 16px;
+  background: var(--rq-card);
+}
+
+/* Source numbers go with the label, not with the value */
+.rq-fact-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 20px;
+}
+
+.rq-fact-label {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--rq-ink-3);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.rq-fact-head .rq-cite-run {
+  font-size: 13px;
+}
+
+.rq-fact-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px 14px;
+}
+
+/* All numbers in the row have the same size: the largest at which every one fits on a line.
+   --fact-em is the widest value in ems and --visits-em that of the monthly visits, as estimated by
+   factEm (coverModel.ts). --fact-cq is the width of a cell; one that spans the row sets it
+   (responsive.css). Under 20px values wrap instead. */
+.rq-fact-value {
+  --fact-max: 32px;
+  align-self: flex-start;
+  font-family: var(--rq-figure);
+  font-weight: var(--rq-head-weight);
+  font-size: max(
+    20px,
+    min(
+      var(--fact-max),
+      var(--fact-cq, 100cqi) / var(--fact-em, 0.01),
+      (var(--fact-cq, 100cqi) - var(--spark-room)) / var(--visits-em, 0.01)
+    )
+  );
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  font-variant-numeric: lining-nums tabular-nums;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.rq-scope:lang(zh) .rq-fact-value {
+  --fact-max: 28px;
+}
+
+/* Not monetized: the value is itself a status */
+.rq-fact-value[data-muted] {
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--rq-ink-3);
+}
+
+/* Values can be clicked for the reasoning behind them; hovering underlines them to say so */
+:is(.rq-fact-value, .rq-fact-answer):is(button, [role="button"]) {
+  cursor: pointer;
+}
+
+:is(.rq-fact-value, .rq-fact-answer):is(button, [role="button"]):hover {
+  text-decoration: underline dotted var(--rq-ink-3);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+}
+
+/* Footnote marks (*, †): half the size of a large number, nearly full size after words */
+.rq-fact-value .rq-foot-mark {
+  margin-left: 0.12em;
+  font-size: 0.5em;
+  vertical-align: 0.62em;
+  letter-spacing: 0;
+}
+
+.rq-fact-answer .rq-foot-mark {
+  margin-left: 0.08em;
+  font-size: 0.85em;
+  vertical-align: 0.15em;
+}
+
+/* The small visits line above its first and last month. The SVG stretches with the cell, so the end
+   dot is an element of its own to stay round. */
+.rq-spark {
+  display: block;
+  flex: none;
+  border-radius: 4px;
+}
+
+.rq-spark-plot {
+  position: relative;
+  display: block;
+  width: 84px;
+  height: 30px;
+  padding: 3px;
+}
+
+.rq-spark-plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.rq-spark-area {
+  fill: var(--rq-data-soft);
+}
+
+.rq-spark-line {
+  fill: none;
+  stroke: var(--rq-data);
+  stroke-width: 1.7px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* Months before the first reading: a gray line along the bottom, from whose end the data rises */
+.rq-spark-base {
+  fill: none;
+  stroke: var(--rq-rule-strong);
+  stroke-width: 1.7px;
+  stroke-linecap: round;
+}
+
+.rq-spark-dot {
+  position: absolute;
+  top: calc(3px + var(--rq-spark-y) * (100% - 6px));
+  right: 3px;
+  width: 5.6px;
+  height: 5.6px;
+  border-radius: 50%;
+  background: var(--rq-data);
+  transform: translate(50%, -50%);
+}
+
+.rq-spark-ax {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 3px;
+  font-size: 10.5px;
+  line-height: 13px;
+  color: var(--rq-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Change in visits: only the amount is colored */
+.rq-fact-change {
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.rq-fact-change b {
+  font-weight: 600;
+}
+
+.rq-fact-change[data-dir="up"] b {
+  color: var(--rq-data-text);
+}
+
+.rq-fact-change[data-dir="down"] b {
+  color: var(--rq-signal-text);
+}
+
+.rq-fact-change[data-dir="flat"] b {
+  color: var(--rq-ink-2);
+}
+
+.rq-fact-change-basis {
+  font-weight: 400;
+  color: var(--rq-ink-3);
+}
+
+/* When a value is from, once that is more than half a year before the report */
+.rq-fact-note {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--rq-ink-3);
+}
+
+/* Facts in words: label on the left, answer on the right */
+.rq-facts-row + .rq-facts-lines {
+  border-top: 1px solid var(--rq-rule);
+}
+
+.rq-fact-line {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  gap: 2px 24px;
+  padding: 14px 20px;
+}
+
+.rq-fact-line + .rq-fact-line {
+  border-top: 1px solid var(--rq-rule);
+}
+
+.rq-fact-line .rq-fact-head {
+  align-self: start;
+  align-content: flex-start;
+  padding-top: 2px;
+}
+
+.rq-fact-text {
+  min-width: 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.rq-fact-answer {
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+.rq-fact-text .rq-fact-note {
+  margin-top: 2px;
+}
+
+/* What the footnote marks mean */
+.rq-facts-foot {
+  margin: 10px 2px 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--rq-ink-3);
+}
+
+/* ---- Product brief or one-page summary, its sources, and the contents ---- */
+
+.rq-two {
+  display: grid;
+  grid-template-columns: minmax(0, 680px) minmax(0, 320px);
+  justify-content: space-between;
+  gap: 56px;
+  margin-top: 48px;
+}
+
+/* In line with the text and the margin sources of a chapter */
+@media (min-width: 1280px) {
+  .rq-two {
+    grid-template-columns: minmax(0, 1fr) var(--rq-notes-w);
+    column-gap: var(--rq-gap);
+  }
+}
+
+.rq-label {
+  margin-bottom: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--rq-ink-3);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* The one-page summary: its headline, then a line of small text above each answer */
+.rq-summary-lead {
+  margin-bottom: 20px;
+  font-weight: 600;
+  text-wrap: pretty;
+}
+
+.rq-summary {
+  display: grid;
+  gap: 20px;
+}
+
+.rq-summary dt {
+  margin-bottom: 4px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--rq-ink-2);
+}
+
+/* Running text: about 75 to 87 letters or 35 to 40 Chinese characters a line */
+.rq-prose {
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.rq-prose:lang(zh) {
+  font-size: 17px;
+  line-height: 1.85;
+}
+
+/* From 1680px on the text column widens. The type grows with it, up to 1808px like the page in
+   standalone.css, so that a line holds about as much as before. */
+@media (min-width: 1680px) {
+  .rq-prose {
+    font-size: clamp(18px, 18px + (100vw - 1680px) / 64, 20px);
+  }
+
+  .rq-prose:lang(zh) {
+    font-size: clamp(17px, 17px + (100vw - 1680px) / 128, 18px);
+  }
+}
+
+.rq-prose p + p,
+.rq-prose p + ul,
+.rq-prose ul + p,
+.rq-prose p + ol,
+.rq-prose ol + p {
+  margin-top: 16px;
+}
+
+.rq-prose ul,
+.rq-prose ol {
+  padding-left: 1.3em;
+}
+
+.rq-prose ul {
+  list-style: disc;
+}
+
+.rq-prose ol {
+  list-style: decimal;
+}
+
+.rq-prose li + li {
+  margin-top: 4px;
+}
+
+.rq-prose strong {
+  font-weight: 600;
+}
+
+/* Source and figure numbers have a background that shows they can be clicked, so no underline */
+.rq-prose a:not(.rq-cite, .rq-figref) {
+  color: var(--rq-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.rq-prose a:not(.rq-cite, .rq-figref):hover {
+  color: var(--rq-accent-2);
+  text-decoration-thickness: 2px;
+}
+
+.rq-h2 {
+  margin: 64px 0 16px;
+  font-family: var(--rq-head);
+  font-weight: var(--rq-head-weight);
+  font-size: 32px;
+  line-height: 1.2;
+  letter-spacing: -0.026em;
+  text-wrap: balance;
+}
+
+.rq-h2:lang(zh) {
+  font-size: 26px;
+  letter-spacing: 0;
+}
+
+.rq-chapters {
+  border-top: 1px solid var(--rq-rule);
+}
+
+.rq-chapter-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 240px;
+  gap: 4px 24px;
+  align-items: start;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--rq-rule);
+}
+
+/* Scores line up with the sources above */
+@media (min-width: 1280px) {
+  .rq-chapter-row {
+    grid-template-columns: 56px minmax(0, 1fr) var(--rq-notes-w);
+  }
+}
+
+/* The whole row is a link; hovering marks its name */
+.rq-chapter-row:hover .rq-chapter-name {
+  color: var(--rq-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.rq-chapter-row:active .rq-chapter-name {
+  color: var(--rq-ink);
+}
+
+.rq-chapter-no {
+  font-family: var(--rq-head);
+  font-size: 36px;
+  line-height: 0.95;
+  color: var(--rq-numeral);
+  font-variant-numeric: lining-nums;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+.rq-chapter-name {
+  font-family: var(--rq-head);
+  font-weight: var(--rq-head-weight);
+  font-size: 24px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.rq-chapter-name:lang(zh) {
+  font-size: 21px;
+  line-height: 1.35;
+}
+
+.rq-chapter-q {
+  grid-column: 2;
+  font-size: 15.5px;
+  line-height: 1.5;
+  color: var(--rq-ink-2);
+}
+
+.rq-chapter-score {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--rq-ink-2);
+}
+
+.rq-muted {
+  color: var(--rq-ink-3);
+}
+
+.rq-locked-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--rq-ink-3);
+}
+
+.rq-locked-tag .rq-lock {
+  width: 12px;
+  height: 12px;
+}
+
+.rq-appendix-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--rq-rule);
+  font-size: 15.5px;
+  color: var(--rq-ink-2);
+}
+
+.rq-appendix-row b {
+  font-weight: 600;
+  color: var(--rq-ink);
+}
+
+.rq-appendix-row:hover b {
+  color: var(--rq-accent);
+}
+
+.rq-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 24px;
+  border-radius: var(--button-radius);
+  background: var(--rq-accent);
+  color: var(--rq-on-accent);
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rq-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.rq-btn:hover:not(:disabled) {
+  background: var(--rq-accent-2);
+}
+
+.rq-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rq-btn:active:not(:disabled) {
+    transform: none;
+  }
+}

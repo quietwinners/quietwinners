@@ -1,18 +1,24 @@
-// Unified MCP tool handlers implemented once against the six pluggable ports.
+// Unified MCP tool handlers implemented once against the pluggable ports.
 import { createHash, randomUUID } from "node:crypto";
 
 import { defaultRegistry, MCP_TOOL_NAMES, type McpErrorCode, type McpToolName } from "./contract.js";
-import { coverageOf, findingIsFresh } from "./coverage.js";
+import { coverageOf, findingIsFresh, type SiteResearchCoverage } from "./coverage.js";
 import {
   checkLengths,
   citedNumbers,
   DEFAULT_LANGUAGE,
   type Draft,
+  type DraftProblem,
   draftSha256,
   figureShapeProblems,
-  resolveFigures,
   textProblems,
 } from "./draft.js";
+import {
+  evidenceInfo,
+  latestFindings,
+  type RefContext,
+  resolveDraftFigures,
+} from "./figureValues.js";
 import { checkAnalyzableHost, normalizeHost, type NormalizedSite } from "./host.js";
 import {
   inputsShaOf,
@@ -104,6 +110,7 @@ import type {
   PlanTokenPayload,
   SavePrivatePlaybookResult,
   StoredEvidence,
+  StoredFigure,
   StoredFinding,
   StoredPlan,
   StoredPlanSource,
@@ -134,6 +141,7 @@ import {
   type StoredProject,
   type StoredProjectDisposition,
 } from "./projects.js";
+import { readerProblems, readerWarnings } from "./readerChecks.js";
 import {
   AGENT_KINDS,
   closeRequirement,
@@ -155,6 +163,7 @@ import {
   methodRef,
   REJECTION_LIMIT,
 } from "./rules.js";
+import { savedKeyFacts, savedScorecard, shownEvidence } from "./savedAnswers.js";
 
 const UNITS_PER_CREDIT = 10;
 const credits = (units: number) => Math.round(units) / UNITS_PER_CREDIT;
@@ -254,67 +263,6 @@ const AUTO_DATA_STATUS: Record<string, "ok" | "failed" | "pending" | "not_applic
   queued: "pending",
   fetching: "pending",
 };
-
-function buildKeyFacts(findings: readonly StoredFinding[]): Record<string, unknown> {
-  const latest = new Map<string, StoredFinding>();
-  for (const f of findings) {
-    if (f.state !== "valid") continue;
-    const prev = latest.get(f.question);
-    if (!prev || (prev.layer === "official" && f.layer === "private")) {
-      latest.set(f.question, f);
-    }
-  }
-  const pick = (q: string) => {
-    const f = latest.get(q);
-    if (!f) return null;
-    return {
-      status: f.status,
-      claim_type: f.claimType,
-      value: f.value,
-      statement: f.statement,
-      evidence: f.evidenceNos,
-      as_of: f.asOf,
-      // A judgment a self-hosted server records as not judged: the report shows it as such.
-      ...(f.extra?.unjudged === true ? { unjudged: true } : {}),
-    };
-  };
-  return {
-    monthly_visits: pick("traffic.visits"),
-    revenue: pick("revenue.fact") ?? pick("revenue.estimate"),
-    engine: pick("engine.primary"),
-    registered: pick("timeline_data.registered"),
-    launch: pick("origin.launch"),
-    team_size: pick("team_data.headcount"),
-    top_dependency: pick("top_dependency.fact"),
-  };
-}
-
-function buildScorecard(findings: readonly StoredFinding[]): Record<string, unknown> | null {
-  const map: Record<string, string> = {
-    "scores.demand": "demand_validation",
-    "scores.growth": "growth_validation",
-    "scores.entry": "entry_room",
-    "scores.playbook": "playbook_learnability",
-    "scores.build": "build_ease",
-  };
-  const out: Record<string, unknown> = {};
-  let count = 0;
-  for (const [q, dim] of Object.entries(map)) {
-    const f = findings.find((x) => x.state === "valid" && x.question === q);
-    if (!f) continue;
-    count += 1;
-    const numeric = typeof f.value === "number" ? f.value : null;
-    const sentinel =
-      f.value === "undetermined" || f.value === "not_applicable" ? f.value : null;
-    out[dim] = {
-      rank: numeric,
-      sentinel,
-      basis: f.statement,
-      refs: f.evidenceNos,
-    };
-  }
-  return count > 0 ? out : null;
-}
 
 function newTaskId(): string {
   return `task_${randomUUID().replace(/-/g, "").slice(0, 26)}`;
@@ -895,7 +843,12 @@ async function executeConfirmPlan(
         const evRows = item.evidence?.length
           ? await ports.siteResearch.storeEvidence(payload.host, item.evidence)
           : [];
-        if (item.panel) await ports.siteResearch.savePanel(payload.host, item.panel.block, item.panel.data);
+        if (item.panel) {
+          await ports.siteResearch.savePanel(payload.host, item.panel.block, {
+            data: item.panel.data,
+            refs: evRows.map((e) => e.no),
+          });
+        }
         const statusMap = {
           ok: "supported",
           not_found: "not_found",
@@ -1853,6 +1806,19 @@ async function handleRunSiteJudgment(
   });
 }
 
+/** Required questions the findings answer, and the ones they leave open, as `<question>@<level>`. */
+function openQuestions(required: Requirement, coverage: SiteResearchCoverage) {
+  const missing: string[] = [];
+  const expired: string[] = [];
+  let answered = 0;
+  for (const [id, level] of required) {
+    if (coverage.level(id) >= level) answered += 1;
+    else if (coverage.staleLevel(id) >= level) expired.push(`${id}@${LEVEL_NAME[level]}`);
+    else missing.push(`${id}@${LEVEL_NAME[level]}`);
+  }
+  return { answered, missing, expired };
+}
+
 async function handleSaveTeardownReport(
   ports: CorePorts,
   reg: Registry,
@@ -1915,40 +1881,49 @@ async function handleSaveTeardownReport(
   }
 
   const now = ports.clock.now();
-  const [findings, evidence, panels] = await Promise.all([
+  const [findings, evidenceRows, panels] = await Promise.all([
     ports.siteResearch.getFindings(plan.host),
     ports.siteResearch.getEvidence(plan.host),
     ports.siteResearch.getPanels(plan.host),
   ]);
   const validFindings = findings.filter((f) => f.state === "valid");
-  const evidenceByNo = new Map(evidence.map((e) => [e.no, e]));
-  const knownEvidenceNos = new Set(evidenceByNo.keys());
-  const availableBlocks = new Set(Object.keys(panels));
+  const evidence = new Map(
+    evidenceRows.map((e) => [e.no, evidenceInfo({ ...e.line, kind: e.kind, url: e.url })]),
+  );
+  const refs: RefContext<StoredFinding> = {
+    reg,
+    findings: new Map(validFindings.map((f) => [f.findingId, f])),
+    latestByQuestion: latestFindings(reg, validFindings, now),
+    evidence,
+    numbersOf: (f) => f.evidenceNos,
+  };
 
   const lengthCheck = checkLengths(draft, language);
-  const textErrs = textProblems(draft, knownEvidenceNos);
   const shapeErrs = figureShapeProblems(draft.figures ?? []);
-  const figRes = resolveFigures(draft, validFindings, evidenceByNo, availableBlocks);
+  const resolved = await resolveDraftFigures(refs, draft.figures ?? [], shapeErrs, async (block) => {
+    const panel = Object.hasOwn(panels, block) ? panels[block] : undefined;
+    return panel && ports.figures.blockDrawable(block, panel.data) ? panel : null;
+  });
+  const errors = [
+    ...lengthCheck.hard,
+    ...textProblems(draft, new Set(evidence.keys())),
+    ...readerProblems(draft, new Set(evidence.keys())),
+    ...shapeErrs,
+    ...resolved.problems,
+  ];
+  const figures = resolved.figures.map((figure, k): StoredFigure => {
+    if (figure.kind === "data_block" || !resolved.sound[k]) return figure;
+    const finished = ports.figures.finish(figure, k, { language, evidence });
+    errors.push(...finished.problems);
+    return finished.figure ? { ...figure, figure: finished.figure } : figure;
+  });
 
-  const errors = [...lengthCheck.hard, ...textErrs, ...shapeErrs, ...figRes.problems];
-
-  const coverage = coverageOf(reg, validFindings, now);
   const required = requirementFrom(plan.scope.required);
-  const missing: string[] = [];
-  const expired: string[] = [];
-  let answered = 0;
-  for (const [id, lvl] of required) {
-    if (coverage.level(id) >= lvl) answered += 1;
-    else if (coverage.staleLevel(id) >= lvl) expired.push(`${id}@${LEVEL_NAME[lvl]}`);
-    else missing.push(`${id}@${LEVEL_NAME[lvl]}`);
-  }
+  const { missing, expired } = openQuestions(required, coverageOf(reg, validFindings, now));
 
-  const warnings: Array<{ code: string; path: string; problem: string }> = [
-    ...lengthCheck.soft.map((w) => ({
-      code: w.code ?? "SOFT_LIMIT_EXCEEDED",
-      path: w.path,
-      problem: w.problem,
-    })),
+  const warnings: DraftProblem[] = [
+    ...lengthCheck.soft,
+    ...readerWarnings(draft, { reg, findings: validFindings, now }),
   ];
   if (missing.length || expired.length) {
     warnings.push({
@@ -1965,38 +1940,6 @@ async function handleSaveTeardownReport(
     throw new McpToolError("DRAFT_HARD_LIMIT_EXCEEDED", { violations: lengthCheck.hard });
   }
 
-  const figuresPreview = figRes.resolved.map((f) => {
-    const shows: Array<{ label: string; value: string; source?: string }> = [];
-    if (f.resolved.cells && f.rows) {
-      f.rows.forEach((row, r) => {
-        const rowCells = f.resolved.cells?.[r] ?? [];
-        rowCells.forEach((cell, c) => {
-          if (!cell) return;
-          const colLabel = f.columns?.[c] ? `${row.label} (${f.columns[c]})` : row.label;
-          shows.push({
-            label: colLabel,
-            value: cell.display,
-            ...(cell.source ? { source: cell.source } : {}),
-          });
-        });
-      });
-    }
-    if (f.resolved.refs) {
-      for (const r of f.resolved.refs) {
-        shows.push({
-          label: r.ref,
-          value: r.display,
-          ...(r.source ? { source: r.source } : {}),
-        });
-      }
-    }
-    return {
-      id: f.id,
-      title: f.title,
-      shows,
-    };
-  });
-
   if (dryRun || errors.length > 0) {
     const figuresOnly = !draft.one_pager && !(draft.chapters?.length);
     const next: McpNextStep[] = [];
@@ -2010,7 +1953,7 @@ async function handleSaveTeardownReport(
         ok: errors.length === 0,
         errors,
         warnings,
-        figures: figuresPreview,
+        figures: resolved.shown,
         ...(figuresOnly ? {} : { lengths: lengthCheck.lengths }),
       },
       { notices, next },
@@ -2018,7 +1961,18 @@ async function handleSaveTeardownReport(
   }
 
   const teardownId = randomUUID();
-  const cited = [...new Set([...citedNumbers(draft), ...figRes.referencedEvidence])];
+  const answers = { reg, findings: validFindings, now, numbersOf: refs.numbersOf };
+  const keyFacts = savedKeyFacts(answers, draft.cover_lines);
+  const scorecard = draft.include_scorecard ? savedScorecard(answers, draft.score_basis) : null;
+  const cited = new Set([
+    ...citedNumbers(draft),
+    ...shownEvidence(figures, keyFacts, scorecard),
+    ...Object.values(resolved.dataBlocks.refs ?? {}).flat(),
+  ]);
+  // The agent has nothing left to do about a judgment recorded as not judged, but a reader finds no
+  // answer to it in the report
+  const judged = validFindings.filter((f) => f.extra?.unjudged !== true);
+  const { answered, ...open } = openQuestions(required, coverageOf(reg, judged, now));
   const createdAt = now.toISOString();
   const saved = await ports.siteResearch.saveTeardown({
     id: teardownId,
@@ -2030,11 +1984,11 @@ async function handleSaveTeardownReport(
     mode: plan.mode,
     focus: plan.focus,
     onePager: draft.one_pager!,
-    keyFacts: buildKeyFacts(validFindings),
+    keyFacts,
     chapters: draft.chapters ?? [],
-    figures: figRes.resolved,
-    dataBlocks: panels,
-    scorecard: draft.include_scorecard === false ? null : buildScorecard(validFindings),
+    figures,
+    dataBlocks: resolved.dataBlocks,
+    scorecard,
     coverage: {
       questionsTotal: required.size,
       questionsAnswered: answered,
@@ -2044,10 +1998,9 @@ async function handleSaveTeardownReport(
         : [...required.keys()].some((id) => id.startsWith("hands_on."))
           ? "included"
           : "not_in_scope",
-      missing,
-      expired,
+      ...open,
     },
-    evidenceNos: cited,
+    evidenceNos: [...cited],
     versions: { registry: reg.version },
     createdAt,
   });

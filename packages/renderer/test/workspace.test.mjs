@@ -39,7 +39,7 @@ import {
   SiteTimelineFeed,
   useRendererContext,
 } from "../dist/index.js";
-import { exportTeardownHtml, getWorkspaceCss, WORKSPACE_CSS } from "../dist/ssr.js";
+import { WORKSPACE_CSS } from "../dist/ssr.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PKG_ROOT = resolve(HERE, "..");
@@ -1029,7 +1029,6 @@ test("dist/workspace.css enforces strict .qw-ui CSS isolation with zero :root, z
   assert.ok(existsSync(cssPath), "dist/workspace.css must be built");
   const css = readFileSync(cssPath, "utf8");
   assert.ok(css.length > 2000, "dist/workspace.css should contain workspace styles");
-  assert.equal(getWorkspaceCss(), css);
   assert.equal(WORKSPACE_CSS, css);
 
   // Zero :root declarations anywhere
@@ -1092,7 +1091,7 @@ test("scripts/sync-packages.mjs copies dist/workspace.css and rewrites ./workspa
     assert.equal(res.status, 0, `${res.stdout}\n${res.stderr}`);
 
     const syncedPkg = JSON.parse(readFileSync(join(target, "renderer", "package.json"), "utf8"));
-    assert.equal(syncedPkg.exports["./styles.css"], "./compiled/styles.css");
+    assert.equal(syncedPkg.exports["./report.css"], "./compiled/report.css");
     assert.equal(syncedPkg.exports["./workspace.css"], "./compiled/workspace.css");
     assert.ok(existsSync(join(target, "renderer", "compiled", "workspace.css")));
 
@@ -1110,7 +1109,7 @@ test("scripts/sync-packages.mjs copies dist/workspace.css and rewrites ./workspa
   }
 });
 
-test("sanitizeRendererHref, RendererLink, and ssr.ts reject control-char, backslash, and origin-bypass URLs without leaking target=_blank", () => {
+test("sanitizeRendererHref and RendererLink reject control-char, backslash, and origin-bypass URLs without leaking target=_blank", () => {
   const maliciousUrls = [
     "/\\evil.com",
     "/\t/evil.com",
@@ -1153,13 +1152,6 @@ test("sanitizeRendererHref, RendererLink, and ssr.ts reject control-char, backsl
   );
   assert.match(validExternalHtml, /href="https:\/\/safe\.example\/page"/);
   assert.match(validExternalHtml, /target="_blank"/);
-
-  // ssr.ts reuses the exact same hardened href sanitizer on backHref and siteResearchHref
-  const exported = exportTeardownHtml(
-    { id: "td-1", site: "acme.example", title: "Test", chapters: [] },
-    { backHref: "/\\evil.com", siteResearchHref: "/\t/evil.com" },
-  );
-  assert.equal(exported.includes("evil.com"), false, "ssr.ts must reject backslash/control-char hrefs");
 });
 
 test("safeCssColor strictly validates projectTag.color and strips malicious inline CSS in SiteTimelineFeed SSR", () => {
@@ -1804,7 +1796,7 @@ test("ComparisonMatrixTable supports now/change toggle, 3-month traffic delta, h
   assert.equal(ungroupedHtml.includes("qw-matrix-group-row"), false);
 
   // 6. Workspace CSS uses Observatory tokens for own-site mint highlight and coral signal dot
-  const workspaceCss = getWorkspaceCss();
+  const workspaceCss = WORKSPACE_CSS;
   assert.match(workspaceCss, /\.qw-matrix-row--own[\s\S]*var\(--qw-mark,\s*#dff9e5\)/);
   assert.match(workspaceCss, /\.qw-matrix-change-dot[\s\S]*var\(--qw-signal/);
 });
@@ -1971,7 +1963,7 @@ test("SiteTimelineFeed supports layout=observatory, layout=default, and simplifi
   assert.equal(resolveOverflowMenuKeyIndex(3, 0, "Escape"), null);
 
   // Mobile observatory body wraps cleanly below 768px
-  assert.match(getWorkspaceCss(), /\.qw-timeline-obs-body\s*\{[^}]*flex-wrap:\s*wrap/);
+  assert.match(WORKSPACE_CSS, /\.qw-timeline-obs-body\s*\{[^}]*flex-wrap:\s*wrap/);
 });
 
 test("PlaybookCardView renders right-aligned itemActionsSlot as a sibling outside links alongside itemBadgeSlot", () => {

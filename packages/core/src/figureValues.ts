@@ -1,0 +1,397 @@
+// Reads the values that the figures of a draft cite: evidence (e12), findings (f:<finding ID>), and
+// data questions (b:<question ID>, with .<field> for one field of the answer). Whoever saves a
+// teardown resolves its figures here, so a reference shows the same value wherever it is saved.
+
+import { ANSWERS_SCHEMA } from "./contract.js";
+import { type CoverageFinding, findingIsFresh } from "./coverage.js";
+import type { DraftFigure, DraftProblem } from "./draft.js";
+import type { ClaimType } from "./rules.js";
+import type { Registry } from "./registry.js";
+
+const EVIDENCE_ID_RE = /^e[1-9]\d*$/;
+const DATA_REF_RE = /^b:([a-z][a-z_]*\.[a-z][a-z_]*)(?:\.([a-z][a-z_]*))?$/;
+const SHA256_RE = /^[a-f0-9]{64}$/;
+
+/** Characters of a finding's sentence shown in one cell. */
+const STATEMENT_LIMIT = 300;
+
+/** The value behind one reference. */
+export interface ResolvedValue {
+  /** The reference as written; empty for a constant. */
+  ref: string;
+  /** The value as text. */
+  display: string;
+  /** The value itself; null for evidence and for a finding quoted by its sentence. */
+  value: unknown;
+  /** Claim type of the finding; null for evidence. */
+  claim_type: ClaimType | null;
+  /** The first evidence ID behind the value, the reference itself without one; empty for a constant. */
+  source: string;
+}
+
+export interface ResolvedFigure extends DraftFigure {
+  resolved: {
+    /** Values of `rows[r].cells[c]`; null for text cells. */
+    cells: Array<Array<ResolvedValue | null>>;
+    /** Values of the figure's `refs`; a list comes with its items as rows. */
+    refs: Array<ResolvedValue & { rows?: Array<{ label: string; display: string }> }>;
+  };
+}
+
+/** Data behind a data block, with the evidence IDs it came from. */
+export interface BlockData {
+  data: unknown;
+  refs: string[];
+}
+
+/** What a dry run shows for each cell or reference. */
+export interface ShownValue {
+  label: string;
+  value: string;
+  source?: string;
+}
+
+/** What figures read of a finding. */
+export interface CitedFinding {
+  question: string;
+  status: string;
+  claimType: ClaimType | null;
+  value: unknown;
+  statement: string;
+}
+
+/** What figures read of an evidence line. */
+export interface EvidenceInfo {
+  kind: string;
+  quote: string | null;
+  author: string | null;
+  published_at: string | null;
+  observed_at?: string | null;
+  title?: string | null;
+  source_name?: string | null;
+  url: string | null;
+  /** Images and files the server saved with this evidence. */
+  media_sha256?: string[];
+}
+
+export interface RefContext<F extends CitedFinding = CitedFinding> {
+  reg: Registry;
+  /** Valid findings by finding ID. */
+  findings: ReadonlyMap<string, F>;
+  /** The finding each data question reads, see `latestFindings`. */
+  latestByQuestion: ReadonlyMap<string, F>;
+  /** Evidence by evidence ID. */
+  evidence: ReadonlyMap<string, EvidenceInfo>;
+  /** Evidence IDs behind a finding. */
+  numbersOf: (finding: F) => readonly string[];
+}
+
+export type RefResult =
+  | { ok: true; resolved: ResolvedValue; list?: unknown[] }
+  | { ok: false; problem: string };
+
+/** The part of a stored evidence line that figures read. An observation reads as its steps. */
+export function evidenceInfo(line: Readonly<Record<string, unknown>>): EvidenceInfo {
+  const text = (value: unknown) => (typeof value === "string" ? value : null);
+  const steps = Array.isArray(line.steps) ? line.steps.map(String).join("\n") : null;
+  const media = Array.isArray(line.media_sha256) ? line.media_sha256 : [];
+  return {
+    kind: String(line.kind ?? "quote"),
+    quote: text(line.quote) ?? (steps || null),
+    author: text(line.author),
+    published_at: text(line.published_at),
+    observed_at: text(line.observed_at),
+    title: text(line.title),
+    source_name: text(line.source_name),
+    url: text(line.url),
+    media_sha256: [
+      ...new Set(media.filter((sha): sha is string => typeof sha === "string" && SHA256_RE.test(sha))),
+    ],
+  };
+}
+
+/** The newest fresh finding on each question; the user's own come before official ones. */
+export function latestFindings<F extends CoverageFinding & { layer: string; version: number }>(
+  reg: Registry,
+  findings: readonly F[],
+  now: Date,
+): Map<string, F> {
+  const latest = new Map<string, F>();
+  const ordered = findings
+    .filter((finding) => findingIsFresh(reg, finding, now))
+    .sort((a, b) => (a.layer === b.layer ? b.version - a.version : a.layer === "private" ? -1 : 1));
+  for (const finding of ordered)
+    if (!latest.has(finding.question)) latest.set(finding.question, finding);
+  return latest;
+}
+
+const formatNumber = (value: number) =>
+  value.toLocaleString("en-US", { maximumFractionDigits: 2 });
+
+/** A value as the text of one cell; null for nothing and for lists, which take a row per item. */
+export function displayValue(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "number") return formatNumber(value);
+  if (typeof value === "string") return value;
+  if (typeof value === "boolean") return value ? "yes" : "no";
+  if (Array.isArray(value)) return null;
+  if (typeof value !== "object") return String(value);
+  const fields = value as Record<string, unknown>;
+  if (typeof fields.low === "number") {
+    const range =
+      typeof fields.high === "number" && fields.high !== fields.low
+        ? `${formatNumber(fields.low)}\u2013${formatNumber(fields.high)}`
+        : formatNumber(fields.low);
+    const currency = typeof fields.currency === "string" ? `${fields.currency} ` : "";
+    const per =
+      typeof fields.period === "string"
+        ? ` per ${fields.period}`
+        : typeof fields.unit === "string"
+          ? ` ${fields.unit.replace(/_/g, " ")}`
+          : "";
+    return `${currency}${range}${per}`;
+  }
+  if (typeof fields.value === "number" || typeof fields.value === "string")
+    return String(fields.value);
+  return JSON.stringify(value).slice(0, 200);
+}
+
+interface AnswerShape {
+  properties?: Readonly<Record<string, AnswerShape>>;
+  items?: AnswerShape;
+}
+
+/**
+ * List items with their fields in the order the question defines them, what an item is called first.
+ * A row is labelled by its first text field and drawn at its first number, and a store may hand the
+ * fields back in an order of its own.
+ */
+function inDefinedOrder(items: readonly unknown[], question: string, field: string | null): unknown[] {
+  const answer = ANSWERS_SCHEMA.$defs[question] as AnswerShape | undefined;
+  const list = field === null ? answer : answer?.properties?.[field];
+  const order = Object.keys(list?.items?.properties ?? {});
+  const rank = (key: string) => (order.includes(key) ? order.indexOf(key) : order.length);
+  return items.map((item) =>
+    item && typeof item === "object" && !Array.isArray(item)
+      ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => rank(a) - rank(b)))
+      : item,
+  );
+}
+
+/** One item of a list as a row: its first text field is the label, the rest reads "key: value". */
+function listRow(item: unknown): { label: string; display: string } {
+  if (!item || typeof item !== "object") return { label: String(item), display: String(item) };
+  const entries = Object.entries(item as Record<string, unknown>);
+  const labelEntry = entries.find(([, value]) => typeof value === "string");
+  return {
+    label: labelEntry ? String(labelEntry[1]) : "",
+    display: entries
+      .filter((entry) => entry !== labelEntry)
+      .map(([key, value]) => `${key}: ${displayValue(value) ?? JSON.stringify(value)}`)
+      .join(", "),
+  };
+}
+
+/**
+ * Resolves one reference. In a cell a list is refused, since it takes a row per item. `statement`
+ * reads a finding by its sentence instead of its value, for the two sides of a contrast.
+ */
+export function resolveRef<F extends CitedFinding>(
+  ctx: RefContext<F>,
+  ref: string,
+  inCell: boolean,
+  statement = false,
+): RefResult {
+  if (EVIDENCE_ID_RE.test(ref)) {
+    const line = ctx.evidence.get(ref);
+    if (!line)
+      return { ok: false, problem: `${ref} is not one of your evidence IDs for this site` };
+    return {
+      ok: true,
+      resolved: {
+        ref,
+        display: line.quote ?? line.title ?? "(observation)",
+        value: null,
+        claim_type: null,
+        source: ref,
+      },
+    };
+  }
+  const sourceOf = (finding: F) => ctx.numbersOf(finding)[0] ?? ref;
+  const fromFinding = (finding: F, field: string | null): RefResult => {
+    let value = finding.value;
+    if (field !== null) {
+      if (
+        value === null ||
+        typeof value !== "object" ||
+        Array.isArray(value) ||
+        !Object.hasOwn(value, field)
+      )
+        return { ok: false, problem: `${finding.question} has no field "${field}"` };
+      value = (value as Record<string, unknown>)[field];
+      if (value === undefined)
+        return { ok: false, problem: `${finding.question} has no field "${field}"` };
+    }
+    if (value === null || value === undefined)
+      return { ok: false, problem: `${ref} has no value (${finding.status})` };
+    const resolved = { ref, value, claim_type: finding.claimType, source: sourceOf(finding) };
+    if (!Array.isArray(value))
+      return { ok: true, resolved: { ...resolved, display: displayValue(value) ?? "" } };
+    if (inCell)
+      return {
+        ok: false,
+        problem: `${ref} is a list; put it in the figure's refs so it expands into rows`,
+      };
+    const list = inDefinedOrder(value, finding.question, field);
+    return { ok: true, resolved: { ...resolved, value: list, display: `${list.length} items` }, list };
+  };
+  if (ref.startsWith("f:")) {
+    const finding = ctx.findings.get(ref.slice(2));
+    if (!finding)
+      return {
+        ok: false,
+        problem: `no valid finding has the ID ${ref.slice(2)} in your site research for this site`,
+      };
+    if (!statement) return fromFinding(finding, null);
+    return {
+      ok: true,
+      resolved: {
+        ref,
+        display: finding.statement.slice(0, STATEMENT_LIMIT),
+        value: null,
+        claim_type: finding.claimType,
+        source: sourceOf(finding),
+      },
+    };
+  }
+  const [, question = "", field] = DATA_REF_RE.exec(ref) ?? [];
+  const info = ctx.reg.questions.get(question);
+  if (info?.kind !== "data")
+    return { ok: false, problem: `${question || ref} is not a data question` };
+  if (info.paramMin !== null)
+    return {
+      ok: false,
+      problem: `${question} has one finding per item; cite the one you mean with f:<finding_id>`,
+    };
+  const finding = ctx.latestByQuestion.get(question);
+  if (!finding)
+    return {
+      ok: false,
+      problem: `${question} has no fresh data in your site research for this site yet`,
+    };
+  return fromFinding(finding, field ?? null);
+}
+
+/** Resolves every reference of `figures[k]`; the ones that cannot be resolved go to `problems`. */
+function resolveFigure<F extends CitedFinding>(
+  ctx: RefContext<F>,
+  figure: DraftFigure,
+  k: number,
+  problems: DraftProblem[],
+): { figure: ResolvedFigure; shows: ShownValue[] } {
+  const shows: ShownValue[] = [];
+  const cells = (figure.rows ?? []).map((row, r) =>
+    row.cells.map((cell, c): ResolvedValue | null => {
+      const label = figure.columns?.[c] ? `${row.label} \u00b7 ${figure.columns[c]}` : row.label;
+      if (cell.text !== undefined) {
+        shows.push({ label, value: cell.text });
+        return null;
+      }
+      // A constant of a calculation is exact and has no source
+      if (cell.value !== undefined) {
+        const display = displayValue(cell.value) ?? String(cell.value);
+        shows.push({ label, value: display });
+        return { ref: "", display, value: cell.value, claim_type: "verified", source: "" };
+      }
+      if (!cell.ref) return null;
+      const result = resolveRef(ctx, cell.ref, true, figure.kind === "bull_bear");
+      if (!result.ok) {
+        problems.push({
+          code: "UNRESOLVED_REF",
+          path: `figures[${k}].rows[${r}].cells[${c}].ref`,
+          problem: result.problem,
+        });
+        return null;
+      }
+      const { display, source } = result.resolved;
+      shows.push({ label, value: display, source });
+      return result.resolved;
+    }),
+  );
+  const refs = (figure.refs ?? []).flatMap((ref, i) => {
+    const result = resolveRef(ctx, ref, false);
+    if (!result.ok) {
+      problems.push({
+        code: "UNRESOLVED_REF",
+        path: `figures[${k}].refs[${i}]`,
+        problem: result.problem,
+      });
+      return [];
+    }
+    const { display, source } = result.resolved;
+    const rows = result.list?.map(listRow);
+    if (rows) for (const row of rows) shows.push({ label: row.label, value: row.display, source });
+    else shows.push({ label: ref, value: display, source });
+    return [{ ...result.resolved, ...(rows ? { rows } : {}) }];
+  });
+  return { figure: { ...figure, resolved: { cells, refs } }, shows };
+}
+
+export interface ResolvedFigures {
+  figures: ResolvedFigure[];
+  /** By position, whether nothing is wrong with a figure so far, so that it can be finished. */
+  sound: boolean[];
+  /** What each cell and reference shows, for a dry run. */
+  shown: Array<{ id: string; title: string; shows: ShownValue[] }>;
+  /** Data of the blocks the figures draw, by block ID, plus `refs`: evidence IDs by block ID. */
+  dataBlocks: Record<string, unknown>;
+  problems: DraftProblem[];
+}
+
+/**
+ * Fills in the values of a draft's figures. `shape` are the problems found with their structure,
+ * and `blockData` gives the data of a block when there is something to draw. A figure with a problem
+ * is not sound: finishing it would only report the same mistake again in other words.
+ */
+export async function resolveDraftFigures<F extends CitedFinding>(
+  ctx: RefContext<F>,
+  figures: readonly DraftFigure[],
+  shape: readonly DraftProblem[],
+  blockData: (block: string) => Promise<BlockData | null>,
+): Promise<ResolvedFigures> {
+  const out: ResolvedFigures = {
+    figures: [],
+    sound: [],
+    shown: [],
+    dataBlocks: {},
+    problems: [],
+  };
+  const blockRefs: Record<string, string[]> = {};
+  for (const [k, draft] of figures.entries()) {
+    const path = `figures[${k}]`;
+    const before = out.problems.length;
+    const { figure, shows } = resolveFigure(ctx, draft, k, out.problems);
+    if (draft.kind === "data_block" && draft.block) {
+      const found = await blockData(draft.block);
+      if (found) {
+        out.dataBlocks[draft.block] = found.data;
+        blockRefs[draft.block] = found.refs;
+        shows.push({ label: draft.block, value: "data snapshot taken when the draft is saved" });
+      } else {
+        out.problems.push({
+          code: "NO_BLOCK_DATA",
+          path: `${path}.block`,
+          problem: `there is no ${draft.block} data for this site yet; leave this block out`,
+        });
+      }
+    }
+    out.figures.push(figure);
+    out.sound.push(
+      out.problems.length === before &&
+        !shape.some((problem) => problem.path === path || problem.path.startsWith(`${path}.`)),
+    );
+    out.shown.push({ id: draft.id, title: draft.title, shows });
+  }
+  if (Object.keys(blockRefs).length) out.dataBlocks.refs = blockRefs;
+  return out;
+}

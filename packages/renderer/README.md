@@ -1,39 +1,59 @@
 # @quietwinners/renderer
 
-React report, figure, data-block, and local site-research renderer for Quiet Winners, with server-side rendering and zero-network standalone HTML export.
+The Quiet Winners report page, the workspace components, and export of a report as one offline HTML file.
 
-## Features
+## Report page
 
-- **Pure React report components**: `TeardownView`, `FigureBody`, `TrafficArea`, `SeoFigure`, `ClusterFigure`, `AdsFigure`, `ProductFigures`, `RadarChart`, `ScoreStars`, `FactStrip`, `QuoteCards`, `BuildPlan`, `CalcView`, `TeardownText`, and `TeardownFigureView`.
-- **Shared pure presentational workspace components**: `ComparisonMatrixTable`, `SiteLiveCardGrid`, `PlaybookCardView`, and `SiteTimelineFeed`, all scoped under `.qw-ui` with injectable action, notice, and link slots.
-- **Customizable host environment**: Inject locale, message catalogs, `renderLink`, `ScrollContainer`, `formatters` (`formatNumber`, `formatCurrency`, `formatPercent`, `formatDate`, `formatMonth`), and favicon resolvers via `RendererProvider` and `useRendererContext`.
-- **All 14 figure kinds + 5 data blocks**: Renders `kpis`, `bars`, `line`, `share`, `change`, `calc`, `bull_bear`, `table` (plain, verdict, steps, grouped, timeline), `probe_log`, `contrast`, `quotes`, `build_plan`, `screenshot`, `media`, plus `traffic-block`, `seo-panel`, `cluster-panel`, `ads-panel`, and `product-panel`.
-- **Zero-network standalone HTML export**: `exportTeardownHtml`, `renderDashboardHtml`, and `renderSiteResearchHtml` render the exact same React components on the server via `renderToStaticMarkup` with inline CSS, dark/light theme switching, print styles, and client-side search/navigation helpers.
-- **Strict XSS and network hardening**: Markdown rendering disables raw HTML injection and remote Markdown images, blocks `javascript:`, `data:`, and `vbscript:` links across prose, figures, evidence links, and SSR wrappers, and emits a strict Content Security Policy `<meta>` tag on exported documents.
+One page draws every report: an overview, up to six chapters with numbered sections, figures, and margin sources, and a list of all sources. It is imported file by file from `@quietwinners/renderer/report/…`:
 
-## Usage
+```tsx
+import "@quietwinners/renderer/report.css";
 
-Import pure React components and data helpers from the browser-safe root entry (`@quietwinners/renderer`), and Node SSR / HTML export helpers from `@quietwinners/renderer/ssr`:
+import { loadReportMessages } from "@quietwinners/renderer/report/lib/copy";
+import { ReportPage } from "@quietwinners/renderer/report/ReportPage";
+import { savedTeardownReport } from "@quietwinners/renderer/report/savedTeardown";
 
-```ts
-import {
-  exportTeardownHtml,
-  renderDashboardHtml,
-  renderSiteResearchHtml,
-  renderTeardownToHtml,
-} from "@quietwinners/renderer/ssr";
+await loadReportMessages("en");
+const { report, ledger, evidence } = savedTeardownReport(teardown, "en");
 
-const fragment = renderTeardownToHtml(teardown);
-const standaloneHtml = exportTeardownHtml(teardown, { theme: "light" });
-const dashboardHtml = renderDashboardHtml(dashboardData, { cspImgSrc: "'self' data:" });
-const siteResearchHtml = renderSiteResearchHtml(siteResearchData, { cspImgSrc: "'self' data:" });
+<ReportPage
+  report={report}
+  page="cover"
+  access={{ state: "full" }}
+  ledger={ledger}
+  evidence={evidence}
+  mediaUrl={(path) => `/files/${path}`}
+  hrefFor={(page, hash) => `?page=${page}${hash ? `#${hash}` : ""}`}
+/>;
 ```
 
-## Styles
+- `savedTeardownReport` turns a saved teardown into what the page reads. The page never asks where a report came from: what a teardown has, such as save details or gaps, is shown; what it lacks is left out.
+- A report is worded in the language it is written in: English, Simplified and Traditional Chinese, Japanese, Korean, Spanish, or Brazilian Portuguese. Load that language before rendering; on a server, import `report/lib/allLocales` once instead.
+- `configureReportUi` (in `report/ui`) registers the links, scroll areas, dialogs, and site icons of an app that has its own. Without it the page uses plain elements and shows sites by their initial.
+- `ReportPage` takes `slots`, `access`, and `onAction` for hosts that add content of their own, show a report in part, or count what readers do.
 
-Import the report/viewer stylesheet and/or the isolated `.qw-ui` workspace stylesheet in browser apps:
+`@quietwinners/renderer/report.css` is complete, in light and dark: the system setting decides unless `<html data-theme>` names one. An app with a design system of its own imports `@quietwinners/renderer/report/report.css` instead and sets the custom properties listed in `report/standalone.css`.
+
+## Figures of a draft
+
+`finishFigure` (in `report/finishFigure`) turns a figure of a teardown draft, its values filled in, into what the page draws, or says which part of the draft to change. A dry run and a save both use it, so a figure that saves also draws.
+
+## One HTML file
 
 ```ts
-import "@quietwinners/renderer/styles.css";
-import "@quietwinners/renderer/workspace.css";
+import { exportTeardownHtml } from "@quietwinners/renderer/ssr";
+
+const html = exportTeardownHtml(teardown, { language: "en" });
 ```
+
+Every page of the report under one another, ready to read, search, or print. Styles are inlined, nothing is folded away, source numbers link to the source list, and the file asks nobody for anything: its Content Security Policy allows only its own script, for light and dark, printing, and copying the starter prompt.
+
+## Workspace components
+
+`ComparisonMatrixTable`, `SiteLiveCardGrid`, `PlaybookCardView`, and `SiteTimelineFeed` come from the package root, with styles in `@quietwinners/renderer/workspace.css`, scoped under `.qw-ui`. `RendererProvider` injects messages, formatters, links, scroll areas, and site icons.
+
+`renderDashboardHtml` and `renderSiteResearchHtml` (in `ssr`) are the plain pages of a viewer without the web app, styled by `@quietwinners/renderer/viewer.css`.
+
+## Untrusted text
+
+Reports quote the open web. Raw HTML and remote images in Markdown are never rendered, only `http(s)` links become links, and saved media is drawn only through the address `mediaUrl` returns.

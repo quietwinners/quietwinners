@@ -3,8 +3,11 @@ export type WorkspaceRoute =
   | { page: "brief" }
   | { page: "sites"; host: string | null }
   | { page: "library" }
+  | { page: "teardown"; id: string }
   | { page: "playbooks"; playbookId: string | null }
   | { page: "settings" };
+
+const TEARDOWN_PATH_RE = /^\/teardowns\/([^/]+)$/;
 
 export function parseWorkspaceRoute(pathname: string, hasProjects = true): WorkspaceRoute {
   const clean = pathname.replace(/\/+$/, "") || "/";
@@ -33,6 +36,14 @@ export function parseWorkspaceRoute(pathname: string, hasProjects = true): Works
   if (clean === "/library") {
     return { page: "library" };
   }
+  const teardownId = TEARDOWN_PATH_RE.exec(clean)?.[1];
+  if (teardownId) {
+    try {
+      return { page: "teardown", id: decodeURIComponent(teardownId) };
+    } catch {
+      return { page: "library" };
+    }
+  }
   if (clean === "/playbooks") {
     return { page: "playbooks", playbookId: null };
   }
@@ -51,20 +62,20 @@ export function parseWorkspaceRoute(pathname: string, hasProjects = true): Works
   return hasProjects ? { page: "matrix" } : { page: "library" };
 }
 
+/** Whether the app shows this address itself. The server sends the files of a teardown. */
 export function isSpaInternalPath(href: string): boolean {
   if (!href.startsWith("/") || href.startsWith("//")) return false;
-  if (href.startsWith("/teardowns/") || href.startsWith("/api/") || href === "/styles.css") {
-    return false;
-  }
+  const path = href.split(/[?#]/)[0] ?? "";
   return (
-    href === "/" ||
-    href === "/matrix" ||
-    href === "/brief" ||
-    href === "/sites" ||
-    href.startsWith("/sites/") ||
-    href === "/library" ||
-    href === "/playbooks" ||
-    href.startsWith("/playbooks/") ||
-    href === "/settings"
+    path === "/" ||
+    path === "/matrix" ||
+    path === "/brief" ||
+    path === "/sites" ||
+    path.startsWith("/sites/") ||
+    path === "/library" ||
+    TEARDOWN_PATH_RE.test(path) ||
+    path === "/playbooks" ||
+    path.startsWith("/playbooks/") ||
+    path === "/settings"
   );
 }

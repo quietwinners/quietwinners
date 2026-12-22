@@ -1,53 +1,34 @@
-// Server-side HTML rendering and zero-network standalone HTML export backed by React SSR.
+// HTML documents rendered on the server: a saved teardown as one self-contained file, and the pages of
+// a viewer without the web app.
 
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { createElement } from "react";
+import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { TeardownView } from "./components/TeardownView.js";
-import { RendererProvider, sanitizeRendererHref } from "./i18n.js";
+import { RendererProvider } from "./i18n.js";
 import { DEFAULT_MESSAGES } from "./messages.js";
-import type {
-  DashboardData,
-  SiteResearchData,
-  TeardownData,
-  ViewerRenderOptions,
-} from "./types.js";
+import "./report/lib/allLocales.js";
+import { type Lang, uiLocaleOf } from "./report/lib/langs.js";
+import { type SavedTeardown, savedTeardownReport } from "./report/savedTeardown.js";
+import { WholeReport } from "./report/WholeReport.js";
+import type { DashboardData, SiteResearchData, ViewerRenderOptions } from "./types.js";
 import { DashboardView, SiteResearchView } from "./viewer.js";
 
-let cachedCss: string | null = null;
-let cachedWorkspaceCss: string | null = null;
-
-/**
- * Loads the bundled renderer CSS emitted alongside the compiled package (`dist/styles.css`).
- */
-export function getRendererCss(): string {
-  if (cachedCss !== null) return cachedCss;
+function builtCss(name: string): string {
   try {
-    cachedCss = readFileSync(new URL("./styles.css", import.meta.url), "utf8");
-    return cachedCss;
+    return readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
   } catch {
     return "";
   }
 }
 
-export const RENDERER_CSS: string = getRendererCss();
-
-/**
- * Loads the isolated workspace CSS emitted alongside the compiled package (`dist/workspace.css`).
- */
-export function getWorkspaceCss(): string {
-  if (cachedWorkspaceCss !== null) return cachedWorkspaceCss;
-  try {
-    cachedWorkspaceCss = readFileSync(new URL("./workspace.css", import.meta.url), "utf8");
-    return cachedWorkspaceCss;
-  } catch {
-    return "";
-  }
-}
-
-export const WORKSPACE_CSS: string = getWorkspaceCss();
+/** Styles of the viewer pages (`dist/viewer.css`). */
+export const VIEWER_CSS: string = builtCss("viewer.css");
+/** Styles of the workspace components (`dist/workspace.css`). */
+export const WORKSPACE_CSS: string = builtCss("workspace.css");
+/** Styles of the report page with colors and fonts of its own (`dist/report.css`). */
+export const REPORT_CSS: string = builtCss("report.css");
 
 export function escapeHtml(input: string): string {
   return input
@@ -72,278 +53,180 @@ function sanitizeCspImgSrc(raw: string | undefined): string {
   return cleaned || "data:";
 }
 
-function buildContentSecurityPolicy(cspImgSrc?: string): string {
-  const imgSrc = sanitizeCspImgSrc(cspImgSrc);
-  return `default-src 'none'; style-src 'unsafe-inline'; script-src ${STANDALONE_SCRIPT_CSP_HASH}; img-src ${imgSrc}; base-uri 'none'; form-action 'none'`;
-}
-
 function safeCssForStyleTag(css: string): string {
   return css.replace(/<\/style/gi, "<\\/style");
 }
 
-function sanitizeHref(href: string | null | undefined): string | null {
-  return sanitizeRendererHref(href, false);
-}
-
-const STANDALONE_INTERACTION_SCRIPT = `(function(){
+// Everything these documents do without a server: light and dark, printing, copying the starter
+// prompt, and filtering the dashboard.
+const DOCUMENT_SCRIPT = `(function () {
   var root = document.documentElement;
+  var KEY = "qw-viewer-theme";
   try {
-    var saved = localStorage.getItem("qw-viewer-theme");
+    var saved = localStorage.getItem(KEY);
     if (saved === "dark" || saved === "light") root.setAttribute("data-theme", saved);
   } catch (e) {}
 
   function toggleTheme() {
-    var cur = root.getAttribute("data-theme");
-    var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-    var next = cur === "dark" ? "light" : cur === "light" ? "dark" : (prefersDark ? "light" : "dark");
+    var now = root.getAttribute("data-theme");
+    if (!now) now = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    var next = now === "dark" ? "light" : "dark";
     root.setAttribute("data-theme", next);
-    try { localStorage.setItem("qw-viewer-theme", next); } catch (e) {}
+    try { localStorage.setItem(KEY, next); } catch (e) {}
   }
 
-  document.addEventListener("click", function(ev) {
-    var target = ev.target && ev.target.closest ? ev.target : null;
+  function copyPrompt(button) {
+    var card = button.closest(".rq-prompt");
+    var body = card && card.querySelector(".rq-prompt-body");
+    if (!body) return;
+    var select = function () { getSelection().selectAllChildren(body); };
+    if (!navigator.clipboard) { select(); return; }
+    var lines = Array.prototype.map.call(body.children, function (line) { return line.textContent; });
+    navigator.clipboard.writeText(lines.join("\\n")).then(function () {
+      var label = button.querySelector("span");
+      var before = label.textContent;
+      label.textContent = button.getAttribute("data-copied") || before;
+      setTimeout(function () { label.textContent = before; }, 1500);
+    }, select);
+  }
+
+  document.addEventListener("click", function (event) {
+    var target = event.target && event.target.closest ? event.target : null;
     if (!target) return;
-
-    var themeBtn = target.closest("[data-qw-theme-toggle]");
-    if (themeBtn) { toggleTheme(); return; }
-
-    var printBtn = target.closest("[data-qw-print-btn]");
-    if (printBtn) { window.print(); return; }
-
-    var viewBtn = target.closest("[data-qw-view-btn]");
-    if (viewBtn) {
-      var panel = viewBtn.closest("[data-qw-panel]");
-      var nextView = viewBtn.getAttribute("data-qw-view-btn");
-      if (panel && nextView) {
-        panel.setAttribute("data-qw-view", nextView);
-        panel.querySelectorAll("[data-qw-view-btn]").forEach(function(b) {
-          var active = b.getAttribute("data-qw-view-btn") === nextView;
-          b.classList.toggle("is-active", active);
-          b.setAttribute("aria-pressed", active ? "true" : "false");
-        });
-        panel.querySelectorAll("[data-qw-slot]").forEach(function(slot) {
-          slot.hidden = slot.getAttribute("data-qw-slot") !== nextView;
-        });
-      }
-      return;
-    }
-
-    var tallBtn = target.closest("[data-qw-tall-btn]");
-    if (tallBtn) {
-      var tall = tallBtn.closest("[data-qw-tall]");
-      if (tall) {
-        var open = tall.classList.toggle("is-open");
-        tallBtn.setAttribute("aria-expanded", open ? "true" : "false");
-        var collapseLabel = tallBtn.getAttribute("data-qw-collapse-label") || "Collapse image";
-        var expandLabel = tallBtn.getAttribute("data-qw-expand-label") || "Show full image";
-        tallBtn.textContent = open ? collapseLabel : expandLabel;
-      }
-      return;
-    }
-
-    var copyBtn = target.closest("[data-qw-copy-btn]");
-    if (copyBtn) {
-      var wrap = copyBtn.closest("[data-qw-code-wrap]");
-      var codeEl = wrap && wrap.querySelector("pre code");
-      if (codeEl && navigator.clipboard) {
-        navigator.clipboard.writeText(codeEl.textContent || "").then(function() {
-          var orig = copyBtn.textContent;
-          copyBtn.textContent = copyBtn.getAttribute("data-qw-copied-label") || "Copied";
-          setTimeout(function() { copyBtn.textContent = orig; }, 1500);
-        });
-      }
-      return;
-    }
-
-    var anchor = target.closest("a[href^='#src-'], a[href^='#fig-']");
-    if (anchor) {
-      var id = (anchor.getAttribute("href") || "").slice(1);
-      var dest = id && document.getElementById(id);
-      if (dest) {
-        ev.preventDefault();
-        dest.scrollIntoView({ behavior: "smooth", block: "center" });
-        dest.classList.remove("mt-flash");
-        void dest.offsetWidth;
-        dest.classList.add("mt-flash");
-        setTimeout(function() { dest.classList.remove("mt-flash"); }, 1600);
-      }
+    if (target.closest("[data-qw-theme-toggle]")) toggleTheme();
+    else if (target.closest("[data-qw-print-btn]")) print();
+    else {
+      var copy = target.closest(".rq-prompt-copy");
+      if (copy) copyPrompt(copy);
     }
   });
 
-  var searchInput = document.querySelector("[data-qw-search]");
-  if (searchInput) {
-    searchInput.addEventListener("input", function() {
-      var q = (searchInput.value || "").trim().toLowerCase();
-      document.querySelectorAll("[data-qw-filter-item]").forEach(function(el) {
-        var hay = el.getAttribute("data-qw-search-text") || "";
-        el.hidden = Boolean(q) && hay.indexOf(q) === -1;
-      });
+  var search = document.querySelector("[data-qw-search]");
+  if (search) search.addEventListener("input", function () {
+    var query = search.value.trim().toLowerCase();
+    document.querySelectorAll("[data-qw-filter-item]").forEach(function (item) {
+      var text = item.getAttribute("data-qw-search-text") || "";
+      item.hidden = Boolean(query) && text.indexOf(query) === -1;
     });
-  }
+  });
 })();`;
 
-export const STANDALONE_SCRIPT_CSP_HASH = `'sha256-${createHash("sha256")
-  .update(STANDALONE_INTERACTION_SCRIPT, "utf8")
+/** Lets a Content Security Policy allow the script of these documents and nothing else inline. */
+export const DOCUMENT_SCRIPT_CSP_HASH = `'sha256-${createHash("sha256")
+  .update(DOCUMENT_SCRIPT, "utf8")
   .digest("base64")}'`;
 
-function wrapDocument(opts: {
+function wrapDocument({
+  title,
+  lang,
+  theme,
+  css,
+  body,
+  cspImgSrc,
+}: {
   title: string;
-  locale: string;
-  theme?: "light" | "dark" | "auto";
+  lang: string;
+  theme?: ViewerRenderOptions["theme"];
   css: string;
-  bodyHtml: string;
+  body: ReactElement;
   cspImgSrc?: string;
 }): string {
-  const themeAttr =
-    opts.theme === "dark" || opts.theme === "light" ? ` data-theme="${opts.theme}"` : "";
-  const csp = buildContentSecurityPolicy(opts.cspImgSrc);
+  const themeAttr = theme === "dark" || theme === "light" ? ` data-theme="${theme}"` : "";
+  const csp = `default-src 'none'; style-src 'unsafe-inline'; script-src ${DOCUMENT_SCRIPT_CSP_HASH}; img-src ${sanitizeCspImgSrc(cspImgSrc)}; base-uri 'none'; form-action 'none'`;
   return `<!doctype html>
-<html lang="${escapeHtml(opts.locale)}"${themeAttr}>
+<html lang="${escapeHtml(lang)}"${themeAttr}>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta http-equiv="Content-Security-Policy" content="${escapeDoubleQuotedAttr(csp)}" />
-<title>${escapeHtml(opts.title)}</title>
-<style>${safeCssForStyleTag(opts.css)}</style>
+<title>${escapeHtml(title)}</title>
+<style>${safeCssForStyleTag(css)}</style>
 </head>
 <body>
-${opts.bodyHtml}
-<script>${STANDALONE_INTERACTION_SCRIPT}</script>
+${renderToStaticMarkup(body)}
+<script>${DOCUMENT_SCRIPT}</script>
 </body>
 </html>
 `;
 }
 
-/**
- * Renders a teardown document to an HTML fragment using React SSR (`renderToStaticMarkup`).
- */
-export function renderTeardownToHtml(
-  teardown: TeardownData,
-  options: ViewerRenderOptions = {},
-): string {
-  const locale = options.locale ?? teardown.language ?? "en";
-  return renderToStaticMarkup(
-    createElement(
-      RendererProvider,
-      {
-        locale,
-        messages: options.messages,
-        faviconUrl: options.faviconUrl,
-        children: createElement(TeardownView, { teardown, mediaUrl: options.mediaUrl }),
-      },
-    ),
-  );
+export interface TeardownHtmlOptions {
+  /** Supported language closest to the one the teardown is written in; labels are worded in it. */
+  language: Lang;
+  /** Interface messages of that language, for the buttons above the report. */
+  messages?: Record<string, string>;
+  theme?: ViewerRenderOptions["theme"];
+  /** Link back to where the report was opened from, for reports shown by a server. */
+  back?: { href: string; label: string };
 }
 
 /**
- * Exports a teardown as a complete, self-contained single-file HTML document
- * with inline CSS, light/dark toggle, print button, citation anchor highlight,
- * and zero external network requests.
+ * A saved teardown as one HTML document: every page of the report under one another, with styles
+ * inlined and no request to anywhere.
  */
 export function exportTeardownHtml(
-  teardown: TeardownData,
-  options: ViewerRenderOptions = {},
+  teardown: SavedTeardown,
+  { language, messages, theme, back }: TeardownHtmlOptions,
 ): string {
-  const locale = options.locale ?? teardown.language ?? "en";
-  const msg = (key: string) => options.messages?.[key] ?? DEFAULT_MESSAGES[key] ?? key;
-  const css = options.inlineCss ?? getRendererCss();
-  const docTitle = options.title || teardown.title || `${teardown.site} - ${msg("teardown.eyebrow")}`;
-  const backHref = sanitizeHref(options.backHref);
-  const siteResearchHref = sanitizeHref(options.siteResearchHref);
-  const reportHtml = renderTeardownToHtml(teardown, options);
-
-  const navButtons: string[] = [];
-  if (backHref) {
-    navButtons.push(
-      `<a href="${escapeHtml(backHref)}" class="qw-viewer-btn">&#8592; ${escapeHtml(options.backLabel || msg("common.back"))}</a>`,
-    );
-  }
-  if (siteResearchHref) {
-    navButtons.push(
-      `<a href="${escapeHtml(siteResearchHref)}" class="qw-viewer-btn">${escapeHtml(msg("viewer.researchTitle"))}</a>`,
-    );
-  }
-
-  const bodyHtml = `<div class="qw-viewer-shell">
-<header class="qw-viewer-bar">
-  <div class="qw-viewer-bar-left">
-    ${navButtons.join("\n    ")}
-    <span class="qw-viewer-brand"><span class="qw-viewer-brand-dot" aria-hidden="true"></span><span>${escapeHtml(msg("viewer.brand"))}</span></span>
-  </div>
-  <div class="qw-viewer-bar-right">
-    <button type="button" class="qw-viewer-btn" data-qw-theme-toggle="true">${escapeHtml(msg("common.theme"))}</button>
-    <button type="button" class="qw-viewer-btn" data-qw-print-btn="true">${escapeHtml(msg("common.print"))}</button>
-  </div>
-</header>
-<main class="qw-viewer-main">
-${reportHtml}
-</main>
-</div>`;
-
+  const label = (key: string) => messages?.[key] ?? DEFAULT_MESSAGES[key] ?? key;
+  const { report, ledger, evidence } = savedTeardownReport(teardown, language);
+  const button = (key: string, data: Record<`data-${string}`, string>) =>
+    createElement("button", { key, type: "button", className: "rq-action", ...data }, label(key));
+  const actions = createElement("div", { className: "rq-actions" }, [
+    back && createElement("a", { key: "back", className: "rq-action", href: back.href }, back.label),
+    button("common.theme", { "data-qw-theme-toggle": "" }),
+    button("common.print", { "data-qw-print-btn": "" }),
+  ]);
   return wrapDocument({
-    title: docTitle,
-    locale,
+    title: `${report.domain}: ${report.title}`,
+    lang: uiLocaleOf(language),
+    theme,
+    css: REPORT_CSS,
+    body: createElement(WholeReport, {
+      report,
+      ledger,
+      evidence,
+      mediaUrl: () => "",
+      actions,
+    }),
+  });
+}
+
+function viewerDocument(body: ReactElement, title: string, options: ViewerRenderOptions): string {
+  const lang = options.locale ?? "en";
+  return wrapDocument({
+    title: options.title || title,
+    lang,
     theme: options.theme,
-    css,
-    bodyHtml,
+    css: options.inlineCss ?? VIEWER_CSS,
+    body: createElement(RendererProvider, {
+      locale: lang,
+      messages: options.messages,
+      children: body,
+    }),
     cspImgSrc: options.cspImgSrc,
   });
 }
 
-/**
- * Renders the local viewer Dashboard page as a complete self-contained HTML document.
- */
+const labelOf = (options: ViewerRenderOptions) => (key: string) =>
+  options.messages?.[key] ?? DEFAULT_MESSAGES[key] ?? key;
+
+/** The dashboard of a viewer without the web app. */
 export function renderDashboardHtml(
   data: DashboardData,
   options: ViewerRenderOptions = {},
 ): string {
-  const locale = options.locale ?? "en";
-  const msg = (key: string) => options.messages?.[key] ?? DEFAULT_MESSAGES[key] ?? key;
-  const css = options.inlineCss ?? getRendererCss();
-  const title = options.title || data.title || `${msg("viewer.brand")} - ${msg("viewer.dashboardTitle")}`;
-  const bodyHtml = renderToStaticMarkup(
-    createElement(RendererProvider, {
-      locale,
-      messages: options.messages,
-      faviconUrl: options.faviconUrl,
-      children: createElement(DashboardView, { data }),
-    }),
-  );
-  return wrapDocument({
-    title,
-    locale,
-    theme: options.theme,
-    css,
-    bodyHtml,
-    cspImgSrc: options.cspImgSrc,
-  });
+  const label = labelOf(options);
+  const title = data.title || `${label("viewer.brand")} - ${label("viewer.dashboardTitle")}`;
+  return viewerDocument(createElement(DashboardView, { data }), title, options);
 }
 
-/**
- * Renders a single site's Site Research page as a complete self-contained HTML document.
- */
+/** The research on one site, in a viewer without the web app. */
 export function renderSiteResearchHtml(
   data: SiteResearchData,
   options: ViewerRenderOptions = {},
 ): string {
-  const locale = options.locale ?? "en";
-  const msg = (key: string) => options.messages?.[key] ?? DEFAULT_MESSAGES[key] ?? key;
-  const css = options.inlineCss ?? getRendererCss();
-  const title = options.title || data.title || `${data.host || data.site} - ${msg("viewer.researchTitle")}`;
-  const bodyHtml = renderToStaticMarkup(
-    createElement(RendererProvider, {
-      locale,
-      messages: options.messages,
-      faviconUrl: options.faviconUrl,
-      children: createElement(SiteResearchView, { data }),
-    }),
-  );
-  return wrapDocument({
-    title,
-    locale,
-    theme: options.theme,
-    css,
-    bodyHtml,
-    cspImgSrc: options.cspImgSrc,
-  });
+  const title =
+    data.title || `${data.host || data.site} - ${labelOf(options)("viewer.researchTitle")}`;
+  return viewerDocument(createElement(SiteResearchView, { data }), title, options);
 }

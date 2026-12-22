@@ -3,7 +3,7 @@
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { getLocaleMessages, matchSupportedLocale, resolveLocale } from "@quietwinners/renderer/locales";
+import { getLocaleMessages, resolveLocale } from "@quietwinners/renderer/locales";
 import { exportTeardownHtml } from "@quietwinners/renderer/ssr";
 
 import { DEFAULT_VIEWER_HOST, DEFAULT_VIEWER_PORT } from "./config.js";
@@ -14,7 +14,7 @@ import { sanitizeExportFilename } from "./server/security.js";
 import { startStdioMcpServer } from "./server/stdio.js";
 import { formatLocalStatus } from "./status.js";
 import { viewerCommandFor } from "./viewerCommand.js";
-import { toRendererTeardown } from "./viewer/adapt.js";
+import { toSavedTeardown } from "./viewer/adapt.js";
 
 const VERSION = "0.1.0";
 
@@ -190,16 +190,10 @@ async function runCli(argv: readonly string[]): Promise<number> {
         return 1;
       }
       const evidence = await runtime.siteResearch.getEvidence(teardown.host);
-      const requestedLocale = stringFlag(flags, "lang") ?? teardown.language;
-      const uiLocale = resolveLocale(requestedLocale);
-      const cleanRaw = requestedLocale?.trim().replace(/_/g, "-");
-      const htmlLocale =
-        matchSupportedLocale(requestedLocale) ??
-        (cleanRaw && /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(cleanRaw) ? cleanRaw : uiLocale);
-      const messages = getLocaleMessages(uiLocale);
-      const html = exportTeardownHtml(toRendererTeardown(teardown, evidence, { messages }), {
-        locale: htmlLocale,
-        messages,
+      const language = resolveLocale(stringFlag(flags, "lang") ?? teardown.language);
+      const html = exportTeardownHtml(toSavedTeardown(teardown, evidence), {
+        language,
+        messages: getLocaleMessages(language),
       });
       const outPath = resolve(
         stringFlag(flags, "out") ??

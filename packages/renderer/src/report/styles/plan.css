@@ -1,0 +1,138 @@
+/*
+ * Build plan (BuildPlan.tsx): the steps up to the first payment, in order. Steps that take work
+ * have a bar, all on one scale: solid up to the low estimate, lighter up to the high one. Steps
+ * that wait for others or for a condition only have gray words. A step ten or more times as long as
+ * the rest does not set the scale; its bar fills the width and fades out.
+ */
+.rq-plan {
+  display: grid;
+  gap: 14px;
+  margin-top: 6px;
+}
+
+.rq-plan-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Number, sentence, and a bar with its duration */
+.rq-plan-rows li,
+.rq-plan-total {
+  display: grid;
+  grid-template-columns: 1.6em minmax(0, 1fr) 13em;
+  align-items: start;
+  gap: 2px 14px;
+  padding: 11px 0;
+  border-top: 1px solid var(--rq-rule);
+}
+
+.rq-plan-n {
+  font-size: 13px;
+  line-height: 25px;
+  color: var(--rq-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.rq-plan-rows p,
+.rq-plan-total p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+/* 25px is one line of the sentence, which puts the bar level with the first */
+.rq-plan-when {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-height: 25px;
+  font-size: 14px;
+  line-height: 1.65;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Words instead of a duration can be longer than the column, so they wrap */
+.rq-plan-when[data-soft] {
+  color: var(--rq-ink-3);
+  white-space: normal;
+}
+
+.rq-plan-time {
+  min-width: 4.6em;
+  text-align: right;
+}
+
+/* The gray track is the whole scale. Even the shortest bar shows 3px. */
+.rq-plan-bar {
+  position: relative;
+  flex: 1;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--rq-panel);
+  overflow: hidden;
+}
+
+.rq-plan-bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.rq-plan-bar i[data-part="low"] {
+  left: 0;
+  min-width: 3px;
+  background: var(--rq-data);
+}
+
+.rq-plan-bar i[data-part="high"] {
+  background: color-mix(in srgb, var(--rq-data) 30%, var(--rq-card));
+}
+
+/* Too long for the scale */
+.rq-plan-bar[data-over] {
+  background: transparent;
+}
+
+.rq-plan-bar[data-over] i {
+  inset: 0;
+  border-radius: 2px 0 0 2px;
+  background: linear-gradient(to right, var(--rq-data) 72%, transparent);
+}
+
+.rq-plan-total {
+  grid-template-columns: 1.6em minmax(0, 1fr) auto;
+  border-top: 1.5px solid var(--rq-ink);
+}
+
+.rq-plan-total p,
+.rq-plan-total .rq-plan-time {
+  font-weight: 600;
+}
+
+.rq-plan-skip {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--rq-ink-3);
+}
+
+/* Narrow: bars move below their sentence; the total stays on one line */
+@container (max-width: 420px) {
+  .rq-plan-rows li {
+    grid-template-columns: 1.6em minmax(0, 1fr);
+  }
+
+  .rq-plan-rows .rq-plan-when {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+
+  /* Here they start on the left edge, where the bars do */
+  .rq-plan-rows .rq-plan-when[data-soft] .rq-plan-time {
+    min-width: 0;
+    text-align: left;
+  }
+}

@@ -1,4 +1,4 @@
-import { Download, ExternalLink, GitCompare, Search } from "lucide-react";
+import { Download, FileText, GitCompare, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import {
@@ -12,6 +12,7 @@ import {
 import { apiGet, apiPost } from "../api.js";
 import { useWebI18n } from "../i18n.js";
 import type { WebMessageKey } from "../locales/index.js";
+import { AppLink } from "../navigation.js";
 import type { SiteDetailPayload, SiteSummaryItem } from "../types.js";
 
 export function SiteDetailView({
@@ -141,12 +142,12 @@ export function SiteDetailView({
                           {t("sites.inspectBtn")}
                         </button>
                         {site.latestTeardownId ? (
-                          <a
-                            href={`/teardowns/${encodeURIComponent(site.latestTeardownId)}`}
+                          <AppLink
+                            to={`/teardowns/${encodeURIComponent(site.latestTeardownId)}`}
                             className="qw-btn-subtle"
                           >
                             {t("sites.latestReportBtn")}
-                          </a>
+                          </AppLink>
                         ) : null}
                       </div>
                     </td>
@@ -262,12 +263,12 @@ export function SiteDetailView({
                         <td>{td.createdAt.slice(0, 10)}</td>
                         <td>
                           <div className="qw-row">
-                            <a
-                              href={`/teardowns/${encodeURIComponent(td.id)}`}
+                            <AppLink
+                              to={`/teardowns/${encodeURIComponent(td.id)}`}
                               className="qw-btn-subtle"
                             >
-                              <ExternalLink size={12} /> {t("sites.openReportBtn")}
-                            </a>
+                              <FileText size={12} /> {t("sites.openReportBtn")}
+                            </AppLink>
                             <a
                               href={`/teardowns/${encodeURIComponent(td.id)}/export`}
                               className="qw-btn-subtle"

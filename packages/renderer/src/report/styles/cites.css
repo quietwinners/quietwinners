@@ -1,0 +1,71 @@
+/* Source numbers: the little pills in text, in figures, and beside key facts */
+
+/* Inline rather than inline-block, so that lines break as in plain text: a pill stays with the word
+   before it, and a period after it stays with the pill. An inline box takes no size, so the padding
+   makes the shape: with the font box (about 1.24em high in Inter) and one digit (about 0.65em wide)
+   it comes out as a circle. */
+.rq-cite {
+  position: relative;
+  /* Chrome may break a line before ::after, which would split the pill */
+  white-space: nowrap;
+  margin-left: 0.18em;
+  padding: 0.06em 0.36em;
+  border-radius: 999px;
+  background: var(--rq-cite-soft);
+  font-family: var(--rq-sans);
+  font-size: 0.76em;
+  font-weight: 600;
+  line-height: 1;
+  vertical-align: 0.14em;
+  /* vertical-align centers the pill on the font box, whose middle is about 0.4px above that of the
+     letters. top moves it down to them and leaves the line height alone. */
+  top: 0.03em;
+  color: var(--rq-cite);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.rq-cite:hover,
+.rq-cite[data-open],
+.rq-cite[data-active] {
+  background: var(--rq-cite-strong);
+  color: var(--rq-on-accent);
+}
+
+.rq-cite:focus-visible {
+  outline: 2px solid var(--rq-accent);
+  outline-offset: 1px;
+}
+
+/* Tap area: ::after reaches past 32px in height without making lines taller */
+.rq-cite::after,
+.rq-src-n::after {
+  content: "";
+  position: absolute;
+  inset: -8px -6px;
+}
+
+.rq-cite::after {
+  inset: -12px -6px;
+}
+
+.rq-src-n {
+  position: relative;
+}
+
+.rq-cite-run {
+  white-space: nowrap;
+}
+
+/* After the label of a key fact. The row centers boxes, but capitals sit above the middle of
+   theirs, so a centered pill looks about 0.7px low; top makes up for it. */
+.rq-fact-head .rq-cite {
+  display: inline-block;
+  top: -0.06em;
+  vertical-align: 0;
+  padding: 0.08em 0.26em;
+  font-size: 0.9em;
+}

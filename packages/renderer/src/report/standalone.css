@@ -1,0 +1,438 @@
+/*
+ * What the report page expects from the page around it: colors, fonts, radii, an element reset, and
+ * the looks of the plain scroll areas and dialogs in ui.tsx. For hosts without a design system of
+ * their own; import it before report.css.
+ *
+ * Colors come in light and dark. The system setting decides, unless <html data-theme> names one.
+ * They are set where the report is, so other pages of the same app keep their own.
+ */
+:is(.rq-scope, .rq-modal, html:has(.rq-page)) {
+  color-scheme: light dark;
+
+  --font-sans:
+    "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-display: var(--font-sans);
+
+  --page-max-width: clamp(1440px, 100vw - 240px, 1568px);
+  --report-topbar-height: 0px;
+  --card-radius: 13.5px;
+  --button-radius: 9px;
+  --control-touch-target: 2.75rem;
+
+  /* Ground, text, and lines */
+  --color-background: light-dark(#ffffff, #0c0d0f);
+  --color-card: light-dark(#ffffff, #15171b);
+  --color-muted: light-dark(#fafafa, #131518);
+  --color-panel-2: light-dark(#f4f4f5, #1f2228);
+  --color-foreground: light-dark(#09090b, #f4f4f5);
+  --color-ink-secondary: light-dark(#52525b, #c9cad0);
+  --color-muted-foreground: light-dark(#6e6e77, #a1a3ab);
+  --color-numeral: light-dark(#8a8a93, #7f838d);
+  --color-border: light-dark(#e4e4e7, #2a2e36);
+  --color-rule-strong: light-dark(#d4d4d8, #40454f);
+  --color-control-border: light-dark(#8a8a93, #747a86);
+  --color-shade: light-dark(#09090b, #000000);
+
+  /* Links and buttons */
+  --color-accent: light-dark(#783afb, #a78bfa);
+  --color-accent-hover: light-dark(#6b22e9, #c4b5fd);
+  --color-accent-foreground: light-dark(#ffffff, #100c1e);
+  --color-primary: light-dark(#f3f2fe, #241f3a);
+  --color-primary-soft: light-dark(#f8f7ff, #1b1829);
+  --color-primary-strong: light-dark(#a493fa, #6d5bb0);
+  --color-primary-text: light-dark(#6b22e9, #c4b5fd);
+  --color-cta: light-dark(#783afb, #a78bfa);
+
+  /* Data, marks, and verification */
+  --color-data: light-dark(#07994d, #22b866);
+  --color-data-text: light-dark(#04773b, #4ade80);
+  --color-data-soft: light-dark(#ebf7ee, #12291c);
+  --color-signal: light-dark(#ec4838, #ff6a5a);
+  --color-signal-text: light-dark(#cf291c, #ff8f82);
+  --color-signal-soft: light-dark(#fef2f0, #331a17);
+  --color-pending-text: light-dark(#8a5a00, #fbbf24);
+  --color-pending-soft: light-dark(#fdf3d7, #33280f);
+  --color-caution: light-dark(#cf291c, #ff8f82);
+  --color-error: light-dark(#b3261e, #ff8f82);
+  --color-status-verified: light-dark(#04773b, #4ade80);
+  --color-status-self: light-dark(#cf291c, #ff8f82);
+  --color-status-estimated: light-dark(#52525b, #c9cad0);
+  --color-status-none: light-dark(#6e6e77, #a1a3ab);
+
+  /* Charts */
+  --color-chart-1: light-dark(#07994d, #22b866);
+  --color-chart-2: light-dark(#8458fe, #a78bfa);
+  --color-chart-3: light-dark(#0790cc, #38bdf8);
+  --color-chart-4: light-dark(#ec4838, #ff6a5a);
+  --color-chart-5: light-dark(#c78600, #fbbf24);
+  --color-bar: light-dark(#07994d, #22b866);
+  --color-bar-muted: light-dark(#d4d4d8, #4a4f5a);
+  --color-icon-1: light-dark(#07994d, #22b866);
+  --color-icon-2: light-dark(#ec4838, #ff6a5a);
+  --color-icon-1-soft: light-dark(#d3f2dc, #17402a);
+  --color-icon-2-soft: light-dark(#fde0db, #4d231d);
+  --color-icon-axis: light-dark(#8a8a93, #7f838d);
+  --color-icon-track: light-dark(#e4e4e7, #363b45);
+
+  /* Notes, sources, and highlights */
+  --color-note: light-dark(#f3fbf5, #11231a);
+  --color-note-line: light-dark(#c3e8cd, #1f4a31);
+  --color-risk: light-dark(#fef4f2, #2a1715);
+  --color-risk-line: light-dark(#fbd0c8, #5a2a24);
+  --color-cite: light-dark(#075985, #7dd3fc);
+  --color-cite-soft: light-dark(#e0f2fe, #0f2b3d);
+  --color-cite-strong: light-dark(#0369a1, #7dd3fc);
+  --color-figref: light-dark(#cf291c, #ff8f82);
+  --color-figref-soft: light-dark(#fef2f0, #331a17);
+  --color-mark: light-dark(#dff9e5, #1c4a2e);
+  --color-mark-strong: light-dark(#c6f2d2, #256039);
+}
+
+:root[data-theme="light"]:has(.rq-page),
+:root[data-theme="light"] :is(.rq-scope, .rq-modal) {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"]:has(.rq-page),
+:root[data-theme="dark"] :is(.rq-scope, .rq-modal) {
+  color-scheme: dark;
+}
+
+@media print {
+  :root:root:has(.rq-page),
+  :root:root :is(.rq-scope, .rq-modal) {
+    color-scheme: light;
+  }
+}
+
+html:has(.rq-page),
+html:has(.rq-page) body {
+  margin: 0;
+  overflow-x: clip;
+  background: var(--color-background);
+}
+
+html:has(.rq-page) {
+  scrollbar-gutter: stable;
+  -webkit-text-size-adjust: 100%;
+}
+
+@layer base {
+  :where(.rq-scope),
+  :where(.rq-scope) *,
+  :where(.rq-scope) ::before,
+  :where(.rq-scope) ::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid;
+  }
+
+  :where(.rq-scope) :is(h1, h2, h3, h4, h5, h6) {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  :where(.rq-scope) :is(ol, ul, menu) {
+    list-style: none;
+  }
+
+  :where(.rq-scope) table {
+    border-color: inherit;
+    border-collapse: collapse;
+    text-indent: 0;
+  }
+
+  :where(.rq-scope) :is(img, svg, video, iframe) {
+    display: block;
+    vertical-align: middle;
+  }
+
+  :where(.rq-scope) :is(img, video) {
+    max-width: 100%;
+    height: auto;
+  }
+
+  :where(.rq-scope) button {
+    letter-spacing: inherit;
+    border-radius: 0;
+  }
+
+  :where(.rq-scope) [hidden] {
+    display: none !important;
+  }
+}
+
+/* ---- Utility classes of the components ---- */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.scrollbar-hide {
+  scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* On touch-sized screens faded edges say that there is more, not scrollbars */
+@media (max-width: 1023.98px) {
+  .rq-scope,
+  .rq-scope * {
+    scrollbar-width: none;
+  }
+
+  .rq-scope *::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* ---- Scroll areas and dialogs (ui.tsx) ---- */
+
+.rq-scroll-y {
+  overflow-y: auto;
+}
+
+.rq-scroll-y > .rq-scroll-in {
+  width: 100%;
+  min-height: 100%;
+}
+
+.rq-scroll-x {
+  overflow-x: auto;
+}
+
+.rq-scroll-x > .rq-scroll-in {
+  width: max-content;
+  min-width: 100%;
+}
+
+.rq-scroll-x > .rq-scroll-in.w-fit {
+  width: fit-content;
+}
+
+[data-edge-fade="right"] {
+  mask-image: linear-gradient(to right, black calc(100% - 48px), transparent);
+}
+
+[data-edge-fade="left"] {
+  mask-image: linear-gradient(to left, black calc(100% - 48px), transparent);
+}
+
+[data-edge-fade="both"] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 48px,
+    black calc(100% - 48px),
+    transparent
+  );
+}
+
+.rq-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.rq-modal-veil {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 0.5);
+}
+
+.rq-modal-panel {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: calc(100dvh - 3rem);
+  padding-bottom: env(safe-area-inset-bottom);
+  overflow: hidden;
+  border-radius: 18px 18px 0 0;
+  background: var(--color-card);
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+}
+
+.rq-modal-body {
+  overflow-y: auto;
+}
+
+.rq-modal-x {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-muted-foreground);
+  cursor: pointer;
+}
+
+.rq-modal-x:hover {
+  color: var(--color-foreground);
+}
+
+.rq-modal-x svg {
+  width: 20px;
+  height: 20px;
+}
+
+@media (min-width: 640px) {
+  .rq-modal {
+    align-items: center;
+    padding: 1rem;
+  }
+
+  .rq-modal-panel {
+    max-width: 28rem;
+    max-height: calc(100dvh - 4rem);
+    padding-bottom: 0;
+    border-radius: var(--card-radius);
+  }
+}
+
+/* ---- Buttons a host puts above the report ---- */
+
+.rq-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.rq-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--rq-rule);
+  border-radius: 9px;
+  background: var(--rq-card);
+  color: var(--rq-ink-2);
+  font: 500 13px/1 var(--rq-sans);
+  cursor: pointer;
+}
+
+.rq-action:hover {
+  border-color: var(--rq-rule-strong);
+  color: var(--rq-ink);
+}
+
+.rq-action svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---- Every page under one another (WholeReport.tsx) ---- */
+
+.rq-flat {
+  /* Nothing expands here, so no room is kept for it */
+  --rq-card-min: 0px;
+}
+
+.rq-flat .rq-src-cover {
+  min-height: 0;
+}
+
+.rq-flat .rq-prose .rq-src-head {
+  text-decoration: none;
+}
+
+.rq-flat .rq-whole-page {
+  scroll-margin-top: var(--rq-anchor);
+}
+
+.rq-flat .rq-whole-page + .rq-whole-page {
+  margin-top: 88px;
+  padding-top: 72px;
+  border-top: 1px solid var(--rq-rule);
+}
+
+@media print {
+  /* Nothing to click on paper, and the sources are listed in full at the end */
+  .rq-flat :is(.rq-rail, .rq-tabs, .rq-actions, .rq-prompt-actions, .rq-notes, .rq-margin, .rq-cover-src, .rq-end-foot) {
+    display: none;
+  }
+
+  .rq-flat * {
+    box-shadow: none !important;
+  }
+
+  .rq-flat .rq-shell {
+    display: block;
+  }
+
+  .rq-flat .rq-whole-page + .rq-whole-page {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+    break-before: page;
+  }
+
+  .rq-flat :is(.rq-fig, .rq-facts-card, .rq-takeaway, .rq-risk, .rq-src-row, .rq-end) {
+    break-inside: avoid;
+  }
+
+  .rq-flat .rq-section-h {
+    break-after: avoid;
+  }
+
+  .rq-flat {
+    print-color-adjust: exact;
+  }
+}
+
+/* ---- Cards in the colors of another platform ---- */
+
+.rq-scope .rq-store {
+  --st-ink: light-dark(#1d1d1f, #f5f5f7);
+  --st-gray: light-dark(rgb(0 0 0 / 0.56), rgb(255 255 255 / 0.62));
+  --st-line: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.16));
+  --st-soft: light-dark(#f5f5f7, #22242a);
+  --st-value: light-dark(#48484a, #d1d1d6);
+  --st-star: light-dark(#48484a, #d1d1d6);
+  --st-off: light-dark(#c7c7cc, #48484a);
+  --st-track: light-dark(#e5e5ea, #3a3a3c);
+}
+
+.rq-scope .rq-store[data-store="play"] {
+  --st-ink: light-dark(#202124, #e8eaed);
+  --st-gray: light-dark(#5f6368, #9aa0a6);
+  --st-line: light-dark(#dadce0, #3c4043);
+  --st-value: light-dark(#202124, #e8eaed);
+  --st-star: light-dark(#01875f, #00a173);
+  --st-off: light-dark(#dadce0, #3c4043);
+  --st-bar: light-dark(#01875f, #00a173);
+  --st-track: light-dark(#e8eaed, #3c4043);
+}
+
+.rq-scope .rq-qcard[data-platform="x"] {
+  --x-ink: light-dark(#0f1419, #e7e9ea);
+  --x-gray: light-dark(#536471, #8b98a5);
+  --x-line: light-dark(#cfd9de, #2f3336);
+  --x-soft: light-dark(#eff3f4, #2f3336);
+  background: light-dark(#ffffff, #000000);
+}

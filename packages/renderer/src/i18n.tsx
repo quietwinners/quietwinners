@@ -12,14 +12,9 @@ import {
   type Ref,
 } from "react";
 
-import {
-  createDefaultFormatters,
-  createDefaultWorkspaceFormatters,
-  type RendererFormatters,
-  type WorkspaceFormatters,
-} from "./format.js";
+import { createDefaultWorkspaceFormatters, type WorkspaceFormatters } from "./format.js";
 import { DEFAULT_MESSAGES, formatMessage, type MessageValues } from "./messages.js";
-import { safeHttpUrl } from "./model.js";
+import { safeHttpUrl } from "./urls.js";
 
 export interface ScrollContainerProps extends HTMLAttributes<HTMLDivElement> {
   axis?: "x" | "y" | "both";
@@ -140,7 +135,6 @@ export interface RendererContextValue {
   locale: string;
   messages: Readonly<Record<string, string>>;
   t: (key: string, values?: MessageValues) => string;
-  format: RendererFormatters;
   formatters: WorkspaceFormatters;
   renderLink: RenderLinkFn;
   ScrollContainer: ScrollContainerComponent;
@@ -151,7 +145,6 @@ const DEFAULT_CONTEXT: RendererContextValue = {
   locale: "en",
   messages: DEFAULT_MESSAGES,
   t: (key, values) => formatMessage(DEFAULT_MESSAGES[key] ?? key, values),
-  format: createDefaultFormatters("en"),
   formatters: createDefaultWorkspaceFormatters("en"),
   renderLink: defaultRenderLink,
   ScrollContainer: DefaultScrollContainer,
@@ -163,7 +156,6 @@ const RendererContext = createContext<RendererContextValue>(DEFAULT_CONTEXT);
 export interface RendererProviderProps {
   locale?: string;
   messages?: Record<string, string>;
-  format?: Partial<RendererFormatters>;
   formatters?: Partial<WorkspaceFormatters>;
   renderLink?: RenderLinkFn;
   ScrollContainer?: ScrollContainerComponent;
@@ -174,7 +166,6 @@ export interface RendererProviderProps {
 export function RendererProvider({
   locale = "en",
   messages,
-  format,
   formatters,
   renderLink = defaultRenderLink,
   ScrollContainer = DefaultScrollContainer,
@@ -185,10 +176,6 @@ export function RendererProvider({
     const mergedMessages: Record<string, string> = messages
       ? { ...DEFAULT_MESSAGES, ...messages }
       : { ...DEFAULT_MESSAGES };
-    const defaultFormat = createDefaultFormatters(locale);
-    const mergedFormat: RendererFormatters = format
-      ? { ...defaultFormat, ...format }
-      : defaultFormat;
     const defaultWorkspaceFormatters = createDefaultWorkspaceFormatters(locale);
     const mergedFormatters: WorkspaceFormatters = formatters
       ? { ...defaultWorkspaceFormatters, ...formatters }
@@ -198,13 +185,12 @@ export function RendererProvider({
       messages: mergedMessages,
       t: (key: string, values?: MessageValues) =>
         formatMessage(mergedMessages[key] ?? key, values),
-      format: mergedFormat,
       formatters: mergedFormatters,
       renderLink,
       ScrollContainer,
       faviconUrl: faviconUrl ?? (() => null),
     };
-  }, [locale, messages, format, formatters, renderLink, ScrollContainer, faviconUrl]);
+  }, [locale, messages, formatters, renderLink, ScrollContainer, faviconUrl]);
 
   return <RendererContext.Provider value={value}>{children}</RendererContext.Provider>;
 }

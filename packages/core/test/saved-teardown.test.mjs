@@ -1,0 +1,243 @@
+// What a saved teardown keeps apart from its prose: the values its figures show, its cover, its scores.
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  defaultRegistry,
+  evidenceInfo,
+  latestFindings,
+  readerProblems,
+  readerWarnings,
+  resolveDraftFigures,
+  savedKeyFacts,
+  savedScorecard,
+  shownEvidence,
+} from "../dist/index.js";
+
+const reg = defaultRegistry();
+const now = new Date("2026-12-01T00:00:00Z");
+
+const finding = (findingId, question, value, extra) => ({
+  findingId,
+  question,
+  value,
+  param: null,
+  layer: "private",
+  level: "deep",
+  version: 1,
+  status: "supported",
+  claimType: "estimated",
+  statement: `Statement of ${findingId}.`,
+  asOf: "2026-11-20",
+  numbers: ["e1"],
+  ...extra,
+});
+const context = (findings, evidence = []) => ({
+  reg,
+  findings: new Map(findings.map((f) => [f.findingId, f])),
+  latestByQuestion: latestFindings(reg, findings, now),
+  evidence: new Map(evidence),
+  numbersOf: (f) => f.numbers,
+});
+const answers = (findings) => ({ reg, findings, now, numbersOf: (f) => f.numbers });
+const visits = { low: 40_000, high: null, unit: "visits_per_month" };
+
+const table = (id, cells, extra) => ({
+  id,
+  chapter: "growth",
+  kind: "table",
+  title: id,
+  columns: cells.map((_, i) => `Column ${i}`),
+  rows: [{ label: "Row", cells }],
+  ...extra,
+});
+const noBlocks = async () => null;
+
+test("a reference shows a finding, the latest answer to a question, or a quote", async () => {
+  const findings = [
+    finding("old", "traffic.visits", { ...visits, low: 1000 }),
+    finding("new", "traffic.visits", visits, { version: 2, numbers: ["e2"] }),
+    finding("official", "traffic.visits", { ...visits, low: 9000 }, { layer: "official", version: 9 }),
+    finding("stale", "pricing.plans", "Pro", { asOf: "2020-01-01" }),
+  ];
+  const quote = evidenceInfo({ kind: "quote", quote: "Pro is $19", url: "https://a.example/" });
+  const cells = [{ ref: "f:old" }, { ref: "b:traffic.visits" }, { ref: "e3" }, { text: "Note" }];
+  const { figures, shown, problems, sound } = await resolveDraftFigures(
+    context(findings, [["e3", quote]]),
+    [table("t", cells)],
+    [],
+    noBlocks,
+  );
+  assert.deepEqual(problems, []);
+  assert.deepEqual(sound, [true]);
+  assert.deepEqual(
+    figures[0].resolved.cells[0].map((cell) => cell && [cell.value?.low ?? cell.display, cell.source]),
+    // The reader's own newest finding answers a question before an official one
+    [[1000, "e1"], [40_000, "e2"], ["Pro is $19", "e3"], null],
+  );
+  assert.equal(shown[0].shows.length, 4);
+
+  const missing = [{ ref: "f:gone" }, { ref: "e9" }, { ref: "b:pricing.plans" }];
+  const failed = await resolveDraftFigures(context(findings), [table("t", missing)], [], noBlocks);
+  assert.deepEqual(
+    failed.problems.map(({ code, path }) => [code, path]),
+    missing.map((_, i) => ["UNRESOLVED_REF", `figures[0].rows[0].cells[${i}].ref`]),
+  );
+  assert.deepEqual(failed.sound, [false]);
+});
+
+test("a list in refs becomes rows named by what each item is called, however a store orders its fields", async () => {
+  const terms = [{ trend: "growing", volume: 6600, country: "US", keyword: "daily word game" }];
+  const { figures } = await resolveDraftFigures(
+    context([finding("terms", "demand_terms.volume", terms)]),
+    [table("t", [], { rows: undefined, columns: undefined, refs: ["f:terms"] })],
+    [],
+    noBlocks,
+  );
+  const [ref] = figures[0].resolved.refs;
+  assert.deepEqual(
+    ref.rows.map(({ label }) => label),
+    ["daily word game"],
+  );
+  assert.deepEqual(Object.keys(ref.value[0]), ["keyword", "country", "volume", "trend"]);
+});
+
+test("a data block takes a snapshot of collected data and the evidence behind it", async () => {
+  const block = (name) => ({ id: name, chapter: "growth", kind: "data_block", block: name, title: name });
+  const { dataBlocks, problems, sound } = await resolveDraftFigures(
+    context([]),
+    [block("cluster-panel"), block("seo-panel")],
+    [],
+    async (name) => (name === "cluster-panel" ? { data: [{ pages: 3 }], refs: ["e7"] } : null),
+  );
+  assert.deepEqual(dataBlocks, {
+    "cluster-panel": [{ pages: 3 }],
+    refs: { "cluster-panel": ["e7"] },
+  });
+  assert.deepEqual(
+    problems.map(({ code, path }) => [code, path]),
+    [["NO_BLOCK_DATA", "figures[1].block"]],
+  );
+  assert.deepEqual(sound, [true, false]);
+});
+
+test("a figure whose structure is wrong is not finished", async () => {
+  const shape = [{ code: "FIELD_NOT_FOR_KIND", path: "figures[1].rows", problem: "" }];
+  const figures = [table("a", [{ text: "x" }]), table("b", [{ text: "x" }])];
+  const { sound } = await resolveDraftFigures(context([]), figures, shape, noBlocks);
+  assert.deepEqual(sound, [true, false]);
+});
+
+test("the cover keeps fresh answers of both layers, with the line written for its readers", () => {
+  const facts = savedKeyFacts(
+    answers([
+      finding("mine", "engine.primary", "seo-led: Search brings most visits"),
+      finding("theirs", "engine.primary", "seo-led", { layer: "official" }),
+      finding("stale", "traffic.visits", visits, { asOf: "2020-01-01" }),
+      finding("other", "pricing.plans", []),
+    ]),
+    { growth_engine: "Converter pages that rank on Google" },
+  );
+  assert.deepEqual(Object.keys(facts), ["engine.primary"]);
+  assert.deepEqual(facts["engine.primary"][0], {
+    finding_id: "mine",
+    param: null,
+    value: "seo-led: Search brings most visits",
+    status: "supported",
+    claim_type: "estimated",
+    as_of: "2026-11-20",
+    by: "you",
+    evidence: ["e1"],
+    line: "Converter pages that rank on Google",
+  });
+  assert.equal(facts["engine.primary"][1].by, "official");
+});
+
+test("a score says why in words for readers, and what those words cite is shown with it", () => {
+  const scores = savedScorecard(answers([finding("s", "scores.build", 4), finding("t", "traffic.visits", visits)]), {
+    build: "Off-the-shelf parts cover it [e2].",
+  });
+  assert.deepEqual(
+    scores.map(({ question, value, basis, evidence }) => [question, value, basis, evidence]),
+    [["scores.build", 4, "Off-the-shelf parts cover it [e2].", ["e2", "e1"]]],
+  );
+  const cell = (source) => ({ ref: "f:x", display: "", value: 1, claim_type: null, source });
+  const figures = [{ resolved: { cells: [[cell("e5"), null, cell("f:x")]], refs: [cell("e6")] } }];
+  assert.deepEqual(shownEvidence(figures, {}, scores), ["e5", "e6", "e2", "e1"]);
+});
+
+test("words for readers carry no stray marks, and a code block is closed", () => {
+  const section = (body) => ({ heading: "Prompt", body });
+  const problems = readerProblems(
+    {
+      cover_lines: { growth_engine: "Search [e1]", top_dependency: "Google", funding: "[fig:a]" },
+      score_basis: { demand: "Asked for often [e1].", build: "Easy [e9].", entry: "See [fig:a]." },
+      chapters: [
+        {
+          key: "build",
+          title: "Build",
+          sections: [
+            section("See [e1].\n\n```\nBuild it.\n```"),
+            section("Copy this:\n\n```\nBuild it.\n\nThen ship."),
+            section("~~~\nBuild it like [e1].\n~~~"),
+          ],
+        },
+      ],
+    },
+    new Set(["e1"]),
+  );
+  assert.deepEqual(
+    problems.map(({ code, path }) => [code, path]),
+    [
+      ["COVER_LINE_MARKS", "cover_lines.growth_engine"],
+      ["COVER_LINE_MARKS", "cover_lines.funding"],
+      ["UNKNOWN_EVIDENCE", "score_basis.build"],
+      ["FIGURE_IN_SCORE_BASIS", "score_basis.entry"],
+      ["CODE_BLOCK_OPEN", "chapters[0].sections[1].body"],
+      ["CODE_BLOCK_MARKS", "chapters[0].sections[2].body"],
+    ],
+  );
+  assert.deepEqual(readerProblems({}, new Set()), []);
+});
+
+test("a draft is told what readers would miss, and only about answers there are", () => {
+  const findings = [
+    finding("engine", "engine.primary", "seo-led"),
+    finding("dependency", "top_dependency.fact", "Google search"),
+    finding("funding", "team.funding", null, { status: "not_found" }),
+    finding("demand", "scores.demand", 4),
+    finding("build", "scores.build", "undetermined", { status: "uncertain" }),
+    finding("old", "scores.entry", 3, { asOf: "2020-01-01" }),
+  ];
+  const chapter = (key, body) => ({ key, title: key, sections: [{ heading: key, body }] });
+  const missed = (draft) =>
+    readerWarnings(draft, { reg, findings, now }).map(({ code, path }) => `${code} ${path}`);
+  const draft = {
+    one_pager: { headline: "" },
+    cover_lines: { growth_engine: "Pages that rank on Google" },
+    include_scorecard: true,
+    score_basis: { demand: "Asked for often [e1]." },
+    chapters: [chapter("growth", "Search leads."), chapter("build", "Build me an editor.")],
+  };
+  assert.deepEqual(missed(draft), [
+    "COVER_LINE_MISSING cover_lines.top_dependency",
+    "SCORE_BASIS_MISSING score_basis.build",
+    "STARTER_PROMPT_NOT_FENCED chapters[1]",
+  ]);
+  assert.deepEqual(
+    missed({
+      ...draft,
+      cover_lines: { ...draft.cover_lines, top_dependency: "Google" },
+      include_scorecard: false,
+      chapters: [chapter("build", "Paste this:\n\n```\nBuild me an editor.\n```")],
+    }),
+    [],
+  );
+  assert.deepEqual(missed({ figures: [] }), [], "a check of figures alone asks for nothing");
+  assert.deepEqual(
+    readerWarnings({ include_scorecard: true }, { reg, findings: findings.slice(0, 3), now }).map(
+      ({ code }) => code,
+    ),
+    ["NO_SCORES"],
+  );
+});

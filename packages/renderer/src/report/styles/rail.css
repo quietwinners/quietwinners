@@ -1,0 +1,343 @@
+/* The rail: site, radar, and chapters, the same on every page of the report */
+
+/* As tall as its content, up to one screen; beyond that it scrolls. If it always filled the screen,
+   the end of the page would push it up under the top bar. */
+.rq-rail {
+  position: sticky;
+  top: var(--rq-stick);
+  align-self: start;
+}
+
+.rq-rail-scroll {
+  max-height: calc(100vh - var(--rq-stick));
+}
+
+/* In step with a top bar that slides away in 100ms */
+@media (prefers-reduced-motion: no-preference) {
+  .rq-rail {
+    transition: top 100ms ease-in-out;
+  }
+
+  .rq-rail-scroll {
+    transition: max-height 100ms ease-in-out;
+  }
+}
+
+/* In line with the host's logo on the left; half the gap on the right (.rq-shell in base.css) */
+.rq-rail-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 28px calc(var(--rq-gap) / 2) 24px var(--rq-gutter);
+}
+
+.rq-ident {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+/* Drawn at 24px in a tile of 40px: icons come in all resolutions, and at this size 48 pixels are
+   enough for dense screens. Without a usable icon the tile shows the first letter of the site. */
+.rq-ident-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--rq-card);
+  box-shadow: inset 0 0 0 1px var(--rq-rule);
+}
+
+.rq-ident-icon img {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+
+.rq-ident-mark {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--rq-panel-2);
+  color: var(--rq-ink);
+  font-family: var(--rq-head);
+  font-weight: 600;
+  font-size: 19px;
+  line-height: 40px;
+  text-align: center;
+}
+
+/* One line; the title attribute has the full name when it is cut off */
+.rq-ident-name {
+  display: block;
+  overflow: hidden;
+  font-family: var(--rq-head);
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  letter-spacing: -0.015em;
+}
+
+.rq-ident-type {
+  display: block;
+  font-size: 13.5px;
+  color: var(--rq-ink-2);
+}
+
+/* The name and an arrow that opens the site. A long name is cut off, never the arrow, which is
+   sized in ems of the name. Negative margins keep its 28px tap area from making the line taller. */
+.rq-ident-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  font-size: 21px;
+}
+
+.rq-ident-head .rq-ident-name {
+  min-width: 0;
+}
+
+.rq-site-link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-block: -4px;
+  border-radius: 6px;
+  color: var(--rq-ink-3);
+}
+
+.rq-site-link svg {
+  width: 0.9em;
+  height: 0.9em;
+}
+
+.rq-site-link:hover {
+  color: var(--rq-accent);
+}
+
+.rq-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: -8px;
+}
+
+.rq-chip {
+  padding: 0 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--rq-ink-2);
+  border: 1px solid var(--rq-rule);
+  border-radius: 999px;
+}
+
+/* Frame of the radar (radar.css). The rail shows it from 1280px on; below that the overview has a
+   larger one. */
+.rq-radar-panel {
+  padding: 12px 4px 8px;
+  background: var(--rq-card);
+  border: 1px solid var(--rq-rule);
+  border-radius: var(--card-radius);
+  box-shadow: var(--rq-shadow);
+}
+
+/* Says that these are scores, with the Indie score on the right */
+.rq-radar-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--rq-ink-3);
+  text-transform: uppercase;
+}
+
+.rq-radar-score {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.rq-radar-score-num {
+  font-size: 22px;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: var(--rq-ink);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* Keeps the large number clear of the name on the top axis */
+.rq-radar-title:has(.rq-radar-score) {
+  padding-bottom: 4px;
+}
+
+/* No shadow in the rail: a raised card would draw the eye away from the text */
+.rq-rail .rq-radar-panel {
+  display: none;
+  box-shadow: none;
+}
+
+/* Chapters, as links or buttons */
+.rq-railnav {
+  display: grid;
+  border-top: 1px solid var(--rq-rule);
+}
+
+.rq-railnav > button,
+.rq-tabs-row > button {
+  appearance: none;
+  margin: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.rq-railnav > :is(a, button) {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: baseline;
+  padding: 8px 8px 8px 12px;
+  border-bottom: 1px solid var(--rq-rule);
+  border-left: 2px solid transparent;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--rq-ink-2);
+}
+
+.rq-railnav > :is(a, button):hover {
+  color: var(--rq-ink);
+  background: var(--rq-panel);
+}
+
+.rq-railnav > :is(a, button):active {
+  background: var(--rq-panel-2);
+}
+
+.rq-railnav > [aria-current] {
+  color: var(--rq-ink);
+  font-weight: 600;
+  border-left-color: var(--rq-ink);
+}
+
+/* The sections of the current chapter fold open and closed. Grid rows between 0fr and 1fr animate
+   the height without measuring it and can turn around midway. visibility keeps folded links away
+   from Tab and screen readers. */
+.rq-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0.35;
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.3s cubic-bezier(0.33, 1, 0.68, 1),
+    opacity 0s linear 0.3s,
+    visibility 0s linear 0.3s;
+}
+
+.rq-fold[data-open] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    grid-template-rows 0.32s cubic-bezier(0.33, 1, 0.68, 1),
+    opacity 0.32s cubic-bezier(0.33, 1, 0.68, 1),
+    visibility 0s;
+}
+
+.rq-fold > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rq-fold,
+  .rq-fold[data-open] {
+    transition: none;
+  }
+}
+
+/* Sections of the current chapter; data-active is the one being read */
+.rq-railnav-sub {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 8px 12px 32px;
+  list-style: none;
+  border-bottom: 1px solid var(--rq-rule);
+}
+
+.rq-railnav-sub-item {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 4px;
+  padding: 4px 0 4px 8px;
+  border-left: 2px solid var(--rq-rule);
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--rq-ink-2);
+}
+
+a.rq-railnav-sub-item:hover {
+  color: var(--rq-ink);
+}
+
+a.rq-railnav-sub-item:active {
+  color: var(--rq-accent);
+}
+
+.rq-railnav-sub-item[data-active] {
+  border-left-color: var(--rq-ink);
+  color: var(--rq-ink);
+  font-weight: 600;
+}
+
+.rq-railnav-sub-no {
+  color: var(--rq-ink-3);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.rq-railnav-no {
+  font-size: 13px;
+  color: var(--rq-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.rq-railnav > [aria-current] .rq-railnav-no {
+  color: var(--rq-ink);
+  font-weight: 600;
+}
+
+.rq-lock {
+  width: 13px;
+  height: 13px;
+  color: var(--rq-ink-3);
+  flex: none;
+}
+
+.rq-lock-mark {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+@media (min-width: 1280px) {
+  .rq-rail .rq-radar-panel {
+    display: block;
+  }
+}

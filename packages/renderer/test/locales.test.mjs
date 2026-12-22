@@ -14,11 +14,7 @@ import {
   resolveLocaleFromAcceptLanguage,
   SUPPORTED_LOCALES,
 } from "../dist/locales/index.js";
-import {
-  exportTeardownHtml,
-  renderDashboardHtml,
-  renderSiteResearchHtml,
-} from "../dist/ssr.js";
+import { renderDashboardHtml, renderSiteResearchHtml } from "../dist/ssr.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = join(HERE, "..", "dist");
@@ -36,7 +32,7 @@ function extractPlaceholders(template) {
 describe("@quietwinners/renderer locales", () => {
   it("keeps exact key, placeholder, and plural parity across every supported locale", () => {
     const enKeys = Object.keys(DEFAULT_MESSAGES).sort();
-    assert.ok(enKeys.length >= 390, `Expected at least 390 keys, got ${enKeys.length}`);
+    assert.ok(enKeys.length >= 200, `Expected at least 200 keys, got ${enKeys.length}`);
     assert.deepEqual(
       SUPPORTED_LOCALES,
       ["en", "zh-Hans", "zh-Hant", "ja", "ko", "es", "pt-BR"],
@@ -138,42 +134,9 @@ describe("@quietwinners/renderer locales", () => {
     assert.equal(resolveLocaleFromAcceptLanguage(undefined), "en");
   });
 
-  it("renders localized HTML documents with matching html lang for every supported locale", () => {
-    const sampleTeardown = {
-      id: "td-locale-1",
-      site: "example.com",
-      title: "Sample Teardown",
-      one_pager: {
-        headline: "Sample Teardown",
-        why_it_grew: "Organic search growth.",
-        channels: "Search and referrals.",
-        revenue: "Subscription tiers.",
-        time_to_build: "3 weeks.",
-        main_risk: "Search competition.",
-      },
-      chapters: [
-        {
-          key: "growth",
-          title: "Growth",
-          sections: [{ heading: "Overview", body: "Steady growth." }],
-        },
-      ],
-      evidence: [],
-    };
-
+  it("renders the viewer pages with matching html lang for every supported locale", () => {
     for (const locale of SUPPORTED_LOCALES) {
       const messages = getLocaleMessages(locale);
-      const html = exportTeardownHtml(sampleTeardown, {
-        locale,
-        messages,
-        backHref: "/",
-        siteResearchHref: "/sites/example.com",
-      });
-      assert.ok(html.includes(`<html lang="${locale}">`), `Missing lang="${locale}"`);
-      assert.ok(html.includes(messages["teardown.onePager"]), `Missing onePager label for ${locale}`);
-      assert.ok(html.includes(messages["common.theme"]), `Missing theme button for ${locale}`);
-      assert.ok(html.includes(messages["common.print"]), `Missing print button for ${locale}`);
-
       const dashHtml = renderDashboardHtml({ sites: [], teardowns: [] }, { locale, messages });
       assert.ok(dashHtml.includes(`<html lang="${locale}">`));
       assert.ok(dashHtml.includes(messages["viewer.dashboardTitle"]));

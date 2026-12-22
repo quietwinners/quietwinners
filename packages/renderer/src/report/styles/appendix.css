@@ -1,0 +1,93 @@
+/* The page of all sources: the list (rows in sources.css), open questions, and revision notes */
+
+/* The list opens the page without a heading, as far below the question as a score card */
+.rq-chap header + .rq-src-ledger {
+  margin-top: 32px;
+}
+
+.rq-ledger-link {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 13.5px;
+  color: var(--rq-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+
+.rq-ledger-link:hover {
+  color: var(--rq-accent-2);
+}
+
+/* Excerpts under a source, each with how it was checked and the id an agent cites it by */
+.rq-src-trail {
+  display: grid;
+  grid-column: 2;
+  gap: 12px;
+  margin-top: 8px;
+  list-style: none;
+}
+
+.rq-src-trail :is(.rq-pop-quote, .rq-pop-text) {
+  margin-top: 0;
+  font-size: 14.5px;
+}
+
+/* What the research left open */
+.rq-gaps {
+  color: var(--rq-ink-2);
+}
+
+.rq-gaps p {
+  margin-top: 10px;
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.rq-gaps ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  list-style: none;
+}
+
+.rq-gaps li {
+  padding: 3px 10px;
+  border: 1px solid var(--rq-rule);
+  border-radius: 999px;
+  background: var(--rq-panel);
+  font-size: 13px;
+}
+
+/* Revision notes, newest first */
+.rq-revisions {
+  display: grid;
+  list-style: none;
+  border-top: 1px solid var(--rq-rule);
+}
+
+.rq-revisions li {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rq-rule);
+}
+
+.rq-revisions time {
+  font-size: 13px;
+  color: var(--rq-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.rq-revisions p {
+  font-size: 15px;
+  color: var(--rq-ink-2);
+  overflow-wrap: anywhere;
+}
+
+.rq-next[data-kind="back"] {
+  grid-template-columns: minmax(0, 1fr);
+}

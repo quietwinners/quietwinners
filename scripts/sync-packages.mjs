@@ -228,6 +228,16 @@ function collectExportTargets(value, out = []) {
   return out;
 }
 
+// A subpath pattern ("compiled/report/*.js") needs at least one matching file.
+function hasExportTarget(files, target) {
+  const star = target.indexOf('*');
+  if (star < 0) return files.has(target);
+  const [head, tail] = [target.slice(0, star), target.slice(star + 1)];
+  return [...files.keys()].some(
+    (rel) => rel.length > head.length + tail.length && rel.startsWith(head) && rel.endsWith(tail),
+  );
+}
+
 function rewriteWorkspaceDeps(deps) {
   if (!deps || typeof deps !== 'object') return undefined;
   const out = {};
@@ -328,7 +338,7 @@ function preparePackage(pkgSpec, contractManifest) {
 
   const rewrittenPkg = JSON.parse(rewrittenPkgText);
   for (const target of collectExportTargets(rewrittenPkg.exports)) {
-    if (!files.has(target)) {
+    if (!hasExportTarget(files, target)) {
       console.error(`${pkgSpec.name} export target "${target}" was not built: run npm run build first.`);
       process.exit(1);
     }

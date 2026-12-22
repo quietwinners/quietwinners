@@ -1,0 +1,571 @@
+/*
+ * A chapter: sections, takeaways, risks, key moments, the way to the next page, and the starter
+ * prompt. Its head and its headings are in chapter-head.css.
+ */
+
+/* Width of the text; on wide screens, what the margin sources leave (.rq-shell in base.css) */
+.rq-chap {
+  --rq-measure: 680px;
+}
+
+@media (min-width: 1280px) {
+  .rq-chap {
+    --rq-measure: calc(100% - var(--rq-notes-w) - var(--rq-gap));
+  }
+}
+
+.rq-chap > :not(.rq-chap-body) {
+  max-width: var(--rq-measure);
+}
+
+/* The space between sections belongs to the section, not to its heading */
+.rq-sec {
+  margin-top: 56px;
+}
+
+.rq-sec .rq-section-h {
+  margin-top: 0;
+}
+
+.rq-sec-main {
+  min-width: 0;
+  max-width: var(--rq-measure);
+}
+
+/* ---- Sources of a section: in the margin on wide screens (sources.css), else at its end ---- */
+
+/* flow-root makes a section as tall as its last margin source, so that the next one starts below */
+@media (min-width: 1280px) {
+  .rq-sec-main {
+    display: flow-root;
+  }
+
+  .rq-sec > .rq-notes {
+    display: none;
+  }
+}
+
+.rq-notes {
+  min-width: 0;
+}
+
+.rq-notes-h {
+  display: none;
+}
+
+@media (max-width: 1279.98px) {
+  .rq-notes {
+    max-width: var(--rq-measure);
+    margin-top: 24px;
+    padding: 12px 16px;
+    background: var(--rq-panel);
+    border-radius: var(--card-radius);
+  }
+
+  .rq-notes-h {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--rq-ink-2);
+  }
+}
+
+/* Takeaway, set like running text (.rq-prose in cover.css). Hovering a source number highlights
+   text inside .rq-takeaway-text, which is why the label stays outside of it. */
+.rq-takeaway {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 32px;
+  padding: 14px 18px 16px 16px;
+  background: var(--rq-note);
+  border: 1px solid var(--rq-note-line);
+  border-radius: var(--card-radius);
+}
+
+.rq-takeaway-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 6px;
+  color: var(--rq-data-text);
+}
+
+.rq-takeaway-body {
+  min-width: 0;
+  font-size: 18px;
+  line-height: 1.7;
+  text-wrap: pretty;
+}
+
+.rq-takeaway-body:lang(zh) {
+  font-size: 17px;
+  line-height: 1.85;
+}
+
+.rq-takeaway-label {
+  margin-right: 0.5em;
+  font-weight: 600;
+  color: var(--rq-ink);
+}
+
+@media (min-width: 1680px) {
+  .rq-takeaway-body {
+    font-size: clamp(18px, 18px + (100vw - 1680px) / 64, 20px);
+  }
+
+  .rq-takeaway-body:lang(zh) {
+    font-size: clamp(17px, 17px + (100vw - 1680px) / 128, 18px);
+  }
+}
+
+.rq-risks .rq-label {
+  margin-bottom: 8px;
+}
+
+.rq-risk {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 12px;
+  padding: 14px 16px;
+  background: var(--rq-risk);
+  border: 1px solid var(--rq-risk-line);
+  border-radius: var(--card-radius);
+}
+
+.rq-risk-mark {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: var(--rq-amber);
+  color: var(--rq-on-accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rq-risk-body {
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+.rq-risk-body b {
+  font-weight: 600;
+}
+
+/* Key moments (KeyMoments.tsx): date, line, event. A node has the icon and the color of its kind of
+   event. Events after the research date are dashed and come below an "as of" row. */
+.rq-timeline {
+  margin-top: 32px;
+  padding: 20px 24px 14px;
+  background: var(--rq-card);
+  border: 1px solid var(--rq-rule);
+  border-radius: var(--card-radius);
+  container-type: inline-size;
+}
+
+/* The section around it keeps the distance already */
+.rq-moments .rq-timeline {
+  margin-top: 0;
+}
+
+.rq-timeline-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-bottom: 4px;
+}
+
+.rq-timeline-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--rq-ink-2);
+}
+
+.rq-timeline-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.rq-timeline-legend svg {
+  width: 13px;
+  height: 13px;
+  color: var(--kind);
+}
+
+/* Tables drawn as a timeline use this list too (figures.css). The date column is as wide as the
+   longest date, up to 11em, and subgrid gives all rows the same columns. --rq-node is the diameter
+   of a node, --rq-row the space above and below a row. */
+.rq-timeline-list {
+  --rq-node: 32px;
+  --rq-row: 10px;
+  display: grid;
+  grid-template-columns: fit-content(11em) var(--rq-node) minmax(0, 1fr);
+  column-gap: 14px;
+  list-style: none;
+}
+
+.rq-timeline-list > li {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: start;
+}
+
+/* Each row draws its own piece of the line. It starts at the center of the first node and ends at
+   the center of the last; a year before the first event has none. */
+.rq-timeline-rail {
+  position: relative;
+  align-self: stretch;
+  display: flex;
+  justify-content: center;
+  padding-top: var(--rq-row);
+}
+
+.rq-timeline-rail::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 0.5px);
+  width: 1px;
+  background: var(--rq-rule-strong);
+}
+
+.rq-timeline-list > li[data-lead] .rq-timeline-rail::before {
+  display: none;
+}
+
+.rq-timeline-item[data-first] .rq-timeline-rail::before {
+  top: calc(var(--rq-row) + var(--rq-node) / 2);
+}
+
+.rq-timeline-item[data-last] .rq-timeline-rail::before {
+  bottom: auto;
+  height: calc(var(--rq-row) + var(--rq-node) / 2);
+}
+
+.rq-timeline-item[data-first][data-last] .rq-timeline-rail::before {
+  display: none;
+}
+
+/* Years, above the dates they group */
+.rq-timeline-year .rq-timeline-date {
+  padding: 14px 0 2px;
+  font-family: var(--rq-figure);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--rq-ink);
+  font-variant-numeric: lining-nums;
+}
+
+.rq-timeline-year[data-lead] .rq-timeline-date {
+  padding-top: 6px;
+}
+
+.rq-timeline-body {
+  min-width: 0;
+  padding: var(--rq-row) 0;
+}
+
+.rq-timeline-node {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--rq-node);
+  height: var(--rq-node);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--kind) 14%, var(--rq-card));
+  color: var(--kind);
+}
+
+.rq-timeline-node svg {
+  width: 16px;
+  height: 16px;
+}
+
+.rq-timeline-item[data-future] .rq-timeline-node {
+  background: var(--rq-card);
+  border: 1.5px dashed var(--kind);
+}
+
+.rq-timeline-item[data-future] .rq-timeline-event {
+  color: var(--rq-ink-2);
+}
+
+.rq-timeline-event {
+  padding-top: 4px;
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.rq-timeline-note {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--rq-ink-2);
+}
+
+.rq-timeline-date {
+  padding-top: calc(var(--rq-row) + 7px);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--rq-ink-3);
+  text-align: right;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* The "as of" row between past and coming events */
+.rq-timeline-asof > span:last-child {
+  padding: 8px 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--rq-ink-2);
+}
+
+.rq-timeline-asof .rq-timeline-rail::before {
+  background: none;
+  border-left: 1px dashed var(--rq-rule-strong);
+}
+
+@container (max-width: 520px) {
+  .rq-timeline-list {
+    --rq-node: 24px;
+    grid-template-columns: fit-content(6.5em) var(--rq-node) minmax(0, 1fr);
+    column-gap: 10px;
+  }
+
+  .rq-timeline-node svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .rq-timeline-date {
+    padding-top: calc(var(--rq-row) + 4px);
+    font-size: 12.5px;
+  }
+
+  .rq-timeline-event {
+    padding-top: 1px;
+  }
+}
+
+/* Card that leads to the next page */
+.rq-next {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  align-items: center;
+  margin-top: 56px;
+  padding: 20px 24px;
+  background: var(--rq-card);
+  border: 1px solid var(--rq-rule);
+  border-radius: var(--card-radius);
+  box-shadow: var(--rq-shadow);
+}
+
+.rq-next:hover {
+  border-color: var(--rq-ink-3);
+}
+
+.rq-next:hover .rq-next-name {
+  color: var(--rq-accent);
+}
+
+.rq-next:active {
+  background: var(--rq-panel);
+}
+
+.rq-next-no {
+  grid-row: 1 / span 3;
+  font-family: var(--rq-head);
+  font-size: 48px;
+  line-height: 1;
+  color: var(--rq-numeral);
+  font-variant-numeric: lining-nums;
+  font-weight: 500;
+}
+
+.rq-next-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--rq-ink-3);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.rq-next-name {
+  font-family: var(--rq-head);
+  font-weight: var(--rq-head-weight);
+  font-size: 26px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.rq-next-name:lang(zh) {
+  font-size: 20px;
+}
+
+.rq-next-q {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 15px;
+  color: var(--rq-ink-2);
+}
+
+.rq-next-arrow {
+  grid-row: 1 / span 3;
+  grid-column: 3;
+  width: 22px;
+  height: 22px;
+  color: var(--rq-ink-2);
+}
+
+/* Code blocks in a report are starter prompts. They are set in the text font, because Chinese is
+   hard to read in a monospaced one. Lines that start with "# " are bold; a long prompt is folded
+   and fades out at the bottom. */
+.rq-prose .rq-prompt {
+  margin-top: 16px;
+  padding: 16px 18px 14px;
+  background: var(--rq-card);
+  border: 1px solid var(--rq-rule);
+  border-radius: var(--card-radius);
+  box-shadow: var(--rq-shadow);
+  scroll-margin-top: var(--rq-anchor);
+}
+
+.rq-prompt-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.rq-prompt-head p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--rq-ink-2);
+}
+
+.rq-prompt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rq-prompt-copy,
+.rq-prompt-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: var(--button-radius);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.rq-prompt-copy {
+  background: var(--rq-accent);
+  color: var(--rq-on-accent);
+}
+
+.rq-prompt-copy:hover {
+  background: var(--rq-accent-2);
+}
+
+.rq-prompt-download {
+  border: 1px solid var(--rq-rule-strong);
+  background: var(--rq-card);
+  color: var(--rq-ink);
+}
+
+.rq-prompt-download:hover {
+  background: var(--rq-panel);
+}
+
+.rq-prompt-copy svg,
+.rq-prompt-download svg {
+  width: 16px;
+  height: 16px;
+}
+
+.rq-prompt-body {
+  position: relative;
+  margin-top: 14px;
+  padding: 12px 16px;
+  background: var(--rq-panel-2);
+  border: 1px solid var(--rq-rule);
+  border-radius: 10px;
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--rq-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rq-prompt-line {
+  display: block;
+  min-height: 1.75em;
+}
+
+.rq-prompt-line[data-head] {
+  margin-top: 6px;
+  font-weight: 600;
+}
+
+.rq-prompt-line[data-head]:first-child {
+  margin-top: 0;
+}
+
+.rq-prompt-body[data-folded]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 4.5em;
+  border-radius: 0 0 10px 10px;
+  background: linear-gradient(to bottom, transparent, var(--rq-panel-2) 85%);
+  pointer-events: none;
+}
+
+.rq-prompt-fold {
+  display: block;
+  margin: 8px auto 0;
+  padding: 4px 6px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--rq-accent);
+}
+
+.rq-prompt-fold:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (pointer: coarse) {
+  .rq-prompt-copy,
+  .rq-prompt-download,
+  .rq-prompt-fold {
+    min-height: var(--control-touch-target);
+  }
+}

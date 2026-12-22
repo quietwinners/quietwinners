@@ -1,0 +1,324 @@
+/*
+ * The closing panel after the last chapter (ReportEnding.tsx). Its five rows share four columns:
+ * chapter, conclusion, stars, level. In a text column under 620px every row stacks into three lines
+ * and the button gets a line of its own; the container queries measure .rq-end-slot.
+ */
+
+.rq-end-slot {
+  margin-top: 56px;
+  container-type: inline-size;
+}
+
+.rq-end {
+  overflow: hidden;
+  background: var(--rq-card);
+  border: 1px solid var(--rq-rule);
+  border-radius: var(--card-radius);
+  box-shadow: var(--rq-shadow);
+}
+
+.rq-end-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 26px 32px 20px;
+}
+
+.rq-end-eyebrow,
+.rq-end-score-label {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--rq-ink-3);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.rq-end-eyebrow {
+  margin: 0 0 6px;
+}
+
+.rq-end-title {
+  margin: 0;
+  font-family: var(--rq-head);
+  font-weight: var(--rq-head-weight);
+  font-size: 24px;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.rq-end-title:lang(zh) {
+  font-size: 22px;
+  line-height: 1.35;
+}
+
+.rq-end-score {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  gap: 4px;
+  margin: 0;
+}
+
+.rq-end-score-num {
+  font-family: var(--rq-figure);
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* Columns are as wide as the longest cell in any row; the conclusion takes what is left */
+.rq-end-rows {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
+  column-gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rq-rule);
+}
+
+.rq-end-rows > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.rq-end-row {
+  position: relative;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  padding: 15px 32px;
+  color: inherit;
+}
+
+.rq-end-rows > li + li .rq-end-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 32px;
+  left: 32px;
+  height: 1px;
+  background: var(--rq-rule);
+}
+
+.rq-end-row:hover {
+  background: var(--rq-panel);
+}
+
+.rq-end-row:hover .rq-end-ans {
+  color: var(--rq-accent);
+}
+
+.rq-end-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.rq-end-ch {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--rq-ink-3);
+}
+
+.rq-end-ans {
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+/* Wide: stars and level are columns of their own. Narrow: they share a line. The level has a fixed
+   column, because a row without a score has no stars in front of it. */
+.rq-end-grade {
+  display: contents;
+}
+
+.rq-end-level {
+  grid-column: 4;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--rq-ink-2);
+}
+
+.rq-end-level[data-null] {
+  color: var(--rq-ink-3);
+}
+
+.rq-end-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 18px 32px;
+  background: var(--rq-panel);
+  border-top: 1px solid var(--rq-rule);
+}
+
+.rq-end-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--button-radius);
+  background: var(--rq-accent);
+  color: var(--rq-on-accent);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.22),
+    inset 0 -1px 0 rgb(0 0 0 / 0.18),
+    0 1px 2px rgb(9 9 11 / 0.12);
+}
+
+.rq-end-copy:hover {
+  background: var(--rq-accent-2);
+}
+
+.rq-end-copy svg {
+  width: 18px;
+  height: 18px;
+}
+
+.rq-end-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--rq-accent);
+}
+
+.rq-end-link svg {
+  width: 16px;
+  height: 16px;
+}
+
+.rq-end-link:hover {
+  color: var(--rq-accent-2);
+}
+
+.rq-end-sources {
+  margin-left: auto;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--rq-ink-2);
+}
+
+.rq-end-sources:hover {
+  color: var(--rq-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@container (max-width: 619.98px) {
+  .rq-end-head {
+    padding: 22px 20px 16px;
+  }
+
+  .rq-end-title {
+    font-size: 20px;
+  }
+
+  .rq-end-title:lang(zh) {
+    font-size: 20px;
+  }
+
+  .rq-end-score-num {
+    font-size: 30px;
+  }
+
+  .rq-end-rows,
+  .rq-end-rows > li {
+    display: block;
+  }
+
+  .rq-end-row {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 3px;
+    padding: 14px 20px;
+  }
+
+  .rq-end-rows > li + li .rq-end-row::before {
+    right: 20px;
+    left: 20px;
+  }
+
+  .rq-end-ch {
+    font-size: 13px;
+  }
+
+  .rq-end-grade {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 3px;
+  }
+
+  .rq-end-foot {
+    gap: 14px 16px;
+    padding: 16px 20px 18px;
+  }
+
+  .rq-end-copy {
+    width: 100%;
+    min-height: 48px;
+  }
+}
+
+/* In Latin letters names and levels are much longer than in Chinese, and four columns only fit from
+   780px on. Below that just the rows stack; head and foot stay as they are. */
+@container (min-width: 620px) and (max-width: 779.98px) {
+  .rq-end-slot[data-script="Latn"] :is(.rq-end-rows, .rq-end-rows > li) {
+    display: block;
+  }
+
+  .rq-end-slot[data-script="Latn"] .rq-end-row {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 3px;
+    padding-block: 14px;
+  }
+
+  .rq-end-slot[data-script="Latn"] .rq-end-ch {
+    font-size: 13px;
+  }
+
+  .rq-end-slot[data-script="Latn"] .rq-end-grade {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rq-end-row,
+  .rq-end-copy {
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+
+  .rq-end-link svg {
+    transition: transform 150ms ease;
+  }
+
+  .rq-end-link:hover svg {
+    transform: translateX(2px);
+  }
+
+  .rq-end-copy:active {
+    transform: translateY(1px);
+  }
+}

@@ -278,6 +278,9 @@ export const EN_WEB_MESSAGES = {
   "library.htmlBtn": "HTML",
   "library.addToMatrixBtn": "Matrix",
 
+  "teardown.missing": "This teardown is no longer here.",
+  "teardown.loadError": "Could not load this teardown.",
+  "teardown.retry": "Try again",
   // Local playbooks view
   "playbooks.condition.budget.zero_budget": "Zero budget",
   "playbooks.condition.budget.low_budget": "Low budget",

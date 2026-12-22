@@ -1591,9 +1591,16 @@ describe("Security and correctness regressions", () => {
           },
         ],
         figures: [],
-        dataBlocks: [],
+        dataBlocks: {},
         scorecard: null,
-        coverage: { questionsAnswered: 0, questionsTotal: 0, missing: [] },
+        coverage: {
+          questionsAnswered: 0,
+          questionsTotal: 0,
+          units: [],
+          handsOn: "not_in_scope",
+          missing: [],
+          expired: [],
+        },
         evidenceNos: [],
         versions: { registry: "1.4.0", interface: "1.4.0", minSkillVersion: null },
         createdAt: "2026-12-11T10:00:00.000Z",
@@ -1672,6 +1679,51 @@ describe("Security and correctness regressions", () => {
         assert.equal(authedSite.text.includes('class="qw-viewer-conn'), false);
       } finally {
         await remoteNoSpa.close();
+      }
+
+      // 3. Without signing in nothing of a saved teardown shows, not even whether there is one. With
+      // the web app its page is the login screen; everything else is refused.
+      for (const [webDistDir, page] of [
+        [undefined, 200],
+        [null, 401],
+      ]) {
+        const remote = await startLocalHttpServer(rt, {
+          host: "0.0.0.0",
+          port: 0,
+          authToken: strongToken,
+          publicUrl: "https://qw.example.com",
+          webDistDir,
+          loginRateLimitMax: 100,
+          env: {},
+        });
+        const get = (path, headers) =>
+          rawHttpRequest({
+            hostname: "127.0.0.1",
+            port: remote.port,
+            path,
+            method: "GET",
+            headers: { Host: "qw.example.com", ...headers },
+          });
+        const signedIn = { Authorization: `Bearer ${strongToken}` };
+        try {
+          for (const [pathOf, status] of [
+            [(id) => `/teardowns/${id}`, page],
+            [(id) => `/teardowns/${id}/print`, 401],
+            [(id) => `/teardowns/${id}/export`, 401],
+            [(id) => `/api/teardowns/${id}`, 401],
+          ]) {
+            const [saved, unknown] = [pathOf("td_priv_1"), pathOf("td_none")];
+            assert.equal((await get(saved, signedIn)).status, 200, saved);
+            assert.equal((await get(unknown, signedIn)).status, 404, unknown);
+            const refused = await get(saved);
+            assert.equal(refused.status, status, saved);
+            assert.doesNotMatch(refused.text, /private-rival|Secret Rival|Private notes/, saved);
+            const other = await get(unknown);
+            assert.deepEqual([other.status, other.text], [refused.status, refused.text], unknown);
+          }
+        } finally {
+          await remote.close();
+        }
       }
     } finally {
       rt.close();
@@ -1801,9 +1853,16 @@ describe("Security and correctness regressions", () => {
           },
         ],
         figures: [],
-        dataBlocks: [],
+        dataBlocks: {},
         scorecard: null,
-        coverage: { questionsAnswered: 0, questionsTotal: 0, missing: [] },
+        coverage: {
+          questionsAnswered: 0,
+          questionsTotal: 0,
+          units: [],
+          handsOn: "not_in_scope",
+          missing: [],
+          expired: [],
+        },
         evidenceNos: [],
         versions: { registry: "1.4.0", interface: "1.4.0", minSkillVersion: null },
         createdAt: "2026-12-11T10:00:00.000Z",

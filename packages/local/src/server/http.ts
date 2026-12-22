@@ -25,18 +25,17 @@ import {
   type SupportedLocale,
 } from "@quietwinners/renderer/locales";
 import {
+  DOCUMENT_SCRIPT_CSP_HASH,
   escapeHtml,
   exportTeardownHtml,
-  getRendererCss,
   renderDashboardHtml,
   renderSiteResearchHtml,
-  STANDALONE_SCRIPT_CSP_HASH,
 } from "@quietwinners/renderer/ssr";
 
 import { DEFAULT_VIEWER_HOST, DEFAULT_VIEWER_PORT } from "../config.js";
 import { ProvidersConfigError } from "../providers/configStore.js";
 import type { LocalRuntime } from "../runtime.js";
-import { toDashboardData, toRendererTeardown, toSiteResearchData } from "../viewer/adapt.js";
+import { toDashboardData, toSavedTeardown, toSiteResearchData } from "../viewer/adapt.js";
 import {
   applyByokProviderUpdate,
   applySiteDiffArchive,
@@ -78,10 +77,10 @@ const MAX_MCP_BODY_BYTES = 4 * 1024 * 1024;
 const MAX_API_BODY_BYTES = 512 * 1024;
 
 const VIEWER_CSP =
-  `default-src 'none'; style-src 'unsafe-inline'; script-src ${STANDALONE_SCRIPT_CSP_HASH}; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+  `default-src 'none'; style-src 'unsafe-inline'; script-src ${DOCUMENT_SCRIPT_CSP_HASH}; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
 
 const SPA_CSP =
-  `default-src 'none'; style-src 'self' 'unsafe-inline'; script-src ${STANDALONE_SCRIPT_CSP_HASH} 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
+  `default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
 
 const STATIC_MIME_TYPES: Readonly<Record<string, string>> = {
   ".js": "application/javascript; charset=utf-8",
@@ -152,7 +151,6 @@ export interface StartedLocalHttpServer {
 }
 
 const LOCALE_COOKIE_NAME = "qw_locale";
-const VALID_LANG_TAG_RE = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 
 function resolveRequestLocale(req: IncomingMessage, parsedUrl: URL): SupportedLocale {
   const fromQuery = matchSupportedLocale(parsedUrl.searchParams.get("lang"));
@@ -163,27 +161,6 @@ function resolveRequestLocale(req: IncomingMessage, parsedUrl: URL): SupportedLo
   const acceptHeader = req.headers["accept-language"];
   const headerValue = Array.isArray(acceptHeader) ? acceptHeader[0] : acceptHeader;
   return resolveLocaleFromAcceptLanguage(headerValue);
-}
-
-function resolveTeardownLocale(
-  req: IncomingMessage,
-  parsedUrl: URL,
-  teardownLanguage?: string | null,
-): { locale: string; messages: Record<string, string> } {
-  const fromQuery = matchSupportedLocale(parsedUrl.searchParams.get("lang"));
-  if (fromQuery) {
-    return { locale: fromQuery, messages: getLocaleMessages(fromQuery) };
-  }
-  const raw = teardownLanguage?.trim();
-  if (raw) {
-    const uiLocale = resolveLocale(raw);
-    const cleaned = raw.replace(/_/g, "-");
-    const htmlLocale =
-      matchSupportedLocale(raw) ?? (VALID_LANG_TAG_RE.test(cleaned) ? cleaned : uiLocale);
-    return { locale: htmlLocale, messages: getLocaleMessages(uiLocale) };
-  }
-  const fallback = resolveRequestLocale(req, parsedUrl);
-  return { locale: fallback, messages: getLocaleMessages(fallback) };
 }
 
 function defaultWebDistDir(): string | null {
@@ -625,16 +602,7 @@ export async function startLocalHttpServer(
         return;
       }
 
-      // 2. Public static assets needed for the viewer and login screen.
-      if (method === "GET" && pathname === "/styles.css") {
-        res.writeHead(200, {
-          "content-type": "text/css; charset=utf-8",
-          "x-content-type-options": "nosniff",
-        });
-        res.end(getRendererCss());
-        return;
-      }
-
+      // 2. Public static assets needed for the web app and its login screen.
       if (method === "GET" && resolvedWebDistDir && pathname.startsWith("/assets/")) {
         if (serveStaticAsset(res, resolvedWebDistDir, pathname)) {
           return;
@@ -799,6 +767,7 @@ export async function startLocalHttpServer(
         const isGetRoute =
           GET_API_PATHS.has(pathname) ||
           /^\/api\/sites\/[^/]+$/.test(pathname) ||
+          /^\/api\/teardowns\/[^/]+$/.test(pathname) ||
           /^\/api\/playbooks\/[^/]+(\/export)?$/.test(pathname);
         if (!isPostOnlyRoute && !isDualMethodRoute && !isGetRoute) {
           sendJson(res, 404, { error: "API route not found." });
@@ -863,6 +832,19 @@ export async function startLocalHttpServer(
             return;
           }
           sendJson(res, 200, detail);
+          return;
+        }
+
+        const apiTeardownMatch = pathname.match(/^\/api\/teardowns\/([^/]+)$/);
+        if (method === "GET" && apiTeardownMatch?.[1]) {
+          const id = safeDecodeUriComponent(apiTeardownMatch[1]);
+          const teardown = id === null ? null : runtime.siteResearch.getTeardownById(id);
+          if (!teardown) {
+            sendJson(res, 404, { error: "Teardown not found." });
+            return;
+          }
+          const evidence = await runtime.siteResearch.getEvidence(teardown.host);
+          sendJson(res, 200, { teardown: toSavedTeardown(teardown, evidence) });
           return;
         }
 
@@ -1098,77 +1080,57 @@ export async function startLocalHttpServer(
         return;
       }
 
-      // 6. Teardown report viewer and standalone offline HTML export (preserved intact).
-      const exportMatch = pathname.match(/^\/teardowns\/([^/]+)\/export\/?$/);
-      if (method === "GET" && exportMatch?.[1]) {
-        if (!requireAuthenticated(req, res)) {
-          return;
-        }
-        let id: string;
-        try {
-          id = decodeURIComponent(exportMatch[1]);
-        } catch {
-          sendJson(res, 400, { error: "Invalid teardown ID" });
-          return;
-        }
-        const teardown = runtime.siteResearch.getTeardownById(id);
-        if (!teardown) {
-          sendJson(res, 404, { error: "Teardown not found" });
-          return;
-        }
-        const evidence = await runtime.siteResearch.getEvidence(teardown.host);
-        const { locale, messages } = resolveTeardownLocale(req, parsedUrl, teardown.language);
-        const html = exportTeardownHtml(toRendererTeardown(teardown, evidence, { messages }), {
-          locale,
-          messages,
-        });
-        const filename = `${sanitizeExportFilename(teardown.host)}-${sanitizeExportFilename(teardown.id.slice(0, 8))}.html`;
-        res.writeHead(200, {
-          "content-type": "text/html; charset=utf-8",
-          "content-disposition": `attachment; filename="${filename}"`,
-          "content-security-policy": VIEWER_CSP,
-          "x-content-type-options": "nosniff",
-          "cache-control": "no-store",
-        });
-        res.end(html);
-        return;
-      }
-
-      const teardownMatch = pathname.match(/^\/teardowns\/([^/]+)\/?$/);
+      // 6. Teardown reports: a page of the web app, and the whole report as one HTML document to
+      // download (/export), to print (/print), or to read when there is no web app.
+      const teardownMatch = pathname.match(/^\/teardowns\/([^/]+?)(?:\/(export|print))?\/?$/);
       if (method === "GET" && teardownMatch?.[1]) {
-        if (!requireAuthenticated(req, res)) {
+        const document = teardownMatch[2];
+        if (spaTemplate && !document) {
+          const authCheck = inspectOptionalAuth(req, res);
+          if (!authCheck.ok) return;
+          if (!authCheck.authenticated) {
+            renderSpaShell(req, parsedUrl, res, 200, false);
+            return;
+          }
+        } else if (!requireAuthenticated(req, res)) {
           return;
         }
-        let id: string;
-        try {
-          id = decodeURIComponent(teardownMatch[1]);
-        } catch {
-          sendHtml(
-            res,
-            400,
-            `<!doctype html><html><body><h1>Invalid teardown ID</h1><p><a href="/">Back to dashboard</a></p></body></html>`,
-          );
-          return;
-        }
-        const teardown = runtime.siteResearch.getTeardownById(id);
+        const id = safeDecodeUriComponent(teardownMatch[1]);
+        const teardown = id === null ? null : runtime.siteResearch.getTeardownById(id);
         if (!teardown) {
           sendHtml(
             res,
-            404,
+            id === null ? 400 : 404,
             `<!doctype html><html><body><h1>Teardown not found</h1><p><a href="/">Back to dashboard</a></p></body></html>`,
           );
           return;
         }
+        if (spaTemplate && !document) {
+          renderSpaShell(req, parsedUrl, res, 200, true);
+          return;
+        }
         const evidence = await runtime.siteResearch.getEvidence(teardown.host);
-        const { locale, messages } = resolveTeardownLocale(req, parsedUrl, teardown.language);
-        const html = exportTeardownHtml(toRendererTeardown(teardown, evidence, { messages }), {
-          locale,
+        const language = resolveLocale(parsedUrl.searchParams.get("lang") ?? teardown.language);
+        const messages = getLocaleMessages(language);
+        const html = exportTeardownHtml(toSavedTeardown(teardown, evidence), {
+          language,
           messages,
-          backHref: "/",
-          backLabel: messages["viewer.dashboardTitle"],
-          siteResearchHref: `/sites/${encodeURIComponent(teardown.host)}`,
-          exportHref: `/teardowns/${encodeURIComponent(teardown.id)}/export`,
+          ...(document
+            ? {}
+            : { back: { href: "/", label: messages["viewer.dashboardTitle"] ?? "" } }),
         });
+        if (document === "export") {
+          const filename = `${sanitizeExportFilename(teardown.host)}-${sanitizeExportFilename(teardown.id.slice(0, 8))}.html`;
+          res.writeHead(200, {
+            "content-type": "text/html; charset=utf-8",
+            "content-disposition": `attachment; filename="${filename}"`,
+            "content-security-policy": VIEWER_CSP,
+            "x-content-type-options": "nosniff",
+            "cache-control": "no-store",
+          });
+          res.end(html);
+          return;
+        }
         sendHtml(res, 200, html);
         return;
       }

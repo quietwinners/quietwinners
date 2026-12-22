@@ -1,0 +1,711 @@
+/*
+ * Website screenshots and store listings (StoreCards.tsx). Listings are laid out like the App Store
+ * and Google Play, in system fonts and in colors used nowhere else; source numbers, buttons, and
+ * the frame are the report's own. Dark colors are in standalone.css.
+ */
+
+/* minmax(0, 1fr) lets a strip of screenshots scroll inside instead of widening the figure */
+.rq-product {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.rq-product-links,
+.rq-product-note {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--rq-ink-2);
+}
+
+.rq-product-links a {
+  color: var(--rq-accent, var(--color-primary-text));
+}
+
+.rq-store {
+  --st-ink: #1d1d1f;
+  --st-gray: rgb(0 0 0 / 0.56);
+  --st-line: rgb(0 0 0 / 0.1);
+  --st-soft: #f5f5f7;
+  --st-value: #48484a;
+  --st-star: #48484a;
+  --st-off: #c7c7cc;
+  --st-bar: #8e8e93;
+  --st-track: #e5e5ea;
+  color: var(--st-ink);
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.rq-store[data-store="play"] {
+  --st-ink: #202124;
+  --st-gray: #5f6368;
+  --st-line: #dadce0;
+  --st-value: #202124;
+  --st-star: #01875f;
+  --st-off: #dadce0;
+  --st-bar: #01875f;
+  --st-track: #e8eaed;
+}
+
+.rq-product > .rq-store-missing {
+  margin-top: 12px;
+}
+
+/* Unfolded: full cards, divided by lines */
+.rq-stores-body > * + .rq-store,
+.rq-stores-body > .rq-store + * {
+  margin-top: 26px;
+  padding-top: 22px;
+  border-top: 1px solid var(--rq-rule);
+}
+
+/* Folded: small cards side by side. The line between them is a background in the middle of the gap,
+   and the buttons align at the bottom. */
+.rq-store-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 41px;
+  row-gap: 22px;
+  background: linear-gradient(var(--rq-rule), var(--rq-rule)) center / 1px 100% no-repeat;
+}
+
+.rq-store-pair[data-count="1"] {
+  grid-template-columns: minmax(0, 1fr);
+  background: none;
+}
+
+.rq-store-pair > .rq-store {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rq-store .rq-store-foot {
+  margin-top: auto;
+  padding-top: 16px;
+}
+
+.rq-store-pair + .rq-store-missing {
+  margin-top: 18px;
+}
+
+.rq-store-missing + .rq-store-missing {
+  margin-top: 8px;
+}
+
+.rq-store :is(h4, h5, h6, p, dl, dd, ul) {
+  margin: 0;
+}
+
+.rq-store-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px !important;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rq-store-label .rq-src-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.rq-store-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+}
+
+.rq-store-icon {
+  display: block;
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  background: var(--st-soft);
+}
+
+.rq-store[data-store="appstore"] .rq-store-icon {
+  border-radius: 22.5%;
+  outline: 1px solid rgb(0 0 0 / 0.08);
+  outline-offset: -1px;
+}
+
+.rq-store[data-store="play"] .rq-store-icon {
+  border-radius: 20%;
+  box-shadow:
+    0 1px 2px rgb(60 64 67 / 0.3),
+    0 1px 3px 1px rgb(60 64 67 / 0.15);
+}
+
+.rq-store-name {
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.rq-store[data-store="play"] .rq-store-name {
+  font-weight: 500;
+}
+
+.rq-store-name .rq-cite-run {
+  font-size: 15px;
+  letter-spacing: 0;
+}
+
+.rq-store-seller {
+  margin-top: 2px !important;
+  color: var(--st-gray);
+}
+
+.rq-store[data-store="play"] .rq-store-seller {
+  color: #01875f;
+  font-weight: 500;
+}
+
+.rq-store-meta {
+  margin-top: 1px !important;
+  font-size: 12px;
+  color: var(--st-gray);
+}
+
+/* Link to the listing: a button of the report, not the badge of a store */
+.rq-store-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border: 1px solid var(--rq-rule-strong);
+  border-radius: 999px;
+  color: var(--color-primary-text);
+  font: 600 13px/1.2 var(--rq-sans);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.rq-store-open:hover {
+  border-color: var(--color-primary-strong);
+  background: var(--color-primary-soft);
+}
+
+.rq-store-open:focus-visible {
+  outline: 2px solid var(--color-cta);
+  outline-offset: 2px;
+}
+
+.rq-store-open svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* App Store: facts in a row under the name */
+.rq-as-strip {
+  display: grid;
+  grid-template-columns: repeat(var(--cells, 5), minmax(0, 1fr));
+  margin-top: 16px !important;
+  padding: 12px 0;
+  border-block: 1px solid var(--st-line);
+}
+
+.rq-as-strip > div {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 3px;
+  padding: 0 6px;
+  text-align: center;
+}
+
+.rq-as-strip > div + div {
+  border-left: 1px solid var(--st-line);
+}
+
+.rq-as-strip dt {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--st-gray);
+  white-space: nowrap;
+}
+
+.rq-as-value {
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--st-value);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Long values wrap, such as dates, which are wider than a cell in Chinese */
+.rq-as-value[data-small] {
+  padding-block: 3px;
+  font-size: 15px;
+  white-space: normal;
+}
+
+.rq-as-value svg {
+  display: block;
+  width: 22px;
+  height: 25px;
+}
+
+.rq-as-sub {
+  font-size: 12px;
+  color: var(--st-gray);
+  overflow-wrap: anywhere;
+}
+
+/* Five star characters, colored up to the rating (--fill); the card sets both colors */
+.rq-store-stars {
+  display: inline-block;
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  background: linear-gradient(
+    90deg,
+    var(--st-star, #48484a) var(--fill, 100%),
+    var(--st-off, #c7c7cc) var(--fill, 100%)
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@media (forced-colors: active) {
+  .rq-store-stars {
+    background: none;
+    color: CanvasText;
+  }
+}
+
+.rq-store-shots {
+  margin-top: 16px;
+}
+
+/* Screenshots are as tall as their strip: lower for listings, lowest for Google Play */
+.rq-product .rq-strip-item img {
+  display: block;
+  width: auto;
+  max-width: none;
+  height: 100%;
+}
+
+.rq-product .rq-pages img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--rq-rule);
+  border-radius: 4px;
+  background: var(--rq-card);
+}
+
+.rq-store-shots .rq-strip {
+  --rq-strip-h: 236px;
+}
+
+.rq-store[data-store="play"] .rq-store-shots .rq-strip {
+  --rq-strip-h: 210px;
+}
+
+.rq-store-shots .rq-strip-item {
+  border-radius: 10px;
+}
+
+/* Screenshots below the small cards */
+.rq-store-row {
+  margin-top: 24px;
+}
+
+/* Folds and unfolds the details; the hint below says what is folded away */
+.rq-store-more {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 14px auto 0;
+  padding: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--rq-accent);
+}
+
+.rq-store-more:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.rq-store-more svg {
+  width: 16px;
+  height: 16px;
+}
+
+@media (pointer: coarse) {
+  .rq-store-more {
+    min-height: var(--control-touch-target);
+  }
+}
+
+.rq-store-more-hint {
+  margin: -4px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--rq-ink-3);
+}
+
+.rq-store-note {
+  margin-top: 4px !important;
+  font-size: 12px;
+  color: var(--st-gray);
+}
+
+.rq-store-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 20px 28px;
+  margin-top: 20px;
+}
+
+.rq-store-grid:empty {
+  display: none;
+}
+
+.rq-store-sec h5 {
+  margin-bottom: 8px !important;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.rq-store[data-store="play"] .rq-store-sec h5 {
+  font-weight: 500;
+}
+
+.rq-store-sec .rq-store-note {
+  margin: -5px 0 8px !important;
+}
+
+.rq-store-wide {
+  margin-top: 20px;
+}
+
+/* App Store: in-app purchases */
+.rq-store-iap {
+  padding: 0;
+  list-style: none;
+}
+
+.rq-store-iap li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-top: 1px solid var(--st-line);
+  font-size: 13.5px;
+}
+
+.rq-store-iap li:last-child {
+  border-bottom: 1px solid var(--st-line);
+}
+
+.rq-store-iap b {
+  font-weight: 500;
+  color: var(--st-gray);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Ratings by number of stars; each bar is a share of all of them */
+.rq-store-bars {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.rq-store-bars li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--st-gray);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rq-store-track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--st-track);
+}
+
+.rq-store-track > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--st-bar);
+}
+
+.rq-store[data-store="play"] .rq-store-track {
+  height: 8px;
+  border-radius: 4px;
+}
+
+.rq-store-count {
+  text-align: right;
+}
+
+.rq-store-rating {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+}
+
+.rq-store-big {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+}
+
+.rq-store-big b {
+  font-size: 44px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.rq-store-big .rq-store-stars {
+  font-size: 12px;
+}
+
+.rq-store-big span:last-child {
+  font-size: 12px;
+  color: var(--st-gray);
+  white-space: nowrap;
+}
+
+/* App Store: app privacy. The component sets flex-grow to the number of data types on a card, so
+   that a card with few of them does not take half the row. */
+.rq-store-privacy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.rq-store-privacy-card {
+  flex: 1 1 180px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--st-soft);
+}
+
+.rq-store-privacy-card h6 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 4px !important;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.rq-store-privacy-card h6 svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--st-value);
+}
+
+.rq-store-privacy-card p {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: rgb(0 0 0 / 0.66);
+}
+
+.rq-store-privacy-card .rq-store-privacy-use {
+  margin-top: 6px !important;
+  color: var(--st-gray);
+}
+
+/* Google Play: facts under the name, divided by short lines */
+.rq-gp-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 0;
+  margin-top: 16px !important;
+  padding: 0;
+  list-style: none;
+}
+
+.rq-gp-stats li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 0 20px;
+  text-align: center;
+}
+
+.rq-gp-stats li:first-child {
+  padding-left: 0;
+}
+
+.rq-gp-stats li + li::before {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 1px;
+  height: 24px;
+  margin-top: -12px;
+  background: var(--st-line);
+  content: "";
+}
+
+.rq-gp-stats b {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.rq-gp-stats span {
+  font-size: 12px;
+  color: var(--st-gray);
+  white-space: nowrap;
+}
+
+.rq-gp-star {
+  margin-left: 2px;
+  font-size: 12px;
+}
+
+/* Google Play: data safety */
+.rq-store-safety {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--st-line);
+  border-radius: 8px;
+  list-style: none;
+}
+
+.rq-store-safety li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.rq-store-safety svg {
+  width: 18px;
+  height: 18px;
+  color: var(--st-gray);
+}
+
+.rq-store-safety-detail {
+  display: block;
+  font-size: 12px;
+  color: var(--st-gray);
+}
+
+.rq-store-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 28px;
+  margin-top: 18px !important;
+}
+
+.rq-store-facts > div {
+  display: grid;
+  gap: 1px;
+  padding: 8px 0;
+  border-top: 1px solid var(--st-line);
+}
+
+.rq-store-facts dt {
+  font-size: 12px;
+  color: var(--st-gray);
+}
+
+.rq-store-facts dd {
+  font-size: 13.5px;
+}
+
+/* An app the website links to that its store does not have */
+.rq-store-missing {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--rq-ink-2);
+}
+
+.rq-store-missing .rq-src-icon {
+  flex: none;
+  align-self: center;
+}
+
+/* Stars of a store review in a quote card */
+.rq-qcard .rq-store-stars {
+  --st-star: var(--rq-ink-2);
+  --st-off: var(--rq-rule-strong);
+  align-self: start;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+/* Phones: one column; the facts of a full card scroll sideways */
+@container (max-width: 540px) {
+  .rq-store-pair {
+    grid-template-columns: minmax(0, 1fr);
+    background: none;
+  }
+
+  .rq-store-pair > .rq-store + .rq-store {
+    padding-top: 22px;
+    border-top: 1px solid var(--rq-rule);
+  }
+
+  /* A small card has three facts at most, which fit */
+  .rq-store[data-compact] .rq-as-strip {
+    grid-template-columns: repeat(var(--cells, 3), minmax(0, 1fr));
+    overflow-x: visible;
+  }
+
+  .rq-store-head {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .rq-store-open {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .rq-as-strip {
+    grid-template-columns: repeat(var(--cells, 5), 112px);
+    overflow-x: auto;
+  }
+
+  .rq-store-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rq-gp-stats li {
+    padding: 0 14px;
+  }
+
+  .rq-store-shots .rq-strip,
+  .rq-store[data-store="play"] .rq-store-shots .rq-strip {
+    --rq-strip-h: 200px;
+  }
+}

@@ -1,0 +1,639 @@
+/* Sources: popovers, lists, and the margin. The pills are in cites.css. */
+
+/* ---- Popovers (Popover.tsx), for sources and for the reasoning behind a value ---- */
+
+.rq-pop {
+  z-index: 60;
+  width: 340px;
+  max-width: calc(100vw - 24px);
+  background: var(--rq-card);
+  border-radius: var(--card-radius);
+  /* No border: the tight shadow draws the edge, the wide one lifts the popover */
+  box-shadow:
+    0 1px 3px color-mix(in srgb, var(--rq-shade) 12%, transparent),
+    0 12px 32px color-mix(in srgb, var(--rq-shade) 12%, transparent);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--rq-ink);
+}
+
+/* Popover.tsx sets how much height the screen leaves; long quotes scroll inside */
+.rq-pop-scroll {
+  max-height: var(--rq-pop-max, 70vh);
+}
+
+/* On phones the popover is a sheet that rises from the bottom. It takes 60% of the screen at most,
+   so that the cited sentence stays in view above it. */
+.rq-pop[data-sheet] {
+  --rq-pop-max: 60vh;
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: auto;
+  max-width: none;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -10px 40px color-mix(in srgb, var(--rq-shade) 18%, transparent);
+  font-size: 15px;
+}
+
+.rq-pop[data-sheet] .rq-pop-inner {
+  padding: 22px 16px 16px;
+}
+
+.rq-pop[data-sheet] .rq-pop-foot {
+  flex-direction: column-reverse;
+  align-items: stretch;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.rq-pop[data-sheet] .rq-pop-link {
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--rq-rule-strong);
+  border-radius: 10px;
+  font-size: 15px;
+}
+
+.rq-pop-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 59;
+  background: color-mix(in srgb, var(--rq-shade) 12%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rq-pop[data-sheet] {
+    animation: rq-sheet-in 260ms cubic-bezier(0.33, 1, 0.68, 1);
+  }
+}
+
+@keyframes rq-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+.rq-pop-inner {
+  padding: 16px;
+}
+
+.rq-pop-head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-weight: 600;
+}
+
+.rq-pop-n {
+  color: var(--rq-cite);
+  font-variant-numeric: tabular-nums;
+}
+
+.rq-pop-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--rq-ink-3);
+}
+
+.rq-pop-quote {
+  margin-top: 12px;
+  padding-left: 12px;
+  border-left: 2px solid var(--rq-rule);
+  font-family: var(--rq-sans);
+  font-size: 16px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.rq-pop-quote:lang(zh) {
+  font-family: var(--rq-sans);
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.rq-pop-text {
+  margin-top: 12px;
+  color: var(--rq-ink-2);
+  overflow-wrap: anywhere;
+}
+
+.rq-pop-notes {
+  display: grid;
+  gap: 2px;
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--rq-ink-2);
+  list-style: none;
+}
+
+.rq-pop-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-top: 12px;
+  font-size: 12.5px;
+  color: var(--rq-ink-3);
+}
+
+.rq-pop-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  font-weight: 600;
+  color: var(--rq-accent);
+  overflow-wrap: anywhere;
+}
+
+.rq-pop-link svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+
+.rq-pop-body {
+  margin-top: 8px;
+  color: var(--rq-ink-2);
+}
+
+/* An extra line for a key fact, such as how the site charges */
+.rq-pop-extra {
+  margin-top: 8px;
+}
+
+.rq-pop-extra span {
+  margin-right: 0.5em;
+  color: var(--rq-ink-3);
+}
+
+/* Everything this place cites from one page, item by item */
+.rq-pop-items {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+  list-style: none;
+}
+
+.rq-pop-items > li + li {
+  padding-top: 12px;
+  border-top: 1px solid var(--rq-rule);
+}
+
+.rq-pop-items .rq-pop-quote,
+.rq-pop-items .rq-pop-text {
+  margin-top: 0;
+}
+
+/* ---- Source lists, one row for each page that is cited ---- */
+
+/* Hovering or opening a source never moves the rest of the page: a list keeps its height, and
+   useRowFit (MarginCitations.tsx) fits its rows into that. It counts on these heights. */
+.rq-scope {
+  /* "Show more" and "Show fewer" */
+  --rq-fold-h: 28px;
+  /* The tallest unfolded row: a title of two lines, details, two excerpts of three lines, links.
+     Measures 245.3px; a fraction too little would cut a whole line. */
+  --rq-card-max: 248px;
+  /* The shortest: the same without excerpts. Measures 114.4px. */
+  --rq-card-min: 116px;
+}
+
+/* minmax(0, 1fr) lets long titles end in an ellipsis. The list on the overview has a minimum
+   height: align-content keeps its rows from stretching to fill it, which would give CoverSources
+   (Citations.tsx) a wrong height to count with. */
+.rq-src {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Where rows unfold in place, the overview keeps room for the tallest one. CoverSources works out
+   the same height, but only once scripts run; without this rule the page would jump then. */
+@media (min-width: 1024px) {
+  .rq-src-cover {
+    min-height: calc(var(--rq-card-max) + 6px + var(--rq-fold-h));
+  }
+}
+
+/* Icon of the site, or a gray globe without one (SiteIcon.tsx) */
+.rq-src-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}
+
+svg.rq-src-icon {
+  padding: 1px;
+  color: var(--rq-ink-3);
+}
+
+/* A source beside or below the text: number, icon, and title on one line. It unfolds in place on
+   wide screens and opens a popover on narrower ones. */
+.rq-src-card {
+  background: transparent;
+  border-radius: 0;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
+  border-bottom: 1px solid var(--rq-rule);
+}
+
+.rq-src-card:hover {
+  border-color: var(--rq-rule-strong);
+}
+
+.rq-src-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px 6px 8px;
+  border-radius: 9px;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Same look as the pills in the text (cites.css) */
+.rq-src-head .rq-src-n {
+  flex: none;
+  box-sizing: border-box;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--rq-cite-soft);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+  color: var(--rq-cite);
+  font-variant-numeric: tabular-nums;
+}
+
+.rq-src-label {
+  min-width: 0;
+}
+
+.rq-src-head .rq-src-label {
+  flex: 1;
+}
+
+.rq-src-head .rq-src-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+  line-height: 20px;
+  color: var(--rq-ink);
+}
+
+/* Details in small gray type, such as the name of the source or when it was retrieved */
+.rq-src-meta {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--rq-ink-3);
+}
+
+.rq-src-meta > * + *::before {
+  content: "·";
+  margin: 0 6px;
+}
+
+.rq-src-head .rq-src-meta {
+  margin-top: 2px;
+}
+
+/* The source that is being pointed at, here or in the text */
+.rq-src-card[data-active] {
+  border-color: color-mix(in srgb, var(--rq-cite) 45%, var(--rq-rule));
+}
+
+.rq-src-card[data-active] .rq-src-n {
+  background: var(--rq-cite-strong);
+  color: var(--rq-on-accent);
+}
+
+/* Unfolded: the title may take two lines, with number and icon level with the first */
+.rq-src-card[data-expanded] {
+  background: transparent;
+}
+
+.rq-src-card[data-expanded] .rq-src-head {
+  align-items: flex-start;
+}
+
+.rq-src-card[data-expanded] .rq-src-n {
+  margin-top: 1px;
+}
+
+.rq-src-card[data-expanded] .rq-src-icon {
+  margin-top: 2px;
+}
+
+.rq-src-card[data-expanded] .rq-src-title {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-weight: 600;
+}
+
+/* What unfolds: excerpts of up to three lines each (ROW_EXCERPTS in Citations.tsx limits their
+   number), then links */
+.rq-src-detail {
+  padding: 0 12px 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--rq-ink-2);
+}
+
+.rq-src-excerpts {
+  display: grid;
+  gap: 8px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rq-src-excerpts :is(.rq-pop-quote, .rq-pop-text),
+.rq-src-detail > .rq-pop-text {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  font-family: var(--rq-sans);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--rq-ink-2);
+}
+
+/* Sets quotes apart from paraphrases */
+.rq-src-excerpts .rq-pop-quote {
+  padding-left: 10px;
+  border-left: 2px solid var(--rq-rule-strong);
+}
+
+.rq-src-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-top: 10px;
+  font-size: 12.5px;
+}
+
+.rq-src-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 600;
+  color: var(--rq-accent);
+}
+
+.rq-src-open svg {
+  width: 13px;
+  height: 13px;
+}
+
+.rq-src-more {
+  font-weight: 500;
+  color: var(--rq-ink-2);
+}
+
+.rq-src-open:hover,
+.rq-src-more:hover,
+.rq-src-more[data-open] {
+  color: var(--rq-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* In the margin these are spans, because the group sits inside a paragraph */
+.rq-src-card,
+.rq-src-detail,
+.rq-src-excerpts > [role="listitem"] {
+  display: block;
+}
+
+.rq-src-card[hidden] {
+  display: none;
+}
+
+/* An unfolded row that is still too tall loses lines of its excerpts; --rq-excerpts-max ends on a
+   whole line. Links marked data-when-clipped only show then, and a line of links that holds nothing
+   else is left out with them. */
+.rq-src-card[data-clipped] .rq-src-excerpts {
+  max-height: var(--rq-excerpts-max);
+  overflow: hidden;
+}
+
+.rq-src-card:not([data-clipped]) [data-when-clipped],
+.rq-src-card:not([data-clipped]) .rq-src-actions:not(:has(> :not([data-when-clipped]))) {
+  display: none;
+}
+
+/* "Show more" and "Show fewer" */
+.rq-src-fold-row {
+  display: block;
+}
+
+/* On tablets a long list at the end of a section starts with a few rows (NARROW_ROWS in
+   Citations.tsx). Wider screens show all of them, phones no list at all (mobile.css). */
+.rq-src-fold-row[data-narrow] {
+  display: none;
+}
+
+@media (max-width: 1023.98px) {
+  .rq-src-notes > [data-rest] {
+    display: none;
+  }
+
+  .rq-src-notes > .rq-src-fold-row[data-narrow] {
+    display: block;
+  }
+}
+
+.rq-src-fold {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--rq-fold-h);
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--rq-accent);
+  text-align: left;
+  cursor: pointer;
+}
+
+.rq-src-fold:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.rq-src-fold svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+
+/* Margin sources sit inside paragraphs, where .rq-prose a would underline this link */
+.rq-src-detail a.rq-src-open {
+  color: var(--rq-accent);
+  text-decoration: none;
+}
+
+.rq-src-detail a.rq-src-open:hover {
+  color: var(--rq-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+}
+
+/* ---- Margin sources: a group beside each block of text (MarginNotes in Citations.tsx) ---- */
+
+.rq-margin {
+  display: none;
+}
+
+@media (min-width: 1280px) {
+  /* Floats beside the text column, level with its block: the negative margin is as wide as the
+     group and the gap, so it takes nothing from the lines of text. clear puts it below the group
+     before it. Type is set again because groups sit inside paragraphs and list items. */
+  .rq-margin {
+    float: right;
+    clear: right;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 6px;
+    min-height: var(--rq-card-min);
+    width: var(--rq-notes-w);
+    margin: 0 calc(-1 * (var(--rq-notes-w) + var(--rq-gap))) 12px 0;
+    font-family: var(--rq-sans);
+    font-size: 14px;
+    font-weight: 400;
+    font-style: normal;
+    line-height: 1.5;
+    letter-spacing: normal;
+    text-align: left;
+    color: var(--rq-ink);
+  }
+
+  /* With several rows there is also room for "Show more", which takes in the others while one of
+     them is unfolded */
+  .rq-margin[data-rows="many"] {
+    min-height: calc(var(--rq-card-min) + 6px + var(--rq-fold-h));
+  }
+
+  /* Where blocks are so close together that the room kept for this group reaches into the next, the
+     groups form a pile (settlePiles in MarginCitations.tsx): they follow each other directly, and
+     only the last one keeps room */
+  .rq-margin[data-pile-next] {
+    min-height: 0;
+  }
+
+  /* A row that unfolds beyond its group covers the rest of the pile, on a background in the page
+     color (coverBelow sets its height), and moves nothing */
+  .rq-margin[data-cover] {
+    position: relative;
+    z-index: 2;
+  }
+
+  .rq-margin[data-cover]::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -1;
+    height: var(--rq-cover-h, 0px);
+    background: var(--rq-paper);
+  }
+
+  /* Level with the first line inside the box of a risk, not with its edge */
+  .rq-risks .rq-margin {
+    margin-top: 12px;
+  }
+}
+
+/* ---- The page of all sources, with full titles and addresses (LedgerRow in Citations.tsx) ---- */
+
+.rq-src-ledger {
+  gap: 0;
+  border-top: 1px solid var(--rq-rule);
+}
+
+.rq-src-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  column-gap: 4px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rq-rule);
+  font-size: 15px;
+  line-height: 1.45;
+  scroll-margin-top: var(--rq-anchor);
+}
+
+.rq-src-row .rq-src-n {
+  text-align: left;
+  font-weight: 600;
+  color: var(--rq-cite);
+  font-variant-numeric: tabular-nums;
+}
+
+.rq-src-row .rq-src-title {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.rq-src-row .rq-src-icon {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: -2px;
+}
+
+.rq-src-row .rq-src-meta {
+  margin-top: 1px;
+  font-size: 13px;
+}
+
+/* ---- Text that the source number under the pointer backs (CiteScope.tsx) ---- */
+
+/* A CSS custom highlight; browsers without them show nothing. Stronger on the colored backgrounds
+   of takeaways and risks. CiteScope steps --rq-mark-fade from 1 to 0 to fade it out. */
+::highlight(rq-cite) {
+  background-color: color-mix(
+    in srgb,
+    var(--rq-mark, var(--color-mark)) calc(var(--rq-mark-fade, 1) * 100%),
+    transparent
+  );
+}
+
+:is(.rq-takeaway-text, .rq-risk-body)::highlight(rq-cite),
+:is(.rq-takeaway-text, .rq-risk-body) ::highlight(rq-cite) {
+  background-color: color-mix(
+    in srgb,
+    var(--rq-mark-strong, var(--color-mark-strong)) calc(var(--rq-mark-fade, 1) * 100%),
+    transparent
+  );
+}

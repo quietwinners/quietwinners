@@ -1,0 +1,57 @@
+/* The five stars of a score. A score need not be whole, so one star can be partly inked, by area
+   (stars.ts); the ones before it are full, the ones after it gray. */
+
+.rq-stars {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  vertical-align: middle;
+}
+
+.rq-stars svg {
+  display: block;
+  width: 14px;
+  height: 13.3px;
+  fill: var(--rq-rule);
+}
+
+.rq-stars svg[data-on] {
+  fill: var(--rq-ink);
+}
+
+/* The partly inked star: both stops of its gradient sit at the cut, which makes a hard edge */
+.rq-star-ink {
+  stop-color: var(--rq-ink);
+}
+
+.rq-star-rest {
+  stop-color: var(--rq-rule);
+}
+
+.rq-stars[data-size="lg"] {
+  gap: 3px;
+}
+
+.rq-stars[data-size="lg"] svg {
+  width: 22px;
+  height: 21px;
+}
+
+@media (forced-colors: active) {
+  .rq-stars svg {
+    fill: GrayText;
+  }
+
+  .rq-stars svg[data-on] {
+    fill: CanvasText;
+  }
+
+  .rq-star-ink {
+    stop-color: CanvasText;
+  }
+
+  .rq-star-rest {
+    stop-color: GrayText;
+  }
+}

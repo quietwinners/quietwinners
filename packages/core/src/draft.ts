@@ -1,8 +1,7 @@
-// Mechanical draft checks, length limits, citation parsing, figure resolution, and numbering.
+// Mechanical draft checks, length limits, and citation parsing.
 import { createHash } from "node:crypto";
 
 import { lengthLimits, type LengthUnit } from "./lengthLimits.js";
-import type { StoredEvidence, StoredFinding } from "./ports.js";
 
 export const DEFAULT_LANGUAGE = "en";
 
@@ -41,7 +40,7 @@ export interface DraftFigure {
   chapter: string;
   kind: FigureKind;
   title: string;
-  takeaway: string;
+  takeaway?: string;
   block?: string;
   columns?: string[];
   rows?: DraftRow[];
@@ -74,6 +73,22 @@ export const ONE_PAGER_FIELDS = [
 
 export type OnePager = { headline: string } & Record<(typeof ONE_PAGER_FIELDS)[number], string>;
 
+/** Cover facts that research answers in prose, as the few words the cover shows. */
+export interface CoverLines {
+  growth_engine?: string;
+  top_dependency?: string;
+  funding?: string;
+}
+
+/** Why each dimension of the scorecard got its score, for readers. */
+export interface ScoreBasis {
+  demand?: string;
+  growth?: string;
+  entry?: string;
+  playbook?: string;
+  build?: string;
+}
+
 export interface Draft {
   plan_id: string;
   idempotency_key: string;
@@ -83,6 +98,8 @@ export interface Draft {
   chapters?: DraftChapter[];
   figures?: DraftFigure[];
   include_scorecard?: boolean;
+  cover_lines?: CoverLines;
+  score_basis?: ScoreBasis;
 }
 
 export interface DraftProblem {
@@ -97,22 +114,6 @@ export interface LengthEntry {
   unit: "words" | "chars";
   soft_limit: number | null;
   hard_limit: number | null;
-}
-
-export interface ResolvedValue {
-  ref: string;
-  display: string;
-  value: unknown;
-  claim_type: "verified" | "self_reported" | "estimated" | null;
-  source: string;
-}
-
-export interface ResolvedFigure extends DraftFigure {
-  figure_no: string;
-  resolved: {
-    cells?: Array<Array<ResolvedValue | null>>;
-    refs?: Array<ResolvedValue & { rows?: Array<{ label: string; display: string }> }>;
-  };
 }
 
 const CITE_RE = /\[(e[1-9][0-9]*(?:\s*,\s*e[1-9][0-9]*)*)\]/g;
@@ -276,6 +277,9 @@ export function citedNumbers(draft: Draft): string[] {
         for (const no of citedEvidence(text)) add(no);
       }
     }
+  }
+  for (const basis of Object.values(draft.score_basis ?? {}) as string[]) {
+    for (const no of citedEvidence(basis)) add(no);
   }
   for (const figure of draft.figures ?? []) {
     for (const ref of figure.refs ?? []) if (EVIDENCE_ID_RE.test(ref)) add(ref);
@@ -505,206 +509,4 @@ export function figureShapeProblems(figures: readonly DraftFigure[]): DraftProbl
     });
   });
   return problems;
-}
-
-/** Formats a finding value cleanly for display in figures and dry_run previews. */
-export function displayValue(value: unknown, fallback = ""): string {
-  if (value === null || value === undefined) return fallback;
-  if (typeof value === "string") return value;
-  if (typeof value === "number") return value.toLocaleString("en-US");
-  if (typeof value === "boolean") return value ? "Yes" : "No";
-  if (Array.isArray(value)) {
-    return `${value.length} item${value.length === 1 ? "" : "s"}`;
-  }
-  if (typeof value === "object") {
-    const obj = value as Record<string, unknown>;
-    if (typeof obj.low === "number" && typeof obj.currency === "string") {
-      const low = `${obj.currency} ${obj.low.toLocaleString("en-US")}`;
-      const range =
-        typeof obj.high === "number" && obj.high !== obj.low
-          ? `${low}-${obj.high.toLocaleString("en-US")}`
-          : low;
-      return typeof obj.period === "string" ? `${range}/${obj.period}` : range;
-    }
-    if (typeof obj.low === "number" && typeof obj.unit === "string") {
-      const low = obj.low.toLocaleString("en-US");
-      const range =
-        typeof obj.high === "number" && obj.high !== obj.low
-          ? `${low}-${obj.high.toLocaleString("en-US")}`
-          : low;
-      return `${range} ${obj.unit.replaceAll("_", " ")}`;
-    }
-    return JSON.stringify(obj);
-  }
-  return String(value);
-}
-
-/** Resolves figure cell and list references against current site research findings and evidence. */
-export function resolveFigures(
-  draft: Draft,
-  findings: readonly StoredFinding[],
-  evidenceByNo: ReadonlyMap<string, StoredEvidence>,
-  availableBlocks: ReadonlySet<string>,
-): { resolved: ResolvedFigure[]; problems: DraftProblem[]; referencedEvidence: string[] } {
-  const problems: DraftProblem[] = [];
-  const referencedEvidence = new Set<string>();
-  const byFindingId = new Map<string, StoredFinding>();
-  const byQuestion = new Map<string, StoredFinding>();
-  for (const f of findings) {
-    // Prefer private over official when picking latest by question
-    if (!byFindingId.has(f.findingId) || f.layer === "private") {
-      byFindingId.set(f.findingId, f);
-    }
-    const prev = byQuestion.get(f.question);
-    if (!prev || (prev.layer === "official" && f.layer === "private")) {
-      byQuestion.set(f.question, f);
-    }
-  }
-
-  const resolveRef = (ref: string, path: string): ResolvedValue | null => {
-    if (EVIDENCE_ID_RE.test(ref)) {
-      const ev = evidenceByNo.get(ref);
-      if (!ev) {
-        problems.push({ code: "UNKNOWN_EVIDENCE", path, problem: `${ref} is not in your site research` });
-        return null;
-      }
-      referencedEvidence.add(ref);
-      const quote =
-        typeof ev.line.quote === "string"
-          ? ev.line.quote
-          : Array.isArray(ev.line.steps)
-            ? (ev.line.steps as string[]).join(" -> ")
-            : (ev.url ?? ref);
-      return { ref, display: quote, value: ev.line, claim_type: null, source: ref };
-    }
-    if (ref.startsWith("f:")) {
-      const id = ref.slice(2);
-      const f = byFindingId.get(id);
-      if (!f) {
-        problems.push({ code: "UNKNOWN_FINDING", path, problem: `finding "${id}" was not found` });
-        return null;
-      }
-      for (const no of f.evidenceNos ?? []) referencedEvidence.add(no);
-      return {
-        ref,
-        display: displayValue(f.value, f.statement),
-        value: f.value,
-        claim_type: f.claimType,
-        source: id,
-      };
-    }
-    if (ref.startsWith("b:")) {
-      const parts = ref.slice(2).split(".");
-      const qId = `${parts[0] ?? ""}.${parts[1] ?? ""}`;
-      const field = parts[2];
-      const f = byQuestion.get(qId);
-      if (!f) {
-        problems.push({ code: "UNKNOWN_FINDING", path, problem: `no finding for "${qId}"` });
-        return null;
-      }
-      for (const no of f.evidenceNos ?? []) referencedEvidence.add(no);
-      const rawVal =
-        field && f.value && typeof f.value === "object" && !Array.isArray(f.value)
-          ? (f.value as Record<string, unknown>)[field]
-          : f.value;
-      if (field && rawVal === undefined) {
-        problems.push({ code: "UNKNOWN_FIELD", path, problem: `"${qId}" has no field "${field}"` });
-        return null;
-      }
-      return {
-        ref,
-        display: displayValue(rawVal, f.statement),
-        value: rawVal,
-        claim_type: f.claimType,
-        source: qId,
-      };
-    }
-    problems.push({ code: "INVALID_REF", path, problem: `invalid reference "${ref}"` });
-    return null;
-  };
-
-  // Compute reading-order figure numbers matching chapter/section placement.
-  const order: string[] = [];
-  const figMap = new Map((draft.figures ?? []).map((f) => [f.id, f]));
-  for (const ch of draft.chapters ?? []) {
-    for (const sec of ch.sections) {
-      for (const id of figurePointers(sec.body)) {
-        if (figMap.has(id) && !order.includes(id)) order.push(id);
-      }
-    }
-  }
-  for (const f of draft.figures ?? []) {
-    if (!order.includes(f.id)) order.push(f.id);
-  }
-  const numberById = new Map<string, string>();
-  order.forEach((id, idx) => numberById.set(id, String(idx + 1)));
-
-  const resolved: ResolvedFigure[] = (draft.figures ?? []).map((figure, idx) => {
-    const path = `figures[${idx}]`;
-    if (figure.kind === "data_block" && figure.block && !availableBlocks.has(figure.block)) {
-      problems.push({
-        code: "NO_BLOCK_DATA",
-        path: `${path}.block`,
-        problem: `no data snapshot available for block "${figure.block}"`,
-      });
-    }
-    const cells = figure.rows?.map((row, r) =>
-      row.cells.map((cell, c) => {
-        if (cell.ref) return resolveRef(cell.ref, `${path}.rows[${r}].cells[${c}].ref`);
-        if (cell.value !== undefined) {
-          return {
-            ref: String(cell.value),
-            display: displayValue(cell.value),
-            value: cell.value,
-            claim_type: null,
-            source: "constant",
-          };
-        }
-        if (cell.text !== undefined) {
-          return {
-            ref: cell.text,
-            display: cell.text,
-            value: cell.text,
-            claim_type: null,
-            source: "text",
-          };
-        }
-        return null;
-      }),
-    );
-    const refs = figure.refs?.map((ref, r) => {
-      const item = resolveRef(ref, `${path}.refs[${r}]`);
-      if (!item) {
-        return { ref, display: "", value: null, claim_type: null, source: ref };
-      }
-      if (Array.isArray(item.value)) {
-        const rows = (item.value as unknown[]).slice(0, 50).map((entry, i) => {
-          if (entry && typeof entry === "object") {
-            const obj = entry as Record<string, unknown>;
-            const label = String(
-              obj.name ?? obj.channel ?? obj.keyword ?? obj.pattern ?? obj.plan ?? obj.platform ?? obj.site ?? `#${i + 1}`,
-            );
-            const rest = Object.entries(obj)
-              .filter(([k]) => !["name", "channel", "keyword", "pattern", "plan", "platform", "site"].includes(k))
-              .map(([k, v]) => `${k}: ${displayValue(v)}`)
-              .join(", ");
-            return { label, display: rest || displayValue(entry) };
-          }
-          return { label: `#${i + 1}`, display: displayValue(entry) };
-        });
-        return { ...item, rows };
-      }
-      return item;
-    });
-    return {
-      ...figure,
-      figure_no: numberById.get(figure.id) ?? String(idx + 1),
-      resolved: {
-        ...(cells ? { cells } : {}),
-        ...(refs ? { refs } : {}),
-      },
-    };
-  });
-
-  return { resolved, problems, referencedEvidence: [...referencedEvidence] };
 }

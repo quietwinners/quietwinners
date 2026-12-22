@@ -1,5 +1,6 @@
-// Adapts local SQLite site research records into @quietwinners/renderer view models.
+// Adapts records of the local store to what @quietwinners/renderer shows.
 import {
+  evidenceInfo,
   findingIsFresh,
   type Registry,
   type StoredEvidence,
@@ -12,214 +13,62 @@ import type {
   SiteResearchData,
   SiteResearchEvidence,
   SiteResearchFinding,
-  ScoreKey,
-  TeardownData,
-  TeardownEvidence,
-  TeardownFigure,
-  TeardownKeyFacts,
-  TeardownScorecard,
 } from "@quietwinners/renderer";
+import type { TeardownEvidence } from "@quietwinners/renderer/report/fromTeardown";
+import type { SavedTeardown } from "@quietwinners/renderer/report/savedTeardown";
 
 import type { SiteSummaryRow, TeardownSummaryRow } from "../storage/sqlite.js";
 
-function mapScorecard(raw: Record<string, unknown> | null): TeardownScorecard | null {
-  if (!raw) return null;
-  const keyMap: Record<string, ScoreKey> = {
-    demand_validation: "market",
-    growth_validation: "traffic",
-    entry_room: "defensibility",
-    playbook_learnability: "replication",
-    build_ease: "monetization",
-  };
-  const scores: TeardownScorecard["scores"] = {};
-  const notes: Partial<Record<ScoreKey, string>> = {};
-  const numericValues: number[] = [];
+const numberOf = (evidenceNo: string) => Number(evidenceNo.slice(1));
 
-  for (const [srcKey, targetKey] of Object.entries(keyMap)) {
-    const entry = raw[srcKey];
-    if (!entry || typeof entry !== "object") continue;
-    const obj = entry as { rank?: unknown; sentinel?: unknown; basis?: unknown; refs?: unknown };
-    const refs = Array.isArray(obj.refs) ? obj.refs.map(String) : undefined;
-    if (typeof obj.rank === "number" && Number.isFinite(obj.rank)) {
-      numericValues.push(obj.rank);
-      scores[targetKey] = {
-        score: obj.rank,
-        note: typeof obj.basis === "string" ? obj.basis : undefined,
-        refs,
-      };
-    } else {
-      scores[targetKey] = {
-        score: "not_found",
-        note: typeof obj.basis === "string" ? obj.basis : undefined,
-        refs,
-      };
-    }
-    if (typeof obj.basis === "string" && obj.basis.trim()) {
-      notes[targetKey] = obj.basis;
-    }
-  }
-
-  if (!Object.keys(scores).length) return null;
-  const composite = numericValues.length
-    ? Math.round((numericValues.reduce((a, b) => a + b, 0) / numericValues.length) * 10) / 10
-    : null;
-  return { composite, scores, notes };
-}
-
-/** What the revenue and growth-engine tiles show for a judgment recorded as not judged. */
-const NOT_JUDGED = "Not judged";
-
-function mapKeyFacts(
-  raw: Record<string, unknown>,
-  notJudgedLabel: string = NOT_JUDGED,
-): TeardownKeyFacts | null {
-  const out: TeardownKeyFacts = {};
-  const pick = (k: string) => {
-    const item = raw[k];
-    return item && typeof item === "object" ? (item as Record<string, unknown>) : null;
-  };
-
-  const visits = pick("monthly_visits");
-  if (visits) {
-    const val = visits.value;
-    const num =
-      typeof val === "number"
-        ? val
-        : val && typeof val === "object" && typeof (val as { low?: unknown }).low === "number"
-          ? Number((val as { low: number }).low)
-          : null;
-    out.visits = {
-      value: num,
-      as_of: typeof visits.as_of === "string" ? visits.as_of : null,
-      refs: Array.isArray(visits.evidence) ? visits.evidence.map(String) : undefined,
-    };
-  }
-
-  const revenue = pick("revenue");
-  if (revenue?.unjudged === true) {
-    // Recorded as not judged: a short status like "Not found", not the finding's English sentence.
-    out.revenue = {
-      value: null,
-      text: notJudgedLabel,
-      as_of: null,
-      refs: Array.isArray(revenue.evidence) ? revenue.evidence.map(String) : undefined,
-    };
-  } else if (revenue) {
-    const val = revenue.value;
-    const range = val && typeof val === "object" ? (val as Record<string, unknown>) : null;
-    out.revenue = {
-      value: typeof val === "number" ? val : null,
-      low: range && typeof range.low === "number" ? range.low : null,
-      high: range && typeof range.high === "number" ? range.high : null,
-      unit: range && typeof range.currency === "string" ? range.currency.toLowerCase() : null,
-      per: range && typeof range.period === "string" ? range.period : null,
-      text: typeof revenue.statement === "string" ? revenue.statement : null,
-      as_of: typeof revenue.as_of === "string" ? revenue.as_of : null,
-      refs: Array.isArray(revenue.evidence) ? revenue.evidence.map(String) : undefined,
-    };
-  }
-
-  const engine = pick("engine");
-  if (engine?.unjudged === true) {
-    out.engine = {
-      primary: null,
-      label: notJudgedLabel,
-      note: null,
-      refs: Array.isArray(engine.evidence) ? engine.evidence.map(String) : undefined,
-    };
-  } else if (engine) {
-    const primary = typeof engine.value === "string" ? engine.value : null;
-    const statement = typeof engine.statement === "string" ? engine.statement : null;
-    out.engine = {
-      primary,
-      // Without a judged engine (a self-hosted server records it as not judged), the statement is
-      // the answer: show it as the value, the way the revenue tile does, not a bare "not found".
-      ...(primary === null && statement ? { label: statement, note: null } : { note: statement }),
-      refs: Array.isArray(engine.evidence) ? engine.evidence.map(String) : undefined,
-    };
-  }
-
-  const dep = pick("top_dependency");
-  if (dep) {
-    out.dependency = {
-      text: typeof dep.statement === "string" ? dep.statement : null,
-      refs: Array.isArray(dep.evidence) ? dep.evidence.map(String) : undefined,
-    };
-  }
-
-  return Object.keys(out).length ? out : null;
-}
-
-function mapEvidenceItem(e: StoredEvidence): TeardownEvidence {
-  const line = e.line ?? {};
-  const quote = typeof line.quote === "string" ? line.quote : null;
-  const steps = Array.isArray(line.steps) ? line.steps.map(String).join(" ") : null;
+function toTeardownEvidence({
+  no,
+  kind,
+  line,
+  url,
+  check,
+  source,
+}: StoredEvidence): TeardownEvidence {
+  const text = (value: unknown) => (typeof value === "string" && value ? value : null);
+  const info = evidenceInfo({ ...line, kind, url: url ?? line.url });
   return {
-    id: e.no,
-    title: typeof line.title === "string" ? line.title : null,
-    url: e.url ?? (typeof line.url === "string" ? line.url : null),
-    source: typeof line.source_name === "string" ? line.source_name : e.source,
-    type: e.kind,
-    date:
-      typeof line.published_at === "string"
-        ? line.published_at
-        : typeof line.observed_at === "string"
-          ? line.observed_at
-          : null,
-    as_of: typeof line.observed_at === "string" ? line.observed_at : null,
-    quote,
-    excerpt: quote ?? steps,
-    claim_type: e.check === "verified" ? "verified" : null,
+    id: no,
+    kind,
+    quote: info.quote,
+    quote_lang: text(line.quote_lang),
+    source_name: info.source_name ?? null,
+    url: info.url,
+    title: info.title ?? null,
+    visibility: text(line.visibility),
+    published_at: info.published_at,
+    observed_at: info.observed_at ?? null,
+    // Only what an agent handed in was checked; the rest this server collected itself
+    check: source === "host" && check !== "rejected" ? check : null,
   };
 }
 
-export interface AdaptTeardownOptions {
-  messages?: Readonly<Record<string, string>>;
-}
-
-export function toRendererTeardown(
+/** A stored teardown as the report page reads it, with the evidence it shows. */
+export function toSavedTeardown(
   teardown: StoredTeardown,
   evidence: readonly StoredEvidence[],
-  options?: AdaptTeardownOptions,
-): TeardownData {
-  const citedSet = new Set(teardown.evidenceNos);
-  const filteredEv = citedSet.size
-    ? evidence.filter((e) => citedSet.has(e.no))
-    : evidence;
-  const notJudgedLabel = options?.messages?.["status.not_judged"] ?? NOT_JUDGED;
-  const fallbackTitle = options?.messages?.["teardown.eyebrow"]
-    ? `${teardown.host} - ${options.messages["teardown.eyebrow"]}`
-    : `${teardown.host} Teardown`;
-
+): SavedTeardown {
+  const shown = new Set(teardown.evidenceNos);
   return {
     id: teardown.id,
     site: teardown.host,
-    host: teardown.host,
-    title: teardown.onePager.headline || fallbackTitle,
     language: teardown.language,
     created_at: teardown.createdAt,
-    plan_id: teardown.planId,
-    one_pager: teardown.onePager,
-    key_facts: mapKeyFacts(teardown.keyFacts, notJudgedLabel),
-    scorecard: mapScorecard(teardown.scorecard),
-    chapters: teardown.chapters.map((ch) => ({
-      key: ch.key,
-      title: ch.title,
-      subtitle: ch.subtitle ?? null,
-      sections: ch.sections.map((s) => ({
-        heading: s.heading,
-        body: s.body,
-        takeaway: s.takeaway ?? null,
-      })),
-    })),
-    figures: teardown.figures as unknown as TeardownFigure[],
-    data_blocks: teardown.dataBlocks as TeardownData["data_blocks"],
-    evidence: filteredEv.map(mapEvidenceItem),
-    coverage: {
-      answered: teardown.coverage.questionsAnswered,
-      total: teardown.coverage.questionsTotal,
-      missing: teardown.coverage.missing,
-    },
+    coverage: teardown.coverage,
+    one_pager: { ...teardown.onePager },
+    key_facts: teardown.keyFacts,
+    scorecard: teardown.scorecard,
+    chapters: teardown.chapters,
+    figures: teardown.figures,
+    data_blocks: teardown.dataBlocks,
+    evidence: evidence
+      .filter(({ no }) => shown.has(no))
+      .sort((a, b) => numberOf(a.no) - numberOf(b.no))
+      .map(toTeardownEvidence),
   };
 }
 

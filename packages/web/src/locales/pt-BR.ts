@@ -278,6 +278,9 @@ export const PT_BR_WEB_MESSAGES: Readonly<Record<WebMessageKey, string>> = {
   "library.htmlBtn": "HTML",
   "library.addToMatrixBtn": "Comparar",
 
+  "teardown.missing": "Esta análise não está mais aqui.",
+  "teardown.loadError": "Não foi possível carregar esta análise.",
+  "teardown.retry": "Tentar de novo",
   // Local playbooks view
   "playbooks.condition.budget.zero_budget": "Sem orçamento",
   "playbooks.condition.budget.low_budget": "Baixo orçamento",

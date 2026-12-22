@@ -239,8 +239,8 @@ Roadmap:
 This repository is organized as npm workspaces under `packages/`:
 
 - `@quietwinners/contract`: JSON-only contract package carrying `registry/registry.json`, `contract/tools.json`, `contract/snapshots.json`, `contract/answers.schema.json`, and `contract/manifest.json` with zero runtime dependencies. Its version tracks the contract version.
-- `@quietwinners/core`: Pure TypeScript teardown planner, state machine, validation rules, dual-generation MCP protocol handler, and unified tool handlers behind six pluggable ports.
-- `@quietwinners/renderer`: Pure React report components, CSS stylesheets, local dashboard and site-research views, SSR rendering, and zero-network standalone HTML export.
+- `@quietwinners/core`: Pure TypeScript teardown planner, state machine, validation rules, dual-generation MCP protocol handler, and unified tool handlers behind pluggable ports.
+- `@quietwinners/renderer`: The React report page with its charts, citations, and styles, workspace components, figure finishing for saved teardowns, and export of a report as one offline HTML file.
 - `quietwinners`: Local CLI and self-hosted MCP server (`stdio` and optional localhost Streamable HTTP), single-file SQLite site research store (`node:sqlite`), SSRF-safe live quote verifier, free public data collectors, and localhost report viewer.
 
 Once published to npm, the contract package can be installed standalone:

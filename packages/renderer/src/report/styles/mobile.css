@@ -1,0 +1,369 @@
+/*
+ * Navigation and order of the page up to 1023px, where there is no rail: chapter tabs with the
+ * reading progress, the site above each title, the sections of a chapter listed under its head, the
+ * current section in a pill that opens the contents, and the numbers first on the overview. On
+ * phones figures reach both edges of the screen and source lists are left out.
+ */
+
+/* ---- Chapter tabs and reading progress (EditorialLayout.tsx) ---- */
+
+.rq-progress {
+  display: none;
+}
+
+@media (max-width: 1023.98px) {
+  /* With the 10px inside a tab, names line up with the 32px margin of the page */
+  .rq-page .rq-tabs-row {
+    gap: 2px;
+    padding: 0 22px;
+  }
+
+  .rq-page .rq-tabs-row > :is(a, button) {
+    gap: 6px;
+    margin: 7px 0;
+    padding: 7px 10px;
+    border-bottom: 0;
+    border-radius: 8px;
+    line-height: 20px;
+  }
+
+  .rq-page .rq-tabs-row > a:active {
+    background: var(--rq-panel);
+  }
+
+  .rq-page .rq-tabs-row > [aria-current] {
+    background: var(--rq-panel-2);
+    color: var(--rq-ink);
+    font-weight: 600;
+  }
+
+  /* Reading progress, on the line below the tabs. Scaling it costs no layout. */
+  .rq-progress {
+    position: absolute;
+    right: 0;
+    bottom: -1px;
+    left: 0;
+    display: block;
+    height: 2px;
+    pointer-events: none;
+  }
+
+  .rq-progress > span {
+    display: block;
+    height: 100%;
+    border-radius: 0 2px 2px 0;
+    background: var(--rq-data);
+    transform: scaleX(0);
+    transform-origin: left center;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .rq-page .rq-tabs-row {
+    padding: 0 12px;
+  }
+}
+
+/* ---- The site above the title of the overview and of each chapter (SiteHead.tsx) ---- */
+
+.rq-site-head {
+  display: none;
+}
+
+@media (max-width: 1023.98px) {
+  .rq-site-head {
+    display: grid;
+  }
+
+  .rq-site-head .rq-ident-head {
+    font-size: 18px;
+  }
+
+  .rq-site-head .rq-ident-name {
+    font-size: 18px;
+    line-height: 1.25;
+  }
+
+  .rq-site-head-sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 6px;
+    margin-top: 2px;
+    font-size: 13.5px;
+    line-height: 20px;
+    color: var(--rq-ink-3);
+  }
+
+  .rq-site-head + :is(.rq-title, .rq-ch-kicker) {
+    margin-top: 18px;
+  }
+}
+
+/* ---- Order of the overview (Cover.tsx) ---- */
+
+/* The radar and the contents are on the page twice, once for each order, and one copy is hidden.
+   That way Tab and screen readers follow the order that is seen. */
+[data-at="narrow"]:is(.rq-mobile-radar, .rq-cover-toc) {
+  display: none;
+}
+
+/* "Start reading" at the end of the overview; on wide screens the contents are there already */
+.rq-next[data-start] {
+  display: none;
+}
+
+@media (max-width: 1023.98px) {
+  [data-at="narrow"]:is(.rq-mobile-radar, .rq-cover-toc) {
+    display: block;
+  }
+
+  [data-at="wide"]:is(.rq-mobile-radar, .rq-cover-toc) {
+    display: none;
+  }
+
+  .rq-mobile-radar[data-at="narrow"] {
+    margin-top: 28px;
+  }
+
+  .rq-cover-toc[data-at="narrow"] .rq-h2 {
+    margin-top: 48px;
+  }
+
+  .rq-next[data-start] {
+    display: grid;
+  }
+}
+
+/* ---- Sections of a chapter, listed under its head (SectionNav.tsx) ---- */
+
+.rq-seclist {
+  display: none;
+}
+
+@media (max-width: 1023.98px) {
+  .rq-seclist {
+    display: block;
+    margin-top: 28px;
+  }
+
+  .rq-seclist-h {
+    margin: 0 0 8px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--rq-ink-3);
+  }
+
+  .rq-seclist ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--rq-rule);
+  }
+
+  .rq-seclist-row {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr) 18px;
+    column-gap: 6px;
+    align-items: center;
+    min-height: 52px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--rq-rule);
+    color: var(--rq-ink);
+  }
+
+  a.rq-seclist-row:active {
+    background: var(--rq-panel);
+  }
+
+  span.rq-seclist-row {
+    color: var(--rq-ink-2);
+  }
+
+  .rq-seclist-no {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--rq-ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rq-seclist-t {
+    font-size: 15.5px;
+    font-weight: 500;
+    line-height: 1.45;
+  }
+
+  .rq-seclist-go {
+    width: 18px;
+    height: 18px;
+    color: var(--rq-ink-3);
+  }
+
+  .rq-seclist .rq-lock-mark {
+    justify-self: end;
+  }
+}
+
+/* ---- The current section, in a pill at the bottom of the screen (SectionNav.tsx) ---- */
+
+.rq-pill {
+  display: none;
+}
+
+@media (max-width: 1023.98px) {
+  .rq-pill {
+    /* Clear of the home indicator */
+    --rq-pill-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    position: fixed;
+    bottom: var(--rq-pill-bottom);
+    left: 50%;
+    z-index: 35;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100% - 40px);
+    height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--rq-rule);
+    border-radius: 999px;
+    background: var(--rq-card);
+    box-shadow:
+      0 1px 2px rgb(9 9 11 / 0.06),
+      0 10px 28px rgb(9 9 11 / 0.14);
+    color: var(--rq-ink);
+    font: 500 14px/1 var(--rq-sans);
+    cursor: pointer;
+    /* Waits below the screen, where it can be neither seen nor tapped */
+    transform: translate(-50%, calc(100% + var(--rq-pill-bottom) + 12px));
+    visibility: hidden;
+  }
+
+  .rq-pill[data-shown] {
+    transform: translate(-50%, 0);
+    visibility: visible;
+  }
+
+  .rq-pill-up {
+    flex: none;
+    width: 17px;
+    height: 17px;
+    color: var(--rq-ink-3);
+  }
+
+  /* Icon of the site, or its first letter (SiteMark.tsx) */
+  .rq-pill-site-icon,
+  .rq-pill-site-mark {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+  }
+
+  .rq-pill-site-icon {
+    background: var(--rq-card);
+    box-shadow: inset 0 0 0 1px var(--rq-rule);
+  }
+
+  .rq-pill-site-icon img {
+    display: block;
+    width: 15px;
+    height: 15px;
+  }
+
+  .rq-pill-site-mark {
+    background: var(--rq-panel-2);
+    color: var(--rq-ink);
+    font: 600 12px/1 var(--rq-head);
+  }
+
+  .rq-pill-no {
+    flex: none;
+    color: var(--rq-ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rq-pill-t {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 1023.98px) and (prefers-reduced-motion: no-preference) {
+  /* visibility only changes once the pill has slid out */
+  .rq-pill {
+    transition:
+      transform 220ms cubic-bezier(0.33, 1, 0.68, 1),
+      visibility 0s linear 220ms;
+  }
+
+  .rq-pill[data-shown] {
+    transition:
+      transform 220ms cubic-bezier(0.33, 1, 0.68, 1),
+      visibility 0s;
+  }
+}
+
+/* ---- Contents, opened from the pill (SectionNav.tsx) ---- */
+
+.rq-navsheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 16px 16px;
+  outline: none;
+}
+
+.rq-navsheet-h {
+  margin: 0;
+  font-family: var(--rq-head);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* Room for fingers: about 48px for a chapter, 40px for a section */
+.rq-navsheet .rq-railnav > a {
+  padding: 13px 8px 13px 12px;
+  font-size: 16px;
+}
+
+.rq-navsheet .rq-railnav-sub {
+  gap: 2px;
+  padding: 6px 8px 10px 28px;
+}
+
+.rq-navsheet .rq-railnav-sub-item {
+  grid-template-columns: 34px minmax(0, 1fr);
+  padding: 9px 0 9px 10px;
+  font-size: 15px;
+}
+
+/* ---- Figures on phones, up to both edges of the screen ---- */
+
+@media (max-width: 719.98px) {
+  .rq-chap-body .rq-fig {
+    margin-right: -16px;
+    margin-left: -16px;
+    border-right: 0;
+    border-left: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+/* ---- No source lists on phones ---- */
+
+/* From this width down a source opens in a sheet (Popover.tsx). The page of all sources still has
+   the full list. */
+@media (max-width: 719.98px) {
+  .rq-notes,
+  .rq-cover-src {
+    display: none;
+  }
+}

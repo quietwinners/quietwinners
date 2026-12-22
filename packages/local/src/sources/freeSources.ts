@@ -8,6 +8,7 @@ import type {
   NormalizedSite,
   OnDemandQueryResult,
 } from "@quietwinners/core";
+import type { ClusterCard } from "@quietwinners/renderer/report/types";
 
 import {
   extractFirstElementText,
@@ -170,6 +171,9 @@ export function extractHrefLinks(html: string, baseUrl: string): string[] {
   }
   return [...seen];
 }
+
+// Day, month, or year at the start of a sitemap's lastmod; anything else there is no date
+const SITEMAP_DAY_RE = /^\d{4}(?:-\d{2}(?:-\d{2})?)?(?!\d)/;
 
 function makeObservation(
   url: string | null,
@@ -904,19 +908,20 @@ export class LocalDataFetcher implements DataFetcherPort {
     for (const entry of allEntries) {
       const pattern = toClusterTemplate(entry.loc);
       if (!pattern) continue;
+      const lastmod = SITEMAP_DAY_RE.exec(entry.lastmod)?.[0] ?? "";
       const prev = groups.get(pattern);
       if (!prev) {
         groups.set(pattern, {
           pages: 1,
           sampleUrl: entry.loc,
-          lastmodMin: entry.lastmod,
-          lastmodMax: entry.lastmod,
+          lastmodMin: lastmod,
+          lastmodMax: lastmod,
         });
       } else {
         prev.pages += 1;
-        if (entry.lastmod) {
-          if (!prev.lastmodMin || entry.lastmod < prev.lastmodMin) prev.lastmodMin = entry.lastmod;
-          if (!prev.lastmodMax || entry.lastmod > prev.lastmodMax) prev.lastmodMax = entry.lastmod;
+        if (lastmod) {
+          if (!prev.lastmodMin || lastmod < prev.lastmodMin) prev.lastmodMin = lastmod;
+          if (!prev.lastmodMax || lastmod > prev.lastmodMax) prev.lastmodMax = lastmod;
         }
       }
     }
@@ -931,13 +936,22 @@ export class LocalDataFetcher implements DataFetcherPort {
       sample_url: info.sampleUrl,
     }));
 
-    const totalPages = allEntries.length;
-    const clusterCards = sorted.map(([template, info]) => ({
-      name: template,
-      pages: info.pages,
-      share: totalPages > 0 ? Math.round((info.pages / totalPages) * 1000) / 1000 : null,
-      exampleUrl: info.sampleUrl,
-    }));
+    // The sitemap gives page counts and dates; what the pages rank for takes a search data source
+    const clusterCards = sorted.map(
+      ([template, info]): ClusterCard => ({
+        template,
+        pages: info.pages,
+        pages_lower_bound: truncated,
+        title_pattern: "",
+        ranked_keywords: null,
+        etv_keywords: null,
+        etv: null,
+        lastmod_min: info.lastmodMin,
+        lastmod_max: info.lastmodMax,
+        sample_similarity: null,
+        noindex: null,
+      }),
+    );
 
     return {
       question: "search.clusters",
@@ -953,17 +967,7 @@ export class LocalDataFetcher implements DataFetcherPort {
           asOf,
         ),
       ],
-      panel: {
-        block: "cluster-panel",
-        data: {
-          asOf,
-          totalPages,
-          clusters: clusterCards,
-          summary: truncated
-            ? `Sampled first ${totalPages} URLs across public XML sitemaps.`
-            : `Grouped ${totalPages} URLs from public XML sitemaps.`,
-        },
-      },
+      panel: { block: "cluster-panel", data: clusterCards },
     };
   }
 

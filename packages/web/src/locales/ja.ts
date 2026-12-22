@@ -275,6 +275,9 @@ export const JA_WEB_MESSAGES: Readonly<Record<WebMessageKey, string>> = {
   "library.htmlBtn": "HTML",
   "library.addToMatrixBtn": "比較表に追加",
 
+  "teardown.missing": "このサイト分析は見つかりませんでした。",
+  "teardown.loadError": "サイト分析を読み込めませんでした。",
+  "teardown.retry": "再試行",
   // Local playbooks view
   "playbooks.condition.budget.zero_budget": "予算ゼロ",
   "playbooks.condition.budget.low_budget": "低予算",

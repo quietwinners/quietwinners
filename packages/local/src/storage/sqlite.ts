@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 
 import type {
   AppendProjectLogInput,
+  BlockData,
   CreateProjectInput,
   JudgmentUnit,
   SiteResearchPort,
@@ -829,11 +830,11 @@ function rowToTeardown(row: Record<string, unknown>): StoredTeardown {
       time_to_build: "",
       main_risk: "",
     }),
-    keyFacts: parseJson<Record<string, unknown>>(row.key_facts_json, {}),
+    keyFacts: parseJson<StoredTeardown["keyFacts"]>(row.key_facts_json, {}),
     chapters: parseJson<StoredTeardown["chapters"]>(row.chapters_json, []),
     figures: parseJson<StoredTeardown["figures"]>(row.figures_json, []),
     dataBlocks: parseJson<Record<string, unknown>>(row.data_blocks_json, {}),
-    scorecard: parseJson<Record<string, unknown> | null>(row.scorecard_json, null),
+    scorecard: parseJson<StoredTeardown["scorecard"]>(row.scorecard_json, null),
     coverage: parseJson<StoredTeardown["coverage"]>(row.coverage_json, {
       questionsTotal: 0,
       questionsAnswered: 0,
@@ -989,13 +990,13 @@ export class SqliteSiteResearchStore
     return rows.map(rowToEvidence);
   }
 
-  async getPanels(host: string): Promise<Record<string, unknown>> {
+  async getPanels(host: string): Promise<Record<string, BlockData>> {
     const rows = this.db
       .prepare("SELECT block, data_json FROM panels WHERE host = ?")
       .all(host) as Array<{ block: string; data_json: string }>;
-    const out: Record<string, unknown> = {};
+    const out: Record<string, BlockData> = {};
     for (const row of rows) {
-      out[row.block] = parseJson<unknown>(row.data_json, null);
+      out[row.block] = parseJson<BlockData>(row.data_json, { data: null, refs: [] });
     }
     return out;
   }
@@ -1291,7 +1292,7 @@ export class SqliteSiteResearchStore
       );
   }
 
-  async savePanel(host: string, block: string, data: unknown): Promise<void> {
+  async savePanel(host: string, block: string, panel: BlockData): Promise<void> {
     this.db
       .prepare(
         `INSERT INTO panels (host, block, data_json, updated_at) VALUES (?, ?, ?, ?)
@@ -1299,7 +1300,7 @@ export class SqliteSiteResearchStore
            data_json = excluded.data_json,
            updated_at = excluded.updated_at`,
       )
-      .run(host, block, JSON.stringify(data), new Date().toISOString());
+      .run(host, block, JSON.stringify(panel), new Date().toISOString());
   }
 
   async findTeardownByIdempotency(

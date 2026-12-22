@@ -800,19 +800,52 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         assert.equal(dashRes.status, 200);
         const dashCsp = dashRes.headers.get("content-security-policy") ?? "";
         assert.ok(dashCsp.includes("default-src 'none'"));
-        assert.ok(!dashCsp.includes("script-src 'unsafe-inline'"), `CSP must use script hash, got: ${dashCsp}`);
-        assert.match(dashCsp, /script-src 'sha256-[A-Za-z0-9+/=]+'/);
+        assert.match(dashCsp, /script-src 'self';/, "the app runs its own files and nothing inline");
         assert.ok((await dashRes.text()).includes("acmemetrics.example"));
 
+        // A teardown is a page of the web app, which reads it from the API
         const reportRes = await fetch(`${httpSrv.url}/teardowns/${teardownId}`);
         assert.equal(reportRes.status, 200);
-        const reportHtml = await reportRes.text();
-        assert.ok(reportHtml.includes('http-equiv="Content-Security-Policy"'));
-        assert.ok(reportHtml.includes("Acme Metrics targets solo founders"));
+        assert.match(reportRes.headers.get("content-security-policy") ?? "", /script-src 'self';/);
+        assert.ok((await reportRes.text()).includes('<div id="root">'));
+        const { teardown: read } = await (
+          await fetch(`${httpSrv.url}/api/teardowns/${teardownId}`)
+        ).json();
+        assert.equal(read.site, "acmemetrics.example");
+        assert.equal(read.one_pager.headline, draftBase.one_pager.headline);
+        assert.deepEqual(
+          read.evidence.find((e) => e.id === evId),
+          {
+            id: evId,
+            kind: "quote",
+            quote: "Starter tier costs $19/month for up to 100k monthly pageviews.",
+            quote_lang: null,
+            source_name: null,
+            url: `${mockSite.baseUrl}/pricing`,
+            title: "Pricing - Acme Metrics",
+            visibility: "public",
+            published_at: null,
+            observed_at: new Date().toISOString().slice(0, 10),
+            check: "verified",
+          },
+        );
+        assert.equal((await fetch(`${httpSrv.url}/api/teardowns/nope`)).status, 404);
+        assert.equal((await fetch(`${httpSrv.url}/teardowns/nope`)).status, 404);
 
-        const exportRes = await fetch(`${httpSrv.url}/teardowns/${teardownId}/export`);
-        assert.equal(exportRes.status, 200);
-        assert.ok((exportRes.headers.get("content-disposition") ?? "").includes("attachment;"));
+        // The same report as one document: to print, or to download
+        for (const [document, attached] of [
+          ["print", false],
+          ["export", true],
+        ]) {
+          const res = await fetch(`${httpSrv.url}/teardowns/${teardownId}/${document}`);
+          assert.equal(res.status, 200, document);
+          const disposition = res.headers.get("content-disposition") ?? "";
+          assert.equal(disposition.startsWith("attachment;"), attached, document);
+          const html = await res.text();
+          assert.ok(html.includes('http-equiv="Content-Security-Policy"'));
+          assert.ok(html.includes("Acme Metrics targets solo founders"));
+          assert.equal(/<(?:script|link|img)[^>]+(?:src|href)=/i.test(html), false, "loads nothing");
+        }
 
         // 6. Full follow-up teardown + query_data_source outputSchema + cluster-panel
         const fullPlan = await callToolChecked("plan_teardown", {
@@ -877,7 +910,8 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
             },
           ],
         });
-        const fullHtml = await (await fetch(`${httpSrv.url}/teardowns/${fullSave.teardown_id}`)).text();
+        const fullUrl = `${httpSrv.url}/teardowns/${fullSave.teardown_id}/print`;
+        const fullHtml = await (await fetch(fullUrl)).text();
         assert.ok(fullHtml.includes("/blog/*"));
         assert.ok(fullHtml.includes("/tools/*"));
       } finally {

@@ -264,6 +264,9 @@ export const ZH_HANT_WEB_MESSAGES: Readonly<Record<WebMessageKey, string>> = {
   "library.htmlBtn": "HTML",
   "library.addToMatrixBtn": "加入比較",
 
+  "teardown.missing": "這份拆解已經不在了",
+  "teardown.loadError": "無法載入這份拆解",
+  "teardown.retry": "重試",
   // Local playbooks view
   "playbooks.condition.budget.zero_budget": "零預算",
   "playbooks.condition.budget.low_budget": "低預算",

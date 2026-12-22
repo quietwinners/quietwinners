@@ -7,7 +7,10 @@ import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { getLocaleMessages, SUPPORTED_LOCALES } from "@quietwinners/renderer/locales";
+import { getLocaleMessages, resolveLocale, SUPPORTED_LOCALES } from "@quietwinners/renderer/locales";
+import "@quietwinners/renderer/report/lib/allLocales";
+import { reportText } from "@quietwinners/renderer/report/lib/copy";
+import { uiLocaleOf } from "@quietwinners/renderer/report/lib/langs";
 
 import { createLocalRuntime, startLocalHttpServer } from "../dist/index.js";
 
@@ -29,6 +32,17 @@ function makeMockSite() {
       });
     });
   });
+}
+
+/** A report is worded in the supported language closest to its own, English when there is none. */
+function assertWordedIn(html, lang, where) {
+  const t = reportText(resolveLocale(lang));
+  const tag = uiLocaleOf(resolveLocale(lang));
+  assert.ok(html.includes(`<html lang="${tag}">`), `${where}: lang for ${lang}`);
+  assert.ok(html.includes(t("One-page summary")), `${where}: summary for ${lang}`);
+  // Recorded as not judged by this server, so an open question of the report
+  assert.ok(html.includes(t("question.revenue.fact")), `${where}: gaps for ${lang}`);
+  assert.ok(html.includes(getLocaleMessages(lang)["common.print"]), `${where}: buttons for ${lang}`);
 }
 
 describe("Local CLI export and HTTP viewer localization", () => {
@@ -133,17 +147,7 @@ describe("Local CLI export and HTTP viewer localization", () => {
           [CLI_PATH, "export", savedIds[lang], "--db", dbPath, "--out", outFile],
           { env: { ...process.env, QUIETWINNERS_HOME: tmpDir, QUIETWINNERS_NO_UPDATE_CHECK: "1" } },
         );
-        const exported = readFileSync(outFile, "utf8");
-        const expectedMessages = getLocaleMessages(lang);
-        assert.ok(exported.includes(`<html lang="${lang}">`), `CLI export lang for ${lang}`);
-        assert.ok(
-          exported.includes(expectedMessages["teardown.onePager"]),
-          `CLI export onePager for ${lang}`,
-        );
-        assert.ok(
-          exported.includes(expectedMessages["status.not_judged"]),
-          `CLI export not_judged tile for ${lang}`,
-        );
+        assertWordedIn(readFileSync(outFile, "utf8"), lang, "CLI export");
       }
 
       // 2. HTTP routes (/teardowns/:id, /teardowns/:id/export, and SSR fallback / and /sites/:host)
@@ -154,19 +158,15 @@ describe("Local CLI export and HTTP viewer localization", () => {
       });
       try {
         for (const lang of ["zh-Hans", "zh-Hant", "ja", "ko", "es", "pt-BR", "fr"]) {
-          const expectedMessages = getLocaleMessages(lang);
           const viewRes = await fetch(`${srv.url}/teardowns/${savedIds[lang]}`);
           assert.equal(viewRes.status, 200);
           const viewHtml = await viewRes.text();
-          assert.ok(viewHtml.includes(`<html lang="${lang}">`), `HTTP view lang for ${lang}`);
-          assert.ok(viewHtml.includes(expectedMessages["teardown.onePager"]));
-          assert.ok(viewHtml.includes(expectedMessages["viewer.dashboardTitle"]));
+          assertWordedIn(viewHtml, lang, "HTTP view");
+          assert.ok(viewHtml.includes(getLocaleMessages(lang)["viewer.dashboardTitle"]), "way back");
 
           const expRes = await fetch(`${srv.url}/teardowns/${savedIds[lang]}/export`);
           assert.equal(expRes.status, 200);
-          const expHtml = await expRes.text();
-          assert.ok(expHtml.includes(`<html lang="${lang}">`), `HTTP export lang for ${lang}`);
-          assert.ok(expHtml.includes(expectedMessages["common.print"]));
+          assertWordedIn(await expRes.text(), lang, "HTTP export");
         }
 
         // SSR fallback Dashboard & Site Research respect Accept-Language, cookie, and ?lang=

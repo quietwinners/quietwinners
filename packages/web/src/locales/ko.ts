@@ -272,6 +272,9 @@ export const KO_WEB_MESSAGES: Readonly<Record<WebMessageKey, string>> = {
   "library.htmlBtn": "HTML",
   "library.addToMatrixBtn": "비교표 추가",
 
+  "teardown.missing": "이 분석을 찾을 수 없어요.",
+  "teardown.loadError": "분석을 불러오지 못했어요.",
+  "teardown.retry": "다시 시도",
   // Local playbooks view
   "playbooks.condition.budget.zero_budget": "무예산",
   "playbooks.condition.budget.low_budget": "저예산",

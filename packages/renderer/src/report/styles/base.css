@@ -1,0 +1,245 @@
+/* Names for the host's colors and fonts, an element reset, and the columns of the page */
+
+/* Colors and fonts are custom properties of the host (standalone.css has them all). The report only
+   gives them names of its own. */
+.rq-scope {
+  --rq-paper: var(--color-background);
+  --rq-panel: var(--color-muted);
+  --rq-panel-2: var(--color-panel-2);
+  --rq-card: var(--color-card);
+  --rq-ink: var(--color-foreground);
+  --rq-ink-2: var(--color-ink-secondary);
+  /* Small text: a contrast of at least 4.5:1 on every background up to --rq-panel-2 */
+  --rq-ink-3: var(--color-muted-foreground);
+  --rq-numeral: var(--color-numeral);
+  --rq-rule: var(--color-border);
+  --rq-rule-strong: var(--color-rule-strong);
+  --rq-control: var(--color-control-border);
+  /* For buttons and links only, with their hover and focus states */
+  --rq-accent: var(--color-accent);
+  --rq-accent-2: var(--color-accent-hover);
+  /* Light background of the accent, for selected items */
+  --rq-tint: var(--color-primary);
+  /* Data: the site itself in figures, lines, the radar, and what was verified. -text is for words,
+     -soft for backgrounds. */
+  --rq-data: var(--color-data);
+  --rq-data-text: var(--color-data-text);
+  --rq-data-soft: var(--color-data-soft);
+  /* Small marks that stand out, such as falling visits; -text and -soft as above */
+  --rq-signal: var(--color-signal);
+  --rq-signal-text: var(--color-signal-text);
+  --rq-signal-soft: var(--color-signal-soft);
+  /* Labels of things that are still on their way */
+  --rq-pending-text: var(--color-pending-text);
+  --rq-pending-soft: var(--color-pending-soft);
+  --rq-on-accent: var(--color-accent-foreground);
+  --rq-amber: var(--color-caution);
+  --rq-error: var(--color-error);
+  --rq-st-verified: var(--color-status-verified);
+  --rq-st-self: var(--color-status-self);
+  --rq-st-estimated: var(--color-status-estimated);
+  --rq-st-none: var(--color-status-none);
+  --rq-cat-1: var(--color-chart-1);
+  --rq-cat-2: var(--color-chart-2);
+  --rq-cat-3: var(--color-chart-3);
+  --rq-cat-4: var(--color-chart-4);
+  --rq-cat-5: var(--color-chart-5);
+  /* "Other" and items that cannot be compared: gray, so they use up no category color */
+  --rq-cat-other: var(--color-numeral);
+  /* Bars, and the muted ones beside a highlighted bar */
+  --rq-bar: var(--color-bar);
+  --rq-bar-muted: var(--color-bar-muted);
+  /* Backgrounds and edges of takeaways and risks */
+  --rq-note: var(--color-note);
+  --rq-note-line: var(--color-note-line);
+  --rq-risk: var(--color-risk);
+  --rq-risk-line: var(--color-risk-line);
+  /* Source numbers (strong while hovered, open, or current) and figure numbers */
+  --rq-cite: var(--color-cite);
+  --rq-cite-soft: var(--color-cite-soft);
+  --rq-cite-strong: var(--color-cite-strong);
+  --rq-figref: var(--color-figref);
+  --rq-figref-soft: var(--color-figref-soft);
+  /* Icons of figures: two data colors, their light shades, axes, and faint lines */
+  --rq-icon-1: var(--color-icon-1);
+  --rq-icon-2: var(--color-icon-2);
+  --rq-icon-1-soft: var(--color-icon-1-soft);
+  --rq-icon-2-soft: var(--color-icon-2-soft);
+  --rq-icon-axis: var(--color-icon-axis);
+  --rq-icon-track: var(--color-icon-track);
+  /* Text that a hovered source number backs; strong inside takeaways and risks */
+  --rq-mark: var(--color-mark);
+  --rq-mark-strong: var(--color-mark-strong);
+  --rq-sans: var(--font-sans);
+  /* Headings and large numbers. Even in the font of the text, weight and spacing set them apart. */
+  --rq-head: var(--font-display);
+  --rq-figure: var(--font-display);
+  --rq-head-weight: 600;
+  /* Height of the host's fixed top bar; the rail and the chapter tabs stick below it */
+  --rq-topbar: var(--report-topbar-height, 56px);
+  --rq-nav: calc(var(--announcement-height, 0px) + var(--rq-topbar));
+  /* Where the rail and the chapter tabs stick: below the top bar, or at the top of the screen while
+     the host hides it (data-topbar-hidden, below) */
+  --rq-stick: var(--rq-nav);
+  /* Where anchors land: 24px below everything that sticks, chapter tabs included (--rq-tabs-h is
+     set in responsive.css). Jumps down the page leave no room for the top bar, which hosts may hide
+     on the way (data-rq-jump, set by anchor.ts). */
+  --rq-tabs-h: 0px;
+  --rq-anchor: calc(var(--rq-nav) + var(--rq-tabs-h) + 24px);
+
+  color: var(--rq-ink);
+  font-family: var(--rq-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  font-kerning: normal;
+  -webkit-font-smoothing: antialiased;
+  /* Long strings such as addresses wrap instead of widening the page */
+  overflow-wrap: break-word;
+  /* Shadows and veils, which stay dark on a dark page */
+  --rq-shade: var(--color-shade, var(--color-foreground));
+  --rq-shadow:
+    0 1px 1px rgb(9 9 11 / 0.04), 0 3px 6px rgb(9 9 11 / 0.04), 0 14px 28px -16px rgb(9 9 11 / 0.14);
+  --rq-fig-radius: 18px;
+}
+
+/* "QW Han" is a font a host may provide: only a space, with ascent and descent centered on Chinese
+   characters. Highlights and the backgrounds of figure numbers are as tall as the first font in the
+   list, and with a Latin one they sit too low. Only for text that can be highlighted. */
+.rq-scope:lang(zh) :is(.rq-prose, .rq-takeaway-text, .rq-risk-body) {
+  font-family: "QW Han", var(--rq-sans);
+}
+
+.rq-scope:lang(zh) .rq-fig-title {
+  font-family: "QW Han", var(--rq-head);
+}
+
+/* Latin labels are small spaced capitals, and Latin headings are set tight. Chinese has no capitals
+   and keeps its normal spacing, with labels a little larger. */
+.rq-scope:lang(zh)
+  :is(
+    .rq-fact-label,
+    .rq-radar-title,
+    .rq-notes-h,
+    .rq-scorecard-dim,
+    .rq-next-label,
+    .rq-label,
+    .rq-end-eyebrow,
+    .rq-end-score-label
+  ) {
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+.rq-scope:lang(zh)
+  :is(
+    .rq-title,
+    .rq-ch-name,
+    .rq-section-h,
+    .rq-scorecard-title,
+    .rq-h2,
+    .rq-chapter-name,
+    .rq-next-name,
+    .rq-end-title,
+    .rq-fact-value,
+    .rq-fig-title,
+    .rq-ident-name
+  ) {
+  letter-spacing: 0;
+}
+
+@media (min-width: 768px) {
+  .rq-scope {
+    --rq-topbar: var(--report-topbar-height, 64px);
+  }
+}
+
+/* For hosts whose top bar slides away while the reader scrolls down */
+html[data-topbar-hidden="all"] .rq-scope {
+  --rq-stick: var(--announcement-height, 0px);
+}
+
+html[data-rq-jump="down"] .rq-scope {
+  --rq-anchor: calc(var(--announcement-height, 0px) + var(--rq-tabs-h) + 24px);
+}
+
+.rq-scope :focus-visible {
+  outline: 2px solid var(--rq-accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* In a layer, because rules outside all layers win over layered ones no matter how weak they are:
+   the utility classes a host uses inside the report have to override this reset */
+@layer base {
+  :where(.rq-scope) a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  /* Same weight as labels and buttons */
+  :where(.rq-scope) :is(b, strong) {
+    font-weight: 600;
+  }
+
+  :where(.rq-scope) button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+}
+
+/* Reaches up behind the top bar, which may be transparent */
+.rq-page {
+  background: var(--rq-paper);
+  margin-top: calc(-1 * var(--rq-topbar));
+  padding-top: var(--rq-topbar);
+  min-height: 100vh;
+}
+
+/* Rail and text. Both outer edges line up with the content of the host's top bar: the same width
+   (--page-max-width) and margins of 32px. --rq-side is the width of the text in the rail,
+   --rq-notes-w that of the margin sources, and --rq-gap the space between columns; the line beside
+   the rail runs through the middle of it. */
+.rq-shell {
+  --rq-gutter: 32px;
+  --rq-side: 216px;
+  --rq-gap: 48px;
+
+  display: grid;
+  grid-template-columns: calc(var(--rq-gutter) + var(--rq-side) + var(--rq-gap) / 2) minmax(0, 1fr);
+  max-width: var(--page-max-width);
+  margin: 0 auto;
+}
+
+/* Three columns from 1280px on: rail, text, margin sources. 252px fits the radar with labels of
+   about 12px. Sources grow from 272 to 352px, which holds most of a title, and gaps from 40 to
+   48px; both stop at 1440px. The text gets the rest: about 600 to 676px, more on wider pages. */
+@media (min-width: 1280px) {
+  .rq-shell {
+    --rq-side: 252px;
+    --rq-notes-w: clamp(272px, 272px + (100vw - 1280px) / 2, 352px);
+    --rq-gap: clamp(40px, 40px + (100vw - 1280px) / 20, 48px);
+  }
+}
+
+/* Faded edges in place of a scrollbar: useScrollFade.ts sets data-fade to where there is more */
+.rq-scope [data-fade="bottom"] {
+  mask-image: linear-gradient(to bottom, black calc(100% - 40px), transparent);
+}
+
+.rq-scope [data-fade="top"] {
+  mask-image: linear-gradient(to top, black calc(100% - 40px), transparent);
+}
+
+.rq-scope [data-fade="both"] {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black 40px,
+    black calc(100% - 40px),
+    transparent
+  );
+}

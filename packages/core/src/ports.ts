@@ -1,5 +1,6 @@
-// Six pluggable port interfaces separating pure teardown orchestration from storage, network, and billing.
-import type { DraftChapter, OnePager, ResolvedFigure } from "./draft.js";
+// Pluggable port interfaces separating pure teardown orchestration from storage, network, and billing.
+import type { DraftChapter, DraftProblem, OnePager } from "./draft.js";
+import type { BlockData, EvidenceInfo, ResolvedFigure } from "./figureValues.js";
 import type { NormalizedSite } from "./host.js";
 import type { JudgmentUnit } from "./judgments.js";
 import type { CanonicalParams } from "./params.js";
@@ -47,6 +48,7 @@ import type {
 } from "./privatePlaybooks.js";
 import type { LevelName, Registry } from "./registry.js";
 import type { ClaimType, FindingStatus, SubItemInput } from "./rules.js";
+import type { SavedAnswer, SavedScore } from "./savedAnswers.js";
 
 export type SiteResearchLayer = "official" | "private";
 export type FindingSource = "data_service" | "site" | "judgment" | "host" | "local";
@@ -156,6 +158,16 @@ export interface StoredPlanSource {
   error: string | null;
 }
 
+/** A figure with its values filled in, as the report page draws it. */
+export interface FinishedFigure {
+  type: string;
+  fig_id: string;
+  title: string;
+}
+
+/** A figure of a saved teardown. Data blocks have no finished figure: they draw `dataBlocks`. */
+export type StoredFigure = ResolvedFigure & { figure?: FinishedFigure };
+
 export interface StoredTeardown {
   id: string;
   host: string;
@@ -166,11 +178,13 @@ export interface StoredTeardown {
   mode: string | null;
   focus: string[];
   onePager: OnePager;
-  keyFacts: Record<string, unknown>;
+  /** Answers on the cover, by question ID. */
+  keyFacts: Record<string, SavedAnswer[]>;
   chapters: DraftChapter[];
-  figures: ResolvedFigure[];
+  figures: StoredFigure[];
+  /** Data of the blocks its figures draw, by block ID, plus `refs`: evidence IDs by block ID. */
   dataBlocks: Record<string, unknown>;
-  scorecard: Record<string, unknown> | null;
+  scorecard: SavedScore[] | null;
   coverage: {
     questionsTotal: number;
     questionsAnswered: number;
@@ -210,7 +224,8 @@ export interface OfficialReportMeta {
 export interface SiteResearchPort {
   getFindings(host: string): Promise<StoredFinding[]>;
   getEvidence(host: string): Promise<StoredEvidence[]>;
-  getPanels(host: string): Promise<Record<string, unknown>>;
+  /** Collected data by data block. */
+  getPanels(host: string): Promise<Record<string, BlockData>>;
   storeEvidence(host: string, items: readonly NewEvidenceInput[]): Promise<StoredEvidence[]>;
   writeFinding(host: string, finding: NewFindingInput): Promise<StoredFinding>;
   countQuestionRejections(planId: string, question: string): Promise<number>;
@@ -226,7 +241,7 @@ export interface SiteResearchPort {
     question: string,
     patch: Partial<StoredPlanSource>,
   ): Promise<void>;
-  savePanel(host: string, block: string, data: unknown): Promise<void>;
+  savePanel(host: string, block: string, panel: BlockData): Promise<void>;
   findTeardownByIdempotency(planId: string, key: string): Promise<StoredTeardown | null>;
   saveTeardown(teardown: StoredTeardown): Promise<StoredTeardown>;
   getTask(taskId: string): Promise<StoredTask | null>;
@@ -338,7 +353,7 @@ export interface JudgmentRunRequest {
   level: LevelName;
   inputs: StoredFinding[];
   evidence: StoredEvidence[];
-  panels: Record<string, unknown>;
+  panels: Record<string, BlockData>;
 }
 
 export type JudgmentRunResult =
@@ -402,6 +417,21 @@ export interface BillingPort {
 /** Port 6: Deterministic clock. */
 export interface ClockPort {
   now(): Date;
+}
+
+/** Port 7: Turns the figures of a draft into what the report page draws. */
+export interface FigurePort {
+  /**
+   * Finishes `figures[index]`, whose references are resolved already. When it cannot be drawn there
+   * is no figure and `problems` say why.
+   */
+  finish(
+    figure: ResolvedFigure,
+    index: number,
+    context: { language: string; evidence: ReadonlyMap<string, EvidenceInfo> },
+  ): { figure: FinishedFigure | null; problems: DraftProblem[] };
+  /** Whether the data of a block has anything to draw. */
+  blockDrawable(block: string, data: unknown): boolean;
 }
 
 export interface CreateProjectInput {
@@ -796,6 +826,7 @@ export interface CorePorts {
   judgmentRunner: JudgmentRunnerPort;
   billing: BillingPort;
   clock: ClockPort;
+  figures: FigurePort;
   projects?: ProjectStorePort;
   playbooks?: LocalPlaybookStorePort;
   privatePlaybooks?: PrivatePlaybookStorePort;

@@ -7,7 +7,7 @@ import remarkGfm from "remark-gfm";
 
 import type { WorkspaceFormatters } from "../../format.js";
 import { RendererLink, sanitizeRendererHref, useRendererContext } from "../../i18n.js";
-import { iconHost, initialsOf, safeHttpUrl } from "../../model.js";
+import { iconHost, initialsOf, safeHttpUrl } from "../../urls.js";
 import type {
   WorkspaceEvidenceRef,
   WorkspaceInspectPayload,

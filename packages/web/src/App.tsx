@@ -1,5 +1,5 @@
 import { Menu, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
 import {
   RendererProvider,
@@ -17,6 +17,7 @@ import { LoginGate } from "./components/LoginGate.js";
 import { resolveProjectColor, Sidebar } from "./components/Sidebar.js";
 import { useWebI18n, WebI18nProvider } from "./i18n.js";
 import type { WebMessageKey } from "./locales/index.js";
+import { NavigateProvider } from "./navigation.js";
 import { isSpaInternalPath, parseWorkspaceRoute } from "./routes.js";
 import {
   PROJECT_ACCENT_COLORS,
@@ -29,6 +30,22 @@ import { MatrixView } from "./views/MatrixView.js";
 import { PlaybooksView } from "./views/PlaybooksView.js";
 import { SettingsView } from "./views/SettingsView.js";
 import { SiteDetailView } from "./views/SiteDetailView.js";
+
+// The report page brings its own styles and charts, so it loads when a teardown is opened
+const TeardownView = lazy(async () => {
+  const { TeardownView } = await import("./views/TeardownView.js");
+  return { default: TeardownView };
+});
+
+interface Address {
+  pathname: string;
+  search: string;
+}
+
+const currentAddress = (): Address =>
+  typeof window === "undefined"
+    ? { pathname: "/", search: "" }
+    : { pathname: window.location.pathname, search: window.location.search };
 
 function readInitialAuthRequired(): boolean {
   if (typeof document === "undefined") return false;
@@ -53,9 +70,7 @@ export function App({ initialLocale }: { initialLocale?: string | null } = {}) {
 function AppShell() {
   const { locale, t } = useWebI18n();
   const rendererMessages = useMemo(() => getLocaleMessages(locale), [locale]);
-  const [pathname, setPathname] = useState<string>(() =>
-    typeof window !== "undefined" ? window.location.pathname : "/",
-  );
+  const [{ pathname, search }, setAddress] = useState<Address>(currentAddress);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -83,10 +98,15 @@ function AppShell() {
       window.location.assign(href);
       return;
     }
-    if (window.location.pathname !== href) {
-      window.history.pushState(null, "", href);
-    }
-    setPathname(href);
+    const url = new URL(href, window.location.href);
+    if (url.href !== window.location.href) window.history.pushState(null, "", href);
+    setAddress({ pathname: url.pathname, search: url.search });
+    const anchor = decodeURIComponent(url.hash.slice(1));
+    requestAnimationFrame(() => {
+      const target = anchor ? document.getElementById(anchor) : null;
+      if (target) target.scrollIntoView();
+      else window.scrollTo(0, 0);
+    });
   }, []);
 
   const loadBootstrap = useCallback(async () => {
@@ -127,7 +147,7 @@ function AppShell() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const onPop = () => setPathname(window.location.pathname);
+    const onPop = () => setAddress(currentAddress());
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
@@ -263,11 +283,23 @@ function AppShell() {
     }
   }
 
+  const signedOut = useCallback(() => setNeedsAuth(true), []);
+
   if (needsAuth) {
     return (
       <div className="qw-ui qw-app-root">
         <LoginGate onAuthenticated={() => void loadBootstrap()} />
       </div>
+    );
+  }
+
+  if (route.page === "teardown") {
+    return (
+      <NavigateProvider value={navigate}>
+        <Suspense fallback={null}>
+          <TeardownView key={route.id} id={route.id} search={search} onSignedOut={signedOut} />
+        </Suspense>
+      </NavigateProvider>
     );
   }
 
@@ -289,236 +321,238 @@ function AppShell() {
               : t("app.page.settings");
 
   return (
-    <RendererProvider locale={locale} messages={rendererMessages} renderLink={renderLink}>
-      <div className="qw-ui qw-app-root">
-        <Sidebar
-          collapsed={sidebarCollapsed}
-          mobileOpen={mobileMenuOpen}
-          onToggleCollapsed={() => setSidebarCollapsed((prev) => !prev)}
-          onCloseMobile={() => setMobileMenuOpen(false)}
-          route={route}
-          onNavigate={navigate}
-          projects={projects}
-          activeProjectId={activeProjectId}
-          projectColors={projectColors}
-          onSelectProject={(id) => void handleSelectProject(id)}
-          onOpenNewProject={() => setNewProjOpen(true)}
-          sitesCount={bootstrap?.sites.length ?? 0}
-          teardownsCount={bootstrap?.teardowns.length ?? 0}
-          playbooksCount={bootstrap?.playbooksCount ?? 0}
-          authRequired={bootstrap?.authRequired ?? false}
-          onLogout={() => void handleLogout()}
-        />
+    <NavigateProvider value={navigate}>
+      <RendererProvider locale={locale} messages={rendererMessages} renderLink={renderLink}>
+        <div className="qw-ui qw-app-root">
+          <Sidebar
+            collapsed={sidebarCollapsed}
+            mobileOpen={mobileMenuOpen}
+            onToggleCollapsed={() => setSidebarCollapsed((prev) => !prev)}
+            onCloseMobile={() => setMobileMenuOpen(false)}
+            route={route}
+            onNavigate={navigate}
+            projects={projects}
+            activeProjectId={activeProjectId}
+            projectColors={projectColors}
+            onSelectProject={(id) => void handleSelectProject(id)}
+            onOpenNewProject={() => setNewProjOpen(true)}
+            sitesCount={bootstrap?.sites.length ?? 0}
+            teardownsCount={bootstrap?.teardowns.length ?? 0}
+            playbooksCount={bootstrap?.playbooksCount ?? 0}
+            authRequired={bootstrap?.authRequired ?? false}
+            onLogout={() => void handleLogout()}
+          />
 
-        <div className="qw-main">
-          <header className="qw-topbar">
-            <div className="qw-topbar-left">
-              <button
-                type="button"
-                className="qw-icon-btn qw-mobile-menu-btn"
-                aria-label={t("app.openNavMenu")}
-                onClick={() => setMobileMenuOpen((prev) => !prev)}
-              >
-                <Menu size={16} />
-              </button>
-              <div className="qw-breadcrumb">
-                {activeProject ? (
-                  <>
-                    <span
-                      className="qw-project-dot"
-                      style={{ backgroundColor: activeProjectColor }}
-                      aria-hidden="true"
-                    />
-                    <span>{activeProject.name}</span>
-                    <span className="qw-breadcrumb-sep">/</span>
-                  </>
-                ) : null}
-                <span>{pageLabel}</span>
-              </div>
-            </div>
-            <div className="qw-topbar-right">
-              <LanguageSwitcher />
-              <span className="qw-meta-chip qw-topbar-chip">{t("app.localSqlite")}</span>
-            </div>
-          </header>
-
-          <main className="qw-canvas">
-            {loadError ? <div className="qw-notice qw-notice--error">{loadError}</div> : null}
-
-            {!authChecked && !bootstrap ? (
-              <p className="qw-page-sub">{t("app.loadingWorkspace")}</p>
-            ) : null}
-
-            {bootstrap ? (
-              <>
-                {route.page === "matrix" ? (
-                  <MatrixView
-                    project={activeProject}
-                    teardowns={bootstrap.teardowns}
-                    onReload={loadBootstrap}
-                    onOpenNewProject={() => setNewProjOpen(true)}
-                    onInspect={setInspectPayload}
-                    onPeek={setPeekPayload}
-                    onNavigate={navigate}
-                  />
-                ) : null}
-
-                {route.page === "brief" ? (
-                  <BriefLogsView
-                    project={activeProject}
-                    colorHex={activeProjectColor}
-                    onReload={loadBootstrap}
-                    onColorChange={handleColorChange}
-                    onOpenNewProject={() => setNewProjOpen(true)}
-                  />
-                ) : null}
-
-                {route.page === "sites" ? (
-                  <SiteDetailView
-                    host={route.host}
-                    sites={bootstrap.sites}
-                    onNavigate={navigate}
-                    onInspect={setInspectPayload}
-                    onPeek={setPeekPayload}
-                    onReloadBootstrap={loadBootstrap}
-                  />
-                ) : null}
-
-                {route.page === "library" ? (
-                  <LibraryView
-                    teardowns={bootstrap.teardowns}
-                    sites={bootstrap.sites}
-                    referencesByHost={bootstrap.referencesByHost}
-                    activeProject={activeProject}
-                    onNavigate={navigate}
-                    onReload={loadBootstrap}
-                  />
-                ) : null}
-
-                {route.page === "playbooks" ? (
-                  <PlaybooksView
-                    playbookId={route.playbookId}
-                    onNavigate={navigate}
-                    onInspect={setInspectPayload}
-                    onPeek={setPeekPayload}
-                  />
-                ) : null}
-
-                {route.page === "settings" ? (
-                  <SettingsView onReloadBootstrap={loadBootstrap} />
-                ) : null}
-              </>
-            ) : null}
-          </main>
-        </div>
-
-        <InspectorDrawer
-          payload={inspectPayload}
-          onClose={() => setInspectPayload(null)}
-          onNavigate={navigate}
-        />
-
-        <PeekModal
-          payload={peekPayload}
-          onClose={() => setPeekPayload(null)}
-          onNavigate={navigate}
-        />
-
-        {newProjOpen ? (
-          <div
-            className="qw-modal-backdrop"
-            role="dialog"
-            aria-modal="true"
-            aria-label={t("app.newProject.dialogAria")}
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setNewProjOpen(false);
-            }}
-          >
-            <form className="qw-modal qw-stack" onSubmit={(e) => void handleCreateProject(e)}>
-              <div className="qw-row" style={{ justifyContent: "space-between" }}>
-                <strong>{t("app.newProject.title")}</strong>
+          <div className="qw-main">
+            <header className="qw-topbar">
+              <div className="qw-topbar-left">
                 <button
                   type="button"
-                  className="qw-icon-btn"
-                  onClick={() => setNewProjOpen(false)}
-                  aria-label={t("app.newProject.closeAria")}
+                  className="qw-icon-btn qw-mobile-menu-btn"
+                  aria-label={t("app.openNavMenu")}
+                  onClick={() => setMobileMenuOpen((prev) => !prev)}
                 >
-                  <X size={16} />
+                  <Menu size={16} />
                 </button>
-              </div>
-              {newProjError ? <div className="qw-notice qw-notice--error">{newProjError}</div> : null}
-              <div>
-                <label htmlFor="qw-new-proj-name" className="qw-label">
-                  {t("app.newProject.nameLabel")}
-                </label>
-                <input
-                  id="qw-new-proj-name"
-                  className="qw-input"
-                  placeholder={t("app.newProject.namePlaceholder")}
-                  value={newProjName}
-                  onChange={(e) => setNewProjName(e.target.value)}
-                  required
-                />
-              </div>
-              <div>
-                <label htmlFor="qw-new-proj-domain" className="qw-label">
-                  {t("app.newProject.domainLabel")}
-                </label>
-                <input
-                  id="qw-new-proj-domain"
-                  className="qw-input"
-                  placeholder={t("app.newProject.domainPlaceholder")}
-                  value={newProjDomain}
-                  onChange={(e) => setNewProjDomain(e.target.value)}
-                />
-              </div>
-              <div>
-                <label htmlFor="qw-new-proj-pitch" className="qw-label">
-                  {t("app.newProject.pitchLabel")}
-                </label>
-                <textarea
-                  id="qw-new-proj-pitch"
-                  className="qw-textarea"
-                  rows={2}
-                  value={newProjPitch}
-                  onChange={(e) => setNewProjPitch(e.target.value)}
-                />
-              </div>
-              <div>
-                <span className="qw-label">{t("app.newProject.colorLabel")}</span>
-                <div className="qw-swatches">
-                  {PROJECT_ACCENT_COLORS.map((c) => {
-                    const colorLabel = t(`color.${c.id}` as WebMessageKey);
-                    return (
-                      <button
-                        key={c.id}
-                        type="button"
-                        className={`qw-swatch ${newProjColor === c.hex ? "is-selected" : ""}`}
-                        style={{ backgroundColor: c.hex }}
-                        title={colorLabel}
-                        aria-label={colorLabel}
-                        onClick={() => setNewProjColor(c.hex)}
+                <div className="qw-breadcrumb">
+                  {activeProject ? (
+                    <>
+                      <span
+                        className="qw-project-dot"
+                        style={{ backgroundColor: activeProjectColor }}
+                        aria-hidden="true"
                       />
-                    );
-                  })}
+                      <span>{activeProject.name}</span>
+                      <span className="qw-breadcrumb-sep">/</span>
+                    </>
+                  ) : null}
+                  <span>{pageLabel}</span>
                 </div>
               </div>
-              <div className="qw-row" style={{ justifyContent: "flex-end" }}>
-                <button
-                  type="button"
-                  className="qw-btn-subtle"
-                  onClick={() => setNewProjOpen(false)}
-                >
-                  {t("app.newProject.cancel")}
-                </button>
-                <button type="submit" className="qw-btn-primary" disabled={creatingProj}>
-                  {creatingProj ? t("app.newProject.creating") : t("app.newProject.submit")}
-                </button>
+              <div className="qw-topbar-right">
+                <LanguageSwitcher />
+                <span className="qw-meta-chip qw-topbar-chip">{t("app.localSqlite")}</span>
               </div>
-            </form>
+            </header>
+
+            <main className="qw-canvas">
+              {loadError ? <div className="qw-notice qw-notice--error">{loadError}</div> : null}
+
+              {!authChecked && !bootstrap ? (
+                <p className="qw-page-sub">{t("app.loadingWorkspace")}</p>
+              ) : null}
+
+              {bootstrap ? (
+                <>
+                  {route.page === "matrix" ? (
+                    <MatrixView
+                      project={activeProject}
+                      teardowns={bootstrap.teardowns}
+                      onReload={loadBootstrap}
+                      onOpenNewProject={() => setNewProjOpen(true)}
+                      onInspect={setInspectPayload}
+                      onPeek={setPeekPayload}
+                      onNavigate={navigate}
+                    />
+                  ) : null}
+
+                  {route.page === "brief" ? (
+                    <BriefLogsView
+                      project={activeProject}
+                      colorHex={activeProjectColor}
+                      onReload={loadBootstrap}
+                      onColorChange={handleColorChange}
+                      onOpenNewProject={() => setNewProjOpen(true)}
+                    />
+                  ) : null}
+
+                  {route.page === "sites" ? (
+                    <SiteDetailView
+                      host={route.host}
+                      sites={bootstrap.sites}
+                      onNavigate={navigate}
+                      onInspect={setInspectPayload}
+                      onPeek={setPeekPayload}
+                      onReloadBootstrap={loadBootstrap}
+                    />
+                  ) : null}
+
+                  {route.page === "library" ? (
+                    <LibraryView
+                      teardowns={bootstrap.teardowns}
+                      sites={bootstrap.sites}
+                      referencesByHost={bootstrap.referencesByHost}
+                      activeProject={activeProject}
+                      onNavigate={navigate}
+                      onReload={loadBootstrap}
+                    />
+                  ) : null}
+
+                  {route.page === "playbooks" ? (
+                    <PlaybooksView
+                      playbookId={route.playbookId}
+                      onNavigate={navigate}
+                      onInspect={setInspectPayload}
+                      onPeek={setPeekPayload}
+                    />
+                  ) : null}
+
+                  {route.page === "settings" ? (
+                    <SettingsView onReloadBootstrap={loadBootstrap} />
+                  ) : null}
+                </>
+              ) : null}
+            </main>
           </div>
-        ) : null}
-      </div>
-    </RendererProvider>
+
+          <InspectorDrawer
+            payload={inspectPayload}
+            onClose={() => setInspectPayload(null)}
+            onNavigate={navigate}
+          />
+
+          <PeekModal
+            payload={peekPayload}
+            onClose={() => setPeekPayload(null)}
+            onNavigate={navigate}
+          />
+
+          {newProjOpen ? (
+            <div
+              className="qw-modal-backdrop"
+              role="dialog"
+              aria-modal="true"
+              aria-label={t("app.newProject.dialogAria")}
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setNewProjOpen(false);
+              }}
+            >
+              <form className="qw-modal qw-stack" onSubmit={(e) => void handleCreateProject(e)}>
+                <div className="qw-row" style={{ justifyContent: "space-between" }}>
+                  <strong>{t("app.newProject.title")}</strong>
+                  <button
+                    type="button"
+                    className="qw-icon-btn"
+                    onClick={() => setNewProjOpen(false)}
+                    aria-label={t("app.newProject.closeAria")}
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+                {newProjError ? <div className="qw-notice qw-notice--error">{newProjError}</div> : null}
+                <div>
+                  <label htmlFor="qw-new-proj-name" className="qw-label">
+                    {t("app.newProject.nameLabel")}
+                  </label>
+                  <input
+                    id="qw-new-proj-name"
+                    className="qw-input"
+                    placeholder={t("app.newProject.namePlaceholder")}
+                    value={newProjName}
+                    onChange={(e) => setNewProjName(e.target.value)}
+                    required
+                  />
+                </div>
+                <div>
+                  <label htmlFor="qw-new-proj-domain" className="qw-label">
+                    {t("app.newProject.domainLabel")}
+                  </label>
+                  <input
+                    id="qw-new-proj-domain"
+                    className="qw-input"
+                    placeholder={t("app.newProject.domainPlaceholder")}
+                    value={newProjDomain}
+                    onChange={(e) => setNewProjDomain(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="qw-new-proj-pitch" className="qw-label">
+                    {t("app.newProject.pitchLabel")}
+                  </label>
+                  <textarea
+                    id="qw-new-proj-pitch"
+                    className="qw-textarea"
+                    rows={2}
+                    value={newProjPitch}
+                    onChange={(e) => setNewProjPitch(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <span className="qw-label">{t("app.newProject.colorLabel")}</span>
+                  <div className="qw-swatches">
+                    {PROJECT_ACCENT_COLORS.map((c) => {
+                      const colorLabel = t(`color.${c.id}` as WebMessageKey);
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className={`qw-swatch ${newProjColor === c.hex ? "is-selected" : ""}`}
+                          style={{ backgroundColor: c.hex }}
+                          title={colorLabel}
+                          aria-label={colorLabel}
+                          onClick={() => setNewProjColor(c.hex)}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="qw-row" style={{ justifyContent: "flex-end" }}>
+                  <button
+                    type="button"
+                    className="qw-btn-subtle"
+                    onClick={() => setNewProjOpen(false)}
+                  >
+                    {t("app.newProject.cancel")}
+                  </button>
+                  <button type="submit" className="qw-btn-primary" disabled={creatingProj}>
+                    {creatingProj ? t("app.newProject.creating") : t("app.newProject.submit")}
+                  </button>
+                </div>
+              </form>
+            </div>
+          ) : null}
+        </div>
+      </RendererProvider>
+    </NavigateProvider>
   );
 }

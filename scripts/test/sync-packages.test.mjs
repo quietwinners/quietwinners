@@ -76,8 +76,8 @@ test('round-trips all three packages into compiled/ with workspace:* rewrites an
   const rendererPkg = json(join(rendererDir, 'package.json'));
   assert.equal(rendererPkg.exports['.'].import, './compiled/index.js');
   assert.equal(rendererPkg.exports['./ssr'].import, './compiled/ssr.js');
-  assert.equal(rendererPkg.exports['./styles.css'], './compiled/styles.css');
-  assert.ok(existsSync(join(rendererDir, 'compiled', 'styles.css')));
+  assert.equal(rendererPkg.exports['./report.css'], './compiled/report.css');
+  assert.ok(existsSync(join(rendererDir, 'compiled', 'report.css')));
 
   const contractDir = join(target, 'contract');
   const contractPkg = json(join(contractDir, 'package.json'));
@@ -119,10 +119,10 @@ test('detects edited compiled files, edited package.json, deleted files, extra f
 
   // 3. Delete a synced file
   assert.equal(runSync(ROOT, '--to', target).status, 0);
-  rmSync(join(target, 'renderer', 'compiled', 'styles.css'));
+  rmSync(join(target, 'renderer', 'compiled', 'report.css'));
   const deleted = runSync(ROOT, '--check', target);
   assert.equal(deleted.status, 1);
-  assert.match(out(deleted), /compiled\/styles\.css is missing from the copy/);
+  assert.match(out(deleted), /compiled\/report\.css is missing from the copy/);
 
   // 4. Add an unexpected extra file
   assert.equal(runSync(ROOT, '--to', target).status, 0);
@@ -178,7 +178,7 @@ test('supports --packages subset, --prefix, and --map custom directory mapping',
   assert.equal(toPrefixed.status, 0, out(toPrefixed));
   assert.ok(existsSync(join(prefixed, 'quietwinners-contract', 'manifest.json')));
   assert.ok(existsSync(join(prefixed, 'quietwinners-core', 'compiled', 'browser.js')));
-  assert.ok(existsSync(join(prefixed, 'quietwinners-renderer', 'compiled', 'styles.css')));
+  assert.ok(existsSync(join(prefixed, 'quietwinners-renderer', 'compiled', 'report.css')));
   assert.equal(runSync(ROOT, '--check', prefixed, '--prefix', 'quietwinners-').status, 0);
 });
 

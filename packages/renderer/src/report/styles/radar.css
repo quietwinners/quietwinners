@@ -1,0 +1,119 @@
+/* The radar of scores (Radar.tsx). An axis without a score gets dashed edges and a hollow dot,
+   which is filled with the card color it sits on, and stays out of the filled shape. */
+
+.rq-radar-figure {
+  margin: 0;
+}
+
+.rq-radar {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.rq-radar-ring {
+  fill: none;
+  stroke: var(--rq-rule);
+}
+
+.rq-radar-ring[data-outer] {
+  stroke: var(--rq-rule-strong);
+}
+
+.rq-radar-spoke {
+  stroke: var(--rq-rule);
+}
+
+/* Light enough for the rings to show through */
+.rq-radar-area {
+  fill: var(--rq-data);
+  fill-opacity: 0.12;
+}
+
+.rq-radar-edge {
+  stroke: var(--rq-data);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.rq-radar-edge[data-missing] {
+  stroke: var(--rq-ink-3);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+
+.rq-radar-dot {
+  fill: var(--rq-data);
+}
+
+.rq-radar-hollow {
+  fill: var(--rq-card);
+  stroke: var(--rq-ink-3);
+  stroke-width: 1.5;
+}
+
+/* A ring around the dot of the chapter being read */
+.rq-radar-here {
+  fill: none;
+  stroke: var(--rq-data);
+  stroke-width: 1.25;
+}
+
+.rq-radar-label {
+  font-family: var(--rq-sans);
+  font-size: 13px;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.rq-radar-name {
+  fill: var(--rq-ink-2);
+  font-weight: 500;
+}
+
+.rq-radar-rank {
+  fill: var(--rq-ink);
+  font-weight: 600;
+}
+
+.rq-radar-label[data-missing] tspan {
+  fill: var(--rq-ink-3);
+}
+
+/* Five small stars under each name. A partly inked one gets its fill from the component. */
+.rq-radar-star {
+  fill: var(--rq-rule);
+}
+
+.rq-radar-star[data-on] {
+  fill: var(--rq-ink);
+}
+
+/* The label of the chapter being read */
+.rq-radar-label[data-current] tspan {
+  fill: var(--rq-data-text);
+  font-weight: 600;
+}
+
+.rq-radar-cap {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--rq-ink-3);
+  text-align: center;
+}
+
+/* Forced colors: edges and dots show the shape without a fill */
+@media (forced-colors: active) {
+  .rq-radar-area {
+    fill: none;
+  }
+
+  .rq-radar-star {
+    fill: GrayText;
+  }
+
+  .rq-radar-star[data-on] {
+    fill: CanvasText;
+  }
+}

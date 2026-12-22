@@ -1,0 +1,172 @@
+/* Top of a chapter (ChapterHead.tsx): number, name, question, score card; and section headings */
+
+.rq-ch-kicker {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.rq-ch-no {
+  font-family: var(--rq-head);
+  font-size: 56px;
+  line-height: 1;
+  color: var(--rq-numeral);
+  font-variant-numeric: lining-nums;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+.rq-ch-name {
+  font-family: var(--rq-head);
+  font-weight: var(--rq-head-weight);
+  font-size: 56px;
+  line-height: 1.05;
+  letter-spacing: -0.036em;
+  font-variation-settings: "opsz" 72;
+  text-wrap: balance;
+}
+
+.rq-ch-name:lang(zh) {
+  font-size: 44px;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+
+.rq-ch-q {
+  margin-top: 12px;
+  max-width: 36em;
+  font-size: 20px;
+  line-height: 1.5;
+  color: var(--rq-ink-2);
+  text-wrap: pretty;
+}
+
+.rq-ch-q:lang(zh) {
+  font-size: 18px;
+  line-height: 1.75;
+}
+
+/* Score card: the score on the left, conclusion and reasons on the right. A chapter without a score
+   tells the storyline there, across the whole card. */
+.rq-scorecard {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  margin-top: 32px;
+  background: var(--rq-card);
+  border: 1px solid var(--rq-rule);
+  border-radius: var(--card-radius);
+  box-shadow: var(--rq-shadow);
+  overflow: hidden;
+}
+
+.rq-scorecard[data-kind="story"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Name of the score, stars, level. Without a score there are no stars, and the level says why, in
+   larger type. */
+.rq-scorecard-l {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 20px 24px;
+  border-right: 1px solid var(--rq-rule);
+}
+
+.rq-scorecard-dim {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--rq-ink-3);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.rq-scorecard-level {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--rq-data-text);
+}
+
+.rq-scorecard-level[data-null] {
+  font-family: var(--rq-head);
+  font-size: 22px;
+  font-weight: var(--rq-head-weight);
+  line-height: 1.3;
+  color: var(--rq-ink-3);
+}
+
+.rq-scorecard-r {
+  padding: 20px 24px 24px;
+}
+
+.rq-scorecard-title {
+  font-family: var(--rq-head);
+  font-weight: var(--rq-head-weight);
+  font-size: 28px;
+  line-height: 1.2;
+  letter-spacing: -0.026em;
+  text-wrap: balance;
+}
+
+.rq-scorecard-title:lang(zh) {
+  font-size: 23px;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+
+.rq-scorecard-basis {
+  margin-top: 12px;
+  font-size: 17px;
+  line-height: 1.65;
+}
+
+.rq-section-h {
+  display: flex;
+  gap: 16px;
+  align-items: baseline;
+  margin: 56px 0 16px;
+  font-family: var(--rq-head);
+  font-weight: var(--rq-head-weight);
+  font-size: 30px;
+  line-height: 1.2;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+  scroll-margin-top: var(--rq-anchor);
+}
+
+.rq-section-h:lang(zh) {
+  font-size: 24px;
+  line-height: 1.4;
+  letter-spacing: 0;
+  text-wrap: pretty;
+}
+
+.rq-section-no {
+  flex: none;
+  font-family: var(--rq-head);
+  font-weight: 500;
+  color: var(--rq-numeral);
+  font-variant-numeric: lining-nums;
+}
+
+/* Sections with a fixed role are headed by its name, with their own heading below. The number stays
+   level with the first line. */
+.rq-section-t {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rq-section-sub {
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.014em;
+  color: var(--rq-ink-2);
+}
+
+.rq-section-sub:lang(zh) {
+  font-size: 19px;
+  line-height: 1.5;
+  letter-spacing: 0;
+}

@@ -1,0 +1,308 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { finishFigure } from "../dist/report/finishFigure.js";
+
+const SHA = "0123456789abcdef".repeat(4);
+
+const evidence = new Map([
+  [
+    "e3",
+    {
+      kind: "quote",
+      quote: "Pro starts at $19 a month.",
+      author: "Jamie Chen",
+      published_at: "2026-06-02",
+      url: "https://www.acme.example/pricing",
+    },
+  ],
+  [
+    "e4",
+    {
+      kind: "observation",
+      quote: "Opened the pricing page",
+      author: null,
+      published_at: null,
+      observed_at: "2026-11-20",
+      url: "https://acme.example/",
+      media_sha256: [SHA],
+    },
+  ],
+]);
+const file = (extra) =>
+  new Map([
+    [
+      SHA,
+      {
+        sha256: SHA,
+        path: `media/${SHA}.png`,
+        content_type: "image/png",
+        bytes: 2048,
+        width: 1280,
+        height: 720,
+        url: null,
+        title: "Pricing page",
+        ...extra,
+      },
+    ],
+  ]);
+
+/** A value a cell or reference resolved to. */
+const value = (of, extra) => ({
+  ref: "f:x",
+  display: typeof of === "object" ? "" : String(of),
+  value: of,
+  claim_type: "estimated",
+  source: "e3",
+  ...extra,
+});
+/** Rows written as [label, [cells], more]: a string cell is text, anything else a resolved value. */
+const draft = (kind, rows, extra) => ({
+  id: "fig",
+  chapter: "growth",
+  kind,
+  title: "Title",
+  ...(rows && {
+    rows: rows.map(([label, cells, more]) => ({
+      label,
+      cells: cells.map((cell) => (typeof cell === "string" ? { text: cell } : { ref: cell.ref })),
+      ...more,
+    })),
+  }),
+  ...extra,
+  resolved: {
+    cells: (rows ?? []).map(([, cells]) => cells.map((c) => (typeof c === "string" ? null : c))),
+    refs: extra?.resolvedRefs ?? [],
+  },
+});
+const finish = (figure, context) => finishFigure(figure, 0, { language: "en", evidence, ...context });
+const done = (figure, context) => {
+  const { figure: finished, problems } = finish(figure, context);
+  assert.deepEqual(problems, []);
+  const { fig_id, title, ...rest } = finished;
+  assert.deepEqual([fig_id, title], ["fig", "Title"]);
+  return rest;
+};
+const refused = (figure, context) => {
+  const { figure: finished, problems } = finish(figure, context);
+  assert.equal(finished, null);
+  return problems.map(({ path, code }) => `${path} ${code}`);
+};
+
+const visits = (low, extra) => value({ low, high: null, unit: "visits_per_month" }, extra);
+
+test("number cards carry the unit, range, currency, and how sure each number is", () => {
+  const revenue = value({ low: 2000, high: 6000, currency: "USD", period: "month" });
+  const { type, items } = done(
+    draft("kpis", [
+      ["Visits", [visits(40_000, { claim_type: "verified" })]],
+      ["Revenue", [revenue]],
+    ]),
+  );
+  assert.equal(type, "kpis");
+  assert.deepEqual(items, [
+    {
+      label: "Visits",
+      value: 40_000,
+      unit: "visits_per_month",
+      qualifier: "exact",
+      status: "verified",
+      source: ["e3"],
+    },
+    {
+      label: "Revenue",
+      value: 2000,
+      value_high: 6000,
+      unit: "currency_amount",
+      per: "month",
+      currency: "USD",
+      qualifier: "about",
+      status: "estimated",
+      source: ["e3"],
+    },
+  ]);
+  assert.deepEqual(refused(draft("kpis", [["Engine", [value("Organic search")]]])), [
+    "figures[0].rows[0].cells[0].ref FIGURE_VALUE",
+  ]);
+});
+
+test("bars share one unit, and a list in refs becomes a bar per item", () => {
+  const items = [
+    { platform: "X", followers: 1200 },
+    { platform: "GitHub", followers: 800 },
+  ];
+  const accounts = {
+    ...value(items),
+    rows: items.map(({ platform, followers }) => ({ label: platform, display: String(followers) })),
+  };
+  const bars = done(draft("bars", null, { refs: ["b:x"], resolvedRefs: [accounts] }));
+  assert.deepEqual(
+    bars.items.map(({ label, value: drawn }) => [label, drawn]),
+    [
+      ["X", 1200],
+      ["GitHub", 800],
+    ],
+  );
+  const mixed = [
+    ["Visits", [visits(40_000)]],
+    ["Revenue", [value({ low: 2000, high: null, currency: "USD", period: "month" })]],
+  ];
+  assert.deepEqual(refused(draft("bars", mixed)), ["figures[0].rows[1].cells[0].ref FIGURE_UNIT"]);
+  assert.deepEqual(refused(draft("bars", mixed.slice(0, 1))), ["figures[0].rows FIGURE_CONTRACT"]);
+});
+
+test("a line runs from early to late over real dates of one precision", () => {
+  const line = (...dates) => draft("line", dates.map((date, i) => [date, [visits((i + 1) * 1000)]]));
+  assert.deepEqual(
+    done(line("2026-11", "2026-09", "2026-10")).items.map(({ x, y }) => [x, y]),
+    [
+      ["2026-09", 2000],
+      ["2026-10", 3000],
+      ["2026-11", 1000],
+    ],
+  );
+  for (const dates of [
+    ["2026-09", "last year", "2026-11"],
+    ["2026-02-28", "2026-02-30", "2026-03-01"],
+    ["2026-09", "2026-10-01", "2026-11"],
+    ["2026-09", "2026-09", "2026-11"],
+    ["2026-09", "2026-10"],
+  ])
+    assert.notDeepEqual(refused(line(...dates)), [], dates.join(", "));
+});
+
+test("shares add up to a whole, written as percentages", () => {
+  const share = (...parts) =>
+    draft("share", parts.map((part, i) => [`Part ${i}`, [value(part, { claim_type: "verified" })]]));
+  assert.deepEqual(
+    done(share(0.75, 0.25)).items.map((item) => item.share),
+    [75, 25],
+  );
+  assert.deepEqual(refused(share(0.75, 0.75)), ["figures[0].rows FIGURE_CONTRACT"]);
+  assert.notDeepEqual(refused(share(1.2, -0.2)), [], "no part is negative or above the whole");
+});
+
+test("before and after share a unit, and a calculation works its result out left to right", () => {
+  const change = done(draft("change", [["Visits", [visits(1000), visits(4000)]]], { columns: ["Then", "Now"] }));
+  assert.deepEqual(
+    change.items.map(({ before, after }) => [before, after]),
+    [[1000, 4000]],
+  );
+
+  const calc = draft(
+    "calc",
+    [
+      ["Visitors", [visits(40_000)]],
+      ["Share who pay", [value({ low: 2, unit: "percent" })]],
+      ["Price", [value({ low: 19, currency: "USD", period: "month" })]],
+    ],
+    { ops: ["*", "*"], result: { label: "Monthly revenue", unit: "currency_amount", per: "month" } },
+  );
+  const [row] = done(calc).rows;
+  assert.deepEqual([row.result.value, row.result.currency], [15_200, "USD"]);
+  assert.deepEqual(refused({ ...calc, refs: ["b:x"] }), ["figures[0].refs FIGURE_CONTRACT"]);
+});
+
+test("quote cards take quotes only", () => {
+  const quotes = (ref) =>
+    draft("quotes", null, { refs: [ref], resolvedRefs: [value("", { ref, source: ref })] });
+  assert.deepEqual(done(quotes("e3")).items, [
+    {
+      text: "Pro starts at $19 a month.",
+      source: ["e3"],
+      speaker: "Jamie Chen",
+      date: "2026-06-02",
+      site: "acme.example",
+    },
+  ]);
+  assert.deepEqual(refused(quotes("e4")), ["figures[0].refs[0] FIGURE_VALUE"]);
+});
+
+test("tables keep row names in a first column, and verdicts grade every row or none", () => {
+  const cited = value("Pro starts at $19 a month.", { ref: "e3" });
+  const rows = [
+    ["Pro", [cited, "Monthly"], { verdict: "good" }],
+    ["Team", ["$49", "Yearly"], { verdict: "weak" }],
+  ];
+  const table = done(draft("table", rows, { columns: ["Price", "Billing"] }));
+  assert.deepEqual(table.columns, ["", "Price", "Billing"]);
+  assert.deepEqual(table.rows[0], ["Pro", "Pro starts at $19 a month.", "Monthly"]);
+  assert.deepEqual(table.row_sources, [["e3"], []]);
+  assert.deepEqual([table.verdict_column, table.verdict_levels], [2, ["good", "weak"]]);
+
+  const [first, [label, cells]] = rows;
+  assert.deepEqual(refused(draft("table", [first, [label, cells]], { columns: ["Price", "Billing"] })), [
+    "figures[0].rows[1].verdict FIGURE_CONTRACT",
+  ]);
+  assert.deepEqual(refused(draft("table", rows, { columns: ["Price"] })), [
+    "figures[0].rows[0].cells FIGURE_CONTRACT",
+    "figures[0].rows[1].cells FIGURE_CONTRACT",
+  ]);
+});
+
+test("a test log checks every step, and a contrast pairs its two sides row by row", () => {
+  const log = done(
+    draft("probe_log", [["Sign up", ["No card needed"], { result: "match" }], ["Export", ["Skipped"]]], {
+      columns: ["What happened"],
+    }),
+  );
+  assert.deepEqual([log.steps, log.checks], [true, ["match", "untested"]]);
+
+  const contrast = done(
+    draft("bull_bear", [["Price", ["Free forever", "Pro is $19"], { result: "mismatch" }]], {
+      columns: ["Claim", "Record"],
+      relation: "claim_vs_record",
+    }),
+  );
+  assert.deepEqual([contrast.for[0].point, contrast.against[0].point], ["Free forever", "Pro is $19"]);
+  assert.deepEqual(contrast.pairs, [{ for: 0, against: [0], check: "mismatch" }]);
+});
+
+test("a build plan times its work, and a gate waits for a condition instead", () => {
+  const time = (low, unit = "days") => value({ low, high: null, unit });
+  const plan = (...rows) => draft("build_plan", rows);
+  const work = ["Editor", ["Upload and trim", time(3)], { step: "work" }];
+  const wait = ["App review", [time(7)], { step: "wait" }];
+  const gate = ["Payments", ["After ten paying users"], { step: "gate" }];
+  assert.deepEqual(done(plan(work, wait, gate)).rows, [
+    {
+      text: "Editor: Upload and trim",
+      kind: "work",
+      time: { low: 3, high: 3, unit: "days" },
+      source: ["e3"],
+    },
+    { text: "App review", kind: "wait", time: { low: 7, high: 7, unit: "days" }, source: ["e3"] },
+    { text: "Payments", kind: "gate", condition: "After ten paying users", source: [] },
+  ]);
+  assert.equal(done(plan(work, wait, gate), { language: "zh-Hans" }).rows[0].text, "Editor\uff1aUpload and trim");
+  for (const [row, code] of [
+    [["Editor", [time(2, "weeks")], { step: "work" }], "FIGURE_UNIT"],
+    [["Editor", [time(0)], { step: "work" }], "FIGURE_UNIT"],
+    [["Editor", [time(1)]], "FIGURE_CONTRACT"],
+    [["Payments", [time(1)], { step: "gate" }], "FIGURE_CONTRACT"],
+  ])
+    assert.match(refused(plan(work, wait, row)).join(), new RegExp(`rows\\[2\\].* ${code}$`));
+  assert.deepEqual(refused(plan(wait, wait, gate)), ["figures[0].rows FIGURE_CONTRACT"]);
+});
+
+test("images and files come from what the server saved with the evidence", () => {
+  const shown = (kind) => draft(kind, null, { refs: ["e4"] });
+  const { asset, asset_id: id } = done(shown("screenshot"), { media: file() });
+  assert.deepEqual([id, asset.path, asset.width], [SHA, `media/${SHA}.png`, 1280]);
+  assert.equal(done(shown("media"), { media: file({ content_type: "video/mp4" }) }).asset.kind, "video");
+  // Nothing saved, a type that cannot be drawn, or an unknown size
+  assert.deepEqual(refused(shown("screenshot")), ["figures[0].refs[0] FIGURE_VALUE"]);
+  assert.deepEqual(refused(shown("media"), { media: file({ content_type: "text/html" }) }), [
+    "figures[0].refs[0] FIGURE_VALUE",
+  ]);
+  assert.deepEqual(refused(shown("screenshot"), { media: file({ width: null }) }), [
+    "figures[0].refs[0] FIGURE_VALUE",
+  ]);
+});
+
+test("data blocks draw collected data and have nothing to finish", () => {
+  assert.deepEqual(finish(draft("data_block", null, { block: "cluster-panel" })), {
+    figure: null,
+    problems: [],
+  });
+});

@@ -9,11 +9,13 @@ import { dirname, join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { teardownKeyFacts } from "@quietwinners/renderer";
+import { coverFacts } from "@quietwinners/renderer/report/factModel";
+import { savedTeardownReport } from "@quietwinners/renderer/report/savedTeardown";
+import "@quietwinners/renderer/report/lib/allLocales";
 
 import { createLocalRuntime } from "../dist/runtime.js";
 import { viewerCommandFor } from "../dist/viewerCommand.js";
-import { toRendererTeardown } from "../dist/viewer/adapt.js";
+import { toSavedTeardown } from "../dist/viewer/adapt.js";
 
 const SW_KEY = "sw-test-key-0001";
 const DATA_KEY_VALUE = "fake-data-key-0001";
@@ -709,8 +711,8 @@ describe("saved report links say how they open", () => {
   });
 });
 
-describe("the saved report shows not-judged answers as answers", () => {
-  it("shows a not-judged revenue and growth engine as a short status, never a bare not found or the finding's sentence", async () => {
+describe("judgments this server does not run", () => {
+  it("stay off the cover and are listed as open, without asking the agent for them", async () => {
     const fake = fakeProviders();
     const { runtime, cleanup } = makeRuntime({ fetchImpl: fake.fetchImpl });
     try {
@@ -732,10 +734,9 @@ describe("the saved report shows not-judged answers as answers", () => {
         limit: 50,
       });
       const e = research.value.findings.flatMap((f) => f.evidence ?? f.evidence_ids ?? [])[0];
-      const saved = await runtime.dispatch("save_teardown_report", {
+      const draft = {
         plan_id: planId,
-        idempotency_key: "not-judged-tiles",
-        dry_run: false,
+        idempotency_key: "not-judged-answers",
         language: "en",
         one_pager: {
           headline: "A small example tool.",
@@ -745,20 +746,22 @@ describe("the saved report shows not-judged answers as answers", () => {
           time_to_build: `A single page takes a day [${e}].`,
           main_risk: `It depends on one page [${e}].`,
         },
-      });
+      };
+      const checked = await runtime.dispatch("save_teardown_report", { ...draft, dry_run: true });
+      const gaps = checked.value.warnings.find((w) => w.code === "COVERAGE_GAPS")?.problem ?? "";
+      assert.doesNotMatch(gaps, /revenue\.|engine\./, "nothing the agent could still do about them");
+
+      const saved = await runtime.dispatch("save_teardown_report", { ...draft, dry_run: false });
       assert.equal(saved.type, "ok", JSON.stringify(saved));
       const stored = runtime.siteResearch.getTeardownById(saved.value.teardown_id);
       const evidence = await runtime.siteResearch.getEvidence("example.com");
-      const report = toRendererTeardown(stored, evidence);
-      assert.equal(report.key_facts.engine.label, "Not judged");
-      assert.equal(report.key_facts.engine.note, null);
-      assert.equal(report.key_facts.revenue.as_of, null);
-      const tiles = new Map(teardownKeyFacts(report, (key) => key).map((tile) => [tile.key, tile]));
-      assert.equal(tiles.get("engine").value, "Not judged");
-      assert.equal(tiles.get("revenue").value, "Not judged");
-      for (const tile of tiles.values()) {
-        if (tile.key === "engine" || tile.key === "revenue") assert.notEqual(tile.value, "common.notFound", tile.key);
-      }
+      const { report } = savedTeardownReport(toSavedTeardown(stored, evidence), "en");
+      const facts = coverFacts(report, "en");
+      const shown = facts ? [...facts.row, ...facts.lines].map((fact) => fact.key) : [];
+      assert.deepEqual(shown.filter((key) => ["revenue", "engine"].includes(key)), []);
+      for (const title of ["Revenue signals", "Growth engine"])
+        assert.ok(report.gaps.missing.includes(title), `${title} in ${report.gaps.missing}`);
+      assert.equal(report.saved.answered + stored.coverage.missing.length + stored.coverage.expired.length, report.saved.total);
     } finally {
       cleanup();
     }
