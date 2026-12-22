@@ -71,7 +71,7 @@ One sentence on revenue and whether it is verified, self-reported, or estimated.
 
 ### one_pager.time_to_build
 
-One sentence on the effort to ship a paid first version.
+One sentence on the effort to ship a paid first version: how long a coding assistant works and how long the person does, as two times.
 
 ### one_pager.main_risk
 
@@ -179,7 +179,7 @@ Step type for each `build_plan` row: `work` (active implementation), `wait` (wai
 
 ### figures[].rows[].time
 
-How long a `build_plan` step takes: drawn as a bar on `work` rows and added up into the total, printed as a wait on `wait` rows. The row needs a cell whose `ref` names what the time rests on, usually the finding on `build_time.estimate`. Leave it out on `gate` rows, on other kinds, and when a cited value is itself a time.
+How long a `build_plan` step takes: drawn as a bar on `work` rows and added up into the total, printed as a wait on `wait` rows. On `work` rows give only the person's own time: a coding assistant's hours go in the prose, because the two are never added up. The row needs a cell whose `ref` names what the time rests on, usually the finding on `build_time.estimate`. Leave it out on `gate` rows, on other kinds, and when a cited value is itself a time.
 
 ### figures[].rows[].time.low
 

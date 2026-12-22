@@ -67,6 +67,29 @@ export function validateForceRefreshQuestions(
   return problems;
 }
 
+/** Which ids each action of confirm_teardown_plan takes, and which it does not. */
+const CONFIRM_FIELDS: Readonly<Record<string, { required: readonly string[]; forbidden: readonly string[] }>> = {
+  confirm: { required: ["plan_token"], forbidden: ["plan_id", "confirm_code"] },
+  complete: { required: ["plan_id"], forbidden: ["plan_token", "confirm_code"] },
+  cancel: { required: ["plan_id"], forbidden: ["plan_token", "confirm_code"] },
+  raise_cap: { required: ["plan_id", "confirm_code"], forbidden: ["plan_token"] },
+};
+
+/** What is wrong with the ids a call of confirm_teardown_plan gives for its action. */
+export function confirmPlanProblems(args: Readonly<Record<string, unknown>>): FieldProblem[] {
+  const action = args.action === undefined ? "confirm" : args.action;
+  const rule = typeof action === "string" && Object.hasOwn(CONFIRM_FIELDS, action) ? CONFIRM_FIELDS[action]! : null;
+  if (!rule) return [{ path: "action", problem: `unknown action \`${String(action)}\`` }];
+  return [
+    ...rule.required
+      .filter((f) => typeof args[f] !== "string" || !String(args[f]).trim())
+      .map((f) => ({ path: f, problem: `required when action is \`${String(action)}\`` })),
+    ...rule.forbidden
+      .filter((f) => args[f] !== undefined)
+      .map((f) => ({ path: f, problem: `not used when action is \`${String(action)}\`` })),
+  ];
+}
+
 export function normalizeScope(
   reg: Registry,
   input: ScopeInput,

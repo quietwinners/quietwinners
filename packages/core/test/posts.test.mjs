@@ -18,6 +18,7 @@ import {
   postsByRef,
   quotePlan,
   scopeRequirement,
+  withOwnNumbers,
 } from "../dist/index.js";
 
 const POST = "https://www.reddit.com/r/startups/comments/1abc2de/is_acme_worth_it/";
@@ -59,6 +60,22 @@ describe("numbers of posts", () => {
     for (const ref of ["s0-1", "s1-0", "s1", "e12", "q1", "s1-1a", "S1-1"]) {
       assert.ok(!isPostRef(ref), ref);
     }
+  });
+
+  it("puts its own numbers on texts another server numbered, and none on a text it never saved", () => {
+    const theirs = numberPosts(posts, 9).map((post) => ({ ...post }));
+    const excerpt = { ...posts[0], ref: "s1-1", search_excerpt: true };
+    const again = numberPosts(posts.slice(0, 2), 5);
+    assert.deepEqual(
+      withOwnNumbers(theirs, [excerpt, ...posts, ...again]).map(({ ref, text }) => [ref, text]),
+      posts.map(({ ref, text }) => [ref, text]),
+    );
+    const [unknown] = withOwnNumbers([{ ref: "s3-1", platform: "x", text: "new", url: "https://x.com/fan/status/77" }], posts);
+    assert.deepEqual(unknown, { platform: "x", text: "new", url: "https://x.com/fan/status/77" });
+    // Comments that share the address of their thread are told apart by their words
+    const thread = { on: { url: POST }, url: POST, platform: "reddit", kind: "comment" };
+    const replies = numberPosts([{ ...thread, author: "a", text: "Yes." }, { ...thread, author: "b", text: "No." }], 6);
+    assert.deepEqual(withOwnNumbers([{ ...thread, ref: "s1-9", author: "b", text: " No. " }], replies).map((r) => r.ref), ["s6-2"]);
   });
 
   it("keeps a long post whole and quotes a citation of it short", () => {

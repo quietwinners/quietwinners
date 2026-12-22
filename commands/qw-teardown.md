@@ -3,7 +3,9 @@ description: Start an evidence-backed Quiet Winners teardown for a website in qu
 argument-hint: <site> [quick|find-a-direction|full]
 ---
 
-Follow `quietwinners-teardown` for `$ARGUMENTS`.
+Follow `quietwinners-teardown` for the site in the arguments.
 
-- First word is `site`; optional second word (`quick`, `find-a-direction`, or `full`) is `mode` (default `full`). If empty, call `search_leaderboard` and suggest three sites.
+- The first word is `site`; an optional second word (`quick`, `find-a-direction`, or `full`) is `mode` (default `full`). If the arguments are empty, call `search_leaderboard` and suggest three sites.
 - Start with `plan_teardown`, share the scope, quote, balance, and rough AI effort in plain words, and wait for approval before confirming unless `quote.credits` is `0`.
+
+Arguments: $ARGUMENTS

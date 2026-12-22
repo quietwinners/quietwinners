@@ -241,6 +241,24 @@ function sameText(record: PostRecord): string {
   return words ? [text(record.url), text(record.author), words].join("\n") : text(record.ref);
 }
 
+/**
+ * Texts another server numbered, with the numbers this one gave the same texts in `own` (oldest first)
+ * instead. One that was not saved here goes without: the number it came with leads to another text
+ * here, or to none.
+ */
+export function withOwnNumbers(records: readonly unknown[], own: readonly PostRecord[]): PostRecord[] {
+  const numbers = new Map<string, unknown>();
+  for (const record of own) {
+    const key = sameText(record);
+    if (!isSearchExcerpt(record) && !numbers.has(key)) numbers.set(key, record.ref);
+  }
+  // Numbered here only so that each text is cleaned the way a saved one is
+  return numberPosts(records, 1).map(({ ref: _ref, ...fields }) => {
+    const ref = numbers.get(sameText(fields));
+    return ref === undefined ? fields : { ref, ...fields };
+  });
+}
+
 /** Whether `a` is the copy of a text to show rather than `b`: the one asked for, else the one that says more. */
 function betterCopy(a: PostRecord, b: PostRecord, asked: ReadonlySet<string>): boolean {
   const wanted = (record: PostRecord) => asked.has(text(record.ref));

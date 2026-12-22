@@ -17,7 +17,7 @@ Keep `headline` under 20 words and each field to one sentence of about 30 words 
 | `why_it_grew` | Main growth engine and time to traction | `engine.primary`, `traction.time` |
 | `channels` | Traffic scale and acquisition mix | `traffic.visits`, `traffic.channels` |
 | `revenue` | Revenue level and how well it is backed | `revenue.fact` |
-| `time_to_build` | Effort to ship a paid first version | `build_time.estimate` |
+| `time_to_build` | Effort to ship a paid first version: how long a coding assistant works and how long the person does, never added up | `build_time.estimate` |
 | `main_risk` | Single biggest dependency or risk | `top_dependency.fact` |
 
 - Cite `[e12]` or `[e12, e15]` on every factual sentence in the five fields; leave IDs out of `headline` and `[fig:...]` out of `one_pager`.
@@ -229,7 +229,7 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose repeating numbers alre
 | People's own words (reviews, posts, interviews) | `quotes` with evidence IDs in `refs` | Scattering unattributed excerpts |
 | Computed metrics (visits * conversion * price, annualization) | `calc` (2-4 single-number `rows`, 1-3 `ops` left to right, named `result`) | Computing silently in prose |
 | Hands-on product flow (input, output, paywall) | `probe_log`, one step per row with `result` (`match`, `mismatch`, `untested`); omit sign-up/login | Screenshot walls |
-| Build roadmap | `build_plan`, one step per row with `step` (`work`, `wait`, `gate`) and its `time`; `not_in_first` for what the first version leaves out | Hours in `text` cells |
+| Build roadmap | `build_plan`, one step per row with `step` (`work`, `wait`, `gate`) and its `time` (the person's own, never a coding assistant's hours); `not_in_first` for what the first version leaves out | Hours in `text` cells |
 | Server-captured public screenshots or media | `screenshot` or `media` with server asset evidence IDs in `refs` | Local host screenshots or uploads |
 | Search, page clusters, ads, or product panels | `data_block` (`seo-panel`, `cluster-panel`, `ads-panel`, `product-panel`) | Retyping panel data into a `table` |
 

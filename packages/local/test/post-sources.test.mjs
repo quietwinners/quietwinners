@@ -156,8 +156,22 @@ describe("posts from keyed providers", () => {
     assert.notEqual(second.evidence_id, first.evidence_id);
     // The page is down again: what was checked before stays checked
     opens = false;
-    const third = await send("the export kept failing");
-    assert.deepEqual([third.check, third.evidence_id], ["verified", second.evidence_id]);
+    const third = await s.record([{ ref: "q1", kind: "quote", url: POST, quote: "the export kept failing" }], ["q1"]);
+    assert.deepEqual([third.evidence[0].check, third.evidence[0].evidence_id], ["verified", second.evidence_id]);
+    assert.equal((third.notices ?? []).some((n) => n.code === "QUOTE_UNVERIFIED"), false);
+  });
+
+  it("counts an excerpt as checked when the same call has its words checked on the page", async () => {
+    const s = await server(["tavily"], undefined, { page: () => ({ status: "verified" }) });
+    const [post] = (await s.mentions(search)).records;
+    const out = await s.record([{ ref: "q1", kind: "quote", url: POST, quote: post.text }], [post.ref, "q1"]);
+    assert.deepEqual(out.evidence.map((e) => e.check), ["verified", "verified"]);
+    assert.equal(new Set(out.evidence.map((e) => e.evidence_id)).size, 1);
+    // Nothing is left to warn about, and what the search knew of the post stays with the checked words
+    assert.equal((out.notices ?? []).some((n) => n.code === "QUOTE_UNVERIFIED"), false);
+    const { line } = await s.evidence(out.evidence[0].evidence_id);
+    assert.deepEqual([line.title, line.source_name, line.published_at], ["Is Acme worth it? : r/startups", "reddit.com", "2026-10-02"]);
+    assert.equal(line.verbatim, undefined);
   });
 
   it("quotes the price of reading a thread, then numbers what was paid for so it can be cited", async () => {
@@ -232,28 +246,56 @@ describe("posts from keyed providers", () => {
     assert.equal(s.requests.filter((r) => r.host === "api.tavily.com").length, 1);
   });
 
-  it("gives a finished task the same numbers when the query itself was sent again meanwhile", async () => {
-    let finished = false;
-    const result = {
+  it("keeps the posts and numbers of a finished task, whatever the same query brings later", async () => {
+    const post = (url, text) => ({ ref: "s7-1", platform: "reddit", kind: "post", url, text });
+    const answer = (...records) => ({
       host: "acme.example",
-      results: [{ question: "social.mentions", status: "ok", charged_credits: 0.5, records: [{ ref: "s7-1", platform: "reddit", kind: "post", url: POST, text: "Acme is fine." }] }],
-      charged_credits: 0.5,
-    };
-    // Longer than the server waits, so the first call hands out the task instead
-    const pending = { status: "pending", task_id: "task_2", retry_after_seconds: 3_000 };
+      results: [{ question: "social.mentions", status: records.length ? "ok" : "not_found", charged_credits: 0, records }],
+      charged_credits: 0,
+    });
+    // What Quiet Winners data says to a query, and to a question about each task
+    let reply = null;
+    const tasks = new Map();
+    // Longer than the server waits, so a query hands out its task instead
+    const pending = (id) => ({ status: "pending", task_id: id, retry_after_seconds: 3_000 });
     const s = await server(
       ["quietwinners"],
-      () => {
-        const structuredContent = finished ? { status: "done", task_id: "task_2", tool: "query_site_data", result } : pending;
+      ({ name, arguments: args }) => {
+        const result = name === "get_task_result" ? tasks.get(args.task_id) : null;
+        const structuredContent =
+          name !== "get_task_result"
+            ? reply
+            : result
+              ? { status: "done", task_id: args.task_id, tool: "query_site_data", result }
+              : pending(args.task_id);
         return { structuredContent, content: [{ type: "text", text: JSON.stringify(structuredContent) }] };
       },
       { waits: true },
     );
-    const ask = { host: "acme.example", questions: ["social.mentions"], params: { url: POST }, max_credits: 0.5 };
-    assert.equal((await s.call("query_site_data", ask)).task_id, "task_2");
-    finished = true;
-    assert.equal((await s.call("query_site_data", ask)).results[0].records[0].ref, "s1-1");
-    const task = await s.call("get_task_result", { task_id: "task_2" });
-    assert.equal(task.result.results[0].records[0].ref, "s1-1");
+    let cap = 0;
+    // Another cap each time, so that a query is sent again instead of picking up the task before it
+    const ask = (max_credits = (cap += 1)) =>
+      s.call("query_site_data", { host: "acme.example", questions: ["social.mentions"], params: { url: POST }, max_credits });
+    const shown = ({ results: [{ status, records }] }) => [status, records.map((r) => [r.ref, r.text])];
+    const task = async (id) => shown((await s.call("get_task_result", { task_id: id })).result);
+
+    reply = pending("task_2");
+    assert.equal((await ask()).task_id, "task_2");
+    tasks.set("task_2", answer(post(POST, "Acme is fine.")));
+    // Sent again meanwhile, the query picks the finished task up and saves its posts
+    assert.deepEqual(shown(await ask(cap)), ["ok", [["s1-1", "Acme is fine."]]]);
+    assert.deepEqual(await task("task_2"), ["ok", [["s1-1", "Acme is fine."]]]);
+
+    // Later the same query finds another post, then none, once at once and once as a task of its own
+    reply = answer(post("https://www.reddit.com/r/startups/comments/9zyx8wv/acme_is_slow/", "Acme is slow."));
+    assert.deepEqual(shown(await ask()), ["ok", [["s2-1", "Acme is slow."]]]);
+    assert.deepEqual(await task("task_2"), ["ok", [["s1-1", "Acme is fine."]]]);
+    reply = answer();
+    assert.deepEqual(shown(await ask()), ["not_found", []]);
+    reply = pending("task_3");
+    assert.equal((await ask()).task_id, "task_3");
+    tasks.set("task_3", answer());
+    assert.deepEqual(await task("task_3"), ["not_found", []]);
+    assert.deepEqual(await task("task_2"), ["ok", [["s1-1", "Acme is fine."]]]);
   });
 });

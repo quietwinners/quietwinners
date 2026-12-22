@@ -89,6 +89,7 @@ import { type CanonicalParams, canonicalParams, checkQueryItems, stableParamsJso
 import {
   agentQuestionCount,
   capRangeUnits,
+  confirmPlanProblems,
   hostEffortMinutes,
   hostEffortTokens,
   isLongWithoutSubagents,
@@ -595,30 +596,10 @@ async function handleConfirmTeardownPlan(
   reg: Registry,
   args: Record<string, unknown>,
 ): Promise<McpToolOutcome> {
-  const rawAction = args.action === undefined ? "confirm" : args.action;
-  const action = typeof rawAction === "string" ? rawAction : "";
+  const action = args.action === undefined ? "confirm" : args.action;
   const now = ports.clock.now();
 
-  const fieldRules = new Map<string, { required: string[]; forbidden: string[] }>([
-    ["confirm", { required: ["plan_token"], forbidden: ["plan_id", "confirm_code"] }],
-    ["complete", { required: ["plan_id"], forbidden: ["plan_token", "confirm_code"] }],
-    ["cancel", { required: ["plan_id"], forbidden: ["plan_token", "confirm_code"] }],
-    ["raise_cap", { required: ["plan_id", "confirm_code"], forbidden: ["plan_token"] }],
-  ]);
-  const rule = fieldRules.get(action);
-  if (!rule) {
-    throw new McpToolError("INVALID_ARGUMENTS", {
-      fields: [{ path: "action", problem: `unknown action \`${String(rawAction)}\`` }],
-    });
-  }
-  const argProblems = [
-    ...rule.required
-      .filter((f) => typeof args[f] !== "string" || !String(args[f]).trim())
-      .map((f) => ({ path: f, problem: `required when action is \`${action}\`` })),
-    ...rule.forbidden
-      .filter((f) => args[f] !== undefined)
-      .map((f) => ({ path: f, problem: `not used when action is \`${action}\`` })),
-  ];
+  const argProblems = confirmPlanProblems(args);
   if (argProblems.length) {
     throw new McpToolError("INVALID_ARGUMENTS", { fields: argProblems });
   }
@@ -1640,7 +1621,6 @@ async function handleRecordFindings(
   >();
   const evidenceOut: Array<Record<string, unknown>> = [];
   const notices: McpNotice[] = [];
-  let hasUnverified = false;
 
   const toStore: Array<{ refs: string[]; item: NewEvidenceInput }> = [];
   const reject = (
@@ -1690,13 +1670,17 @@ async function handleRecordFindings(
       return;
     }
     const pending = toStore.find((entry) => sameAs(item, entry.item));
-    if (pending) pending.refs.push(ref);
-    else toStore.push({ refs: [ref], item });
+    if (!pending) toStore.push({ refs: [ref], item });
+    else {
+      pending.refs.push(ref);
+      if (item.check === "verified" && pending.item.check === "host_quoted_unverified") {
+        pending.item = checkedCopy(item, pending.item);
+      }
+    }
   };
   const storePost = (ref: string, record: PostRecord, quote?: string) => {
     const line = postEvidenceLine(record, { observedOn: asOfToday, ...(quote ? { quote } : {}) });
     const check = isSearchExcerpt(record) ? "host_quoted_unverified" : "verified";
-    if (check === "host_quoted_unverified") hasUnverified = true;
     store(ref, { kind: "quote", url: String(line.url), check, source: "host", line });
   };
   const postByRef = new Map(posts.map((record) => [String(record.ref), record]));
@@ -1731,7 +1715,6 @@ async function handleRecordFindings(
       }
       const checkStatus =
         checked?.status === "host_quoted_unverified" ? "host_quoted_unverified" : "verified";
-      if (checkStatus === "host_quoted_unverified") hasUnverified = true;
       store(ref, {
         kind: "quote",
         url,
@@ -1785,7 +1768,9 @@ async function handleRecordFindings(
       }
     });
   }
-  if (hasUnverified) notices.push(notice("QUOTE_UNVERIFIED"));
+  if (evidenceOut.some(({ check }) => check === "host_quoted_unverified")) {
+    notices.push(notice("QUOTE_UNVERIFIED"));
+  }
 
   const candidateFinding = currentFindings.find((f) => f.question === "directions.candidates");
   const candidateIds =
@@ -2102,6 +2087,13 @@ async function handleRecordFindings(
 function recordingRank(reg: Registry, question: string): number {
   const q = reg.questions.get(question);
   return q?.kind === "host-judgment" ? 1 + q.order : 0;
+}
+
+/** The words found on their page, with what an unchecked copy says about them where this one is silent. */
+function checkedCopy(checked: NewEvidenceInput, unchecked: NewEvidenceInput): NewEvidenceInput {
+  const { verbatim: _unchecked, ...known } = unchecked.line;
+  const found = Object.entries(checked.line).filter(([, value]) => value !== null && value !== "");
+  return { ...checked, line: { ...checked.line, ...known, ...Object.fromEntries(found) } };
 }
 
 /** What the caller knows about where a quote or an observation comes from, as the evidence line keeps it. */

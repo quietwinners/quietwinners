@@ -1,6 +1,6 @@
 {
-  "interface_version": "3.11.0",
-  "registry_version": "3.11.0",
+  "interface_version": "3.11.1",
+  "registry_version": "3.11.1",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -7700,7 +7700,7 @@
                   "maxLength": 600
                 },
                 "time_to_build": {
-                  "description": "One sentence on the effort to ship a paid first version.",
+                  "description": "One sentence on the effort to ship a paid first version: how long a coding assistant works and how long the person does, as two times.",
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 600
@@ -7932,7 +7932,7 @@
                           ]
                         },
                         "time": {
-                          "description": "How long a `build_plan` step takes: drawn as a bar on `work` rows and added up into the total, printed as a wait on `wait` rows. The row needs a cell whose `ref` names what the time rests on, usually the finding on `build_time.estimate`. Leave it out on `gate` rows, on other kinds, and when a cited value is itself a time.",
+                          "description": "How long a `build_plan` step takes: drawn as a bar on `work` rows and added up into the total, printed as a wait on `wait` rows. On `work` rows give only the person's own time: a coding assistant's hours go in the prose, because the two are never added up. The row needs a cell whose `ref` names what the time rests on, usually the finding on `build_time.estimate`. Leave it out on `gate` rows, on other kinds, and when a cited value is itself a time.",
                           "type": "object",
                           "properties": {
                             "low": {
@@ -9024,7 +9024,7 @@
       "definition": {
         "name": "get_task_result",
         "title": "Fetch a background task result",
-        "description": "Check the status or final result of a slow Quiet Winners tool call using its `task_id`. Read-only and spends no credits.\n\nUse this when a slow tool (`lookup_site_traffic`, `query_data_source`, `query_site_data`, `record_findings`, `run_site_judgment`, `save_teardown_report`, or `run_operator_xray`) returns `status` `pending`, or `confirm_teardown_plan` returns `status` `collecting`, and your client does not handle MCP tasks natively. Do not mix up `task_id` with `plan_id`; finished tasks expire eventually (`TASK_NOT_FOUND`).\n\nThe call waits for the result for up to about 20 seconds, so call it as soon as you have nothing else to do, without waiting first. Returns `status` `done` (`tool`, `result`), `failed` (`tool`, `error`), or, when the task needs longer still, `pending` (`progress`): then call again. On `TASK_NOT_STARTED`, stop and tell the user. While `confirm_teardown_plan` collects data, inspect the homepage and pricing page first.",
+        "description": "Check the status or final result of a slow Quiet Winners tool call using its `task_id`. Read-only and spends no credits.\n\nUse this to pick up a result that was not ready yet: a slow tool (`lookup_site_traffic`, `query_data_source`, `query_site_data`, `record_findings`, `run_site_judgment`, `save_teardown_report`, or `run_operator_xray`) returned `status` `pending`, or `confirm_teardown_plan` returned `status` `collecting`. Do not mix up `task_id` with `plan_id`; finished tasks expire eventually (`TASK_NOT_FOUND`).\n\nThe call waits for the result for up to about 20 seconds, so call it as soon as you have nothing else to do, without waiting first. Returns `status` `done` (`tool`, `result`), `failed` (`tool`, `error`), or, when the task needs longer still, `pending` (`progress`): then call again. On `TASK_NOT_STARTED`, stop and tell the user. While `confirm_teardown_plan` collects data, inspect the homepage and pricing page first.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -9604,7 +9604,7 @@
           "RATE_LIMITED",
           "INTERNAL_ERROR"
         ],
-        "local_description": "Check the status or final result of a slow Quiet Winners tool call on this self-hosted server using its `task_id`. Read-only and spends no credits.\n\nUse this when a slow tool (`query_data_source`, `query_site_data`, `record_findings`, `run_site_judgment`, or `save_teardown_report`) returns `status` `pending`, or `confirm_teardown_plan` returns `status` `collecting`, and your client does not handle MCP tasks natively. Do not mix up `task_id` with `plan_id`; finished tasks expire eventually (`TASK_NOT_FOUND`).\n\nThe call waits for the result for up to about 20 seconds, so call it without waiting first. Returns `status` `done` (`tool`, `result`), `failed` (`tool`, `error`), or, when the task needs longer still, `pending` (`progress`): then call again. On `TASK_NOT_STARTED`, stop and tell the user. The finished `result` of `confirm_teardown_plan` lists each source in `collected`, with failure reasons in `note`.",
+        "local_description": "Check the status or final result of a slow Quiet Winners tool call on this self-hosted server using its `task_id`. Read-only and spends no credits.\n\nUse this to pick up a result that was not ready yet: a slow tool (`query_data_source`, `query_site_data`, `record_findings`, `run_site_judgment`, or `save_teardown_report`) returned `status` `pending`, or `confirm_teardown_plan` returned `status` `collecting`. Do not mix up `task_id` with `plan_id`; finished tasks expire eventually (`TASK_NOT_FOUND`).\n\nThe call waits for the result for up to about 20 seconds, so call it without waiting first. Returns `status` `done` (`tool`, `result`), `failed` (`tool`, `error`), or, when the task needs longer still, `pending` (`progress`): then call again. On `TASK_NOT_STARTED`, stop and tell the user. The finished `result` of `confirm_teardown_plan` lists each source in `collected`, with failure reasons in `note`.",
         "notices": [
           "TASK_NOT_STARTED"
         ],
@@ -27964,7 +27964,7 @@
       "definition": {
         "name": "query_site_data",
         "title": "Fetch structured data questions for one site",
-        "description": "Fetch specific structured data questions for one website from Quiet Winners hosted paid data sources without starting a full teardown plan. Spends credits: share the expected cost and ask the user first.\n\nUse this when you only need targeted data questions (such as `traffic.visits`, `search.overview`, `ads.libraries`, or `reviews_data.ratings`) for one `host`, when the user asks for data teardown plans skip (`search.backlinks` and exact keyword rankings, `search.rankings`), or when filling a comparison matrix outside a teardown. Requires a membership or past credit purchase (`MEMBERSHIP_REQUIRED` otherwise). Pass `max_credits` as a hard spending cap; if the real cost exceeds it, nothing is charged and the server returns the updated quote.\n\nSlow sources may return `pending` with `task_id` and `retry_after_seconds`; wait and call `get_task_result` instead of retrying. For full research and reports, use `plan_teardown`.\n\nExamples:\n```json\n{\"host\":\"example.com\",\"questions\":[\"traffic.visits\",\"traffic.channels\",\"search.overview\"],\"max_credits\":10}\n{\"host\":\"example.com\",\"questions\":[\"traffic.rivals\"],\"params\":{\"host\":\"rival.example\"},\"max_credits\":5}\n{\"host\":\"example.com\",\"questions\":[\"search.rankings\"],\"params\":{\"keyword\":\"nutrition label maker\",\"country\":\"US\",\"language\":\"en\"},\"max_credits\":2}\n```",
+        "description": "Fetch specific structured data questions for one website from Quiet Winners hosted paid data sources without starting a full teardown plan. Spends credits, and every call needs `max_credits`: get the price first and ask the user.\n\nTo get the price, call with `max_credits` 0. Nothing is charged: `QUOTE_CHANGED` gives the price as `new_credits`, while data that costs nothing comes back at once. Share the price, and once the user agrees repeat the call with `max_credits` set to it. If the price rises past `max_credits`, nothing is charged and you get the new one.\n\nUse this when you only need targeted data questions (such as `traffic.visits`, `search.overview`, `ads.libraries`, or `reviews_data.ratings`) for one `host`, when the user asks for data teardown plans skip (`search.backlinks` and exact keyword rankings, `search.rankings`), or when filling a comparison matrix outside a teardown. Requires a membership or past credit purchase (`MEMBERSHIP_REQUIRED` otherwise).\n\nSlow sources may return `pending` with `task_id`: get on with other work, then call `get_task_result` instead of retrying. For full research and reports, use `plan_teardown`.\n\nExamples:\n```json\n{\"host\":\"example.com\",\"questions\":[\"traffic.visits\",\"traffic.channels\",\"search.overview\"],\"max_credits\":0}\n{\"host\":\"example.com\",\"questions\":[\"traffic.visits\",\"traffic.channels\",\"search.overview\"],\"max_credits\":10}\n{\"host\":\"example.com\",\"questions\":[\"traffic.rivals\"],\"params\":{\"host\":\"rival.example\"},\"max_credits\":5}\n{\"host\":\"example.com\",\"questions\":[\"search.rankings\"],\"params\":{\"keyword\":\"nutrition label maker\",\"country\":\"US\",\"language\":\"en\"},\"max_credits\":2}\n```",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -28050,7 +28050,7 @@
               "additionalProperties": false
             },
             "max_credits": {
-              "description": "Maximum credits this call may spend. Required for paid cloud requests; if the actual quote exceeds `max_credits`, nothing is charged.",
+              "description": "Maximum credits this call may spend: `0` to get the price without spending, then the amount the user agreed to. The cloud version requires it on every call; if the price is higher, nothing is charged.",
               "type": "number",
               "minimum": 0
             }
@@ -28444,7 +28444,7 @@
           "SOURCE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "Fetch specific structured data questions for one website on this self-hosted Quiet Winners server without starting a full teardown plan. Tries free public sources, then user third-party keys, then a Quiet Winners data key; only a Quiet Winners data key spends Quiet Winners credits.\n\nUse this for targeted data questions (`traffic.visits`, `search.overview`, `ads.libraries`, `reviews_data.ratings`), data teardown plans skip (`search.backlinks`, `search.rankings`), comparison matrices, or after the user approves a Quiet Winners credit quote from a teardown. Uncovered questions come back failed naming the keys that answer them and where keys go.\n\nWithout `max_credits`, nothing is charged: items that would cost credits fail with the credits needed. Share that quote and ask the user; only after approval, call again with `max_credits` set to the approved amount. If the cost rises past `max_credits`, nothing is charged and `QUOTE_CHANGED` returns the new quote: ask again first.\n\nSlow sources return `pending` with `task_id` and `retry_after_seconds`; wait and call `get_task_result`. For full research and reports, use `plan_teardown`.\n\nExamples:\n```json\n{\"host\":\"example.com\",\"questions\":[\"traffic.visits\",\"traffic.channels\",\"search.overview\"]}\n{\"host\":\"example.com\",\"questions\":[\"traffic.visits\"],\"max_credits\":4}\n{\"host\":\"example.com\",\"questions\":[\"search.rankings\"],\"params\":{\"keyword\":\"nutrition label maker\",\"country\":\"US\",\"language\":\"en\"}}\n```",
+        "local_description": "Fetch specific structured data questions for one website on this self-hosted Quiet Winners server without starting a full teardown plan. Tries free public sources, then user third-party keys, then a Quiet Winners data key; only a Quiet Winners data key spends Quiet Winners credits.\n\nUse this for targeted data questions (`traffic.visits`, `search.overview`, `ads.libraries`, `reviews_data.ratings`), data teardown plans skip (`search.backlinks`, `search.rankings`), comparison matrices, or after the user approves a Quiet Winners credit quote from a teardown. Uncovered questions come back failed naming the keys that answer them and where keys go.\n\nWithout `max_credits`, nothing is charged: items that would cost credits fail with the credits needed. Share that quote and ask the user; only after approval, call again with `max_credits` set to the approved amount. If the cost rises past `max_credits`, nothing is charged and `QUOTE_CHANGED` returns the new quote: ask again first.\n\nSlow sources return `pending` with `task_id`: get on with other work, then call `get_task_result`. For full research and reports, use `plan_teardown`.\n\nExamples:\n```json\n{\"host\":\"example.com\",\"questions\":[\"traffic.visits\",\"traffic.channels\",\"search.overview\"]}\n{\"host\":\"example.com\",\"questions\":[\"traffic.visits\"],\"max_credits\":4}\n{\"host\":\"example.com\",\"questions\":[\"search.rankings\"],\"params\":{\"keyword\":\"nutrition label maker\",\"country\":\"US\",\"language\":\"en\"}}\n```",
         "local_parameters": {
           "max_credits": "Maximum Quiet Winners credits this call may spend (the user-approved amount). Only a Quiet Winners data key spends credits; omit `max_credits` to preview cost without spending."
         },
@@ -29994,7 +29994,7 @@
     {
       "code": "MAX_CREDITS_OUT_OF_RANGE",
       "retryable": false,
-      "message": "`max_credits` is outside the allowed range (`min_credits` to `max_credits`); call `plan_teardown` again with a cap inside that range.",
+      "message": "`max_credits` is outside the allowed range (`min_credits` to `max_credits`); repeat the same call with a cap inside that range.",
       "data": {
         "type": "object",
         "properties": {

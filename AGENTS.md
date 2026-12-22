@@ -9,7 +9,7 @@
 - Tool names, parameter names, codes and enum values are a public interface, additive-only starting from the first public release: add new ones instead of renaming or removing existing ones.
 - Each unit in the registry names its method file (`method`, relative to `skills/quietwinners-teardown/`). Give every question of the unit a `## <question id>` section there.
 - Keep each `SKILL.md` under 5,000 tokens; move detail into `references/`.
-- A subagent in `agents/` lists exactly the MCP tools its brief in `skills/quietwinners-teardown/references/` allows. Change both together.
+- A subagent in `agents/` lists exactly the MCP tools its brief in `skills/quietwinners-teardown/references/` allows. Change both together. The body of `agents/playbook-reviewer.md` is built from `skills/quietwinners-playbook/references/reviewer-brief.md`: edit that brief and run `npm run build`.
 - Install guides in `install/` are generated from `install/hosts.json`. Edit that file and run `npm run build`; do not edit the guides by hand.
 - Each folder in `examples/` is a complete sample teardown: `draft.json` (what `save_teardown_report` receives, without the plan fields), `evidence.json` and, when figures cite findings, `findings.json`. `npm run check` validates them.
 - Regenerate `docs/registry-report.md` with `npm run report` instead of editing it by hand.

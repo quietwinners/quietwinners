@@ -10,12 +10,14 @@ import {
   notice,
   okOutcome,
   hasTextRecords,
+  withOwnNumbers,
   type CorePorts,
   type DataSourceProvider,
   type KeyPlaces,
   type McpErrorCode,
   type McpToolName,
   type McpToolOutcome,
+  type PostRecord,
   type ProviderConfigStore,
   type ProviderQuestionResult,
   type Registry,
@@ -492,7 +494,8 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     if (routed.status === "pending") {
       const completedCount = routed.completedResults?.length ?? 0;
       const partialFailures = routed.partialFailures ?? [];
-      const msgParts: string[] = [`Poll task_id for the remaining ${QUIETWINNERS_DATA_NAME} results.`];
+      const check = nextStep("CHECK_TASK", { task_id: routed.taskId });
+      const msgParts: string[] = [check.message];
       if (completedCount > 0) {
         msgParts.push(`${completedCount} answered question(s) are already saved to local site research.`);
       }
@@ -517,7 +520,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         {
           ...(partialFailures.length > 0 ? { notices: [notice("PARTIAL_FAILURE")] } : {}),
           next: [
-            nextStep("CHECK_TASK", { task_id: routed.taskId }, msgParts.join(" ")),
+            { ...check, message: msgParts.join(" ") },
             ...nextStepsForFailures(partialFailures),
           ],
         },
@@ -544,7 +547,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     );
   }
 
-  /** The result of a direct query with its texts under this server's own numbers, as site research keeps them. */
+  /** The result of a direct query with its texts under this server's own numbers instead of the cloud's. */
   async function withLocalPosts(
     host: string,
     params: Readonly<Record<string, string>> | null | undefined,
@@ -552,14 +555,24 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
   ): Promise<Record<string, unknown>> {
     if (!Array.isArray(result.results)) return result;
     const findings = await siteResearch.getFindings(host);
-    const local = (raw: unknown): unknown => {
-      if (!isRecord(raw) || typeof raw.question !== "string" || !hasTextRecords(raw.question)) return raw;
-      const { findingId } = deriveProviderFindingIdentity(raw.question, params);
-      const saved = findings.find((f) => f.findingId === findingId && f.state === "valid");
-      const records = saved?.extra?.records;
-      return Array.isArray(records) ? { ...raw, records } : raw;
+    // Every answer to the same query: it may have been asked again since and brought other texts, or none
+    const own = (question: string): PostRecord[] => {
+      const { findingId } = deriveProviderFindingIdentity(question, params);
+      return findings
+        .filter((f) => f.findingId === findingId)
+        .flatMap((f) => (Array.isArray(f.extra?.records) ? (f.extra.records as PostRecord[]) : []));
     };
-    return { ...result, results: result.results.map(local) };
+    return {
+      ...result,
+      results: result.results.map((raw: unknown) =>
+        isRecord(raw) &&
+        typeof raw.question === "string" &&
+        hasTextRecords(raw.question) &&
+        Array.isArray(raw.records)
+          ? { ...raw, records: withOwnNumbers(raw.records, own(raw.question)) }
+          : raw,
+      ),
+    };
   }
 
   /** Reads a slow Quiet Winners data request saved by this server, polling it with the data key. */

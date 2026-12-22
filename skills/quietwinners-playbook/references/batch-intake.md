@@ -24,12 +24,12 @@ Format the list in the user's chat language following SKILL.md step 4, with thre
 - Put rows that update an existing entry under their own heading.
 - After the rows, list skipped items (whole items and single ideas) with a few words of reason so the user can rescue one.
 
-Wait for the user to approve, strike, or reorder. Triage at most about 50 items per list; leave the rest for the next round and say where it starts.
+Wait for the user to approve, strike, or reorder. When their message already asked you to save whatever is useful, send the list as a short message, go on without waiting, and keep the skipped items for your closing message (SKILL.md step 4). Triage at most about 50 items per list; leave the rest for the next round and say where it starts.
 
 ## 3. Work through the approved rows
 
 - For each row, open any original you have not read yet and run Deep Distill steps 1, 2, 5, and 6 from SKILL.md. The official-link drift check and selective author follow-up check (the three source types in SKILL.md step 1) wait until now, so struck rows cost nothing. Take numbers, verbatim `quotes`, and conclusions from the original only.
-- Save approved rows without a second preview. Draft and save 1-2 active entries per turn rather than batch-dumping many full cards in one call, so each entry reads naturally on its own. Once all entries from one article are saved, dispatch post-save verification per [reviewer-brief.md](reviewer-brief.md) (you may verify a finished article while drafting the next, then collect all verified links before replying).
+- Save approved rows without a second preview. Draft and save 1-2 active entries per turn rather than batch-dumping many full cards in one call, so each entry reads naturally on its own. Once all entries from one article are saved, dispatch post-save verification per [reviewer-brief.md](reviewer-brief.md), which also says what to do when your client cannot wait for the links. You may verify a finished article while drafting the next.
 - If the originals or checks change a row (it fails rubric §1, the author later reported something else, or it matches a different playbook), do not save that row. Report what changed.
 - When a later row covers the same tactic as an entry saved earlier in the same batch, update that entry via `update_my_playbook` (`action` `evolve`) instead of creating a second `NEW`.
 - Multiple distinct tactics from the same URL save without blocking; pass `allow_duplicate` only after a same-title `PLAYBOOK_DUPLICATE_DETECTED` refusal when you read the existing entry and confirmed it is a different tactic.
