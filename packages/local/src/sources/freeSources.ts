@@ -473,7 +473,7 @@ export function findPricingLink(links: readonly string[], homeUrl: string): stri
 }
 
 /** How long the archived copies of one site may take before the check stops with what it has. */
-const PAGE_HISTORY_BUDGET_MS = 90_000;
+const PAGE_HISTORY_BUDGET_MS = 75_000;
 
 function toClusterTemplate(urlStr: string): string | null {
   let u: URL;
@@ -1297,7 +1297,7 @@ export class LocalDataFetcher implements DataFetcherPort {
     const read = archiveReader(
       async (url) => {
         const res = await safeFetch(url, {
-          timeoutMs: 25_000,
+          timeoutMs: 20_000,
           maxBytes: 2 * 1024 * 1024,
           ...this.fetchOptions,
         });

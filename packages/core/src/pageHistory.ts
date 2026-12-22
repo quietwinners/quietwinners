@@ -609,7 +609,7 @@ export async function openCaptures(
 // ---- asking the archive ----
 
 /** The archive is a shared public service: a few requests at a time, spaced out. */
-const ARCHIVE_CONCURRENCY = 4;
+const ARCHIVE_CONCURRENCY = 6;
 const ARCHIVE_GAP_MS = 250;
 const ARCHIVE_RETRY_MS = 2_000;
 

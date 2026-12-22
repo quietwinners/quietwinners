@@ -437,7 +437,7 @@ describe("asking the archive", () => {
         starts.push(clock.time.now);
         open += 1;
         most = Math.max(most, open);
-        await clock.sleep(1_500);
+        await clock.sleep(3_000);
         open -= 1;
         return { status: refuse ? 429 : 200, body: url };
       },
@@ -445,7 +445,7 @@ describe("asking the archive", () => {
     );
     const replies = await clock.run(Promise.all(Array.from({ length: 12 }, (_, i) => read(`u${i}`))));
     assert.deepEqual(replies.map((r) => r.body), Array.from({ length: 12 }, (_, i) => `u${i}`));
-    assert.equal(most, 4);
+    assert.equal(most, 6);
     for (let i = 1; i < starts.length; i += 1)
       assert.ok(starts[i] - starts[i - 1] >= 250, `${starts.join(" ")}`);
     refuse = true;
