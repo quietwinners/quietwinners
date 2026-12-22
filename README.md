@@ -36,7 +36,7 @@ Before spending credits, your agent shows the quote and your balance and waits f
 
 Turn external growth articles, social threads, completed teardowns, official Quiet Winners playbooks, and your own experiment results into structured, evidence-backed private playbooks using `quietwinners-playbook` (or `/qw-playbook`):
 
-- **Browse and fork official playbooks** (`search_playbooks`, `get_playbook`, `update_my_playbook`): filter by product lifecycle phase (`idea_validation`, `product_design`, `build_ship`, `acquisition`, `activation_revenue`, `retention_growth`) and 18 categories, inspect cohort stats and real examples, attach personal `my_notes`, or fork official playbooks into your private library.
+- **Browse and fork official playbooks** (`search_playbooks`, `get_playbook`, `update_my_playbook`): filter by area (`research`, `product`, `qa_infra`, `acquisition`, `conversion`, `retention`, `analytics`, `ops`), tag, budget, or team size, inspect cohort stats and real examples, attach personal `my_notes`, or fork official playbooks into your private library.
 - **Distill articles, teardowns, and first-party notes** (`get_my_playbooks`, `save_my_playbook`, `verify_my_playbook`): run zero-friction Quick Capture (`draft` inbox) or Deep Distill (`active`) with quote-grounded evidence, automatic post-save source verification (using your AI's own quota), multi-tactic splitting, site cross-checking, separate personal `my_notes` (step notes, user-product examples, `first_test`, and own `runs`), and optional project fit checks.
 - **Evolve with first-party evidence and audit library health** (`update_my_playbook`, `get_my_playbooks`): record post-test outcomes (`REINFORCE`, `REFINE`, `CONFLICT`, or `SUPERSEDE`), roll back up to five revisions, or run `get_my_playbooks` (`mode: "audit"`) to catch stale, contested, or outdated entries. Save private playbooks to your hosted Quiet Winners account (available on Free, Pro, and Max) or keep them locally in `QUIETWINNERS_PLAYBOOKS_DIR` at zero credit cost.
 
@@ -219,7 +219,7 @@ Running teardowns with your own AI requires a client that can install the Quiet 
 ## Privacy
 
 - Client plugins: no session hooks running scripts inside your coding session, no telemetry, and no reading of files outside your project.
-- Server logs: call logs store only the tool name, duration, credits spent, and error code.
+- Server logs: for each call, the tool, how long it took, how long the reply was, credits spent, error codes and which parameters they are about, the kind of client, and the account, plan, and token ids. They leave out site names, URLs, quotes, and report text.
 - Account data: reports in **My reports** and private site research are visible only to your account and are deleted if you delete your account.
 
 ## Open-core boundary and roadmap

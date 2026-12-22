@@ -30,12 +30,22 @@ function swap(value: unknown, from: string, to: string, field = ""): unknown {
   return value.replaceAll(new RegExp(`(proof(?:\\[\\d*\\])?\\.)${from}\\b`, "g"), `$1${to}`);
 }
 
+/** Playbook content as tools write it, under the name stored playbooks use. */
+export function withStoredCaseNames<T extends object>(value: T): T {
+  return swap(value, "site", "host") as T;
+}
+
+/** Playbook content as it is stored, under the name tools use. */
+export function withToolCaseNames<T extends object>(value: T): T {
+  return swap(value, "host", "site") as T;
+}
+
 /** The arguments of a playbook tool under the name stored playbooks use. */
 export function storedCaseArgs(tool: string, args: Record<string, unknown>): Record<string, unknown> {
-  return PLAYBOOK_TOOLS.has(tool) ? (swap(args, "site", "host") as Record<string, unknown>) : args;
+  return PLAYBOOK_TOOLS.has(tool) ? withStoredCaseNames(args) : args;
 }
 
 /** What a playbook tool answers, a result or an error, under the name tools use. */
 export function toolCaseOutcome<T extends object>(tool: string, outcome: T): T {
-  return PLAYBOOK_TOOLS.has(tool) ? (swap(outcome, "host", "site") as T) : outcome;
+  return PLAYBOOK_TOOLS.has(tool) ? withToolCaseNames(outcome) : outcome;
 }

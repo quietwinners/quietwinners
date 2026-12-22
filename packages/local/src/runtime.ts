@@ -202,7 +202,13 @@ function mapProviderErrorToMcpOutcome(outcome: {
   if (KNOWN_MCP_ERROR_CODES.has(outcome.code)) {
     return errorOutcome(
       outcome.code as McpErrorCode,
-      { provider: outcome.providerId },
+      {
+        provider: outcome.providerId,
+        // Which arguments the hosted tool refused, by the same names as here
+        ...(outcome.code === "INVALID_ARGUMENTS" && Array.isArray(outcome.details?.fields)
+          ? { fields: outcome.details.fields }
+          : {}),
+      },
       outcome.code === "INSUFFICIENT_CREDITS" ? [nextStep("ADD_CREDITS")] : undefined,
       outcome.message,
     );

@@ -16811,7 +16811,7 @@
                   }
                 },
                 "set_proof": {
-                  "description": "Replacement list of proof rows (cannot combine with `append_proof`).",
+                  "description": "Replacement list of proof rows (cannot combine with `update_proof`).",
                   "type": "array",
                   "items": {
                     "type": "object",

@@ -1571,6 +1571,10 @@ describe("@quietwinners/core/playbook engine", () => {
       const named = said(false).match(/\b(?:append|add|set|update|mark)_\w+/g) ?? [];
       assert.deepEqual(named.filter((key) => !reviewKeys.includes(key)), [], said(false));
     }
+    const unquoted = applyPlaybookEvolutionPatch(base, { set_why_it_works: ["A new point."] }, { action: "REFINE", changeReason: "Fix one field", todayIso: "2026-12-22T00:00:00Z", recordHistory: false });
+    const missing = unquoted.issues.find((i) => i.code === "MISSING_QUOTES");
+    assert.match(missing.message, /source quotes in patch\.set_why_it_works_quotes \(/);
+    assert.ok(!missing.message.includes("append_"), missing.message);
 
     // Null clears optional fields only: clearing a required one is still refused when the entry is validated.
     const emptied = run({ update_proof: [{ index: 0, takeaway: null }] });

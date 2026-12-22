@@ -53,7 +53,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `limit` | integer | no | default 10; min 1; max 25 | Maximum items to return per page. Defaults and caps vary by tool; omit for the default. |
 
 Returns: `issue`, `access`, `rows`, `total_rows`, `site_status`, `next_cursor`, `facets`, `rows_today`.
-Every result also carries `versions`, and may carry `notices` and `next`.
+Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `MEMBERSHIP_REQUIRED`, `DAILY_ROW_LIMIT_REACHED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
@@ -80,7 +80,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `cursor` | string | no | up to 512 characters | Opaque `chapter.next_cursor` token from the previous response for the next part of a long chapter; omit on the first part. Matches the resolved report, language, and chapter rather than raw input spelling. Changing site, chapter, or language, or passing a stale pre-revision cursor, returns `INVALID_ARGUMENTS` (restart without `cursor`). Ignored when `access.purchased` is false. |
 
 Returns: `format_version`, `site`, `report`, `access`, `one_pager`, `overview_findings`, `overview_evidence`, `chapters`, `chapter`.
-Every result also carries `versions`, and may carry `notices` and `next`.
+Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `REPORT_NOT_FOUND`, `MEMBERSHIP_REQUIRED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
@@ -102,7 +102,7 @@ Annotations: readOnlyHint false, destructiveHint true, idempotentHint true, open
 | `confirm_code` | string | yes | up to 64 characters | Short-lived one-time code from `access.confirm_code` in `get_teardown_report` for this exact `site`. On `CONFIRM_CODE_INVALID`, call `get_teardown_report` again. |
 
 Returns: `site`, `issue`, `already_owned`, `charged_credits`, `balance_credits`, `chapters`.
-Every result also carries `versions`, and may carry `notices` and `next`.
+Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `PAT_DAILY_LIMIT_REACHED`, `CONFIRM_CODE_INVALID`, `INSUFFICIENT_CREDITS`, `REPORT_NOT_FOUND`, `MEMBERSHIP_REQUIRED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
@@ -124,7 +124,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `limit` | integer | no | default 10; min 1; max 50 | Maximum `purchased_reports` entries per page. Omit for the default. |
 
 Returns: `balance`, `membership`, `usage_level`, `this_month`, `traffic_lookups`, `active_plans`, `purchased_reports`, `next_cursor`.
-Every result also carries `versions`, and may carry `notices` and `next`.
+Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
@@ -147,7 +147,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 Returns one of: `done`, `pending`.
 - `done`: `site`, `registered_on`, `months`, `months_of_history`, `redirect_target`, `lookups`
 - `pending`: `task_id`, `retry_after_seconds`, `eta_seconds`, `progress`
-Every result also carries `versions`, and may carry `notices` and `next`.
+Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `SITE_RESTRICTED`, `DAILY_FREE_LIMIT_REACHED`, `FREE_POOL_PAUSED`, `SOURCE_UNAVAILABLE`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
@@ -207,7 +207,7 @@ On a self-hosted server these parameters read:
 - `force_refresh_questions`: Optional list of question ids to fetch fresh instead of reusing recent findings. Any question can be refreshed at zero cost.
 
 Returns: `site`, `on_board`, `scope`, `cards_preview`, `auto_fetched_on_confirm`, `agent_triggered_sources`, `usage_charges`, `judgments`, `quote`, `host_effort`, `official_report`, `full_mode_comparison`, `plan_token`, `plan_token_expires_at`, `quick_guide`.
-Every result also carries `versions`, and may carry `notices` and `next`.
+Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `MAX_CREDITS_OUT_OF_RANGE`, `SITE_RESTRICTED`, `SITE_UNREACHABLE`, `CLIENT_OUTDATED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
@@ -274,7 +274,7 @@ Returns one of: `collecting`, `cancelled`, `cap_raised`, `completed`.
 - `cancelled`: `plan_id`, `spent_credits`, `released_credits`
 - `cap_raised`: `plan_id`, `spent_credits`, `max_credits`, `balance_credits`
 - `completed`: `plan_id`, `spent_credits`, `released_credits`
-Every result also carries `versions`, and may carry `notices` and `next`.
+Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `PAT_DAILY_LIMIT_REACHED`, `PLAN_TOKEN_INVALID`, `PLAN_TOKEN_EXPIRED`, `QUOTE_CHANGED`, `INSUFFICIENT_CREDITS`, `PLAN_ALREADY_ACTIVE`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `CONFIRM_CODE_INVALID`, `NEW_SITE_HOURLY_LIMIT`, `SITE_RESTRICTED`, `CLIENT_OUTDATED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 When that task is done, `get_task_result` returns: `plan_id`, `admission`, `collected`, `charged_credits`, `released_credits`.
@@ -342,7 +342,7 @@ On a self-hosted server these parameters read:
 Returns one of: `done`, `pending`.
 - `done`: `plan_id`, `question`, `results`, `charged_credits`, `plan`
 - `pending`: `task_id`, `retry_after_seconds`, `eta_seconds`, `progress`
-Every result also carries `versions`, and may carry `notices` and `next`.
+Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `PAT_DAILY_LIMIT_REACHED`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `QUESTION_NOT_IN_PLAN`, `SOURCE_ITEM_LIMIT_REACHED`, `PLAN_CAP_REACHED`, `INSUFFICIENT_CREDITS`, `SOURCE_UNAVAILABLE`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 Per-item error codes: `INVALID_ARGUMENTS`, `SITE_RESTRICTED`, `SOURCE_UNAVAILABLE`, `INTERNAL_ERROR`.
@@ -447,7 +447,7 @@ On a self-hosted server these parameters read:
 Returns one of: `done`, `pending`.
 - `done`: `plan_id`, `card`, `summary`, `evidence`, `findings`, `progress`, `leads`, `suggested_queries`, `charged_credits`
 - `pending`: `task_id`, `retry_after_seconds`, `eta_seconds`, `progress`
-Every result also carries `versions`, and may carry `notices` and `next`.
+Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `PAT_DAILY_LIMIT_REACHED`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `SERVICE_UNAVAILABLE`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 Per-item error codes: `INVALID_ARGUMENTS`, `QUESTION_NOT_IN_PLAN`, `ALREADY_ANSWERED`, `QUESTION_REJECTION_LIMIT`, `QUOTE_NOT_FOUND`, `SITE_UNREACHABLE`.
@@ -499,7 +499,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `items[].logged_in` | boolean | no | default false | True when the screen is only visible after signing in. |
 
 Returns: `uploads`.
-Every result also carries `versions`, and may carry `notices` and `next`.
+Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `SERVICE_UNAVAILABLE`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
@@ -538,7 +538,7 @@ On a self-hosted server these parameters read:
 Returns one of: `done`, `pending`.
 - `done`: `plan_id`, `judgment`, `level`, `reused`, `charged_credits`, `findings`
 - `pending`: `task_id`, `retry_after_seconds`, `eta_seconds`, `progress`
-Every result also carries `versions`, and may carry `notices` and `next`.
+Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `PAT_DAILY_LIMIT_REACHED`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `QUESTION_NOT_IN_PLAN`, `JUDGMENT_INPUTS_MISSING`, `JUDGMENT_RUN_LIMIT_REACHED`, `PLAN_CAP_REACHED`, `INSUFFICIENT_CREDITS`, `SERVICE_UNAVAILABLE`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
@@ -598,7 +598,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `limit` | integer | no | default 20; min 1; max 100 | Items per page, 20 by default: at most 50 `findings` or 100 pieces of `evidence`. |
 
 Returns: `site`, `plan`, `coverage`, `auto_data`, `available_blocks`, `findings`, `evidence`, `overview`, `card`, `related_brief`, `next_cursor`.
-Every result also carries `versions`, and may carry `notices` and `next`.
+Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `PLAN_NOT_FOUND`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
@@ -701,7 +701,7 @@ Returns one of: `checked`, `saved`, `pending`.
 - `checked`: `plan_id`, `ok`, `complete`, `draft_id`, `errors`, `warnings`, `figures`, `lengths`
 - `saved`: `plan_id`, `teardown_id`, `url`, `created_at`, `replayed`, `spent_credits`
 - `pending`: `task_id`, `retry_after_seconds`, `eta_seconds`, `progress`
-Every result also carries `versions`, and may carry `notices` and `next`.
+Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
@@ -732,7 +732,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 Returns one of: `pending`, `done`.
 - `pending`: `task_id`, `retry_after_seconds`, `eta_seconds`, `progress`
 - `done`: `task_id`, `tool`, `result`
-Every result also carries `versions`, and may carry `notices` and `next`.
+Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `TASK_NOT_FOUND`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
@@ -797,7 +797,7 @@ On a self-hosted server these parameters read:
 - `sort`: Ordering in `list` mode: `updated` (newest first, default). `sites` sorts by rising site examples, which exist only in the cloud version.
 
 Returns: `mode`, `as_of_month`, `source`, `catalog_size`, `total`, `next_cursor`, `catalog`, `summary_page`, `playbooks`, `private_playbooks`, `local_guidance`.
-Every result also carries `versions`, and may carry `notices` and `next`.
+Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `PROJECT_NOT_FOUND`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
 
@@ -850,7 +850,7 @@ On a self-hosted server these parameters read:
 - `version`: Not used on a self-hosted server: earlier versions of official playbooks live in the Quiet Winners cloud version.
 
 Returns: `source`, `playbook`, `playbooks`, `not_found_ids`, `stats`, `examples`, `related_playbooks`, `changes`.
-Every result also carries `versions`, and may carry `notices` and `next`.
+Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `MEMBERSHIP_REQUIRED`, `PLAYBOOK_NOT_FOUND`, `PLAYBOOK_READ_LIMIT_REACHED`, `PROJECT_NOT_FOUND`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
 
@@ -903,7 +903,7 @@ On a self-hosted server these parameters read:
 - `include_revisions`: When true with `private_playbook_id`, returns the five most recent content versions (`revisions`) for review or `rollback_to_version`. Archiving, restoring, and checks change no text, so they renumber the current version's revision instead of adding one. Each revision carries its `version_label` and the `change_type` that produced it, when one was recorded. Defaults to false.
 
 Returns: `storage`, `playbooks`, `playbook`, `related_playbooks`, `audit`, `next_cursor`, `limits`.
-Every result also carries `versions`, and may carry `notices` and `next`.
+Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `PRIVATE_PLAYBOOK_NOT_FOUND`, `PROJECT_NOT_FOUND`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
 
@@ -1114,7 +1114,7 @@ Returns one of: `saved`, `pending_verification`, `note_saved`, `validated`.
 - `pending_verification`: `storage`, `created`, `private_playbook_id`, `title`, `entry_kind`, `knowledge_status`, `base_version`, `version_label`, `same_source_playbooks`, `my_notes`, `my_notes_error`, `quality_report`, `normalizations`, `pending_verification_ids`, `updated_at`
 - `note_saved`: `storage`, `playbook_id`, `private_playbook_id`, `playbook_scope`, `target_verified`, `notes_notice`, `redirected_from_playbook_id`, `url`, `my_notes`, `updated_at`
 - `validated`: `storage`, `action`, `playbook_id`, `private_playbook_id`, `playbook_scope`, `target_verified`, `notes_notice`, `redirected_from_playbook_id`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `conditions`, `best_for`, `same_source_playbooks`, `quality_report`, `normalizations`
-Every result also carries `versions`, and may carry `notices` and `next`.
+Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `MEMBERSHIP_REQUIRED`, `PLAYBOOK_NOT_FOUND`, `PROJECT_NOT_FOUND`, `PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`, `PRIVATE_PLAYBOOK_NOT_FOUND`, `PRIVATE_PLAYBOOK_LIMIT_REACHED`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
 
@@ -1514,7 +1514,7 @@ Returns one of: `saved`, `pending_verification`, `validated`.
 - `saved`: `storage`, `created`, `private_playbook_id`, `url`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `conditions`, `best_for`, `base_version`, `version_label`, `archived`, `import_key`, `location`, `rolled_back_from_version`, `upstream`, `official_relations`, `merged_into`, `archive_note`, `same_source_playbooks`, `my_notes`, `my_notes_error`, `preserved_notes_count`, `notes_notice`, `quality_report`, `normalizations`, `pending_verification_ids`, `updated_at`
 - `pending_verification`: `storage`, `created`, `private_playbook_id`, `title`, `entry_kind`, `knowledge_status`, `base_version`, `version_label`, `same_source_playbooks`, `my_notes`, `my_notes_error`, `quality_report`, `normalizations`, `pending_verification_ids`, `updated_at`
 - `validated`: `storage`, `action`, `private_playbook_id`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `conditions`, `best_for`, `same_source_playbooks`, `quality_report`, `normalizations`
-Every result also carries `versions`, and may carry `notices` and `next`.
+Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `MEMBERSHIP_REQUIRED`, `PLAYBOOK_NOT_FOUND`, `PROJECT_NOT_FOUND`, `PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`, `PRIVATE_PLAYBOOK_NOT_FOUND`, `PRIVATE_PLAYBOOK_VERSION_CONFLICT`, `PRIVATE_PLAYBOOK_LIMIT_REACHED`, `PRIVATE_PLAYBOOK_REVISION_NOT_FOUND`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
 
@@ -1586,7 +1586,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_flow` | array or null | no |  | Optional replacement funnel or loop steps, or null to remove. |
 | `patch.set_flow[].label` | string | yes |  | Short step name. |
 | `patch.set_flow[].sub` | string or null | no |  | Optional brief subtitle. |
-| `patch.set_proof` | array of object | no |  | Replacement list of proof rows (cannot combine with `append_proof`). |
+| `patch.set_proof` | array of object | no |  | Replacement list of proof rows (cannot combine with `update_proof`). |
 | `patch.set_proof[].subject` | string | yes |  | Site, product, or study. |
 | `patch.set_proof[].outcome` | one of `positive`, `mixed`, `cautionary`, `reference` | yes |  | Proof outcome. |
 | `patch.set_proof[].metric` | string or null | no |  | Tactic metric. |
@@ -1728,7 +1728,7 @@ Returns one of: `fetching`, `ready`, `source_page`, `needs_revision`, `verified`
 - `source_page`: `private_playbook_id`, `source`
 - `needs_revision`: `private_playbook_id`, `review_token`, `unmatched_quotes`, `unmatched_evidence`
 - `verified`: `storage`, `private_playbook_id`, `url`, `title`, `base_version`, `version_label`, `applied_fixes`, `quote_summary`, `my_notes_error`, `verified_at`
-Every result also carries `versions`, and may carry `notices` and `next`.
+Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `PRIVATE_PLAYBOOK_NOT_FOUND`, `PRIVATE_PLAYBOOK_VERSION_CONFLICT`, `PROJECT_NOT_FOUND`, `PLAYBOOK_VALIDATION_FAILED`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
 
@@ -1760,7 +1760,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `logs_limit` | integer | no | default 15; min 1; max 50 | Maximum recent `recent_logs` entries per project (1 to 50, default 15). |
 
 Returns: `storage`, `projects`, `account_defaults`.
-Every result also carries `versions`, and may carry `notices` and `next`.
+Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `PROJECT_NOT_FOUND`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
 
@@ -1809,7 +1809,7 @@ Annotations: readOnlyHint false, destructiveHint true, idempotentHint false, ope
 | `append_logs[].note` | string | yes | up to 500 characters | Short plain-language note describing the decision, launch change, or playbook update (up to 500 characters). |
 
 Returns: `storage`, `created`, `project_id`, `project_status`, `base_version`, `updated_at`, `updated_via`, `dispositions_saved`, `logs_appended`.
-Every result also carries `versions`, and may carry `notices` and `next`.
+Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `PROJECT_NOT_FOUND`, `PROJECT_FROZEN`, `PROJECT_VERSION_CONFLICT`, `PROJECT_LIMIT_REACHED`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
 
@@ -1875,7 +1875,7 @@ On a self-hosted server these parameters read:
 Returns one of: `done`, `pending`.
 - `done`: `site`, `provider`, `results`, `charged_credits`, `balance_credits`
 - `pending`: `task_id`, `retry_after_seconds`, `eta_seconds`, `progress`
-Every result also carries `versions`, and may carry `notices` and `next`.
+Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `MEMBERSHIP_REQUIRED`, `INSUFFICIENT_CREDITS`, `MAX_CREDITS_OUT_OF_RANGE`, `QUOTE_CHANGED`, `PAT_DAILY_LIMIT_REACHED`, `SITE_RESTRICTED`, `SITE_UNREACHABLE`, `SOURCE_UNAVAILABLE`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
 Per-item error codes: `INVALID_ARGUMENTS`, `SITE_RESTRICTED`, `SOURCE_UNAVAILABLE`, `INTERNAL_ERROR`.

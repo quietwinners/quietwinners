@@ -190,7 +190,7 @@ Optional brief subtitle.
 
 ### patch.set_proof
 
-Replacement list of proof rows (cannot combine with `append_proof`).
+Replacement list of proof rows (cannot combine with `update_proof`).
 
 ### patch.set_proof[].subject
 

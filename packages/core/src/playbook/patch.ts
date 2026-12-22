@@ -534,7 +534,7 @@ export function applyPlaybookEvolutionPatch(
       code: "MISSING_QUOTES",
       path: quotePath,
       message:
-        "Adding or rewriting points in why_it_works on an active playbook requires supporting verbatim source quotes in patch.append_why_it_works_quotes or patch.set_why_it_works_quotes (re-citing an existing quote is allowed when it backs the new wording).",
+        `Adding or rewriting points in why_it_works on an active playbook requires supporting verbatim source quotes in ${quotePath} (re-citing an existing quote is allowed when it backs the new wording).`,
     });
   }
 

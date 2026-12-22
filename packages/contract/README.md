@@ -2,7 +2,7 @@
 
 Machine-readable question registry, MCP tool definitions, closure snapshots, and answer JSON Schemas for the Quiet Winners MCP contract.
 
-Its package version tracks the contract version (`1.x`), independent of the CLI and runtime release version.
+Its package version is the contract version, independent of the CLI and runtime release version.
 
 ## Exports
 

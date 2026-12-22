@@ -1186,6 +1186,22 @@ describe("Resilient QuietWinnersDataClient and QuietWinnersDataProvider", () => 
     }
   });
 
+  it("passes on which arguments the hosted tool refused", async () => {
+    const fields = [{ path: "params.rival_site", problem: "required by traffic.rivals" }];
+    const rt = dataKeyRuntime({
+      dbPath: ":memory:",
+      byokFetchImpl: async (_url, init) =>
+        mcpErrorResponse(readRpc(init).id, "INVALID_ARGUMENTS", "Fix what `fields` lists and send a new call.", { fields }),
+    });
+    try {
+      const err = await callExpectError(rt.dispatch, "query_site_data", { site: "acme.example", questions: ["traffic.rivals"] });
+      assert.equal(err.code, "INVALID_ARGUMENTS");
+      assert.deepEqual(err.data, { provider: "quietwinners", fields });
+    } finally {
+      rt.close();
+    }
+  });
+
   it("turns a hosted QUOTE_CHANGED into a no-charge QUOTE_CHANGED error that states the credits needed", async () => {
     let quoteCalls = 0;
     const quoteFetch = async (_url, init) => {

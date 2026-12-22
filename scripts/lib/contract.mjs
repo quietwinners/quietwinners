@@ -707,7 +707,7 @@ export function renderReference(contract) {
       const fields = Object.keys(d.outputSchema.properties).filter((f) => !ENVELOPE_KEYS.includes(f));
       out(`Returns: ${fields.map((f) => `\`${f}\``).join(', ')}.`);
     }
-    out('Every result also carries `versions`, and may carry `notices` and `next`.');
+    out(`Every result may carry \`notices\` and \`next\`, and has the contract versions in \`_meta\` under \`${contract.versions_meta}\`.`);
     out();
     out(`Errors: ${k.errors.map((e) => `\`${e}\``).join(', ') || 'none'}.`);
     if (k.item_errors) out(`Per-item error codes: ${k.item_errors.map((e) => `\`${e}\``).join(', ')}.`);
