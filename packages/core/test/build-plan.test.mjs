@@ -116,6 +116,7 @@ test("a check shows the times and the features left for later as readers will se
         [
           row("Editor", [{ text: "Upload and trim" }, basis], { step: "work", time: days(3, 5) }),
           row("App review", [{ ref: "f:review" }], { step: "wait" }),
+          row("Billing", [basis], { step: "work", time: { low: 1, high: 2, unit: "weeks" } }),
           row("Launch", [basis], { step: "work" }),
         ],
         { not_in_first: ["Team accounts", "Public API"] },
@@ -129,8 +130,10 @@ test("a check shows the times and the features left for later as readers will se
     { label: "Editor", value: "Upload and trim" },
     // What the time rests on is its source; the page prints none of its words
     { label: "Editor", value: "3\u20135 days", source: "e4" },
+    // A wait runs through weekends, and work does not
     { label: "App review", value: "7\u201314 days", source: "e4" },
+    { label: "Billing", value: "5\u201310 days", source: "e4" },
     { label: "not_in_first", value: "Team accounts; Public API" },
   ]);
-  assert.deepEqual(planTimeOf({ low: 2, unit: "months" }), { low: 2, high: 2, unit: "months" });
+  assert.deepEqual(planTimeOf({ low: 2, unit: "months" }, "work"), { low: 2, high: 2, unit: "months" });
 });

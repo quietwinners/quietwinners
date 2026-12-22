@@ -294,7 +294,8 @@ export function resolveRef<F extends CitedFinding>(
   return fromFinding(finding, field ?? null);
 }
 
-const timeText = (time: DraftTime) => displayValue(planTimeOf(time)) ?? "";
+const timeText = (time: DraftTime, step: string | undefined) =>
+  displayValue(planTimeOf(time, step)) ?? "";
 
 /** Resolves every reference of `figures[k]`; the ones that cannot be resolved go to `problems`. */
 function resolveFigure<F extends CitedFinding>(
@@ -329,13 +330,14 @@ function resolveFigure<F extends CitedFinding>(
       }
       const { display, source, value } = result.resolved;
       if (figure.kind !== "build_plan") shows.push({ label, value: display, source });
-      else if (statesTime(value)) shows.push({ label, value: timeText(value), source });
+      else if (statesTime(value)) shows.push({ label, value: timeText(value, row.step), source });
       // Any other value a step cites is only its source: the page prints none of it
       return result.resolved;
     });
     if (row.time) {
       const source = values.find((value) => value?.source)?.source;
-      shows.push({ label: row.label, value: timeText(row.time), ...(source ? { source } : {}) });
+      const value = timeText(row.time, row.step);
+      shows.push({ label: row.label, value, ...(source ? { source } : {}) });
     }
     return values;
   });

@@ -19,7 +19,7 @@ This unit covers two `@deep`-only browser tests: `hands_on.core_flow` and `hands
      - Sign in yourself in the browser tab and let me know when ready so I can continue testing the logged-in core flow (never ask for credentials in chat; resume in the same browser session once signed in).
      - Skip signing in and record only what is visible while logged out.
   6. Note exact signup friction, free limits, and the exact click where a paywall or upgrade modal shows up; these notes also support `pricing.free_boundary`, `product.core`, and `conversion.path`.
-  7. Submit the walkthrough via `record_findings` with `kind: "observation"`, `url` (`http://` or `https://`, entry or final public URL), and `steps` (up to 12 concise steps, max 300 chars each). The server captures the home and pricing pages itself; when the key result or the paywall is on another public page, set `screenshot: true` on one or two such pages (each new capture costs credits).
+  7. Submit the walkthrough via `record_findings` with `kind: "observation"`, `url` (`http://` or `https://`, entry or final public URL), and `steps` (up to 12 concise steps, max 300 chars each). The cloud version captures the home and pricing pages itself for a `full` teardown; when the key result or the paywall is on another public page, set `screenshot: true` on one or two such pages (each new capture costs credits).
 - **Required sources**: `browser_test`.
 - **Status**:
   - `supported` (`claim_type: "verified"`): the core flow ran to completion and produced (or clearly failed to produce due to product behavior) a first usable result.

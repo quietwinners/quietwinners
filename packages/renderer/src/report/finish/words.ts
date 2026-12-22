@@ -263,14 +263,14 @@ const OTHER_TIME_UNITS: ReadonlySet<unknown> = new Set([
 ]);
 
 /** The time a value states, why a plan cannot show it, or null for a value that is no time. */
-function planTime(value: unknown): PlanSpan | { problem: string } | null {
+function planTime(value: unknown, step: string): PlanSpan | { problem: string } | null {
   const unit = fieldsOf(value)?.unit;
   if (OTHER_TIME_UNITS.has(unit))
     return {
       problem: `a build step's time is in hours, days, weeks or months; this one is in ${String(unit)}`,
     };
   if (!statesTime(value)) return null;
-  const time = planTimeOf(value);
+  const time = planTimeOf(value, step);
   if (time.high < time.low)
     return { problem: `this range ends at ${value.high}, below where it starts (${value.low})` };
   if (time.low <= 0) return { problem: "a build step's time is more than zero" };
@@ -297,13 +297,13 @@ export function buildPlan(job: FinishJob): FigureOf<"build_plan"> | null {
         pathOf(job, `rows[${r}].step`),
         "each build_plan row needs a step: work, wait or gate",
       );
-    let time: PlanSpan | undefined = row.time && planTimeOf(row.time);
+    let time: PlanSpan | undefined = row.time && planTimeOf(row.time, kind);
     const sources: string[][] = [];
     row.cells.forEach((cell, c) => {
       const resolved = job.figure.resolved.cells[r]?.[c];
       if (!cell.ref || !resolved) return;
       sources.push(sourcesOf(resolved));
-      const stated = planTime(resolved.value);
+      const stated = planTime(resolved.value, kind);
       if (!stated) return;
       const path = cellPath(job, r, c);
       if (row.time)

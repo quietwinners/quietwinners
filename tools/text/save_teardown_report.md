@@ -175,7 +175,7 @@ Upper end of the range. Omit it when there is only one number.
 
 ### figures[].rows[].time.unit
 
-Unit of both ends. The report draws `weeks` as days, 7 to a week; `shows` lists the time as readers see it.
+Unit of both ends. The report draws `weeks` as days: 5 to a week on `work` rows, which count working days, and 7 on `wait` rows. `shows` lists the time as readers see it.
 
 ### figures[].relation
 

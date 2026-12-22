@@ -294,7 +294,7 @@ test("a build plan step states its time in the row, and features left for later 
     // The text may come after the source
     step("Editor", [estimate, "Upload and trim"], { low: 12, high: 20, unit: "hours" }),
     step("App review", [estimate], { low: 1, high: 2, unit: "weeks" }, "wait"),
-    step("Launch", [estimate], { low: 1, unit: "days" }),
+    step("Launch", [estimate], { low: 1, unit: "weeks" }),
   ];
   const { rows: drawn, not_in_first: later } = done(
     plan(rows, { not_in_first: ["Team accounts", " Public API ", " "] }),
@@ -304,7 +304,8 @@ test("a build plan step states its time in the row, and features left for later 
     [
       ["Editor: Upload and trim", { low: 12, high: 20, unit: "hours" }, ["e4"]],
       ["App review", { low: 7, high: 14, unit: "days" }, ["e4"]],
-      ["Launch", { low: 1, high: 1, unit: "days" }, ["e4"]],
+      // A week of work is five days
+      ["Launch", { low: 5, high: 5, unit: "days" }, ["e4"]],
     ],
   );
   assert.deepEqual(later, ["Team accounts", "Public API"]);
@@ -312,8 +313,8 @@ test("a build plan step states its time in the row, and features left for later 
 
   const timed = value({ low: 2, high: null, unit: "weeks" });
   assert.deepEqual(done(plan([...rows.slice(1), step("Billing", [timed])])).rows[2].time, {
-    low: 14,
-    high: 14,
+    low: 10,
+    high: 10,
     unit: "days",
   });
   assert.deepEqual(

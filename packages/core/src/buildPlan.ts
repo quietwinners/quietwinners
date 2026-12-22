@@ -18,7 +18,9 @@ export interface PlanTime {
   unit: "hours" | "days" | "months";
 }
 
-const DAYS_PER_WEEK = 7;
+// The report counts work in working hours, 8 in a day and 22 days in a month, so a week of it is 5
+// days. A wait, such as a store review, runs through the weekend.
+const DAYS_PER_WEEK = { work: 5, wait: 7 } as const;
 const UNITS: ReadonlySet<unknown> = new Set<DraftTime["unit"]>(["hours", "days", "weeks", "months"]);
 
 /** Whether a value a row cites is itself how long the step takes, rather than only its source. */
@@ -27,12 +29,15 @@ export function statesTime(value: unknown): value is DraftTime {
   return typeof low === "number" && UNITS.has(unit);
 }
 
-/** One number stands for both ends. Weeks become days, because a build plan has no bar for weeks. */
-export function planTimeOf({ low, high: end, unit }: DraftTime): PlanTime {
+/**
+ * The time of a step as its row in the plan draws it. One number stands for both ends, and weeks
+ * become days, because a build plan has no bar for weeks.
+ */
+export function planTimeOf({ low, high: end, unit }: DraftTime, step: string | undefined): PlanTime {
   const high = end ?? low;
-  return unit === "weeks"
-    ? { low: low * DAYS_PER_WEEK, high: high * DAYS_PER_WEEK, unit: "days" }
-    : { low, high, unit };
+  if (unit !== "weeks") return { low, high, unit };
+  const days = DAYS_PER_WEEK[step === "wait" ? "wait" : "work"];
+  return { low: low * days, high: high * days, unit: "days" };
 }
 
 /**
