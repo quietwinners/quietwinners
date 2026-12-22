@@ -52,6 +52,7 @@ import {
   STEP_ID_RE,
   utf8ByteLength,
   validatePlaybookContent,
+  withStoredCaseNames,
   type CreatePrivatePlaybookInput,
   type EvolvePrivatePlaybookInput,
   type LocalPlaybookDetail,
@@ -1821,7 +1822,9 @@ function parseLocalRecord(
 
   const h1Match = /^#\s+([^\n]+)$/m.exec(markdownBody);
   const title = strVal(meta, "title") ?? h1Match?.[1]?.trim() ?? basenameId;
-  const structuredRaw = parseError ? null : asRecord(meta.content);
+  // Files call the site of a case `host`; one written by hand may use the tools' name for it
+  const written = parseError ? null : asRecord(meta.content);
+  const structuredRaw = written && withStoredCaseNames(written);
   const rawCustomTagList =
     meta.custom_tags !== undefined
       ? strList(meta, "custom_tags")

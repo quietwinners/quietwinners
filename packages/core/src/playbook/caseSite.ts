@@ -1,6 +1,7 @@
 // The site a playbook's case is about. Tools call it `site`, as every other tool does; stored
 // playbooks, in files and hosted, keep it as `host`. The two are swapped here, around the call, so
-// neither the stored text nor the code that reads it has to change.
+// neither the stored text nor the code that reads it has to change. Only the name of the field
+// changes: what an author wrote is never touched, even where it reads like the name of a field.
 
 const PLAYBOOK_TOOLS: ReadonlySet<string> = new Set([
   "get_playbook",
@@ -10,34 +11,54 @@ const PLAYBOOK_TOOLS: ReadonlySet<string> = new Set([
   "verify_my_playbook",
 ]);
 const CASE_LISTS: ReadonlySet<string> = new Set(["proof", "set_proof", "append_proof", "update_proof"]);
-/** Fields that name a place in the call, such as `content.proof[0].host`. */
-const PLACE_FIELDS: ReadonlySet<string> = new Set(["path", "problem", "message", "detail"]);
+/** What an entry of a report says about the place its `path` names. */
+const REPORT_TEXTS: readonly string[] = ["path", "problem", "message", "detail"];
+/** The field in a path, such as `content.proof[0].host` or `patch.set_proof[1].host`. */
+const PLACE = /((?<![A-Za-z0-9-])(?:(?:set|append|update)_)?proof(?:\[\d*\])?\.)host\b/g;
 
-function renamed(item: unknown, from: string, to: string): unknown {
-  if (typeof item !== "object" || item === null || Array.isArray(item)) return item;
-  return Object.fromEntries(Object.entries(item).map(([key, value]) => [key === from ? to : key, value]));
+type Json = Record<string, unknown>;
+
+function isRecord(value: unknown): value is Json {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function swap(value: unknown, from: string, to: string, field = ""): unknown {
+/** Renames the field in the items of every list of cases, wherever in the value it sits. */
+function renameField(value: unknown, from: string, to: string, list = ""): unknown {
   if (Array.isArray(value)) {
-    const items = value.map((item) => swap(item, from, to));
-    return CASE_LISTS.has(field) ? items.map((item) => renamed(item, from, to)) : items;
+    const items = value.map((item) => renameField(item, from, to));
+    if (!CASE_LISTS.has(list)) return items;
+    return items.map((item) =>
+      isRecord(item) ? Object.fromEntries(Object.entries(item).map(([key, child]) => [key === from ? to : key, child])) : item,
+    );
   }
-  if (typeof value === "object" && value !== null) {
-    return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, swap(child, from, to, key)]));
-  }
-  if (typeof value !== "string" || !PLACE_FIELDS.has(field)) return value;
-  return value.replaceAll(new RegExp(`(proof(?:\\[\\d*\\])?\\.)${from}\\b`, "g"), `$1${to}`);
+  if (!isRecord(value)) return value;
+  return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, renameField(child, from, to, key)]));
+}
+
+/**
+ * Names the field the tools' way in what a reply reports about a place: the texts of an entry that has
+ * a `path`, and the message of an error. Playbook content has neither.
+ */
+function renamePlaces(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(renamePlaces);
+  if (!isRecord(value)) return value;
+  const texts = typeof value.path === "string" ? REPORT_TEXTS : typeof value.code === "string" ? ["message"] : [];
+  return Object.fromEntries(
+    Object.entries(value).map(([key, child]) => [
+      key,
+      typeof child === "string" && texts.includes(key) ? child.replaceAll(PLACE, "$1site") : renamePlaces(child),
+    ]),
+  );
 }
 
 /** Playbook content as tools write it, under the name stored playbooks use. */
 export function withStoredCaseNames<T extends object>(value: T): T {
-  return swap(value, "site", "host") as T;
+  return renameField(value, "site", "host") as T;
 }
 
-/** Playbook content as it is stored, under the name tools use. */
+/** Playbook content as it is stored, or a reply about it, under the name tools use. */
 export function withToolCaseNames<T extends object>(value: T): T {
-  return swap(value, "host", "site") as T;
+  return renamePlaces(renameField(value, "host", "site")) as T;
 }
 
 /** The arguments of a playbook tool under the name stored playbooks use. */

@@ -1,7 +1,7 @@
 // What contract 4.0.0 asks of a call, through a running self-hosted server: one name for a website,
 // an `action` that is always said, pages by cursor, and questions picked from a list.
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -91,6 +91,44 @@ describe("a website has one name", () => {
     assert.equal((await read()).content.proof[0].site, "other-calc.com");
 
     assert.match(field(await call("save_my_playbook", { action: "create", title: "Old name", summary: "x", content: draft([caseOf({ host: "example.com" })]) }), "content.proof[0].host"), /not a parameter here/);
+  });
+
+  it("never changes what the author wrote, in the file or on the way back", async () => {
+    const text = "Host the wall at https://socialproof.site and set proof.site in the config.";
+    const content = { ...draft([caseOf({ site: "socialproof.site", takeaway: text })]), notes: text, how_to: { steps: [{ title: "Set it up", detail: text }] } };
+    const saved = await call("save_my_playbook", { action: "create", title: "Wall of love", summary: text, content });
+    assert.equal(saved.value?.status, "saved", JSON.stringify(saved));
+    const file = readdirSync(join(dir, "playbooks"), { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => readFileSync(join(entry.parentPath, entry.name), "utf8"))
+      .find((written) => written.includes("Wall of love"));
+    assert.ok(file.includes("https://socialproof.site and set proof.site"), file);
+    assert.ok(!file.includes("socialproof.host") && !file.includes("proof.host"), file);
+    const { playbook } = (await call("get_my_playbooks", { private_playbook_id: saved.value.private_playbook_id })).value;
+    assert.equal(playbook.content.how_to.steps[0].detail, text);
+    assert.equal(playbook.content.proof[0].takeaway, text);
+    assert.equal(playbook.summary, text);
+  });
+
+  it("is read from a file a person wrote under either name", async () => {
+    const yaml = (name) => `title: Written by hand ${name}\nsummary: A file from an editor.\ncontent:\n  entry_kind: tactic\n  knowledge_status: draft\n  evidence_level: L4\n  tags: []\n  proof:\n    - subject: Example\n      ${name}: hand.example.com\n      outcome: positive\n      takeaway: It worked.\n      quotes: []\n`;
+    for (const name of ["site", "host"]) {
+      writeFileSync(join(dir, "playbooks", `by-hand-${name}.yaml`), yaml(name));
+      const { playbook } = (await call("get_my_playbooks", { private_playbook_id: `local_pb_by-hand-${name}` })).value;
+      assert.equal(playbook.content.proof[0].site, "hand.example.com", name);
+    }
+    const audit = (await call("get_my_playbooks", { mode: "audit" })).value;
+    assert.ok(!JSON.stringify(audit).includes("UNKNOWN_FIELD"), JSON.stringify(audit));
+  });
+
+  it("leaves the whole hand-written text out when only some sections are asked for", async () => {
+    writeFileSync(
+      join(dir, "playbooks", "own-words.md"),
+      "---\ntitle: Own words\nsummary: Notes in Markdown.\ncontent:\n  entry_kind: tactic\n  knowledge_status: draft\n  evidence_level: L4\n  tags: []\n  proof: []\n---\n\nA paragraph only this file has.\n",
+    );
+    const read = async (fields) => (await call("get_my_playbooks", { private_playbook_id: "local_pb_own-words", ...(fields ? { fields } : {}) })).value.playbook;
+    assert.match((await read()).body_markdown, /only this file has/);
+    assert.ok(!("body_markdown" in (await read(["proof"]))));
   });
 });
 

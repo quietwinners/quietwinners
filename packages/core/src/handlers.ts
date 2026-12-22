@@ -3367,7 +3367,8 @@ function formatPrivatePlaybookDetail(
   return {
     ...formatPrivatePlaybookSummary(ports, item, options),
     content: projectPlaybookContentFields(contentWithIds, fields),
-    body_markdown: handWrittenBody(item),
+    // Asked for some sections only, the whole hand-written text would bring back what was left out
+    body_markdown: fields?.length ? null : handWrittenBody(item),
     ...(myNotes !== undefined ? { my_notes: myNotes } : {}),
     ...(includeRevisions
       ? {
@@ -3829,7 +3830,7 @@ async function handleGetPlaybook(
         is_sample: false,
         applies_to: localMatch.appliesTo,
         content: projectedContent,
-        body_markdown: handWrittenBody(localMatch),
+        body_markdown: fields?.length ? null : handWrittenBody(localMatch),
         ...(ports.playbookNotes ? { my_notes: myNotes } : {}),
       },
       stats: null,
@@ -6740,13 +6741,13 @@ function cloudOnlyToolError(name: McpToolName): McpToolError {
   );
 }
 
-/** Creates a unified MCP tool dispatcher backed by the pluggable ports. */
 /** What a server knows about a call that its arguments do not say. */
 export interface ToolCallOrigin {
   /** Who edits a saved project, when it is not an agent: the server's own web pages say `user_ui`. */
   editor?: string;
 }
 
+/** Creates a unified MCP tool dispatcher backed by the pluggable ports. */
 export function createToolDispatcher(ports: CorePorts) {
   const reg = ports.registry ?? defaultRegistry();
 
