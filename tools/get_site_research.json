@@ -3,6 +3,7 @@
   "caller": "any",
   "spends_credits": false,
   "slow": false,
+  "text_only": true,
   "always_load": false,
   "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
   "input": {

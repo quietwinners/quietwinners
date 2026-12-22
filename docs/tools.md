@@ -288,7 +288,7 @@ For research subagents: query Quiet Winners paid data sources inside a confirmed
 
 Use for `agent_triggered_sources` once inputs are ready (e.g., `rivals.list` before `traffic.rivals`), prefilled `suggested_queries` from `record_findings`, or retrying an automatic source that failed or matched the wrong page or account (pass the exact URL or advertiser name). Batch `items` per call. Do not re-fetch automatic sources that already matched the right entity, and use `lookup_site_traffic` or `search_leaderboard` outside a plan.
 
-Each post or comment from `social.mentions` has its own `ref` (such as s3-7): cite that `ref` in `record_findings`, which saves it as evidence. Search as often as the product needs; a Reddit post's `url` alone reads that thread with its comments.
+`social.mentions` returns posts in full. `index` lists every post in one line each; `records` holds as many whole posts as fit one page, each followed by the comments read with it. Get the rest with `cursor`, or pass `refs` (free) for only the posts you want, with every comment read so far. Each post says how many of its comments nobody fetched: a Reddit post's `url` alone reads that thread. Cite a post or comment by its `ref` (such as s3-7) in `record_findings`. `not_covered` says what a search left out; counts are what the query fetched, never totals for a platform.
 
 Bills per item — or per matching `country`/`language` batch for `demand_terms.volume` (batch same-country, same-language keywords in one call) — within `max_credits` (`PLAN_CAP_REACHED`); identical retries return `cached` free. Returns per-item `status` (`ok`, `cached`, `failed`, `rejected`), `summary`, `records`, `evidence_id`, and `plan` spend; slow calls return `pending` with `task_id` for `get_task_result`. Failed or rejected items charge nothing, say why in `summary`, and set `error_code`: `SOURCE_UNAVAILABLE`, `INTERNAL_ERROR`, `INVALID_ARGUMENTS`, or `SITE_RESTRICTED`.
 
@@ -297,7 +297,7 @@ Examples:
 {"plan_id":"plan_123","question":"traffic.rivals","items":[{"host":"rival-a.example"},{"host":"rival-b.example"}]}
 {"plan_id":"plan_123","question":"demand_terms.volume","items":[{"keyword":"nutrition label maker","country":"US","language":"en"}]}
 {"plan_id":"plan_123","question":"social.mentions","items":[{"query":"example.com","platform":"reddit","since":"2026-01-01"}]}
-{"plan_id":"plan_123","question":"social.mentions","items":[{"url":"https://www.reddit.com/r/startups/comments/1abc2de/example_review/"}]}
+{"plan_id":"plan_123","question":"social.mentions","refs":["s1-4","s1-9"]}
 ```
 
 On a self-hosted server the description reads:
@@ -306,7 +306,7 @@ For research subagents: query on-demand data sources inside a confirmed Quiet Wi
 
 Use for `agent_triggered_sources` once inputs are ready (e.g., `rivals.list` before `traffic.rivals`), prefilled `suggested_queries` from `record_findings`, or retrying a failed or mismatched automatic source (pass the exact URL or advertiser name). Batch multiple `items` per call, and skip automatic sources that already matched the right entity.
 
-Each post from `social.mentions` has its own `ref` (such as s3-7): cite that `ref` in `record_findings`, which saves it as evidence. Search as often as the product needs.
+`social.mentions` returns posts in full. `index` lists every post in one line each; `records` holds as many whole posts as fit one page. Get the rest with `cursor`, or pass `refs` for only the posts you want. Cite a post by its `ref` (such as s3-7) in `record_findings`. `not_covered` says what a search left out; counts are what the query fetched, never totals for a platform.
 
 Returns per-item `status` (`ok`, `cached`, `failed`, `rejected`), `summary`, `records`, and `evidence_id`; slow calls return `pending` with `task_id` for `get_task_result`. Failed or rejected items leave other items intact and set `error_code` (`SOURCE_UNAVAILABLE`, `INTERNAL_ERROR`, `INVALID_ARGUMENTS`, `SITE_RESTRICTED`). Uncovered items name the keys that would answer them in `summary`; items that would charge Quiet Winners credits fail with the quote so you can relay it to the main agent instead of spending.
 
@@ -322,7 +322,7 @@ Annotations: readOnlyHint false, destructiveHint true, idempotentHint true, open
 |---|---|---|---|---|
 | `plan_id` | string | yes | up to 64 characters | Plan id returned by `confirm_teardown_plan`. Pass it on every call for that plan. |
 | `question` | one of `traffic.rivals`, `ads.libraries`, `store.metrics`, `store.pricing`, `store.versions`, `social.company_accounts`, `social.founder_accounts`, `social.mentions`, `team_data.headcount`, `team_data.distribution`, `reviews_data.ratings`, `demand_terms.volume` | yes |  | Source to query. On-demand: `traffic.rivals`, `social.founder_accounts`, `social.mentions` (posts and comments), `demand_terms.volume`. Retrying failed or mismatched automatic sources: `ads.libraries` (`name` or `url`), `store.metrics`, `store.pricing`, `store.versions` (store `url`), `social.company_accounts` (`url`), `team_data.headcount`, `team_data.distribution` (company `url`), `reviews_data.ratings` (review `url`). |
-| `items` | array of object | yes | at least 1 item; at most 10 items | Batch of lookups for `question`. Pass only fields that source needs: `host` (`traffic.rivals`); `keyword`, `country`, `language` (`demand_terms.volume`); `name`, `url` (`social.founder_accounts`); `query`, `platform`, `since`, or a post's `url` alone (`social.mentions`); `url` (or `name` for `ads.libraries`) when fixing an automatic source. |
+| `items` | array of object | no | at least 1 item; at most 10 items | Batch of lookups for `question`. Pass only fields that source needs: `host` (`traffic.rivals`); `keyword`, `country`, `language` (`demand_terms.volume`); `name`, `url` (`social.founder_accounts`); `query`, `platform`, `since`, or a post's `url` alone (`social.mentions`); `url` (or `name` for `ads.libraries`) when fixing an automatic source. |
 | `items[].host` | string | no | up to 253 characters | Competitor hostname (such as rival-a.example). Used with `traffic.rivals` only. |
 | `items[].keyword` | string | no | up to 100 characters | Search keyword or phrase. Used with `demand_terms.volume`. |
 | `items[].country` | string | no | pattern `^[A-Z]{2}$` | Two-letter uppercase ISO country code (such as US or GB). Used with `demand_terms.volume`. |
@@ -332,7 +332,8 @@ Annotations: readOnlyHint false, destructiveHint true, idempotentHint true, open
 | `items[].query` | string | no | up to 200 characters | Search string for community mentions: the product name without its domain suffix, the name plus refund or cancel, a rival, or how people describe the need. Used with `social.mentions`. |
 | `items[].platform` | one of `reddit`, `x`, `hacker_news` | no |  | Platform to search with `social.mentions`: `reddit` or `x`. `hacker_news` works on a self-hosted server only. |
 | `items[].since` | string | no |  | Earliest YYYY-MM-DD date for the mentions search. Used with `social.mentions`. |
-| `cursor` | string | no | up to 512 characters | Opaque `next_cursor` token to paginate one item's `records`. Use only when `items` has one entry; paginating existing records costs zero extra credits. |
+| `refs` | array of string | no | at least 1 item; at most 20 items | Posts `social.mentions` already returned for this site, by their short numbers (such as s1-4), instead of `items`. Returns each in full with every comment read so far; never charged. |
+| `cursor` | string | no | up to 512 characters | Opaque `next_cursor` token to paginate one item's `records`. Use with a single entry in `items`, or with the same `refs`; paginating existing records costs zero extra credits. |
 | `limit` | integer | no | default 25; min 1; max 25 | Maximum `records` per page when `items` has one entry. Omit for the default. |
 
 On a self-hosted server these parameters read:
@@ -554,16 +555,16 @@ Errors: `INVALID_ARGUMENTS`, `PLAN_NOT_FOUND`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
 **Validate or save a teardown report**
 
-For the main agent or writing subagent: check a draft, then save it to the user's private My reports on Quiet Winners. A call that carries a draft only checks it and keeps it under the `draft_id` in the reply, good for 24 hours; nothing is saved. To add or correct, send that `draft_id` with only what changed (chapters, figures, `edits` of single sentences): it is merged, checked again, and gets a new `draft_id`. To save, once `ok` and `complete` are both true, call again with only `plan_id`, `idempotency_key`, and `draft_id`: the server checks the draft against current site research once more, saves it, and completes the plan, so record every question and judgment first. `focus`-only plans have no report; close them via `confirm_teardown_plan` (`complete`). Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`.
+For the main agent or writing subagent: check a draft, then save it to the user's private My reports on Quiet Winners. A call that carries a draft only checks it and keeps it for 24 hours under the `draft_id` in the reply. To add or correct, send that `draft_id` with only what changed (chapters, figures, `edits` of single sentences); it is merged, checked again, and gets a new `draft_id`. To save, once `ok` and `complete` are true, send only `plan_id`, `idempotency_key`, and `draft_id`: the server checks once more against current site research, saves, and completes the plan, so record every question and judgment first. `focus`-only plans have no report; close them via `confirm_teardown_plan` (`complete`). Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`.
 
-Build it up in passes on one draft: (1) `figures` only, for refs and `shows`; (2) add `one_pager`, for length; (3) add the chapters; then clear `errors` with small changes and review `warnings`. Note unfillable gaps briefly in reader terms.
+Build it up in passes on one draft: (1) `figures` only, for refs and `shows`; (2) add `one_pager`, for length; (3) add the chapters; then clear `errors` with small changes and review `warnings`.
 
 Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept `f:` or `b:` `ref` only (plus positive `value` on `calc`; lists go in `refs`). Use e12 in cells only for quotes in `table`, `bull_bear`, or `probe_log`, and `text` for labels. Verify prose numbers yourself. `one_pager`, subtitles, and headings have hard length caps; chapters warn (`SOFT_LIMIT_EXCEEDED`) and fail past 5x.
 
 Examples:
 ```json
 {"plan_id":"plan_123","idempotency_key":"labels-v1","figures":[{"id":"traffic","chapter":"growth","kind":"data_block","block":"traffic-block","title":"Search brings most visits"}]}
-{"plan_id":"plan_123","idempotency_key":"labels-v1","draft_id":"task_1a2b","one_pager":{"headline":"Label maker earns $16K/month.","why_it_grew":"Allergen pages rank for bakery queries [e4].","channels":"Search leads; ads are minor [e5].","revenue":"Estimated from visits and pricing [e9].","time_to_build":"Weeks for a paid MVP [e10].","main_risk":"Search ranking dependency [e5]."}}
+{"plan_id":"plan_123","idempotency_key":"labels-v1","draft_id":"task_1a2b","one_pager":{"headline":"Label maker earns $16K/month.","why_it_grew":"Ranks for bakery queries [e4].","channels":"Search [e5].","revenue":"Estimated [e9].","time_to_build":"Weeks [e10].","main_risk":"Relies on search [e5]."}}
 {"plan_id":"plan_123","idempotency_key":"labels-v1","draft_id":"task_5c6d","edits":[{"find":"about 40% of visits","replace":"about 34% of visits"}]}
 {"plan_id":"plan_123","idempotency_key":"labels-v1","draft_id":"task_7q2m"}
 ```
@@ -2222,6 +2223,7 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `LONG_RUN_WITHOUT_SUBAGENTS` | This scope takes well over a hundred turns, and without subagents all of them share one context. Suggest `quick` or a single `focus` question instead, unless the user wants the full run anyway. |
 | `CACHED_RESULT` | Returned the saved result from an earlier identical call without charging credits again. |
 | `PARTIAL_FAILURE` | Part of this request failed or was unavailable at no charge; the rest returned normally. |
+| `POSTS_NOT_RECORDED` | Posts from several earlier searches are still uncited. Record what they show with `record_findings` before searching further. |
 | `QUOTE_UNVERIFIED` | At least one quote could not be fetched from the source page and was saved as `host_quoted_unverified`; the report will label it that way. |
 | `SOFT_LIMIT_EXCEEDED` | At least one chapter runs past the length target; you can still save, or trim it first. |
 | `NUMBER_MISMATCH` | A number in the draft prose may not match its cited evidence; check the flagged line before saving. |

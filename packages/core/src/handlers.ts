@@ -100,7 +100,9 @@ import {
   postEvidenceLine,
   type PostRecord,
   POSTS_QUESTION,
-  previewPost,
+  mentionsNotCovered,
+  postPage,
+  postsByRef,
 } from "./posts.js";
 import {
   alignPlaybookStepIds,
@@ -1956,6 +1958,76 @@ async function storeNotes(
   return leadIds;
 }
 
+/** What is wrong with how a call names what to read: new lookups or posts it already got, not both. */
+export function querySelectionProblems(
+  question: string,
+  given: { items: unknown; refs: unknown },
+): Array<{ path: string; problem: string }> {
+  if (given.items !== undefined && given.refs !== undefined) {
+    return [{ path: "refs", problem: "send either items to look up or refs of posts already returned, not both" }];
+  }
+  if (given.refs !== undefined && question !== POSTS_QUESTION) {
+    return [{ path: "refs", problem: `only posts have refs; use it with question ${POSTS_QUESTION}` }];
+  }
+  if (given.items === undefined && given.refs === undefined) {
+    return [
+      {
+        path: "items",
+        problem: question === POSTS_QUESTION ? "send items to look up, or refs of posts already returned" : "required",
+      },
+    ];
+  }
+  return [];
+}
+
+/** One page of a search's posts as a result item carries them. */
+export function shownPosts(
+  records: readonly PostRecord[],
+  params: Readonly<Record<string, unknown>>,
+  page: { from: number; limit?: number },
+): Record<string, unknown> {
+  const shown = postPage(records, { ...page, index: true });
+  const notCovered = mentionsNotCovered(params, records.length);
+  return {
+    ...(notCovered ? { not_covered: notCovered } : {}),
+    ...(shown.index ? { index: shown.index } : {}),
+    records: shown.records,
+    ...(shown.notShown.length ? { not_shown: shown.notShown } : {}),
+    total_records: shown.total,
+    next_cursor: shown.next === null ? null : encodeCursor(shown.next),
+  };
+}
+
+/** The result item for posts asked for by their numbers. */
+export function readPosts(
+  posts: readonly PostRecord[],
+  refs: readonly string[],
+  page: { from: number; limit?: number },
+): Record<string, unknown> {
+  const { records, unknown } = postsByRef(posts, refs);
+  if (unknown.length) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: unknown.map((ref) => ({
+        path: `refs[${refs.indexOf(ref)}]`,
+        problem: `no post ${ref} in your queries for this site`,
+      })),
+    });
+  }
+  const shown = postPage(records, page);
+  return {
+    item: { refs: [...refs] },
+    status: "ok",
+    charged_credits: 0,
+    evidence_id: null,
+    summary: `${shown.total} posts and comments read earlier in this teardown.`,
+    records: shown.records,
+    ...(shown.notShown.length ? { not_shown: shown.notShown } : {}),
+    total_records: shown.total,
+    next_cursor: shown.next === null ? null : encodeCursor(shown.next),
+    error_code: null,
+  };
+}
+
 async function handleQueryDataSource(
   ports: CorePorts,
   reg: Registry,
@@ -1964,6 +2036,9 @@ async function handleQueryDataSource(
   const planId = String(args.plan_id ?? "");
   const question = String(args.question ?? "");
   const rawItems = (Array.isArray(args.items) ? args.items : []) as Array<Record<string, unknown>>;
+  const refs = Array.isArray(args.refs) ? args.refs.map(String) : null;
+  const selection = querySelectionProblems(question, { items: args.items, refs: args.refs });
+  if (selection.length) throw new McpToolError("INVALID_ARGUMENTS", { fields: selection });
 
   const plan = await ports.siteResearch.findPlanById(planId);
   if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
@@ -1971,9 +2046,9 @@ async function handleQueryDataSource(
     throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
   }
 
-  const paramProblems = [...checkQueryItems(reg, question, rawItems)];
+  const paramProblems = refs ? [] : [...checkQueryItems(reg, question, rawItems)];
   const paging = args.cursor !== undefined || args.limit !== undefined;
-  if (paging && rawItems.length !== 1) {
+  if (paging && !refs && rawItems.length !== 1) {
     paramProblems.push({
       path: args.cursor !== undefined ? "cursor" : "limit",
       problem: "paging works only with a single item",
@@ -1985,6 +2060,18 @@ async function handleQueryDataSource(
   }
   if (paramProblems.length) {
     throw new McpToolError("INVALID_ARGUMENTS", { fields: paramProblems });
+  }
+
+  if (refs) {
+    const posts = storedPosts((await ports.siteResearch.getFindings(plan.host)).filter((f) => f.state === "valid"));
+    return okOutcome({
+      status: "done",
+      plan_id: plan.id,
+      question,
+      results: [readPosts(posts, refs, { from: offset ?? 0, limit: args.limit as number | undefined })],
+      charged_credits: 0,
+      plan: { spent_credits: credits(plan.spentUnits), max_credits: credits(plan.maxUnits), items_used: 0 },
+    });
   }
 
   const normalizedItems = rawItems.map((item, idx) => {
@@ -2054,11 +2141,13 @@ async function handleQueryDataSource(
   let totalCharged = 0;
   let postQueryNo = question === POSTS_QUESTION ? lastPostQueryNo(storedPosts(storedFindings)) : 0;
 
-  const paged = (records: readonly unknown[]) => {
+  const paged = (records: readonly unknown[], params: Readonly<CanonicalParams>) => {
+    if (question === POSTS_QUESTION) {
+      return shownPosts(records as PostRecord[], params, { from: page.from, limit: args.limit as number | undefined });
+    }
     const end = page.from + page.size;
-    const shown = records.slice(page.from, end);
     return {
-      records: question === POSTS_QUESTION ? shown.map((r) => previewPost(r as PostRecord)) : shown,
+      records: records.slice(page.from, end),
       total_records: records.length,
       next_cursor: end < records.length ? encodeCursor(end) : null,
     };
@@ -2074,7 +2163,7 @@ async function handleQueryDataSource(
         charged_credits: 0,
         evidence_id: stored.evidenceNos[0] ?? null,
         summary: stored.statement,
-        ...paged(storedRecords(stored)),
+        ...paged(storedRecords(stored), params),
         error_code: null,
       });
       continue;
@@ -2142,7 +2231,7 @@ async function handleQueryDataSource(
       charged_credits: credits(item.chargedUnits ?? 0),
       evidence_id: evidenceId,
       summary: item.summary,
-      ...paged(item.records),
+      ...paged(item.records, item.params),
       error_code: item.errorCode,
     });
   }

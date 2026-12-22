@@ -44,6 +44,10 @@ Returned the saved result from an earlier identical call without charging credit
 
 Part of this request failed or was unavailable at no charge; the rest returned normally.
 
+## POSTS_NOT_RECORDED
+
+Posts from several earlier searches are still uncited. Record what they show with `record_findings` before searching further.
+
 ## QUOTE_UNVERIFIED
 
 At least one quote could not be fetched from the source page and was saved as `host_quoted_unverified`; the report will label it that way.

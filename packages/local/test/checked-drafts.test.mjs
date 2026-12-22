@@ -86,7 +86,8 @@ describe("only a checked draft can be saved", () => {
         JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
         dispatch,
       );
-      const { structuredContent, isError, content } = reply.body.result;
+      const { isError, content } = reply.body.result;
+      const structuredContent = reply.body.result.structuredContent ?? JSON.parse(content[0].text);
       if (isError) return { failed: JSON.parse(content[0].text).error };
       assert.equal(validateToolResult(name, structuredContent), null, name);
       return structuredContent;

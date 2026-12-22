@@ -9,8 +9,12 @@ export const POSTS_QUESTION = "social.mentions";
 /** Characters of a post kept with its query. */
 export const POST_TEXT_MAX_CHARS = 10_000;
 
-/** Characters of a post shown in a reply, and quoted when a whole post is cited. */
+/** Characters of a post quoted when a whole post is cited. */
 export const POST_PREVIEW_CHARS = 300;
+
+/** Characters of posts one reply carries. A page size: the rest is on the next page or read by ref. */
+export const POSTS_PAGE_CHARS = 30_000;
+const POSTS_PAGE_ENTRIES = 100;
 
 const POST_REF_RE = /^s([1-9]\d*)-([1-9]\d*)$/;
 
@@ -52,11 +56,189 @@ export function lastPostQueryNo(records: Iterable<PostRecord>): number {
   return last;
 }
 
-/** A record as a reply shows it, with a long text cut to a preview. */
-export function previewPost(record: PostRecord): PostRecord {
-  const body = text(record.text);
-  if (body.length <= POST_PREVIEW_CHARS) return record;
-  return { ...record, text: `${body.slice(0, POST_PREVIEW_CHARS - 1)}…` };
+// ---- How a reply shows them ----
+
+const isComment = (record: PostRecord) => record.kind === "comment" && !!record.on;
+const threadOf = (url: string) => {
+  const key = postKeyOf(url);
+  return key ? `${key.site}:${key.thread}` : url;
+};
+const threadOfRecord = (record: PostRecord) =>
+  threadOf(isComment(record) ? text((record.on as { url?: unknown }).url) : text(record.url));
+
+/** The thread a post or comment is shown in: its post, and how many of its comments were read. */
+interface Thread {
+  post: PostRecord | null;
+  read: number;
+}
+
+/** One post or comment, short number first so a saved reply can be searched by it. */
+function shownPost(record: PostRecord, thread: Thread): PostRecord {
+  const { ref, kind: _kind, on: _on, title, text: body, platform, url, comments, ...rest } = record;
+  const facts = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== null && v !== ""));
+  if (isComment(record)) {
+    return { ref, ...(thread.post ? { reply_to: thread.post.ref } : { url }), ...facts, text: body };
+  }
+  const unread = typeof comments === "number" ? Math.max(0, comments - thread.read) : 0;
+  return {
+    ref,
+    platform,
+    ...facts,
+    url,
+    ...(typeof comments === "number" ? { comments } : {}),
+    ...(unread ? { comments_unread: unread } : {}),
+    // The text of a post starts with its title.
+    ...(text(title) && !text(body).startsWith(text(title)) ? { title } : {}),
+    text: body,
+  };
+}
+
+const HEAT: ReadonlyArray<[string, string]> = [
+  ["score", "points"],
+  ["likes", "likes"],
+  ["views", "views"],
+  ["comments", "comments"],
+];
+const INDEX_TITLE_CHARS = 90;
+
+/** One line about a post: where it is, what it is about, how it was received, when, how long. */
+function indexLine(record: PostRecord, read: number): string {
+  const title = (text(record.title) || text(record.text)).replace(/\s+/g, " ");
+  const heat = HEAT.flatMap(([key, unit]) => (typeof record[key] === "number" ? [`${record[key]} ${unit}`] : []));
+  return [
+    text(record.ref),
+    [text(record.platform), text(record.community)].filter(Boolean).join(" "),
+    title.length > INDEX_TITLE_CHARS ? `${title.slice(0, INDEX_TITLE_CHARS - 1)}…` : title,
+    [...heat, ...(read ? [`${read} read`] : [])].join(", "),
+    text(record.date),
+    `${text(record.text).length} characters`,
+  ]
+    .filter(Boolean)
+    .join(" | ");
+}
+
+/** Posts in the order they came, each followed by the comments read with it. */
+function threaded(records: readonly PostRecord[]): Array<{ record: PostRecord; thread: Thread }> {
+  const posts = new Map<string, PostRecord>();
+  for (const r of records) {
+    const key = threadOfRecord(r);
+    if (!isComment(r) && !posts.has(key)) posts.set(key, r);
+  }
+  const comments = new Map<string, PostRecord[]>();
+  for (const r of records) {
+    const key = threadOfRecord(r);
+    if (isComment(r) && posts.has(key)) comments.set(key, [...(comments.get(key) ?? []), r]);
+  }
+  return records.flatMap((record): Array<{ record: PostRecord; thread: Thread }> => {
+    const key = threadOfRecord(record);
+    const post = posts.get(key) ?? null;
+    if (isComment(record)) return post ? [] : [{ record, thread: { post: null, read: 0 } }];
+    if (record !== post) return [{ record, thread: { post: record, read: 0 } }];
+    const replies = comments.get(key) ?? [];
+    const thread = { post, read: replies.length };
+    return [record, ...replies].map((r) => ({ record: r, thread }));
+  });
+}
+
+export interface PostPage {
+  /** One line per post of the whole query; on the first page only. */
+  index?: string[];
+  records: PostRecord[];
+  total: number;
+  /** Where the next page starts, or null on the last one. */
+  next: number | null;
+  /** Posts whose text is not on this page or an earlier one. */
+  notShown: string[];
+}
+
+/**
+ * One page of posts in full: best first as the source ranked them, comments under their post, cut by
+ * number and by characters but never inside a post.
+ */
+export function postPage(
+  records: readonly PostRecord[],
+  options: { from?: number; limit?: number; index?: boolean; maxChars?: number } = {},
+): PostPage {
+  const from = options.from ?? 0;
+  const limit = options.limit ?? POSTS_PAGE_ENTRIES;
+  const list = threaded(records);
+  const shown: PostRecord[] = [];
+  let left = options.maxChars ?? POSTS_PAGE_CHARS;
+  for (const { record, thread } of list.slice(from, from + limit)) {
+    const entry = shownPost(record, thread);
+    const size = JSON.stringify(entry).length;
+    if (shown.length && size > left) break;
+    shown.push(entry);
+    left -= size;
+  }
+  const end = from + shown.length;
+  const rest = list.slice(end);
+  return {
+    ...(options.index && from === 0 && list.length > 1
+      ? {
+          index: list.flatMap(({ record, thread }) =>
+            isComment(record) && thread.post ? [] : [indexLine(record, thread.read)],
+          ),
+        }
+      : {}),
+    records: shown,
+    total: list.length,
+    next: rest.length ? end : null,
+    notShown: rest.flatMap(({ record, thread }) => (isComment(record) && thread.post ? [] : [text(record.ref)])),
+  };
+}
+
+/**
+ * The posts with these short numbers, each with every comment read on it so far, whichever query
+ * read them. `unknown` lists numbers no query of this site gave out.
+ */
+export function postsByRef(
+  records: readonly PostRecord[],
+  refs: readonly string[],
+): { records: PostRecord[]; unknown: string[] } {
+  const byRef = new Map(records.map((r) => [text(r.ref), r]));
+  const out: PostRecord[] = [];
+  const seen = new Set<string>();
+  const add = (record: PostRecord) => {
+    const key = text(record.url) && !isComment(record) ? threadOfRecord(record) : text(record.ref);
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(record);
+  };
+  const unknown: string[] = [];
+  for (const ref of refs) {
+    const record = byRef.get(ref);
+    if (!record) {
+      unknown.push(ref);
+      continue;
+    }
+    add(record);
+    if (isComment(record)) continue;
+    const thread = threadOfRecord(record);
+    const urls = new Set<string>();
+    for (const reply of records) {
+      if (!isComment(reply) || threadOfRecord(reply) !== thread) continue;
+      const url = text(reply.url);
+      if (urls.has(url)) continue;
+      urls.add(url);
+      add(reply);
+    }
+  }
+  return { records: out, unknown };
+}
+
+const PLATFORM_NAMES: Readonly<Record<string, string>> = { reddit: "Reddit", x: "X", hacker_news: "Hacker News" };
+
+/** What one search of `social.mentions` did not look at, so an empty or thin result is not read as proof. */
+export function mentionsNotCovered(item: Readonly<Record<string, unknown>>, total: number): string | null {
+  if (typeof item.query !== "string") return null;
+  const platform = text(item.platform);
+  const others = Object.keys(PLATFORM_NAMES).filter((p) => p !== platform);
+  return [
+    platform ? `Only ${PLATFORM_NAMES[platform] ?? platform} was searched, not ${others.map((p) => PLATFORM_NAMES[p]).join(" or ")}` : "Not every platform was searched",
+    item.since ? `from ${text(item.since)} on` : "for about the past year",
+    total ? "and posts further down the results were not read" : "with these exact words",
+  ].join(", ").concat(".");
 }
 
 /** Where a post link leads: the thread, and the post or comment in it. */

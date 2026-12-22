@@ -11,7 +11,9 @@ import {
   postEvidenceLine,
   postExcerpt,
   postKeyOf,
-  previewPost,
+  mentionsNotCovered,
+  postPage,
+  postsByRef,
   quotePlan,
   scopeRequirement,
 } from "../dist/index.js";
@@ -57,14 +59,94 @@ describe("numbers of posts", () => {
     }
   });
 
-  it("keeps a long post whole and shows a preview of it", () => {
+  it("keeps a long post whole and quotes a citation of it short", () => {
     const [long] = numberPosts([{ url: POST, text: `${"word ".repeat(3000)}` }], 1);
     assert.equal(long.text.length, 10_000);
-    assert.equal(previewPost(long).text.length, 300);
-    assert.equal(previewPost(posts[0]), posts[0]);
     const excerpt = postExcerpt(long);
     assert.ok(excerpt.length <= 300 && excerpt.endsWith("word"), excerpt.slice(-20));
     assert.ok(long.text.startsWith(excerpt));
+  });
+});
+
+describe("a page of posts", () => {
+  const thread = (n, patch = {}) => ({
+    kind: "post",
+    platform: "reddit",
+    community: "saas",
+    url: `https://www.reddit.com/r/saas/comments/t${n}/a_title/`,
+    title: `Post ${n}`,
+    text: `Post ${n}\n\nBody ${n}.`,
+    author: `poster${n}`,
+    date: "2026-11-02",
+    score: 40 + n,
+    comments: 12,
+    ...patch,
+  });
+  const reply = (n, id, words = `Reply ${id}.`) => ({
+    kind: "comment",
+    platform: "reddit",
+    url: `https://www.reddit.com/r/saas/comments/t${n}/a_title/${id}/`,
+    text: words,
+    author: `replier-${id}`,
+    date: "2026-11-03",
+    score: 3,
+    on: { url: thread(n).url, title: `Post ${n}` },
+  });
+  const search = numberPosts([thread(1), thread(2), thread(3), reply(1, "c1"), reply(1, "c2"), reply(3, "c3")], 1);
+
+  it("gives whole posts with their comments under them, short number first, and one index line per post", () => {
+    const page = postPage(search, { index: true });
+    assert.deepEqual(page.records.map((r) => r.ref), ["s1-1", "s1-4", "s1-5", "s1-2", "s1-3", "s1-6"]);
+    for (const record of page.records) assert.equal(Object.keys(record)[0], "ref");
+    assert.equal(page.records[1].reply_to, "s1-1");
+    assert.equal(page.records[0].comments_unread, 10);
+    assert.equal(page.index.length, 3);
+    assert.equal(page.index[0], "s1-1 | reddit saas | Post 1 | 41 points, 12 comments, 2 read | 2026-11-02 | 15 characters");
+    assert.equal(page.next, null);
+    assert.deepEqual(page.notShown, []);
+  });
+
+  it("cuts pages by size without cutting a post, and never repeats or drops one", () => {
+    const long = numberPosts(
+      Array.from({ length: 9 }, (_, i) => thread(i, { text: `Post ${i} ${"word ".repeat(1900)}`, comments: null })),
+      2,
+    );
+    const seen = [];
+    let from = 0;
+    let pages = 0;
+    while (from !== null) {
+      const page = postPage(long, { from, index: true });
+      assert.ok(JSON.stringify(page.records).length < 31_000);
+      assert.equal(page.index !== undefined, from === 0);
+      for (const r of page.records) assert.equal(r.text.length, long.find((x) => x.ref === r.ref).text.length);
+      if (page.next !== null) assert.deepEqual(page.notShown, long.slice(page.next).map((r) => r.ref));
+      seen.push(...page.records.map((r) => r.ref));
+      from = page.next;
+      pages += 1;
+    }
+    assert.deepEqual(seen, long.map((r) => r.ref));
+    assert.ok(pages > 1);
+    // One post larger than a page still comes whole
+    assert.equal(postPage(long, { maxChars: 10 }).records.length, 1);
+  });
+
+  it("reads posts by number with every comment any query read, once each", () => {
+    const reread = numberPosts([thread(1), reply(1, "c1"), reply(1, "c9", "Only in the thread.")], 2);
+    const all = [...search, ...reread];
+    const { records, unknown } = postsByRef(all, ["s1-1", "s2-1", "s1-6", "s9-9"]);
+    assert.deepEqual(records.map((r) => r.ref), ["s1-1", "s1-4", "s1-5", "s2-3", "s1-6"]);
+    assert.deepEqual(unknown, ["s9-9"]);
+    // A comment asked for alone keeps its own address, because its post is not on the page
+    assert.match(postPage(postsByRef(all, ["s1-6"]).records).records[0].url, /c3/);
+  });
+
+  it("says what a search did not look at, and nothing about a thread read by its address", () => {
+    assert.equal(
+      mentionsNotCovered({ query: "acme", platform: "reddit", since: "2026-01-01" }, 25),
+      "Only Reddit was searched, not X or Hacker News, from 2026-01-01 on, and posts further down the results were not read.",
+    );
+    assert.match(mentionsNotCovered({ query: "acme", platform: "x" }, 0), /with these exact words\.$/);
+    assert.equal(mentionsNotCovered({ url: thread(1).url }, 9), null);
   });
 });
 

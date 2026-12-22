@@ -73,6 +73,7 @@ for (const name of c.index.tools) {
   if (src.name !== name) fail(`${where}: "name" must be ${name}`);
   if (!CALLERS.has(src.caller)) fail(`${where}: "caller" must be one of main, worker, any`);
   for (const k of ['spends_credits', 'slow', 'always_load']) if (typeof src[k] !== 'boolean') fail(`${where}: "${k}" must be true or false`);
+  if (src.text_only !== undefined && src.text_only !== true) fail(`${where}: "text_only" is either true or left out`);
   for (const h of HINTS) if (typeof src.annotations?.[h] !== 'boolean') fail(`${where}: annotations.${h} must be true or false`);
   const a = src.annotations ?? {};
   if (a.readOnlyHint && src.spends_credits) fail(`${where}: a read-only tool cannot spend credits`);

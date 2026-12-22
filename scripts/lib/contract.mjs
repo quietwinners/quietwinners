@@ -429,6 +429,10 @@ export function buildContract(c) {
         caller: src.caller,
         spends_credits: src.spends_credits,
         slow: src.slow,
+        // Long replies go out as text laid out by line, without structured content: hosts that get both
+        // hand the model the structured one on a single line. `definition.outputSchema` still says what
+        // the text holds; servers check replies against it and leave it out of the tool list.
+        ...(src.text_only ? { text_only: true } : {}),
         errors: src.errors ?? [],
         ...(src.item_errors ? { item_errors: src.item_errors } : {}),
         ...(src.background_result

@@ -6,16 +6,16 @@ Validate or save a teardown report
 
 ## Description
 
-For the main agent or writing subagent: check a draft, then save it to the user's private My reports on Quiet Winners. A call that carries a draft only checks it and keeps it under the `draft_id` in the reply, good for 24 hours; nothing is saved. To add or correct, send that `draft_id` with only what changed (chapters, figures, `edits` of single sentences): it is merged, checked again, and gets a new `draft_id`. To save, once `ok` and `complete` are both true, call again with only `plan_id`, `idempotency_key`, and `draft_id`: the server checks the draft against current site research once more, saves it, and completes the plan, so record every question and judgment first. `focus`-only plans have no report; close them via `confirm_teardown_plan` (`complete`). Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`.
+For the main agent or writing subagent: check a draft, then save it to the user's private My reports on Quiet Winners. A call that carries a draft only checks it and keeps it for 24 hours under the `draft_id` in the reply. To add or correct, send that `draft_id` with only what changed (chapters, figures, `edits` of single sentences); it is merged, checked again, and gets a new `draft_id`. To save, once `ok` and `complete` are true, send only `plan_id`, `idempotency_key`, and `draft_id`: the server checks once more against current site research, saves, and completes the plan, so record every question and judgment first. `focus`-only plans have no report; close them via `confirm_teardown_plan` (`complete`). Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`.
 
-Build it up in passes on one draft: (1) `figures` only, for refs and `shows`; (2) add `one_pager`, for length; (3) add the chapters; then clear `errors` with small changes and review `warnings`. Note unfillable gaps briefly in reader terms.
+Build it up in passes on one draft: (1) `figures` only, for refs and `shows`; (2) add `one_pager`, for length; (3) add the chapters; then clear `errors` with small changes and review `warnings`.
 
 Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept `f:` or `b:` `ref` only (plus positive `value` on `calc`; lists go in `refs`). Use e12 in cells only for quotes in `table`, `bull_bear`, or `probe_log`, and `text` for labels. Verify prose numbers yourself. `one_pager`, subtitles, and headings have hard length caps; chapters warn (`SOFT_LIMIT_EXCEEDED`) and fail past 5x.
 
 Examples:
 ```json
 {"plan_id":"plan_123","idempotency_key":"labels-v1","figures":[{"id":"traffic","chapter":"growth","kind":"data_block","block":"traffic-block","title":"Search brings most visits"}]}
-{"plan_id":"plan_123","idempotency_key":"labels-v1","draft_id":"task_1a2b","one_pager":{"headline":"Label maker earns $16K/month.","why_it_grew":"Allergen pages rank for bakery queries [e4].","channels":"Search leads; ads are minor [e5].","revenue":"Estimated from visits and pricing [e9].","time_to_build":"Weeks for a paid MVP [e10].","main_risk":"Search ranking dependency [e5]."}}
+{"plan_id":"plan_123","idempotency_key":"labels-v1","draft_id":"task_1a2b","one_pager":{"headline":"Label maker earns $16K/month.","why_it_grew":"Ranks for bakery queries [e4].","channels":"Search [e5].","revenue":"Estimated [e9].","time_to_build":"Weeks [e10].","main_risk":"Relies on search [e5]."}}
 {"plan_id":"plan_123","idempotency_key":"labels-v1","draft_id":"task_5c6d","edits":[{"find":"about 40% of visits","replace":"about 34% of visits"}]}
 {"plan_id":"plan_123","idempotency_key":"labels-v1","draft_id":"task_7q2m"}
 ```

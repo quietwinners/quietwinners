@@ -484,13 +484,14 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       assert.equal(reply.status, 200);
       const res = reply.body.result;
       assert.equal(res.isError, undefined, `Unexpected error from ${name}: ${JSON.stringify(res)}`);
-      const problems = validateToolResult(name, res.structuredContent);
+      const structured = res.structuredContent ?? JSON.parse(res.content[0].text);
+  const problems = validateToolResult(name, structured);
       assert.equal(
         problems,
         null,
         `${name} outputSchema mismatch: ${JSON.stringify(problems)}`,
       );
-      return res.structuredContent;
+      return structured;
     }
 
     try {
@@ -1267,9 +1268,10 @@ describe("Local projects SQLite boundary and local playbooks guidance", () => {
       assert.equal(reply.status, 200);
       const res = reply.body.result;
       assert.equal(res.isError, undefined, `Unexpected error from ${name}: ${JSON.stringify(res)}`);
-      const problems = validateToolResult(name, res.structuredContent);
+      const structured = res.structuredContent ?? JSON.parse(res.content[0].text);
+  const problems = validateToolResult(name, structured);
       assert.equal(problems, null, `${name} outputSchema mismatch: ${JSON.stringify(problems)}`);
-      return res.structuredContent;
+      return structured;
     }
 
     async function callExpectError(name, args, expectedCode) {
@@ -1552,9 +1554,10 @@ describe("Local projects SQLite boundary and local playbooks guidance", () => {
     async function callChecked(name, args) {
       const res = await call(name, args);
       assert.equal(res.isError, undefined, `Unexpected error from ${name}: ${JSON.stringify(res)}`);
-      const problems = validateToolResult(name, res.structuredContent);
+      const structured = res.structuredContent ?? JSON.parse(res.content[0].text);
+  const problems = validateToolResult(name, structured);
       assert.equal(problems, null, `${name} outputSchema mismatch: ${JSON.stringify(problems)}`);
-      return res.structuredContent;
+      return structured;
     }
 
     async function callExpectError(name, args, expectedCode) {

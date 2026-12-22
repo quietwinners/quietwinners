@@ -34,6 +34,7 @@ describe("posts cited by their own number", () => {
   let dir;
   let runtime;
   let call;
+  let dispatchRaw;
   let planId;
   const asked = [];
   let sourceDown = false;
@@ -65,12 +66,20 @@ describe("posts cited by their own number", () => {
       },
     };
     const dispatch = createToolDispatcher(ports);
+    dispatchRaw = async (name, args) => {
+      const reply = await handleMcpMessage(
+        JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
+        dispatch,
+      );
+      return JSON.parse(reply.body.result.content[0].text);
+    };
     call = async (name, args) => {
       const reply = await handleMcpMessage(
         JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
         dispatch,
       );
-      const { structuredContent, isError, content } = reply.body.result;
+      const { isError, content } = reply.body.result;
+      const structuredContent = reply.body.result.structuredContent ?? JSON.parse(content[0].text);
       if (isError) return { failed: content[0].text };
       assert.equal(validateToolResult(name, structuredContent), null, name);
       return structuredContent;
@@ -138,24 +147,45 @@ describe("posts cited by their own number", () => {
   it("numbers every post, pages through them and answers a repeated query from what it stored", async () => {
     asked.length = 0;
     const query = { plan_id: planId, question: "social.mentions", items: [search] };
-    const first = (await call("query_data_source", query)).results[0];
+    const first = (await call("query_data_source", { ...query, limit: 25 })).results[0];
     assert.equal(first.status, "ok");
     assert.equal(first.evidence_id, null);
     assert.equal(first.total_records, 30);
     assert.deepEqual(first.records.map((r) => r.ref), Array.from({ length: 25 }, (_, i) => `s1-${i + 1}`));
-    assert.equal(first.records[0].text.length, 300);
+    // Whole posts, and one line for every post of the query
+    assert.ok(first.records[0].text.length > 1_900);
+    assert.equal(first.index.length, 30);
+    assert.deepEqual(first.not_shown, ["s1-26", "s1-27", "s1-28", "s1-29", "s1-30"]);
+    assert.match(first.not_covered, /not Reddit or X/);
 
-    const second = (await call("query_data_source", { ...query, cursor: first.next_cursor })).results[0];
+    const second = (await call("query_data_source", { ...query, limit: 25, cursor: first.next_cursor })).results[0];
     assert.equal(second.status, "cached");
     assert.deepEqual(second.records.map((r) => r.ref), ["s1-26", "s1-27", "s1-28", "s1-29", "s1-30"]);
     assert.equal(second.next_cursor, null);
+    assert.equal(second.index, undefined);
 
-    const small = (await call("query_data_source", { ...query, limit: 4 })).results[0];
-    assert.equal(small.records.length, 4);
+    const whole = (await call("query_data_source", query)).results[0];
+    assert.equal(whole.records.length, 30);
     assert.equal(asked.length, 1);
 
     const thread = (await call("query_data_source", { ...query, items: [{ url: POST }] })).results[0];
     assert.deepEqual(thread.records.map((r) => r.ref), ["s2-1", "s2-2"]);
+
+    // By number: stored posts only, nothing asked for again
+    const byRef = await call("query_data_source", { plan_id: planId, question: "social.mentions", refs: ["s1-3", "s2-1"] });
+    assert.deepEqual(byRef.results[0].item, { refs: ["s1-3", "s2-1"] });
+    assert.deepEqual(byRef.results[0].records.slice(0, 2).map((r) => r.ref), ["s1-3", "s2-1"]);
+    assert.equal(byRef.charged_credits, 0);
+    assert.equal(asked.length, 2);
+    for (const [args, path] of [
+      [{ refs: ["s8-1"] }, "refs[0]"],
+      [{ refs: ["s1-1"], items: [search] }, "refs"],
+      [{}, "items"],
+      [{ question: "traffic.rivals", refs: ["s1-1"] }, "refs"],
+    ]) {
+      const refused = await dispatchRaw("query_data_source", { plan_id: planId, question: "social.mentions", ...args });
+      assert.equal(refused.error.data.fields[0].path, path, JSON.stringify(args));
+    }
   });
 
   it("stores a post as evidence only when a finding cites it, once", async () => {

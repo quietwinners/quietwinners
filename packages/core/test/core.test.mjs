@@ -2670,6 +2670,7 @@ describe("contract 2.2.0 operator graph, xray tools, and operator watchlist exte
       okOutcome({ ok: true }, {
         next: [nextStep("CONFIRM_FREE_PLAN"), nextStep("SHARE_LINK", undefined, "Custom words.")],
       });
+    const reply = ({ body: { result } }) => result.structuredContent ?? JSON.parse(result.content[0].text);
     const call = (selfHosted) =>
       handleMcpMessage(
         JSON.stringify({
@@ -2681,11 +2682,11 @@ describe("contract 2.2.0 operator graph, xray tools, and operator watchlist exte
         replying,
         { headers, tools: SELF_HOSTED_TOOL_NAMES, selfHosted },
       );
-    const localNext = (await call(true)).body.result.structuredContent.next;
+    const localNext = reply(await call(true)).next;
     assert.equal(localNext[0].message, selfHostedHintMessage("CONFIRM_FREE_PLAN"));
     assert.doesNotMatch(localNext[0].message, /PLAN_CAP_REACHED|raise the cap/);
     assert.equal(localNext[1].message, "Custom words.");
-    const cloudNext = (await call(false)).body.result.structuredContent.next;
+    const cloudNext = reply(await call(false)).next;
     assert.equal(cloudNext[0].message, mcpHintEntry("CONFIRM_FREE_PLAN").message);
   });
 
