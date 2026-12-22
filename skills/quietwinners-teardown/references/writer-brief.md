@@ -37,10 +37,12 @@ Read it in full before planning figures or writing prose. It sets report structu
 
 ## Step 2: write the draft
 
-Draft `one_pager` and in-scope chapters directly in `{language}` around the locked figures per `writing.md`: write straight from facts instead of translating English, skip buzzwords and stiff "not X, Y" contrasts, claim causes only when evidence supports them, say each point once, and write headings that read naturally in `{language}`.
+Draft `one_pager`, `cover_lines`, and in-scope chapters directly in `{language}` around the locked figures per `writing.md`: write straight from facts instead of translating English, skip buzzwords and stiff "not X, Y" contrasts, claim causes only when evidence supports them, say each point once, and write headings that read naturally in `{language}`.
 
 - Start with `one_pager`: keep `headline` under 20 words and each field to one sentence of about 30 words (30/65 chars in Chinese, 50/80 chars in Japanese, 15/22 words in Korean; see `writing.md` for Spanish, Portuguese, and chapter targets). Precheck it alone with `save_teardown_report` (`dry_run` `true`, `one_pager` only) so a length error does not force you to resend a full draft.
-- For `find-a-direction`, submit `one_pager` plus deeply researched chapters (sections backed by real conclusions only). For `full`, pass `include_scorecard` `true`.
+- For `find-a-direction`, submit `one_pager` plus deeply researched chapters (sections backed by real conclusions only). For `full`, pass `include_scorecard` `true` with `score_basis`.
+- Word the key facts in `cover_lines` (a few plain words each, no citations) and, in `full`, the reason for each score in `score_basis` (one or two cited sentences): findings hold research shorthand that readers should not have to decode.
+- Put the `build` starter prompt whole in one fenced code block, without citations or figures inside, so readers can copy it.
 - Cite `[e12]` / `[e12, e15]` on every factual sentence across chapters and the five `one_pager` fields (no citations in `headline`, no `[fig:...]` in `one_pager`). Double-check every prose number against site research before saving.
 - Place each figure once on a standalone `[fig:id]` paragraph inside its `figures[].chapter`, explain what figures do not show, and never add facts outside site research.
 

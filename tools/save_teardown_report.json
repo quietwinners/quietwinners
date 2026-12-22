@@ -141,7 +141,27 @@
           "additionalProperties": false
         }
       },
-      "include_scorecard": { "type": "boolean", "default": false}
+      "include_scorecard": { "type": "boolean", "default": false},
+      "cover_lines": {
+        "type": "object",
+        "properties": {
+          "growth_engine": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "top_dependency": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "funding": { "type": "string", "minLength": 1, "maxLength": 80 }
+        },
+        "additionalProperties": false
+      },
+      "score_basis": {
+        "type": "object",
+        "properties": {
+          "demand": { "type": "string", "minLength": 1, "maxLength": 400 },
+          "growth": { "type": "string", "minLength": 1, "maxLength": 400 },
+          "entry": { "type": "string", "minLength": 1, "maxLength": 400 },
+          "playbook": { "type": "string", "minLength": 1, "maxLength": 400 },
+          "build": { "type": "string", "minLength": 1, "maxLength": 400 }
+        },
+        "additionalProperties": false
+      }
     },
     "required": ["plan_id", "idempotency_key"],
     "additionalProperties": false

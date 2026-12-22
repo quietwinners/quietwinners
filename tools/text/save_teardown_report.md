@@ -86,7 +86,7 @@ Short section heading, phrased naturally in the report language (hard length lim
 
 ### chapters[].sections[].body
 
-Section prose using paragraphs, bullet lists, and bold emphasis only. Cite evidence as `[e12]` or `[e12, e15]`. Place each figure once after the paragraph that first discusses it, on a standalone paragraph holding only `[fig:figure-id]` inside its `figures[].chapter` (inline `[fig:figure-id]` renders as a link). Explain what figures cannot show, skip buzzwords and stiff contrasts, and claim causes only when evidence supports them.
+Section prose using paragraphs, bullet lists, and bold emphasis only. Put text readers copy whole, such as the `build` starter prompt, in a fenced code block with no evidence ids or figures inside. Cite evidence as `[e12]` or `[e12, e15]`. Place each figure once after the paragraph that first discusses it, on a standalone paragraph holding only `[fig:figure-id]` inside its `figures[].chapter` (inline `[fig:figure-id]` renders as a link). Explain what figures cannot show, skip buzzwords and stiff contrasts, and claim causes only when evidence supports them.
 
 ### chapters[].sections[].takeaway
 
@@ -187,6 +187,46 @@ Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verba
 ### include_scorecard
 
 Set to true to render the five-dimension scorecard from the `scores` findings stored in site research. Omit or leave false if no scorecard was evaluated.
+
+### cover_lines
+
+Short lines that word three key facts for readers at the top of the report, in the report language. Findings are written in research shorthand, so without its line a fact is left out or shown only in general terms. Write a few plain words each, not a sentence, with no evidence ids or figures: the report lists the sources of the finding next to the line.
+
+### cover_lines.growth_engine
+
+What brings most of the growth, from `engine.primary` (such as "Free converter pages that rank on Google"). Say how it works instead of naming the pattern.
+
+### cover_lines.top_dependency
+
+What the site depends on most, from `top_dependency.fact` (such as "Google search").
+
+### cover_lines.funding
+
+How the site is funded, from `team.funding` (such as "Self-funded"). Omit it when no finding says so.
+
+### score_basis
+
+Why each dimension got its score, in one or two sentences for readers, shown with the scorecard when `include_scorecard` is true. Give the facts behind the score with evidence ids (`[e12]`); leave out the score itself, rubric wording, question ids, and figures.
+
+### score_basis.demand
+
+Why `scores.demand` came out as it did: who uses or pays for the site, and how well that is proven.
+
+### score_basis.growth
+
+Why `scores.growth` came out as it did: which moves brought users, and how well that is proven.
+
+### score_basis.entry
+
+Why `scores.entry` came out as it did: what current options leave open for a newcomer, or what blocks the way.
+
+### score_basis.playbook
+
+Why `scores.playbook` came out as it did: what a newcomer could copy, and what they could not get.
+
+### score_basis.build
+
+Why `scores.build` came out as it did: what one person with an AI coding assistant can put together quickly, and what slows them down.
 
 ## Local parameters
 

@@ -22,16 +22,32 @@ Keep `headline` under 20 words and each field to one sentence of about 30 words 
 - Key numbers already sit beside `one_pager` on the web, so focus on *why* it grew, *which* channels worked, and *how firm* revenue is instead of reciting raw figures.
 - State revenue basis (verified, self-reported, or estimated) once in `one_pager.revenue`; do not repeat that label later.
 
+### Words for key facts and scores (`cover_lines`, `score_basis`)
+
+The report opens with key facts and, in `full`, the scorecard. Findings hold research shorthand, so you supply the words, in `language`:
+
+| Field | What it says | Source question |
+|---|---|---|
+| `cover_lines.growth_engine` | What brings most of the growth | `engine.primary` |
+| `cover_lines.top_dependency` | What the site depends on most | `top_dependency.fact` |
+| `cover_lines.funding` | How the site is funded | `team.funding` |
+| `score_basis.demand`, `growth`, `entry`, `playbook`, `build` | Why the dimension got its score | `scores.*` |
+
+- Cover lines: a few plain words (about 8, or 14 characters in Chinese and 25 in Japanese), not a sentence, no evidence IDs. Skip a line whose question has no answer.
+  - Bad: "seo-led: programmatic tool pages (~76% organic)". Good: "Free converter pages that rank on Google".
+- Score basis: one or two sentences with the facts behind the score, cited with `[e12]`. Leave out the score, rubric wording, and question names.
+  - Bad: "Tier 4 on `usage.evidence`; persistence unverified [e20]." Good: "Bakeries pay for it and praise it on forums, but nothing public shows how many renew [e20, e28]."
+
 ### What each mode submits
 
-- `quick`: `one_pager` only; omit `chapters` and `figures`.
-- `find-a-direction`: `one_pager` plus deeply researched chapters (typically `demand`, `growth`, `entry`, `playbook`, `build`, plus any chapter expanded by `focus`), keeping only sections backed by real findings.
-- `full`: `one_pager`, all six chapters in order, and `include_scorecard: true` (the server renders the five-dimension scorecard from `scores`; do not repeat those scores in prose).
+- `quick`: `one_pager` and `cover_lines`; omit `chapters` and `figures`.
+- `find-a-direction`: `one_pager` and `cover_lines` plus deeply researched chapters (typically `demand`, `growth`, `entry`, `playbook`, `build`, plus any chapter expanded by `focus`), keeping only sections backed by real findings.
+- `full`: `one_pager`, `cover_lines`, all six chapters in order, and `include_scorecard: true` with `score_basis` (the server renders the five-dimension scorecard from `scores`; do not repeat those scores in prose).
 - `focus`-only plans (no `mode`) do not save a report; close them with `confirm_teardown_plan` (`action: "complete"`) and answer in chat.
 
 ### The six chapters
 
-Use standard `key` values and English titles (or natural equivalents in `language`). Each chapter takes `key`, `title`, optional `subtitle`, and ordered `sections[]`. Each section takes a short `heading`, `body` (paragraphs, bullet lists, and bold emphasis only; no Markdown headings or tables inside `body`), and optional one-sentence `takeaway`.
+Use standard `key` values and English titles (or natural equivalents in `language`). Each chapter takes `key`, `title`, optional `subtitle`, and ordered `sections[]`. Each section takes a short `heading`, `body` (paragraphs, bullet lists, and bold emphasis only; no Markdown headings or tables inside `body`), and optional one-sentence `takeaway`. Text readers copy whole, such as the starter prompt, goes in a fenced code block.
 
 | `key` | View id | Title | Questions answered | Site research units / questions |
 |---|---|---|---|---|
@@ -47,7 +63,7 @@ Use standard `key` values and English titles (or natural equivalents in `languag
 The labels below define section order, not literal heading text. Write every section `heading` so a reader scanning the page gets the point (Rule 8):
 
 - `playbook`: (1) Worth borrowing (tactics plus conditions); (2) Not worth borrowing (paths that failed or depend on hard-to-copy edges); (3) Other angles (ideas worth noting); (4) Where to enter (always last: weighed directions and final pick, ending with one sentence naming the angle `build` carries out).
-- `build`: (1) Entry angle (what this version builds and how it differs; state it in the chapter `subtitle` and first sentence); (2) Starter prompt (written to an AI coding assistant in first person, `I`); (3) Build steps; (4) Blockers; (5) First users.
+- `build`: (1) Entry angle (what this version builds and how it differs; state it in the chapter `subtitle` and first sentence); (2) Starter prompt (written to an AI coding assistant in first person, `I`, whole in one fenced code block so readers can copy it with one click; no evidence IDs or figures inside, cite its facts in the prose around it); (3) Build steps; (4) Blockers; (5) First users.
 
 ## Writing rules
 
@@ -188,7 +204,7 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose repeating numbers alre
    - If only unfillable gaps remain (failed `auto_data`, unrunnable judgments, or admission gaps), note any gap that changes a conclusion briefly per Rules 3 and 5 and save normally (they stay in `coverage.missing` and `dry_run` `warnings`).
 2. Fetch findings view by view via `get_site_research` (`views`, `detail: "findings"`), paginating until `next_cursor` is `null`.
 3. Plan every figure upfront and call `save_teardown_report` (`dry_run: true`, `figures` only; retrieve via `get_task_result` if `pending`). Read resolved values in `figures[].shows` and keep figures fixed while drafting.
-4. Draft `one_pager` and `chapters` around `shows`, run full `dry_run: true` to fix `errors` and review `warnings`, then save with `dry_run: false` and the same `idempotency_key`. Final save completes the plan, so all findings and judgments must be recorded first; unaccepted plans cannot save (`PLAN_CLOSED`), while other states including completed plans can.
+4. Draft `one_pager`, `cover_lines`, `chapters`, and `score_basis` around `shows`, run full `dry_run: true` to fix `errors` and review `warnings`, then save with `dry_run: false` and the same `idempotency_key`. Final save completes the plan, so all findings and judgments must be recorded first; unaccepted plans cannot save (`PLAN_CLOSED`), while other states including completed plans can.
 
 Locking `shows` upfront keeps prose focused on explanation instead of repeating chart numbers.
 
@@ -247,7 +263,7 @@ Use only server-captured assets (home/pricing screenshots, queued public screens
 
 ### What the server checks
 
-`save_teardown_report` checks evidence IDs, figure references and placement (none in `one_pager`), `calc` shape, length limits (`lengths`), and surfaces remaining `coverage.missing` gaps in `warnings`.
+`save_teardown_report` checks evidence IDs, figure references and placement (none in `one_pager`), `calc` shape, code blocks, and length limits (`lengths`). Its `warnings` list remaining `coverage.missing` gaps, key facts and scores that still lack your words, and a starter prompt left outside a code block.
 
 The server does not auto-check prose numbers against cited evidence, so verify every number in prose against site research yourself before saving.
 
