@@ -67,6 +67,8 @@ export type FindingVerdict =
       methodRef: string | null;
       /** Whether it counts towards the rejection limit. A finding that only fell with its evidence does not. */
       counted: boolean;
+      /** Whether posts have to be searched first: the same finding may be fine once they were. */
+      needsSearch: boolean;
     };
 
 export const REJECTION_LIMIT = 3;
@@ -101,6 +103,7 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
   const rejectedEvidence = new Set<string>();
   // Set where the research is what falls short, not the way it was written down
   let method = false;
+  let needsSearch = false;
 
   if (RESERVED_PREFIXES.some((prefix) => f.finding_id.startsWith(prefix))) {
     add(
@@ -131,6 +134,7 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
       ],
       methodRef: null,
       counted: true,
+      needsSearch: false,
     };
   }
 
@@ -223,6 +227,7 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
     !ctx.rejectionLimitReached
   ) {
     method = true;
+    needsSearch = true;
     add(
       ".evidence",
       "search what users post first: call query_data_source with social.mentions (reddit and x, several wordings), then answer from those posts",
@@ -299,5 +304,6 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
     problems,
     methodRef: method ? methodRef(q) : null,
     counted: problems.length > rejectedEvidence.size,
+    needsSearch,
   };
 }

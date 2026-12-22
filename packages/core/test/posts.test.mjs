@@ -160,6 +160,7 @@ describe("answering what users say", () => {
     const unsearched = check(answer(), { postsSearched: false });
     assert.equal(unsearched.accepted, false);
     assert.match(unsearched.problems[0].problem, /search what users post first/);
+    assert.equal(unsearched.needsSearch, true);
     assert.equal(check(answer(), { postsSearched: false, rejectionLimitReached: true }).accepted, true);
     assert.equal(check(answer()).accepted, true);
   });
@@ -169,6 +170,7 @@ describe("answering what users say", () => {
     const [problem] = wrong.problems.filter((p) => p.path.endsWith("evidence[0]"));
     assert.match(problem.problem, /cite a ref that query_data_source gave/);
     assert.equal(wrong.counted, true);
+    assert.equal(wrong.needsSearch, false);
   });
 });
 
