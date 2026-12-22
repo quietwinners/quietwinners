@@ -1312,7 +1312,7 @@ async function handleRecordFindings(
   const notices: McpNotice[] = [];
   let hasUnverified = false;
 
-  const toStore: Array<{ ref: string; item: NewEvidenceInput }> = [];
+  const toStore: Array<{ refs: string[]; item: NewEvidenceInput }> = [];
   const reject = (
     ref: string,
     reasonCode: "QUOTE_NOT_FOUND" | "SITE_UNREACHABLE" | "INVALID_ARGUMENTS",
@@ -1328,20 +1328,31 @@ async function handleRecordFindings(
       screenshot: "none",
     });
   };
-  const storePost = (ref: string, record: PostRecord, quote?: string) => {
-    const line = postEvidenceLine(record, { observedOn: asOfToday, ...(quote ? { quote } : {}) });
-    const same = existingEvidence.find(
-      (e) => e.kind === "quote" && e.url === line.url && e.line.quote === line.quote,
-    );
+  // The same quote or observation is stored once, whichever call or ref it comes under
+  const sameAs = (item: NewEvidenceInput, other: Pick<NewEvidenceInput, "kind" | "url" | "line">) =>
+    other.kind === item.kind &&
+    other.url === item.url &&
+    other.line.quote === item.line.quote &&
+    JSON.stringify(other.line.steps) === JSON.stringify(item.line.steps);
+  const store = (ref: string, item: NewEvidenceInput) => {
+    const same = existingEvidence.find((e) => sameAs(item, e));
     if (same) {
       refToStored.set(ref, same);
-      evidenceOut.push({ ref, evidence_id: same.no, check: "verified", screenshot: "none" });
+      evidenceOut.push({
+        ref,
+        evidence_id: same.no,
+        check: same.check ?? "verified",
+        screenshot: "none",
+      });
       return;
     }
-    toStore.push({
-      ref,
-      item: { kind: "quote", url: String(line.url), check: "verified", source: "host", line },
-    });
+    const pending = toStore.find((entry) => sameAs(item, entry.item));
+    if (pending) pending.refs.push(ref);
+    else toStore.push({ refs: [ref], item });
+  };
+  const storePost = (ref: string, record: PostRecord, quote?: string) => {
+    const line = postEvidenceLine(record, { observedOn: asOfToday, ...(quote ? { quote } : {}) });
+    store(ref, { kind: "quote", url: String(line.url), check: "verified", source: "host", line });
   };
   const postByRef = new Map(posts.map((record) => [String(record.ref), record]));
   for (const ref of citedPosts) {
@@ -1371,42 +1382,36 @@ async function handleRecordFindings(
       const checkStatus =
         checked?.status === "host_quoted_unverified" ? "host_quoted_unverified" : "verified";
       if (checkStatus === "host_quoted_unverified") hasUnverified = true;
-      toStore.push({
-        ref,
-        item: {
+      store(ref, {
+        kind: "quote",
+        url,
+        check: checkStatus,
+        source: "host",
+        line: {
           kind: "quote",
           url,
-          check: checkStatus,
-          source: "host",
-          line: {
-            kind: "quote",
-            url,
-            quote: rawEv.quote,
-            quote_lang: rawEv.quote_lang ?? null,
-            source_name: rawEv.source_name ?? null,
-            title: checked?.title ?? rawEv.title ?? null,
-            published_at: rawEv.published_at ?? null,
-            observed_at: asOfToday,
-            visibility: "public",
-          },
+          quote: rawEv.quote,
+          quote_lang: rawEv.quote_lang ?? null,
+          source_name: rawEv.source_name ?? null,
+          title: checked?.title ?? rawEv.title ?? null,
+          published_at: rawEv.published_at ?? null,
+          observed_at: asOfToday,
+          visibility: "public",
         },
       });
     } else {
-      toStore.push({
-        ref,
-        item: {
+      store(ref, {
+        kind: "observation",
+        url,
+        check: "observation",
+        source: "host",
+        line: {
           kind: "observation",
           url,
-          check: "observation",
-          source: "host",
-          line: {
-            kind: "observation",
-            url,
-            steps: rawEv.steps ?? [],
-            source_name: rawEv.source_name ?? null,
-            observed_at: asOfToday,
-            visibility: "public",
-          },
+          steps: rawEv.steps ?? [],
+          source_name: rawEv.source_name ?? null,
+          observed_at: asOfToday,
+          visibility: "public",
         },
       });
     }
@@ -1419,14 +1424,16 @@ async function handleRecordFindings(
     );
     toStore.forEach((entry, idx) => {
       const ev = stored[idx]!;
-      refToStored.set(entry.ref, ev);
       evidenceByNo.set(ev.no, ev);
-      evidenceOut.push({
-        ref: entry.ref,
-        evidence_id: ev.no,
-        check: ev.check ?? "verified",
-        screenshot: "none",
-      });
+      for (const ref of entry.refs) {
+        refToStored.set(ref, ev);
+        evidenceOut.push({
+          ref,
+          evidence_id: ev.no,
+          check: ev.check ?? "verified",
+          screenshot: "none",
+        });
+      }
     });
   }
   if (hasUnverified) notices.push(notice("QUOTE_UNVERIFIED"));

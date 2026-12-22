@@ -168,6 +168,14 @@ describe("posts cited by their own number", () => {
     assert.equal(again.evidence[0].evidence_id, out.evidence[0].evidence_id);
     assert.equal((await runtime.siteResearch.getEvidence("acme.example")).length, before + 1);
 
+    // The same comment quoted and cited in one call is one piece of evidence
+    const both = await call("record_findings", {
+      ...voices("v4", ["s2-2", "q1"]),
+      evidence: [{ ref: "q1", kind: "quote", url: POST, quote: "I asked for a refund twice and never got one." }],
+    });
+    assert.equal(new Set(both.evidence.map((e) => e.evidence_id)).size, 1);
+    assert.equal((await runtime.siteResearch.getEvidence("acme.example")).length, before + 2);
+
     const unknown = await call("record_findings", voices("v3", ["s9-1"]));
     assert.equal(unknown.evidence[0].check, "rejected");
     assert.equal(unknown.findings[0].result, "rejected");
