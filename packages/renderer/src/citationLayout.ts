@@ -41,6 +41,9 @@ export interface RowFit {
  * Fits source cards into a fixed vertical budget without changing page height on hover or expansion.
  * When an expanded row overflows, sibling rows fold into a compact toggle row; if still too tall,
  * returns a height budget so the caller can clip excerpts on a clean line boundary.
+ *
+ * `limit` is how many rows a group shows at rest when that is not all of them. The current row then
+ * takes the place of the last one instead of adding to them.
  */
 export function fitRows({
   heights,
@@ -49,6 +52,7 @@ export function fitRows({
   area,
   current = null,
   tolerance = 0,
+  limit = heights.length,
 }: {
   heights: readonly number[];
   gap: number;
@@ -56,6 +60,7 @@ export function fitRows({
   area: number;
   current?: { index: number; height: number } | null;
   tolerance?: number;
+  limit?: number;
 }): RowFit {
   const all = heights.map((_, index) => index);
   const stack = (rows: readonly number[]) =>
@@ -77,12 +82,13 @@ export function fitRows({
     return { visible, hidden: all.length - visible.length, budget: null };
   }
 
-  if (stack(all) <= area) return { visible: all, hidden: 0, budget: null };
+  if (limit >= all.length && stack(all) <= area) return { visible: all, hidden: 0, budget: null };
   let visible = [current.index];
   for (const index of all) {
-    if (index === current.index) continue;
+    if (index === current.index || visible.length >= limit) continue;
     const next = [...visible, index].sort((a, b) => a - b);
-    if (stack(next) + fold <= area) visible = next;
+    // Rows that fit at rest have to fit now too, whatever the rounding of measured heights
+    if (stack(next) + fold <= area + 0.5) visible = next;
   }
   const hidden = all.length - visible.length;
   const room = area - (hidden > 0 ? fold : 0) - (stack(visible) - current.height);
@@ -141,4 +147,76 @@ export function marginPiles({
     floor = top + (join ? content : reserved) + gap;
   });
   return { tops, joined };
+}
+
+/** Heights inside a margin group. `fold` is the toggle row together with the gap above it. */
+export interface RowSizes {
+  row: number;
+  gap: number;
+  fold: number;
+}
+
+/** Height of a margin group that shows `shown` of its `count` collapsed rows. */
+export function groupHeight(shown: number, count: number, { row, gap, fold }: RowSizes): number {
+  return shown * row + Math.max(0, shown - 1) * gap + (shown < count ? fold : 0);
+}
+
+/** A margin group keeps at least this many rows. With the toggle row they take the room it reserves. */
+export const LEAST_ROWS = 3;
+
+/**
+ * How many rows each margin group of a section shows at rest: all of them, unless the margin runs
+ * on below the text by more than a row and would leave a gap under it. Then the groups that push
+ * the end down give up rows until the margin ends with the text: the longest one first, and the
+ * next only once that is down to its least, so that as few groups as possible are cut. A group
+ * folds two rows or more, as the toggle row takes the room of one.
+ */
+export function restingRows({
+  anchors,
+  counts,
+  reserves,
+  gaps,
+  sizes,
+  bottom,
+}: {
+  anchors: readonly number[];
+  counts: readonly number[];
+  reserves: readonly number[];
+  gaps: readonly number[];
+  sizes: RowSizes;
+  /** Where the text ends, less the space kept below the last group. */
+  bottom: number;
+}): number[] {
+  const rows = [...counts];
+  const last = rows.length - 1;
+  const reserve = reserves[last] ?? 0;
+  // Level with its block, the last group still keeps room for expanding a row
+  const floor = Math.max(bottom, (anchors[last] ?? 0) + reserve);
+  const place = () => {
+    const contents = rows.map((shown, k) => groupHeight(shown, counts[k] ?? 0, sizes));
+    const { tops } = marginPiles({ anchors, contents, reserves, gaps });
+    return { tops, over: (tops[last] ?? 0) + Math.max(contents[last] ?? 0, reserve) - floor };
+  };
+  let { tops, over } = place();
+  if (over <= sizes.row + sizes.gap) return rows;
+  while (over > 0.5) {
+    let first = last;
+    while (first > 0 && (tops[first] ?? 0) > (anchors[first] ?? 0) + 0.5) first -= 1;
+    let cut = -1;
+    let whole = true;
+    for (let k = first; k <= last; k += 1) {
+      const shown = rows[k] ?? 0;
+      if (shown < (counts[k] ?? 0)) {
+        if (shown <= LEAST_ROWS) continue;
+        cut = k;
+        whole = false;
+        break;
+      }
+      if (shown >= LEAST_ROWS + 2 && shown >= (rows[cut] ?? 0)) cut = k;
+    }
+    if (cut < 0) break;
+    rows[cut] = (rows[cut] ?? 0) - (whole ? 2 : 1);
+    ({ tops, over } = place());
+  }
+  return rows;
 }
