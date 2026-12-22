@@ -340,6 +340,17 @@ export function validateSchema(
   return out;
 }
 
+/** The first of a long list of problems and how many more there are, so that fixing these is not taken for fixing all. */
+export function listProblems(
+  problems: readonly McpFieldProblem[],
+  limit: number,
+  path = "",
+): McpFieldProblem[] {
+  const more = problems.length - limit;
+  if (more <= 0) return [...problems];
+  return [...problems.slice(0, limit), { path, problem: `${plural(more, "more problem")} not listed` }];
+}
+
 /**
  * Keeps one entry per distinct mistake. The same mistake in several list items is reported once
  * with a count, so nine alike do not crowd out the others.
@@ -352,11 +363,12 @@ export function summarizeFieldProblems(problems: readonly McpFieldProblem[]): Mc
     if (group) group.paths.add(problem.path);
     else groups.set(key, { first: problem, paths: new Set([problem.path]) });
   }
-  return [...groups.values()].slice(0, MAX_FIELD_PROBLEMS).map(({ first, paths }) =>
+  const distinct = [...groups.values()].map(({ first, paths }) =>
     paths.size === 1
       ? first
       : { ...first, problem: `${first.problem} (and the same in ${plural(paths.size - 1, "more item")})` },
   );
+  return listProblems(distinct, MAX_FIELD_PROBLEMS);
 }
 
 const MOVED_TO_UPDATE_PLAYBOOK_KEYS = new Set([

@@ -41,10 +41,10 @@
             "status": { "$ref": "#/$defs/finding_status" },
             "claim_type": { "$ref": "#/$defs/claim_type" },
             "value": {},
-            "statement": { "type": "string", "minLength": 1, "maxLength": 300 },
+            "statement": { "type": "string", "minLength": 1, "maxLength": 500 },
             "evidence": {
               "type": "array",
-              "maxItems": 20,
+              "maxItems": 50,
               "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,32}$" }
             },
             "sub_items": {
@@ -55,10 +55,10 @@
                 "properties": {
                   "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
                   "status": { "$ref": "#/$defs/sub_item_status", "default": "found" },
-                  "answer": { "type": "string", "minLength": 1, "maxLength": 500 },
+                  "answer": { "type": "string", "minLength": 1, "maxLength": 1000 },
                   "evidence": {
                     "type": "array",
-                    "maxItems": 10,
+                    "maxItems": 30,
                     "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,32}$" }
                   }
                 },
@@ -66,7 +66,7 @@
                 "additionalProperties": false
               }
             },
-            "derivation": { "type": "string", "minLength": 1, "maxLength": 600 },
+            "derivation": { "type": "string", "minLength": 1, "maxLength": 1000 },
             "search_scope": {
               "type": "object",
               "properties": {
@@ -76,7 +76,7 @@
               "required": ["source_types"],
               "additionalProperties": false
             },
-            "reason": { "type": "string", "minLength": 1, "maxLength": 300 },
+            "reason": { "type": "string", "minLength": 1, "maxLength": 500 },
             "event_date": { "$ref": "#/$defs/date" }
           },
           "required": ["finding_id", "question", "level", "status", "statement"],

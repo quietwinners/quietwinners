@@ -1,6 +1,6 @@
 # Category and Timing (`category`)
 
-**Every evidence `quote` must keep the exact original language of the source page; never translate quotes.** Write finding statements and sub-item answers in English by default.
+Quotes stay word for word. Write finding statements and sub-item answers in English by default.
 
 This unit covers three questions placing the site in its market: `category.why_now`, `category.history`, and `category.numbers`. `find-a-direction` requires `category.why_now@quick`; `full` deepens all three. Read existing findings via `get_site_research` (`detail: "findings"`, filtered by `units`) first, then check authoritative external sources: reliable trade press, consultancy reports, public-company filings, or investor research. Stop at `@quick` once the main timing or history driver is backed by site research plus one or two pages; at `@deep`, read two to four external pages, fill every sub-item with original-page evidence, and apply strict source checks on market numbers.
 

@@ -62,10 +62,15 @@ export type FindingVerdict =
       accepted: false;
       reasonCode: FindingReasonCode;
       problems: McpFieldProblem[];
+      /** Section of the method file to read again; null when the research itself was done right. */
       methodRef: string | null;
+      /** Whether it counts towards the rejection limit. A finding that only fell with its evidence does not. */
+      counted: boolean;
     };
 
 export const REJECTION_LIMIT = 3;
+/** Problems listed for one finding; the rest are counted. */
+export const FINDING_PROBLEMS_LISTED = 20;
 const RESERVED_PREFIXES = ["board-", "d-", "official-"] as const;
 
 const ESTIMATED_JUDGMENT_UNITS: ReadonlySet<string> = new Set([
@@ -92,6 +97,9 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
   const add = (path: string, problem: string, code?: string) =>
     problems.push({ path: `${at}${path}`, problem, ...(code ? { code } : {}) });
   const fromEvidence: { reason: "QUOTE_NOT_FOUND" | "SITE_UNREACHABLE" | null } = { reason: null };
+  const rejectedEvidence = new Set<string>();
+  // Set where the research is what falls short, not the way it was written down
+  let method = false;
 
   if (RESERVED_PREFIXES.some((prefix) => f.finding_id.startsWith(prefix))) {
     add(
@@ -120,7 +128,8 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
           problem: `this question was rejected ${REJECTION_LIMIT} times in this plan; record it as uncertain (with derivation) or not_found (with search_scope)`,
         },
       ],
-      methodRef: methodRef(q),
+      methodRef: null,
+      counted: true,
     };
   }
 
@@ -166,6 +175,7 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
     });
     const missing = q.subItems.filter((id) => !seen.has(id));
     if (missing.length) {
+      method = true;
       add(".sub_items", `a deep answer needs every sub-item; missing ${missing.join(", ")}`);
     }
   }
@@ -184,17 +194,18 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
   }
   const scopeRequired = f.status === "not_found" || subNotFound;
   if (scopeRequired && !f.search_scope) {
+    const sources = q.sources.length ? `; this question requires checking ${q.sources.join(", ")}` : "";
+    method ||= q.sources.length > 0;
     add(
       ".search_scope",
-      f.status === "not_found"
-        ? "required when status is not_found"
-        : "required when a sub-item is not_found",
+      `required when ${f.status === "not_found" ? "status" : "a sub-item"} is not_found${sources}`,
     );
   }
   if (scopeRequired && f.search_scope) {
     const checked = new Set(f.search_scope.source_types);
     const skipped = q.sources.filter((source) => !checked.has(source));
     if (skipped.length) {
+      method = true;
       add(
         ".search_scope.source_types",
         `list every source type this question requires checking; missing ${skipped.join(", ")}`,
@@ -208,6 +219,7 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
     f.status !== "not_applicable" &&
     !ctx.postsSearched
   ) {
+    method = true;
     add(
       ".evidence",
       "search what users post first: call query_data_source with social.mentions (reddit and x, several wordings), then answer from those posts",
@@ -225,9 +237,12 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
             : "no evidence with this ref in this call",
         );
       } else if ("rejected" in found) {
+        // The evidence is what needs fixing, so it is named once however often the finding cites it
+        if (rejectedEvidence.has(ref)) return;
+        rejectedEvidence.add(ref);
         add(
           `${path}[${j}]`,
-          `this evidence was rejected (${found.rejected})${found.detail ? `: ${found.detail}` : ""}`,
+          `${ref} was rejected (${found.rejected})${found.detail ? `: ${found.detail}` : ""}. Fix that evidence and send it again with this finding; the citations here can stay as they are`,
         );
         if (found.rejected !== "INVALID_ARGUMENTS" && !fromEvidence.reason) {
           fromEvidence.reason = found.rejected;
@@ -265,14 +280,19 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
       const found = ctx.evidence(ref);
       return found.found && "kind" in found && found.kind === "observation";
     });
-    if (!observed) add(".evidence", "cite at least one hands-on observation (kind observation)");
+    // A rejected observation is already named above; without it there is nothing to observe yet
+    if (!observed && !rejectedEvidence.size) {
+      method = true;
+      add(".evidence", "cite at least one hands-on observation (kind observation)");
+    }
   }
 
   if (!problems.length) return { accepted: true };
   return {
     accepted: false,
     reasonCode: fromEvidence.reason ?? "INVALID_ARGUMENTS",
-    problems: problems.slice(0, 20),
-    methodRef: methodRef(q),
+    problems,
+    methodRef: method ? methodRef(q) : null,
+    counted: problems.length > rejectedEvidence.size,
   };
 }

@@ -4213,7 +4213,7 @@
       "definition": {
         "name": "record_findings",
         "title": "Record evidence and findings",
-        "description": "For research subagents (or main agent working directly or recording host judgments): batch-save evidence and findings in your private Quiet Winners site research. Fetches public URLs to verify quotes; charges only new screenshots (`usage_charges`) within the cap (quote verification fetches cost zero credits up to the cap), and past a cap skips the screenshot or saves `host_quoted_unverified`; slow calls return `pending` with `task_id` for `get_task_result`.\n\n**Keep every `quote` verbatim in the source page's original language; never translate it.** Register evidence first or inline via `ref`. Limits: 40 evidence items and 25 findings per call, `statement` <= 300 chars, sub-item answers <= 500 chars. Save host judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use for reports (`save_teardown_report`), unbacked claims, or questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).\n\nReturns evidence statuses (`verified`, `host_quoted_unverified`, `observation`, `rejected`), finding statuses (`accepted`, `rejected` with `reason_code`, `problems`, `method_ref`), `progress`, `suggested_queries`, and `charged_credits`. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with `search_scope` is accepted.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"assignment_id\":\"asgn_1\",\"evidence\":[{\"ref\":\"q1\",\"kind\":\"quote\",\"url\":\"https://example.com/pricing\",\"quote\":\"Pro plan: $19/month\"}],\"findings\":[{\"finding_id\":\"f1\",\"question\":\"pricing.plans\",\"level\":\"quick\",\"status\":\"supported\",\"claim_type\":\"verified\",\"value\":[{\"plan\":\"Pro\",\"price\":19,\"currency\":\"USD\",\"period\":\"month\"}],\"statement\":\"Pro plans start at $19/month.\",\"evidence\":[\"q1\"]}]}\n{\"plan_id\":\"plan_123\",\"assignment_id\":\"asgn_1\",\"findings\":[{\"finding_id\":\"f2\",\"question\":\"usage.retention_outcome\",\"level\":\"deep\",\"status\":\"not_found\",\"statement\":\"No public retention data found.\",\"search_scope\":{\"source_types\":[\"community\",\"review_sites\",\"our_data\"],\"queries\":[\"example.com churn\"]}}]}\n```",
+        "description": "For research subagents (or the main agent, also for host judgments): save evidence and findings in the private Quiet Winners site research. Checking quotes on their pages costs zero credits; only new screenshots are charged (`usage_charges`). Past the plan's cap, screenshots are skipped and quotes saved as `host_quoted_unverified`. Slow calls return `pending` with `task_id` for `get_task_result`.\n\nQuotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back `rejected` with what to fix; the rest is saved: resend only that one. Save host judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use for reports, unbacked claims, or questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).\n\nReturns evidence as `verified`, `host_quoted_unverified`, `observation`, or `rejected`, findings as `accepted` or `rejected` (with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), `progress`, `suggested_queries`, and `charged_credits`. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with `search_scope` is accepted.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"assignment_id\":\"asgn_1\",\"evidence\":[{\"ref\":\"q1\",\"kind\":\"quote\",\"url\":\"https://example.com/pricing\",\"quote\":\"Pro plan: $19/month\"}],\"findings\":[{\"finding_id\":\"f1\",\"question\":\"pricing.plans\",\"level\":\"quick\",\"status\":\"supported\",\"claim_type\":\"verified\",\"value\":[{\"plan\":\"Pro\",\"price\":19,\"currency\":\"USD\",\"period\":\"month\"}],\"statement\":\"Pro plans start at $19/month.\",\"evidence\":[\"q1\"]}]}\n{\"plan_id\":\"plan_123\",\"assignment_id\":\"asgn_1\",\"findings\":[{\"finding_id\":\"f2\",\"question\":\"usage.retention_outcome\",\"level\":\"deep\",\"status\":\"not_found\",\"statement\":\"No public retention data found.\",\"sub_items\":[{\"id\":\"outcomes\",\"status\":\"not_found\",\"answer\":\"None is public.\"}],\"search_scope\":{\"source_types\":[\"community\",\"review_sites\",\"our_data\"]}}]}\n```",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -4256,7 +4256,7 @@
                     "maxLength": 2048
                   },
                   "quote": {
-                    "description": "**Keep the verbatim text in the source page's original language; never translate it.** Required for `quote`; must match text on `url` verbatim (`QUOTE_NOT_FOUND` otherwise). Keep to one short contiguous excerpt (up to 125 chars, or your fetch tool's verbatim limit if lower) without joining separate passages with ellipses. Omit for `observation`.",
+                    "description": "**Copy the text word for word in the source page's original language; never translate or paraphrase it.** Required for `quote`; must match text on `url` exactly (`QUOTE_NOT_FOUND` otherwise), so open the page instead of copying a search snippet. Keep to one short contiguous excerpt (up to 125 chars, or your fetch tool's verbatim limit if lower) without joining separate passages with ellipses. Omit for `observation`.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 500
@@ -4345,15 +4345,15 @@
                     "description": "Structured answer matching the question's registry format (date, enum, list, range, or text). Omit for `not_found` or `not_applicable`."
                   },
                   "statement": {
-                    "description": "One- or two-sentence factual conclusion summarizing the finding (required, up to 300 characters). Write in English by default; Chinese is allowed only when both the site and report language are Chinese.",
+                    "description": "One- or two-sentence factual conclusion summarizing the finding (required; aim for under 300 characters). Write in English by default; Chinese is allowed only when both the site and report language are Chinese.",
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 300
+                    "maxLength": 500
                   },
                   "evidence": {
                     "description": "Supporting permanent `evidence_id` values from earlier calls, same-call temporary `ref` ids, or the `ref` of a post from `query_data_source` (such as s3-7), which is saved as evidence here. Required for supported, refuted, or evidence-backed claims.",
                     "type": "array",
-                    "maxItems": 20,
+                    "maxItems": 50,
                     "items": {
                       "type": "string",
                       "pattern": "^[A-Za-z0-9_-]{1,32}$"
@@ -4382,15 +4382,15 @@
                           "default": "found"
                         },
                         "answer": {
-                          "description": "Short factual answer for this sub-item (up to 500 characters).",
+                          "description": "Short factual answer for this sub-item (aim for under 500 characters).",
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 500
+                          "maxLength": 1000
                         },
                         "evidence": {
                           "description": "Permanent `evidence_id` values, same-call `ref` ids, or post `ref`s from `query_data_source` backing this sub-item.",
                           "type": "array",
-                          "maxItems": 10,
+                          "maxItems": 30,
                           "items": {
                             "type": "string",
                             "pattern": "^[A-Za-z0-9_-]{1,32}$"
@@ -4408,7 +4408,7 @@
                     "description": "Reasoning or calculation behind an estimate, uncertain conclusion, or inferred sub-item. Required when `status` is `uncertain`, `claim_type` is `estimated`, or any sub-item is `inferred`; optional otherwise.",
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 600
+                    "maxLength": 1000
                   },
                   "search_scope": {
                     "description": "Sources and queries checked. Required when `status` is `not_found`, when any sub-item is `not_found`, or after `QUESTION_REJECTION_LIMIT`; omit otherwise.",
@@ -4444,7 +4444,7 @@
                     "description": "Brief explanation of why this question does not apply. Required when `status` is `not_applicable`; omit otherwise.",
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 300
+                    "maxLength": 500
                   },
                   "event_date": {
                     "description": "Optional YYYY-MM-DD date when the event, claim, or metric occurred. Omit if unknown or not applicable.",
@@ -4969,7 +4969,7 @@
           "QUOTE_NOT_FOUND",
           "SITE_UNREACHABLE"
         ],
-        "local_description": "For research subagents (or main agent working directly or recording host judgments): batch-save evidence and findings in this self-hosted server's Quiet Winners site research. Fetches public URLs to verify quotes at zero cost; slow calls return `pending` with `task_id` for `get_task_result`.\n\n**Keep every `quote` verbatim in the source page's original language; never translate it.** Register evidence first or inline via `ref`. Limits: 40 evidence items and 25 findings per call, `statement` <= 300 chars, sub-item answers <= 500 chars. Save host judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use for reports (`save_teardown_report`), automatic data, unbacked claims, or questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).\n\nReturns evidence statuses (`verified`, `host_quoted_unverified`, `observation`, `rejected`), finding statuses (`accepted`, `rejected` with `reason_code`, `problems`, `method_ref`), `progress`, and `suggested_queries`. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with `search_scope` is accepted.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"assignment_id\":\"asgn_1\",\"evidence\":[{\"ref\":\"q1\",\"kind\":\"quote\",\"url\":\"https://example.com/pricing\",\"quote\":\"Pro plan: $19/month\"}],\"findings\":[{\"finding_id\":\"f1\",\"question\":\"pricing.plans\",\"level\":\"quick\",\"status\":\"supported\",\"claim_type\":\"verified\",\"value\":[{\"plan\":\"Pro\",\"price\":19,\"currency\":\"USD\",\"period\":\"month\"}],\"statement\":\"Pro plans start at $19/month.\",\"evidence\":[\"q1\"]}]}\n{\"plan_id\":\"plan_123\",\"assignment_id\":\"asgn_1\",\"findings\":[{\"finding_id\":\"f2\",\"question\":\"usage.retention_outcome\",\"level\":\"deep\",\"status\":\"not_found\",\"statement\":\"No public retention data found.\",\"search_scope\":{\"source_types\":[\"community\",\"review_sites\",\"our_data\"],\"queries\":[\"example.com churn\"]}}]}\n```",
+        "local_description": "For research subagents (or main agent working directly or recording host judgments): batch-save evidence and findings in this self-hosted server's Quiet Winners site research. Fetches public URLs to verify quotes at zero cost; slow calls return `pending` with `task_id` for `get_task_result`.\n\nQuotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back `rejected` with what to fix; the rest is saved: resend only that one. Save host judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use for reports, automatic data, unbacked claims, or questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).\n\nReturns evidence as `verified`, `host_quoted_unverified`, `observation`, or `rejected`, findings as `accepted` or `rejected` (with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), `progress`, and `suggested_queries`. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with `search_scope` is accepted.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"assignment_id\":\"asgn_1\",\"evidence\":[{\"ref\":\"q1\",\"kind\":\"quote\",\"url\":\"https://example.com/pricing\",\"quote\":\"Pro plan: $19/month\"}],\"findings\":[{\"finding_id\":\"f1\",\"question\":\"pricing.plans\",\"level\":\"quick\",\"status\":\"supported\",\"claim_type\":\"verified\",\"value\":[{\"plan\":\"Pro\",\"price\":19,\"currency\":\"USD\",\"period\":\"month\"}],\"statement\":\"Pro plans start at $19/month.\",\"evidence\":[\"q1\"]}]}\n{\"plan_id\":\"plan_123\",\"assignment_id\":\"asgn_1\",\"findings\":[{\"finding_id\":\"f2\",\"question\":\"usage.retention_outcome\",\"level\":\"deep\",\"status\":\"not_found\",\"statement\":\"No public retention data found.\",\"sub_items\":[{\"id\":\"outcomes\",\"status\":\"not_found\",\"answer\":\"None is public.\"}],\"search_scope\":{\"source_types\":[\"community\",\"review_sites\",\"our_data\"]}}]}\n```",
         "local_parameters": {
           "evidence[].screenshot": "Ignored on a self-hosted server, which takes no screenshots: save the quote or observation as text."
         },
