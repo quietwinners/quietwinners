@@ -21,6 +21,8 @@ export function findingIsFresh(reg: Registry, finding: CoverageFinding, now: Dat
   return isFresh(finding.asOf, finding.status === "not_found" ? notFoundTtlDays(days) : days, now);
 }
 
+const EVERY_PARAM = "*";
+
 export function coverageOf(
   reg: Registry,
   findings: readonly CoverageFinding[],
@@ -36,7 +38,8 @@ export function coverageOf(
     for (const l of [1, 2] as const) {
       if (l > level) continue;
       const params = byLevel.get(l) ?? new Set<string>();
-      params.add(finding.param ?? "");
+      // "Does not apply" to the question as a whole answers it for every parameter.
+      params.add(finding.status === "not_applicable" && finding.param === null ? EVERY_PARAM : (finding.param ?? ""));
       byLevel.set(l, params);
     }
     target.set(finding.question, byLevel);
@@ -45,7 +48,10 @@ export function coverageOf(
     const byLevel = table.get(question);
     if (!byLevel) return 0;
     const needed = reg.questions.get(question)?.paramMin ?? 1;
-    for (const l of [2, 1] as const) if ((byLevel.get(l)?.size ?? 0) >= needed) return l;
+    for (const l of [2, 1] as const) {
+      const params = byLevel.get(l);
+      if (params && (params.has(EVERY_PARAM) || params.size >= needed)) return l;
+    }
     return 0;
   };
   return {

@@ -2480,22 +2480,22 @@
         "target": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 160
+          "maxLength": 1000
         },
         "source": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 300
+          "maxLength": 1000
         },
         "scope": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 300
+          "maxLength": 1000
         },
         "result": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 300
+          "maxLength": 1000
         }
       },
       "required": ["kind", "target", "source", "result"],
@@ -2510,12 +2510,12 @@
         "missing": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 300
+          "maxLength": 1000
         },
         "next_step": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 300
+          "maxLength": 1000
         }
       },
       "required": ["missing", "next_step"],

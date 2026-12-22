@@ -8,28 +8,28 @@ Record evidence and findings
 
 For research subagents (or the main agent working directly): save evidence and findings in your private Quiet Winners site research. Fetches public URLs to verify quotes (zero credits up to the cap); charges only new screenshots (`usage_charges`), and past a cap skips the screenshot or saves `host_quoted_unverified`.
 
-Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back `rejected` with what to fix; the rest is saved: resend only that one. Save host judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Each question holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
+Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back `rejected` with what to fix; the rest is saved: resend only that one. Your own judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) go here too. Each question holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
 
-Returns a `summary`, evidence checks (`verified`, `host_quoted_unverified`, `observation`, `rejected`), findings (`accepted`, or `rejected` with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), plan-wide `progress` and spend, `suggested_queries`, and `charged_credits`. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with `search_scope` is accepted.
+Returns a `summary`, evidence checks (`verified`, `host_quoted_unverified`, `observation`, `rejected`), findings (`accepted`, or `rejected` with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), plan-wide `progress` and spend, `suggested_queries`, and `charged_credits`.
 
 Examples:
 ```json
 {"plan_id":"plan_123","card":"pricing","evidence":[{"ref":"q1","kind":"quote","url":"https://example.com/pricing","quote":"Pro plan: $19/month"}],"findings":[{"finding_id":"f1","question":"pricing.plans","level":"quick","status":"supported","claim_type":"verified","value":[{"plan":"Pro","price":19,"currency":"USD","period":"month"}],"statement":"Pro plans start at $19/month.","evidence":["q1"]}]}
-{"plan_id":"plan_123","card":"usage","findings":[{"finding_id":"f2","question":"usage.retention_outcome","level":"deep","status":"not_found","statement":"No public retention data found.","search_scope":{"source_types":["community","review_sites","our_data"],"queries":["example.com churn"]}}]}
+{"plan_id":"plan_123","card":"usage","findings":[{"finding_id":"f2","question":"usage.retention_outcome","level":"deep","status":"not_found","statement":"No public retention data found.","sub_items":[{"id":"outcomes","status":"not_found","answer":"None is public."}],"search_scope":{"source_types":["community","review_sites","our_data"],"queries":["churn"]}}]}
 ```
 
 ## Local description
 
 For research subagents (or the main agent working directly): save evidence and findings in this self-hosted server's Quiet Winners site research. Fetches public URLs to verify quotes at zero cost; slow calls return `pending` with `task_id` for `get_task_result`.
 
-Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back `rejected` with what to fix; the rest is saved: resend only that one. Save host judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Each question holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`. Never use for automatic data.
+Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back `rejected` with what to fix; the rest is saved: resend only that one. Your own judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) go here too. Each question holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
 
-Returns a `summary`, evidence checks (`verified`, `host_quoted_unverified`, `observation`, `rejected`), findings (`accepted`, or `rejected` with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), plan-wide `progress`, and `suggested_queries`. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with `search_scope` is accepted.
+Returns a `summary`, evidence checks (`verified`, `host_quoted_unverified`, `observation`, `rejected`), findings (`accepted`, or `rejected` with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), plan-wide `progress`, and `suggested_queries`.
 
 Examples:
 ```json
 {"plan_id":"plan_123","card":"pricing","evidence":[{"ref":"q1","kind":"quote","url":"https://example.com/pricing","quote":"Pro plan: $19/month"}],"findings":[{"finding_id":"f1","question":"pricing.plans","level":"quick","status":"supported","claim_type":"verified","value":[{"plan":"Pro","price":19,"currency":"USD","period":"month"}],"statement":"Pro plans start at $19/month.","evidence":["q1"]}]}
-{"plan_id":"plan_123","card":"usage","findings":[{"finding_id":"f2","question":"usage.retention_outcome","level":"deep","status":"not_found","statement":"No public retention data found.","search_scope":{"source_types":["community","review_sites","our_data"],"queries":["example.com churn"]}}]}
+{"plan_id":"plan_123","card":"usage","findings":[{"finding_id":"f2","question":"usage.retention_outcome","level":"deep","status":"not_found","statement":"No public retention data found.","sub_items":[{"id":"outcomes","status":"not_found","answer":"None is public."}],"search_scope":{"source_types":["community","review_sites","our_data"],"queries":["churn"]}}]}
 ```
 
 ## Parameters
@@ -96,7 +96,7 @@ Batch of question answers to save (up to 25 per call); save as you go, every thr
 
 ### findings[].finding_id
 
-Caller-chosen stable id for this finding. Reuse the exact same `finding_id` on timeout or rejection retries. Never start with board- or d- (reserved for server-written findings).
+An id you choose. Reuse it when you send the same finding again after a timeout or a rejection. When another question already has it, the reply gives the finding a new one: cite the id in the reply. Never start with board- or d- (reserved for server-written findings).
 
 ### findings[].base_version
 

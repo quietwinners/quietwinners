@@ -140,7 +140,7 @@ describe("one card from start to follow-up", () => {
       const no = first.value.evidence[0].evidence_id;
 
       // Another card answers the same question under an id of its own.
-      const again = pitch({ finding_id: "other-card", evidence: [no], sub_items: pitch().sub_items.map((s) => ({ ...s, evidence: [no] })) });
+      const again = pitch({ finding_id: "other-card", statement: "It sells label printing.", evidence: [no], sub_items: pitch().sub_items.map((s) => ({ ...s, evidence: [no] })) });
       const second = await call("record_findings", { plan_id: planId, card: "recheck", findings: [again] });
       const [refused] = second.value.findings;
       assert.equal(refused.reason_code, "ALREADY_ANSWERED");
@@ -170,11 +170,102 @@ describe("one card from start to follow-up", () => {
         evidence: [{ ref: "q1", kind: "quote", url: `${site.baseUrl}/`, quote: "Paste a recipe and print an FDA label." }],
       });
       const no = value.evidence[0].evidence_id;
-      const answer = (id) => pitch({ finding_id: id, evidence: [no], sub_items: pitch().sub_items.map((s) => ({ ...s, evidence: [no] })) });
+      const answer = (id) => pitch({ finding_id: id, statement: `Read by card ${id}.`, evidence: [no], sub_items: pitch().sub_items.map((s) => ({ ...s, evidence: [no] })) });
       const results = await Promise.all(
         ["a", "b", "c"].map((id) => call("record_findings", { plan_id: planId, card: id, findings: [answer(id)] })),
       );
       assert.deepEqual(results.map((r) => r.value.findings[0].result).sort(), ["accepted", "rejected", "rejected"]);
+    } finally {
+      close();
+    }
+  });
+
+  it("keeps answers apart when cards number their findings alike, and takes a resent one as it stands", async () => {
+    const { call, close } = open();
+    try {
+      const { planId } = await confirmed(call);
+      const unsure = (question, statement) => ({ finding_id: "f1", question, level: "quick", status: "uncertain", claim_type: "estimated", derivation: "One thin source.", statement });
+      const evidence = [{ ref: "q1", kind: "quote", url: `${site.baseUrl}/`, quote: "Paste a recipe and print an FDA label." }];
+      const cited = (f) => ({ ...f, evidence: ["q1"] });
+      const send = (card, f) => call("record_findings", { plan_id: planId, card, evidence, findings: [cited(f)] });
+      const one = await send("audience", unsure("audience.payer", "Bakeries may pay."));
+      const two = await send("category", unsure("category.why_now", "New label rules may help."));
+      assert.equal(one.value.findings[0].finding_id, "f1");
+      assert.equal(two.value.findings[0].finding_id, "category-why-now");
+      const { value } = await call("get_site_research", { site: "example.com", plan_id: planId, detail: "findings", questions: ["audience.payer", "category.why_now"] });
+      assert.deepEqual(value.findings.map((f) => f.finding_id).sort(), ["category-why-now", "f1"]);
+
+      // The reply was lost and the call goes out again: the same answer, not a new version
+      const resent = await send("category", unsure("category.why_now", "New label rules may help."));
+      assert.deepEqual([resent.value.findings[0].result, resent.value.findings[0].version], ["accepted", two.value.findings[0].version]);
+      assert.ok(resent.notices.some((n) => n.code === "CACHED_RESULT"));
+      // A replacement counts on from there, so an old version number never fits the new answer
+      const next = await send("category", { ...unsure("category.why_now", "New rules start in 2027."), base_version: two.value.findings[0].version });
+      assert.equal(next.value.findings[0].version, two.value.findings[0].version + 1);
+      const late = await send("recheck", { ...unsure("category.why_now", "Older words."), base_version: two.value.findings[0].version });
+      assert.equal(late.value.findings[0].reason_code, "ALREADY_ANSWERED");
+    } finally {
+      close();
+    }
+  });
+
+  it("settles the questions asked per direction when no direction applies", async () => {
+    for (const status of ["not_applicable", "uncertain"]) {
+      const { call, close } = open();
+      try {
+        const { planId } = await confirmed(call, { mode: "find-a-direction" });
+        const evidence = [{ ref: "q1", kind: "quote", url: `${site.baseUrl}/`, quote: "Paste a recipe and print an FDA label." }];
+        const base = { finding_id: "dirs", question: "directions.candidates", level: "deep", statement: "The site has shut down." };
+        const finding = {
+          ...base,
+          status,
+          evidence: ["q1"],
+          sub_items: ["candidates", "basis"].map((id) => ({ id, answer: "None stood out.", evidence: ["q1"] })),
+          ...(status === "not_applicable"
+            ? { reason: "The site has shut down." }
+            : { claim_type: "estimated", derivation: "Nothing points to an opening." }),
+        };
+        const { value } = await call("record_findings", { plan_id: planId, card: "directions", evidence, findings: [finding] });
+        assert.equal(value.findings[0].result, "accepted", JSON.stringify(value.findings[0]));
+        const read = await call("get_site_research", { site: "example.com", plan_id: planId });
+        const { missing } = read.value.coverage;
+        // Not applicable settles the questions asked per direction; "uncertain" leaves them open, but not in the way
+        assert.equal(missing.some((ref) => /^(directions\.check|direction_verdict)/.test(ref)), status === "uncertain");
+      } finally {
+        close();
+      }
+    }
+  });
+
+  it("asks again for what the user wants looked up afresh, and offers no card twice", async () => {
+    const { call, close } = open();
+    try {
+      const before = await confirmed(call, { mode: "quick" });
+      const evidence = [{ ref: "q1", kind: "quote", url: `${site.baseUrl}/`, quote: "Paste a recipe and print an FDA label." }];
+      const answer = (statement) => ({ finding_id: "why", question: "category.why_now", level: "deep", status: "uncertain", claim_type: "estimated", derivation: "One source.", statement, evidence: ["q1"] });
+      const reg = (await import("@quietwinners/core")).defaultRegistry();
+      const subs = reg.questions.get("category.why_now").subItems.map((id) => ({ id, answer: "Seen.", evidence: ["q1"] }));
+      const full = (statement) => ({ ...answer(statement), sub_items: subs });
+      await call("confirm_teardown_plan", { action: "cancel", plan_id: before.planId });
+      const first = await confirmed(call);
+      await call("record_findings", { plan_id: first.planId, card: "category", evidence, findings: [full("Old words.")] });
+      await call("confirm_teardown_plan", { action: "cancel", plan_id: first.planId });
+
+      const again = await confirmed(call, { mode: "full", force_refresh_questions: ["category.why_now"] });
+      const overview = async () => (await call("get_site_research", { site: "example.com", plan_id: again.planId, detail: "overview" })).value.overview;
+      const start = await overview();
+      assert.equal(start.answers.find((a) => a.question.startsWith("category.why_now")).status, "missing");
+      assert.ok(start.ready_cards.includes("category"));
+      assert.deepEqual(start.cards_out, []);
+
+      await call("get_site_research", { site: "example.com", plan_id: again.planId, detail: "card", card: "category" });
+      const out = await overview();
+      assert.equal(out.ready_cards.includes("category"), false);
+      assert.deepEqual(out.cards_out, ["category"]);
+
+      const fresh = await call("record_findings", { plan_id: again.planId, card: "category", evidence, findings: [full("New words.")], wrap_up: {} });
+      assert.equal(fresh.value.findings[0].result, "accepted", JSON.stringify(fresh.value.findings[0]));
+      assert.deepEqual((await overview()).cards_out, []);
     } finally {
       close();
     }

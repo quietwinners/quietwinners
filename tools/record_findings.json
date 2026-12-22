@@ -94,22 +94,22 @@
       "wrap_up": {
         "type": "object",
         "properties": {
-          "unfinished": { "type": "array", "maxItems": 12, "items": { "$ref": "#/$defs/unfinished" } },
+          "unfinished": { "type": "array", "maxItems": 40, "items": { "$ref": "#/$defs/unfinished" } },
           "leads": {
             "type": "array",
-            "maxItems": 12,
+            "maxItems": 40,
             "items": {
               "type": "object",
               "properties": {
-                "seen": { "type": "string", "minLength": 1, "maxLength": 300 },
-                "source": { "type": "string", "minLength": 1, "maxLength": 300 },
-                "why": { "type": "string", "minLength": 1, "maxLength": 300 }
+                "seen": { "type": "string", "minLength": 1, "maxLength": 1000 },
+                "source": { "type": "string", "minLength": 1, "maxLength": 1000 },
+                "why": { "type": "string", "minLength": 1, "maxLength": 1000 }
               },
               "required": ["seen", "source", "why"],
               "additionalProperties": false
             }
           },
-          "dead_ends": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/dead_end" } }
+          "dead_ends": { "type": "array", "maxItems": 60, "items": { "$ref": "#/$defs/dead_end" } }
         },
         "additionalProperties": false
       },
@@ -122,7 +122,7 @@
           "properties": {
             "lead_id": { "type": "string", "pattern": "^l[1-9][0-9]*$" },
             "decision": { "type": "string", "enum": ["new_card", "existing_card", "concluded", "parked", "not_used"] },
-            "note": { "type": "string", "minLength": 1, "maxLength": 300 }
+            "note": { "type": "string", "minLength": 1, "maxLength": 1000 }
           },
           "required": ["lead_id", "decision"],
           "additionalProperties": false

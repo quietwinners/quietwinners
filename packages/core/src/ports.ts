@@ -129,6 +129,8 @@ export interface StoredPlanScope {
   background: Record<string, LevelName>;
   not_tested: Record<string, LevelName>;
   cards: Card[];
+  /** Questions the user asked to look up afresh: answers from before this plan do not count for them. */
+  force_refresh_questions?: string[];
   /** What the plan's cards left behind and what became of their leads, oldest first. */
   notes: PlanNoteEntry[];
 }
@@ -317,6 +319,8 @@ export interface CollectedSourceItem {
   asOf?: string;
   evidence?: NewEvidenceInput[];
   panel?: { block: string; data: unknown };
+  /** Texts people wrote, for a question whose records are read by number. */
+  records?: unknown[];
   /** What the source read on the site itself; comes with `admission.identity`. */
   visit?: SiteVisit;
   error?: string;

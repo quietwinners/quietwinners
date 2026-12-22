@@ -1077,9 +1077,12 @@ export class SqliteSiteResearchStore
     try {
       const maxRow = this.db
         .prepare(
-          "SELECT COALESCE(MAX(version), 0) AS max_v FROM findings WHERE host = ? AND layer = ? AND finding_id = ?",
+          // Answers to one question count their versions together, whatever id they came with, so a
+          // version names one answer and an old one is never mistaken for its successor.
+          `SELECT COALESCE(MAX(version), 0) AS max_v FROM findings
+           WHERE host = ? AND layer = ? AND (finding_id = ? OR (question = ? AND param IS ?))`,
         )
-        .get(host, finding.layer, finding.findingId) as { max_v: number };
+        .get(host, finding.layer, finding.findingId, finding.question, finding.param) as { max_v: number };
       const version = Number(maxRow.max_v) + 1;
 
       if (finding.state === "valid") {

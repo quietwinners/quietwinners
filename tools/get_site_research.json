@@ -113,6 +113,7 @@
             }
           },
           "ready_cards": { "type": "array", "items": { "$ref": "#/$defs/card_name" } },
+          "cards_out": { "type": "array", "items": { "$ref": "#/$defs/card_name" } },
           "waiting_cards": {
             "type": "array",
             "items": {
@@ -139,7 +140,7 @@
           },
           "open_leads": { "type": "array", "items": { "$ref": "#/$defs/lead" } }
         },
-        "required": ["answers", "ready_cards", "waiting_cards", "ready_judgments", "outdated_judgments", "open_leads"]
+        "required": ["answers", "ready_cards", "cards_out", "waiting_cards", "ready_judgments", "outdated_judgments", "open_leads"]
       },
       "card": {
         "type": "object",

@@ -4,6 +4,9 @@ import { describe, test } from "node:test";
 
 import {
   asCardInput,
+  clip,
+  findingIdFor,
+  storable,
   answerConflict,
   answerMarks,
   buildBaseline,
@@ -788,5 +791,35 @@ describe("what a complete draft owes the research", () => {
     assert.match(warnings[0].problem, /scores\.demand after audience\.job/);
     assert.match(warnings[1].problem, /l1 \(A sister site\)/);
     assert.deepEqual(looseEndWarnings(reg, { findings: [input, score], notes: foldNotes([]), now: NOW }), []);
+  });
+});
+
+describe("answers from agents that do not know of each other", () => {
+  test("a finding keeps the id it came with unless another question has it", () => {
+    const has = [finding("pricing.plans", { findingId: "f1" }), finding("origin.launch", { findingId: "origin-pivots" })];
+    const id = (question, patch = {}) => findingIdFor(has, { findingId: "f1", question, param: null, replaces: null, ...patch });
+    assert.equal(id("pricing.plans"), "f1");
+    assert.equal(id("audience.job"), "audience-job");
+    assert.equal(id("origin.pivots"), "origin-pivots-2");
+    assert.equal(id("audience.job", { replaces: "a7" }), "a7");
+    assert.equal(id("audience.job", { findingId: "f2" }), "f2");
+  });
+
+  test("questions asked per direction are not missing when research found no direction", () => {
+    const required = { "directions.candidates": "deep", "directions.check": "deep", "direction_verdict.verdict": "deep" };
+    const none = finding("directions.candidates", { status: "uncertain", value: null });
+    assert.deepEqual(unansweredProblems(reg, required, [none]), []);
+    const some = finding("directions.candidates", { value: [{ id: "uk-labels", title: "UK labels" }] });
+    assert.match(unansweredProblems(reg, required, [some])[0].problem, /direction_verdict\.verdict@deep, directions\.check@deep/);
+    // Not looked at yet is not the same as none
+    assert.match(unansweredProblems(reg, required, [])[0].problem, /directions\.candidates@deep/);
+  });
+
+  test("text is cut and cleaned so that a database takes it", () => {
+    assert.equal(clip("ab\u{1F600}cd", 3), "ab");
+    assert.equal(clip("ab\u{1F600}cd", 4), "ab\u{1F600}");
+    assert.equal(storable("a\u0000b\uD83Dc\u{1F600}"), "abc\u{1F600}");
+    const text = `${"word ".repeat(2_399)}xxxx\u{1F600} and more`;
+    for (const { text: cut } of fitExcerpts([{ page: "home", url: "https://example.com", text }])) assert.equal(storable(cut), cut);
   });
 });

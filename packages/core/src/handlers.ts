@@ -3,6 +3,8 @@ import { createHash, randomUUID } from "node:crypto";
 
 import { defaultRegistry, MCP_TOOL_NAMES, type McpErrorCode, type McpToolName } from "./contract.js";
 import {
+  countedFindings,
+  findingIdFor,
   answerConflict,
   currentAnswer,
   type DataOutcome,
@@ -13,6 +15,8 @@ import {
 } from "./answers.js";
 import { buildBaseline, type SiteVisit } from "./baseline.js";
 import {
+  candidateDirections,
+  cardOpenedEntry,
   asCardInput,
   cardInputs,
   foldNotes,
@@ -91,6 +95,8 @@ import {
 } from "./planner.js";
 import { isOpenPlanStatus, nextPlanStatus } from "./planStatus.js";
 import {
+  POSTS_PAGE_CHARS,
+  hasTextRecords,
   findPostQuote,
   isPostRef,
   isRedditUrl,
@@ -104,6 +110,7 @@ import {
   mentionsNotCovered,
   postPage,
   postsByRef,
+  textQuestions,
 } from "./posts.js";
 import {
   alignPlaybookStepIds,
@@ -282,15 +289,15 @@ function judgmentFindingId(question: string, param: string | null): string {
   return dataFindingId(question, param ? createHash("sha256").update(param).digest("hex") : null);
 }
 
-/** The records a query left with its finding, numbered when they are posts. */
+/** The records a query left with its finding, numbered when they are texts. */
 function storedRecords(finding: StoredFinding): PostRecord[] {
   const records = finding.extra?.records;
   return Array.isArray(records) ? (records as PostRecord[]) : [];
 }
 
-/** Every post and comment `social.mentions` has returned for a site. */
+/** Every post, comment and other text the data questions have returned for a site. */
 function storedPosts(findings: readonly StoredFinding[]): PostRecord[] {
-  return findings.filter((f) => f.question === POSTS_QUESTION).flatMap(storedRecords);
+  return findings.filter((f) => hasTextRecords(f.question)).flatMap(storedRecords);
 }
 
 function presentFinding(f: StoredFinding, reg: Registry, now: Date): Record<string, unknown> {
@@ -854,6 +861,9 @@ async function executeConfirmPlan(
       background: levelsRecord(scopeReq.background),
       not_tested: levelsRecord(scopeReq.notTested),
       cards,
+      ...(payload.scope.forceRefreshQuestions?.length
+        ? { force_refresh_questions: [...payload.scope.forceRefreshQuestions] }
+        : {}),
       notes: [],
     },
     taskId,
@@ -947,26 +957,37 @@ async function executeConfirmPlan(
           not_found: "not_found",
           not_applicable: "not_applicable",
         } as const;
-        await ports.siteResearch.writeFinding(payload.host, {
-          layer: "private",
-          findingId: dataFindingId(src.question, null),
-          question: src.question,
-          param: null,
-          level: "quick",
-          status: statusMap[item.status],
-          state: "valid",
-          claimType: item.status === "ok" ? (item.claimType ?? "verified") : null,
-          value: item.status === "ok" ? (item.value ?? null) : null,
-          statement: item.statement ?? `${src.question}: ${item.status}`,
-          subItems: null,
-          extra: item.asOf ? { data_as_of: item.asOf } : null,
-          evidenceNos: evRows.map((e) => e.no),
-          source: "local",
-          planId,
-          assignmentId: null,
-          asOf: asOfToday,
-          registryVersion: reg.version,
-        });
+        const status = statusMap[item.status];
+        const store = async (textNo: number | null) =>
+          ports.siteResearch.writeFinding(payload.host, {
+            layer: "private",
+            findingId: dataFindingId(src.question, null),
+            question: src.question,
+            param: null,
+            level: "quick",
+            status,
+            state: "valid",
+            claimType: item.status === "ok" ? (item.claimType ?? "verified") : null,
+            value: item.status === "ok" ? (item.value ?? null) : null,
+            statement: item.statement ?? `${src.question}: ${item.status}`,
+            subItems: null,
+            extra:
+              item.asOf || textNo !== null
+                ? {
+                    ...(item.asOf ? { data_as_of: item.asOf } : {}),
+                    ...(textNo === null ? {} : { records: numberPosts(item.records ?? [], textNo) }),
+                  }
+                : null,
+            evidenceNos: evRows.map((e) => e.no),
+            source: "local",
+            planId,
+            assignmentId: null,
+            asOf: asOfToday,
+            registryVersion: reg.version,
+          });
+        if (hasTextRecords(src.question) && item.records?.length) {
+          await withTextNumber(ports, payload.host, async (textNo) => void (await store(textNo)));
+        } else await store(null);
         await ports.siteResearch.updatePlanSource(planId, src.question, {
           status: item.status,
           asOf: asOfToday,
@@ -1088,7 +1109,8 @@ async function handleGetSiteResearch(
     plan = await ports.siteResearch.findOpenPlan(site.host);
   }
   const findings = (await ports.siteResearch.getFindings(site.host)).filter((f) => f.state === "valid");
-  const coverage = coverageOf(reg, findings, now);
+  const counted = plan ? planFindings(plan, findings) : findings;
+  const coverage = coverageOf(reg, counted, now);
   const only = questionFilter(reg, args.views, args.units, args.questions);
   const planTarget = plan ? requirementFrom(plan.scope.required) : null;
   const target = filteredReq(
@@ -1197,7 +1219,7 @@ async function handleGetSiteResearch(
     }
     const board = {
       plan,
-      findings,
+      findings: counted,
       coverage,
       sources,
       notes: foldNotes(plan.scope.notes),
@@ -1207,6 +1229,7 @@ async function handleGetSiteResearch(
       value.overview = planOverview(ports, reg, board, only);
     } else {
       value.card = await cardPack(ports, reg, board, args, only);
+      if (isOpenPlanStatus(plan.status)) await noteCardOpened(ports, reg, plan, args.card, only);
       // A card's own next step is its research; the plan's next steps belong to the main agent.
       return okOutcome(value);
     }
@@ -1293,6 +1316,10 @@ async function handleGetSiteResearch(
   return okOutcome(value, next.length ? { next } : {});
 }
 
+/** The findings that count for a plan: without the old answers to questions the user wants looked up afresh. */
+const planFindings = (plan: StoredPlan, findings: readonly StoredFinding[]): readonly StoredFinding[] =>
+  countedFindings(findings, { id: plan.id, lookUpAgain: plan.scope.force_refresh_questions });
+
 /** Everything the overview and a card read about a plan. */
 interface PlanBoard {
   plan: StoredPlan;
@@ -1328,6 +1355,21 @@ function planOverview(
     only,
     serverReadsInputs: !ports.judgmentRunner.unjudgedOnly,
     now: board.now,
+  });
+}
+
+/** Remembers that an agent fetched a card, so the overview does not offer it a second time. */
+async function noteCardOpened(
+  ports: CorePorts,
+  reg: Registry,
+  plan: StoredPlan,
+  name: unknown,
+  only: ReadonlySet<string> | null,
+): Promise<void> {
+  const picked = pickCard(reg, plan.scope, name, only);
+  await ports.siteResearch.appendPlanNotes(plan.id, (stored) => {
+    const entry = cardOpenedEntry(foldNotes(stored), picked);
+    return entry ? [entry] : [];
   });
 }
 
@@ -1418,6 +1460,17 @@ async function oneAtATime<T>(ports: CorePorts, host: string, write: () => Promis
   } finally {
     if (lines.get(host) === turn) lines.delete(host);
   }
+}
+
+/**
+ * Gives a set of texts the next query number of the site and writes them in the same turn, so two
+ * searches that come back together never hand out the same numbers.
+ */
+async function withTextNumber(ports: CorePorts, host: string, write: (queryNo: number) => Promise<void>): Promise<void> {
+  await oneAtATime(ports, host, async () => {
+    const valid = (await ports.siteResearch.getFindings(host)).filter((f) => f.state === "valid");
+    await write(lastPostQueryNo(storedPosts(valid)) + 1);
+  });
 }
 
 async function handleRecordFindings(
@@ -1659,13 +1712,7 @@ async function handleRecordFindings(
 
   const candidateFinding = currentFindings.find((f) => f.question === "directions.candidates");
   const candidateIds =
-    candidateFinding && Array.isArray(candidateFinding.value)
-      ? new Set(
-          (candidateFinding.value as Array<{ id?: unknown }>)
-            .map((c) => (typeof c.id === "string" ? c.id : ""))
-            .filter(Boolean),
-        )
-      : null;
+    candidateFinding && Array.isArray(candidateFinding.value) ? candidateDirections([candidateFinding]) : null;
 
   const outcomes = await dataOutcomes(ports, plan);
   // Whether posts were looked for: true once a query ran, and where no source could answer one
@@ -1700,6 +1747,7 @@ async function handleRecordFindings(
     };
   }
 
+  let repeated = false;
   // Judgments last, in registry order, so each one records the inputs it was made on.
   const order = [...findingInputs.entries()].sort(
     ([, a], [, b]) => recordingRank(reg, a.question) - recordingRank(reg, b.question),
@@ -1731,7 +1779,25 @@ async function handleRecordFindings(
       // Read again for every finding: another card may have answered the question meanwhile.
       const stored = await ports.siteResearch.getFindings(plan.host);
       const validNow = stored.filter((f) => f.state === "valid");
-      const current = currentAnswer(validNow, input.question, input.param ?? null);
+      const param = input.param ?? null;
+      const sha = submissionSha(input, resolveNo);
+      const same = validNow.find(
+        (f) => f.planId === plan.id && f.question === q.id && f.param === param && f.extra?.content_sha === sha,
+      );
+      if (same) {
+        // The very answer that stands, sent again after a lost reply.
+        repeated = true;
+        findingsOut[index] = {
+          finding_id: same.findingId,
+          question: same.question,
+          param: same.param,
+          version: same.version,
+          result: "accepted",
+          reason_code: null,
+        };
+        continue;
+      }
+      const current = currentAnswer(planFindings(plan, validNow), input.question, param);
       const conflict = answerConflict(reg, current, {
         index,
         level: input.level,
@@ -1771,11 +1837,10 @@ async function handleRecordFindings(
       });
 
       if (!verdict.accepted) {
-        const sha = submissionSha(input, resolveNo);
-        const same = stored.some(
+        const unchanged = stored.some(
           (f) => f.state === "rejected" && f.planId === plan.id && f.question === q.id && f.extra?.content_sha === sha,
         );
-        if (same) {
+        if (unchanged) {
           // The same words again: say so, and do not count it as another try.
           findingsOut[index] = {
             finding_id: input.finding_id,
@@ -1838,8 +1903,15 @@ async function handleRecordFindings(
         : null;
       const saved = await ports.siteResearch.writeFinding(plan.host, {
         layer: "private",
-        // An update keeps the id the answer already has, so figures that cite it stay right.
-        findingId: current && input.base_version !== undefined ? current.findingId : input.finding_id,
+        findingId: findingIdFor(
+          stored.filter((f) => f.state !== "rejected"),
+          {
+            findingId: input.finding_id,
+            question: q.id,
+            param,
+            replaces: current && input.base_version !== undefined ? current.findingId : null,
+          },
+        ),
         question: input.question,
         param: input.param ?? null,
         level: input.level,
@@ -1850,6 +1922,7 @@ async function handleRecordFindings(
         statement: input.statement,
         subItems: resolvedSubs,
         extra: {
+          content_sha: sha,
           ...(input.derivation ? { derivation: input.derivation } : {}),
           ...(input.search_scope ? { search_scope: input.search_scope } : {}),
           ...(input.reason ? { reason: input.reason } : {}),
@@ -1883,6 +1956,14 @@ async function handleRecordFindings(
     }
   });
 
+  if (repeated) notices.push(notice("CACHED_RESULT"));
+  const none = findingInputs.find(
+    (f, i) =>
+      f.question === "directions.candidates" &&
+      f.status === "not_applicable" &&
+      findingsOut[findingAt[i]!]?.result === "accepted",
+  );
+  if (none) await markDirectionsNotApplicable(ports, reg, plan, none.reason ?? none.statement);
   const leadIds = await storeNotes(ports, plan, {
     card,
     wrapUp,
@@ -1891,7 +1972,7 @@ async function handleRecordFindings(
   });
 
   const updatedFindings = (await ports.siteResearch.getFindings(plan.host)).filter((f) => f.state === "valid");
-  const cov = coverageOf(reg, updatedFindings, now);
+  const cov = coverageOf(reg, planFindings(plan, updatedFindings), now);
   const required = requirementFrom(plan.scope.required);
   const { answered, missing } = openQuestions(required, cov);
 
@@ -1967,6 +2048,39 @@ async function dataOutcomes(ports: CorePorts, plan: StoredPlan): Promise<Map<str
   return out;
 }
 
+/** With no direction to check, the questions asked once per direction do not apply either. */
+async function markDirectionsNotApplicable(
+  ports: CorePorts,
+  reg: Registry,
+  plan: StoredPlan,
+  reason: string,
+): Promise<void> {
+  for (const question of ["directions.check", "direction_verdict.verdict"]) {
+    const level = plan.scope.required[question] ?? plan.scope.background[question];
+    if (!level) continue;
+    await ports.siteResearch.writeFinding(plan.host, {
+      layer: "private",
+      findingId: dataFindingId(question, null),
+      question,
+      param: null,
+      level,
+      status: "not_applicable",
+      state: "valid",
+      claimType: null,
+      value: null,
+      statement: reason,
+      subItems: null,
+      extra: { reason },
+      evidenceNos: [],
+      source: "local",
+      planId: plan.id,
+      assignmentId: null,
+      asOf: ports.clock.now().toISOString().slice(0, 10),
+      registryVersion: reg.version,
+    });
+  }
+}
+
 /** Stores a wrap-up and lead decisions with the plan; returns the ids of the leads just handed in. */
 async function storeNotes(
   ports: CorePorts,
@@ -2003,7 +2117,10 @@ async function storeNotes(
   return leadIds;
 }
 
-/** What is wrong with how a call names what to read: new lookups or posts it already got, not both. */
+/**
+ * What is wrong with how a call names what to read: new lookups, or texts it already got by their
+ * numbers. With neither, a question with text records gives everything it brought so far.
+ */
 export function querySelectionProblems(
   question: string,
   given: { items: unknown; refs: unknown },
@@ -2011,16 +2128,11 @@ export function querySelectionProblems(
   if (given.items !== undefined && given.refs !== undefined) {
     return [{ path: "refs", problem: "send either items to look up or refs of posts already returned, not both" }];
   }
-  if (given.refs !== undefined && question !== POSTS_QUESTION) {
-    return [{ path: "refs", problem: `only posts have refs; use it with question ${POSTS_QUESTION}` }];
+  if (given.refs !== undefined && !hasTextRecords(question)) {
+    return [{ path: "refs", problem: `only texts have refs; use it with question ${textQuestions().join(" or ")}` }];
   }
-  if (given.items === undefined && given.refs === undefined) {
-    return [
-      {
-        path: "items",
-        problem: question === POSTS_QUESTION ? "send items to look up, or refs of posts already returned" : "required",
-      },
-    ];
+  if (given.items === undefined && given.refs === undefined && !hasTextRecords(question)) {
+    return [{ path: "items", problem: "required" }];
   }
   return [];
 }
@@ -2029,7 +2141,7 @@ export function querySelectionProblems(
 export function shownPosts(
   records: readonly PostRecord[],
   params: Readonly<Record<string, unknown>>,
-  page: { from: number; limit?: number },
+  page: { from: number; limit?: number; maxChars?: number },
 ): Record<string, unknown> {
   const shown = postPage(records, { ...page, index: true });
   const notCovered = mentionsNotCovered(params, records.length);
@@ -2043,28 +2155,34 @@ export function shownPosts(
   };
 }
 
-/** The result item for posts asked for by their numbers. */
+/** The result item for texts a site's queries already brought: the ones with these numbers, or all of them. */
 export function readPosts(
   posts: readonly PostRecord[],
-  refs: readonly string[],
+  refs: readonly string[] | null,
   page: { from: number; limit?: number },
 ): Record<string, unknown> {
-  const { records, unknown } = postsByRef(posts, refs);
+  if (!refs && !posts.length) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [{ path: "items", problem: "nothing was fetched for this question yet; send items to look up" }],
+    });
+  }
+  const { records, unknown } = refs ? postsByRef(posts, refs) : { records: posts, unknown: [] as string[] };
   if (unknown.length) {
     throw new McpToolError("INVALID_ARGUMENTS", {
       fields: unknown.map((ref) => ({
-        path: `refs[${refs.indexOf(ref)}]`,
+        path: `refs[${refs!.indexOf(ref)}]`,
         problem: `no post ${ref} in your queries for this site`,
       })),
     });
   }
-  const shown = postPage(records, page);
+  const shown = postPage(records, { ...page, index: !refs });
   return {
-    item: { refs: [...refs] },
+    item: refs ? { refs: [...refs] } : {},
     status: "ok",
     charged_credits: 0,
     evidence_id: null,
-    summary: `${shown.total} posts and comments read earlier in this teardown.`,
+    summary: `${shown.total} texts fetched earlier for this site.`,
+    ...(shown.index ? { index: shown.index } : {}),
     records: shown.records,
     ...(shown.notShown.length ? { not_shown: shown.notShown } : {}),
     total_records: shown.total,
@@ -2091,9 +2209,9 @@ async function handleQueryDataSource(
     throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
   }
 
-  const paramProblems = refs ? [] : [...checkQueryItems(reg, question, rawItems)];
+  const paramProblems = args.items === undefined ? [] : [...checkQueryItems(reg, question, rawItems)];
   const paging = args.cursor !== undefined || args.limit !== undefined;
-  if (paging && !refs && rawItems.length !== 1) {
+  if (paging && args.items !== undefined && rawItems.length !== 1) {
     paramProblems.push({
       path: args.cursor !== undefined ? "cursor" : "limit",
       problem: "paging works only with a single item",
@@ -2107,8 +2225,10 @@ async function handleQueryDataSource(
     throw new McpToolError("INVALID_ARGUMENTS", { fields: paramProblems });
   }
 
-  if (refs) {
-    const posts = storedPosts((await ports.siteResearch.getFindings(plan.host)).filter((f) => f.state === "valid"));
+  if (args.items === undefined) {
+    const valid = (await ports.siteResearch.getFindings(plan.host)).filter((f) => f.state === "valid");
+    // A number names a text whichever question brought it; without numbers the question decides
+    const posts = refs ? storedPosts(valid) : storedPosts(valid.filter((f) => f.question === question));
     return okOutcome({
       status: "done",
       plan_id: plan.id,
@@ -2184,11 +2304,15 @@ async function handleQueryDataSource(
     : [];
   const asOfToday = now.toISOString().slice(0, 10);
   let totalCharged = 0;
-  let postQueryNo = question === POSTS_QUESTION ? lastPostQueryNo(storedPosts(storedFindings)) : 0;
-
-  const paged = (records: readonly unknown[], params: Readonly<CanonicalParams>) => {
-    if (question === POSTS_QUESTION) {
-      return shownPosts(records as PostRecord[], params, { from: page.from, limit: args.limit as number | undefined });
+  // Searches asked for together share one page of posts; what does not fit is in the index
+  const maxChars = Math.floor(POSTS_PAGE_CHARS / Math.max(1, normalizedItems.length));
+  const paged = (records: readonly unknown[], params: Readonly<CanonicalParams>, read = true) => {
+    if (hasTextRecords(question)) {
+      return shownPosts(records as PostRecord[], read ? params : {}, {
+        from: page.from,
+        limit: args.limit as number | undefined,
+        maxChars,
+      });
     }
     const end = page.from + page.size;
     return {
@@ -2215,30 +2339,25 @@ async function handleQueryDataSource(
     }
     const result = fetched[next]!;
     next += 1;
+    // Posts become evidence one by one, when a finding cites them
     const posts = question === POSTS_QUESTION && result.status === "ok";
-    const item = posts
-      ? { ...result, records: numberPosts(result.records, (postQueryNo += 1)), evidence: [] }
-      : result;
-    const paramsSha = shaOf(item.params);
+    const paramsSha = shaOf(result.params);
     let evidenceId: string | null = null;
-    if (item.status === "ok" || item.status === "not_found" || item.status === "not_applicable") {
+    let item = posts ? { ...result, evidence: [] } : result;
+    const store = async (textNo: number | null) => {
+      if (textNo !== null) item = { ...item, records: numberPosts(item.records, textNo) };
+      if (item.status !== "ok" && item.status !== "not_found" && item.status !== "not_applicable") return;
       const evRows = item.evidence?.length
         ? await ports.siteResearch.storeEvidence(plan.host, item.evidence)
         : [];
       evidenceId = evRows[0]?.no ?? null;
-      const findingStatus =
-        item.status === "ok"
-          ? "supported"
-          : item.status === "not_found"
-            ? "not_found"
-            : "not_applicable";
       await ports.siteResearch.writeFinding(plan.host, {
         layer: "private",
         findingId: dataFindingId(question, paramsSha),
         question,
         param: item.params.host ?? stableParamsJson(item.params),
         level: "quick",
-        status: findingStatus,
+        status: item.status === "ok" ? "supported" : item.status,
         state: "valid",
         claimType: item.status === "ok" ? (item.claimType ?? "verified") : null,
         value:
@@ -2261,7 +2380,9 @@ async function handleQueryDataSource(
         totalCharged += item.chargedUnits;
         await ports.billing.charge(plan.id, item.chargedUnits, `q:${plan.id}:${question}:${paramsSha}`);
       }
-    }
+    };
+    if (hasTextRecords(question) && item.status === "ok") await withTextNumber(ports, plan.host, store);
+    else await store(null);
     const resultStatus =
       item.status === "cached"
         ? "cached"
@@ -2276,7 +2397,7 @@ async function handleQueryDataSource(
       charged_credits: credits(item.chargedUnits ?? 0),
       evidence_id: evidenceId,
       summary: item.summary,
-      ...paged(item.records, item.params),
+      ...paged(item.records, item.params, resultStatus === "ok" || resultStatus === "cached"),
       error_code: item.errorCode,
     });
   }
@@ -2614,7 +2735,7 @@ async function handleSaveTeardownReport(
   ];
   const complete = isCompleteDraft(draft, plan.mode);
   if (complete || saving) {
-    errors.push(...unansweredProblems(reg, plan.scope.required, validFindings));
+    errors.push(...unansweredProblems(reg, plan.scope.required, planFindings(plan, validFindings)));
     warnings.push(
       ...selfReportedWarnings(draft, validFindings, refs.numbersOf),
       ...looseEndWarnings(reg, { findings: validFindings, notes: foldNotes(plan.scope.notes), now }),

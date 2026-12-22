@@ -56,6 +56,41 @@ export function answerConflict(
     : null;
 }
 
+/**
+ * The id a new answer is stored under. An answer that replaces another keeps its id; otherwise the id
+ * sent is used, unless another question already has it: agents number their findings without knowing
+ * of each other, so such an answer is named after its question instead.
+ */
+export function findingIdFor(
+  findings: readonly Pick<ResearchFinding, "findingId" | "layer" | "question" | "param">[],
+  submitted: { findingId: string; question: string; param: string | null; replaces: string | null },
+): string {
+  if (submitted.replaces) return submitted.replaces;
+  const taken = new Set(
+    findings
+      .filter((f) => f.layer === "private" && (f.question !== submitted.question || f.param !== submitted.param))
+      .map((f) => f.findingId),
+  );
+  if (!taken.has(submitted.findingId)) return submitted.findingId;
+  const base = submitted.question.replace(/[._]/g, "-");
+  let id = base;
+  for (let n = 2; taken.has(id); n += 1) id = `${base}-${n}`;
+  return id;
+}
+
+/**
+ * Findings as a plan counts them. A question the user asked to look up afresh has no answer until this
+ * plan has one of its own.
+ */
+export function countedFindings<F extends Pick<ResearchFinding, "question" | "planId">>(
+  findings: readonly F[],
+  plan: { id: string; lookUpAgain: readonly string[] | undefined },
+): readonly F[] {
+  if (!plan.lookUpAgain?.length) return findings;
+  const again = new Set(plan.lookUpAgain);
+  return findings.filter((f) => !again.has(f.question) || f.planId === plan.id);
+}
+
 // ---- Sources that were never read ----
 
 /** How a data question fared in a plan: answered at least once, or tried and failed every time. */

@@ -2,9 +2,21 @@
 // quote from one is found, and the evidence a cited one becomes. Records stay with the query that
 // returned them; only the ones a finding cites are stored as evidence.
 import { findQuote } from "./quote/match.js";
+import { clip, storable } from "./text.js";
 
-/** The data question whose records are posts. */
+/** The data question that searches communities for posts. */
 export const POSTS_QUESTION = "social.mentions";
+
+/**
+ * Data questions whose records are texts people wrote. Each record of theirs has a short number, comes
+ * back whole, can be read again by its number and is cited by it. A record holds `kind`, `platform`,
+ * `url`, `date`, `text`, `author`, the platform's own counts and, when it belongs under another record
+ * (a comment, a transcript), `on` with the address of that one.
+ */
+const TEXT_QUESTIONS: ReadonlySet<string> = new Set([POSTS_QUESTION]);
+
+export const textQuestions = (): string[] => [...TEXT_QUESTIONS];
+export const hasTextRecords = (question: string): boolean => TEXT_QUESTIONS.has(question);
 
 /** Characters of a post kept with its query. */
 export const POST_TEXT_MAX_CHARS = 10_000;
@@ -35,12 +47,12 @@ export function numberPosts(records: readonly unknown[], queryNo: number): PostR
   return records.flatMap((record, index) => {
     if (!record || typeof record !== "object" || Array.isArray(record)) return [];
     const { ref: _ref, ...fields } = record as Record<string, unknown>;
-    const body = text(fields.text);
+    const body = storable(text(fields.text));
     return [
       {
         ref: `s${queryNo}-${index + 1}`,
         ...fields,
-        ...(body ? { text: body.slice(0, POST_TEXT_MAX_CHARS) } : {}),
+        ...(body ? { text: clip(body, POST_TEXT_MAX_CHARS) } : {}),
       },
     ];
   });
@@ -58,7 +70,8 @@ export function lastPostQueryNo(records: Iterable<PostRecord>): number {
 
 // ---- How a reply shows them ----
 
-const isComment = (record: PostRecord) => record.kind === "comment" && !!record.on;
+/** Whether a record is shown under another one: a comment under its post. */
+const isComment = (record: PostRecord) => !!record.on;
 const threadOf = (url: string) => {
   const key = postKeyOf(url);
   return key ? `${key.site}:${key.thread}` : url;
@@ -74,8 +87,11 @@ interface Thread {
 
 /** One post or comment, short number first so a saved reply can be searched by it. */
 function shownPost(record: PostRecord, thread: Thread): PostRecord {
-  const { ref, kind: _kind, on: _on, title, text: body, platform, url, comments, ...rest } = record;
-  const facts = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== null && v !== ""));
+  const { ref, kind, on: _on, title, text: body, platform, url, comments, ...rest } = record;
+  const facts = {
+    ...(kind && kind !== "post" && kind !== "comment" ? { kind } : {}),
+    ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== null && v !== "")),
+  };
   if (isComment(record)) {
     return { ref, ...(thread.post ? { reply_to: thread.post.ref } : { url }), ...facts, text: body };
   }
@@ -94,9 +110,12 @@ function shownPost(record: PostRecord, thread: Thread): PostRecord {
 }
 
 const HEAT: ReadonlyArray<[string, string]> = [
+  ["rating", "stars"],
   ["score", "points"],
+  ["points", "points"],
   ["likes", "likes"],
   ["views", "views"],
+  ["shares", "shares"],
   ["comments", "comments"],
 ];
 const INDEX_TITLE_CHARS = 90;
@@ -167,7 +186,8 @@ export function postPage(
   for (const { record, thread } of list.slice(from, from + limit)) {
     const entry = shownPost(record, thread);
     const size = JSON.stringify(entry).length;
-    if (shown.length && size > left) break;
+    // A full page always moves on by one; a smaller share may leave its posts to the index
+    if (size > left && (shown.length || (options.index && options.maxChars !== undefined))) break;
     shown.push(entry);
     left -= size;
   }
@@ -200,7 +220,8 @@ export function postsByRef(
   const out: PostRecord[] = [];
   const seen = new Set<string>();
   const add = (record: PostRecord) => {
-    const key = text(record.url) && !isComment(record) ? threadOfRecord(record) : text(record.ref);
+    // The same thread read twice counts once; reviews that share one page address are different texts.
+    const key = postKeyOf(text(record.url)) && !isComment(record) ? threadOfRecord(record) : text(record.ref);
     if (seen.has(key)) return;
     seen.add(key);
     out.push(record);

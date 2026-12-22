@@ -89,6 +89,8 @@ export type PlanNoteEntry =
       dead_ends: DeadEnd[];
     }
   | { type: "settle_leads"; settled: SettleLeadInput[] }
+  /** An agent fetched a card to work on it. */
+  | { type: "card_opened"; card: string | null; questions: string[] }
   /** A source queried on demand did not come back; an answer to the same question clears it. */
   | { type: "source_failed"; question: string; reason: string };
 
@@ -106,6 +108,8 @@ export interface PlanNotes {
   deadEnds: Array<DeadEnd & { questions: string[] }>;
   /** Cards that handed in a wrap-up. */
   closedCards: ReadonlySet<string>;
+  /** Cards an agent fetched, with their questions; the ones that wrapped up included. */
+  openedCards: ReadonlyArray<{ card: string | null; questions: readonly string[] }>;
   /** Sources queried on demand that did not come back, with the last reason. */
   failedQueries: ReadonlyMap<string, string>;
 }
@@ -120,10 +124,15 @@ export function foldNotes(entries: readonly PlanNoteEntry[]): PlanNotes {
   const leads: StoredLead[] = [];
   const deadEnds: PlanNotes["deadEnds"] = [];
   const closedCards = new Set<string>();
+  const openedCards: Array<{ card: string | null; questions: string[] }> = [];
   const failedQueries = new Map<string, string>();
   for (const entry of entries) {
     if (entry.type === "source_failed") {
       failedQueries.set(entry.question, entry.reason);
+      continue;
+    }
+    if (entry.type === "card_opened") {
+      openedCards.push({ card: entry.card, questions: entry.questions });
       continue;
     }
     if (entry.type === "settle_leads") {
@@ -150,7 +159,7 @@ export function foldNotes(entries: readonly PlanNoteEntry[]): PlanNotes {
       else deadEnds.push({ ...item, questions: entry.questions });
     }
   }
-  return { unfinished, leads, deadEnds, closedCards, failedQueries };
+  return { unfinished, leads, deadEnds, closedCards, openedCards, failedQueries };
 }
 
 /**
@@ -247,9 +256,23 @@ function openNeeds(
   return [...(before.get(question) ?? [])].filter(([dep, level]) => coverage.level(dep) < level);
 }
 
+/** The note to store when an agent fetches a card, or null when the plan already has it. */
+export function cardOpenedEntry(
+  notes: PlanNotes,
+  picked: { card: string | null; levels: ReadonlyMap<string, Level> },
+): PlanNoteEntry | null {
+  const questions = [...picked.levels.keys()].sort();
+  const known = notes.openedCards.some(
+    (o) => o.card === picked.card && o.questions.length === questions.length && o.questions.every((q, i) => q === questions[i]),
+  );
+  return known ? null : { type: "card_opened", card: picked.card, questions };
+}
+
 export interface CardProgress {
   /** Cards nothing holds back that no agent has started. */
   ready: string[];
+  /** Cards an agent fetched that still have open questions and no wrap-up. */
+  out: string[];
   /** Cards that still wait for an answer, with the questions they wait for. */
   waiting: Array<{ card: string; waitingOn: string[] }>;
 }
@@ -257,7 +280,8 @@ export interface CardProgress {
 /**
  * Which cards of a plan can be handed out. A card is ready as soon as every answer it builds on is in,
  * whatever the other cards of its step are doing. `started` names cards that already recorded
- * something or handed in a wrap-up; what those left open is work for a follow-up card.
+ * something or handed in a wrap-up; what those left open is work for a follow-up card. A card whose
+ * open questions are all with agents already, under whatever name, is not ready either.
  */
 export function cardProgress(
   reg: Registry,
@@ -267,16 +291,22 @@ export function cardProgress(
     levels: ReadonlyMap<string, Level>;
     coverage: Pick<SiteResearchCoverage, "level">;
     started: ReadonlySet<string>;
+    notes?: Pick<PlanNotes, "openedCards" | "closedCards">;
   },
 ): CardProgress {
   const before = agentPrerequisites(reg, input.levels);
+  const isOpen = (id: string) => input.coverage.level(id) < (input.levels.get(id) ?? 0);
+  const withAgents = (input.notes?.openedCards ?? []).filter(
+    (o) => !(o.card !== null && input.notes!.closedCards.has(o.card)) && o.questions.some(isOpen),
+  );
+  const handedOut = new Set(withAgents.flatMap((o) => o.questions));
   const ready: string[] = [];
   const waiting: CardProgress["waiting"] = [];
   for (const card of input.cards) {
     if (card.card === JUDGMENTS_CARD || input.started.has(card.card)) continue;
     const refs = card.questions.flatMap((ref) => parseQuestionRef(ref) ?? []);
     const open = refs.filter((ref) => input.coverage.level(ref.question) < ref.level);
-    if (!open.length) continue;
+    if (!open.length || open.every((ref) => handedOut.has(ref.question))) continue;
     const own = new Set(refs.map((ref) => ref.question));
     const needs: Requirement = new Map();
     for (const ref of open) {
@@ -287,7 +317,18 @@ export function cardProgress(
     if (needs.size) waiting.push({ card: card.card, waitingOn: refsOf(reg, needs) });
     else ready.push(card.card);
   }
-  return { ready, waiting };
+  return { ready, waiting, out: [...new Set(withAgents.flatMap((o) => o.card ?? []))] };
+}
+
+/** Ids of the candidate entry directions research recorded; empty when it found none or none apply. */
+export function candidateDirections(findings: readonly Pick<ResearchFinding, "question" | "value">[]): Set<string> {
+  return new Set(
+    findings.flatMap((f) =>
+      f.question === "directions.candidates" && Array.isArray(f.value)
+        ? (f.value as Array<{ id?: unknown } | null>).flatMap((c) => (typeof c?.id === "string" ? [c.id] : []))
+        : [],
+    ),
+  );
 }
 
 // ---- Judgments ----

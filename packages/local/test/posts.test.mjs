@@ -177,15 +177,33 @@ describe("posts cited by their own number", () => {
     assert.deepEqual(byRef.results[0].records.slice(0, 2).map((r) => r.ref), ["s1-3", "s2-1"]);
     assert.equal(byRef.charged_credits, 0);
     assert.equal(asked.length, 2);
+    // Without items or numbers: everything the site's searches brought, without asking again
+    const all = (await call("query_data_source", { plan_id: planId, question: "social.mentions" })).results[0];
+    assert.equal(all.total_records, 32);
+    assert.equal(all.index.length, 32);
+    assert.equal(asked.length, 2);
     for (const [args, path] of [
       [{ refs: ["s8-1"] }, "refs[0]"],
       [{ refs: ["s1-1"], items: [search] }, "refs"],
-      [{}, "items"],
       [{ question: "traffic.rivals", refs: ["s1-1"] }, "refs"],
     ]) {
       const refused = await dispatchRaw("query_data_source", { plan_id: planId, question: "social.mentions", ...args });
       assert.equal(refused.error.data.fields[0].path, path, JSON.stringify(args));
     }
+  });
+
+  it("gives searches that come back together numbers of their own, and one page between them", async () => {
+    const search = (query) => ({ query, platform: "hacker_news", since: "2026-01-01" });
+    const replies = await Promise.all(
+      ["alpha", "beta"].map((query) => call("query_data_source", { plan_id: planId, question: "social.mentions", items: [search(query)] })),
+    );
+    assert.ok(replies.every((r) => r.results), JSON.stringify(replies).slice(0, 400));
+    const refs = replies.flatMap((r) => r.results[0].records.map((x) => x.ref));
+    assert.equal(new Set(refs).size, refs.length, refs.slice(0, 4).join());
+
+    const many = await call("query_data_source", { plan_id: planId, question: "social.mentions", items: Array.from({ length: 10 }, (_, i) => search(`q${i}`)) });
+    assert.ok(JSON.stringify(many.results.map((r) => r.records)).length < 32_000);
+    for (const r of many.results) assert.equal(r.index.length, 30);
   });
 
   it("stores a post as evidence only when a finding cites it, once", async () => {
@@ -212,7 +230,7 @@ describe("posts cited by their own number", () => {
     assert.equal(new Set(both.evidence.map((e) => e.evidence_id)).size, 1);
     assert.equal((await runtime.siteResearch.getEvidence("acme.example")).length, before + 2);
 
-    const unknown = await call("record_findings", voices("v3", ["s9-1"]));
+    const unknown = await call("record_findings", voices("v3", ["s99-1"]));
     assert.equal(unknown.evidence[0].check, "rejected");
     assert.equal(unknown.findings[0].result, "rejected");
   });

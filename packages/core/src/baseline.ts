@@ -2,6 +2,7 @@
 // confirmed, who the site is and is not, and what already turned out to be missing or unreadable.
 import type { PlanNotes, ResearchFinding } from "./cards.js";
 import type { Registry } from "./registry.js";
+import { clip } from "./text.js";
 
 /** Kinds of page worth a link of their own. */
 export const PAGE_KINDS = ["pricing", "terms", "privacy", "about", "customers", "careers"] as const;
@@ -123,7 +124,7 @@ export function fitExcerpts(pages: readonly PageExcerpt[], total = EXCERPT_TOTAL
 
 function cutAtBreak(text: string, max: number): string {
   if (text.length <= max) return text;
-  const head = text.slice(0, max);
+  const head = clip(text, max);
   const stop = Math.max(head.lastIndexOf("\n"), head.lastIndexOf(". "), head.lastIndexOf("\u3002"));
   return `${head.slice(0, stop > max * 0.8 ? stop + 1 : max).trimEnd()} …`;
 }

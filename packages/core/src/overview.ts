@@ -159,10 +159,17 @@ export function buildOverview<F extends ResearchFinding>(
   for (const f of input.findings) {
     if (f.assignmentId && f.planId === input.planId) started.add(f.assignmentId);
   }
-  const progress = cardProgress(reg, { cards: input.cards, levels, coverage: input.coverage, started });
+  const progress = cardProgress(reg, {
+    cards: input.cards,
+    levels,
+    coverage: input.coverage,
+    started,
+    notes: input.notes,
+  });
   return {
     answers,
     ready_cards: input.collecting ? [] : progress.ready,
+    cards_out: progress.out,
     waiting_cards: progress.waiting.map((w) => ({ card: w.card, waiting_on: w.waitingOn })),
     ready_judgments: readyJudgments(reg, {
       required: input.required,

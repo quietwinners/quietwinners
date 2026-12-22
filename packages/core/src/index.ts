@@ -34,3 +34,4 @@ export * from "./researchChecks.js";
 export * from "./savedAnswers.js";
 export * from "./schema.js";
 export * from "./watch.js";
+export * from "./text.js";
