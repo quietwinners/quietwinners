@@ -49,7 +49,7 @@ Default workflow for substantive articles, case write-ups, teardown findings, an
 
 Apply [references/playbook-rubric.md](references/playbook-rubric.md) (§1-§2, §5):
 
-- **One standalone tactic or market-wide `claim_check` per entry**: brands appear only in `proof`. Split A from B when both are true: a builder could adopt just one of them, and its effect can be observed separately once shipped. Keep changes shipped and measured together (and sequential steps of one move) in one entry, and keep each entry's evidence strictly about its own move. Extract every independent tactic the source supports with no cap on count; never pad duplicates or invent steps for a `claim_check`.
+- **One standalone tactic or market-wide `claim_check` per entry**: brands appear only in `proof`. Split A from B when both are true: a builder could adopt just one of them, and its effect can be observed separately once shipped. Keep changes shipped and measured together (and sequential steps of one move) in one entry, and keep each entry's evidence strictly about its own move. Extract every independent tactic the source supports with no cap on count. On a long source (a podcast, a transcript, a long write-up), go through it section by section and write down every candidate before judging any. Never pad duplicates or invent steps for a `claim_check`.
 - **`active` vs. `draft`**: save as `active` only when both the method and observed results are clear; put passing mentions or unmeasured ideas in `draft`.
 
 ### Step 3: Live tag catalog, deduplication, and opposing links
@@ -67,6 +67,7 @@ List what you would save, best first, in the user's language, the way you would 
 - Beyond that, keep entry types, tags, actions, evidence levels, statuses, ids, versions, storage, and your own checks out of it. No table of fields, no section on sources or limits.
 - Their answer approves every entry it covers, including where it is stored. Write and save those without showing them again or asking a second time. Come back only when a line they chose turns out to be wrong.
 - When the user already named the tactic to save, that is the approval.
+- When their message already asks you to save whatever is useful, that answers the question but does not replace the list: send the list first as a short message, then save every line on it without waiting for a reply. What you skipped goes only in your closing message.
 
 ### Step 5: Cross-checking named sites
 
@@ -92,7 +93,7 @@ Write every reader-facing field in the language the user is using in this chat, 
    - On clients with generic subagents (such as Antigravity, Codex, or OpenCode), start a fresh subagent with MCP tool access, pass the **Reviewer instructions** section from [references/reviewer-brief.md](references/reviewer-brief.md), and pass ONLY the `private_playbook_id`(s) (plus raw excerpts ONLY for offline, image-only, or unfetchable sources).
    - On clients without subagents, call `verify_my_playbook` yourself (`inspect` -> `read_source` -> `submit` with `review_token`).
    - If reading an existing entry triggered catch-up verification and `applied_fixes` is `true`, re-read the updated entry before advising or editing.
-4. **Answer with links (in the user's chat language)**: one line per saved entry, its title linked to the exact verified `url` returned by the tool (never guess or construct a playbook URL). Add a line only for something they chose that was not saved, and why. Checking against the source is part of saving. In your reply, give the result (the linked titles), not the process: do not narrate the review, the reviewer subagent, or which entries were checked, do not repeat what the entries say, and leave out ids, versions, statuses, and tags. If the user asks, say plainly that every saved playbook is checked against its original source.
+4. **Answer with links (in the user's chat language)**: one line per saved entry, its title linked to the exact verified `url` returned by the tool (never guess or construct a playbook URL). Add a line only for something they chose that was not saved, and why, or, when you saved without asking, for what you skipped. Checking against the source is part of saving. In your reply, give the result (the linked titles), not the process: do not narrate the review, the reviewer subagent, or which entries were checked, do not repeat what the entries say, and leave out ids, versions, statuses, and tags. If the user asks, say plainly that every saved playbook is checked against its original source.
 5. **Next step** (one sentence at most, in the user's chat language): offer to design a first small test for their product (`my_notes.first_test`) or to record results once they run it (`save_my_playbook`, `action` `note`).
 
 ## Project fit, when the user asks about their own product (tactics only)

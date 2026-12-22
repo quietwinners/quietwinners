@@ -2304,6 +2304,13 @@
   color: var(--qw-ink-muted, #646975);
 }
 
+/* Chinese, Japanese and Korean text can break after any character, so a narrow screen would squeeze
+   the label column to one or two characters a line. The wrapper scrolls sideways when needed. */
+.qw-ui .qw-pb-table th:first-child,
+.qw-ui .qw-pb-table td:first-child {
+  min-width: 6em;
+}
+
 .qw-ui .qw-pb-flow {
   display: flex;
   flex-wrap: wrap;
@@ -3710,6 +3717,20 @@
 @media (max-width: 559.98px) {
   .qw-ui .qw-pb-meta-line {
     flex-wrap: wrap;
+  }
+
+  /* Tighter comparison tables, so four columns fit or the last one stays partly visible. */
+  .qw-ui .qw-pb-table table {
+    font-size: 13.5px;
+  }
+
+  .qw-ui .qw-pb-table th {
+    font-size: 12.5px;
+  }
+
+  .qw-ui .qw-pb-table th,
+  .qw-ui .qw-pb-table td {
+    padding-right: 10px;
   }
 }
 

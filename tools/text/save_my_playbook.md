@@ -174,7 +174,7 @@ Optional short metric specific to this tactic, never overall unrelated site traf
 
 ### content.proof[].takeaway
 
-Standalone factual summary of who they are, what they did, and observed before/after numbers (only the headline one when `comparison_table` holds the rest).
+Standalone factual summary of who they are, what they did, and observed before/after numbers. With three or more pairs of numbers, give only the headline pair here and put the rest in `comparison_table`.
 
 ### content.proof[].host
 
@@ -214,7 +214,7 @@ Optional Quiet Winners data sources backing the metric (`live_traffic_lookup`, `
 
 ### content.comparison_table
 
-Optional 2 to 6 row by 2 to 4 column table for benchmarks, tiers, or trade-offs from sources. Use it whenever two or more options in one case (versions, plans, before and after, a site and its industry average) each have two or more numbers, about six in all; `summary` and `proof` then name only the headline result and repeat none of its other numbers. Skip it for a single before-and-after pair of numbers.
+Optional 2 to 6 row by 2 to 4 column table for benchmarks, tiers, or trade-offs from sources. Use it whenever one case, main or supporting, holds three or more pairs of numbers (before and after, version A and B, a site and its industry average; prices and terms count) or compares three or more options on two or more metrics; `summary` and `proof` then name only the headline pair. Skip it for one or two pairs, or for lifts with no baseline.
 
 ### content.comparison_table.caption
 

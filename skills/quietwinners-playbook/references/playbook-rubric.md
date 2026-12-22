@@ -40,18 +40,18 @@ Never invent steps to fill out a claim check. When the source also gives a real 
 
 ### Splitting one source
 
-Extract every independent tactic the source supports, with no cap on count; never pad.
+Extract every independent tactic the source supports; never pad.
 
 1. Strip brand specifics before listing candidates.
 2. **One playbook = one move a builder can independently decide to adopt or skip, carry out alone, and observe its effect separately.** Test every pair A and B with two questions: *would a builder adopt just one of them?* and *can its effect be observed separately once shipped?*
    - If both answers are yes, save them as separate playbooks.
    - Keep changes that ship together and are measured together in one playbook (such as several changes bundled into a single test), and never split sequential sub-steps of one tactic. Merge candidates that would give the reader the same advice (such as one belief told from two sides).
    - Put only the cases and numbers that prove that entry's own move in each playbook — never pile another tactic's evidence into it.
-   - Link entries split from the same source to each other in `related` so readers see the full picture through links rather than merging them into one broad entry.
-   - *Example*: if a checkout study separately tests guest checkout, removing optional form fields, and showing total cost before checkout, save them as three playbooks — each with its own test numbers — and link them in `related` rather than lumping them into one generic checkout entry.
+   - Link entries split from the same source in `related` rather than merging them into one broad entry.
+   - *Example*: if a checkout study separately tests guest checkout, removing optional form fields, and showing total cost before checkout, save three playbooks, each with its own test numbers, linked in `related`.
 3. Save as `active` only when both the method and observed results are clear; put passing mentions or unmeasured ideas in `draft`, fold them into a parent tactic, or skip them.
 4. Check existing playbooks first and route matches to `update_my_playbook`.
-5. Ask the user once which candidates to save (SKILL.md step 4).
+5. List every candidate for the user before saving (SKILL.md step 4).
 
 ## 3. Tags and conditions
 
@@ -84,7 +84,7 @@ Write as an experienced builder sharing practical notes with a peer who never sa
 | `claim_verdict` | `claim_check` only: `statement` (the common belief), `verdict`, `reasoning` (using only facts backed by `proof` or `comparison_table`), and optional `exceptions` (only when stated in the source) |
 | `how_to` | Optional `prerequisites` (only when specific tools, accounts, or permissions are required) and ordered `steps` (one step if one suffices; optional `caution` and optional `examples`) |
 | `why_it_works` | Optional; include only when the source explains why, paired with verbatim `why_it_works_quotes` |
-| `comparison_table` | Use it whenever one case gives two or more metrics for each of two or more options (page versions, plans, a setup before and after a change, a site and its industry average), about six numbers or more in total: readers compare those far faster in a table than in a sentence. Go through every case, supporting ones included. It also fits benchmarks and trade-offs from the source. One table per entry, with the longer list in rows (2 to 6 rows by 2 to 4 columns, label column included) and its own `quotes`. `summary`, `takeaway`, and `caveat` then name only the headline result; no other number from the table appears in them. Skip it for a single before-and-after pair of numbers |
+| `comparison_table` | Use it whenever one case, main or supporting, holds three or more pairs of numbers (before and after, version A and B, a site and its industry average; prices and terms count) or compares three or more options on two or more metrics: readers compare those far faster in a table than in a sentence. One table per entry, the longer list in rows. `summary`, `takeaway`, and `caveat` then name only the headline pair; every other number stays in the table. Skip it for one or two pairs, or for lifts with no baseline |
 | `flow` | Optional; only when the source lays out a real multi-stage funnel or loop |
 | `conflicts` | Optional; opposing sources on the tactic, with `side_a_quotes` and `side_b_quotes` |
 | `sources[].note` | AI-facing provenance notes only (such as commercial interest or login wall); never shown on the page. Anything that affects the reader's judgment goes in `proof[].caveat` |
@@ -133,7 +133,7 @@ Write like a teammate, not a marketing deck:
 | **Title** (`tactic`) | `Use streamlined single-track onboarding lifecycle sequences to boost activation` | `Keep onboarding emails on one activation track instead of complex branches` |
 | **Title** (`claim_check`) | `Good onboarding emails work well` *(drops the target audience)* | `Helpful, restrained onboarding emails still perform well with developers` |
 | **Proof** | `Team reported v3-v5 ran with a 7-day trial and 11% conversion. Later v7 switched to annual-only.` | `In its public write-up, Northwind, a habit-tracking app, reported 11% trial-to-paid conversion when offering trials on both monthly and annual plans. After limiting trials to the annual plan, conversion reached 15% and revenue per 100 installs rose 38%.` *(with verbatim `quotes`)* |
-| **Numbers that line up** | **Takeaway:** `Example Shop, an online store, merged checkout into one page. Completion rose from 48% to 57%, time to pay fell from 190 to 125 seconds, and support tickets per 100 orders fell from 6 to 4.` | **Takeaway:** `Example Shop, an online store, merged checkout into one page and completion rose from 48% to 57%.` / **`comparison_table`:** columns `Metric`, `Three pages`, `One page`, with one row each for completion, time to pay, and support tickets |
+| **Numbers that line up** | **Takeaway:** `Completion went from 48% to 57%, time to pay from 190 to 125 seconds, and refunds from 6% to 4%.` | **Takeaway:** `Example Shop, an online store, merged checkout into one page and completion rose from 48% to 57%.` / **`comparison_table`:** one row per metric under `Metric`, `Three pages`, `One page` |
 | **Step** | **Title:** `Add a pre-billing notification trigger` / **Detail:** `Send users an automated notification trigger before their free trial ends so they know a charge is coming.` | **Title:** `Email trial users before their first charge` / **Detail:** *(omit — title says it all)* / **Caution:** `Link directly to one-click cancellation; burying the cancel link triggers chargebacks instead of saving renewals.` |
 | **Example** | `snippet`: `"Hi {{name}}, your [Product] trial ends in [X] days. Click here to manage [plan]."` | `compare` — **Bad:** `"Your trial is ending soon. Upgrade today to keep enjoying all Pro features."` / **Good:** `"Your PulseMail trial ends Friday, and we will charge $29 for the annual plan then. Keep using it to stay on, or cancel in two clicks here."` |
 
@@ -286,7 +286,7 @@ Set the source aside and read the draft in the target language as a peer seeing 
 1. **Natural voice and fresh title**: Does every field read like natural, plain prose written directly in this language — free of translated phrasing, jargon, or repeated templates from earlier entries? Was `title` drafted freshly from this language's body?
 2. **Honest and self-contained**: Are results credited only where the source credits them, and does every `proof` row make sense without opening the source or decoding internal version names? Are key limits visible in `when` or `caveat`?
 3. **Clean separation and examples**: Are steps strictly how-to with no retold source facts or invented numbers, and is everything from the user's project profile, words, or data in `my_notes` rather than the playbook body? Does every step that asks the reader to write copy, lay out a page, or paste code carry one short example?
-4. **Numbers that line up sit in a table**: Go through every case, supporting ones too. Where two or more options each have two or more numbers (about six in all), are they in `comparison_table`? Around the table, do `summary`, `takeaway`, and `caveat` name only the headline result, with none of its other numbers listed again?
+4. **Numbers that line up sit in a table**: Count the pairs in every case, supporting ones too. Are three or more still in a sentence? Does `summary`, `takeaway`, or `caveat` repeat a table number besides the headline pair? Move those into `comparison_table`.
 5. **Clean structure and sources**: No steps or conditions inside a `claim_check`, no unbacked numbers or claims, and no contradictions across fields or sources.
 
 Then open the source again for the last check:

@@ -208,7 +208,7 @@ Optional Quiet Winners verification sources.
 
 ### content.comparison_table
 
-Optional 2 to 6 row by 2 to 4 column comparison table. Use it whenever two or more options in one case each have two or more numbers, about six in all; `summary` and `proof` then name only the headline result.
+Optional 2 to 6 row by 2 to 4 column comparison table. Use it whenever one case, main or supporting, holds three or more pairs of numbers or compares three or more options on two or more metrics; `summary` and `proof` then name only the headline pair.
 
 ### content.comparison_table.caption
 
