@@ -169,7 +169,7 @@ describe("cards by unit", () => {
 });
 
 describe("what a teardown costs the user's AI", () => {
-  test("the full range holds the measured run, and shrinks with the scope", () => {
+  test("the full range is wide enough for long and short runs, and shrinks with the scope", () => {
     const full = hostEffortTokens({ cards: planned({ mode: "full" }).cards, mode: "full" });
     assert.ok(full.low < 30_000_000 && full.high > 41_000_000, JSON.stringify(full));
     const direction = hostEffortTokens({ cards: planned({ mode: "find-a-direction" }).cards, mode: "find-a-direction" });
