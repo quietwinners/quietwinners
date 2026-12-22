@@ -58,8 +58,25 @@ test('the rules on top of the schema are run, not only the schema', () => {
     problemsOf('query_data_source', (args) => (args.question === 'traffic.rivals' ? { ...args, items: [{ host: 'rival.example', name: 'Rival' }] } : null))[0],
     /not used by traffic\.rivals/,
   );
-  // A draft and the id of a checked one in the same call
-  assert.match(problemsOf('save_teardown_report', (args) => (args.figures ? { ...args, draft_id: 'task_1' } : null))[0], /figures: leave it out when saving/);
+  // More than one page of more than one lookup, both ways to name posts, a host that is none
+  assert.match(problemsOf('query_data_source', (args) => (args.items?.length === 2 ? { ...args, limit: 5 } : null))[0], /limit: paging works only with a single item/);
+  assert.match(problemsOf('query_data_source', (args) => (args.refs ? { ...args, items: [{ url: 'https://redd.it/1abc2de' }] } : null))[0], /not both/);
+  assert.match(
+    problemsOf('query_data_source', (args) => (args.question === 'traffic.rivals' ? { ...args, items: [{ host: 'not a host' }] } : null))[0],
+    /items\[0\]\.host: not a valid host name/,
+  );
+  assert.match(problemsOf('plan_teardown', (args) => ({ ...args, site: 'not a host' }))[0], /site: not a host name/);
+  // A platform only a self-hosted server searches, in the example for the cloud version
+  assert.match(
+    problemsOf('query_data_source', (args) => (args.items?.[0].platform === 'reddit' ? { ...args, items: [{ ...args.items[0], platform: 'hacker_news' }] } : null))[0],
+    /Description: example 3: items\[0\]\.platform: hacker_news is searched only by a self-hosted server/,
+  );
+  // Changes without the draft they are for, and a line for the cover that carries an evidence id
+  assert.match(problemsOf('save_teardown_report', (args) => (args.edits ? { ...args, draft_id: undefined } : null))[0], /edits: needs the `draft_id`/);
+  assert.match(
+    problemsOf('save_teardown_report', (args) => (args.figures ? { ...args, cover_lines: { growth_engine: 'Search brings visits [e2].' } } : null))[0],
+    /cover_lines\.growth_engine: a cover line carries no evidence IDs/,
+  );
   // A cap that asks for a token of another action
   assert.match(problemsOf('confirm_teardown_plan', (args) => (args.action === 'complete' ? { ...args, plan_token: 'pt_1' } : null))[0], /not used when action is `complete`/);
   // A quick plan with a focus

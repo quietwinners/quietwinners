@@ -6,16 +6,16 @@ Validate or save a teardown report
 
 ## Description
 
-For the main agent or writing subagent: check a draft, then save it to the user's private My reports on Quiet Winners. A call that carries a draft only checks it; nothing is saved. When the draft is complete (`one_pager`, plus `chapters` unless the plan is `quick`) and has no `errors`, the reply gives a `draft_id`, good for 24 hours. To save, call again with only `plan_id`, `idempotency_key`, and `draft_id`: the server checks the draft against current site research once more, saves it, and completes the plan, so record findings and judgments first. `focus`-only plans have no report; close them via `confirm_teardown_plan` (`complete`). Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`.
+For the main agent or writing subagent: check a draft, then save it to the user's private My reports on Quiet Winners. A call that carries a draft only checks it and keeps it for 24 hours under the `draft_id` in the reply. To add or correct, send that `draft_id` with only what changed (chapters, figures, `edits` of single sentences); it is merged, checked again, and gets a new `draft_id`. To save, once `ok` and `complete` are true, send only `plan_id`, `idempotency_key`, and `draft_id`: the server checks once more against current site research, saves, and completes the plan, so record every question and judgment first. `focus`-only plans have no report; close them via `confirm_teardown_plan` (`complete`). Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`.
 
-Check in three passes: (1) `figures` only, for refs and `shows`; (2) `one_pager` only, for length; (3) the complete draft, to clear `errors` and review `warnings`. Note unfillable gaps briefly in reader terms.
+Build it up in passes on one draft: (1) `figures` only, for refs and `shows`; (2) add `one_pager`, for length; (3) add the chapters; then clear `errors` with small changes and review `warnings`.
 
 Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept `f:` or `b:` `ref` only (plus positive `value` on `calc`; lists go in `refs`). Use e12 in cells only for quotes in `table`, `bull_bear`, or `probe_log`, and `text` for labels. Verify prose numbers yourself. `one_pager`, subtitles, and headings have hard length caps; chapters warn (`SOFT_LIMIT_EXCEEDED`) and fail past 5x.
 
 Examples:
 ```json
 {"plan_id":"plan_123","idempotency_key":"labels-v1","figures":[{"id":"traffic","chapter":"growth","kind":"data_block","block":"traffic-block","title":"Search brings most visits"}]}
-{"plan_id":"plan_123","idempotency_key":"labels-v1","one_pager":{"headline":"Label maker earns $16K/month.","why_it_grew":"Allergen pages rank for bakery queries [e4].","channels":"Search leads; ads are minor [e5].","revenue":"Estimated from visits and pricing [e9].","time_to_build":"Weeks for a paid MVP [e10].","main_risk":"Search ranking dependency [e5]."}}
+{"plan_id":"plan_123","idempotency_key":"labels-v1","draft_id":"task_5c6d","edits":[{"find":"about 40% of visits","replace":"about 34% of visits"}]}
 {"plan_id":"plan_123","idempotency_key":"labels-v1","draft_id":"task_7q2m"}
 ```
 
@@ -27,7 +27,23 @@ Stable key (8-64 characters) for this report. Checks do not use it up. Reuse the
 
 ### draft_id
 
-Id of a complete draft that passed its check, copied from `draft_id` in that reply. Send it with only `plan_id` and `idempotency_key` to save that draft; leave it out to check one.
+Id of a draft from an earlier reply. With changes it is corrected and checked again; with only `plan_id` and `idempotency_key` it is saved. Leave it out for a first draft.
+
+### edits
+
+Corrections to single passages of the draft named by `draft_id`, made in order after everything else in the call. Any text readers see can be edited; ids, references and dates cannot.
+
+### edits[].find
+
+Words of the draft, copied exactly. They must occur once in the whole draft; add words around them if they do not.
+
+### edits[].replace
+
+What to put there instead; empty to delete.
+
+### remove_figures
+
+Ids of figures to take out of the draft named by `draft_id`. Also edit out their `[fig:...]` lines.
 
 ### language
 
@@ -55,7 +71,7 @@ One sentence on revenue and whether it is verified, self-reported, or estimated.
 
 ### one_pager.time_to_build
 
-One sentence on the effort to ship a paid first version.
+One sentence on the effort to ship a paid first version: how long a coding assistant works and how long the person does, as two times.
 
 ### one_pager.main_risk
 
@@ -63,7 +79,7 @@ One sentence on the biggest dependency or risk.
 
 ### chapters
 
-Ordered list of report chapters. Optional for `quick` teardowns (which may save `one_pager` only) and when checking `figures` or `one_pager` alone.
+Ordered list of report chapters. Optional for `quick` teardowns (which may save `one_pager` only). With `draft_id`, send only the chapters to add or replace.
 
 ### chapters[].key
 
@@ -95,7 +111,7 @@ Optional one-sentence takeaway adding a point the body does not already sum up.
 
 ### figures
 
-Structured charts, tables, quote cards, media, and data blocks placed in chapters. Check `figures` alone first so the server resolves numbers before you write prose.
+Structured charts, tables, quote cards, media, and data blocks placed in chapters. Check `figures` alone first so the server resolves numbers before you write prose. With `draft_id`, send only the figures to add or replace.
 
 ### figures[].id
 

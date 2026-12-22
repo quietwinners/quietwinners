@@ -92,9 +92,9 @@ This plan hit its credit cap; ask the user whether to raise it using `confirm_te
 
 That question or judgment is outside this plan's scope; check `get_site_research` for the active scope or plan a wider teardown via `plan_teardown`.
 
-## ASSIGNMENT_MISMATCH
+## ALREADY_ANSWERED
 
-`assignment_id` does not match this plan or does not own one of the submitted questions; check the finalized `assignments` from `confirm_teardown_plan`.
+This question already has an answer, shown in `current`. If yours is better, resend it with the `version` given there as `base_version` to replace that answer; otherwise drop yours.
 
 ## QUESTION_REJECTION_LIMIT
 

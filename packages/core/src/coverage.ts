@@ -8,6 +8,8 @@ export interface CoverageFinding {
   level: LevelName;
   status: string;
   asOf: string;
+  /** Read for the candidate directions: an answer that lists none leaves nothing to answer per direction. */
+  value: unknown;
 }
 
 export interface SiteResearchCoverage {
@@ -15,10 +17,51 @@ export interface SiteResearchCoverage {
   staleLevel(question: string): Level | 0;
 }
 
-export function findingIsFresh(reg: Registry, finding: CoverageFinding, now: Date): boolean {
+export function findingIsFresh(
+  reg: Registry,
+  finding: Omit<CoverageFinding, "value">,
+  now: Date,
+): boolean {
   if (!reg.questions.has(finding.question)) return false;
   const days = ttlDays(reg, finding.question);
   return isFresh(finding.asOf, finding.status === "not_found" ? notFoundTtlDays(days) : days, now);
+}
+
+const EVERY_PARAM = "*";
+
+/** Ids of the candidate entry directions research recorded; empty when it found none or none apply. */
+export function candidateDirections(findings: readonly { question: string; value?: unknown }[]): Set<string> {
+  return new Set(
+    findings.flatMap((f) =>
+      f.question === "directions.candidates" && Array.isArray(f.value)
+        ? (f.value as Array<{ id?: unknown } | null>).flatMap((c) => (typeof c?.id === "string" ? [c.id] : []))
+        : [],
+    ),
+  );
+}
+
+/**
+ * True when research answered which directions there are and found none: the questions asked once per
+ * direction then have nothing to ask about, and count as settled wherever gaps are counted.
+ */
+export function hasNoDirections(findings: readonly { question: string; value?: unknown }[]): boolean {
+  return findings.some((f) => f.question === "directions.candidates") && candidateDirections(findings).size === 0;
+}
+
+/**
+ * Answers given per direction that no longer stand once the candidate list is what it is now: those
+ * for a direction that left the list, and "does not apply" for the question as a whole when there are
+ * directions after all.
+ */
+export function outlivedDirections<F extends { question: string; param: string | null }>(
+  reg: Registry,
+  findings: readonly F[],
+  candidates: { question: string; value?: unknown },
+): F[] {
+  const ids = candidateDirections([candidates]);
+  return findings.filter(
+    (f) => reg.questions.get(f.question)?.param === "direction" && (f.param === null || !ids.has(f.param)),
+  );
 }
 
 export function coverageOf(
@@ -36,7 +79,8 @@ export function coverageOf(
     for (const l of [1, 2] as const) {
       if (l > level) continue;
       const params = byLevel.get(l) ?? new Set<string>();
-      params.add(finding.param ?? "");
+      // "Does not apply" to the question as a whole answers it for every parameter.
+      params.add(finding.status === "not_applicable" && finding.param === null ? EVERY_PARAM : (finding.param ?? ""));
       byLevel.set(l, params);
     }
     target.set(finding.question, byLevel);
@@ -45,11 +89,16 @@ export function coverageOf(
     const byLevel = table.get(question);
     if (!byLevel) return 0;
     const needed = reg.questions.get(question)?.paramMin ?? 1;
-    for (const l of [2, 1] as const) if ((byLevel.get(l)?.size ?? 0) >= needed) return l;
+    for (const l of [2, 1] as const) {
+      const params = byLevel.get(l);
+      if (params && (params.has(EVERY_PARAM) || params.size >= needed)) return l;
+    }
     return 0;
   };
+  const settled = hasNoDirections(findings.filter((f) => findingIsFresh(reg, f, now)));
   return {
-    level: (question) => reach(fresh, question),
+    level: (question) =>
+      settled && reg.questions.get(question)?.param === "direction" ? 2 : reach(fresh, question),
     staleLevel: (question) => reach(stale, question),
   };
 }

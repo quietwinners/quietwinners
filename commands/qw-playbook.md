@@ -9,7 +9,7 @@ Follow `quietwinners-playbook`. The first word of the arguments picks the part:
 - `batch`, or many items: `references/batch-intake.md`.
 - `site`: `references/teardown-handoff.md`.
 - `fork`, `evolve`, `audit`: `references/editing-playbooks.md`.
-- A link or pasted text: Deep Distill.
+- A link or pasted text: whichever of the skill's Input paths fits, usually Deep Distill.
 - Nothing: ask which of these they want.
 
 Arguments: $ARGUMENTS

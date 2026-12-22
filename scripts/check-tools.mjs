@@ -73,6 +73,7 @@ for (const name of c.index.tools) {
   if (src.name !== name) fail(`${where}: "name" must be ${name}`);
   if (!CALLERS.has(src.caller)) fail(`${where}: "caller" must be one of main, worker, any`);
   for (const k of ['spends_credits', 'slow', 'always_load']) if (typeof src[k] !== 'boolean') fail(`${where}: "${k}" must be true or false`);
+  if (src.text_only !== undefined && src.text_only !== true) fail(`${where}: "text_only" is either true or left out`);
   if (src.max_result_chars !== undefined && !(Number.isInteger(src.max_result_chars) && src.max_result_chars > 0 && src.max_result_chars <= LIMITS.resultChars)) {
     fail(`${where}: "max_result_chars" must be an integer up to ${LIMITS.resultChars}`);
   }

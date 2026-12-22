@@ -3,6 +3,7 @@
   "caller": "any",
   "spends_credits": false,
   "slow": false,
+  "text_only": true,
   "always_load": false,
   "max_result_chars": 150000,
   "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
@@ -11,7 +12,8 @@
     "properties": {
       "site": { "$ref": "#/$defs/site" },
       "plan_id": { "$ref": "#/$defs/plan_id" },
-      "detail": { "type": "string", "enum": ["gaps", "findings"], "default": "gaps" },
+      "detail": { "type": "string", "enum": ["gaps", "overview", "card", "findings"], "default": "gaps" },
+      "card": { "$ref": "#/$defs/card_name" },
       "views": {
         "type": "array",
         "items": { "type": "string", "x-registry": "views" },
@@ -22,6 +24,13 @@
         "type": "array",
         "items": { "type": "string", "x-registry": "units" },
         "minItems": 1,
+        "uniqueItems": true
+      },
+      "questions": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/question_id" },
+        "minItems": 1,
+        "maxItems": 30,
         "uniqueItems": true
       },
       "cursor": { "$ref": "#/$defs/cursor" },
@@ -80,6 +89,135 @@
         }
       },
       "findings": { "type": "array", "items": { "$ref": "#/$defs/finding_out" } },
+      "overview": {
+        "type": "object",
+        "properties": {
+          "answers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "question": { "$ref": "#/$defs/question_ref" },
+                "param": { "type": "string" },
+                "status": { "type": "string" },
+                "claim_type": { "$ref": "#/$defs/claim_type" },
+                "statement": { "type": "string" },
+                "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence_id" } },
+                "sub_items": { "type": "object" },
+                "marks": { "type": "array", "items": { "type": "string" } },
+                "failed_source_types": { "type": "array", "items": { "type": "string" } },
+                "card": { "type": "string" },
+                "version": { "type": "integer", "minimum": 1 }
+              },
+              "required": ["question", "status"]
+            }
+          },
+          "ready_cards": { "type": "array", "items": { "$ref": "#/$defs/card_name" } },
+          "cards_out": { "type": "array", "items": { "$ref": "#/$defs/card_name" } },
+          "waiting_cards": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "card": { "$ref": "#/$defs/card_name" },
+                "waiting_on": { "type": "array", "items": { "$ref": "#/$defs/question_ref" } }
+              },
+              "required": ["card", "waiting_on"]
+            }
+          },
+          "ready_judgments": { "type": "array", "items": { "$ref": "#/$defs/question_ref" } },
+          "outdated_judgments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "question": { "$ref": "#/$defs/question_id" },
+                "param": { "type": "string" },
+                "changed": { "type": "array", "items": { "$ref": "#/$defs/question_id" } }
+              },
+              "required": ["question", "changed"]
+            }
+          },
+          "open_leads": { "type": "array", "items": { "$ref": "#/$defs/lead" } }
+        },
+        "required": ["answers", "ready_cards", "cards_out", "waiting_cards", "ready_judgments", "outdated_judgments", "open_leads"]
+      },
+      "card": {
+        "type": "object",
+        "properties": {
+          "card": { "type": ["string", "null"] },
+          "questions": { "type": "array", "items": { "$ref": "#/$defs/question_ref" } },
+          "baseline": {
+            "type": "object",
+            "properties": {
+              "as_of": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
+              "names": {
+                "type": "object",
+                "properties": {
+                  "site": { "$ref": "#/$defs/host_name" },
+                  "brand": { "type": ["string", "null"] },
+                  "search_as": { "type": "array", "items": { "type": "string" } },
+                  "check_only": { "type": "array", "items": { "type": "string" } },
+                  "store_ids": { "type": "array", "items": { "type": "string" } },
+                  "not_this_site": { "type": "array", "items": { "type": "string" } }
+                },
+                "required": ["site"]
+              },
+              "pages": { "type": "object" },
+              "excerpts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "page": { "type": "string" },
+                    "url": { "type": "string" },
+                    "text": { "type": "string" }
+                  },
+                  "required": ["page", "url", "text"]
+                }
+              },
+              "not_there": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "question": { "$ref": "#/$defs/question_id" },
+                    "note": { "type": "string" }
+                  },
+                  "required": ["question", "note"]
+                }
+              },
+              "unreachable": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": { "source": { "type": "string" }, "reason": { "type": "string" } },
+                  "required": ["source", "reason"]
+                }
+              }
+            },
+            "required": ["names", "pages", "excerpts", "not_there", "unreachable"]
+          },
+          "shared_facts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "fact": { "type": "string" },
+                "collected_by": { "$ref": "#/$defs/question_id" },
+                "yours": { "type": "boolean" }
+              },
+              "required": ["fact", "collected_by", "yours"]
+            }
+          },
+          "inputs": { "type": "array", "items": { "$ref": "#/$defs/finding_out" } },
+          "answered": { "type": "array", "items": { "$ref": "#/$defs/finding_out" } },
+          "unfinished": { "type": "array", "items": { "$ref": "#/$defs/unfinished" } },
+          "leads": { "type": "array", "items": { "$ref": "#/$defs/lead" } },
+          "dead_ends": { "type": "array", "items": { "$ref": "#/$defs/dead_end" } }
+        },
+        "required": ["card", "questions", "baseline", "shared_facts", "inputs", "answered", "unfinished", "leads", "dead_ends"]
+      },
       "related_brief": {
         "type": ["object", "null"],
         "properties": {
@@ -128,5 +266,5 @@
   },
   "errors": ["INVALID_ARGUMENTS", "PLAN_NOT_FOUND", "RATE_LIMITED", "INTERNAL_ERROR"],
   "notices": [],
-  "hints": ["RECORD_MISSING_QUESTIONS", "RUN_JUDGMENT", "WRITE_FIGURES_FIRST", "COMPLETE_PLAN", "CHECK_TASK", "REPLAN", "INSPECT_OPERATOR_PROFILE"]
+  "hints": ["DISPATCH_CARDS", "RECORD_MISSING_QUESTIONS", "RUN_JUDGMENT", "WRITE_FIGURES_FIRST", "COMPLETE_PLAN", "CHECK_TASK", "REPLAN", "INSPECT_OPERATOR_PROFILE"]
 }

@@ -8,20 +8,20 @@ Fetch a background task result
 
 Check the status or final result of a slow Quiet Winners tool call using its `task_id`. Read-only and spends no credits.
 
-Use this to pick up a result that was not ready yet: a slow tool (`lookup_site_traffic`, `query_data_source`, `query_site_data`, `record_findings`, `run_site_judgment`, `save_teardown_report`, or `run_operator_xray`) returned `status` `pending`, or `confirm_teardown_plan` returned `status` `collecting`. Do not mix up `task_id` with `plan_id` or `assignment_id`; finished tasks expire eventually (`TASK_NOT_FOUND`).
+Use this to pick up a result that was not ready yet: a slow tool (`lookup_site_traffic`, `query_data_source`, `query_site_data`, `record_findings`, `run_site_judgment`, `save_teardown_report`, or `run_operator_xray`) returned `status` `pending`, or `confirm_teardown_plan` returned `status` `collecting`. Do not mix up `task_id` with `plan_id`; finished tasks expire eventually (`TASK_NOT_FOUND`).
 
-Returns `status` `pending` (`retry_after_seconds`, optional `eta_seconds`, `progress`), `done` (`tool`, `result`), or `failed` (`tool`, `error`). Wait at least `retry_after_seconds` before checking again; never tight-loop. On `TASK_NOT_STARTED`, stop polling and tell the user. While waiting on `confirm_teardown_plan` collection, inspect the homepage and pricing page first.
+The call waits for the result for up to about 20 seconds, so call it as soon as you have nothing else to do, without waiting first. Returns `status` `done` (`tool`, `result`), `failed` (`tool`, `error`), or, when the task needs longer still, `pending` (`progress`): then call again. On `TASK_NOT_STARTED`, stop and tell the user. While `confirm_teardown_plan` collects data, inspect the homepage and pricing page first.
 
 ## Local description
 
 Check the status or final result of a slow Quiet Winners tool call on this self-hosted server using its `task_id`. Read-only and spends no credits.
 
-Use this to pick up a result that was not ready yet: a slow tool (`query_data_source`, `query_site_data`, `record_findings`, `run_site_judgment`, or `save_teardown_report`) returned `status` `pending`, or `confirm_teardown_plan` returned `status` `collecting`. Do not mix up `task_id` with `plan_id` or `assignment_id`; finished tasks expire eventually (`TASK_NOT_FOUND`).
+Use this to pick up a result that was not ready yet: a slow tool (`query_data_source`, `query_site_data`, `record_findings`, `run_site_judgment`, or `save_teardown_report`) returned `status` `pending`, or `confirm_teardown_plan` returned `status` `collecting`. Do not mix up `task_id` with `plan_id`; finished tasks expire eventually (`TASK_NOT_FOUND`).
 
-Returns `status` `pending` (`retry_after_seconds`, optional `eta_seconds`, `progress`), `done` (`tool`, `result`), or `failed` (`tool`, `error`). Wait at least `retry_after_seconds` before checking again. On `TASK_NOT_STARTED`, stop polling and tell the user. While waiting on `confirm_teardown_plan` collection, check the homepage and pricing page first; its finished `result` lists each source in `collected`, with failure reasons in `note`.
+The call waits for the result for up to about 20 seconds, so call it without waiting first. Returns `status` `done` (`tool`, `result`), `failed` (`tool`, `error`), or, when the task needs longer still, `pending` (`progress`): then call again. On `TASK_NOT_STARTED`, stop and tell the user. The finished `result` of `confirm_teardown_plan` lists each source in `collected`, with failure reasons in `note`.
 
 ## Parameters
 
 ### task_id
 
-Background task id from a slow tool call or `confirm_teardown_plan`. Not a `plan_id` or `assignment_id`.
+Background task id from a slow tool call or `confirm_teardown_plan`. Not a `plan_id`.

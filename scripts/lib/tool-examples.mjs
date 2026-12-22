@@ -1,5 +1,6 @@
 // The example calls in tools/text/*.md, and what a server would say to each one as it is written.
 import {
+  canonicalParams,
   checkFinding,
   checkLengths,
   checkQueryItems,
@@ -7,8 +8,11 @@ import {
   defaultRegistry,
   figureShapeProblems,
   isPostRef,
+  normalizeHost,
   normalizeScope,
   queryKind,
+  querySelectionProblems,
+  readerProblems,
   saveCallProblems,
   textProblems,
   validateToolArguments,
@@ -52,8 +56,29 @@ function draftProblems(args) {
     ...saveCallProblems(args),
     ...figureShapeProblems(args.figures ?? []),
     ...textProblems(args, known),
+    ...readerProblems(args, known),
     ...checkLengths(args, args.language ?? 'en').hard,
   ].map(field);
+}
+
+/** One lookup, named by where it stands in the call. */
+function lookupProblems(params, where, section) {
+  const read = canonicalParams(params, { normalizeHost });
+  if (!read.ok) return [`${where}.${read.field}: ${read.problem}`];
+  return section === 'Description' && params.platform === 'hacker_news'
+    ? [`${where}.platform: hacker_news is searched only by a self-hosted server`]
+    : [];
+}
+
+function queryProblems(args, section) {
+  const selection = querySelectionProblems(args.question, { items: args.items, refs: args.refs });
+  if (selection.length || !args.items) return selection.map(field);
+  const paged = ['cursor', 'limit'].filter((name) => args[name] !== undefined && args.items.length !== 1);
+  return [
+    ...checkQueryItems(reg, args.question, args.items).map(field),
+    ...paged.map((name) => `${name}: paging works only with a single item`),
+    ...args.items.flatMap((item, i) => lookupProblems(item, `items[${i}]`, section)),
+  ];
 }
 
 function directQueryProblems(args, section) {
@@ -61,19 +86,27 @@ function directQueryProblems(args, section) {
     if (reg.questions.get(id)?.kind !== 'data') return [`questions: "${id}" is not a data question`];
     return args.params || queryKind(reg, id) === 'on_demand' ? checkQueryItems(reg, id, [args.params ?? {}]).map(field) : [];
   });
+  problems.push(...lookupProblems(args.params ?? {}, 'params', section));
   // The cloud version turns a call without a cap down; a self-hosted server answers it with a quote
   if (section === 'Description' && args.max_credits === undefined) problems.push('max_credits: required by the cloud version');
   return problems;
 }
 
-/** Rules a tool applies on top of its schema. The tools left out have none, or only ones that need stored data. */
+/** The site a call is about, whatever the tool. Placeholder names pass: only the spelling is checked. */
+const siteProblems = (args) =>
+  ['site', 'host'].filter((name) => typeof args[name] === 'string' && !normalizeHost(args[name])).map((name) => `${name}: not a host name`);
+
+/**
+ * Rules a tool applies on top of its schema. The tools left out have no rule that can be run here:
+ * theirs need stored data, or are the cloud version's own.
+ */
 const RULES = {
   plan_teardown: (args) => {
     const scope = normalizeScope(reg, { mode: args.mode, focus: args.focus, forceRefreshQuestions: args.force_refresh_questions });
     return scope.ok ? [] : scope.problems.map(field);
   },
   confirm_teardown_plan: (args) => confirmPlanProblems(args).map(field),
-  query_data_source: (args) => checkQueryItems(reg, args.question, args.items).map(field),
+  query_data_source: queryProblems,
   query_site_data: directQueryProblems,
   record_findings: recordProblems,
   save_teardown_report: draftProblems,
@@ -89,7 +122,7 @@ export function exampleProblems(tool, sections) {
     } catch {
       return [`${where}: not a JSON object on one line`];
     }
-    const problems = validateToolArguments(tool, args)?.map(field) ?? RULES[tool]?.(args, section) ?? [];
+    const problems = validateToolArguments(tool, args)?.map(field) ?? [...siteProblems(args), ...(RULES[tool]?.(args, section) ?? [])];
     return problems.map((problem) => `${where}: ${problem}`);
   });
 }

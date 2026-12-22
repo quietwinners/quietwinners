@@ -46,7 +46,7 @@ Keep user-specific notes, project examples, `first_test`, and first-party `runs`
 Browse official playbooks with `search_playbooks` (`mode` `catalog` -> `list` -> optional `summary`) and read full cards with `get_playbook` (`playbook_id` or `playbook_ids`, 1-10; `is_sample` `true` on any tier, others require Pro/Max).
 
 - **To use an official playbook as-is**: do not fork it. Read it, attach personal notes or project examples directly via `save_my_playbook` (`action` `note`, `playbook_id`, `my_notes`), or log it on a project via `save_my_project`.
-- **To change the playbook body itself**: call `update_my_playbook` (`action` `fork`, `source_playbook_id`, `change_type`, `change_reason`) with the user's changes as `patch` (or full rebuilt `content`). The server records `content.upstream` and back-links it in `content.related`.
+- **To change the playbook body itself**: say in one line what changes, get a yes, then call `update_my_playbook` (`action` `fork`, `source_playbook_id`, `change_type`, `change_reason`) with the user's changes as `patch` (or full rebuilt `content`). The server records `content.upstream` and back-links it in `content.related`.
 
 ## Versions, rollback, and archive
 

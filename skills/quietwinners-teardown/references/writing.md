@@ -15,7 +15,7 @@ Keep `headline` under 20 words and each field to one sentence of about 30 words 
 | `why_it_grew` | Main growth engine and time to traction | `engine.primary`, `traction.time` |
 | `channels` | Traffic scale and acquisition mix | `traffic.visits`, `traffic.channels` |
 | `revenue` | Revenue level and how well it is backed | `revenue.fact` |
-| `time_to_build` | Effort to ship a paid first version | `build_time.estimate` |
+| `time_to_build` | Effort to ship a paid first version: how long a coding assistant works and how long the person does, never added up | `build_time.estimate` |
 | `main_risk` | Single biggest dependency or risk | `top_dependency.fact` |
 
 - Cite `[e12]` or `[e12, e15]` on every factual sentence in the five fields; leave IDs out of `headline` and `[fig:...]` out of `one_pager`.
@@ -204,7 +204,7 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose repeating numbers alre
 1. Call `get_site_research` (`site`, `plan_id`, `views`, `detail: "gaps"`) to check `coverage.missing` (`not_found` is not a gap). Return fillable missing questions to the main agent before drafting and re-dispatch with the same `idempotency_key`; note unfillable gaps briefly per Rules 3 and 5.
 2. Fetch findings view by view (`detail: "findings"`), paginating until `next_cursor` is `null`.
 3. Plan figures upfront and check them with `save_teardown_report` (`figures` only; poll `get_task_result` if `pending`). Lock figures from `figures[].shows`.
-4. Draft `one_pager`, `cover_lines`, `timeline` (when `overview` is in scope), `chapters`, and `score_basis` around `shows`, check the complete draft until the reply has a `draft_id`, then save with only `plan_id`, `idempotency_key`, and that `draft_id` (saving completes the plan; unaccepted plans return `PLAN_CLOSED`).
+4. Add `one_pager`, `cover_lines`, `timeline` (when `overview` is in scope), `chapters`, and `score_basis` around `shows` to the same draft (`draft_id`), sending only what is new or changed, until `ok` and `complete` are `true`. Then save with only `plan_id`, `idempotency_key`, and the last `draft_id` (saving completes the plan; unaccepted plans return `PLAN_CLOSED`).
 
 ### Choosing the right figure
 

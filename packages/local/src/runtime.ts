@@ -10,12 +10,14 @@ import {
   notice,
   okOutcome,
   POSTS_QUESTION,
+  withOwnNumbers,
   type CorePorts,
   type DataSourceProvider,
   type KeyPlaces,
   type McpErrorCode,
   type McpToolName,
   type McpToolOutcome,
+  type PostRecord,
   type ProviderConfigStore,
   type ProviderQuestionResult,
   type Registry,
@@ -492,7 +494,8 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     if (routed.status === "pending") {
       const completedCount = routed.completedResults?.length ?? 0;
       const partialFailures = routed.partialFailures ?? [];
-      const msgParts: string[] = [`Poll task_id for the remaining ${QUIETWINNERS_DATA_NAME} results.`];
+      const check = nextStep("CHECK_TASK", { task_id: routed.taskId });
+      const msgParts: string[] = [check.message];
       if (completedCount > 0) {
         msgParts.push(`${completedCount} answered question(s) are already saved to local site research.`);
       }
@@ -517,7 +520,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         {
           ...(partialFailures.length > 0 ? { notices: [notice("PARTIAL_FAILURE")] } : {}),
           next: [
-            nextStep("CHECK_TASK", { task_id: routed.taskId }, msgParts.join(" ")),
+            { ...check, message: msgParts.join(" ") },
             ...nextStepsForFailures(partialFailures),
           ],
         },
@@ -544,7 +547,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     );
   }
 
-  /** The result of a direct query with its posts under this server's own numbers, as site research keeps them. */
+  /** The result of a direct query with its posts under this server's own numbers instead of the cloud's. */
   async function withLocalPosts(
     host: string,
     params: Readonly<Record<string, string>> | null | undefined,
@@ -552,20 +555,15 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
   ): Promise<Record<string, unknown>> {
     if (!Array.isArray(result.results)) return result;
     const { findingId } = deriveProviderFindingIdentity(POSTS_QUESTION, params);
-    // The latest version that has posts: the same query may have been asked again since and found none
-    const [saved] = (await siteResearch.getFindings(host))
-      .filter((f) => f.findingId === findingId && Array.isArray(f.extra?.records) && f.extra.records.length > 0)
-      .sort((a, b) => b.version - a.version);
-    // Never the numbers of the server they came from: here those lead to other posts, or to none
-    const unnumbered = (records: unknown) =>
-      Array.isArray(records)
-        ? records.map((r: unknown) => (isRecord(r) ? Object.fromEntries(Object.entries(r).filter(([k]) => k !== "ref")) : r))
-        : records;
+    // Every answer to the same query: it may have been asked again since and brought other posts, or none
+    const own = (await siteResearch.getFindings(host))
+      .filter((f) => f.findingId === findingId)
+      .flatMap((f) => (Array.isArray(f.extra?.records) ? (f.extra.records as PostRecord[]) : []));
     return {
       ...result,
       results: result.results.map((raw: unknown) =>
-        isRecord(raw) && raw.question === POSTS_QUESTION
-          ? { ...raw, records: saved ? saved.extra!.records : unnumbered(raw.records) }
+        isRecord(raw) && raw.question === POSTS_QUESTION && Array.isArray(raw.records)
+          ? { ...raw, records: withOwnNumbers(raw.records, own) }
           : raw,
       ),
     };

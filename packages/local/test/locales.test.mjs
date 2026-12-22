@@ -14,6 +14,8 @@ import { uiLocaleOf } from "@quietwinners/renderer/report/lib/langs";
 
 import { createLocalRuntime, startLocalHttpServer } from "../dist/index.js";
 
+import { answerOpenQuestions } from "./helpers.mjs";
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CLI_PATH = join(HERE, "..", "dist", "cli.js");
 
@@ -79,12 +81,11 @@ describe("Local CLI export and HTTP viewer localization", () => {
       });
       const planId = String(confirmed.plan_id);
       const pricingAssign =
-        confirmed.assignments.find((a) => a.questions.some((q) => q.startsWith("pricing."))) ??
-        confirmed.assignments[0];
+        confirmed.cards.find((c) => c.card === "pricing");
 
       const rec = await callOk("record_findings", {
         plan_id: planId,
-        assignment_id: pricingAssign.assignment_id,
+        card: pricingAssign.card,
         evidence: [
           {
             ref: "q1",
@@ -111,6 +112,7 @@ describe("Local CLI export and HTTP viewer localization", () => {
       await callOk("run_site_judgment", { plan_id: planId, judgment: "revenue" });
       await callOk("run_site_judgment", { plan_id: planId, judgment: "engine" });
 
+      await answerOpenQuestions(runtime, planId);
       const savedIds = {};
       for (const lang of [...SUPPORTED_LOCALES, "fr"]) {
         const checked = await callOk("save_teardown_report", {

@@ -14,7 +14,6 @@ describe("a batch of evidence and findings", () => {
   let dir;
   let runtime;
   let record;
-  let assignmentOf;
   let quoteOk = true;
 
   before(async () => {
@@ -52,10 +51,8 @@ describe("a batch of evidence and findings", () => {
     };
     const plan = await call("plan_teardown", { site: "acme.example", mode: "full", host: { browser: false, subagents: false } });
     const confirmed = await call("confirm_teardown_plan", { plan_token: plan.plan_token });
-    assignmentOf = (question) =>
-      confirmed.assignments.find((a) => a.questions.some((ref) => ref.startsWith(`${question}@`))).assignment_id;
     record = (question, evidence, findings) =>
-      call("record_findings", { plan_id: confirmed.plan_id, assignment_id: assignmentOf(question), evidence, findings });
+      call("record_findings", { plan_id: confirmed.plan_id, card: question.split(".")[0], evidence, findings });
   });
 
   after(async () => {
@@ -77,11 +74,14 @@ describe("a batch of evidence and findings", () => {
   });
 
   it("sends back only what does not fit, with a finding that cites it, and keeps the order of the call", async () => {
+    // One answer per question, so each finding of the batch answers another one
+    const open = [...runtime.registry.questions.values()].filter((q) => q.kind === "research" && q.levels.includes(1) && !q.param && q.unit !== "team");
+    const unsure = (i) => ({ question: open[i].id, value: undefined, status: "uncertain", derivation: "Two sources disagree." });
     const reply = await record(
       "pricing.plans",
       [quote("q1"), quote("q2", "x".repeat(501)), quote("q3")],
       Array.from({ length: 10 }, (_, i) =>
-        price(`f${i}`, i === 2 ? { statement: "x".repeat(501) } : i === 7 ? { evidence: ["q2"] } : {}),
+        price(`f${i}`, { ...unsure(i), ...(i === 2 ? { statement: "x".repeat(501) } : i === 7 ? { evidence: ["q2"] } : {}) }),
       ),
     );
     assert.deepEqual(reply.findings.map((f) => f.finding_id), Array.from({ length: 10 }, (_, i) => `f${i}`));
@@ -128,8 +128,11 @@ describe("a batch of evidence and findings", () => {
     assert.equal(accepted.findings[0].result, "accepted", JSON.stringify(accepted.findings));
 
     // Mistakes of its own still count
-    for (let i = 0; i < 3; i += 1) await record(question, [quote("q1")], [hiring({ ...deep, ...supported, finding_id: "h2", claim_type: undefined })]);
-    const refused = await record(question, [quote("q1")], [hiring({ ...deep, ...supported, finding_id: "h2" })]);
+    const again = { ...deep, ...supported, finding_id: "h2", base_version: accepted.findings[0].version };
+    for (let i = 0; i < 3; i += 1) {
+      await record(question, [quote("q1")], [hiring({ ...again, claim_type: undefined, statement: `Try ${i}.` })]);
+    }
+    const refused = await record(question, [quote("q1")], [hiring(again)]);
     assert.equal(refused.findings[0].reason_code, "QUESTION_REJECTION_LIMIT");
   });
 });

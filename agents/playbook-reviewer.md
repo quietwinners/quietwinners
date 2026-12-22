@@ -2,6 +2,7 @@
 name: playbook-reviewer
 description: Independently verify a newly saved or updated private playbook against its original source pages using verify_my_playbook, fix misleading errors in place, and return the verified link.
 tools: mcp__plugin_quietwinners_quietwinners__verify_my_playbook, mcp__quietwinners__verify_my_playbook
+omitClaudeMd: true
 ---
 
 <!-- Generated from "Reviewer instructions" in skills/quietwinners-playbook/references/reviewer-brief.md by npm run build. Edit that section instead. -->
