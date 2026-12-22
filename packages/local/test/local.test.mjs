@@ -39,12 +39,6 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const CLI_PATH = join(HERE, "..", "dist", "cli.js");
 
 const FAKE_DATA_KEY = "qw_test_fake_data_key";
-const WATCH_TOOL_NAMES = new Set([
-  "get_watch_updates",
-  "get_watchlist",
-  "update_watchlist",
-  "record_watch_feedback",
-]);
 
 /** Runtime environment with no provider keys and a data directory inside the test's temp folder. */
 function keylessEnv(home) {
@@ -71,11 +65,6 @@ function keyedRequestRecorder() {
       throw new Error("Keyed provider requests are not expected in this test.");
     },
   };
-}
-
-function cloudOnlyCode(name) {
-  if (name === "request_hosted_teardown") return "HOSTED_UNAVAILABLE";
-  return WATCH_TOOL_NAMES.has(name) ? "WATCHES_NOT_AVAILABLE" : "SERVICE_UNAVAILABLE";
 }
 
 function cloudOnlyMessage(name) {
@@ -1756,7 +1745,7 @@ describe("Self-hosted runtime boundary for cloud-only tools", () => {
       const dataProvider = (await runtime.listProviders()).find((p) => p.id === "quietwinners");
       assert.equal(dataProvider?.isConfigured(), true, "The fake Quiet Winners data key must be configured");
 
-      assert.equal(CLOUD_ONLY_TOOL_NAMES.size, 13);
+      assert.equal(CLOUD_ONLY_TOOL_NAMES.size, 5);
       assert.equal(SELF_HOSTED_TOOL_NAMES.length, 17);
       let seq = 0;
       for (const name of CLOUD_ONLY_TOOL_NAMES) {
@@ -1766,7 +1755,7 @@ describe("Self-hosted runtime boundary for cloud-only tools", () => {
         await assert.rejects(
           () => runtime.dispatch(name, {}),
           (err) => {
-            assert.equal(err.code, cloudOnlyCode(name), name);
+            assert.equal(err.code, "SERVICE_UNAVAILABLE", name);
             assert.equal(err.message, cloudOnlyMessage(name));
             assert.equal(err.next, undefined, `${name} must not suggest connecting an account`);
             return true;
@@ -1791,10 +1780,9 @@ describe("Self-hosted runtime boundary for cloud-only tools", () => {
       // Through the full contract listing, the refusal reaches the agent as a tool error with the
       // documented code and no account hint.
       for (const [name, args] of [
-        ["get_watch_updates", {}],
-        ["get_operator_profile", { host: "example.com" }],
-        ["quote_operator_xray", { host: "example.com" }],
-        ["run_operator_xray", { quote_token: "xray_tok_1", confirm: true }],
+        ["search_leaderboard", {}],
+        ["lookup_site_traffic", { site: "example.com" }],
+        ["buy_teardown_report", { site: "example.com", confirm_code: "code_1" }],
       ]) {
         const reply = await handleMcpMessage(
           JSON.stringify({
@@ -1807,7 +1795,7 @@ describe("Self-hosted runtime boundary for cloud-only tools", () => {
         );
         assert.equal(reply.body.result.isError, true, `${name} must fail on a self-hosted server`);
         const err = JSON.parse(reply.body.result.content[0].text).error;
-        assert.equal(err.code, cloudOnlyCode(name));
+        assert.equal(err.code, "SERVICE_UNAVAILABLE");
         assert.equal(err.message, cloudOnlyMessage(name));
         assert.equal("next" in err, false);
         assertNoAccountSignIn(reply.body.result.content[0].text, name);

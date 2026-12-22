@@ -313,7 +313,7 @@ function sendToolOutcomeAsHttpJson(res: ServerResponse, outcome: McpToolOutcome)
     return;
   }
   const status =
-    outcome.code === "INVALID_ARGUMENTS" || outcome.code === "WATCH_LOCAL_PROJECT_NOT_ALLOWED"
+    outcome.code === "INVALID_ARGUMENTS"
       ? 400
       : outcome.code === "PROJECT_NOT_FOUND" || outcome.code === "PLAYBOOK_NOT_FOUND"
         ? 404

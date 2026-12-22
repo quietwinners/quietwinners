@@ -50,7 +50,7 @@ const read = (p) => readFileSync(join(ROOT, p), 'utf8');
 
 const index = JSON.parse(read('tools/index.json'));
 const reg = JSON.parse(read('registry/registry.json'));
-const TOOLS = new Set(index.tools);
+const TOOLS = new Set([...index.tools, ...(index.unreleased ?? [])]);
 const SERVER = index.server?.name;
 const MCP_PLUGIN_PREFIX = `mcp__plugin_${PLUGIN}_${SERVER}__`;
 const MCP_SERVER_PREFIX = `mcp__${SERVER}__`;
@@ -84,6 +84,11 @@ if (exists('contract/tools.json')) {
     collectSchemaNames(t.definition.inputSchema);
     collectSchemaNames(t.definition.outputSchema);
   }
+}
+for (const name of index.unreleased ?? []) {
+  const tool = JSON.parse(read(`tools/${name}.json`));
+  collectSchemaNames(tool.input);
+  collectSchemaNames(tool.output);
 }
 if (exists('contract/answers.schema.json')) collectSchemaNames(JSON.parse(read('contract/answers.schema.json')));
 

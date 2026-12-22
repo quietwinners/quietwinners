@@ -31,7 +31,7 @@ const runSync = (repoRoot, ...args) =>
 
 function copyBuiltSourceRepo() {
   const dir = temp('sync-pkg-src-');
-  for (const part of ['contract', 'registry', 'scripts']) {
+  for (const part of ['contract', 'registry', 'tools', 'scripts']) {
     cpSync(join(ROOT, part), join(dir, part), { recursive: true });
   }
   for (const name of ['contract', 'core', 'renderer']) {
@@ -83,6 +83,12 @@ test('round-trips all three packages into compiled/ with workspace:* rewrites an
   const contractPkg = json(join(contractDir, 'package.json'));
   assert.equal(contractPkg.version, json(join(ROOT, 'contract', 'manifest.json')).interface_version);
   assert.equal(contractPkg.exports['./contract/tools.json'], './contract/tools.json');
+  // Tools no server lists yet travel in the copy, outside the contract files.
+  assert.equal(contractPkg.exports['./unreleased/tools.json'], './unreleased/tools.json');
+  const index = json(join(ROOT, 'tools', 'index.json'));
+  const unreleased = json(join(target, 'contract', 'unreleased', 'tools.json'));
+  assert.deepEqual(unreleased.tools.map((t) => t.definition.name), index.unreleased);
+  assert.equal(existsSync(join(ROOT, 'packages', 'contract', 'unreleased')), false);
 
   // Every manifest must carry source.commit and exact SHA-256 over final rewritten files on disk.
   for (const subdir of ['contract', 'core', 'renderer']) {
@@ -154,6 +160,21 @@ test('detects source drift and refuses unbuilt packages', () => {
   const drifted = runSync(repo, '--check', target);
   assert.equal(drifted.status, 1);
   assert.match(out(drifted), /compiled\/watch\.js differs from this repository/);
+
+  // Change a tool without rebuilding -> --to refuses to mix the old contract with new definitions
+  const toolPath = join(repo, 'tools', 'get_watchlist.json');
+  const releasedPath = join(repo, 'tools', 'get_task_result.json');
+  const released = readFileSync(releasedPath, 'utf8');
+  writeFileSync(releasedPath, released.replace('"slow": false', '"slow": true'));
+  const stale = runSync(repo, '--to', target);
+  assert.equal(stale.status, 1);
+  assert.match(out(stale), /contract\/tools\.json is out of date with tools\//);
+  writeFileSync(releasedPath, released);
+  // An unreleased tool is not in the contract, so changing it only shows up as drift in the copy
+  writeFileSync(toolPath, readFileSync(toolPath, 'utf8').replace('"always_load": false', '"always_load": true'));
+  const changed = runSync(repo, '--check', target);
+  assert.equal(changed.status, 1);
+  assert.match(out(changed), /unreleased\/tools\.json differs from this repository/);
 
   // Remove dist/ -> --to refuses to sync
   rmSync(join(repo, 'packages', 'core', 'dist'), { recursive: true, force: true });

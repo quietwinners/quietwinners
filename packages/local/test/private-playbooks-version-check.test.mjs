@@ -1717,7 +1717,7 @@ Local body.
     }
   });
 
-  it("refuses update_watchlist as a cloud-only tool, and handles manual disk edit rollback and strict semver", async () => {
+  it("handles manual disk edit rollback and strict semver", async () => {
     const tmpDir = makeTempDir("qw-private-pb-edges-");
     const playbooksDir = join(tmpDir, "playbooks");
     let tick = 0;
@@ -1730,18 +1730,6 @@ Local body.
     const seq = { n: 0 };
 
     try {
-      const watchErr = await callExpectError(
-        rt.dispatch,
-        "update_watchlist",
-        { action: "upsert", site: "stopguard.example" },
-        "WATCHES_NOT_AVAILABLE",
-        seq,
-      );
-      assert.equal(
-        watchErr.message,
-        "update_watchlist is part of the Quiet Winners cloud version and is not available on a self-hosted server.",
-      );
-
       // Manual disk edit is snapshotted before AI evolve so rollback recovers the manual edit.
       const created = await callChecked(
         rt.dispatch,

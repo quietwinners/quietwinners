@@ -18,6 +18,7 @@ import {
   TOOL_VERBS,
   allEnumValues,
   allNames,
+  allTools,
   buildContract,
   isPlaceholder,
   keywordPaths,
@@ -43,8 +44,10 @@ const noteMissing = (file, what) => {
   missing.get(file).push(what);
 };
 
+// Unreleased tools are held to the same rules as released ones, so the checks run on both.
 const c = loadContract(ROOT);
-const { contract, problems, ids } = buildContract(c);
+const listed = allTools(c.index);
+const { contract, problems, ids } = buildContract(c, { tools: listed });
 problems.forEach(fail);
 
 // ---------------------------------------------------------------- structure
@@ -63,9 +66,9 @@ const codes = {
 };
 const used = { errors: new Set(), notices: new Set(), hints: new Set() };
 
-if (new Set(c.index.tools).size !== c.index.tools.length) fail('tools/index.json: a tool is listed twice');
+if (new Set(listed).size !== listed.length) fail('tools/index.json: a tool is listed twice');
 for (const f of c.strayFiles) fail(`tools/${f}: not listed in tools/index.json`);
-for (const name of c.index.tools) {
+for (const name of listed) {
   const src = c.tools.get(name);
   const where = `tools/${name}.json`;
   if (!TOOL_NAME.test(name)) fail(`${where}: a tool name is a verb (${TOOL_VERBS.join(', ')}) and an object, in snake_case`);
@@ -104,7 +107,7 @@ for (const name of c.index.tools) {
   }
 }
 for (const [code, h] of Object.entries(c.messages.hints)) {
-  if (h.tool !== null && !c.index.tools.includes(h.tool)) fail(`tools/messages.json: hint ${code} names unknown tool ${h.tool}`);
+  if (h.tool !== null && !listed.includes(h.tool)) fail(`tools/messages.json: hint ${code} names unknown tool ${h.tool}`);
 }
 for (const kind of ['errors', 'notices', 'hints']) {
   for (const code of codes[kind]) if (!used[kind].has(code)) warn(`tools/messages.json: ${kind.slice(0, -1)} ${code} is not used by any tool`);
@@ -148,7 +151,7 @@ for (const key of Object.keys(contract.schemas)) checkRequired(contract.schemas[
 // ---------------------------------------------------------------- names the wording may mention
 
 const known = new Set([
-  ...c.index.tools,
+  ...listed,
   ...codes.errors,
   ...codes.notices,
   ...codes.hints,
@@ -345,4 +348,5 @@ if (errors.length) {
   console.error(`Tool check failed: ${errors.length} problem(s).`);
   process.exit(1);
 }
-console.log(`Tool check passed: ${contract.tools.length} tools, ${contract.errors.length} error codes, ${contract.notices.length} notices, ${contract.hints.length} next steps.`);
+const released = buildContract(c).contract;
+console.log(`Tool check passed: ${released.tools.length} tools, ${released.errors.length} error codes, ${released.notices.length} notices, ${released.hints.length} next steps; ${listed.length - released.tools.length} unreleased tools.`);

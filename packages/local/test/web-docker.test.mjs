@@ -18,7 +18,12 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { CLOUD_ONLY_TOOL_NAMES, MCP_CONTRACT, SELF_HOSTED_TOOL_NAMES } from "@quietwinners/core";
+import {
+  CLOUD_ONLY_TOOL_NAMES,
+  isMcpToolName,
+  MCP_CONTRACT,
+  SELF_HOSTED_TOOL_NAMES,
+} from "@quietwinners/core";
 import * as localPackage from "../dist/index.js";
 import {
   createLocalRuntime,
@@ -43,6 +48,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const DIST_INDEX_PATH = join(HERE, "..", "dist", "index.js");
 const CLI_PATH = join(HERE, "..", "dist", "cli.js");
 
+// Not in the contract yet, so every server answers them as unknown tools.
 const WATCH_TOOL_NAMES = [
   "get_watch_updates",
   "get_watchlist",
@@ -424,9 +430,6 @@ describe("Self-hosted MCP boundary: watch tools are part of the cloud version", 
       for (const name of CLOUD_ONLY_TOOL_NAMES) {
         assert.equal(listed.includes(name), false, `serve --mcp must not list cloud-only tool ${name}`);
       }
-      for (const name of WATCH_TOOL_NAMES) {
-        assert.ok(CLOUD_ONLY_TOOL_NAMES.has(name), `${name} must be a cloud-only tool`);
-      }
 
       let id = 3;
       for (const name of WATCH_TOOL_NAMES) {
@@ -443,7 +446,7 @@ describe("Self-hosted MCP boundary: watch tools are part of the cloud version", 
     }
   });
 
-  it("refuses watch tools at the runtime with WATCHES_NOT_AVAILABLE and keeps no hosted-account or local watchlist surface", async () => {
+  it("knows no watch tools and keeps no hosted-account or local watchlist surface", async () => {
     const tmpDir = mkdtempSync(join(tmpdir(), "qw-no-watch-"));
     const dataFetch = recordingDataFetch();
     const ambientEnv = {
@@ -458,16 +461,7 @@ describe("Self-hosted MCP boundary: watch tools are part of the cloud version", 
       byokFetchImpl: dataFetch.fetchImpl,
     });
     try {
-      for (const name of WATCH_TOOL_NAMES) {
-        await assert.rejects(
-          () => rt.dispatch(name, {}),
-          (err) => {
-            assert.equal(err.code, "WATCHES_NOT_AVAILABLE");
-            assert.match(err.message, new RegExp(`^${name} is part of the Quiet Winners cloud version`));
-            return true;
-          },
-        );
-      }
+      for (const name of WATCH_TOOL_NAMES) assert.equal(isMcpToolName(name), false, name);
 
       // No hosted-account connection: no token or endpoint in the config and no cloud client.
       assert.deepEqual(Object.keys(rt.config).sort(), LOCAL_CONFIG_KEYS);

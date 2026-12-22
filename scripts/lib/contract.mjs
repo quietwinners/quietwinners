@@ -37,6 +37,12 @@ export const TOOL_VERBS = ['search', 'get', 'buy', 'lookup', 'plan', 'confirm', 
 
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
 
+// Every tool that has a definition: the ones servers list ("tools" in tools/index.json) and the ones
+// no server lists yet ("unreleased"). An unreleased tool is checked like the others, but it stays out
+// of contract/, docs/tools.md and the npm package, so its names and parameters can still change.
+// Releasing it means moving its name to "tools".
+export const allTools = (index) => [...index.tools, ...(index.unreleased ?? [])];
+
 // ---------------------------------------------------------------- loading
 
 export function loadContract(root) {
@@ -50,10 +56,10 @@ export function loadContract(root) {
   for (const file of readdirSync(dir).sort()) {
     if (!file.endsWith('.json') || ['index.json', 'shared.json', 'messages.json'].includes(file)) continue;
     const name = file.slice(0, -'.json'.length);
-    if (!index.tools.includes(name)) strayFiles.push(file);
+    if (!allTools(index).includes(name)) strayFiles.push(file);
     tools.set(name, readJson(join(dir, file)));
   }
-  const text = loadText(join(dir, 'text'), index.tools);
+  const text = loadText(join(dir, 'text'), allTools(index));
   return { root, index, shared, messages, registry, tools, strayFiles, text };
 }
 
@@ -383,19 +389,33 @@ function withDescriptions(schema, tool, text) {
   return out;
 }
 
-export function buildContract(c) {
+// The error, notice and next-step codes the given tools can send, in the order of tools/messages.json.
+// A next step that names a tool outside the list is left out: it would send the AI to a tool it
+// does not have.
+export function codesOf(c, toolNames) {
+  const used = { errors: new Set(), notices: new Set(), hints: new Set() };
+  for (const name of toolNames) {
+    const src = c.tools.get(name) ?? {};
+    for (const code of [...(src.errors ?? []), ...(src.item_errors ?? []), ...(src.background_errors ?? [])]) used.errors.add(code);
+    for (const code of src.notices ?? []) used.notices.add(code);
+    for (const code of src.hints ?? []) {
+      const tool = c.messages.hints[code]?.tool ?? null;
+      if (tool === null || toolNames.includes(tool)) used.hints.add(code);
+    }
+  }
+  return Object.fromEntries(Object.entries(used).map(([kind, codes]) => [kind, Object.keys(c.messages[kind]).filter((code) => codes.has(code))]));
+}
+
+// Builds the contract for the released tools, or for the tools given in `tools`.
+export function buildContract(c, { tools: toolNames = c.index.tools } = {}) {
   const problems = [];
   const ids = registryIds(c.registry);
-  const contractLists = {
-    tools: [...c.index.tools],
-    errors: Object.keys(c.messages.errors),
-    notices: Object.keys(c.messages.notices),
-    hints: Object.keys(c.messages.hints),
-  };
+  const codes = codesOf(c, toolNames);
+  const contractLists = { tools: [...toolNames], ...codes };
   const ctx = { shared: c.shared, ids, contractLists };
 
   const tools = [];
-  for (const name of c.index.tools) {
+  for (const name of toolNames) {
     const src = c.tools.get(name);
     if (!src) {
       problems.push(`tools/index.json lists ${name}, but tools/${name}.json is missing`);
@@ -438,13 +458,14 @@ export function buildContract(c) {
         ...(isPlaceholder(localDescription) ? {} : { local_description: localDescription }),
         ...(Object.keys(localParameters).length ? { local_parameters: localParameters } : {}),
         notices: src.notices ?? [],
-        hints: src.hints ?? [],
+        hints: (src.hints ?? []).filter((code) => codes.hints.includes(code)),
       },
     });
   }
 
   const message = (doc, code) => wording(sectionBody(doc, code));
-  const errors = Object.entries(c.messages.errors).map(([code, e]) => ({
+  const entriesOf = (kind) => codes[kind].map((code) => [code, c.messages[kind][code]]);
+  const errors = entriesOf('errors').map(([code, e]) => ({
     code,
     retryable: e.retryable,
     message: message(c.text.errors, code),
@@ -453,8 +474,8 @@ export function buildContract(c) {
       properties: applyMarkers(resolveRefs(clone(e.data ?? {}), c.shared.$defs, problems, `tools/messages.json ${code}`), ctx, problems, code),
     },
   }));
-  const notices = Object.keys(c.messages.notices).map((code) => ({ code, message: message(c.text.notices, code) }));
-  const hints = Object.entries(c.messages.hints).map(([code, h]) => {
+  const notices = codes.notices.map((code) => ({ code, message: message(c.text.notices, code) }));
+  const hints = entriesOf('hints').map(([code, h]) => {
     const local = c.text.hints.sections.get(code)?.subs.get('Local');
     return { code, tool: h.tool, message: message(c.text.hints, code), ...(isPlaceholder(local) ? {} : { local_message: local }) };
   });
@@ -482,6 +503,25 @@ export function buildContract(c) {
     schemas,
   };
   return { contract, problems, ids, contractLists };
+}
+
+// The unreleased tools, with the codes only they use, in the shape of contract/tools.json. A server
+// that already implements them reads this from its synced copy (scripts/sync-packages.mjs).
+export function buildUnreleased(c) {
+  const { contract, problems } = buildContract(c, { tools: allTools(c.index) });
+  const released = codesOf(c, c.index.tools);
+  const rest = (kind) => contract[kind].filter((entry) => !released[kind].includes(entry.code));
+  return {
+    contract: {
+      interface_version: contract.interface_version,
+      registry_version: contract.registry_version,
+      tools: contract.tools.filter((t) => !c.index.tools.includes(t.definition.name)),
+      errors: rest('errors'),
+      notices: rest('notices'),
+      hints: rest('hints'),
+    },
+    problems,
+  };
 }
 
 // ---------------------------------------------------------------- generated reference
@@ -618,7 +658,7 @@ export function renderReference(contract) {
 // Paths that get one shared description instead of one per tool: used by three or more tools.
 export function sharedParamPaths(c) {
   const count = new Map();
-  for (const name of c.index.tools) {
+  for (const name of allTools(c.index)) {
     const src = c.tools.get(name);
     if (!src) continue;
     const input = resolveRefs(clone(src.input), c.shared.$defs, [], name);
@@ -674,7 +714,7 @@ export function scaffoldText(c) {
     };
     files.set(TEXT_FILES[key], doc(h1, [...codes.map(section), ...extraSections(c.text[key], codes)]));
   }
-  for (const name of c.index.tools) {
+  for (const name of allTools(c.index)) {
     const src = c.tools.get(name);
     if (!src) continue;
     const parsed = c.text.tools.get(name);

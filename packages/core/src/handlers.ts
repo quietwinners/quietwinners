@@ -5814,14 +5814,6 @@ export const CLOUD_ONLY_TOOL_NAMES: ReadonlySet<McpToolName> = new Set<McpToolNa
   "buy_teardown_report",
   "get_account_credits",
   "lookup_site_traffic",
-  "request_hosted_teardown",
-  "get_watch_updates",
-  "get_watchlist",
-  "update_watchlist",
-  "record_watch_feedback",
-  "get_operator_profile",
-  "quote_operator_xray",
-  "run_operator_xray",
 ]);
 
 /** Tools a self-hosted server lists: every contract tool except the cloud-only ones. */
@@ -5830,17 +5822,8 @@ export const SELF_HOSTED_TOOL_NAMES: readonly McpToolName[] = MCP_TOOL_NAMES.fil
 );
 
 function cloudOnlyToolError(name: McpToolName): McpToolError {
-  const code: McpErrorCode =
-    name === "request_hosted_teardown"
-      ? "HOSTED_UNAVAILABLE"
-      : name === "get_watch_updates" ||
-          name === "get_watchlist" ||
-          name === "update_watchlist" ||
-          name === "record_watch_feedback"
-        ? "WATCHES_NOT_AVAILABLE"
-        : "SERVICE_UNAVAILABLE";
   return new McpToolError(
-    code,
+    "SERVICE_UNAVAILABLE",
     undefined,
     undefined,
     `${name} is part of the Quiet Winners cloud version and is not available on a self-hosted server.`,

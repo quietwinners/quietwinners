@@ -4,7 +4,9 @@
 // repository. Built JS, .d.ts, and CSS artifacts are placed under a non-gitignored `compiled/`
 // folder, `package.json` exports are rewritten to `./compiled/...`, intra-package `@quietwinners/*`
 // dependencies are rewritten to `"workspace:*"`, and `manifest.json` records `source.commit` and
-// SHA-256 hashes over the final rewritten files on disk.
+// SHA-256 hashes over the final rewritten files on disk. The contract copy also gets
+// `unreleased/tools.json`: the tools that have a definition here but that no server lists yet, for a
+// project that already implements them. That file is in neither `contract/` nor the npm package.
 //
 // Usage, run from anywhere:
 //   node <this repo>/scripts/sync-packages.mjs --to <dir> [--packages <list>] [--prefix <str>] [--map <spec>]
@@ -24,8 +26,10 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildContract, buildUnreleased, loadContract } from './lib/contract.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const UNRELEASED = 'unreleased/tools.json';
 const SCOPE_PREFIX = '@quietwinners/';
 const DEFAULT_PACKAGES = [
   { key: 'contract', name: '@quietwinners/contract', srcDir: 'packages/contract', targetDir: 'contract', mode: 'contract' },
@@ -288,6 +292,20 @@ function readRootContractManifest() {
   return manifest;
 }
 
+// Built from tools/ on the spot, so the released tools are built too and compared with the committed
+// contract: a copy never mixes two states of tools/.
+function unreleasedTools() {
+  const source = loadContract(ROOT);
+  const released = buildContract(source);
+  const unreleased = buildUnreleased(source);
+  const committed = readFileSync(join(ROOT, 'contract', 'tools.json'), 'utf8');
+  if (released.problems.length || unreleased.problems.length || `${JSON.stringify(released.contract, null, 2)}\n` !== committed) {
+    console.error('contract/tools.json is out of date with tools/: run npm run build first.');
+    process.exit(1);
+  }
+  return Buffer.from(`${JSON.stringify(unreleased.contract, null, 2)}\n`, 'utf8');
+}
+
 function preparePackage(pkgSpec, contractManifest) {
   const pkgRoot = join(ROOT, pkgSpec.srcDir);
   const pkgJsonPath = join(pkgRoot, 'package.json');
@@ -314,6 +332,9 @@ function preparePackage(pkgSpec, contractManifest) {
       }
       files.set(rel, bytes);
     }
+    files.set(UNRELEASED, unreleasedTools());
+    rawPkg.exports = { ...rawPkg.exports, [`./${UNRELEASED}`]: `./${UNRELEASED}` };
+    rawPkg.files = [...rawPkg.files, UNRELEASED];
   } else {
     const distDir = join(pkgRoot, 'dist');
     const distFiles = walkFiles(distDir).filter(
@@ -363,7 +384,7 @@ function sourceCommit() {
 
 function sourceDirty(selected) {
   try {
-    const paths = ['contract', 'registry', ...selected.map((p) => p.srcDir)];
+    const paths = ['contract', 'registry', 'tools', ...selected.map((p) => p.srcDir)];
     return git(['status', '--porcelain', '--', ...paths], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() !== '';
   } catch {
     return null;
