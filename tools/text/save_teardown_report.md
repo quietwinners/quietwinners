@@ -111,7 +111,7 @@ Figure type: `table`, `kpis` (metric cards), `bars` (horizontal bars), `line` (t
 
 ### figures[].block
 
-Server-rendered data block to embed when `kind` is `data_block`: `traffic-block`, `seo-panel`, `cluster-panel`, `ads-panel`, or `product-panel`. Omit for all other kinds.
+Server-rendered data block to embed when `kind` is `data_block`: one that `get_site_research` lists in `available_blocks`. Omit for all other kinds.
 
 ### figures[].title
 
