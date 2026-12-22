@@ -12,7 +12,7 @@ To get the price, call with `max_credits` 0. Nothing is charged: `QUOTE_CHANGED`
 
 Use this when you only need targeted data questions (such as `traffic.visits`, `search.overview`, `ads.libraries`, or `reviews_data.ratings`) for one `host`, when the user asks for data teardown plans skip (`search.backlinks` and exact keyword rankings, `search.rankings`), or when filling a comparison matrix outside a teardown. Requires a membership or past credit purchase (`MEMBERSHIP_REQUIRED` otherwise).
 
-Slow sources may return `pending` with `task_id` and `retry_after_seconds`; wait and call `get_task_result` instead of retrying. For full research and reports, use `plan_teardown`.
+Slow sources may return `pending` with `task_id`: get on with other work, then call `get_task_result` instead of retrying. For full research and reports, use `plan_teardown`.
 
 Examples:
 ```json
@@ -30,7 +30,7 @@ Use this for targeted data questions (`traffic.visits`, `search.overview`, `ads.
 
 Without `max_credits`, nothing is charged: items that would cost credits fail with the credits needed. Share that quote and ask the user; only after approval, call again with `max_credits` set to the approved amount. If the cost rises past `max_credits`, nothing is charged and `QUOTE_CHANGED` returns the new quote: ask again first.
 
-Slow sources return `pending` with `task_id` and `retry_after_seconds`; wait and call `get_task_result`. For full research and reports, use `plan_teardown`.
+Slow sources return `pending` with `task_id`: get on with other work, then call `get_task_result`. For full research and reports, use `plan_teardown`.
 
 Examples:
 ```json
