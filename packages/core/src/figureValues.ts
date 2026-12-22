@@ -178,6 +178,12 @@ function inDefinedOrder(items: readonly unknown[], question: string, field: stri
   );
 }
 
+/** The number a list item is drawn at: its first number, with the fields in their defined order. */
+function firstNumber(item: unknown): number | undefined {
+  const values = item && typeof item === "object" ? Object.values(item) : [item];
+  return values.find((value): value is number => typeof value === "number" && Number.isFinite(value));
+}
+
 /** One item of a list as a row: its first text field is the label, the rest reads "key: value". */
 function listRow(item: unknown): { label: string; display: string } {
   if (!item || typeof item !== "object") return { label: String(item), display: String(item) };
@@ -193,8 +199,9 @@ function listRow(item: unknown): { label: string; display: string } {
 }
 
 /**
- * Resolves one reference. In a cell a list is refused, since it takes a row per item. `statement`
- * reads a finding by its sentence instead of its value, for the two sides of a contrast.
+ * Resolves one reference. In a cell a list of one item reads as that item's number, the one its row
+ * would be drawn at; a longer list is refused, since it takes a row per item. `statement` reads a
+ * finding by its sentence instead of its value, for the two sides of a contrast.
  */
 export function resolveRef<F extends CitedFinding>(
   ctx: RefContext<F>,
@@ -237,12 +244,16 @@ export function resolveRef<F extends CitedFinding>(
     const resolved = { ref, value, claim_type: finding.claimType, source: sourceOf(finding) };
     if (!Array.isArray(value))
       return { ok: true, resolved: { ...resolved, display: displayValue(value) ?? "" } };
-    if (inCell)
-      return {
-        ok: false,
-        problem: `${ref} is a list; put it in the figure's refs so it expands into rows`,
-      };
     const list = inDefinedOrder(value, finding.question, field);
+    if (inCell) {
+      const number = list.length === 1 ? firstNumber(list[0]) : undefined;
+      if (number === undefined)
+        return {
+          ok: false,
+          problem: `${ref} is a list; put it in the figure's refs so it expands into rows`,
+        };
+      return { ok: true, resolved: { ...resolved, value: number, display: formatNumber(number) } };
+    }
     return { ok: true, resolved: { ...resolved, value: list, display: `${list.length} items` }, list };
   };
   if (ref.startsWith("f:")) {

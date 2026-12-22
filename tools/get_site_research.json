@@ -153,7 +153,6 @@
                 "properties": {
                   "site": { "$ref": "#/$defs/host_name" },
                   "brand": { "type": ["string", "null"] },
-                  "common_word": { "type": ["boolean", "null"] },
                   "search_as": { "type": "array", "items": { "type": "string" } },
                   "check_only": { "type": "array", "items": { "type": "string" } },
                   "store_ids": { "type": "array", "items": { "type": "string" } },

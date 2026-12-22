@@ -64,7 +64,7 @@ Ordered steps taken and screen outcomes seen during a browser test. Required for
 
 ### evidence[].screenshot
 
-Set true only when the report should display this public page as an image; each new capture costs credits (repeated requests for the same page reuse it free). Most quotes need none. Never upload local images.
+Set true only when the report should display this public page as an image; each new capture costs credits (repeated requests for the same page reuse it free). Most quotes need none. Never upload local images. When the reply says `failed` or `skipped`, the evidence is still saved and `screenshot_note` gives the reason.
 
 ### evidence[].source_name
 

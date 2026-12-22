@@ -97,7 +97,6 @@ describe("one card from start to follow-up", () => {
       const { names, pages, excerpts } = card.baseline;
       assert.equal(names.brand, "Label Maker");
       assert.deepEqual(names.check_only, ["Bakery Tools LLC"]);
-      assert.equal(names.common_word, null);
       assert.match(pages.pricing[0], /\/pricing$/);
       assert.match(pages.terms[0], /\/refund-policy$/);
       assert.match(pages.other[0], /\/templates$/);

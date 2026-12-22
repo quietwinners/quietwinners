@@ -592,6 +592,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
             kind: "quote",
             url: `${mockSite.baseUrl}/pricing`,
             quote: "Starter tier costs $19/month for up to 100k monthly pageviews.",
+            screenshot: true,
           },
           {
             ref: "q_fake",
@@ -629,6 +630,11 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       assert.equal(goodEv.check, "verified");
       assert.equal(fakeEv.check, "rejected");
       assert.equal(fakeEv.reason_code, "QUOTE_NOT_FOUND");
+      // The server takes no screenshots and says so, but only where one was asked for.
+      assert.equal(goodEv.screenshot, "skipped");
+      assert.match(goodEv.screenshot_note, /takes no screenshots/);
+      assert.equal(fakeEv.screenshot, "none");
+      assert.equal("screenshot_note" in fakeEv, false);
       assert.equal(recOut.findings[0].result, "accepted");
       assert.equal(typeof recOut.progress.done, "number");
       assert.equal(typeof recOut.progress.total, "number");

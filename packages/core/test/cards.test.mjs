@@ -490,7 +490,6 @@ describe("the site baseline", () => {
       visit: {
         as_of: TODAY,
         brand: "Example",
-        common_word: true,
         search_as: ["example", "Example Labels"],
         check_only: ["Example Holdings"],
         pages: { pricing: ["https://example.com/pricing"] },
@@ -508,7 +507,6 @@ describe("the site baseline", () => {
     assert.deepEqual(baseline.names, {
       site: "example.com",
       brand: "Example",
-      common_word: true,
       search_as: ["Example", "example.com", "Example Labels"],
       check_only: ["Example Holdings"],
       store_ids: ["app_store: 123"],

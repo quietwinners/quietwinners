@@ -80,8 +80,6 @@ export interface SiteVisit {
   as_of: string | null;
   /** The name the site gives itself. */
   brand: string | null;
-  /** Whether that name is also an ordinary word, so searching it alone returns other things. */
-  common_word: boolean | null;
   /** Names worth searching for besides the host. */
   search_as: string[];
   /** Company names to check a match against, not to search for as the product. */
@@ -155,7 +153,6 @@ export function buildBaseline(reg: Registry, input: BaselineInput): Record<strin
     names: {
       site: input.host,
       brand,
-      common_word: visit?.common_word ?? null,
       search_as: unique([brand, input.host, ...(visit?.search_as ?? [])]),
       check_only: unique(visit?.check_only ?? []),
       store_ids: unique(input.storeIds),
