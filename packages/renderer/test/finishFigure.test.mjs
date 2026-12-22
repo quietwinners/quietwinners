@@ -276,13 +276,51 @@ test("a build plan times its work, and a gate waits for a condition instead", ()
   ]);
   assert.equal(done(plan(work, wait, gate), { language: "zh-Hans" }).rows[0].text, "Editor\uff1aUpload and trim");
   for (const [row, code] of [
-    [["Editor", [time(2, "weeks")], { step: "work" }], "FIGURE_UNIT"],
+    [["Editor", [time(2, "years")], { step: "work" }], "FIGURE_UNIT"],
     [["Editor", [time(0)], { step: "work" }], "FIGURE_UNIT"],
     [["Editor", [time(1)]], "FIGURE_CONTRACT"],
     [["Payments", [time(1)], { step: "gate" }], "FIGURE_CONTRACT"],
   ])
     assert.match(refused(plan(work, wait, row)).join(), new RegExp(`rows\\[2\\].* ${code}$`));
   assert.deepEqual(refused(plan(wait, wait, gate)), ["figures[0].rows FIGURE_CONTRACT"]);
+});
+
+test("a build plan step states its time in the row, and features left for later are kept", () => {
+  // What a time rests on: a finding in words, which is no time itself
+  const estimate = value("Six steps, about three weeks", { ref: "f:plan", source: "e4" });
+  const step = (label, cells, time, step = "work") => [label, cells, { step, ...(time && { time }) }];
+  const plan = (rows, extra) => draft("build_plan", rows, extra);
+  const rows = [
+    // The text may come after the source
+    step("Editor", [estimate, "Upload and trim"], { low: 12, high: 20, unit: "hours" }),
+    step("App review", [estimate], { low: 1, high: 2, unit: "weeks" }, "wait"),
+    step("Launch", [estimate], { low: 1, unit: "weeks" }),
+  ];
+  const { rows: drawn, not_in_first: later } = done(
+    plan(rows, { not_in_first: ["Team accounts", " Public API ", " "] }),
+  );
+  assert.deepEqual(
+    drawn.map(({ text, time, source }) => [text, time, source]),
+    [
+      ["Editor: Upload and trim", { low: 12, high: 20, unit: "hours" }, ["e4"]],
+      ["App review", { low: 7, high: 14, unit: "days" }, ["e4"]],
+      // A week of work is five days
+      ["Launch", { low: 5, high: 5, unit: "days" }, ["e4"]],
+    ],
+  );
+  assert.deepEqual(later, ["Team accounts", "Public API"]);
+  assert.deepEqual(done(plan(rows)).not_in_first, []);
+
+  const timed = value({ low: 2, high: null, unit: "weeks" });
+  assert.deepEqual(done(plan([...rows.slice(1), step("Billing", [timed])])).rows[2].time, {
+    low: 10,
+    high: 10,
+    unit: "days",
+  });
+  assert.deepEqual(
+    refused(plan([...rows.slice(1), step("Billing", [timed], { low: 3, unit: "days" })])),
+    ["figures[0].rows[2].time FIGURE_CONTRACT"],
+  );
 });
 
 test("images and files come from what the server saved with the evidence", () => {

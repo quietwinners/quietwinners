@@ -16,10 +16,16 @@ export interface McpToolDefinition {
   _meta?: Record<string, unknown>;
 }
 
+/** A tool as `tools/list` gives it; one that replies in text only has no `outputSchema`. */
+export type ListedTool = Omit<McpToolDefinition, "outputSchema"> &
+  Partial<Pick<McpToolDefinition, "outputSchema">>;
+
 export interface McpToolTerms {
   caller: "any" | "main" | "worker";
   spends_credits: boolean;
   slow: boolean;
+  /** Replies are text laid out by line, never structured content; the tool list then has no `outputSchema`. */
+  text_only?: boolean;
   errors: string[];
   notices?: string[];
   hints?: string[];
@@ -133,7 +139,7 @@ export const MCP_ERROR_CODES = [
   "PLAN_CLOSED",
   "PLAN_CAP_REACHED",
   "QUESTION_NOT_IN_PLAN",
-  "ASSIGNMENT_MISMATCH",
+  "ALREADY_ANSWERED",
   "QUESTION_REJECTION_LIMIT",
   "QUOTE_NOT_FOUND",
   "SOURCE_UNAVAILABLE",
@@ -142,7 +148,6 @@ export const MCP_ERROR_CODES = [
   "JUDGMENT_RUN_LIMIT_REACHED",
   "INTERNAL_ERROR",
   "SERVICE_UNAVAILABLE",
-  "DRAFT_HARD_LIMIT_EXCEEDED",
   "HOSTED_UNAVAILABLE",
   "HOSTED_QUEUE_FULL",
   "TASK_NOT_FOUND",
@@ -199,7 +204,12 @@ export const MCP_CONTRACT = {
   instructions: contract.server.instructions,
   /** Server instructions for a self-hosted server, which offers only `SELF_HOSTED_TOOL_NAMES`. */
   localInstructions: contract.server.local_instructions,
-  tools: contract.tools.map((entry) => entry.definition),
+  /** The tools as a server lists them. */
+  tools: contract.tools.map((entry): ListedTool => {
+    if (!entry.contract.text_only) return entry.definition;
+    const { outputSchema: _outputSchema, ...listed } = entry.definition;
+    return listed;
+  }),
 } as const;
 
 export const ANSWERS_SCHEMA = answersJson as unknown as {
@@ -243,13 +253,13 @@ export function mcpNoticeMessage(code: string): string {
   return entry.message;
 }
 
-const selfHostedDefinitions = new Map<string, McpToolDefinition>();
+const selfHostedDefinitions = new Map<string, ListedTool>();
 
 /**
  * A tool as a self-hosted server lists it: with its local description and local parameter
  * descriptions where the contract has them.
  */
-export function selfHostedToolDefinition(definition: McpToolDefinition): McpToolDefinition {
+export function selfHostedToolDefinition(definition: ListedTool): ListedTool {
   const cached = selfHostedDefinitions.get(definition.name);
   if (cached) return cached;
   const terms = toolsByName.get(definition.name)?.contract;

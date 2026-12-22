@@ -132,6 +132,9 @@ function checkFormat(id, q) {
   if (q.answer === 'text' && f?.max_chars !== undefined && (!Number.isInteger(f.max_chars) || f.max_chars < 1)) fail(`question ${id}: format.max_chars must be a positive integer`);
 }
 
+/** Fields that only a question fetched on demand may have. */
+const ON_DEMAND_ONLY = ['requires_params', 'alternate_params', 'quote_items', 'quote_items_by_mode'];
+
 const Q = new Map();
 for (const [id, q] of Object.entries(reg.questions)) {
   const [uid, name, extra] = id.split('.');
@@ -162,17 +165,25 @@ for (const [id, q] of Object.entries(reg.questions)) {
     if (q.fetch_mode === 'on_demand') {
       checkParams(q.requires_params, `question ${id} requires_params`);
       if (!Number.isInteger(q.quote_items) || q.quote_items < 1) fail(`question ${id}: "quote_items" must be a positive integer`);
-      if (!Number.isInteger(q.max_items) || q.max_items < (q.quote_items ?? 1)) fail(`question ${id}: "max_items" must be an integer no smaller than quote_items`);
+      if (q.alternate_params !== undefined) {
+        checkParams(q.alternate_params, `question ${id} alternate_params`);
+        const shared = (q.alternate_params ?? []).filter((param) => q.requires_params?.includes(param));
+        if (shared.length) fail(`question ${id}: alternate_params repeats ${shared.join(', ')} from requires_params, so the two cannot be told apart`);
+      }
+      for (const [mode, items] of Object.entries(q.quote_items_by_mode ?? {})) {
+        if (!Object.hasOwn(reg.presets ?? {}, mode)) fail(`question ${id}: quote_items_by_mode names an unknown mode "${mode}"`);
+        if (!Number.isInteger(items) || items < 1) fail(`question ${id}: quote_items_by_mode.${mode} must be a positive integer`);
+      }
       if (q.override_params) fail(`question ${id}: only questions collected automatically take override_params`);
     } else {
-      for (const k of ['requires_params', 'quote_items', 'max_items']) if (k in q) fail(`question ${id}: "${k}" is only for on_demand questions`);
+      for (const k of ON_DEMAND_ONLY) if (k in q) fail(`question ${id}: "${k}" is only for on_demand questions`);
     }
     if (q.override_params !== undefined) {
       if (q.fetch_mode !== 'auto_on_confirm') fail(`question ${id}: override_params needs fetch_mode auto_on_confirm`);
       else checkParams(q.override_params, `question ${id} override_params`);
     }
   } else {
-    for (const k of ['fetch_mode', 'requires_params', 'override_params', 'quote_items', 'max_items']) {
+    for (const k of ['fetch_mode', 'override_params', ...ON_DEMAND_ONLY]) {
       if (k in q) fail(`question ${id}: "${k}" is only for data questions`);
     }
   }
@@ -318,6 +329,24 @@ function merge(...reqs) {
   const out = new Map();
   for (const r of reqs) for (const [id, l] of r) bump(out, id, l);
   return out;
+}
+
+// Facts several units need. One question collects each; the others cite its answer, so it has to be a
+// question of another unit, and one the agent answers.
+for (const [id, fact] of Object.entries(reg.shared_facts ?? {})) {
+  const where = `shared_facts.${id}`;
+  if (!SNAKE.test(id)) fail(`${where}: id must be snake_case`);
+  if (!fact?.title) fail(`${where}: missing title`);
+  const owner = Q.get(fact?.collected_by);
+  if (!owner) fail(`${where}: unknown question "${fact?.collected_by}" in collected_by`);
+  else if (!AGENT_KINDS.has(owner.kind)) fail(`${where}: ${owner.id} is not a question the agent answers`);
+  if (!Array.isArray(fact?.used_by) || !fact.used_by.length) fail(`${where}: "used_by" must be a non-empty list of questions`);
+  for (const user of fact?.used_by ?? []) {
+    const q = Q.get(user);
+    if (!q) fail(`${where}: unknown question "${user}" in used_by`);
+    else if (!AGENT_KINDS.has(q.kind)) fail(`${where}: ${user} is not a question the agent answers`);
+    else if (q.unit === owner?.unit) fail(`${where}: ${user} is in the same unit as ${owner.id}; its card reads it anyway`);
+  }
 }
 
 const rootReq = requirement(reg.root, 'root');
@@ -624,13 +653,23 @@ for (const [id, extra] of contextOf) out(`- ${id} (${extra.size}): ${extra.size 
 out();
 out('## Data questions by how they are fetched');
 out();
-out('| question | fetch mode | parameters | quoted items | most items per plan | can be corrected with |');
-out('|---|---|---|---:|---:|---|');
+out('| question | fetch mode | parameters | quoted items | can be corrected with |');
+out('|---|---|---|---|---|');
 for (const q of [...Q.values()].filter((x) => x.fetch)) {
   const src = reg.questions[q.id];
   out(
-    `| \`${q.id}\` | ${src.fetch_mode} | ${(src.requires_params ?? []).join(', ')} | ${src.quote_items ?? ''} | ${src.max_items ?? ''} | ${(src.override_params ?? []).join(', ')} |`,
+    `| \`${q.id}\` | ${src.fetch_mode} | ${[src.requires_params, src.alternate_params].filter(Boolean).map((params) => params.join(', ')).join('; or ')} | ${[src.quote_items, ...Object.entries(src.quote_items_by_mode ?? {}).map(([mode, items]) => `${items} in ${mode}`)].filter((x) => x !== undefined).join(', ')} | ${(src.override_params ?? []).join(', ')} |`,
   );
+}
+out();
+out('## Facts several units need');
+out();
+out('One question collects each fact. The cards of the other units read that answer and add only what they still miss.');
+out();
+out('| fact | collected by | cited by |');
+out('|---|---|---|');
+for (const fact of Object.values(reg.shared_facts ?? {})) {
+  out(`| ${fact.title} | \`${fact.collected_by}\` | ${fact.used_by.map((id) => `\`${id}\``).join(', ')} |`);
 }
 out();
 out('## Containment');

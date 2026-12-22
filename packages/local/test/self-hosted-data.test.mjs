@@ -16,6 +16,7 @@ import "@quietwinners/renderer/report/lib/allLocales";
 import { createLocalRuntime } from "../dist/runtime.js";
 import { viewerCommandFor } from "../dist/viewerCommand.js";
 import { toSavedTeardown } from "../dist/viewer/adapt.js";
+import { answerOpenQuestions } from "./helpers.mjs";
 
 const SW_KEY = "sw-test-key-0001";
 const DATA_KEY_VALUE = "fake-data-key-0001";
@@ -193,7 +194,7 @@ describe("self-hosted data providers in teardowns", () => {
       const auto = await teardown(runtime);
       assert.equal(auto.get("admission.alive")?.status, "ok");
       assert.equal(auto.get("admission.identity")?.status, "ok");
-      assert.equal(auto.get("stack.fingerprint")?.status, "ok");
+      assert.equal(auto.get("stack.fingerprint")?.status, "empty", "the page shows no known tool");
       // HOME is the test folder, so the providers.json this server reads shows as ~/providers.json.
       // The example entry names the first built-in provider that would answer.
       const where = (vars, id) =>
@@ -562,6 +563,19 @@ describe("a self-hosted teardown without keys has no dead ends", () => {
   });
 });
 
+/** Checks a complete draft and saves it by the `draft_id` of that check, returning the save outcome. */
+async function checkAndSave(runtime, draft) {
+  await answerOpenQuestions(runtime, draft.plan_id);
+  const checked = await runtime.dispatch("save_teardown_report", draft);
+  assert.equal(checked.type, "ok", JSON.stringify(checked));
+  assert.ok(checked.value.draft_id, JSON.stringify(checked.value));
+  return runtime.dispatch("save_teardown_report", {
+    plan_id: draft.plan_id,
+    idempotency_key: draft.idempotency_key,
+    draft_id: checked.value.draft_id,
+  });
+}
+
 /** A quick plan of example.com saved with a one-page summary, returning the save outcome. */
 async function saveQuickReport(runtime, key) {
   const plan = await runtime.dispatch("plan_teardown", {
@@ -580,10 +594,9 @@ async function saveQuickReport(runtime, key) {
   const evidence = research.value.findings.flatMap((f) => f.evidence ?? f.evidence_ids ?? []);
   assert.ok(evidence.length > 0, "automatic data left evidence to cite");
   const e = evidence[0];
-  const saved = await runtime.dispatch("save_teardown_report", {
+  const saved = await checkAndSave(runtime, {
     plan_id: confirmed.value.plan_id,
     idempotency_key: key,
-    dry_run: false,
     language: "en",
     one_pager: {
       headline: "A small example tool.",
@@ -747,11 +760,11 @@ describe("judgments this server does not run", () => {
           main_risk: `It depends on one page [${e}].`,
         },
       };
-      const checked = await runtime.dispatch("save_teardown_report", { ...draft, dry_run: true });
+      const checked = await runtime.dispatch("save_teardown_report", draft);
       const gaps = checked.value.warnings.find((w) => w.code === "COVERAGE_GAPS")?.problem ?? "";
       assert.doesNotMatch(gaps, /revenue\.|engine\./, "nothing the agent could still do about them");
 
-      const saved = await runtime.dispatch("save_teardown_report", { ...draft, dry_run: false });
+      const saved = await checkAndSave(runtime, draft);
       assert.equal(saved.type, "ok", JSON.stringify(saved));
       const stored = runtime.siteResearch.getTeardownById(saved.value.teardown_id);
       const evidence = await runtime.siteResearch.getEvidence("example.com");

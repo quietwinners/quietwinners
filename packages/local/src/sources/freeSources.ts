@@ -1,12 +1,16 @@
 // Free public zero-key data sources: homepage, sitemap, RDAP, web archive, Hacker News and app stores.
 // Paid data questions are answered by keyed providers through the routing layer instead.
-import type {
-  CanonicalParams,
-  CollectedSourceItem,
-  DataFetcherPort,
-  NewEvidenceInput,
-  NormalizedSite,
-  OnDemandQueryResult,
+import {
+  type CanonicalParams,
+  type CollectedSourceItem,
+  type DataFetcherPort,
+  EXCERPT_TOTAL_MAX_CHARS,
+  type NewEvidenceInput,
+  type NormalizedSite,
+  type OnDemandQueryResult,
+  type PageExcerpt,
+  type SiteVisit,
+  sortSitePages,
 } from "@quietwinners/core";
 import type { ClusterCard } from "@quietwinners/renderer/report/types";
 
@@ -16,8 +20,19 @@ import {
   indexOfOpenTagAsciiCI,
   parseTagAttributes,
 } from "../html/scan.js";
-import { safeFetch, type SafeFetchOptions, type SafeFetchResponse } from "../net/safeFetch.js";
-import { decodeHtmlEntities, extractHtmlTitle, normalizeText } from "../verify/quoteVerifier.js";
+import {
+  safeFetch,
+  SafeFetchError,
+  type SafeFetchOptions,
+  type SafeFetchResponse,
+} from "../net/safeFetch.js";
+import {
+  decodeHtmlEntities,
+  extractHtmlTitle,
+  extractStructuredPageText,
+  extractVisibleText,
+  normalizeText,
+} from "../verify/quoteVerifier.js";
 
 const ALT_USER_AGENT = "QuietWinnersLocalCheck/0.1 (+https://quietwinners.com)";
 
@@ -35,6 +50,33 @@ interface HomepageSnapshot {
   jsonLd: Record<string, unknown>[];
   links: string[];
   error?: string;
+}
+
+/** A public source answered with an HTTP error. */
+class HttpStatusError extends Error {
+  constructor(readonly status: number) {
+    super(`HTTP ${status}`);
+    this.name = "HttpStatusError";
+  }
+}
+
+function requireSuccess(res: SafeFetchResponse): SafeFetchResponse {
+  if (res.status < 200 || res.status >= 300) throw new HttpStatusError(res.status);
+  return res;
+}
+
+/** Why a public source gave no answer, for the agent: a failed lookup is not a finding that nothing exists. */
+function lookupFailure(source: string, error: unknown): string {
+  if (error instanceof HttpStatusError)
+    return error.status === 429
+      ? `${source} is limiting requests from this machine; try again in a few minutes.`
+      : `${source} answered with an error (HTTP ${error.status}); try again later.`;
+  if (error instanceof SafeFetchError && error.code === "TIMEOUT")
+    return `${source} took too long to answer; try again later.`;
+  if (error instanceof SafeFetchError && error.code === "BODY_TOO_LARGE")
+    return `${source} sent a reply too large to read, so trying again will not help.`;
+  if (error instanceof SafeFetchError) return `${source} could not be reached from this machine; try again later.`;
+  return `${source} sent a reply that could not be read; try again later.`;
 }
 
 interface RdapBootstrap {
@@ -609,6 +651,50 @@ export class LocalDataFetcher implements DataFetcherPort {
     }
   }
 
+  /**
+   * What every research card starts from: the text of the home, pricing and about pages, the site's own
+   * links by purpose, and the names it goes by. Pages that do not answer are left out.
+   */
+  private async visitSite(site: NormalizedSite, home: HomepageSnapshot, asOf: string): Promise<SiteVisit> {
+    // A site that redirects links to pages on the host it lands on.
+    const hosts = [site.host, new URL(home.url).hostname].map((host) => host.toLowerCase().replace(/^www\./, ""));
+    const pages = sortSitePages(home.links, (host) => hosts.some((own) => host === own || host.endsWith(`.${own}`)));
+    const read = async (page: "pricing" | "about"): Promise<PageExcerpt | null> => {
+      const url = pages[page]?.[0];
+      if (!url) return null;
+      try {
+        const res = await safeFetch(url, {
+          timeoutMs: 8_000,
+          maxBytes: 2 * 1024 * 1024,
+          headers: { accept: "text/html,application/xhtml+xml" },
+          ...this.fetchOptions,
+        });
+        if (res.status >= 400) return null;
+        const { text } = extractStructuredPageText(res.text, res.headers.get("content-type"));
+        return text ? { page, url: res.url, text: text.slice(0, EXCERPT_TOTAL_MAX_CHARS) } : null;
+      } catch {
+        return null;
+      }
+    };
+    const [pricing, about] = await Promise.all([read("pricing"), read("about")]);
+    const organizations = home.jsonLd.filter((item) => /Organization|Corporation/.test(String(item["@type"])));
+    const named = (key: string) =>
+      organizations.flatMap((item) => (typeof item[key] === "string" ? [String(item[key])] : []));
+    const homeText = extractStructuredPageText(home.html, home.headers.get("content-type")).text;
+    return {
+      as_of: asOf,
+      brand: home.ogSiteName ?? named("name")[0] ?? null,
+      search_as: named("name"),
+      check_only: named("legalName"),
+      pages,
+      excerpts: [
+        ...(homeText ? [{ page: "home", url: home.url, text: homeText.slice(0, EXCERPT_TOTAL_MAX_CHARS) }] : []),
+        ...(pricing ? [pricing] : []),
+        ...(about ? [about] : []),
+      ],
+    };
+  }
+
   async precheck(site: NormalizedSite): Promise<{ verdict: "pass" | "unreachable" | "restricted" }> {
     const first = await this.fetchHomepage(site.host);
     if (first.ok) return { verdict: "pass" };
@@ -710,6 +796,7 @@ export class LocalDataFetcher implements DataFetcherPort {
         statement: summary,
         asOf,
         evidence,
+        ...(home.ok ? { visit: await this.visitSite(site, home, asOf) } : {}),
       });
     }
 
@@ -1023,15 +1110,15 @@ export class LocalDataFetcher implements DataFetcherPort {
         maxBytes: 512 * 1024,
         ...this.fetchOptions,
       });
-      if (res.status < 200 || res.status >= 300) {
+      if (res.status === 404) {
         return {
           question: "timeline_data.registered",
           status: "not_found",
-          statement: `RDAP registry returned HTTP ${res.status} for ${domain}.`,
+          statement: `The public registry has no record of ${domain}.`,
           asOf,
         };
       }
-      const data = JSON.parse(res.text) as {
+      const data = JSON.parse(requireSuccess(res).text) as {
         events?: Array<{ eventAction?: string; eventDate?: string }>;
       };
       const regEvent = (data.events ?? []).find(
@@ -1061,12 +1148,11 @@ export class LocalDataFetcher implements DataFetcherPort {
           ),
         ],
       };
-    } catch {
+    } catch (error) {
       return {
         question: "timeline_data.registered",
-        status: "not_found",
-        statement: `Public RDAP lookup failed for ${domain}.`,
-        asOf,
+        status: "failed",
+        error: lookupFailure("The public domain registry", error),
       };
     }
   }
@@ -1087,6 +1173,7 @@ export class LocalDataFetcher implements DataFetcherPort {
     let earliest: string | null = null;
     const steps: string[] = [];
     let evidenceUrl: string | null = null;
+    const failures: string[] = [];
 
     try {
       const res = await safeFetch(cdxUrl, {
@@ -1094,20 +1181,19 @@ export class LocalDataFetcher implements DataFetcherPort {
         maxBytes: 256 * 1024,
         ...this.fetchOptions,
       });
-      if (res.status >= 200 && res.status < 300) {
-        const rows = JSON.parse(res.text) as unknown;
-        if (Array.isArray(rows) && rows.length >= 2 && Array.isArray(rows[1])) {
-          const ts = String(rows[1][0] ?? "");
-          if (/^\d{8}/.test(ts)) {
-            const formatted = `${ts.slice(0, 4)}-${ts.slice(4, 6)}-${ts.slice(6, 8)}`;
-            earliest = formatted;
-            evidenceUrl = `https://web.archive.org/web/${ts}/${site.host}`;
-            steps.push(`Wayback Machine earliest HTTP 200 capture: ${formatted}.`);
-          }
+      const rows = JSON.parse(requireSuccess(res).text) as unknown;
+      if (Array.isArray(rows) && rows.length >= 2 && Array.isArray(rows[1])) {
+        const ts = String(rows[1][0] ?? "");
+        if (/^\d{8}/.test(ts)) {
+          const formatted = `${ts.slice(0, 4)}-${ts.slice(4, 6)}-${ts.slice(6, 8)}`;
+          earliest = formatted;
+          evidenceUrl = `https://web.archive.org/web/${ts}/${site.host}`;
+          steps.push(`Wayback Machine earliest HTTP 200 capture: ${formatted}.`);
         }
       }
-    } catch {
-      // Continue to certificate transparency fallback.
+    } catch (error) {
+      // The certificate log may still have a date.
+      failures.push(lookupFailure("The public web archive", error));
     }
 
     try {
@@ -1117,26 +1203,27 @@ export class LocalDataFetcher implements DataFetcherPort {
         maxBytes: 1024 * 1024,
         ...this.fetchOptions,
       });
-      if (res.status >= 200 && res.status < 300) {
-        const certs = JSON.parse(res.text) as Array<{ not_before?: string }>;
-        if (Array.isArray(certs) && certs.length) {
-          const dates = certs
-            .map((c) => (typeof c.not_before === "string" ? c.not_before.slice(0, 10) : ""))
-            .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
-            .sort();
-          if (dates[0]) {
-            steps.push(`Earliest public TLS certificate (crt.sh): ${dates[0]}.`);
-            if (!earliest || dates[0] < earliest) {
-              earliest = dates[0];
-              evidenceUrl = evidenceUrl ?? crtUrl;
-            }
+      const certs = JSON.parse(requireSuccess(res).text) as Array<{ not_before?: string }>;
+      if (Array.isArray(certs) && certs.length) {
+        const dates = certs
+          .map((c) => (typeof c.not_before === "string" ? c.not_before.slice(0, 10) : ""))
+          .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+          .sort();
+        if (dates[0]) {
+          steps.push(`Earliest public TLS certificate (crt.sh): ${dates[0]}.`);
+          if (!earliest || dates[0] < earliest) {
+            earliest = dates[0];
+            evidenceUrl = evidenceUrl ?? crtUrl;
           }
         }
       }
-    } catch {
-      // Ignore crt.sh transient errors.
+    } catch (error) {
+      failures.push(lookupFailure("The public certificate log", error));
     }
 
+    if (!earliest && failures.length) {
+      return { question: "timeline_data.first_seen", status: "failed", error: failures.join(" ") };
+    }
     if (!earliest) {
       return {
         question: "timeline_data.first_seen",
@@ -1175,15 +1262,7 @@ export class LocalDataFetcher implements DataFetcherPort {
         maxBytes: 512 * 1024,
         ...this.fetchOptions,
       });
-      if (res.status < 200 || res.status >= 300) {
-        return {
-          question: "timeline_data.first_mentions",
-          status: "not_found",
-          statement: `Public Hacker News search returned HTTP ${res.status}.`,
-          asOf,
-        };
-      }
-      const data = JSON.parse(res.text) as {
+      const data = JSON.parse(requireSuccess(res).text) as {
         hits?: Array<{ objectID?: string; created_at?: string; title?: string; url?: string }>;
       };
       const mentions = (data.hits ?? [])
@@ -1220,12 +1299,11 @@ export class LocalDataFetcher implements DataFetcherPort {
           ),
         ],
       };
-    } catch {
+    } catch (error) {
       return {
         question: "timeline_data.first_mentions",
-        status: "not_found",
-        statement: `Public mention lookup failed for ${site.domain}.`,
-        asOf,
+        status: "failed",
+        error: lookupFailure("Hacker News search", error),
       };
     }
   }
@@ -1256,6 +1334,7 @@ export class LocalDataFetcher implements DataFetcherPort {
     const pricing: Array<{ store: "app_store" | "google_play"; name: string; price: number; currency: string }> = [];
     const versions: Array<{ store: "app_store" | "google_play"; version: string; date: string }> = [];
     const evidence: NewEvidenceInput[] = [];
+    let failure: string | null = null;
 
     if (!this.disableExternalApis && appleIds.length) {
       const lookupUrl = `https://itunes.apple.com/lookup?id=${encodeURIComponent(appleIds.slice(0, 3).join(","))}`;
@@ -1265,94 +1344,89 @@ export class LocalDataFetcher implements DataFetcherPort {
           maxBytes: 512 * 1024,
           ...this.fetchOptions,
         });
-        if (res.status >= 200 && res.status < 300) {
-          const parsed = JSON.parse(res.text) as {
-            results?: Array<{
-              trackName?: string;
-              averageUserRating?: number;
-              userRatingCount?: number;
-              price?: number;
-              currency?: string;
-              version?: string;
-              currentVersionReleaseDate?: string;
-              trackViewUrl?: string;
-            }>;
-          };
-          for (const app of parsed.results ?? []) {
-            if (typeof app.averageUserRating === "number") {
-              metrics.push({
-                store: "app_store",
-                rating: Math.round(app.averageUserRating * 100) / 100,
-                ratings: Math.round(app.userRatingCount ?? 0),
-                downloads: "not disclosed",
-              });
-            }
-            if (typeof app.price === "number") {
-              pricing.push({
-                store: "app_store",
-                name: app.trackName ?? "App Store listing",
-                price: app.price,
-                currency: app.currency ?? "USD",
-              });
-            }
-            if (typeof app.version === "string" && typeof app.currentVersionReleaseDate === "string") {
-              versions.push({
-                store: "app_store",
-                version: app.version,
-                date: app.currentVersionReleaseDate.slice(0, 10),
-              });
-            }
-            evidence.push(
-              makeObservation(
-                app.trackViewUrl ?? lookupUrl,
-                "Apple App Store public lookup",
-                [`Read public App Store metadata for ${app.trackName ?? appleIds[0]}.`],
-                asOf,
-              ),
-            );
+        const parsed = JSON.parse(requireSuccess(res).text) as {
+          results?: Array<{
+            trackName?: string;
+            averageUserRating?: number;
+            userRatingCount?: number;
+            price?: number;
+            currency?: string;
+            version?: string;
+            currentVersionReleaseDate?: string;
+            trackViewUrl?: string;
+          }>;
+        };
+        for (const app of parsed.results ?? []) {
+          if (typeof app.averageUserRating === "number") {
+            metrics.push({
+              store: "app_store",
+              rating: Math.round(app.averageUserRating * 100) / 100,
+              ratings: Math.round(app.userRatingCount ?? 0),
+              downloads: "not disclosed",
+            });
           }
+          if (typeof app.price === "number") {
+            pricing.push({
+              store: "app_store",
+              name: app.trackName ?? "App Store listing",
+              price: app.price,
+              currency: app.currency ?? "USD",
+            });
+          }
+          if (typeof app.version === "string" && typeof app.currentVersionReleaseDate === "string") {
+            versions.push({
+              store: "app_store",
+              version: app.version,
+              date: app.currentVersionReleaseDate.slice(0, 10),
+            });
+          }
+          evidence.push(
+            makeObservation(
+              app.trackViewUrl ?? lookupUrl,
+              "Apple App Store public lookup",
+              [`Read public App Store metadata for ${app.trackName ?? appleIds[0]}.`],
+              asOf,
+            ),
+          );
         }
-      } catch {
-        // Ignore transient lookup errors.
+      } catch (error) {
+        failure = lookupFailure("The App Store", error);
       }
     }
 
-    if (qSet.has("store.metrics")) {
+    const add = (question: string, value: unknown[], found: () => string, missing: string) => {
+      if (!qSet.has(question)) return;
+      if (!value.length && failure) {
+        out.push({ question, status: "failed", error: failure });
+        return;
+      }
       out.push({
-        question: "store.metrics",
-        status: metrics.length ? "ok" : "not_found",
-        value: metrics,
-        statement: metrics.length
-          ? `Found public App Store rating ${metrics[0]!.rating} across ${metrics[0]!.ratings} ratings.`
-          : "Linked mobile app listing(s) found, but public store ratings could not be retrieved locally.",
+        question,
+        status: value.length ? "ok" : "not_found",
+        value,
+        statement: value.length ? found() : missing,
         asOf,
         evidence: evidence.length ? evidence : undefined,
       });
-    }
-    if (qSet.has("store.pricing")) {
-      out.push({
-        question: "store.pricing",
-        status: pricing.length ? "ok" : "not_found",
-        value: pricing,
-        statement: pricing.length
-          ? `App Store base listing price: ${pricing[0]!.price} ${pricing[0]!.currency}.`
-          : "Linked mobile app listing(s) found, but public store pricing could not be retrieved locally.",
-        asOf,
-        evidence: evidence.length ? evidence : undefined,
-      });
-    }
-    if (qSet.has("store.versions")) {
-      out.push({
-        question: "store.versions",
-        status: versions.length ? "ok" : "not_found",
-        value: versions,
-        statement: versions.length
-          ? `Latest public App Store release: v${versions[0]!.version} (${versions[0]!.date}).`
-          : "Linked mobile app listing(s) found, but public version history could not be retrieved locally.",
-        asOf,
-        evidence: evidence.length ? evidence : undefined,
-      });
-    }
+    };
+    add(
+      "store.metrics",
+      metrics,
+      () => `Found public App Store rating ${metrics[0]!.rating} across ${metrics[0]!.ratings} ratings.`,
+      "Linked mobile app listing(s) found, but public store ratings could not be retrieved locally.",
+    );
+    add(
+      "store.pricing",
+      pricing,
+      () => `App Store base listing price: ${pricing[0]!.price} ${pricing[0]!.currency}.`,
+      "Linked mobile app listing(s) found, but public store pricing could not be retrieved locally.",
+    );
+    add(
+      "store.versions",
+      versions,
+      () => `Latest public App Store release: v${versions[0]!.version} (${versions[0]!.date}).`,
+      "Linked mobile app listing(s) found, but public version history could not be retrieved locally.",
+    );
     return out;
   }
 
@@ -1361,8 +1435,6 @@ export class LocalDataFetcher implements DataFetcherPort {
     question: string,
     items: ReadonlyArray<CanonicalParams>,
   ): Promise<OnDemandQueryResult[]> {
-    const asOf = new Date().toISOString().slice(0, 10);
-
     if (question === "social.mentions") {
       return Promise.all(
         items.map(async (params) => {
@@ -1370,6 +1442,15 @@ export class LocalDataFetcher implements DataFetcherPort {
             params.query ?? params.keyword ?? params.handle ?? params.host ?? "",
           ).trim();
           const platform = typeof params.platform === "string" ? params.platform.toLowerCase() : "";
+          if (params.url !== undefined) {
+            return {
+              params,
+              status: "failed",
+              errorCode: "SOURCE_UNAVAILABLE",
+              summary: "The free public mention search covers Hacker News only and cannot open a post by its link.",
+              records: [],
+            };
+          }
           if (!query) {
             return {
               params,
@@ -1398,7 +1479,7 @@ export class LocalDataFetcher implements DataFetcherPort {
               records: [],
             };
           }
-          return this.queryPublicMentions(params, query, asOf);
+          return this.queryPublicMentions(params, query);
         }),
       );
     }
@@ -1415,51 +1496,57 @@ export class LocalDataFetcher implements DataFetcherPort {
   private async queryPublicMentions(
     params: CanonicalParams,
     keyword: string,
-    asOf: string,
   ): Promise<OnDemandQueryResult> {
     const records: Array<Record<string, unknown>> = [];
-    const evidence: NewEvidenceInput[] = [];
 
     try {
-      const hnUrl = `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(keyword)}&hitsPerPage=8`;
+      const from = params.since ? Math.floor(Date.parse(`${params.since}T00:00:00Z`) / 1000) : 0;
+      const hnUrl =
+        `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(keyword)}&hitsPerPage=8` +
+        (from > 0 ? `&numericFilters=${encodeURIComponent(`created_at_i>=${from}`)}` : "");
       const res: SafeFetchResponse = await safeFetch(hnUrl, {
         timeoutMs: 8_000,
         maxBytes: 512 * 1024,
         ...this.fetchOptions,
       });
-      if (res.status >= 200 && res.status < 300) {
-        const parsed = JSON.parse(res.text) as {
-          hits?: Array<{
-            objectID?: string;
-            title?: string;
-            story_title?: string;
-            created_at?: string;
-            points?: number;
-          }>;
-        };
-        for (const h of parsed.hits ?? []) {
-          if (!h.objectID) continue;
-          records.push({
-            platform: "hacker_news",
-            title: h.title ?? h.story_title ?? "(comment)",
-            date: typeof h.created_at === "string" ? h.created_at.slice(0, 10) : null,
-            points: h.points ?? null,
-            url: `https://news.ycombinator.com/item?id=${h.objectID}`,
-          });
-        }
-        if (records.length) {
-          evidence.push(
-            makeObservation(
-              hnUrl,
-              "Hacker News public search",
-              [`Queried Hacker News Algolia for "${keyword}" and found ${records.length} items.`],
-              asOf,
-            ),
-          );
-        }
+      const parsed = JSON.parse(requireSuccess(res).text) as {
+        hits?: Array<{
+          objectID?: string;
+          title?: string;
+          story_title?: string;
+          story_text?: string;
+          comment_text?: string;
+          author?: string;
+          num_comments?: number;
+          created_at?: string;
+          points?: number;
+        }>;
+      };
+      for (const h of parsed.hits ?? []) {
+        if (!h.objectID) continue;
+        const title = h.title ?? h.story_title ?? "";
+        const body = extractVisibleText(h.comment_text ?? h.story_text ?? "", "text/html");
+        records.push({
+          platform: "hacker_news",
+          kind: h.comment_text ? "comment" : "post",
+          title,
+          // A comment is quoted by its own words; its title belongs to the story it is on
+          text: h.comment_text ? body : [title, body].filter(Boolean).join("\n\n"),
+          author: h.author ?? null,
+          date: typeof h.created_at === "string" ? h.created_at.slice(0, 10) : null,
+          points: h.points ?? null,
+          comments: h.num_comments ?? null,
+          url: `https://news.ycombinator.com/item?id=${h.objectID}`,
+        });
       }
-    } catch {
-      // Continue cleanly if HN lookup fails.
+    } catch (error) {
+      return {
+        params,
+        status: "failed",
+        errorCode: "SOURCE_UNAVAILABLE",
+        summary: lookupFailure("Hacker News search", error),
+        records: [],
+      };
     }
 
     if (!records.length) {
@@ -1478,8 +1565,6 @@ export class LocalDataFetcher implements DataFetcherPort {
       errorCode: null,
       summary: `Found ${records.length} public Hacker News mention(s) for "${keyword}".`,
       records,
-      value: records,
-      evidence,
     };
   }
 }

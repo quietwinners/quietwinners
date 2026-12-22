@@ -56,11 +56,17 @@ export function clustersDrawable(clusters: ReportDocument["channel_panel"]["clus
   return (clusters?.length ?? 0) > 0;
 }
 
-/** At least one ad library with a definite count. */
+/**
+ * At least one ad library with ads in it. Beside one, a library without any is drawn for contrast;
+ * a figure of nothing but zeros is left out, because a sentence says it better.
+ */
 export function adsDrawable(ads: ReportDocument["channel_panel"]["ads"]): boolean {
   return AD_NETWORKS.some((network) => {
     const entry = ads?.[network];
-    return !!entry && adsDefinite(network, entry);
+    return (
+      entry?.status === "ok" &&
+      (entry.total > 0 || (entry.active_total ?? 0) > 0 || entry.creatives?.length > 0)
+    );
   });
 }
 

@@ -3,6 +3,7 @@
   "caller": "any",
   "spends_credits": false,
   "slow": false,
+  "text_only": true,
   "always_load": false,
   "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
   "input": {
@@ -38,5 +39,5 @@
   },
   "errors": ["INVALID_ARGUMENTS", "TASK_NOT_FOUND", "RATE_LIMITED", "INTERNAL_ERROR"],
   "notices": ["TASK_NOT_STARTED"],
-  "hints": ["CHECK_TASK", "DISPATCH_ASSIGNMENTS", "CHECK_SITE_RESEARCH"]
+  "hints": ["CHECK_TASK", "DISPATCH_CARDS", "CHECK_SITE_RESEARCH"]
 }

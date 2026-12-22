@@ -11,6 +11,8 @@ import { crc32, deflateSync } from "node:zlib";
 
 import { createLocalRuntime, startLocalHttpServer } from "../dist/index.js";
 
+import { answerOpenQuestions } from "./helpers.mjs";
+
 const PAGE = "<!doctype html><title>Example</title><h1>Labels for home bakers</h1><p>Pro is $19 a month.</p>";
 
 function pngChunk(name, data) {
@@ -170,9 +172,20 @@ describe("screenshots uploaded to a self-hosted server", () => {
             },
           ],
         };
-        const checked = await call("save_teardown_report", { ...draft, dry_run: true });
+        // Whoever writes the report finds the image in the evidence, with what it shows
+        const { value: read } = await call("get_site_research", { site: "example.com", plan_id: planId, detail: "evidence" });
+        const listed = read.evidence.find((e) => e.id === id);
+        assert.equal(listed?.has_media, true, JSON.stringify(read.evidence));
+        assert.equal(listed.title, "Label preview after pasting a recipe");
+
+        await answerOpenQuestions(runtime, planId);
+        const checked = await call("save_teardown_report", draft);
         assert.deepEqual(checked.value?.errors, [], JSON.stringify(checked));
-        const saved = await call("save_teardown_report", { ...draft, dry_run: false });
+        const saved = await call("save_teardown_report", {
+          plan_id: planId,
+          idempotency_key: draft.idempotency_key,
+          draft_id: checked.value.draft_id,
+        });
         assert.equal(saved.value?.status, "saved", JSON.stringify(saved));
 
         const report = `${server.url}/api/teardowns/${saved.value.teardown_id}`;

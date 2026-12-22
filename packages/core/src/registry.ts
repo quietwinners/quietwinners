@@ -51,9 +51,10 @@ export interface RawQuestion {
   ttl?: string;
   fetch_mode?: FetchMode;
   requires_params?: string[];
+  alternate_params?: string[];
   override_params?: string[];
   quote_items?: number;
-  max_items?: number;
+  quote_items_by_mode?: Record<string, number>;
   when?: string;
   param?: string;
   param_count?: { min: number; max?: number };
@@ -99,6 +100,13 @@ export interface RawCapability {
   optional?: string[];
 }
 
+/** A fact several units need. One question collects it; the others cite that answer. */
+export interface RawSharedFact {
+  title: string;
+  collected_by: string;
+  used_by: string[];
+}
+
 export interface RawRegistry {
   version: string;
   units: Record<string, RawUnit>;
@@ -111,6 +119,7 @@ export interface RawRegistry {
   capabilities: Record<string, RawCapability>;
   conditions?: Record<string, string>;
   blocks?: Record<string, RawBlock>;
+  shared_facts?: Record<string, RawSharedFact>;
 }
 
 export interface QuestionInfo {
@@ -125,9 +134,12 @@ export interface QuestionInfo {
   ttl: string;
   fetchMode: FetchMode | null;
   requiresParams: readonly string[];
+  /** What an on-demand item may give instead of `requiresParams`: these parameters, and no others. */
+  alternateParams: readonly string[];
   overrideParams: readonly string[];
   quoteItems: number | null;
-  maxItems: number | null;
+  /** Items to quote for one teardown mode, where it differs from `quoteItems`. */
+  quoteItemsByMode: Readonly<Record<string, number>>;
   when: string | null;
   paramMin: number | null;
   param: string | null;
@@ -149,12 +161,19 @@ export interface Rule {
 
 export type Requirement = Map<string, Level>;
 
+export interface SharedFact {
+  title: string;
+  collectedBy: string;
+  usedBy: readonly string[];
+}
+
 export interface Registry {
   version: string;
   raw: RawRegistry;
   questions: ReadonlyMap<string, QuestionInfo>;
   rules: readonly Rule[];
   contextRules: readonly Rule[];
+  sharedFacts: readonly SharedFact[];
   root: Requirement;
 }
 
@@ -181,9 +200,10 @@ export function readRegistry(raw: RawRegistry): Registry {
       ttl: q.ttl ?? unit.ttl,
       fetchMode: q.fetch_mode ?? null,
       requiresParams: q.requires_params ?? [],
+      alternateParams: q.alternate_params ?? [],
       overrideParams: q.override_params ?? [],
       quoteItems: q.quote_items ?? null,
-      maxItems: q.max_items ?? null,
+      quoteItemsByMode: q.quote_items_by_mode ?? {},
       when: q.when ?? null,
       paramMin: q.param ? (q.param_count?.min ?? 1) : null,
       param: q.param ?? null,
@@ -200,7 +220,14 @@ export function readRegistry(raw: RawRegistry): Registry {
   const partial = { version: raw.version, raw, questions };
   const rules = readRules(partial, raw.rules, "needs");
   const contextRules = readRules(partial, raw.context, "uses");
-  return { ...partial, rules, contextRules, root: requirementOf(partial, raw.root) };
+  const sharedFacts = Object.values(raw.shared_facts ?? {}).map(
+    (fact): SharedFact => ({
+      title: fact.title,
+      collectedBy: fact.collected_by,
+      usedBy: fact.used_by,
+    }),
+  );
+  return { ...partial, rules, contextRules, sharedFacts, root: requirementOf(partial, raw.root) };
 }
 
 type RegistryCore = Pick<Registry, "raw" | "questions">;
@@ -312,6 +339,44 @@ export function readableQuestions(reg: Registry, selected: ReadonlySet<string>):
     if (!selected.has(rule.question)) continue;
     for (const [id] of rule.targets) if (reg.questions.get(id)?.kind === "data") out.add(id);
   }
+  return out;
+}
+
+/** The scorecard lists its scores alone: each score comes with its own reasons. */
+const SCORES_ONLY_VIEW = "scorecard";
+
+/** Modes whose report has chapters, so that every view of the plan is read in turn. */
+const CHAPTER_MODES: ReadonlySet<string> = new Set(["find-a-direction", "full"]);
+
+/**
+ * Question ids whose findings are listed for some views and units of a plan; null lists everything.
+ * A view lists its own questions and the data behind them. In a report with chapters, the research
+ * its judgments build on is left to the chapter that writes it up, so reading view by view does not
+ * repeat it. Anywhere else that research comes with the view: a quick teardown reads the one-page
+ * view alone, and still has to say what the product is and costs.
+ */
+export function listedQuestions(
+  reg: Registry,
+  views: readonly string[],
+  units: readonly string[],
+  mode: string | null,
+  /** Questions asked for by name: listed as they are, without the data behind them. */
+  questions: readonly string[] = [],
+): Set<string> | null {
+  if (!views.length && !units.length && !questions.length) return null;
+  const out = readableQuestions(
+    reg,
+    new Set(requirementOf(reg, units.map((id) => `${id}.*@deep`)).keys()),
+  );
+  const byChapter = mode !== null && CHAPTER_MODES.has(mode);
+  for (const view of views) {
+    const own = viewRequirement(reg, view);
+    for (const id of own.keys()) out.add(id);
+    if (view === SCORES_ONLY_VIEW) continue;
+    for (const id of readableQuestions(reg, new Set(closeRequirement(reg, own).keys())))
+      if (!byChapter || reg.questions.get(id)?.kind === "data") out.add(id);
+  }
+  for (const id of questions) out.add(id);
   return out;
 }
 

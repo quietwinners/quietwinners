@@ -82,8 +82,27 @@ export interface DataSourceProvider {
   /** Environment variable that holds this provider's key, named when telling the user how to add one. */
   readonly keyEnvVar?: string;
   supportsQuestion(question: string): boolean;
+  /**
+   * Whether it can answer with these parameters, for a question it answers only in one of its forms:
+   * a web search finds posts by words but cannot open the thread behind a link. Left out, it takes all.
+   */
+  takesParams?(question: string, params: Readonly<Record<string, string>>): boolean;
   isConfigured(): boolean;
   fetch(request: ProviderFetchRequest): Promise<ProviderFetchOutcome>;
+}
+
+/** Whether a provider answers a question asked with these parameters. */
+export function providerAnswers(
+  provider: DataSourceProvider,
+  question: string,
+  params: Readonly<Record<string, string>> = {},
+): boolean {
+  return provider.supportsQuestion(question) && (provider.takesParams?.(question, params) ?? true);
+}
+
+/** What a message about a missing key says was asked for: a question, or the form of it that takes another key. */
+export function askedFor(question: string, params: Readonly<Record<string, string>> = {}): string {
+  return question === "social.mentions" && params.url !== undefined ? `${question} by link` : question;
 }
 
 // ---- Provider config storage schema (validated via schema.ts, zero external validator deps) ----
@@ -289,15 +308,16 @@ export function resolveProviderCandidates(
   question: string,
   providers: readonly DataSourceProvider[],
   config: Pick<StoredProvidersConfig, "tierOrder" | "questionOverrides"> = {},
+  params: Readonly<Record<string, string>> = {},
 ): DataSourceProvider[] {
   const rawOverride = config.questionOverrides?.[question];
   const overrideId =
     typeof rawOverride === "string" && rawOverride.trim().length > 0 ? rawOverride.trim() : null;
   if (overrideId) {
-    return providers.filter((p) => p.id === overrideId && p.supportsQuestion(question));
+    return providers.filter((p) => p.id === overrideId && providerAnswers(p, question, params));
   }
 
-  const supported = providers.filter((p) => p.supportsQuestion(question));
+  const supported = providers.filter((p) => providerAnswers(p, question, params));
   const tierOrder = config.tierOrder?.length ? config.tierOrder : PROVIDER_TIERS;
   const tierRank = new Map<ProviderTier, number>(tierOrder.map((t, i) => [t, i]));
 
@@ -372,14 +392,18 @@ export async function routeProviderFetch(
       };
     }
     const unsupported = request.questions.filter((q) => !target.supportsQuestion(q));
-    if (unsupported.length > 0) {
+    const refused = request.questions.filter((q) => !providerAnswers(target, q, request.params));
+    if (refused.length > 0) {
+      const what = unsupported.length
+        ? `question(s): ${unsupported.join(", ")}`
+        : `${refused.join(", ")} with ${Object.keys(request.params ?? {}).join(", ")}`;
       return {
         status: "error",
         providerId: target.id,
         tier: target.tier,
         code: "INVALID_ARGUMENTS",
         retryable: false,
-        message: `Explicit question override "${target.id}" (${target.displayName}) does not support question(s): ${unsupported.join(", ")}. Update or remove the override in ${keysFile}.`,
+        message: `Explicit question override "${target.id}" (${target.displayName}) does not support ${what}. Update or remove the override in ${keysFile}.`,
       };
     }
     if (!target.isConfigured()) {
@@ -394,7 +418,9 @@ export async function routeProviderFetch(
     return target.fetch(request);
   }
 
-  const supported = providers.filter((p) => request.questions.every((q) => p.supportsQuestion(q)));
+  const supported = providers.filter((p) =>
+    request.questions.every((q) => providerAnswers(p, q, request.params)),
+  );
   const tierOrder = config.tierOrder?.length ? config.tierOrder : PROVIDER_TIERS;
   const tierRank = new Map<ProviderTier, number>(tierOrder.map((t, i) => [t, i]));
 
@@ -431,7 +457,11 @@ export async function routeProviderFetch(
       status: "unconfigured",
       providerId: first.id,
       tier: first.tier,
-      reason: missingKeyReason(request.questions, candidates, places),
+      reason: missingKeyReason(
+        request.questions.map((q) => askedFor(q, request.params)),
+        candidates,
+        places,
+      ),
     };
   }
   return (

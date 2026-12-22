@@ -3,8 +3,10 @@
 // data key is only ever asked with max_credits 0 here: it returns data that costs nothing (already
 // paid, or free) or a quote, and teardown collection never spends Quiet Winners credits.
 import {
+  askedFor,
   type KeyPlaces,
   missingKeyReason,
+  providerAnswers,
   routeProviderFetch,
   type CanonicalParams,
   type CollectedSourceItem,
@@ -347,8 +349,11 @@ export class RoutedDataFetcher implements DataFetcherPort {
     const override = typeof resolved === "string" ? null : overrideFor(resolved.config, question);
     const freeAnswers = (params: CanonicalParams) => {
       if (question !== "social.mentions") return false;
+      if (override) return override === "free_public";
+      // The thread behind a link takes a provider that can open it; the free search only finds posts
+      if (params.url !== undefined) return false;
       const platform = typeof params.platform === "string" ? params.platform.toLowerCase() : "";
-      return override === "free_public" || (!override && (!platform || platform === "hacker_news"));
+      return !platform || platform === "hacker_news";
     };
 
     const out: OnDemandQueryResult[] = new Array(items.length);
@@ -384,28 +389,18 @@ export class RoutedDataFetcher implements DataFetcherPort {
       return out;
     }
 
-    // Without an override, an on-demand question is answered by its first configured provider.
-    if (!override) {
+    // Without an override, an on-demand item is answered by the first configured provider that takes it.
+    const missingKey = (params: Record<string, string>): string | null => {
+      if (override) return null;
       const keyed = resolved.providers.filter(
-        (p) => p.id !== "free_public" && p.supportsQuestion(question),
+        (p) => p.id !== "free_public" && providerAnswers(p, question, params),
       );
-      if (!keyed.some((p) => p.isConfigured())) {
-        const reason =
-          keyed.length > 0
-            ? missingKeyReason([question], keyed, this.keyPlaces())
-            : `No data provider on this server answers ${question}.`;
-        for (const idx of providerIdx) {
-          out[idx] = {
-            params: items[idx]!,
-            status: "failed",
-            errorCode: "SOURCE_UNAVAILABLE",
-            summary: reason,
-            records: [],
-          };
-        }
-        return out;
-      }
-    }
+      if (keyed.some((p) => p.isConfigured())) return null;
+      const what = askedFor(question, params);
+      return keyed.length > 0
+        ? missingKeyReason([what], keyed, this.keyPlaces())
+        : `No data provider on this server answers ${what}.`;
+    };
 
     const byId = new Map(resolved.providers.map((p) => [p.id, p]));
     const asOf = today(this.nowFn);
@@ -413,6 +408,11 @@ export class RoutedDataFetcher implements DataFetcherPort {
       providerIdx.map(async (idx) => {
         const params = items[idx]!;
         const strParams = stringParams(params);
+        const reason = missingKey(strParams);
+        if (reason) {
+          out[idx] = { params, status: "failed", errorCode: "SOURCE_UNAVAILABLE", summary: reason, records: [] };
+          return;
+        }
         const outcome = await routeProviderFetch(
           {
             host: site.host,

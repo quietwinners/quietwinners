@@ -38,15 +38,15 @@ Call `confirm_teardown_plan` with `plan_token` right away: a self-hosted server 
 
 ## READ_SITE_WHILE_COLLECTING
 
-Read the target site's homepage and pricing page while automatic data collects, then call `get_task_result` with `task_id` after `retry_after_seconds`.
+Read the target site's homepage and pricing page while automatic data collects, then call `get_task_result` with `task_id`.
 
-## DISPATCH_ASSIGNMENTS
+## DISPATCH_CARDS
 
-Work the finalized `assignments`: send each `runner` `subagent` item to a research subagent, handle `runner` `main` items yourself, and save each batch with `record_findings`.
+Hand out every card nothing holds back at the same time: one research subagent per card with `runner` `subagent`, the rest yourself. Each card starts from `get_site_research` with `detail` `card` and its card name.
 
 ## CHECK_TASK
 
-Wait `retry_after_seconds`, then call `get_task_result` with `task_id` to pick up the finished result.
+Work on something that does not need this result first; with nothing else to do, call `get_task_result` with `task_id`, which waits until the result is there.
 
 ## QUERY_SUGGESTED_SOURCE
 
@@ -66,7 +66,7 @@ Send each file with `curl -sS -X PUT -H "Content-Type: <content_type>" --data-bi
 
 ## RECORD_MISSING_QUESTIONS
 
-Call `record_findings` to answer and save the remaining missing questions for this assignment or plan.
+Call `record_findings` to answer and save the plan's remaining questions, or yours when you work one card.
 
 ## READ_METHOD_SECTION
 
@@ -94,15 +94,15 @@ Call `get_site_research` to check remaining gaps and plan status before moving o
 
 ## WRITE_FIGURES_FIRST
 
-Write the report: for `find-a-direction` and `full`, check `figures` alone with `save_teardown_report` (`dry_run` true) before drafting prose; for `quick`, check `one_pager` with `dry_run` true.
+Write the report: for `find-a-direction` and `full`, check `figures` alone with `save_teardown_report` before drafting prose, then add the rest to that `draft_id`; for `quick`, check `one_pager`. A call that carries a draft only checks it.
 
 ## FIX_AND_RECHECK
 
-Fix every item in `errors`, review `warnings`, and call `save_teardown_report` with `dry_run` true again.
+Fix every item in `errors` and review `warnings`: call `save_teardown_report` with this `draft_id` and only what changes (the chapter, the figure, or `edits` of single passages).
 
 ## SAVE_AFTER_CHECK
 
-Call `save_teardown_report` with `dry_run` false and the same `idempotency_key` to save the checked draft to My reports.
+The draft is checked but not saved yet. Call `save_teardown_report` with only `plan_id`, `idempotency_key`, and `draft_id` to save it to My reports.
 
 ## SHARE_LINK
 

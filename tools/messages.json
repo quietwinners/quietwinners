@@ -146,10 +146,10 @@
         "question": { "$ref": "#/$defs/question_id" }
       }
     },
-    "ASSIGNMENT_MISMATCH": {
+    "ALREADY_ANSWERED": {
       "retryable": false,
       "data": {
-        "assignment_id": { "$ref": "#/$defs/assignment_id" }
+        "question": { "$ref": "#/$defs/question_id" }
       }
     },
     "QUESTION_REJECTION_LIMIT": {
@@ -194,12 +194,6 @@
     "SERVICE_UNAVAILABLE": {
       "retryable": true,
       "data": {}
-    },
-    "DRAFT_HARD_LIMIT_EXCEEDED": {
-      "retryable": false,
-      "data": {
-        "violations": { "type": "array", "items": { "$ref": "#/$defs/problem" } }
-      }
     },
     "HOSTED_UNAVAILABLE": {
       "retryable": false,
@@ -407,8 +401,10 @@
     "ACTIVE_PLAN_EXISTS": {},
     "HANDS_ON_SKIPPED": {},
     "BACKGROUND_QUESTIONS_ADDED": {},
+    "LONG_RUN_WITHOUT_SUBAGENTS": {},
     "CACHED_RESULT": {},
     "PARTIAL_FAILURE": {},
+    "POSTS_NOT_RECORDED": {},
     "QUOTE_UNVERIFIED": {},
     "SOFT_LIMIT_EXCEEDED": {},
     "NUMBER_MISMATCH": {},
@@ -426,7 +422,7 @@
     "CONFIRM_AFTER_USER_AGREES": { "tool": "confirm_teardown_plan" },
     "CONFIRM_FREE_PLAN": { "tool": "confirm_teardown_plan" },
     "READ_SITE_WHILE_COLLECTING": { "tool": "get_task_result" },
-    "DISPATCH_ASSIGNMENTS": { "tool": "record_findings" },
+    "DISPATCH_CARDS": { "tool": "get_site_research" },
     "CHECK_TASK": { "tool": "get_task_result" },
     "QUERY_SUGGESTED_SOURCE": { "tool": "query_data_source" },
     "RECORD_FINDINGS": { "tool": "record_findings" },

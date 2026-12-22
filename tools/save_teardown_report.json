@@ -4,13 +4,34 @@
   "spends_credits": false,
   "slow": true,
   "always_load": false,
+  "max_result_chars": 150000,
   "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false},
   "input": {
     "type": "object",
     "properties": {
       "plan_id": { "$ref": "#/$defs/plan_id" },
       "idempotency_key": { "type": "string", "minLength": 8, "maxLength": 64},
-      "dry_run": { "type": "boolean", "default": false},
+      "draft_id": { "$ref": "#/$defs/draft_id" },
+      "edits": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 60,
+        "items": {
+          "type": "object",
+          "properties": {
+            "find": { "type": "string", "minLength": 1, "maxLength": 2000 },
+            "replace": { "type": "string", "maxLength": 4000 }
+          },
+          "required": ["find", "replace"],
+          "additionalProperties": false
+        }
+      },
+      "remove_figures": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 40,
+        "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$" }
+      },
       "language": { "$ref": "#/$defs/language" },
       "one_pager": { "$ref": "#/$defs/one_pager" },
       "chapters": {
@@ -97,7 +118,17 @@
                   },
                   "verdict": { "type": "string", "enum": ["strong", "partial", "weak", "none", "stopped", "not_tried"] },
                   "result": { "type": "string", "enum": ["match", "mismatch", "untested"] },
-                  "step": { "type": "string", "enum": ["work", "wait", "gate"] }
+                  "step": { "type": "string", "enum": ["work", "wait", "gate"] },
+                  "time": {
+                    "type": "object",
+                    "properties": {
+                      "low": { "type": "number", "minimum": 0},
+                      "high": { "type": "number", "minimum": 0},
+                      "unit": { "type": "string", "enum": ["hours", "days", "weeks", "months"] }
+                    },
+                    "required": ["low", "unit"],
+                    "additionalProperties": false
+                  }
                 },
                 "required": ["label", "cells"],
                 "additionalProperties": false
@@ -135,7 +166,8 @@
               "required": ["label", "unit"],
               "additionalProperties": false
             },
-            "refs": { "type": "array", "maxItems": 20, "items": { "type": "string", "pattern": "^(e[1-9][0-9]*|f:[A-Za-z0-9_-]{1,64}|b:[a-z][a-z_]*\\.[a-z][a-z_]*(\\.[a-z][a-z_]*)?)$" } }
+            "refs": { "type": "array", "maxItems": 20, "items": { "type": "string", "pattern": "^(e[1-9][0-9]*|f:[A-Za-z0-9_-]{1,64}|b:[a-z][a-z_]*\\.[a-z][a-z_]*(\\.[a-z][a-z_]*)?)$" } },
+            "not_in_first": { "type": "array", "maxItems": 8, "items": { "type": "string", "minLength": 1, "maxLength": 80} }
           },
           "required": ["id", "chapter", "kind", "title"],
           "additionalProperties": false
@@ -147,6 +179,7 @@
         "properties": {
           "growth_engine": { "type": "string", "minLength": 1, "maxLength": 80 },
           "top_dependency": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "team_size": { "type": "string", "minLength": 1, "maxLength": 80 },
           "funding": { "type": "string", "minLength": 1, "maxLength": 80 }
         },
         "additionalProperties": false
@@ -199,6 +232,8 @@
         "properties": {
           "plan_id": { "$ref": "#/$defs/plan_id" },
           "ok": { "type": "boolean" },
+          "complete": { "type": "boolean" },
+          "draft_id": { "$ref": "#/$defs/draft_id" },
           "errors": { "type": "array", "items": { "$ref": "#/$defs/problem" } },
           "warnings": { "type": "array", "items": { "$ref": "#/$defs/problem" } },
           "figures": {
@@ -235,7 +270,7 @@
             }
           }
         },
-        "required": ["plan_id", "ok", "errors", "warnings"]
+        "required": ["plan_id", "ok", "complete", "draft_id", "errors", "warnings"]
       },
       "saved": {
         "type": "object",
@@ -251,7 +286,7 @@
       }
     }
   },
-  "errors": ["INVALID_ARGUMENTS", "INSUFFICIENT_SCOPE", "PLAN_NOT_FOUND", "PLAN_CLOSED", "DRAFT_HARD_LIMIT_EXCEEDED", "RATE_LIMITED", "INTERNAL_ERROR"],
+  "errors": ["INVALID_ARGUMENTS", "INSUFFICIENT_SCOPE", "PLAN_NOT_FOUND", "PLAN_CLOSED", "RATE_LIMITED", "INTERNAL_ERROR"],
   "notices": ["SOFT_LIMIT_EXCEEDED", "NUMBER_MISMATCH", "CACHED_RESULT"],
   "hints": ["FIX_AND_RECHECK", "SAVE_AFTER_CHECK", "SHARE_LINK", "CHECK_TASK"]
 }

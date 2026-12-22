@@ -2,20 +2,22 @@
 
 A teardown report helps a founder, builder, or operator judge whether a site's demand is real, how it grew and earns money, and whether it is worth building something similar. Saved reports live privately in Quiet Winners **My reports**. Read this file in full before planning figures or drafting prose.
 
+**Contents**: report structure (one-page conclusion, cover lines and score basis, key moments, modes, chapters) · 14 writing rules · lengths · figures · citing evidence · language notes.
+
 ## Report structure
 
 ### One-page conclusion (`one_pager`)
 
-Required when saving (`dry_run: false`). Because `one_pager` appears on the web, in MCP responses, and in email, `headline` plus all five fields combined must stay within the hard limit in Limits by language (**200 words** in English; `DRAFT_HARD_LIMIT_EXCEEDED`). Bracketed evidence IDs (`[e12]`, `[e12, e15]`) do not count toward the limit.
+Required to save. Because `one_pager` appears on the web, in MCP responses, and in email, `headline` plus all five fields combined must stay within the hard limit in Limits by language (**200 words** in English). Bracketed evidence IDs (`[e12]`, `[e12, e15]`) do not count toward the limit.
 
-Keep `headline` under 20 words and each field to one sentence of about 30 words (30 and 65 characters in Chinese, 50 and 80 characters in Japanese, 15 and 22 words in Korean; see Limits by language for Spanish and Portuguese). Check `one_pager` alone (`dry_run` `true`, `one_pager` only) before drafting chapters:
+Keep `headline` under 20 words and each field to one sentence of about 30 words (30 and 65 characters in Chinese, 50 and 80 characters in Japanese, 15 and 22 words in Korean; see Limits by language for Spanish and Portuguese). Check `one_pager` alone with `save_teardown_report` before drafting chapters:
 
 | Field | What it covers | Source questions |
 |---|---|---|
 | `why_it_grew` | Main growth engine and time to traction | `engine.primary`, `traction.time` |
 | `channels` | Traffic scale and acquisition mix | `traffic.visits`, `traffic.channels` |
 | `revenue` | Revenue level and how well it is backed | `revenue.fact` |
-| `time_to_build` | Effort to ship a paid first version | `build_time.estimate` |
+| `time_to_build` | Effort to ship a paid first version: how long a coding assistant works and how long the person does, never added up | `build_time.estimate` |
 | `main_risk` | Single biggest dependency or risk | `top_dependency.fact` |
 
 - Cite `[e12]` or `[e12, e15]` on every factual sentence in the five fields; leave IDs out of `headline` and `[fig:...]` out of `one_pager`.
@@ -31,6 +33,7 @@ The report opens with key facts and, in `full`, the scorecard. Findings hold res
 | `cover_lines.growth_engine` | What brings most of the growth | `engine.primary` |
 | `cover_lines.top_dependency` | What the site depends on most | `top_dependency.fact` |
 | `cover_lines.funding` | How the site is funded | `team.funding` |
+| `cover_lines.team_size` | How many people run it | `team.shape` |
 | `score_basis.demand`, `growth`, `entry`, `playbook`, `build` | Why the dimension got its score | `scores.*` |
 
 - Cover lines: a few plain words (about 8, or 14 characters in Chinese and 25 in Japanese), not a sentence, no evidence IDs. Skip a line whose question has no answer.
@@ -66,8 +69,8 @@ Use standard `key` values and English titles (or natural equivalents in `languag
 
 The labels below define section order, not literal heading text. Write every section `heading` so a reader scanning the page gets the point (Rule 8):
 
-- `playbook`: (1) Worth borrowing (tactics plus conditions); (2) Not worth borrowing (paths that failed or depend on hard-to-copy edges); (3) Other angles (ideas worth noting); (4) Where to enter (always last: weighed directions and final pick, ending with one sentence naming the angle `build` carries out).
-- `build`: (1) Entry angle (what this version builds and how it differs; state it in the chapter `subtitle` and first sentence); (2) Starter prompt (written to an AI coding assistant in first person, `I`, whole in one fenced code block so readers can copy it with one click; no evidence IDs or figures inside, cite its facts in the prose around it); (3) Build steps; (4) Blockers; (5) First users.
+- `playbook`: (1) Worth borrowing (tactics plus conditions); (2) Not worth borrowing (paths that failed or depend on hard-to-copy edges); (3) Other angles (ideas worth noting); (4) Where to enter (always last). Weigh the directions and make the final pick. Even when every broad direction is taken, compare the angles left in a `table`: who each serves, what the site and its rivals leave open there, and its main cost. Then give 3-5 steps to win the first 10-50 users and prove they pay, each with a channel, an action, and the bar to pass. End with one sentence naming the angle `build` carries out.
+- `build`: (1) Entry angle (what this version builds and how it differs; state it in the chapter `subtitle` and first sentence); (2) Starter prompt (written to an AI coding assistant in first person, `I`, whole in one fenced code block so readers can copy it with one click; no evidence IDs or figures inside, cite its facts in the prose around it); (3) Build steps; (4) Blockers; (5) First users (launch week only; the steps are in `playbook`).
 
 ## Writing rules
 
@@ -175,13 +178,12 @@ Each rule gives the point, why it matters, and a fresh Bad/Good example using re
 
 ### Hard limits and soft limits
 
-1. Schema ceilings (`INVALID_ARGUMENTS`): `title`/`heading` <= 80 chars, `subtitle` <= 120 chars, `takeaway` <= 400 chars.
-2. Hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`): `one_pager` combined (excl. `[e...]`), `subtitle`, and `heading` block save.
-3. Soft limits (`SOFT_LIMIT_EXCEEDED`): chapter overages warn without blocking, and fail past 5x.
+1. Hard limits (listed in `errors`): `one_pager` combined (excl. `[e...]`), `subtitle`, and `heading` block save.
+2. Soft limits (`SOFT_LIMIT_EXCEEDED`): chapter overages warn without blocking, and fail past 5x.
 
 ### Limits by language
 
-Use the column for the draft's `language`. The first three rows are hard limits, the rest chapter targets; `lengths` from `dry_run: true` is authoritative.
+Use the column for the draft's `language`. The first three rows are hard limits, the rest chapter targets; `lengths` in the reply to a check is authoritative.
 
 | | English, others (words) | Spanish (words) | Portuguese (words) | Korean (words) | Japanese (chars) | Chinese (chars) |
 |---|---:|---:|---:|---:|---:|---:|
@@ -202,15 +204,16 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose repeating numbers alre
 ### Workflow: check gaps, settle figures, then write prose
 
 1. Call `get_site_research` (`site`, `plan_id`, `views`, `detail: "gaps"`) to check `coverage.missing` (`not_found` is not a gap). Return fillable missing questions to the main agent before drafting and re-dispatch with the same `idempotency_key`; note unfillable gaps briefly per Rules 3 and 5.
-2. Fetch findings view by view (`detail: "findings"`), paginating until `next_cursor` is `null`.
-3. Plan figures upfront and call `save_teardown_report` (`dry_run: true`, `figures` only; poll `get_task_result` if `pending`). Lock figures from `figures[].shows`.
-4. Draft `one_pager`, `cover_lines`, `timeline` (when `overview` is in scope), `chapters`, and `score_basis` around `shows`, pass full `dry_run: true`, then save with `dry_run: false` and the same `idempotency_key` (final save completes the plan; unaccepted plans return `PLAN_CLOSED`).
+2. Fetch findings view by view (`detail: "findings"`), then, except on `quick`, the evidence once (`detail: "evidence"`, `limit: 100`), paginating until `next_cursor` is `null`.
+3. Plan figures upfront and check them with `save_teardown_report` (`figures` only; poll `get_task_result` if `pending`). Lock figures from `figures[].shows`.
+4. Add `one_pager`, `cover_lines`, `timeline` (when `overview` is in scope), `chapters`, and `score_basis` around `shows` to the same draft (`draft_id`), sending only what is new or changed, until `ok` and `complete` are `true`. Then save with only `plan_id`, `idempotency_key`, and the last `draft_id` (saving completes the plan; unaccepted plans return `PLAN_CLOSED`).
 
 ### Choosing the right figure
 
 - Draw each dataset once in the chapter where it matters most; link `[fig:id]` inline elsewhere instead of redrawing.
 - Prefer chart over table, and table over prose list, for trends, shares, or comparisons; skip figures for one or two numbers.
-- Add a `data_block` only when every required question is `status: "ok"` in `auto_data`: `traffic-block` (`traffic.visits`; also channels, geo/device); `seo-panel` (`search.overview`; also rankings, backlinks); `cluster-panel` (`search.clusters`); `ads-panel` (`ads.libraries`); `product-panel` (no required app question; renders home/pricing screenshots plus store metrics, pricing, versions when an app exists).
+- Place a `data_block` only for a block listed in `available_blocks` (its `summary` says what it draws). When `product-panel` is listed, put it in `overview`.
+- Wherever the evidence has people's own words on what users think, what they would pay, or how the founder tells it, draw them as `quotes`, as many as are worth reading. Slogans, price text, and lines marked `host_quoted_unverified` do not count.
 
 | Data shape | Use `kind` | Avoid |
 |---|---|---|
@@ -223,39 +226,32 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose repeating numbers alre
 | Secondary chronological milestones (beyond `overview` `timeline`) | `table` with dates (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`, `Mon YYYY`, `Q1 2026`) in column 1 (`row.label`) — draws as a vertical timeline | Event names in `row.label` and dates in column 2 (falls back to a table) |
 | Evaluated tactics or channels | `table` with row `verdict` (`strong`, `partial`, `weak`, `none`, `stopped`, `not_tried`), sorted by effectiveness | Leaving verdicts only in prose |
 | Conflicting or two-sided evidence | `bull_bear` with `relation`, 2 `columns` (left = first side of `relation`), row `result` | Tangling both sides in one paragraph |
-| Verbatim quotes (reviews, founder posts, ad copy) | `quotes` with evidence IDs in `refs` | Scattering unattributed excerpts |
+| People's own words (reviews, posts, interviews) | `quotes` with evidence IDs in `refs` | Scattering unattributed excerpts |
 | Computed metrics (visits * conversion * price, annualization) | `calc` (2-4 single-number `rows`, 1-3 `ops` left to right, named `result`) | Computing silently in prose |
 | Hands-on product flow (input, output, paywall) | `probe_log`, one step per row with `result` (`match`, `mismatch`, `untested`); omit sign-up/login | Screenshot walls |
-| Build roadmap | `build_plan`, one step per row with `step` (`work`, `wait`, `gate`) | Walls of text |
+| Build roadmap | `build_plan`, one step per row with `step` (`work`, `wait`, `gate`) and its `time` (the person's own, never a coding assistant's hours); `not_in_first` for what the first version leaves out | Hours in `text` cells |
 | Server-captured public screenshots or media | `screenshot` or `media` with server asset evidence IDs in `refs` | Local host screenshots or uploads |
 | Search, page clusters, ads, or product panels | `data_block` (`seo-panel`, `cluster-panel`, `ads-panel`, `product-panel`) | Retyping panel data into a `table` |
 
 ### Numbers by reference only
 
-- Each cell sets exactly one of `ref`, `text`, or `value`. Never put raw numbers in `text`.
-- Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept only `f:finding_id` or `b:<question id>[.<field>]` in `ref` — never `text` or `e12`. Only `calc` rows may use `{"value": n}` (`> 0`, explained in `label`), with at least one `ref` row; set `result` with reader-facing `label` and contract `unit`.
-- Use `e12` in cell `ref` only for quotes in `table`, `bull_bear`, or `probe_log` (and figure-level `refs` for `quotes`, `screenshot`, or `media`). Put list-valued data questions on figure-level `refs` (`b:<question id>`).
+- Numbers come from a `ref` to a finding (`f:finding_id`) or a data question (`b:<question id>[.<field>]`), never typed into `text`. `e12` is for quotes and images. The tool's parameter descriptions give the cell rules of each kind.
 - The server adds verification badges automatically; keep "estimated" and "self-reported" out of figure titles, labels, and `text` cells. Use `calc` for derived numbers rather than requesting new findings mid-draft; if `calc` cannot express one, omit it and note the gap.
 
-### Figure text and size limits
+### Figure text
 
 - `title`: short takeaway phrased naturally in `language` (Rule 8; e.g., `"Search brings most of the visits"`, not `"Monthly visits chart"`), without raw numbers.
 - `takeaway`: optional (<= 200 chars); add only when `title` cannot carry the full point.
-- Caps: row `label`, `title`, and `result.label` <= 80 chars; `columns[]` <= 40 chars; `text` cell <= 200 chars; <= 8 columns and <= 30 rows per figure (`calc`: 2-4 rows, 1-3 `ops`, 1 cell/row, required `result`; `change` and `bull_bear`: 2 `columns`); <= 40 figures/report. Split figures or drop minor rows instead of crowding caps.
 
 ### Pairing prose with figures
 
 - Place each figure once right after its first mention as a standalone `[fig:id]` paragraph in its `figures[].chapter` (inline `[fig:id]` links only; missing, duplicate, or wrong-chapter placement errors).
 - Use prose for what figures cannot show (*why*, *what it means*, *what changes the conclusion*) instead of repeating chart numbers.
 
-### Where images come from
-
-Use server-captured assets only (never local screenshots); log browser checks in `probe_log`.
-
 ## Citing evidence
 
 - Syntax: `[e12]` or `[e12, e15]`, never `[e12][e15]`. Cite every factual sentence in chapters and the five `one_pager` fields (none in `headline`; skip transitions and common knowledge per Rule 2).
-- Server checks: evidence IDs, figure refs/placement (none in `one_pager` or `timeline`), `timeline` dates, `calc` shape, code blocks, and `lengths`. Warnings flag `coverage.missing`, missing `cover_lines`/`score_basis`/`timeline`, and unfenced starter prompts. Verify prose numbers against site research yourself.
+- The server checks structure, evidence IDs, figure placement, and lengths, and refuses a score without its `score_basis` or a starter prompt outside a code block. It cannot check the numbers in your prose: verify those against site research yourself.
 - No facts outside site research; saved reports cannot be edited in place (save a copy with a fresh `idempotency_key`, or start a new plan for new findings).
 - Quotes: put verbatim original-language quotes in `quotes` figures or quote cells (`table`/`bull_bear`/`probe_log`); paraphrase into `language` with citations in prose.
 

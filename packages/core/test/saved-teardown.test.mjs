@@ -103,6 +103,60 @@ test("a list in refs becomes rows named by what each item is called, however a s
   assert.deepEqual(Object.keys(ref.value[0]), ["keyword", "country", "volume", "trend"]);
 });
 
+// The first drafts of three real teardowns put one-item lists in cells: the search volume of a term,
+// a store's rating, a review site's score. All of them came back with these cells refused.
+test("a cell reads a list of one item at the number its row would be drawn at, under the label the draft gives", async () => {
+  const one = [
+    ["d1", "demand_terms.volume", [{ trend: "growing", volume: 40_500, country: "US", keyword: "audio transcriber" }], 40_500],
+    ["d2", "demand_terms.volume", [{ language: "en", volume: 0, keyword: "krillion game", country: "US" }], 0],
+    ["d3", "store.metrics", [{ ratings: 1200, store: "app_store", rating: 4.6, downloads: null }], 4.6],
+    ["d4", "reviews_data.ratings", [{ site: "trustpilot", reviews: 87, rating: 2.1 }], 2.1],
+  ];
+  const { figures, shown, problems } = await resolveDraftFigures(
+    context(one.map(([id, question, value]) => finding(id, question, value))),
+    [
+      {
+        ...table("bars", []),
+        kind: "bars",
+        columns: undefined,
+        rows: one.map(([id]) => ({ label: `Label of ${id}`, cells: [{ ref: `f:${id}` }] })),
+      },
+      ...one.map(([id]) => ({ ...table(id, []), rows: undefined, columns: undefined, refs: [`f:${id}`] })),
+    ],
+    [],
+    noBlocks,
+  );
+  assert.deepEqual(problems, []);
+  const [bars, ...lists] = figures;
+  assert.deepEqual(
+    bars.resolved.cells.map(([cell]) => cell.value),
+    one.map(([, , , number]) => number),
+  );
+  assert.deepEqual(
+    shown[0].shows.map(({ label, value, source }) => [label, value, source]),
+    [
+      ["Label of d1", "40,500", "e1"],
+      ["Label of d2", "0", "e1"],
+      ["Label of d3", "4.6", "e1"],
+      ["Label of d4", "2.1", "e1"],
+    ],
+  );
+  // The same number the list is drawn at when it expands into rows: the first in its defined order
+  const drawnAt = ({ resolved }) =>
+    Object.values(resolved.refs[0].value[0]).find((value) => typeof value === "number");
+  assert.deepEqual(lists.map(drawnAt), one.map(([, , , number]) => number));
+
+  const more = [
+    finding("two", "demand_terms.volume", [{ keyword: "a", volume: 1 }, { keyword: "b", volume: 2 }]),
+    finding("none", "demand_terms.volume", []),
+    finding("words", "team.founders", [{ name: "Ada", role: "founder" }]),
+  ];
+  const cells = more.map((f) => ({ ref: `f:${f.findingId}` }));
+  const refused = await resolveDraftFigures(context(more), [table("t", cells)], [], noBlocks);
+  assert.equal(refused.problems.length, 3);
+  for (const { problem } of refused.problems) assert.match(problem, /put it in the figure's refs/);
+});
+
 test("a data block takes a snapshot of collected data and the evidence behind it", async () => {
   const block = (name) => ({ id: name, chapter: "growth", kind: "data_block", block: name, title: name });
   const { dataBlocks, problems, sound } = await resolveDraftFigures(
@@ -154,6 +208,31 @@ test("the cover keeps fresh answers of both layers, with the line written for it
   assert.equal(facts["engine.primary"][1].by, "official");
 });
 
+test("the size of the team is worded from what the research says about it", () => {
+  const team = [
+    finding("count", "team_data.headcount", { low: 30, unit: "people" }),
+    finding("shape", "team.shape", "Solo founder, no employees"),
+  ];
+  const facts = savedKeyFacts(answers(team), { team_size: "One founder" });
+  assert.deepEqual(
+    Object.values(facts).map(([{ finding_id: id, line }]) => [id, line]),
+    [
+      ["count", undefined],
+      ["shape", "One founder"],
+    ],
+  );
+  const missed = (draft, findings) =>
+    readerWarnings(draft, { reg, findings, now }).map(({ code, path }) => `${code} ${path}`);
+  assert.deepEqual(missed({ one_pager: {} }, team), ["COVER_LINE_MISSING cover_lines.team_size"]);
+  assert.deepEqual(missed({ one_pager: {} }, team.slice(0, 1)), []);
+  assert.deepEqual(
+    readerProblems({ cover_lines: { team_size: "One founder [e1]" } }, new Set(["e1"]), answers(team)).map(
+      ({ code, path }) => `${code} ${path}`,
+    ),
+    ["COVER_LINE_MARKS cover_lines.team_size"],
+  );
+});
+
 test("a score says why in words for readers, and what those words cite is shown with it", () => {
   const scores = savedScorecard(answers([finding("s", "scores.build", 4), finding("t", "traffic.visits", visits)]), {
     build: "Off-the-shelf parts cover it [e2].",
@@ -186,6 +265,7 @@ test("words for readers carry no stray marks, and a code block is closed", () =>
       ],
     },
     new Set(["e1"]),
+    answers([]),
   );
   assert.deepEqual(
     problems.map(({ code, path }) => [code, path]),
@@ -198,7 +278,52 @@ test("words for readers carry no stray marks, and a code block is closed", () =>
       ["CODE_BLOCK_MARKS", "chapters[0].sections[2].body"],
     ],
   );
-  assert.deepEqual(readerProblems({}, new Set()), []);
+  assert.deepEqual(readerProblems({}, new Set(), answers([])), []);
+});
+
+const chapter = (key, ...bodies) => ({
+  key,
+  title: key,
+  sections: bodies.map((body, i) => ({ heading: `${key} ${i + 1}`, body })),
+});
+
+test("a score needs its reason, and the starter prompt a block to copy", () => {
+  const findings = [
+    finding("demand", "scores.demand", 4),
+    finding("build", "scores.build", "undetermined", { status: "uncertain" }),
+    finding("growth", "scores.growth", null, { status: "not_found" }),
+    finding("old", "scores.entry", 3, { asOf: "2020-01-01" }),
+  ];
+  const wrong = (draft) =>
+    readerProblems(draft, new Set(["e1"]), answers(findings)).map(({ code, path }) => `${code} ${path}`);
+  const prompt = "Paste this:\n\n```\nBuild me an editor.\n```";
+  const draft = {
+    one_pager: { headline: "" },
+    include_scorecard: true,
+    score_basis: { demand: "Asked for often [e1].", build: " " },
+    chapters: [chapter("growth", "Search leads."), chapter("build", "The angle.", "Build me an editor.")],
+  };
+  // Growth has no score, and the one on entry is out of date, so neither is shown
+  assert.deepEqual(wrong(draft), [
+    "SCORE_BASIS_MISSING score_basis.build",
+    "STARTER_PROMPT_NOT_FENCED chapters[1]",
+  ]);
+  const { chapters, one_pager: onePager, ...words } = draft;
+  const basis = ["SCORE_BASIS_MISSING score_basis.build"];
+  assert.deepEqual(wrong({ ...words, one_pager: onePager }), basis);
+  assert.deepEqual(wrong({ ...words, chapters: [chapter("growth", "Search leads.")] }), basis);
+  assert.deepEqual(wrong({ ...words, figures: [] }), [], "a check of figures alone asks for neither");
+  assert.deepEqual(wrong({ ...draft, include_scorecard: false, chapters: [chapter("build", "", prompt)] }), []);
+  assert.deepEqual(wrong({ chapters: [chapter("growth", "Search leads.")] }), []);
+  // A block that is never closed is no block to copy
+  assert.deepEqual(wrong({ chapters: [chapter("build", prompt.slice(0, -3))] }), [
+    "STARTER_PROMPT_NOT_FENCED chapters[0]",
+    "CODE_BLOCK_OPEN chapters[0].sections[0].body",
+  ]);
+  assert.deepEqual(
+    wrong({ ...draft, score_basis: { ...draft.score_basis, build: "Parts exist [e1]." }, chapters: [chapter("build", prompt)] }),
+    [],
+  );
 });
 
 test("a draft is told what readers would miss, and only about answers there are", () => {
@@ -207,31 +332,18 @@ test("a draft is told what readers would miss, and only about answers there are"
     finding("dependency", "top_dependency.fact", "Google search"),
     finding("funding", "team.funding", null, { status: "not_found" }),
     finding("demand", "scores.demand", 4),
-    finding("build", "scores.build", "undetermined", { status: "uncertain" }),
-    finding("old", "scores.entry", 3, { asOf: "2020-01-01" }),
   ];
-  const chapter = (key, body) => ({ key, title: key, sections: [{ heading: key, body }] });
   const missed = (draft) =>
     readerWarnings(draft, { reg, findings, now }).map(({ code, path }) => `${code} ${path}`);
   const draft = {
     one_pager: { headline: "" },
     cover_lines: { growth_engine: "Pages that rank on Google" },
     include_scorecard: true,
-    score_basis: { demand: "Asked for often [e1]." },
-    chapters: [chapter("growth", "Search leads."), chapter("build", "Build me an editor.")],
+    chapters: [chapter("growth", "Search leads.")],
   };
-  assert.deepEqual(missed(draft), [
-    "COVER_LINE_MISSING cover_lines.top_dependency",
-    "SCORE_BASIS_MISSING score_basis.build",
-    "STARTER_PROMPT_NOT_FENCED chapters[1]",
-  ]);
+  assert.deepEqual(missed(draft), ["COVER_LINE_MISSING cover_lines.top_dependency"]);
   assert.deepEqual(
-    missed({
-      ...draft,
-      cover_lines: { ...draft.cover_lines, top_dependency: "Google" },
-      include_scorecard: false,
-      chapters: [chapter("build", "Paste this:\n\n```\nBuild me an editor.\n```")],
-    }),
+    missed({ ...draft, cover_lines: { ...draft.cover_lines, top_dependency: "Google" } }),
     [],
   );
   assert.deepEqual(missed({ figures: [] }), [], "a check of figures alone asks for nothing");
@@ -261,6 +373,7 @@ test("timeline events check dates, marks, citations, and warn when overview omit
       ],
     },
     new Set(["e1"]),
+    answers([]),
   );
   assert.deepEqual(
     problems.map(({ code, path }) => [code, path]),

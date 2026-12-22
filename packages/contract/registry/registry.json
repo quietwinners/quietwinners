@@ -1,5 +1,5 @@
 {
-  "version": "3.8.0",
+  "version": "3.12.0",
   "levels": {
     "quick": "quick: from our data plus at most a page or two; answers the main question only",
     "deep": "deep: every sub-item answered, each with evidence checked on the original page"
@@ -443,7 +443,6 @@
         "host"
       ],
       "quote_items": 5,
-      "max_items": 15,
       "param_count": {
         "min": 1,
         "max": 5
@@ -483,7 +482,6 @@
         "language"
       ],
       "quote_items": 10,
-      "max_items": 15,
       "format": {
         "item": {
           "keyword": "text",
@@ -660,7 +658,6 @@
         "url"
       ],
       "quote_items": 2,
-      "max_items": 6,
       "format": {
         "item": {
           "name": "text",
@@ -683,14 +680,20 @@
         "platform",
         "since"
       ],
+      "alternate_params": [
+        "url"
+      ],
       "quote_items": 2,
-      "max_items": 6,
+      "quote_items_by_mode": {
+        "full": 36
+      },
       "format": {
         "item": {
           "platform": {
             "enum": [
               "reddit",
-              "x"
+              "x",
+              "hacker_news"
             ]
           },
           "url": "url",
@@ -802,7 +805,6 @@
         "language"
       ],
       "quote_items": 10,
-      "max_items": 15,
       "format": {
         "item": {
           "keyword": "text",
@@ -3352,6 +3354,61 @@
       ]
     }
   ],
+  "shared_facts": {
+    "billing_complaints": {
+      "title": "Complaints about refunds, renewals and cancelling",
+      "collected_by": "usage.voices",
+      "used_by": [
+        "pricing.terms"
+      ]
+    },
+    "ads_seen": {
+      "title": "Ads in the public ad libraries and the pages they lead to",
+      "collected_by": "acquisition.paid_read",
+      "used_by": [
+        "conversion.intent_match"
+      ]
+    },
+    "open_roles": {
+      "title": "Open roles and what the job posts reveal",
+      "collected_by": "team.hiring",
+      "used_by": [
+        "build.backend"
+      ]
+    },
+    "founder_accounts": {
+      "title": "The founders' public accounts",
+      "collected_by": "team.channels",
+      "used_by": [
+        "product.cadence",
+        "revenue_claims.points"
+      ]
+    },
+    "rival_strengths": {
+      "title": "What each rival offers and gives up",
+      "collected_by": "rivals.tradeoffs",
+      "used_by": [
+        "product.diff",
+        "pricing.vs_rivals"
+      ]
+    },
+    "prices": {
+      "title": "Plans, prices and limits",
+      "collected_by": "pricing.plans",
+      "used_by": [
+        "conversion.path"
+      ]
+    },
+    "services_used": {
+      "title": "Services, models and providers the site runs on",
+      "collected_by": "deps.upstream",
+      "used_by": [
+        "build.off_the_shelf",
+        "build.backend",
+        "build.blockers"
+      ]
+    }
+  },
   "checks": {
     "revenue-vs-pricing": {
       "title": "The revenue estimate is consistent with the prices times a plausible number of paying users",

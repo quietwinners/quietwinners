@@ -2,8 +2,46 @@
 import { createHash, randomUUID } from "node:crypto";
 
 import { defaultRegistry, MCP_TOOL_NAMES, type McpErrorCode, type McpToolName } from "./contract.js";
-import { coverageOf, findingIsFresh, type SiteResearchCoverage } from "./coverage.js";
 import {
+  countedFindings,
+  findingIdFor,
+  answerConflict,
+  currentAnswer,
+  type DataOutcome,
+  recordSummary,
+  submissionSha,
+  unchangedProblem,
+  unreadSourceTypes,
+} from "./answers.js";
+import { buildBaseline, type SiteVisit } from "./baseline.js";
+import {
+  cardOpenedEntry,
+  asCardInput,
+  cardInputs,
+  foldNotes,
+  isAgentQuestion,
+  judgmentInputSignatures,
+  notesFor,
+  pickCard,
+  type PlanNoteEntry,
+  planRefs,
+  presentLead,
+  type SettleLeadInput,
+  settleProblems,
+  sharedFactsFor,
+  storeIdsOf,
+  wrapUpEntry,
+  type WrapUpInput,
+} from "./cards.js";
+import {
+  outlivedDirections,
+  candidateDirections,
+  coverageOf,
+  findingIsFresh,
+  type SiteResearchCoverage,
+} from "./coverage.js";
+import {
+  CHECKED_DRAFT_TTL_MS,
   checkLengths,
   citedNumbers,
   DEFAULT_LANGUAGE,
@@ -11,9 +49,15 @@ import {
   type DraftProblem,
   draftSha256,
   figureShapeProblems,
+  INCOMPLETE_DRAFT,
+  isCompleteDraft,
   textProblems,
+  UNKNOWN_DRAFT_ID,
 } from "./draft.js";
+import { applyDraftChanges, type DraftChanges, saveCallOf, saveCallProblems } from "./draftChanges.js";
+import { evidenceDetail } from "./evidenceDetail.js";
 import {
+  type BlockData,
   evidenceInfo,
   latestFindings,
   type RefContext,
@@ -40,20 +84,41 @@ import {
   notice,
   okOutcome,
 } from "./outcome.js";
-import { canonicalParams, checkQueryItems, stableParamsJson } from "./params.js";
+import { buildOverview } from "./overview.js";
+import { type CanonicalParams, canonicalParams, checkQueryItems, stableParamsJson } from "./params.js";
 import {
   agentQuestionCount,
   capRangeUnits,
+  confirmPlanProblems,
   hostEffortMinutes,
   hostEffortTokens,
+  isLongWithoutSubagents,
   normalizeScope,
-  planAssignments,
+  planCards,
   planDelta,
+  presentCard,
   proposedCapUnits,
   quotePlan,
   scopeRequirement,
 } from "./planner.js";
 import { isOpenPlanStatus, nextPlanStatus } from "./planStatus.js";
+import {
+  POSTS_PAGE_CHARS,
+  hasTextRecords,
+  findPostQuote,
+  isPostRef,
+  isRedditPost,
+  isSearchExcerpt,
+  listedValue,
+  postAnswer,
+  postEvidenceLine,
+  type PostRecord,
+  POSTS_QUESTION,
+  mentionsNotCovered,
+  postPage,
+  postsByRef,
+  textQuestions,
+} from "./posts.js";
 import {
   alignPlaybookStepIds,
   applyPlaybookEvolutionPatch,
@@ -142,28 +207,34 @@ import {
   type StoredProject,
   type StoredProjectDisposition,
 } from "./projects.js";
+import type { ClosestPassage } from "./quote/passage.js";
 import { readerProblems, readerWarnings } from "./readerChecks.js";
+import { looseEndWarnings, selfReportedWarnings, unansweredProblems } from "./researchChecks.js";
+import { validateToolArguments } from "./schema.js";
 import {
   AGENT_KINDS,
   closeRequirement,
   type Level,
   LEVEL_NAME,
+  LEVEL_RANK,
   type LevelName,
+  listedQuestions,
   mergeRequirements,
-  readableQuestions,
   refsOf,
   type Registry,
   type Requirement,
   requirementOf,
   viewRequirement,
 } from "./registry.js";
+import { type MalformedItems, malformedDetail, originalPositions } from "./recordInput.js";
 import {
   checkFinding,
   type EvidenceLookup,
+  FINDING_PROBLEMS_LISTED,
   type FindingInput,
-  methodRef,
   REJECTION_LIMIT,
 } from "./rules.js";
+import { listProblems } from "./schema.js";
 import { savedKeyFacts, savedScorecard, shownEvidence } from "./savedAnswers.js";
 import {
   checkEvidenceUploads,
@@ -201,11 +272,13 @@ function requirementFrom(record: Record<string, LevelName>): Requirement {
   return new Map(Object.entries(record).map(([id, l]) => [id, l === "deep" ? 2 : 1] as const));
 }
 
-function encodeCursor(offset: number): string {
+/** The cursor of the page that starts at `offset`. */
+export function encodeCursor(offset: number): string {
   return Buffer.from(JSON.stringify({ o: offset }), "utf8").toString("base64url");
 }
 
-function decodeCursor(cursor: string): number | null {
+/** Where a cursor points, or null when it is not one of ours. */
+export function decodeCursor(cursor: string): number | null {
   try {
     const parsed = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as { o?: unknown };
     return typeof parsed.o === "number" && Number.isInteger(parsed.o) && parsed.o >= 0
@@ -216,6 +289,25 @@ function decodeCursor(cursor: string): number | null {
   }
 }
 
+/** The page of a list that `cursor` and `limit` ask for, with the cursor of the page after it. */
+function pageOf<T>(
+  list: readonly T[],
+  args: Record<string, unknown>,
+  most: number,
+): { items: T[]; next: string | null } {
+  const offset = typeof args.cursor === "string" ? decodeCursor(args.cursor) : 0;
+  if (offset === null) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [{ path: "cursor", problem: "not a cursor this server returned" }],
+    });
+  }
+  const end = offset + Math.min(typeof args.limit === "number" ? args.limit : 20, most);
+  return { items: list.slice(offset, end), next: end < list.length ? encodeCursor(end) : null };
+}
+
+/** Records of one item that query_data_source gives when the call names no limit. */
+const DEFAULT_RECORDS_LIMIT = 25;
+
 function dataFindingId(question: string, paramsSha: string | null): string {
   const base = `d-${question.replace(".", "-")}`;
   return paramsSha ? `${base}-${paramsSha.slice(0, 12)}` : base;
@@ -223,6 +315,17 @@ function dataFindingId(question: string, paramsSha: string | null): string {
 
 function judgmentFindingId(question: string, param: string | null): string {
   return dataFindingId(question, param ? createHash("sha256").update(param).digest("hex") : null);
+}
+
+/** The records a query left with its finding, numbered when they are texts. */
+function storedRecords(finding: StoredFinding): PostRecord[] {
+  const records = finding.extra?.records;
+  return Array.isArray(records) ? (records as PostRecord[]) : [];
+}
+
+/** Every post, comment and other text the data questions have returned for a site. */
+function storedPosts(findings: readonly StoredFinding[]): PostRecord[] {
+  return findings.filter((f) => hasTextRecords(f.question)).flatMap(storedRecords);
 }
 
 function presentFinding(f: StoredFinding, reg: Registry, now: Date): Record<string, unknown> {
@@ -234,18 +337,42 @@ function presentFinding(f: StoredFinding, reg: Registry, now: Date): Record<stri
     level: f.level,
     status: f.status,
     claim_type: f.claimType,
-    value: f.value ?? null,
+    value: listedValue(f.question, f.value),
     statement: f.statement,
     evidence: f.evidenceNos,
     ...(f.subItems ? { sub_items: f.subItems } : {}),
+    ...findingBackground(f.extra),
     fresh: findingIsFresh(reg, f, now),
     as_of: f.asOf,
     by: f.layer === "official" ? "official" : "you",
   };
 }
 
-function questionFilter(reg: Registry, views: unknown, units: unknown): Set<string> | null {
+/** How an answer came about, for readers who weigh it: the reasoning, where it was looked for, and why not. */
+export function findingBackground(extra: Record<string, unknown> | null): Record<string, unknown> {
+  return Object.fromEntries(
+    ["derivation", "search_scope", "reason", "event_date"].flatMap((key) =>
+      extra?.[key] === undefined || extra[key] === null ? [] : [[key, extra[key]]],
+    ),
+  );
+}
+
+function questionFilter(
+  reg: Registry,
+  views: unknown,
+  units: unknown,
+  questions?: unknown,
+): Set<string> | null {
   const parts: Requirement[] = [];
+  if (Array.isArray(questions)) {
+    const unknown = questions.flatMap((id, i) =>
+      reg.questions.has(String(id))
+        ? []
+        : [{ path: `questions[${i}]`, problem: `"${String(id)}" is not a known question` }],
+    );
+    if (unknown.length) throw new McpToolError("INVALID_ARGUMENTS", { fields: unknown });
+    parts.push(new Map(questions.map((id) => [String(id), reg.questions.get(String(id))!.max])));
+  }
   if (Array.isArray(views)) {
     for (const id of views) parts.push(closeRequirement(reg, viewRequirement(reg, String(id))));
   }
@@ -255,13 +382,17 @@ function questionFilter(reg: Registry, views: unknown, units: unknown): Set<stri
   return parts.length ? new Set(mergeRequirements(...parts).keys()) : null;
 }
 
+const strings = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : []);
+
 function filteredReq(req: Requirement, only: Set<string> | null): Requirement {
   return only ? new Map([...req].filter(([id]) => only.has(id))) : req;
 }
 
-const AUTO_DATA_STATUS: Record<string, "ok" | "failed" | "pending" | "not_applicable"> = {
+/** What readers of site research see of an automatic source; `empty` was looked up and has nothing. */
+type AutoDataStatus = "ok" | "empty" | "failed" | "pending" | "not_applicable";
+const AUTO_DATA_STATUS: Record<string, AutoDataStatus> = {
   ok: "ok",
-  not_found: "ok",
+  not_found: "empty",
   reused: "ok",
   not_applicable: "not_applicable",
   failed: "failed",
@@ -316,8 +447,8 @@ async function handlePlanTeardown(
   const delta = planDelta(reg, scopeReq, (q) => coverage.level(q), {
     forceRefreshQuestions: scoped.scope.forceRefreshQuestions,
   });
-  const quote = quotePlan(reg, scopeReq, delta, prices);
-  const assignments = planAssignments(reg, delta, hostCaps);
+  const quote = quotePlan(reg, scopeReq, delta, prices, undefined, scoped.scope.mode);
+  const cards = planCards(reg, delta, hostCaps);
 
   const range = capRangeUnits(quote);
   let maxUnits = range.max;
@@ -351,14 +482,8 @@ async function handlePlanTeardown(
     reg,
     mergeRequirements(delta.required, delta.background),
   );
-  const subagentGroups = assignments.filter((a) => a.runner === "subagent").length;
-  const effort = hostEffortTokens(agentQuestions, subagentGroups);
-  const effortTime = hostEffortMinutes({
-    agentQuestions,
-    researchGroups: subagentGroups,
-    mode: scoped.scope.mode,
-    handsOnIncluded: scopeReq.handsOn === "included",
-  });
+  const effort = hostEffortTokens({ cards, mode: scoped.scope.mode });
+  const effortTime = hostEffortMinutes({ cards, mode: scoped.scope.mode });
 
   const notices: McpNotice[] = [];
   const next: McpNextStep[] = [];
@@ -379,6 +504,9 @@ async function handlePlanTeardown(
   if (delta.background.size) {
     notices.push(notice("BACKGROUND_QUESTIONS_ADDED", "scope.background"));
   }
+  if (isLongWithoutSubagents(cards, hostCaps)) {
+    notices.push(notice("LONG_RUN_WITHOUT_SUBAGENTS", "host_effort"));
+  }
   next.push(nextStep(quote.totalUnits === 0 ? "CONFIRM_FREE_PLAN" : "CONFIRM_AFTER_USER_AGREES"));
 
   return okOutcome(
@@ -394,13 +522,12 @@ async function handlePlanTeardown(
         background: delta.background.size,
         hands_on: scopeReq.handsOn,
       },
-      assignments_preview: assignments.map((a) => ({
-        key: a.key,
-        title: a.title,
-        units: a.units,
-        question_count: a.questions.length,
-        method_files: a.methodFiles,
-        runner: a.runner,
+      cards_preview: cards.map((c) => ({
+        card: c.card,
+        title: c.title,
+        question_count: c.questions.length,
+        runner: c.runner,
+        step: c.step,
       })),
       auto_fetched_on_confirm: quote.auto.map((a) => ({
         question: a.question,
@@ -473,30 +600,10 @@ async function handleConfirmTeardownPlan(
   reg: Registry,
   args: Record<string, unknown>,
 ): Promise<McpToolOutcome> {
-  const rawAction = args.action === undefined ? "confirm" : args.action;
-  const action = typeof rawAction === "string" ? rawAction : "";
+  const action = args.action === undefined ? "confirm" : args.action;
   const now = ports.clock.now();
 
-  const fieldRules = new Map<string, { required: string[]; forbidden: string[] }>([
-    ["confirm", { required: ["plan_token"], forbidden: ["plan_id", "confirm_code"] }],
-    ["complete", { required: ["plan_id"], forbidden: ["plan_token", "confirm_code"] }],
-    ["cancel", { required: ["plan_id"], forbidden: ["plan_token", "confirm_code"] }],
-    ["raise_cap", { required: ["plan_id", "confirm_code"], forbidden: ["plan_token"] }],
-  ]);
-  const rule = fieldRules.get(action);
-  if (!rule) {
-    throw new McpToolError("INVALID_ARGUMENTS", {
-      fields: [{ path: "action", problem: `unknown action \`${String(rawAction)}\`` }],
-    });
-  }
-  const argProblems = [
-    ...rule.required
-      .filter((f) => typeof args[f] !== "string" || !String(args[f]).trim())
-      .map((f) => ({ path: f, problem: `required when action is \`${action}\`` })),
-    ...rule.forbidden
-      .filter((f) => args[f] !== undefined)
-      .map((f) => ({ path: f, problem: `not used when action is \`${action}\`` })),
-  ];
+  const argProblems = confirmPlanProblems(args);
   if (argProblems.length) {
     throw new McpToolError("INVALID_ARGUMENTS", { fields: argProblems });
   }
@@ -671,8 +778,8 @@ async function executeConfirmPlan(
   const delta = planDelta(reg, scopeReq, (q) => coverage.level(q), {
     forceRefreshQuestions: scoped.scope.forceRefreshQuestions,
   });
-  const quote = quotePlan(reg, scopeReq, delta, prices);
-  const assignments = planAssignments(reg, delta, payload.hostCaps);
+  const quote = quotePlan(reg, scopeReq, delta, prices, undefined, scoped.scope.mode);
+  const cards = planCards(reg, delta, payload.hostCaps);
 
   if (quote.totalUnits > payload.quoteUnits) {
     const freshRange = capRangeUnits(quote);
@@ -731,14 +838,7 @@ async function executeConfirmPlan(
     retry_after_seconds: 1,
     eta_seconds: 5,
     to_research: delta.required.size,
-    assignments: assignments.map((a) => ({
-      assignment_id: a.key,
-      title: a.title,
-      units: a.units,
-      questions: a.questions,
-      method_files: a.methodFiles,
-      runner: a.runner,
-    })),
+    cards: cards.map(presentCard),
     agent_triggered_sources: quote.onDemand.map((o) => ({
       question: o.question,
       needs: o.needs,
@@ -770,7 +870,11 @@ async function executeConfirmPlan(
       required: levelsRecord(scopeReq.required),
       background: levelsRecord(scopeReq.background),
       not_tested: levelsRecord(scopeReq.notTested),
-      assignments,
+      cards,
+      ...(payload.scope.forceRefreshQuestions?.length
+        ? { force_refresh_questions: [...payload.scope.forceRefreshQuestions] }
+        : {}),
+      notes: [],
     },
     taskId,
     confirmResponse: responseValue,
@@ -855,11 +959,15 @@ async function executeConfirmPlan(
             refs: evRows.map((e) => e.no),
           });
         }
+        if (item.visit) {
+          await ports.siteResearch.savePanel(payload.host, SITE_VISIT_PANEL, { data: item.visit, refs: [] });
+        }
         const statusMap = {
           ok: "supported",
           not_found: "not_found",
           not_applicable: "not_applicable",
         } as const;
+        const texts = hasTextRecords(src.question) && !!item.records?.length;
         await ports.siteResearch.writeFinding(payload.host, {
           layer: "private",
           findingId: dataFindingId(src.question, null),
@@ -872,7 +980,13 @@ async function executeConfirmPlan(
           value: item.status === "ok" ? (item.value ?? null) : null,
           statement: item.statement ?? `${src.question}: ${item.status}`,
           subItems: null,
-          extra: item.asOf ? { data_as_of: item.asOf } : null,
+          extra:
+            item.asOf || texts
+              ? {
+                  ...(item.asOf ? { data_as_of: item.asOf } : {}),
+                  ...(texts ? { records: item.records } : {}),
+                }
+              : null,
           evidenceNos: evRows.map((e) => e.no),
           source: "local",
           planId,
@@ -948,8 +1062,8 @@ async function executeConfirmPlan(
   }
 
   const next: McpNextStep[] = [nextStep("CHECK_TASK", { task_id: taskId })];
-  if (assignments.length) {
-    next.push(nextStep("DISPATCH_ASSIGNMENTS", { plan_id: planId }));
+  if (cards.length) {
+    next.push(nextStep("DISPATCH_CARDS", { plan_id: planId }));
   }
   return okOutcome(responseValue, { next });
 }
@@ -984,6 +1098,25 @@ function collectedEntry(
   };
 }
 
+/**
+ * The data blocks that have something to draw for a site, in the order of the registry. What is
+ * listed for whoever writes the report is what saving it accepts.
+ */
+async function drawableBlocks(
+  ports: CorePorts,
+  reg: Registry,
+  host: string,
+): Promise<Map<string, { panel: BlockData; summary: string }>> {
+  const panels = await ports.siteResearch.getPanels(host);
+  const blocks = new Map<string, { panel: BlockData; summary: string }>();
+  for (const block of Object.keys(reg.raw.blocks ?? {})) {
+    const panel = Object.hasOwn(panels, block) ? panels[block] : undefined;
+    const summary = panel ? ports.figures.blockSummary(block, panel.data) : null;
+    if (panel && summary !== null) blocks.set(block, { panel, summary });
+  }
+  return blocks;
+}
+
 async function handleGetSiteResearch(
   ports: CorePorts,
   reg: Registry,
@@ -1001,8 +1134,9 @@ async function handleGetSiteResearch(
     plan = await ports.siteResearch.findOpenPlan(site.host);
   }
   const findings = (await ports.siteResearch.getFindings(site.host)).filter((f) => f.state === "valid");
-  const coverage = coverageOf(reg, findings, now);
-  const only = questionFilter(reg, args.views, args.units);
+  const counted = plan ? planFindings(plan, findings) : findings;
+  const coverage = coverageOf(reg, counted, now);
+  const only = questionFilter(reg, args.views, args.units, args.questions);
   const planTarget = plan ? requirementFrom(plan.scope.required) : null;
   const target = filteredReq(
     planTarget ?? closeRequirement(reg, viewRequirement(reg, "complete")),
@@ -1027,7 +1161,17 @@ async function handleGetSiteResearch(
 
   const sources = plan ? await ports.siteResearch.getPlanSources(plan.id) : [];
   const shownSources = sources.filter((s) => !only || only.has(s.question));
+  const autoDataStatus = ({ question, status }: StoredPlanSource): AutoDataStatus => {
+    const shown = AUTO_DATA_STATUS[status] ?? "failed";
+    // An answer kept from an earlier plan may be that there is nothing
+    const kept = status === "reused" ? findings.filter((f) => f.question === question) : [];
+    return kept.length && kept.every((f) => f.status === "not_found") ? "empty" : shown;
+  };
+  // The overview and a card carry the automatic data themselves, next to the answers it belongs with,
+  // and a list of evidence has no use for it.
+  const listsSources = !["overview", "card", "evidence"].includes(String(args.detail));
 
+  const listsEvidence = args.detail === "evidence";
   const value: Record<string, unknown> = {
     site: site.host,
     plan: plan
@@ -1039,11 +1183,11 @@ async function handleGetSiteResearch(
           reserved_credits: credits(plan.reservedUnits),
           max_credits: credits(plan.maxUnits),
           collection: {
-            done: sources.filter(
-              (s) => AUTO_DATA_STATUS[s.status] === "ok" || s.status === "not_applicable",
+            done: sources.filter((s) =>
+              ["ok", "empty", "not_applicable"].includes(autoDataStatus(s)),
             ).length,
-            failed: sources.filter((s) => AUTO_DATA_STATUS[s.status] === "failed").length,
-            pending: sources.filter((s) => AUTO_DATA_STATUS[s.status] === "pending").length,
+            failed: sources.filter((s) => autoDataStatus(s) === "failed").length,
+            pending: sources.filter((s) => autoDataStatus(s) === "pending").length,
           },
         }
       : null,
@@ -1054,44 +1198,92 @@ async function handleGetSiteResearch(
       expired: refsOf(reg, expired),
       not_tested: refsOf(reg, notTested),
     },
-    auto_data: [...shownSources]
-      .sort((a, b) => reg.questions.get(a.question)!.order - reg.questions.get(b.question)!.order)
-      .map((s) => {
-        const status = AUTO_DATA_STATUS[s.status] ?? "failed";
-        return {
-          question: s.question,
-          status,
-          as_of: s.asOf,
-          // The reason a source has no data, such as which provider key would supply it.
-          ...(status === "failed" && s.error ? { note: s.error } : {}),
-        };
-      }),
+    ...(listsSources
+      ? {
+          auto_data: [...shownSources]
+            .sort((a, b) => reg.questions.get(a.question)!.order - reg.questions.get(b.question)!.order)
+            .map((s) => {
+              const status = autoDataStatus(s);
+              return {
+                question: s.question,
+                status,
+                as_of: s.asOf,
+                // The reason a source has no data, such as which provider key would supply it.
+                ...(status === "failed" && s.error ? { note: s.error } : {}),
+              };
+            }),
+          available_blocks: [...(await drawableBlocks(ports, reg, site.host))].map(
+            ([block, { summary }]) => ({ block, summary }),
+          ),
+        }
+      : {}),
     next_cursor: null,
   };
 
-  if (args.detail === "findings") {
-    const offset = typeof args.cursor === "string" ? decodeCursor(args.cursor) : 0;
-    if (offset === null) {
-      throw new McpToolError("INVALID_ARGUMENTS", {
-        fields: [{ path: "cursor", problem: "not a cursor this server returned" }],
-      });
-    }
-    const limit = typeof args.limit === "number" ? args.limit : 20;
-    const readable = only ? readableQuestions(reg, only) : null;
+  if (args.detail === "findings" || listsEvidence) {
+    const listed = listedQuestions(
+      reg,
+      strings(args.views),
+      strings(args.units),
+      plan?.mode ?? null,
+      strings(args.questions),
+    );
     const list = findings
-      .filter((f) => reg.questions.has(f.question) && (!readable || readable.has(f.question)))
+      .filter((f) => reg.questions.has(f.question) && (!listed || listed.has(f.question)))
       .sort(
         (a, b) =>
           reg.questions.get(a.question)!.order - reg.questions.get(b.question)!.order ||
           (a.layer === b.layer ? 0 : a.layer === "official" ? -1 : 1) ||
           (a.param ?? "").localeCompare(b.param ?? ""),
       );
-    const pageItems = list.slice(offset, offset + limit);
-    value.findings = pageItems.map((f) => presentFinding(f, reg, now));
-    value.next_cursor = offset + limit < list.length ? encodeCursor(offset + limit) : null;
+    if (listsEvidence) {
+      // Asked for some questions only, the evidence is what their answers rest on
+      const behind = new Set(
+        list.flatMap((f) => [...f.evidenceNos, ...(f.subItems ?? []).flatMap((s) => s.evidence ?? [])]),
+      );
+      const own = (await ports.siteResearch.getEvidence(site.host))
+        .filter((e) => e.layer === "private" && (!listed || behind.has(e.no)))
+        .sort((a, b) => Number(a.no.slice(1)) - Number(b.no.slice(1)));
+      const page = pageOf(own, args, 100);
+      value.evidence = page.items.map((e) =>
+        evidenceDetail(e.no, { ...e.line, kind: e.kind, url: e.url }, e.check),
+      );
+      value.next_cursor = page.next;
+    } else {
+      const page = pageOf(list, args, 50);
+      value.findings = page.items.map((f) => presentFinding(f, reg, now));
+      value.next_cursor = page.next;
+    }
+  }
+  if (args.detail === "overview" || args.detail === "card") {
+    if (!plan) {
+      throw new McpToolError("INVALID_ARGUMENTS", {
+        fields: [{ path: "plan_id", problem: `needed for detail ${args.detail}: no teardown of this site is open` }],
+      });
+    }
+    const board = {
+      plan,
+      findings: counted,
+      coverage,
+      sources,
+      notes: foldNotes(plan.scope.notes),
+      now,
+    };
+    if (args.detail === "overview") {
+      value.overview = planOverview(ports, reg, board, only);
+    } else {
+      value.card = await cardPack(ports, reg, board, args, only);
+      if (isOpenPlanStatus(plan.status)) await noteCardOpened(ports, reg, plan, args.card, only);
+      // A card's own next step is its research; the plan's next steps belong to the main agent.
+      return okOutcome(value);
+    }
   }
 
   const next: McpNextStep[] = [];
+  const readyCards = (value.overview as { ready_cards?: string[] } | undefined)?.ready_cards ?? [];
+  if (plan && isOpenPlanStatus(plan.status) && readyCards.length) {
+    next.push(nextStep("DISPATCH_CARDS", { plan_id: plan.id, cards: readyCards }));
+  }
   if (plan) {
     if (plan.status === "collecting" && plan.taskId) {
       next.push(nextStep("CHECK_TASK", { task_id: plan.taskId }));
@@ -1152,7 +1344,7 @@ async function handleGetSiteResearch(
         if (plan.mode === null) {
           next.push(nextStep("COMPLETE_PLAN", { action: "complete", plan_id: plan.id }));
         } else {
-          next.push(nextStep("WRITE_FIGURES_FIRST", { plan_id: plan.id, dry_run: true }));
+          next.push(nextStep("WRITE_FIGURES_FIRST", { plan_id: plan.id }));
         }
       }
     } else if (missing.size || expired.size) {
@@ -1168,6 +1360,115 @@ async function handleGetSiteResearch(
   return okOutcome(value, next.length ? { next } : {});
 }
 
+/** The findings that count for a plan: without the old answers to questions the user wants looked up afresh. */
+const planFindings = (plan: StoredPlan, findings: readonly StoredFinding[]): readonly StoredFinding[] =>
+  countedFindings(findings, { id: plan.id, lookUpAgain: plan.scope.force_refresh_questions });
+
+/** Everything the overview and a card read about a plan. */
+interface PlanBoard {
+  plan: StoredPlan;
+  findings: readonly StoredFinding[];
+  coverage: SiteResearchCoverage;
+  sources: readonly StoredPlanSource[];
+  notes: ReturnType<typeof foldNotes>;
+  now: Date;
+}
+
+function planOverview(
+  ports: CorePorts,
+  reg: Registry,
+  board: PlanBoard,
+  only: ReadonlySet<string> | null,
+): Record<string, unknown> {
+  const { plan } = board;
+  return buildOverview(reg, {
+    cards: plan.scope.cards,
+    required: plan.scope.required,
+    background: plan.scope.background,
+    findings: board.findings,
+    evidenceOf: (f) => f.evidenceNos,
+    coverage: board.coverage,
+    sources: board.sources.map((s) => ({
+      question: s.question,
+      status: AUTO_DATA_STATUS[s.status] ?? "failed",
+      note: s.error,
+    })),
+    notes: board.notes,
+    planId: plan.id,
+    collecting: plan.status === "collecting",
+    only,
+    serverReadsInputs: !ports.judgmentRunner.unjudgedOnly,
+    now: board.now,
+  });
+}
+
+/** Remembers that an agent fetched a card, so the overview does not offer it a second time. */
+async function noteCardOpened(
+  ports: CorePorts,
+  reg: Registry,
+  plan: StoredPlan,
+  name: unknown,
+  only: ReadonlySet<string> | null,
+): Promise<void> {
+  const picked = pickCard(reg, plan.scope, name, only);
+  await ports.siteResearch.appendPlanNotes(plan.id, (stored) => {
+    const entry = cardOpenedEntry(foldNotes(stored), picked);
+    return entry ? [entry] : [];
+  });
+}
+
+/** The block the server's own visit to the site is kept under. It is never drawn in a report. */
+const SITE_VISIT_PANEL = "site-visit";
+
+/** What a card starts from: the site baseline, the answers it builds on and what earlier cards left. */
+async function cardPack(
+  ports: CorePorts,
+  reg: Registry,
+  board: PlanBoard,
+  args: Record<string, unknown>,
+  only: ReadonlySet<string> | null,
+): Promise<Record<string, unknown>> {
+  const { plan, findings, notes, now } = board;
+  const picked = pickCard(reg, plan.scope, args.card, only);
+  const panels = await ports.siteResearch.getPanels(plan.host);
+  const visit = (panels[SITE_VISIT_PANEL]?.data as SiteVisit | undefined) ?? null;
+  const inputs = cardInputs(reg, picked.levels);
+  const own = new Set(picked.levels.keys());
+  const near = notesFor(notes, [...own]);
+  return {
+    card: picked.card,
+    questions: planRefs(reg, picked.levels, picked.levels.keys()),
+    baseline: buildBaseline(reg, {
+      host: plan.host,
+      visit,
+      storeIds: storeIdsOf(findings),
+      findings: findings.filter((f) => findingIsFresh(reg, f, now)),
+      failedSources: [
+        ...board.sources
+          .filter((s) => AUTO_DATA_STATUS[s.status] === "failed")
+          .map((s) => ({ source: s.question, reason: s.error ?? "source unavailable" })),
+        ...[...notes.failedQueries]
+          .filter(([source]) => !findings.some((f) => f.question === source && isFetched(f)))
+          .map(([source, reason]) => ({ source, reason })),
+      ],
+      notes,
+    }),
+    shared_facts: sharedFactsFor(
+      reg,
+      own,
+      (id) =>
+        id in plan.scope.required || id in plan.scope.background || findings.some((f) => f.question === id),
+    ),
+    inputs: findings
+      .filter((f) => inputs.has(f.question) && !own.has(f.question))
+      .map((f) => asCardInput(presentFinding(f, reg, now))),
+    answered: findings.filter((f) => own.has(f.question)).map((f) => presentFinding(f, reg, now)),
+    unfinished: near.unfinished,
+    leads: near.leads.map(presentLead),
+    dead_ends: near.deadEnds,
+  };
+}
+
 /** Whether each data question among `ids` could be answered now; questions that are not data count as answerable. */
 async function answerableData(
   ports: CorePorts,
@@ -1180,21 +1481,58 @@ async function answerableData(
   return (id) => reg.questions.get(id)?.kind !== "data" || available.has(id);
 }
 
+/** Why a requested screenshot was not taken on a self-hosted server. */
+const NO_LOCAL_SCREENSHOTS = "A self-hosted server takes no screenshots; the evidence is saved as text.";
+
+const READ_THE_THREAD =
+  "Read the thread with query_data_source (question social.mentions, items [{\"url\": \"<the post's link>\"}]), then cite the ref of the post or comment.";
+
+/** For a server that never opens Reddit to check a quote: the post has to come through a query first. */
+export const UNREAD_REDDIT_QUOTE = `Reddit pages cannot be opened to check a quote. ${READ_THE_THREAD}`;
+
+/** A self-hosted server does open the page, but what Reddit gives it is often a sign-in check. */
+const REDDIT_QUOTE_NOT_SEEN = `Reddit often gives servers a sign-in check instead of the page, so this does not say the quote is wrong. ${READ_THE_THREAD} If no key on this server can read it, leave the quote out.`;
+
+/** The last writer per site: findings of one site are checked and written one call at a time. */
+const RECORDING = new WeakMap<CorePorts, Map<string, Promise<unknown>>>();
+
+/**
+ * Runs `write` after every earlier call for the same site has finished. Checking whether a question
+ * is already answered and writing the answer must not interleave with another card doing the same.
+ */
+async function oneAtATime<T>(ports: CorePorts, host: string, write: () => Promise<T>): Promise<T> {
+  const lines = RECORDING.get(ports) ?? new Map<string, Promise<unknown>>();
+  RECORDING.set(ports, lines);
+  const turn = (lines.get(host) ?? Promise.resolve()).then(write, write);
+  lines.set(host, turn);
+  try {
+    return await turn;
+  } finally {
+    if (lines.get(host) === turn) lines.delete(host);
+  }
+}
+
 async function handleRecordFindings(
   ports: CorePorts,
   reg: Registry,
   args: Record<string, unknown>,
 ): Promise<McpToolOutcome> {
   const planId = String(args.plan_id ?? "");
-  const assignmentId = String(args.assignment_id ?? "");
+  const card = typeof args.card === "string" ? args.card : null;
+  const wrapUp = args.wrap_up as WrapUpInput | undefined;
+  const settle = (Array.isArray(args.settle_leads) ? args.settle_leads : []) as SettleLeadInput[];
   const evidenceInputs = (Array.isArray(args.evidence) ? args.evidence : []) as Array<
     Record<string, unknown>
   >;
   const findingInputs = (Array.isArray(args.findings) ? args.findings : []) as FindingInput[];
+  // Items that do not fit the schema of the call, set aside so that the rest is still recorded
+  const malformed = (args.malformed as MalformedItems | undefined) ?? { evidence: [], findings: [] };
+  const evidenceAt = originalPositions(evidenceInputs.length, malformed.evidence);
+  const findingAt = originalPositions(findingInputs.length, malformed.findings);
 
-  if (!evidenceInputs.length && !findingInputs.length) {
+  if (!evidenceAt.length && !findingAt.length && !malformed.evidence.length && !malformed.findings.length && !wrapUp && !settle.length) {
     throw new McpToolError("INVALID_ARGUMENTS", {
-      fields: [{ path: "findings", problem: "provide at least one evidence item or finding" }],
+      fields: [{ path: "findings", problem: "send evidence, findings, wrap_up or settle_leads" }],
     });
   }
 
@@ -1204,32 +1542,21 @@ async function handleRecordFindings(
     throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
   }
 
-  const assignment = plan.scope.assignments.find((a) => a.key === assignmentId);
-  if (!assignment) {
-    throw new McpToolError("ASSIGNMENT_MISMATCH", {
-      assignment_id: assignmentId,
-      allowed_assignments: plan.scope.assignments.map((a) => a.key),
-    });
-  }
-  const assignmentQuestions = new Set(assignment.questions.map((ref) => ref.split("@")[0]!));
+  const unknownLeads = settleProblems(foldNotes(plan.scope.notes), settle);
+  if (unknownLeads.length) throw new McpToolError("INVALID_ARGUMENTS", { fields: unknownLeads });
   const planQuestions = new Set([
     ...Object.keys(plan.scope.required),
     ...Object.keys(plan.scope.background),
   ]);
-  for (const f of findingInputs) {
-    if (planQuestions.has(f.question) && !assignmentQuestions.has(f.question)) {
-      throw new McpToolError("ASSIGNMENT_MISMATCH", {
-        assignment_id: assignmentId,
-        question: f.question,
-      });
-    }
-  }
 
   // Reject duplicate refs in the same evidence batch so one ref cannot mask another.
   const seenRefs = new Set<string>();
   const dupRefProblems: Array<{ path: string; problem: string }> = [];
-  evidenceInputs.forEach((rawEv, idx) => {
-    const ref = String(rawEv.ref ?? "");
+  const refsByPlace = [
+    ...evidenceInputs.map((e, i) => ({ index: evidenceAt[i]!, ref: String(e.ref ?? "") })),
+    ...malformed.evidence,
+  ].sort((a, b) => a.index - b.index);
+  refsByPlace.forEach(({ index: idx, ref }) => {
     if (seenRefs.has(ref)) {
       dupRefProblems.push({ path: `evidence[${idx}].ref`, problem: `duplicate ref "${ref}" in batch` });
     }
@@ -1244,9 +1571,36 @@ async function handleRecordFindings(
   const existingEvidence = await ports.siteResearch.getEvidence(plan.host);
   const evidenceByNo = new Map(existingEvidence.map((e) => [e.no, e]));
 
-  // Verify quotes in batch via QuoteVerifierPort
+  const storedFindings = await ports.siteResearch.getFindings(plan.host);
+  const currentFindings = storedFindings.filter((f) => f.state === "valid");
+  // A quote from a post the user's own queries returned is checked against that record: Reddit
+  // answers a server with a sign-in check instead of the page. A number keeps its post after the
+  // query it came from has been asked again
+  const posts = storedPosts(storedFindings);
+  const quotedIn = (records: readonly PostRecord[]) =>
+    new Map(
+      evidenceInputs.flatMap((e) => {
+        const found =
+          e.kind === "quote" ? findPostQuote(records, String(e.url), String(e.quote)) : null;
+        return found ? [[String(e.ref), found] as const] : [];
+      }),
+    );
+  const quoted = quotedIn(posts.filter((record) => !isSearchExcerpt(record)));
+  // A search excerpt has the words but does not settle the quote: the page is opened first
+  const excerpted = quotedIn(posts.filter(isSearchExcerpt));
+  // Posts cited by their number are stored as evidence here; numbers given to evidence above win
+  const citedPosts = [
+    ...new Set(
+      findingInputs.flatMap((f) => [
+        ...(f.evidence ?? []),
+        ...(f.sub_items ?? []).flatMap((item) => item.evidence ?? []),
+      ]),
+    ),
+  ].filter((ref) => isPostRef(ref) && !seenRefs.has(ref));
+
+  // Verify the other quotes in batch via QuoteVerifierPort
   const quoteRequests = evidenceInputs
-    .filter((e) => e.kind === "quote")
+    .filter((e) => e.kind === "quote" && !quoted.has(String(e.ref)))
     .map((e) => ({
       ref: String(e.ref),
       url: String(e.url),
@@ -1264,66 +1618,128 @@ async function handleRecordFindings(
   >();
   const evidenceOut: Array<Record<string, unknown>> = [];
   const notices: McpNotice[] = [];
-  let hasUnverified = false;
 
-  const toStore: Array<{ ref: string; item: NewEvidenceInput }> = [];
+  const toStore: Array<{ refs: string[]; item: NewEvidenceInput }> = [];
+  const reject = (
+    ref: string,
+    reasonCode: "QUOTE_NOT_FOUND" | "SITE_UNREACHABLE" | "INVALID_ARGUMENTS",
+    detail?: string,
+    closest?: ClosestPassage,
+  ) => {
+    refRejected.set(ref, { reasonCode, detail });
+    evidenceOut.push({
+      ref,
+      evidence_id: null,
+      check: "rejected",
+      reason_code: reasonCode,
+      ...(detail ? { detail } : {}),
+      ...(closest ? { closest } : {}),
+      screenshot: "none",
+    });
+  };
+  const screenshotAsked = new Set(
+    evidenceInputs.filter((e) => e.screenshot === true).map((e) => String(e.ref)),
+  );
+  const screenshotOf = (ref: string) =>
+    screenshotAsked.has(ref)
+      ? { screenshot: "skipped", screenshot_note: NO_LOCAL_SCREENSHOTS }
+      : { screenshot: "none" };
+  // The same quote or observation is stored once, whichever call or ref it comes under
+  const sameAs = (item: NewEvidenceInput, other: Pick<NewEvidenceInput, "kind" | "url" | "line">) =>
+    other.kind === item.kind &&
+    other.url === item.url &&
+    other.line.quote === item.line.quote &&
+    JSON.stringify(other.line.steps) === JSON.stringify(item.line.steps);
+  const store = (ref: string, item: NewEvidenceInput) => {
+    // The one that was checked wins; a quote checked only now is worth a number of its own
+    const alike = existingEvidence.filter((e) => sameAs(item, e));
+    const same =
+      alike.find((e) => e.check !== "host_quoted_unverified") ??
+      (item.check === "verified" ? undefined : alike[0]);
+    if (same) {
+      refToStored.set(ref, same);
+      evidenceOut.push({
+        ref,
+        evidence_id: same.no,
+        check: same.check ?? "verified",
+        ...screenshotOf(ref),
+      });
+      return;
+    }
+    const pending = toStore.find((entry) => sameAs(item, entry.item));
+    if (!pending) toStore.push({ refs: [ref], item });
+    else {
+      pending.refs.push(ref);
+      if (item.check === "verified" && pending.item.check === "host_quoted_unverified") {
+        pending.item = checkedCopy(item, pending.item);
+      }
+    }
+  };
+  const storePost = (ref: string, record: PostRecord, quote?: string) => {
+    const line = postEvidenceLine(record, { observedOn: asOfToday, ...(quote ? { quote } : {}) });
+    const check = isSearchExcerpt(record) ? "host_quoted_unverified" : "verified";
+    store(ref, { kind: "quote", url: String(line.url), check, source: "host", line });
+  };
+  const postByRef = new Map(posts.map((record) => [String(record.ref), record]));
+  for (const ref of citedPosts) {
+    // A number no query gave is wrong in the finding, which says so itself
+    const record = postByRef.get(ref);
+    if (record) storePost(ref, record);
+  }
+  for (const item of malformed.evidence) reject(item.ref, "INVALID_ARGUMENTS", malformedDetail(item));
   for (const rawEv of evidenceInputs) {
     const ref = String(rawEv.ref);
     const kind = rawEv.kind === "observation" ? "observation" : "quote";
     const url = typeof rawEv.url === "string" ? rawEv.url : null;
     if (kind === "quote") {
+      const post = quoted.get(ref);
+      if (post) {
+        storePost(ref, post.record, post.quote);
+        continue;
+      }
       const checked = verifyByRef.get(ref);
+      const excerpt = excerpted.get(ref);
+      if (excerpt && checked?.status !== "verified") {
+        storePost(ref, excerpt.record, excerpt.quote);
+        continue;
+      }
       if (checked?.status === "rejected") {
         const reasonCode = checked.reasonCode ?? "QUOTE_NOT_FOUND";
-        refRejected.set(ref, { reasonCode, detail: checked.detail });
-        evidenceOut.push({
-          ref,
-          evidence_id: null,
-          check: "rejected",
-          reason_code: reasonCode,
-          screenshot: "none",
-        });
+        const unseen = reasonCode === "QUOTE_NOT_FOUND" && !!url && isRedditPost(url);
+        reject(ref, reasonCode, unseen ? REDDIT_QUOTE_NOT_SEEN : checked.detail, checked.closest);
         continue;
       }
       const checkStatus =
         checked?.status === "host_quoted_unverified" ? "host_quoted_unverified" : "verified";
-      if (checkStatus === "host_quoted_unverified") hasUnverified = true;
-      toStore.push({
-        ref,
-        item: {
+      store(ref, {
+        kind: "quote",
+        url,
+        check: checkStatus,
+        source: "host",
+        line: {
           kind: "quote",
           url,
-          check: checkStatus,
-          source: "host",
-          line: {
-            kind: "quote",
-            url,
-            quote: rawEv.quote,
-            quote_lang: rawEv.quote_lang ?? null,
-            source_name: rawEv.source_name ?? null,
-            title: checked?.title ?? rawEv.title ?? null,
-            published_at: rawEv.published_at ?? null,
-            observed_at: asOfToday,
-            visibility: "public",
-          },
+          quote: rawEv.quote,
+          quote_lang: rawEv.quote_lang ?? null,
+          title: checked?.title ?? null,
+          ...evidenceContext(rawEv),
+          observed_at: asOfToday,
+          visibility: "public",
         },
       });
     } else {
-      toStore.push({
-        ref,
-        item: {
+      store(ref, {
+        kind: "observation",
+        url,
+        check: "observation",
+        source: "host",
+        line: {
           kind: "observation",
           url,
-          check: "observation",
-          source: "host",
-          line: {
-            kind: "observation",
-            url,
-            steps: rawEv.steps ?? [],
-            source_name: rawEv.source_name ?? null,
-            observed_at: asOfToday,
-            visibility: "public",
-          },
+          steps: rawEv.steps ?? [],
+          ...evidenceContext(rawEv),
+          observed_at: asOfToday,
+          visibility: "public",
         },
       });
     }
@@ -1336,28 +1752,35 @@ async function handleRecordFindings(
     );
     toStore.forEach((entry, idx) => {
       const ev = stored[idx]!;
-      refToStored.set(entry.ref, ev);
       evidenceByNo.set(ev.no, ev);
-      evidenceOut.push({
-        ref: entry.ref,
-        evidence_id: ev.no,
-        check: ev.check ?? "verified",
-        screenshot: "none",
-      });
+      for (const ref of entry.refs) {
+        refToStored.set(ref, ev);
+        evidenceOut.push({
+          ref,
+          evidence_id: ev.no,
+          check: ev.check ?? "verified",
+          ...screenshotOf(ref),
+        });
+      }
     });
   }
-  if (hasUnverified) notices.push(notice("QUOTE_UNVERIFIED"));
+  if (evidenceOut.some(({ check }) => check === "host_quoted_unverified")) {
+    notices.push(notice("QUOTE_UNVERIFIED"));
+  }
 
-  const currentFindings = (await ports.siteResearch.getFindings(plan.host)).filter((f) => f.state === "valid");
   const candidateFinding = currentFindings.find((f) => f.question === "directions.candidates");
   const candidateIds =
-    candidateFinding && Array.isArray(candidateFinding.value)
-      ? new Set(
-          (candidateFinding.value as Array<{ id?: unknown }>)
-            .map((c) => (typeof c.id === "string" ? c.id : ""))
-            .filter(Boolean),
-        )
-      : null;
+    candidateFinding && Array.isArray(candidateFinding.value) ? candidateDirections([candidateFinding]) : null;
+
+  const outcomes = await dataOutcomes(ports, plan);
+  // Whether posts were looked for: true once a query ran, where no source could answer one, and
+  // where the plan has no credits left for one
+  const searchUnits = (await ports.billing.priceList(reg)).data[POSTS_QUESTION] ?? 0;
+  const postsSearched =
+    plan.spentUnits + searchUnits > plan.maxUnits ||
+    outcomes.has(POSTS_QUESTION) ||
+    !planQuestions.has(POSTS_QUESTION) ||
+    !(await answerableData(ports, reg, [POSTS_QUESTION]))(POSTS_QUESTION);
 
   const lookupEvidence = (ref: string): EvidenceLookup => {
     const rej = refRejected.get(ref);
@@ -1370,145 +1793,477 @@ async function handleRecordFindings(
   };
 
   const resolveNo = (ref: string): string => refToStored.get(ref)?.no ?? ref;
+  // One result per finding of the call, in its order
   const findingsOut: Array<Record<string, unknown>> = [];
+  for (const { index, finding_id, question, problems } of malformed.findings) {
+    findingsOut[index] = {
+      finding_id,
+      question,
+      param: null,
+      version: null,
+      result: "rejected",
+      reason_code: "INVALID_ARGUMENTS",
+      problems,
+      method_ref: null,
+    };
+  }
 
-  for (const [index, input] of findingInputs.entries()) {
-    const q = reg.questions.get(input.question);
-    if (!q || !planQuestions.has(input.question)) {
-      findingsOut.push({
-        finding_id: input.finding_id,
-        question: input.question,
-        param: input.param ?? null,
-        version: null,
-        result: "rejected",
-        reason_code: "QUESTION_NOT_IN_PLAN",
-        problems: [
-          {
-            path: `findings[${index}].question`,
-            problem: `"${input.question}" is not part of this teardown plan`,
-          },
-        ],
-        method_ref: q ? methodRef(q) : null,
+  let repeated = false;
+  // Judgments last, in registry order, so each one records the inputs it was made on.
+  const order = [...findingInputs.entries()].sort(
+    ([, a], [, b]) => recordingRank(reg, a.question) - recordingRank(reg, b.question),
+  );
+  await oneAtATime(ports, plan.host, async () => {
+    for (const [i, input] of order) {
+      const index = findingAt[i]!;
+      const q = reg.questions.get(input.question);
+      if (!q || !planQuestions.has(input.question)) {
+        findingsOut[index] = {
+          finding_id: input.finding_id,
+          question: input.question,
+          param: input.param ?? null,
+          version: null,
+          result: "rejected",
+          reason_code: "QUESTION_NOT_IN_PLAN",
+          problems: [
+            {
+              path: `findings[${index}].question`,
+              problem: `"${input.question}" is not part of this teardown plan`,
+            },
+          ],
+          method_ref: null,
+        };
+        continue;
+      }
+
+      const rejections = await ports.siteResearch.countQuestionRejections(plan.id, input.question);
+      // Read again for every finding: another card may have answered the question meanwhile.
+      const stored = await ports.siteResearch.getFindings(plan.host);
+      const validNow = stored.filter((f) => f.state === "valid");
+      const param = input.param ?? null;
+      const sha = submissionSha(input, resolveNo);
+      const same = validNow.find(
+        (f) => f.planId === plan.id && f.question === q.id && f.param === param && f.extra?.content_sha === sha,
+      );
+      if (same) {
+        // The very answer that stands, sent again after a lost reply.
+        repeated = true;
+        findingsOut[index] = {
+          finding_id: same.findingId,
+          question: same.question,
+          param: same.param,
+          version: same.version,
+          result: "accepted",
+          reason_code: null,
+        };
+        continue;
+      }
+      const current = currentAnswer(planFindings(plan, validNow), input.question, param);
+      const conflict = answerConflict(reg, current, {
+        index,
+        level: input.level,
+        baseVersion: input.base_version,
+        planId: plan.id,
+        now,
       });
-      continue;
-    }
+      if (conflict) {
+        findingsOut[index] = {
+          finding_id: input.finding_id,
+          question: input.question,
+          param: input.param ?? null,
+          version: null,
+          result: "rejected",
+          reason_code: "ALREADY_ANSWERED",
+          problems: [conflict],
+          ...(current
+            ? {
+                current: {
+                  finding_id: current.findingId,
+                  version: current.version,
+                  statement: current.statement,
+                },
+              }
+            : {}),
+          method_ref: null,
+        };
+        continue;
+      }
+      const verdict = checkFinding(q, input, {
+        index,
+        rejectionLimitReached: rejections >= REJECTION_LIMIT,
+        evidence: lookupEvidence,
+        candidateIds,
+        postsSearched,
+        unreadSources: unreadSourceTypes(reg, q, LEVEL_RANK[input.level], outcomes),
+      });
 
-    const rejections = await ports.siteResearch.countQuestionRejections(plan.id, input.question);
-    const verdict = checkFinding(q, input, {
-      index,
-      rejectionLimitReached: rejections >= REJECTION_LIMIT,
-      evidence: lookupEvidence,
-      candidateIds,
-    });
+      if (!verdict.accepted) {
+        const unchanged = stored.some(
+          (f) => f.state === "rejected" && f.planId === plan.id && f.question === q.id && f.extra?.content_sha === sha,
+        );
+        if (unchanged) {
+          // The same words again: say so, and do not count it as another try.
+          findingsOut[index] = {
+            finding_id: input.finding_id,
+            question: input.question,
+            param: input.param ?? null,
+            version: null,
+            result: "rejected",
+            reason_code: verdict.reasonCode,
+            problems: listProblems(
+              [unchangedProblem(index, verdict.problems), ...verdict.problems],
+              FINDING_PROBLEMS_LISTED,
+              `findings[${index}]`,
+            ),
+            method_ref: verdict.methodRef,
+          };
+          continue;
+        }
+        // A rejected finding is kept only to count how often its question was turned down.
+        if (verdict.counted) {
+          await ports.siteResearch.writeFinding(plan.host, {
+            layer: "private",
+            findingId: input.finding_id,
+            question: input.question,
+            param: input.param ?? null,
+            level: input.level,
+            status: input.status,
+            state: "rejected",
+            claimType: input.claim_type ?? null,
+            value: input.value ?? null,
+            statement: input.statement,
+            subItems: input.sub_items ?? null,
+            extra: { reason_code: verdict.reasonCode, content_sha: sha },
+            evidenceNos: [],
+            source: "host",
+            planId: plan.id,
+            assignmentId: card,
+            asOf: asOfToday,
+            registryVersion: reg.version,
+          });
+        }
+        findingsOut[index] = {
+          finding_id: input.finding_id,
+          question: input.question,
+          param: input.param ?? null,
+          version: null,
+          result: "rejected",
+          reason_code: verdict.reasonCode,
+          problems: listProblems(verdict.problems, FINDING_PROBLEMS_LISTED, `findings[${index}]`),
+          method_ref: verdict.methodRef,
+        };
+        continue;
+      }
 
-    if (!verdict.accepted) {
-      await ports.siteResearch.writeFinding(plan.host, {
+      const resolvedEvNos = [...new Set((input.evidence ?? []).map(resolveNo))];
+      const resolvedSubs = input.sub_items
+        ? input.sub_items.map((sub) => ({
+            ...sub,
+            ...(sub.evidence ? { evidence: [...new Set(sub.evidence.map(resolveNo))] } : {}),
+          }))
+        : null;
+      const saved = await ports.siteResearch.writeFinding(plan.host, {
         layer: "private",
-        findingId: input.finding_id,
+        findingId: findingIdFor(
+          stored.filter((f) => f.state !== "rejected"),
+          {
+            findingId: input.finding_id,
+            question: q.id,
+            param,
+            replaces: current && input.base_version !== undefined ? current.findingId : null,
+          },
+        ),
         question: input.question,
         param: input.param ?? null,
         level: input.level,
         status: input.status,
-        state: "rejected",
+        state: "valid",
         claimType: input.claim_type ?? null,
         value: input.value ?? null,
         statement: input.statement,
-        subItems: input.sub_items ?? null,
-        extra: { reason_code: verdict.reasonCode },
-        evidenceNos: [],
+        subItems: resolvedSubs,
+        extra: {
+          content_sha: sha,
+          ...(input.derivation ? { derivation: input.derivation } : {}),
+          ...(input.search_scope ? { search_scope: input.search_scope } : {}),
+          ...(input.reason ? { reason: input.reason } : {}),
+          ...(input.event_date ? { event_date: input.event_date } : {}),
+          ...(q.kind === "host-judgment"
+            ? {
+                input_versions: judgmentInputSignatures(
+                  reg,
+                  { question: q.id, level: input.level, param: input.param ?? null },
+                  validNow,
+                  now,
+                ),
+              }
+            : {}),
+        },
+        evidenceNos: resolvedEvNos,
         source: "host",
         planId: plan.id,
-        assignmentId,
+        assignmentId: card,
         asOf: asOfToday,
         registryVersion: reg.version,
       });
-      findingsOut.push({
-        finding_id: input.finding_id,
-        question: input.question,
-        param: input.param ?? null,
-        version: null,
-        result: "rejected",
-        reason_code: verdict.reasonCode,
-        problems: verdict.problems,
-        method_ref: verdict.methodRef,
-      });
-      continue;
+      if (q.id === "directions.candidates") {
+        await ports.siteResearch.retireFindings(plan.host, outlivedDirections(reg, validNow, saved));
+      }
+      findingsOut[index] = {
+        finding_id: saved.findingId,
+        question: saved.question,
+        param: saved.param,
+        version: saved.version,
+        result: "accepted",
+        reason_code: null,
+      };
     }
+  });
 
-    const resolvedEvNos = [...new Set((input.evidence ?? []).map(resolveNo))];
-    const resolvedSubs = input.sub_items
-      ? input.sub_items.map((sub) => ({
-          ...sub,
-          ...(sub.evidence ? { evidence: [...new Set(sub.evidence.map(resolveNo))] } : {}),
-        }))
-      : null;
-    const saved = await ports.siteResearch.writeFinding(plan.host, {
-      layer: "private",
-      findingId: input.finding_id,
-      question: input.question,
-      param: input.param ?? null,
-      level: input.level,
-      status: input.status,
-      state: "valid",
-      claimType: input.claim_type ?? null,
-      value: input.value ?? null,
-      statement: input.statement,
-      subItems: resolvedSubs,
-      extra: {
-        ...(input.derivation ? { derivation: input.derivation } : {}),
-        ...(input.search_scope ? { search_scope: input.search_scope } : {}),
-        ...(input.reason ? { reason: input.reason } : {}),
-        ...(input.event_date ? { event_date: input.event_date } : {}),
-      },
-      evidenceNos: resolvedEvNos,
-      source: "host",
-      planId: plan.id,
-      assignmentId,
-      asOf: asOfToday,
-      registryVersion: reg.version,
-    });
-    findingsOut.push({
-      finding_id: saved.findingId,
-      question: saved.question,
-      param: saved.param,
-      version: saved.version,
-      result: "accepted",
-      reason_code: null,
-    });
-  }
+  if (repeated) notices.push(notice("CACHED_RESULT"));
+  const none = findingInputs.find(
+    (f, i) =>
+      f.question === "directions.candidates" &&
+      f.status === "not_applicable" &&
+      findingsOut[findingAt[i]!]?.result === "accepted",
+  );
+  if (none) await markDirectionsNotApplicable(ports, reg, plan, none.reason ?? none.statement);
+  const leadIds = await storeNotes(ports, plan, {
+    card,
+    wrapUp,
+    settle,
+    recorded: findingInputs.map((f) => f.question),
+  });
 
   const updatedFindings = (await ports.siteResearch.getFindings(plan.host)).filter((f) => f.state === "valid");
-  const cov = coverageOf(reg, updatedFindings, now);
-  const assignReq = requirementOf(reg, assignment.questions);
-  let answered = 0;
-  const remaining: string[] = [];
-  for (const [id, level] of assignReq) {
-    if (cov.level(id) >= level) answered += 1;
-    else remaining.push(`${id}@${LEVEL_NAME[level]}`);
-  }
+  const cov = coverageOf(reg, planFindings(plan, updatedFindings), now);
+  const required = requirementFrom(plan.scope.required);
+  const { answered, missing } = openQuestions(required, cov);
 
   const next: McpNextStep[] = [];
-  if (remaining.length) {
+  if (missing.length) {
     next.push(nextStep("RECORD_MISSING_QUESTIONS", { plan_id: plan.id }));
   } else {
     next.push(nextStep("CHECK_SITE_RESEARCH", { site: plan.host, plan_id: plan.id }));
   }
+  const rejectedEvidence = evidenceOut.filter((e) => e.check === "rejected").length;
+  const rejectedFindings = findingsOut.filter((f) => f.result === "rejected").length;
+  if (rejectedEvidence || rejectedFindings) notices.push(notice("PARTIAL_FAILURE"));
 
   return okOutcome(
     {
       status: "done",
       plan_id: plan.id,
-      assignment_id: assignmentId,
+      card,
+      summary: recordSummary({
+        evidence: { saved: evidenceOut.length - rejectedEvidence, rejected: rejectedEvidence },
+        findings: { saved: findingsOut.length - rejectedFindings, rejected: rejectedFindings },
+        leads: leadIds.length,
+        settled: settle.length,
+        wrapUp: wrapUp !== undefined,
+      }),
       evidence: evidenceOut,
       findings: findingsOut,
       progress: {
         done: answered,
-        total: assignReq.size,
-        missing: remaining,
+        total: required.size,
+        missing,
+        spent_credits: credits(plan.spentUnits),
+        max_credits: credits(plan.maxUnits),
       },
+      ...(leadIds.length
+        ? { leads: (wrapUp?.leads ?? []).map((lead, i) => ({ lead_id: leadIds[i], ...lead })) }
+        : {}),
     },
     { notices, next },
   );
+}
+
+/** Research first, then the agent's judgments in registry order: verdicts and build time before scores. */
+function recordingRank(reg: Registry, question: string): number {
+  const q = reg.questions.get(question);
+  return q?.kind === "host-judgment" ? 1 + q.order : 0;
+}
+
+/** The words found on their page, with what an unchecked copy says about them where this one is silent. */
+function checkedCopy(checked: NewEvidenceInput, unchecked: NewEvidenceInput): NewEvidenceInput {
+  const { verbatim: _unchecked, ...known } = unchecked.line;
+  const found = Object.entries(checked.line).filter(([, value]) => value !== null && value !== "");
+  return { ...checked, line: { ...checked.line, ...known, ...Object.fromEntries(found) } };
+}
+
+/** What the caller knows about where a quote or an observation comes from, as the evidence line keeps it. */
+function evidenceContext(raw: Record<string, unknown>): Record<string, unknown> {
+  return {
+    source_name: raw.source_name ?? null,
+    published_at: raw.published_at ?? null,
+    as_of: raw.data_as_of ?? null,
+    operator_relation: raw.operator_relation ?? null,
+    ...(raw.relation_note ? { relation_note: raw.relation_note } : {}),
+    ...(raw.counts_what ? { counts_what: raw.counts_what } : {}),
+  };
+}
+
+/** Whether an answer is data a source returned, wherever it was asked for: by the plan or bought on its own. */
+const isFetched = (f: Pick<StoredFinding, "source">) => f.source === "local" || f.source === "data_service";
+
+/** How each data question of a plan fared: answered at least once, or tried and never answered. */
+async function dataOutcomes(ports: CorePorts, plan: StoredPlan): Promise<Map<string, DataOutcome>> {
+  const out = new Map<string, DataOutcome>();
+  for (const id of foldNotes(plan.scope.notes).failedQueries.keys()) out.set(id, "failed");
+  for (const s of await ports.siteResearch.getPlanSources(plan.id)) {
+    const status = AUTO_DATA_STATUS[s.status];
+    if (status === "ok" || status === "empty" || status === "not_applicable") out.set(s.question, "answered");
+    else if (status === "failed") out.set(s.question, "failed");
+  }
+  for (const f of await ports.siteResearch.getFindings(plan.host)) {
+    if (f.state === "valid" && isFetched(f)) out.set(f.question, "answered");
+  }
+  return out;
+}
+
+/** With no direction to check, the questions asked once per direction do not apply either. */
+async function markDirectionsNotApplicable(
+  ports: CorePorts,
+  reg: Registry,
+  plan: StoredPlan,
+  reason: string,
+): Promise<void> {
+  for (const question of ["directions.check", "direction_verdict.verdict"]) {
+    const level = plan.scope.required[question] ?? plan.scope.background[question];
+    if (!level) continue;
+    await ports.siteResearch.writeFinding(plan.host, {
+      layer: "private",
+      findingId: dataFindingId(question, null),
+      question,
+      param: null,
+      level,
+      status: "not_applicable",
+      state: "valid",
+      claimType: null,
+      value: null,
+      statement: reason,
+      subItems: null,
+      extra: { reason },
+      evidenceNos: [],
+      source: "local",
+      planId: plan.id,
+      assignmentId: null,
+      asOf: ports.clock.now().toISOString().slice(0, 10),
+      registryVersion: reg.version,
+    });
+  }
+}
+
+/** Stores a wrap-up and lead decisions with the plan; returns the ids of the leads just handed in. */
+async function storeNotes(
+  ports: CorePorts,
+  plan: StoredPlan,
+  input: {
+    card: string | null;
+    wrapUp: WrapUpInput | undefined;
+    settle: readonly SettleLeadInput[];
+    /** Questions this call answered. */
+    recorded: readonly string[];
+  },
+): Promise<string[]> {
+  if (!input.wrapUp && !input.settle.length) return [];
+  const planned = plan.scope.cards.find((c) => c.card === input.card)?.questions ?? [];
+  let leadIds: string[] = [];
+  await ports.siteResearch.appendPlanNotes(plan.id, (stored) => {
+    const entries: PlanNoteEntry[] = [];
+    if (input.wrapUp) {
+      const wrapped = wrapUpEntry(foldNotes(stored), {
+        card: input.card,
+        questions: [
+          ...planned.map((ref) => ref.split("@")[0]!),
+          ...input.recorded,
+          ...(input.wrapUp.unfinished ?? []).flatMap((u) => u.question ?? []),
+        ],
+        wrapUp: input.wrapUp,
+      });
+      leadIds = wrapped.leadIds;
+      entries.push(wrapped.entry);
+    }
+    if (input.settle.length) entries.push({ type: "settle_leads", settled: [...input.settle] });
+    return entries;
+  });
+  return leadIds;
+}
+
+/**
+ * What is wrong with how a call names what to read: new lookups, or texts it already got by their
+ * numbers. With neither, a question with text records gives everything it brought so far.
+ */
+export function querySelectionProblems(
+  question: string,
+  given: { items: unknown; refs: unknown },
+): Array<{ path: string; problem: string }> {
+  if (given.items !== undefined && given.refs !== undefined) {
+    return [{ path: "refs", problem: "send either items to look up or refs of posts already returned, not both" }];
+  }
+  if (given.refs !== undefined && !hasTextRecords(question)) {
+    return [{ path: "refs", problem: `only texts have refs; use it with question ${textQuestions().join(" or ")}` }];
+  }
+  if (given.items === undefined && given.refs === undefined && !hasTextRecords(question)) {
+    return [{ path: "items", problem: "required" }];
+  }
+  return [];
+}
+
+/** One page of a search's posts as a result item carries them. */
+export function shownPosts(
+  records: readonly PostRecord[],
+  params: Readonly<Record<string, unknown>>,
+  page: { from: number; limit?: number; maxChars?: number },
+): Record<string, unknown> {
+  const shown = postPage(records, { ...page, index: true });
+  const notCovered = mentionsNotCovered(params, records.length);
+  return {
+    ...(notCovered ? { not_covered: notCovered } : {}),
+    ...(shown.index ? { index: shown.index } : {}),
+    records: shown.records,
+    ...(shown.notShown.length ? { not_shown: shown.notShown } : {}),
+    total_records: shown.total,
+    next_cursor: shown.next === null ? null : encodeCursor(shown.next),
+  };
+}
+
+/** The result item for texts a site's queries already brought: the ones with these numbers, or all of them. */
+export function readPosts(
+  posts: readonly PostRecord[],
+  refs: readonly string[] | null,
+  page: { from: number; limit?: number },
+): Record<string, unknown> {
+  if (!refs && !posts.length) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [{ path: "items", problem: "nothing was fetched for this question yet; send items to look up" }],
+    });
+  }
+  // Everything there is: a post that several searches found counts once, with all the comments read on it
+  const { records, unknown } = postsByRef(posts, refs);
+  if (unknown.length) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: unknown.map((ref) => ({
+        path: `refs[${refs!.indexOf(ref)}]`,
+        problem: `no post ${ref} in your queries for this site`,
+      })),
+    });
+  }
+  const shown = postPage(records, { ...page, index: !refs });
+  return {
+    item: refs ? { refs: [...refs] } : {},
+    status: "ok",
+    charged_credits: 0,
+    evidence_id: null,
+    summary: `${shown.total} texts fetched earlier for this site.`,
+    ...(shown.index ? { index: shown.index } : {}),
+    records: shown.records,
+    ...(shown.notShown.length ? { not_shown: shown.notShown } : {}),
+    total_records: shown.total,
+    next_cursor: shown.next === null ? null : encodeCursor(shown.next),
+    error_code: null,
+  };
 }
 
 async function handleQueryDataSource(
@@ -1519,6 +2274,9 @@ async function handleQueryDataSource(
   const planId = String(args.plan_id ?? "");
   const question = String(args.question ?? "");
   const rawItems = (Array.isArray(args.items) ? args.items : []) as Array<Record<string, unknown>>;
+  const refs = Array.isArray(args.refs) ? args.refs.map(String) : null;
+  const selection = querySelectionProblems(question, { items: args.items, refs: args.refs });
+  if (selection.length) throw new McpToolError("INVALID_ARGUMENTS", { fields: selection });
 
   const plan = await ports.siteResearch.findPlanById(planId);
   if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
@@ -1526,33 +2284,75 @@ async function handleQueryDataSource(
     throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
   }
 
-  const paramProblems = checkQueryItems(reg, question, rawItems);
+  const paramProblems = args.items === undefined ? [] : [...checkQueryItems(reg, question, rawItems)];
+  const paging = args.cursor !== undefined || args.limit !== undefined;
+  if (paging && args.items !== undefined && rawItems.length !== 1) {
+    paramProblems.push({
+      path: args.cursor !== undefined ? "cursor" : "limit",
+      problem: "paging works only with a single item",
+    });
+  }
+  const offset = typeof args.cursor === "string" ? decodeCursor(args.cursor) : 0;
+  if (offset === null) {
+    paramProblems.push({ path: "cursor", problem: "not a cursor this server returned" });
+  }
   if (paramProblems.length) {
     throw new McpToolError("INVALID_ARGUMENTS", { fields: paramProblems });
   }
 
-  const normalizedItems = rawItems.map((item, idx) => {
+  if (args.items === undefined) {
+    const findings = await ports.siteResearch.getFindings(plan.host);
+    // A number names a text whichever query brought it, one asked again since included; without
+    // numbers it is what the question has now
+    const posts = storedPosts(refs ? findings : findings.filter((f) => f.state === "valid" && f.question === question));
+    return okOutcome({
+      status: "done",
+      plan_id: plan.id,
+      question,
+      results: [readPosts(posts, refs, { from: offset ?? 0, limit: args.limit as number | undefined })],
+      charged_credits: 0,
+      plan: { spent_credits: credits(plan.spentUnits), max_credits: credits(plan.maxUnits), items_used: 0 },
+    });
+  }
+
+  const shaOf = (params: Readonly<CanonicalParams>) =>
+    createHash("sha256").update(stableParamsJson(params)).digest("hex");
+  // The same query twice in one call is one query
+  const bySha = new Map<string, CanonicalParams>();
+  for (const [idx, item] of rawItems.entries()) {
     const res = canonicalParams(item, { normalizeHost });
     if (!res.ok) {
       throw new McpToolError("INVALID_ARGUMENTS", {
         fields: [{ path: `items[${idx}].${res.field}`, problem: res.problem }],
       });
     }
-    return res.params;
-  });
+    bySha.set(shaOf(res.params), res.params);
+  }
+  const normalizedItems = [...bySha.values()];
 
   const qInfo = reg.questions.get(question)!;
-  if (qInfo.maxItems && normalizedItems.length > qInfo.maxItems) {
-    throw new McpToolError("SOURCE_ITEM_LIMIT_REACHED", {
-      question,
-      items_limit: qInfo.maxItems,
-    });
-  }
-
+  const page = {
+    from: offset ?? 0,
+    size: typeof args.limit === "number" ? args.limit : DEFAULT_RECORDS_LIMIT,
+  };
   const now = ports.clock.now();
+  // What this plan already asked is answered from its finding: later pages carry the same records
+  // and post numbers, and nothing is fetched or charged twice
+  const storedFindings = (await ports.siteResearch.getFindings(plan.host)).filter(
+    (f) => f.state === "valid" && f.question === question,
+  );
+  const answered = new Map(
+    storedFindings
+      .filter((f) => f.planId === plan.id && Array.isArray(f.extra?.records))
+      .map((f) => [f.findingId, f]),
+  );
+  const storedFor = (params: Readonly<CanonicalParams>) =>
+    answered.get(dataFindingId(question, shaOf(params)));
+  const freshItems = normalizedItems.filter((params) => !storedFor(params));
+
   const prices = await ports.billing.priceList(reg);
   const unitPrice = qInfo.cost === "free" || qInfo.cost === "host" ? 0 : (prices.data[question] ?? 0);
-  const estUnits = unitPrice * normalizedItems.length;
+  const estUnits = unitPrice * freshItems.length;
   if (plan.spentUnits + estUnits > plan.maxUnits) {
     const proposed = proposedCapUnits(plan.maxUnits, estUnits);
     const cap = await ports.billing.issueCapCode(plan.id, proposed, now);
@@ -1578,28 +2378,66 @@ async function handleQueryDataSource(
   }
 
   const site = requireSite(plan.host);
-  const results = await ports.dataFetcher.queryOnDemand(site, question, normalizedItems, plan.id);
+  const fetched = freshItems.length
+    ? await ports.dataFetcher.queryOnDemand(site, question, freshItems, plan.id)
+    : [];
   const asOfToday = now.toISOString().slice(0, 10);
   let totalCharged = 0;
 
-  const formattedResults = [];
-  for (const item of results) {
-    const paramsSha = createHash("sha256")
-      .update(stableParamsJson(item.params))
-      .digest("hex");
+  // Searches asked for together share one page of posts; what does not fit is in the index
+  const maxChars = Math.floor(POSTS_PAGE_CHARS / Math.max(1, normalizedItems.length));
+  const paged = (records: readonly unknown[], params: Readonly<CanonicalParams>, read = true) => {
+    if (hasTextRecords(question)) {
+      return shownPosts(records as PostRecord[], read ? params : {}, {
+        from: page.from,
+        limit: args.limit as number | undefined,
+        maxChars,
+      });
+    }
+    const end = page.from + page.size;
+    return {
+      records: records.slice(page.from, end),
+      total_records: records.length,
+      next_cursor: end < records.length ? encodeCursor(end) : null,
+    };
+  };
+  const formattedResults: Record<string, unknown>[] = [];
+  let next = 0;
+  for (const params of normalizedItems) {
+    const stored = storedFor(params);
+    if (stored) {
+      formattedResults.push({
+        item: params,
+        status: "cached",
+        charged_credits: 0,
+        evidence_id: stored.evidenceNos[0] ?? null,
+        summary: stored.statement,
+        ...paged(storedRecords(stored), params),
+        error_code: null,
+      });
+      continue;
+    }
+    const item = fetched[next]!;
+    next += 1;
+    // `cached` is what a provider calls data it was paid for before: an answer like any other
+    const found = item.status === "ok" || item.status === "cached";
+    const posts = question === POSTS_QUESTION && found;
+    const paramsSha = shaOf(item.params);
     let evidenceId: string | null = null;
-    if (item.status === "ok" || item.status === "not_found" || item.status === "not_applicable") {
-      const evRows = item.evidence?.length
-        ? await ports.siteResearch.storeEvidence(plan.host, item.evidence)
-        : [];
+    let records: readonly unknown[] = item.records;
+    if (found || item.status === "not_found" || item.status === "not_applicable") {
+      // A post becomes evidence when a finding cites it, not with the query
+      const evRows =
+        !posts && item.evidence?.length
+          ? await ports.siteResearch.storeEvidence(plan.host, item.evidence)
+          : [];
       evidenceId = evRows[0]?.no ?? null;
-      const findingStatus =
-        item.status === "ok"
-          ? "supported"
-          : item.status === "not_found"
-            ? "not_found"
-            : "not_applicable";
-      await ports.siteResearch.writeFinding(plan.host, {
+      const findingStatus = found
+        ? "supported"
+        : item.status === "not_found"
+          ? "not_found"
+          : "not_applicable";
+      const saved = await ports.siteResearch.writeFinding(plan.host, {
         layer: "private",
         findingId: dataFindingId(question, paramsSha),
         question,
@@ -1607,11 +2445,15 @@ async function handleQueryDataSource(
         level: "quick",
         status: findingStatus,
         state: "valid",
-        claimType: item.status === "ok" ? (item.claimType ?? "verified") : null,
-        value: item.status === "ok" ? (item.value ?? item.records) : null,
+        claimType: found ? (item.claimType ?? "verified") : null,
+        value: !found
+          ? null
+          : posts
+            ? postAnswer(item.records as PostRecord[])
+            : (item.value ?? item.records),
         statement: item.summary,
         subItems: null,
-        extra: { params: item.params },
+        extra: { params: item.params, records: item.records },
         evidenceNos: evRows.map((e) => e.no),
         source: "local",
         planId: plan.id,
@@ -1619,6 +2461,8 @@ async function handleQueryDataSource(
         asOf: asOfToday,
         registryVersion: reg.version,
       });
+      // Storing them gave the texts their numbers
+      if (hasTextRecords(question)) records = storedRecords(saved);
       if (item.chargedUnits && item.chargedUnits > 0) {
         totalCharged += item.chargedUnits;
         await ports.billing.charge(plan.id, item.chargedUnits, `q:${plan.id}:${question}:${paramsSha}`);
@@ -1638,13 +2482,17 @@ async function handleQueryDataSource(
       charged_credits: credits(item.chargedUnits ?? 0),
       evidence_id: evidenceId,
       summary: item.summary,
-      records: item.records,
-      total_records: item.records.length,
-      next_cursor: null,
+      ...paged(records, item.params, resultStatus === "ok" || resultStatus === "cached"),
       error_code: item.errorCode,
     });
   }
 
+  const failure = formattedResults.find((r) => r.status === "failed");
+  if (failure && !formattedResults.some((r) => r.status === "ok" || r.status === "cached")) {
+    await ports.siteResearch.appendPlanNotes(plan.id, () => [
+      { type: "source_failed", question, reason: String(failure.summary) },
+    ]);
+  }
   const newSpent = plan.spentUnits + totalCharged;
   if (totalCharged > 0) await ports.siteResearch.updatePlan(plan.id, { spentUnits: newSpent });
   const planFindings = (await ports.siteResearch.getFindings(plan.host)).filter(
@@ -1652,19 +2500,21 @@ async function handleQueryDataSource(
   );
   const itemsUsed = Math.max(planFindings.length, normalizedItems.length);
 
-  return okOutcome({
-    status: "done",
-    plan_id: plan.id,
-    question,
-    results: formattedResults,
-    charged_credits: credits(totalCharged),
-    plan: {
-      spent_credits: credits(newSpent),
-      max_credits: credits(plan.maxUnits),
-      items_used: itemsUsed,
-      items_limit: qInfo.maxItems ?? 100,
+  return okOutcome(
+    {
+      status: "done",
+      plan_id: plan.id,
+      question,
+      results: formattedResults,
+      charged_credits: credits(totalCharged),
+      plan: {
+        spent_credits: credits(newSpent),
+        max_credits: credits(plan.maxUnits),
+        items_used: itemsUsed,
+      },
     },
-  });
+    formattedResults.some((r) => r.status === "cached") ? { notices: [notice("CACHED_RESULT")] } : {},
+  );
 }
 
 async function handleRunSiteJudgment(
@@ -1690,7 +2540,10 @@ async function handleRunSiteJudgment(
   }
 
   const now = ports.clock.now();
-  const findings = (await ports.siteResearch.getFindings(plan.host)).filter((f) => f.state === "valid");
+  const findings = planFindings(
+    plan,
+    (await ports.siteResearch.getFindings(plan.host)).filter((f) => f.state === "valid"),
+  );
   const coverage = coverageOf(reg, findings, now);
   const reqInputs = judgmentInputs(reg, judgment, level);
   const missing = missingInputs(reg, reqInputs, coverage);
@@ -1813,7 +2666,7 @@ async function handleRunSiteJudgment(
 }
 
 /** Required questions the findings answer, and the ones they leave open, as `<question>@<level>`. */
-function openQuestions(required: Requirement, coverage: SiteResearchCoverage) {
+function openQuestions(required: Requirement, coverage: Pick<SiteResearchCoverage, "level" | "staleLevel">) {
   const missing: string[] = [];
   const expired: string[] = [];
   let answered = 0;
@@ -1854,24 +2707,77 @@ async function handlePrepareEvidenceUpload(
   return okOutcome({ uploads: links }, { next: [nextStep("UPLOAD_IMAGES")] });
 }
 
+/** The draft a check returned `draftId` for, while it can still be saved to this plan. */
+async function checkedDraft(ports: CorePorts, plan: StoredPlan, draftId: string): Promise<Draft> {
+  const task = await ports.siteResearch.getTask(draftId);
+  const draft = task?.tool === "save_teardown_report" ? (task.result?.draft as Draft | undefined) : undefined;
+  const age = task ? ports.clock.now().getTime() - Date.parse(task.createdAt) : Number.NaN;
+  if (!draft || draft.plan_id !== plan.id || !(age < CHECKED_DRAFT_TTL_MS)) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [{ path: "draft_id", problem: UNKNOWN_DRAFT_ID }],
+    });
+  }
+  return draft;
+}
+
+/** The stored draft with the changes a call sends, checked for shape as if it had been sent whole. */
+function changedDraft(base: Draft, args: Record<string, unknown>): Draft {
+  const changed = applyDraftChanges(base, args as DraftChanges);
+  if (!changed.ok) throw new McpToolError("INVALID_ARGUMENTS", { fields: changed.problems });
+  const draft = { ...changed.draft, idempotency_key: String(args.idempotency_key) };
+  const problems = validateToolArguments("save_teardown_report", { ...draft });
+  if (problems) throw new McpToolError("INVALID_ARGUMENTS", { fields: problems });
+  return draft;
+}
+
+/**
+ * A call with a draft, or with changes to one, only checks it and keeps it under the `draft_id` in the
+ * reply. A call with nothing but that id saves the draft, after checking it again against today's
+ * research.
+ */
 async function handleSaveTeardownReport(
   ports: CorePorts,
   reg: Registry,
   args: Record<string, unknown>,
 ): Promise<McpToolOutcome> {
-  const draft = args as unknown as Draft;
-  const dryRun = draft.dry_run === true;
+  const callProblems = saveCallProblems(args);
+  if (callProblems.length) throw new McpToolError("INVALID_ARGUMENTS", { fields: callProblems });
+  const planId = String(args.plan_id);
+  const idempotencyKey = String(args.idempotency_key);
+
+  const plan = await ports.siteResearch.findPlanById(planId);
+  if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
+  if (plan.mode === null) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [
+        {
+          path: "plan_id",
+          problem:
+            "focused plans (without a mode) cannot be saved as a teardown report; complete the plan with confirm_teardown_plan (action `complete`) or plan a `quick`, `find-a-direction`, or `full` teardown to save a report (existing findings are reused)",
+        },
+      ],
+    });
+  }
+
+  const callKind = saveCallOf(args);
+  const saving = callKind === "save";
+  const base = callKind === "check" ? null : await checkedDraft(ports, plan, String(args.draft_id));
+  const draft = callKind === "change" ? changedDraft(base!, args) : (base ?? (args as unknown as Draft));
   const language = draft.language ?? DEFAULT_LANGUAGE;
-
-  const plan = await ports.siteResearch.findPlanById(draft.plan_id);
-  if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: draft.plan_id });
-
   const sha = draftSha256(draft);
-  const existing = await ports.siteResearch.findTeardownByIdempotency(plan.id, draft.idempotency_key);
+  // Before the plan's status is looked at: a retry after a lost reply finds the plan already closed.
+  const existing = saving
+    ? await ports.siteResearch.findTeardownByIdempotency(plan.id, idempotencyKey)
+    : null;
   if (existing) {
     if (existing.draftSha256 !== sha) {
       throw new McpToolError("INVALID_ARGUMENTS", {
-        fields: [{ path: "idempotency_key", problem: "already used for a different draft" }],
+        fields: [
+          {
+            path: "idempotency_key",
+            problem: "this key was already used to save a different draft; use a new key to save another copy",
+          },
+        ],
       });
     }
     return okOutcome(
@@ -1890,36 +2796,20 @@ async function handleSaveTeardownReport(
     );
   }
 
-  if (plan.mode === null) {
-    throw new McpToolError("INVALID_ARGUMENTS", {
-      fields: [
-        {
-          path: "plan_id",
-          problem:
-            "focused plans (without a mode) cannot be saved as a teardown report; complete the plan with confirm_teardown_plan (action `complete`) or plan a `quick`, `find-a-direction`, or `full` teardown to save a report (existing findings are reused)",
-        },
-      ],
-    });
-  }
-  if (!dryRun && !draft.one_pager) {
-    throw new McpToolError("INVALID_ARGUMENTS", {
-      fields: [{ path: "one_pager", problem: "required when dry_run is false" }],
-    });
-  }
-  if (!dryRun && plan.status === "not_accepted") {
+  if (plan.status === "not_accepted") {
     throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
   }
-  if (!dryRun && (plan.status === "collecting" || (plan.status === "awaiting_budget" && !plan.collectionFinishedAt))) {
+  if (saving && (plan.status === "collecting" || (plan.status === "awaiting_budget" && !plan.collectionFinishedAt))) {
     throw new McpToolError("INVALID_ARGUMENTS", {
       fields: [{ path: "plan_id", problem: "cannot save while automatic data collection is still running" }],
     });
   }
 
   const now = ports.clock.now();
-  const [findings, evidenceRows, panels] = await Promise.all([
+  const [findings, evidenceRows, blocks] = await Promise.all([
     ports.siteResearch.getFindings(plan.host),
     ports.siteResearch.getEvidence(plan.host),
-    ports.siteResearch.getPanels(plan.host),
+    drawableBlocks(ports, reg, plan.host),
   ]);
   const validFindings = findings.filter((f) => f.state === "valid");
   const evidence = new Map(
@@ -1936,16 +2826,20 @@ async function handleSaveTeardownReport(
     numbersOf: (f) => f.evidenceNos,
   };
 
+  const known = new Set(evidence.keys());
+  const answers = { reg, findings: validFindings, now, numbersOf: refs.numbersOf };
   const lengthCheck = checkLengths(draft, language);
   const shapeErrs = figureShapeProblems(draft.figures ?? []);
-  const resolved = await resolveDraftFigures(refs, draft.figures ?? [], shapeErrs, async (block) => {
-    const panel = Object.hasOwn(panels, block) ? panels[block] : undefined;
-    return panel && ports.figures.blockDrawable(block, panel.data) ? panel : null;
-  });
+  const resolved = await resolveDraftFigures(
+    refs,
+    draft.figures ?? [],
+    shapeErrs,
+    async (block) => blocks.get(block)?.panel ?? null,
+  );
   const errors = [
     ...lengthCheck.hard,
-    ...textProblems(draft, new Set(evidence.keys())),
-    ...readerProblems(draft, new Set(evidence.keys())),
+    ...textProblems(draft, known),
+    ...readerProblems(draft, known, answers),
     ...shapeErrs,
     ...resolved.problems,
   ];
@@ -1957,12 +2851,26 @@ async function handleSaveTeardownReport(
   });
 
   const required = requirementFrom(plan.scope.required);
-  const { missing, expired } = openQuestions(required, coverageOf(reg, validFindings, now));
+  const { missing, expired } = openQuestions(
+    required,
+    coverageOf(reg, planFindings(plan, validFindings), now),
+  );
 
   const warnings: DraftProblem[] = [
     ...lengthCheck.soft,
-    ...readerWarnings(draft, { reg, findings: validFindings, now }),
+    ...readerWarnings(draft, answers),
   ];
+  const complete = isCompleteDraft(draft, plan.mode);
+  if (complete || saving) {
+    errors.push(...unansweredProblems(reg, plan.scope.required, planFindings(plan, validFindings)));
+    warnings.push(
+      ...selfReportedWarnings(draft, validFindings, refs.numbersOf),
+      ...looseEndWarnings(reg, { findings: validFindings, notes: foldNotes(plan.scope.notes), now }),
+    );
+  }
+  if (saving && !complete) {
+    errors.push({ code: "DRAFT_INCOMPLETE", path: "draft_id", problem: INCOMPLETE_DRAFT });
+  }
   if (missing.length || expired.length) {
     warnings.push({
       code: "COVERAGE_GAPS",
@@ -1974,32 +2882,45 @@ async function handleSaveTeardownReport(
   const notices: McpNotice[] = [];
   if (lengthCheck.soft.length) notices.push(notice("SOFT_LIMIT_EXCEEDED"));
 
-  if (!dryRun && lengthCheck.hard.length) {
-    throw new McpToolError("DRAFT_HARD_LIMIT_EXCEEDED", { violations: lengthCheck.hard });
-  }
-
-  if (dryRun || errors.length > 0) {
-    const figuresOnly = !draft.one_pager && !(draft.chapters?.length);
-    const next: McpNextStep[] = [];
-    if (errors.length === 0 && !figuresOnly) {
-      next.push(nextStep("SAVE_AFTER_CHECK", { plan_id: plan.id, dry_run: false }));
+  if (!saving || errors.length > 0) {
+    const ok = errors.length === 0;
+    // A save that did not go through leaves the stored draft as it was, ready to be changed.
+    const draftId = saving ? String(args.draft_id) : newTaskId();
+    const checked = {
+      status: "checked",
+      plan_id: plan.id,
+      ok,
+      complete,
+      draft_id: draftId,
+      errors,
+      warnings,
+      figures: resolved.shown,
+      ...(draft.one_pager || draft.chapters?.length ? { lengths: lengthCheck.lengths } : {}),
+    };
+    if (!saving) {
+      await ports.siteResearch.saveTask({
+        id: draftId,
+        tool: "save_teardown_report",
+        status: "done",
+        result: { ...checked, draft },
+        createdAt: now.toISOString(),
+      });
     }
-    return okOutcome(
-      {
-        status: "checked",
-        plan_id: plan.id,
-        ok: errors.length === 0,
-        errors,
-        warnings,
-        figures: resolved.shown,
-        ...(figuresOnly ? {} : { lengths: lengthCheck.lengths }),
-      },
-      { notices, next },
-    );
+    const next: McpNextStep[] = [];
+    if (!ok) next.push(nextStep("FIX_AND_RECHECK", { plan_id: plan.id, draft_id: draftId }));
+    if (ok && complete && !saving) {
+      next.push(
+        nextStep("SAVE_AFTER_CHECK", {
+          plan_id: plan.id,
+          idempotency_key: idempotencyKey,
+          draft_id: draftId,
+        }),
+      );
+    }
+    return okOutcome(checked, { notices, ...(next.length ? { next } : {}) });
   }
 
   const teardownId = randomUUID();
-  const answers = { reg, findings: validFindings, now, numbersOf: refs.numbersOf };
   const keyFacts = savedKeyFacts(answers, draft.cover_lines);
   const scorecard = draft.include_scorecard ? savedScorecard(answers, draft.score_basis) : null;
   const cited = new Set([
@@ -2010,13 +2931,16 @@ async function handleSaveTeardownReport(
   // The agent has nothing left to do about a judgment recorded as not judged, but a reader finds no
   // answer to it in the report
   const judged = validFindings.filter((f) => f.extra?.unjudged !== true);
-  const { answered, ...open } = openQuestions(required, coverageOf(reg, judged, now));
+  const { answered, ...open } = openQuestions(
+    required,
+    coverageOf(reg, planFindings(plan, judged), now),
+  );
   const createdAt = now.toISOString();
   const saved = await ports.siteResearch.saveTeardown({
     id: teardownId,
     host: plan.host,
     planId: plan.id,
-    idempotencyKey: draft.idempotency_key,
+    idempotencyKey,
     draftSha256: sha,
     language,
     mode: plan.mode,
@@ -2074,22 +2998,35 @@ async function handleSaveTeardownReport(
   );
 }
 
+/** How long get_task_result holds the call open for a running task, and how often it looks. */
+const TASK_WAIT_MS = 20_000;
+const TASK_POLL_MS = 250;
+
 async function handleGetTaskResult(
   ports: CorePorts,
   args: Record<string, unknown>,
 ): Promise<McpToolOutcome> {
   const taskId = String(args.task_id ?? "");
-  const task = await ports.siteResearch.getTask(taskId);
+  const deadline = Date.now() + TASK_WAIT_MS;
+  let task = await ports.siteResearch.getTask(taskId);
+  // Waiting here costs nothing; an agent that has to ask again rereads its whole context each time.
+  while (task?.status === "pending" && Date.now() + TASK_POLL_MS < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, TASK_POLL_MS));
+    task = await ports.siteResearch.getTask(taskId);
+  }
   if (!task) {
     throw new McpToolError("TASK_NOT_FOUND", { task_id: taskId });
   }
   if (task.status === "pending") {
-    return okOutcome({
-      status: "pending",
-      task_id: task.id,
-      retry_after_seconds: 5,
-      ...(task.progress ? { progress: task.progress } : {}),
-    });
+    return okOutcome(
+      {
+        status: "pending",
+        task_id: task.id,
+        retry_after_seconds: 1,
+        ...(task.progress ? { progress: task.progress } : {}),
+      },
+      { next: [nextStep("CHECK_TASK", { task_id: task.id })] },
+    );
   }
   if (task.status === "failed") {
     return okOutcome({
@@ -2103,11 +3040,13 @@ async function handleGetTaskResult(
       },
     });
   }
+  // A checked draft is kept with its check; the reply gives the check alone
+  const { draft: _draft, ...checked } = task.result ?? {};
   return okOutcome({
     status: "done",
     task_id: task.id,
     tool: task.tool,
-    result: task.result ?? {},
+    result: task.tool === "save_teardown_report" ? checked : (task.result ?? {}),
   });
 }
 

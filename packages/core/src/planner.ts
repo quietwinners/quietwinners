@@ -1,4 +1,4 @@
-// Pure teardown planner: scope normalization, requirement closure, delta, pricing, caps, and assignments.
+// Pure teardown planner: scope normalization, requirement closure, delta, pricing, caps, and cards.
 import {
   AGENT_KINDS,
   capabilityRequirement,
@@ -65,6 +65,29 @@ export function validateForceRefreshQuestions(
     }
   }
   return problems;
+}
+
+/** Which ids each action of confirm_teardown_plan takes, and which it does not. */
+const CONFIRM_FIELDS: Readonly<Record<string, { required: readonly string[]; forbidden: readonly string[] }>> = {
+  confirm: { required: ["plan_token"], forbidden: ["plan_id", "confirm_code"] },
+  complete: { required: ["plan_id"], forbidden: ["plan_token", "confirm_code"] },
+  cancel: { required: ["plan_id"], forbidden: ["plan_token", "confirm_code"] },
+  raise_cap: { required: ["plan_id", "confirm_code"], forbidden: ["plan_token"] },
+};
+
+/** What is wrong with the ids a call of confirm_teardown_plan gives for its action. */
+export function confirmPlanProblems(args: Readonly<Record<string, unknown>>): FieldProblem[] {
+  const action = args.action === undefined ? "confirm" : args.action;
+  const rule = typeof action === "string" && Object.hasOwn(CONFIRM_FIELDS, action) ? CONFIRM_FIELDS[action]! : null;
+  if (!rule) return [{ path: "action", problem: `unknown action \`${String(action)}\`` }];
+  return [
+    ...rule.required
+      .filter((f) => typeof args[f] !== "string" || !String(args[f]).trim())
+      .map((f) => ({ path: f, problem: `required when action is \`${String(action)}\`` })),
+    ...rule.forbidden
+      .filter((f) => args[f] !== undefined)
+      .map((f) => ({ path: f, problem: `not used when action is \`${String(action)}\`` })),
+  ];
 }
 
 export function normalizeScope(
@@ -253,6 +276,7 @@ export function quotePlan(
   delta: PlanDelta,
   prices: PriceList,
   strategy?: PricingStrategy,
+  mode: string | null = null,
 ): PlanQuote {
   const quoteAuto = (id: string) =>
     strategy?.quoteAutoUnits
@@ -280,7 +304,7 @@ export function quotePlan(
         question: id,
         needs: [...q.requiresParams],
         after: prerequisitesOf(reg, id),
-        quoteItems: q.quoteItems ?? 1,
+        quoteItems: (mode !== null ? q.quoteItemsByMode[mode] : undefined) ?? q.quoteItems ?? 1,
         unitsPerItem: quoteOnDemandItem(id),
       });
     } else if (q.kind === "judgment") {
@@ -356,165 +380,184 @@ export function proposedCapUnits(capUnits: number, rejectedUnits: number): numbe
 
 export type Runner = "subagent" | "main";
 
-export interface Assignment {
-  key: string;
+/** Card name for the browser checks and for the judgments the agent makes itself. */
+export const HANDS_ON_CARD = HANDS_ON_UNIT;
+export const JUDGMENTS_CARD = "judgments";
+
+/**
+ * One short piece of work: the open questions of one unit, answered by one agent that records them
+ * and stops. The split follows the registry alone, so every site gets the same cards.
+ */
+export interface Card {
+  /** The unit's id, or `judgments`. */
+  card: string;
   title: string;
   units: string[];
+  /** `<question>@<level>`, in an order that puts each question after the ones it builds on. */
   questions: string[];
   methodFiles: string[];
   runner: Runner;
+  /** 1 when no other card has to finish first; otherwise one more than the latest card it waits for. */
+  step: number;
+  /** Cards that answer something this one builds on. */
+  waitsFor: string[];
 }
 
-const TOKENS_PER_ROUND = 2_400;
-const BASE_CONTEXT_TOKENS = 40_000;
-const OVERHEAD_ROUNDS = 5;
-const MAX_RESEARCH_GROUPS = 4;
-const K_STAR_PER_QUESTION = Math.sqrt(
-  TOKENS_PER_ROUND /
-    (2 * OVERHEAD_ROUNDS * BASE_CONTEXT_TOKENS + TOKENS_PER_ROUND * OVERHEAD_ROUNDS ** 2),
-);
-const LOAD_WEIGHT = 3;
-
-interface Cluster {
-  questions: string[];
-  sources: Set<string>;
-}
-
-function researchPrerequisites(
+/**
+ * For each question in `levels` that an agent answers, the other such questions that must be answered
+ * first and how deeply. Data queried on demand and server judgments in between are looked through:
+ * a question that reads rival traffic waits for the rival list.
+ */
+export function agentPrerequisites(
   reg: Registry,
   levels: ReadonlyMap<string, Level>,
-  research: ReadonlySet<string>,
-): Map<string, Set<string>> {
-  const direct = (question: string, level: Level): string[] =>
+): Map<string, Map<string, Level>> {
+  const isAgent = (id: string) => AGENT_KINDS.has(reg.questions.get(id)!.kind);
+  const needs = (question: string, level: Level) =>
     reg.rules
       .filter((r) => r.question === question && r.at <= level)
-      .flatMap((r) => r.targets.map(([t]) => t))
-      .filter((t) => t !== question);
-  const out = new Map<string, Set<string>>();
-  for (const id of research) {
-    const level = levels.get(id)!;
-    const before = new Set<string>();
-    for (const target of direct(id, level)) {
-      if (research.has(target)) before.add(target);
-      const q = reg.questions.get(target);
-      if (q?.kind === "data" && q.fetchMode === "on_demand") {
-        for (const next of direct(target, q.max)) if (research.has(next)) before.add(next);
+      .flatMap((r) => r.targets)
+      .filter(([target]) => target !== question);
+  const out = new Map<string, Map<string, Level>>();
+  for (const [id, level] of levels) {
+    if (!isAgent(id)) continue;
+    const before = new Map<string, Level>();
+    const seen = new Set<string>();
+    const queue = needs(id, level).map(([target, l]) => [target, l] as const);
+    while (queue.length) {
+      const [target, l] = queue.shift()!;
+      if (isAgent(target)) {
+        if (target !== id && levels.has(target) && (before.get(target) ?? 0) < l) before.set(target, l);
+        continue;
       }
+      const key = `${target}@${l}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      queue.push(...needs(target, l));
     }
     out.set(id, before);
   }
   return out;
 }
 
-function researchClusters(
+/** The questions in an order where each one follows the questions of the same list it builds on. */
+function orderedByNeed(
   reg: Registry,
-  levels: ReadonlyMap<string, Level>,
-  research: ReadonlySet<string>,
-): Cluster[] {
-  const before = researchPrerequisites(reg, levels, research);
-  const parent = new Map<string, string>([...research].map((id) => [id, id]));
-  const find = (id: string): string => {
-    let root = id;
-    while (parent.get(root) !== root) root = parent.get(root)!;
-    parent.set(id, root);
-    return root;
-  };
-  for (const [id, deps] of before) for (const dep of deps) parent.set(find(id), find(dep));
-  const groups = new Map<string, string[]>();
-  for (const id of sortedIds(reg, research)) {
-    const root = find(id);
-    groups.set(root, [...(groups.get(root) ?? []), id]);
+  questions: readonly string[],
+  before: ReadonlyMap<string, ReadonlyMap<string, Level>>,
+): string[] {
+  const ordered: string[] = [];
+  const left = new Set(sortedIds(reg, questions));
+  while (left.size) {
+    const ready =
+      [...left].find((id) => [...(before.get(id)?.keys() ?? [])].every((dep) => !left.has(dep))) ??
+      [...left][0]!;
+    ordered.push(ready);
+    left.delete(ready);
   }
-  return [...groups.values()].map((members) => {
-    const ordered: string[] = [];
-    const left = new Set(members);
-    while (left.size) {
-      const ready = sortedIds(reg, left).find((id) =>
-        [...before.get(id)!].every((dep) => !left.has(dep)),
-      )!;
-      ordered.push(ready);
-      left.delete(ready);
-    }
-    const sources = new Set(members.flatMap((id) => [...reg.questions.get(id)!.sources]));
-    return { questions: ordered, sources };
-  });
+  return ordered;
 }
 
-function packClusters(clusters: readonly Cluster[], k: number): Cluster[] {
-  if (k <= 0) return [];
-  const sorted = [...clusters].sort(
-    (a, b) =>
-      b.questions.length - a.questions.length || a.questions[0]!.localeCompare(b.questions[0]!),
-  );
-  const total = sorted.reduce((sum, c) => sum + c.questions.length, 0);
-  const target = total / k;
-  const bins: Cluster[] = [];
-  for (const cluster of sorted) {
-    if (bins.length < k) {
-      bins.push({ questions: [...cluster.questions], sources: new Set(cluster.sources) });
-      continue;
-    }
-    let best = 0;
-    let bestScore = Number.NEGATIVE_INFINITY;
-    for (const [i, bin] of bins.entries()) {
-      const overlap = cluster.sources.size
-        ? [...cluster.sources].filter((s) => bin.sources.has(s)).length / cluster.sources.size
-        : 0;
-      const load = bin.questions.length;
-      const overflow = Math.max(0, load + cluster.questions.length - target) / target;
-      const score = overlap - LOAD_WEIGHT * overflow - 0.1 * (load / target);
-      if (score > bestScore) {
-        best = i;
-        bestScore = score;
-      }
-    }
-    const bin = bins[best]!;
-    bin.questions.push(...cluster.questions);
-    for (const source of cluster.sources) bin.sources.add(source);
-  }
-  return bins;
-}
-
-export function planAssignments(
+/**
+ * Splits the agent's open questions into cards: one per research unit, one for the browser checks and
+ * one for the judgments the agent makes. Only what a card builds on decides its place; there is no
+ * other gate between steps.
+ */
+export function planCards(
   reg: Registry,
   delta: Pick<PlanDelta, "required" | "background">,
   host: HostCaps,
-): Assignment[] {
+): Card[] {
   const levels = mergeRequirements(delta.required, delta.background);
-  const kindOf = (id: string) => reg.questions.get(id)!.kind;
-  const ids = sortedIds(reg, levels.keys());
-  const research = new Set(ids.filter((id) => kindOf(id) === "research"));
-  const handsOn = ids.filter((id) => kindOf(id) === "hands-on");
-  const hostJudgments = ids.filter((id) => kindOf(id) === "host-judgment");
-
-  const kStar = research.size * K_STAR_PER_QUESTION;
-  const delegate = host.subagents && kStar >= 1;
-  const clusters = researchClusters(reg, levels, research);
-  const k = !research.size
-    ? 0
-    : delegate
-      ? Math.max(1, Math.min(MAX_RESEARCH_GROUPS, clusters.length, Math.round(kStar)))
-      : 1;
-  const bins = packClusters(clusters, k);
-
-  const out: Assignment[] = [];
-  const unitOrder = (a: string, b: string) => unitIndex(reg, a) - unitIndex(reg, b);
-  const push = (questions: readonly string[], runner: Runner, title?: string) => {
-    if (!questions.length) return;
-    const units = [...new Set(questions.map((id) => reg.questions.get(id)!.unit))].sort(unitOrder);
-    out.push({
-      key: `a${out.length + 1}`,
-      title: title ?? units.map((u) => reg.raw.units[u]!.title).join(", "),
-      units,
-      questions: questions.map((id) => `${id}@${LEVEL_NAME[levels.get(id)!]}`),
-      methodFiles: [...new Set(units.map((u) => reg.raw.units[u]!.method).filter(isString))].sort(),
-      runner,
-    });
+  const before = agentPrerequisites(reg, levels);
+  const byCard = new Map<string, string[]>();
+  for (const id of sortedIds(reg, before.keys())) {
+    const q = reg.questions.get(id)!;
+    const card = q.kind === "host-judgment" ? JUDGMENTS_CARD : q.unit;
+    byCard.set(card, [...(byCard.get(card) ?? []), id]);
+  }
+  const cardOf = new Map([...byCard].flatMap(([card, ids]) => ids.map((id) => [id, card] as const)));
+  const waitsFor = new Map<string, Set<string>>(
+    [...byCard].map(([card, ids]) => [
+      card,
+      new Set(
+        ids
+          .flatMap((id) => [...before.get(id)!.keys()])
+          .map((dep) => cardOf.get(dep)!)
+          .filter((other) => other !== card),
+      ),
+    ]),
+  );
+  const steps = new Map<string, number>();
+  const stepOf = (card: string, path: readonly string[] = []): number => {
+    const known = steps.get(card);
+    if (known) return known;
+    // Two cards that wait for each other would never start; the registry check refuses that.
+    const others = [...waitsFor.get(card)!].filter((other) => !path.includes(other) && other !== card);
+    const step = 1 + Math.max(0, ...others.map((other) => stepOf(other, [...path, card])));
+    if (!path.length) steps.set(card, step);
+    return step;
   };
-  for (const bin of bins) push(bin.questions, delegate ? "subagent" : "main");
-  push(handsOn, "main");
-  push(hostJudgments, "main", "Judgments");
-  return out;
+
+  const researchCount = [...before.keys()].filter(
+    (id) => reg.questions.get(id)!.kind === "research",
+  ).length;
+  const delegate = host.subagents && researchCount >= MIN_QUESTIONS_TO_DELEGATE;
+  const unitOrder = (card: string) =>
+    card === JUDGMENTS_CARD ? Number.MAX_SAFE_INTEGER : unitIndex(reg, card);
+  const cards = [...byCard].map(([card, ids]): Card => {
+    const kind = reg.questions.get(ids[0]!)!.kind;
+    const units = [...new Set(ids.map((id) => reg.questions.get(id)!.unit))].sort(
+      (a, b) => unitIndex(reg, a) - unitIndex(reg, b),
+    );
+    return {
+      card,
+      title: card === JUDGMENTS_CARD ? "Judgments" : reg.raw.units[card]!.title,
+      units,
+      questions: orderedByNeed(reg, ids, before).map((id) => `${id}@${LEVEL_NAME[levels.get(id)!]}`),
+      methodFiles: [...new Set(units.map((u) => reg.raw.units[u]!.method).filter(isString))].sort(),
+      runner: kind === "research" && delegate ? "subagent" : "main",
+      step: stepOf(card),
+      waitsFor: [...waitsFor.get(card)!].sort((a, b) => unitOrder(a) - unitOrder(b)),
+    };
+  });
+  return cards.sort((a, b) => a.step - b.step || unitOrder(a.card) - unitOrder(b.card));
+}
+
+/** A card as `confirm_teardown_plan` returns it. */
+export interface PresentedCard {
+  card: string;
+  title: string;
+  units: string[];
+  questions: string[];
+  method_files: string[];
+  runner: Runner;
+  step: number;
+  waits_for: string[];
+}
+
+export function presentCard(card: Card): PresentedCard {
+  return {
+    card: card.card,
+    title: card.title,
+    units: card.units,
+    questions: card.questions,
+    method_files: card.methodFiles,
+    runner: card.runner,
+    step: card.step,
+    waits_for: card.waitsFor,
+  };
+}
+
+// More research than one context holds: every page read stays in it until the client compacts.
+const LONG_FOR_ONE_CONTEXT = 20;
+
+/** Whether one agent without subagents would have to research more than its context can hold. */
+export function isLongWithoutSubagents(cards: readonly Card[], host: HostCaps): boolean {
+  const questions = cards
+    .filter((card) => card.card !== HANDS_ON_CARD && card.card !== JUDGMENTS_CARD)
+    .reduce((sum, card) => sum + card.questions.length, 0);
+  return !host.subagents && questions > LONG_FOR_ONE_CONTEXT;
 }
 
 const isString = (value: unknown): value is string => typeof value === "string";
@@ -527,28 +570,71 @@ export function agentQuestionCount(reg: Registry, req: ReadonlyMap<string, Level
   return [...req.keys()].filter((id) => AGENT_KINDS.has(reg.questions.get(id)!.kind)).length;
 }
 
-/**
- * Rough estimate of cumulative host AI input context tokens read across turns (including repeated
- * prompt-cached prefix reads), separate from Quiet Winners credits.
- */
-export function hostEffortTokens(
-  agentQuestions: number,
-  researchGroups: number,
-): { low: number; high: number } {
-  if (agentQuestions <= 0) return { low: 0, high: 0 };
-  const k = Math.max(1, researchGroups);
-  const tokens = (rounds: number) => {
-    const n = rounds + k * OVERHEAD_ROUNDS;
-    return Math.round(n * BASE_CONTEXT_TOKENS + (TOKENS_PER_ROUND * n * n) / (2 * k));
-  };
-  return { low: tokens(0.6 * agentQuestions), high: tokens(agentQuestions) };
+// What a teardown costs the user's AI, measured on one full run of 60 research questions: about three
+// turns per question, about 5,400 tokens added to the context each turn, and about 20,000 tokens
+// before the first turn of a subagent, to which a card adds its brief, method file and site baseline.
+const ROUNDS_PER_QUESTION = 3;
+const TOKENS_PER_ROUND = 5_400;
+const CARD_START_TOKENS = 28_000;
+const CARD_EXTRA_ROUNDS = 5;
+// One agent that works every card itself is compacted when its window fills up.
+const WINDOW_TOKENS = 200_000;
+// What the main agent spends outside the cards (plan, overview, follow-ups, judgments), what the
+// writer spends, and what the browser checks add.
+const REST_TOKENS: Readonly<Record<string, number>> = {
+  full: 11_500_000,
+  "find-a-direction": 7_000_000,
+  quick: 2_500_000,
+};
+const FOCUS_REST_TOKENS = 1_500_000;
+const HANDS_ON_TOKENS = 1_200_000;
+const TOKENS_LOW = 0.7;
+// Follow-up cards come on top, so the high end leaves more room than the low end.
+const TOKENS_HIGH = 1.45;
+// Below this, opening subagents costs more than it saves.
+const MIN_QUESTIONS_TO_DELEGATE = 4;
+
+/** Input tokens one agent reads over `rounds` turns: every turn reads all that came before again. */
+function contextTokens(rounds: number, start: number): number {
+  const untilFull = (WINDOW_TOKENS - start) / TOKENS_PER_ROUND;
+  return rounds <= untilFull
+    ? rounds * start + (TOKENS_PER_ROUND * rounds * rounds) / 2
+    : (rounds * (start + WINDOW_TOKENS)) / 2;
 }
 
-export interface HostEffortTimeInput {
-  agentQuestions: number;
-  researchGroups: number;
+export interface HostEffortInput {
+  cards: readonly Pick<Card, "card" | "questions" | "runner" | "step">[];
   mode: string | null;
-  handsOnIncluded: boolean;
+}
+
+const isResearchCard = (card: Pick<Card, "card">) =>
+  card.card !== HANDS_ON_CARD && card.card !== JUDGMENTS_CARD;
+
+const roundTo = (value: number, step: number) => Math.round(value / step) * step;
+
+/**
+ * Rough range of the input tokens the user's AI reads in total, most of them cached re-reads of its
+ * own context; separate from Quiet Winners credits.
+ */
+export function hostEffortTokens(input: HostEffortInput): { low: number; high: number } {
+  if (!input.cards.length) return { low: 0, high: 0 };
+  const research = input.cards.filter(isResearchCard);
+  const roundsOf = (card: Pick<Card, "questions">) =>
+    card.questions.length * ROUNDS_PER_QUESTION + CARD_EXTRA_ROUNDS;
+  const delegated = research.filter((card) => card.runner === "subagent");
+  const own = research.filter((card) => card.runner === "main");
+  const mid =
+    delegated.reduce((sum, card) => sum + contextTokens(roundsOf(card), CARD_START_TOKENS), 0) +
+    contextTokens(
+      own.reduce((sum, card) => sum + roundsOf(card), 0),
+      CARD_START_TOKENS,
+    ) +
+    (input.cards.some((card) => card.card === HANDS_ON_CARD) ? HANDS_ON_TOKENS : 0) +
+    (input.mode === null ? FOCUS_REST_TOKENS : (REST_TOKENS[input.mode] ?? FOCUS_REST_TOKENS));
+  return {
+    low: roundTo(mid * TOKENS_LOW, 100_000),
+    high: roundTo(mid * TOKENS_HIGH, 100_000),
+  };
 }
 
 function roundEffortMinutes(minutes: number): number {
@@ -558,15 +644,20 @@ function roundEffortMinutes(minutes: number): number {
 }
 
 /**
- * Rough wall-clock duration estimate in minutes for a self-run teardown, covering server
- * collection, research turns (accelerated when split across parallel subagents), hands-on browser
- * checks when in scope, judgments, and report writing.
+ * Rough wall-clock range in minutes for a teardown the user's AI runs: server collection, the research
+ * cards (those of one step run side by side), browser checks when in scope, judgments and writing.
  */
-export function hostEffortMinutes(input: HostEffortTimeInput): { low: number; high: number } {
-  const questions = Math.max(0, input.agentQuestions);
-  const parallelFactor = input.researchGroups >= 2 ? Math.min(input.researchGroups, 4) * 0.65 : 1;
-  const researchLow = (questions * 0.45) / parallelFactor;
-  const researchHigh = (questions * 0.8) / parallelFactor;
+export function hostEffortMinutes(input: HostEffortInput): { low: number; high: number } {
+  const research = input.cards.filter(isResearchCard);
+  const steps = new Map<number, number[]>();
+  for (const card of research.filter((c) => c.runner === "subagent")) {
+    steps.set(card.step, [...(steps.get(card.step) ?? []), card.questions.length]);
+  }
+  // Each step takes as long as its largest card.
+  const sideBySide = [...steps.values()].reduce((sum, sizes) => sum + 2 + Math.max(...sizes), 0);
+  const inTurn = research
+    .filter((c) => c.runner === "main")
+    .reduce((sum, card) => sum + card.questions.length, 0);
 
   let baseLow = 2;
   let baseHigh = 4;
@@ -580,14 +671,13 @@ export function hostEffortMinutes(input: HostEffortTimeInput): { low: number; hi
     baseLow = 3;
     baseHigh = 6;
   }
-
-  if (input.handsOnIncluded) {
+  if (input.cards.some((card) => card.card === HANDS_ON_CARD)) {
     baseLow += 4;
     baseHigh += 8;
   }
 
-  const low = roundEffortMinutes(baseLow + researchLow);
-  const high = Math.max(low, roundEffortMinutes(baseHigh + researchHigh));
+  const low = roundEffortMinutes(baseLow + sideBySide * 0.45 + inTurn * 0.45);
+  const high = Math.max(low, roundEffortMinutes(baseHigh + sideBySide * 1.1 + inTurn * 0.8));
   return { low, high };
 }
 

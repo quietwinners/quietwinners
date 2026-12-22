@@ -13,6 +13,18 @@ const TIMELINE_QUESTIONS = [
   "timeline_data.first_seen",
 ] as const;
 
+const SCORE_DIMENSIONS = ["demand", "growth", "entry", "playbook", "build"] as const;
+
+type Answers<F extends AnswerFinding> = Pick<AnswerContext<F>, "reg" | "findings" | "now">;
+
+/** Questions with an answer that is still fresh. */
+const answeredQuestions = <F extends AnswerFinding>({ reg, findings, now }: Answers<F>) =>
+  new Set(
+    findings.flatMap((finding) =>
+      (finding.value ?? null) !== null && findingIsFresh(reg, finding, now) ? [finding.question] : [],
+    ),
+  );
+
 const FULL_DATE_RE = /^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/;
 
 function isValidCalendarDate(date: string): boolean {
@@ -21,8 +33,12 @@ function isValidCalendarDate(date: string): boolean {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
 }
 
-/** Mistakes that would show on the page. `known` are the evidence IDs of the site. */
-export function readerProblems(draft: Draft, known: ReadonlySet<string>): DraftProblem[] {
+/** Mistakes and gaps that would show on the page. `known` are the evidence IDs of the site. */
+export function readerProblems<F extends AnswerFinding>(
+  draft: Draft,
+  known: ReadonlySet<string>,
+  answers: Answers<F>,
+): DraftProblem[] {
   const problems: DraftProblem[] = [];
   const at = (code: string, path: string, problem: string) => problems.push({ code, path, problem });
   for (const [key, line] of Object.entries(draft.cover_lines ?? {}) as [string, string][]) {
@@ -40,6 +56,17 @@ export function readerProblems(draft: Draft, known: ReadonlySet<string>): DraftP
         at("UNKNOWN_EVIDENCE", path, `${no} is not one of your evidence IDs for this site`);
     if (figurePointers(basis).length)
       at("FIGURE_IN_SCORE_BASIS", path, "figures cannot be placed in the basis of a score");
+  }
+  // A check of figures alone comes before the words
+  if (draft.include_scorecard && (draft.one_pager || draft.chapters)) {
+    const answered = answeredQuestions(answers);
+    for (const key of SCORE_DIMENSIONS)
+      if (answered.has(`scores.${key}`) && !draft.score_basis?.[key]?.trim())
+        at(
+          "SCORE_BASIS_MISSING",
+          `score_basis.${key}`,
+          `readers would see the ${key} score without knowing why; say in one or two sentences what it rests on, with evidence IDs`,
+        );
   }
   draft.timeline?.forEach((item, i) => {
     const path = `timeline[${i}]`;
@@ -69,7 +96,13 @@ export function readerProblems(draft: Draft, known: ReadonlySet<string>): DraftP
         at("UNKNOWN_EVIDENCE", `${path}.refs`, `${ref} is not one of your evidence IDs for this site`);
     }
   });
-  draft.chapters?.forEach(({ sections }, i) =>
+  draft.chapters?.forEach(({ key, sections }, i) => {
+    if (key === "build" && !sections.some(({ body }) => codeBlocks(body).some(({ closed }) => closed)))
+      at(
+        "STARTER_PROMPT_NOT_FENCED",
+        `chapters[${i}]`,
+        "readers copy the starter prompt with one click: put all of it in one fenced code block (``` on a line of its own before and after), without evidence IDs or figures inside",
+      );
     sections.forEach(({ body }, j) => {
       const path = `chapters[${i}].sections[${j}].body`;
       const blocks = codeBlocks(body);
@@ -85,22 +118,18 @@ export function readerProblems(draft: Draft, known: ReadonlySet<string>): DraftP
           path,
           "readers copy a code block as it stands, so it carries no evidence IDs or figures; cite its facts in the prose around it",
         );
-    }),
-  );
+    });
+  });
   return problems;
 }
 
 /** What readers would miss. These are warnings: they never stop a save. */
 export function readerWarnings<F extends AnswerFinding>(
   draft: Draft,
-  { reg, findings, now }: Pick<AnswerContext<F>, "reg" | "findings" | "now">,
+  answers: Answers<F>,
 ): DraftProblem[] {
   const warnings: DraftProblem[] = [];
-  const answered = new Set(
-    findings.flatMap((finding) =>
-      (finding.value ?? null) !== null && findingIsFresh(reg, finding, now) ? [finding.question] : [],
-    ),
-  );
+  const answered = answeredQuestions(answers);
   if (draft.one_pager)
     for (const [question, key] of Object.entries(COVER_LINE_OF))
       if (key && answered.has(question) && !draft.cover_lines?.[key]?.trim())
@@ -109,20 +138,15 @@ export function readerWarnings<F extends AnswerFinding>(
           path: `cover_lines.${key}`,
           problem: `${question} has an answer but no line for readers, so the report leaves it out or shows it only in general terms`,
         });
-  if (draft.include_scorecard && !findings.some(({ question }) => question.startsWith("scores.")))
+  if (
+    draft.include_scorecard &&
+    !answers.findings.some(({ question }) => question.startsWith("scores."))
+  )
     warnings.push({
       code: "NO_SCORES",
       path: "include_scorecard",
       problem: "no scores are recorded for this site, so the scorecard would be empty",
     });
-  if (draft.include_scorecard)
-    for (const key of ["demand", "growth", "entry", "playbook", "build"] as const)
-      if (answered.has(`scores.${key}`) && !draft.score_basis?.[key]?.trim())
-        warnings.push({
-          code: "SCORE_BASIS_MISSING",
-          path: `score_basis.${key}`,
-          problem: `scores.${key} has a score but no reason, so readers see it without knowing why`,
-        });
   if (
     draft.chapters?.some(({ key }) => key === "overview") &&
     !(draft.timeline?.length) &&
@@ -135,14 +159,5 @@ export function readerWarnings<F extends AnswerFinding>(
         "origin or timeline findings are recorded, so add key milestones in timeline to show the Key moments timeline at the top of the overview chapter",
     });
   }
-  draft.chapters?.forEach(({ key, sections }, i) => {
-    if (key === "build" && !sections.some(({ body }) => codeBlocks(body).length))
-      warnings.push({
-        code: "STARTER_PROMPT_NOT_FENCED",
-        path: `chapters[${i}]`,
-        problem:
-          "no section holds the starter prompt in a fenced code block, so readers cannot copy it with one click",
-      });
-  });
   return warnings;
 }

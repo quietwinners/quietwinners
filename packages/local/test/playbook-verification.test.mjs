@@ -33,7 +33,7 @@ async function callChecked(dispatch, tool, args) {
   assert.equal(outcome.type, "ok", `${tool} failed: ${JSON.stringify(outcome)}`);
   const payload = {
     ...outcome.value,
-    versions: { registry: "3.8.0", interface: "3.8.0", min_skill_version: null },
+    versions: { registry: "3.12.0", interface: "3.12.0", min_skill_version: null },
     ...(outcome.notices?.length ? { notices: outcome.notices } : {}),
     ...(outcome.next?.length ? { next: outcome.next } : {}),
   };

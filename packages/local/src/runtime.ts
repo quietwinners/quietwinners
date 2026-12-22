@@ -9,6 +9,8 @@ import {
   nextStep,
   notice,
   okOutcome,
+  POSTS_QUESTION,
+  withOwnNumbers,
   type CorePorts,
   type DataSourceProvider,
   type KeyPlaces,
@@ -16,6 +18,7 @@ import {
   McpToolError,
   type McpToolName,
   type McpToolOutcome,
+  type PostRecord,
   type ProviderConfigStore,
   type ProviderQuestionResult,
   type Registry,
@@ -23,7 +26,7 @@ import {
   type ToolDispatcher,
 } from "@quietwinners/core";
 import { finishFigure } from "@quietwinners/renderer/report/finishFigure";
-import { savedBlockDrawable } from "@quietwinners/renderer/report/lib/panels";
+import { savedBlockSummary } from "@quietwinners/renderer/report/lib/panels";
 import { homedir } from "node:os";
 import { sep } from "node:path";
 
@@ -33,6 +36,7 @@ import { LocalJudgmentRunner } from "./judgments.js";
 import type { SafeFetchOptions } from "./net/safeFetch.js";
 import {
   buildProviderChain,
+  deriveProviderFindingIdentity,
   FileProviderConfigStore,
   normalizeRemoteQuestionResult,
   persistProviderResultsToSiteResearch,
@@ -405,7 +409,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     judgmentRunner,
     billing,
     clock,
-    figures: { finish: finishFigure, blockDrawable: savedBlockDrawable },
+    figures: { finish: finishFigure, blockSummary: savedBlockSummary },
     projects: siteResearch,
     playbooks,
     privatePlaybooks: playbooks,
@@ -479,6 +483,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     const displayNames = new Map(resolved.providers.map((p) => [p.id, p.displayName]));
 
     const now = nowFn();
+    const saved = new Map<string, ProviderQuestionResult>();
     const routed = await routeQuestionsAcrossProviders(
       {
         host: checked.site.host,
@@ -492,7 +497,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         keyPlaces: keyPlaces(),
         // Persist every answered group at once so results are kept even if another group fails.
         onGroupDone: async (groupEvent) => {
-          await persistProviderResultsToSiteResearch({
+          const results = await persistProviderResultsToSiteResearch({
             siteResearch,
             registry,
             host: checked.site.host,
@@ -503,6 +508,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
             params,
             now,
           });
+          for (const result of results) saved.set(result.question, result);
         },
       },
     );
@@ -519,7 +525,8 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     if (routed.status === "pending") {
       const completedCount = routed.completedResults?.length ?? 0;
       const partialFailures = routed.partialFailures ?? [];
-      const msgParts: string[] = [`Poll task_id for the remaining ${QUIETWINNERS_DATA_NAME} results.`];
+      const check = nextStep("CHECK_TASK", { task_id: routed.taskId });
+      const msgParts: string[] = [check.message];
       if (completedCount > 0) {
         msgParts.push(`${completedCount} answered question(s) are already saved to local site research.`);
       }
@@ -544,7 +551,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         {
           ...(partialFailures.length > 0 ? { notices: [notice("PARTIAL_FAILURE")] } : {}),
           next: [
-            nextStep("CHECK_TASK", { task_id: routed.taskId }, msgParts.join(" ")),
+            { ...check, message: msgParts.join(" ") },
             ...nextStepsForFailures(partialFailures),
           ],
         },
@@ -560,7 +567,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         status: "done",
         host: checked.site.host,
         provider: routed.providerIds.join(","),
-        results: routed.results.map(formatContractQuestionResult),
+        results: routed.results.map((r) => formatContractQuestionResult(saved.get(r.question) ?? r)),
         charged_credits: routed.chargedCredits,
         balance_credits: null,
       },
@@ -569,6 +576,28 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         ...(extraNext.length > 0 ? { next: extraNext } : {}),
       },
     );
+  }
+
+  /** The result of a direct query with its posts under this server's own numbers instead of the cloud's. */
+  async function withLocalPosts(
+    host: string,
+    params: Readonly<Record<string, string>> | null | undefined,
+    result: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    if (!Array.isArray(result.results)) return result;
+    const { findingId } = deriveProviderFindingIdentity(POSTS_QUESTION, params);
+    // Every answer to the same query: it may have been asked again since and brought other posts, or none
+    const own = (await siteResearch.getFindings(host))
+      .filter((f) => f.findingId === findingId)
+      .flatMap((f) => (Array.isArray(f.extra?.records) ? (f.extra.records as PostRecord[]) : []));
+    return {
+      ...result,
+      results: result.results.map((raw: unknown) =>
+        isRecord(raw) && raw.question === POSTS_QUESTION && Array.isArray(raw.records)
+          ? { ...raw, records: withOwnNumbers(raw.records, own) }
+          : raw,
+      ),
+    };
   }
 
   /** Reads a slow Quiet Winners data request saved by this server, polling it with the data key. */
@@ -583,7 +612,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         status: "done",
         task_id: remoteTask.taskId,
         tool: remoteTask.toolName,
-        result: remoteTask.result,
+        result: await withLocalPosts(remoteTask.host, remoteTask.params, remoteTask.result),
       });
     }
     if (remoteTask.status === "failed") {
@@ -635,7 +664,8 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
       return polled;
     }
     if (polled.value.status === "done") {
-      const resultObj = isRecord(polled.value.result) ? polled.value.result : polled.value;
+      const nested = isRecord(polled.value.result);
+      let resultObj = isRecord(polled.value.result) ? polled.value.result : polled.value;
       siteResearch.updateRemoteTask(remoteTask.taskId, {
         status: "done",
         result: resultObj,
@@ -662,9 +692,12 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
             params: remoteTask.params,
             now: nowFn(),
           });
+          resultObj = await withLocalPosts(targetHost, remoteTask.params, resultObj);
         }
       }
-    } else if (polled.value.status === "failed") {
+      return { ...polled, value: nested ? { ...polled.value, result: resultObj } : resultObj };
+    }
+    if (polled.value.status === "failed") {
       siteResearch.updateRemoteTask(remoteTask.taskId, {
         status: "failed",
         result: isRecord(polled.value.error) ? polled.value.error : {},
@@ -703,7 +736,6 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     const baseOutcome = await baseDispatch(name, args);
     if (
       name === "save_teardown_report" &&
-      args.dry_run === false &&
       baseOutcome.type === "ok" &&
       baseOutcome.value.status === "saved" &&
       baseOutcome.value.replayed !== true &&

@@ -70,7 +70,7 @@ The estimated cost went up before confirmation, so nothing was charged; share th
 
 ## MAX_CREDITS_OUT_OF_RANGE
 
-`max_credits` is outside the allowed range (`min_credits` to `max_credits`); call `plan_teardown` again with a cap inside that range.
+`max_credits` is outside the allowed range (`min_credits` to `max_credits`); repeat the same call with a cap inside that range.
 
 ## PLAN_ALREADY_ACTIVE
 
@@ -92,9 +92,9 @@ This plan hit its credit cap; ask the user whether to raise it using `confirm_te
 
 That question or judgment is outside this plan's scope; check `get_site_research` for the active scope or plan a wider teardown via `plan_teardown`.
 
-## ASSIGNMENT_MISMATCH
+## ALREADY_ANSWERED
 
-`assignment_id` does not match this plan or does not own one of the submitted questions; check the finalized `assignments` from `confirm_teardown_plan`.
+This question already has an answer, shown in `current`. If yours is better, resend it with the `version` given there as `base_version` to replace that answer; otherwise drop yours.
 
 ## QUESTION_REJECTION_LIMIT
 
@@ -102,7 +102,7 @@ This question hit the rejection limit for this plan; record it as `uncertain` (w
 
 ## QUOTE_NOT_FOUND
 
-The server fetched `url` but could not find the exact `quote`; check the verbatim original-language text on the page and resubmit.
+The server fetched `url` but could not find the exact `quote`. If the reply's `closest` passage is the one you meant, send its text; otherwise copy the original-language text from the page again.
 
 ## SOURCE_UNAVAILABLE
 
@@ -110,7 +110,7 @@ This data source is unavailable right now and nothing was charged; try again sho
 
 ## SOURCE_ITEM_LIMIT_REACHED
 
-This data source hit its per-plan item limit (`items_limit`); continue with the results already collected.
+This automatic source was already retried as often as one plan allows (`items_limit`); continue with the results already collected.
 
 ## JUDGMENT_INPUTS_MISSING
 
@@ -127,10 +127,6 @@ Quiet Winners hit an internal error and nothing was charged; wait a moment and r
 ## SERVICE_UNAVAILABLE
 
 The verification or judgment service is unavailable right now and nothing was charged; wait a moment and try again.
-
-## DRAFT_HARD_LIMIT_EXCEEDED
-
-The draft breaks one or more hard length limits in `violations`; trim those fields and call `save_teardown_report` again.
 
 ## HOSTED_UNAVAILABLE
 
