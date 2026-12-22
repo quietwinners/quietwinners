@@ -1,6 +1,6 @@
 // Checks the sample teardowns in examples/. Each folder there holds:
 //   draft.json     what an agent passes to save_teardown_report, without plan_id, idempotency_key
-//                  and dry_run: language, one_pager, chapters, figures and include_scorecard
+//                  and draft_id: language, one_pager, chapters, figures and include_scorecard
 //   evidence.json  the evidence the draft cites: [{ id: "e1", kind, url, quote | steps }]
 //   findings.json  optional: recorded findings, in the shape record_findings takes; figures cite
 //                  them with f:<finding_id>

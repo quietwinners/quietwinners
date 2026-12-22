@@ -9,6 +9,7 @@ import {
   nextStep,
   notice,
   okOutcome,
+  POSTS_QUESTION,
   type CorePorts,
   type DataSourceProvider,
   type KeyPlaces,
@@ -448,6 +449,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     const displayNames = new Map(resolved.providers.map((p) => [p.id, p.displayName]));
 
     const now = nowFn();
+    const saved = new Map<string, ProviderQuestionResult>();
     const routed = await routeQuestionsAcrossProviders(
       {
         host: checked.site.host,
@@ -461,7 +463,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         keyPlaces: keyPlaces(),
         // Persist every answered group at once so results are kept even if another group fails.
         onGroupDone: async (groupEvent) => {
-          await persistProviderResultsToSiteResearch({
+          const results = await persistProviderResultsToSiteResearch({
             siteResearch,
             registry,
             host: checked.site.host,
@@ -472,6 +474,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
             params,
             now,
           });
+          for (const result of results) saved.set(result.question, result);
         },
       },
     );
@@ -529,7 +532,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         status: "done",
         host: checked.site.host,
         provider: routed.providerIds.join(","),
-        results: routed.results.map(formatContractQuestionResult),
+        results: routed.results.map((r) => formatContractQuestionResult(saved.get(r.question) ?? r)),
         charged_credits: routed.chargedCredits,
         balance_credits: null,
       },
@@ -604,12 +607,8 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
       return polled;
     }
     if (polled.value.status === "done") {
-      const resultObj = isRecord(polled.value.result) ? polled.value.result : polled.value;
-      siteResearch.updateRemoteTask(remoteTask.taskId, {
-        status: "done",
-        result: resultObj,
-        updatedAt,
-      });
+      const nested = isRecord(polled.value.result);
+      let resultObj = isRecord(polled.value.result) ? polled.value.result : polled.value;
       if (remoteTask.toolName === "query_site_data" && Array.isArray(resultObj.results)) {
         const normalizedItems: ProviderQuestionResult[] = [];
         for (const rawItem of resultObj.results) {
@@ -620,7 +619,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
           remoteTask.host.trim() ||
           (typeof resultObj.host === "string" && resultObj.host.trim() ? resultObj.host.trim() : "");
         if (targetHost && normalizedItems.length > 0) {
-          await persistProviderResultsToSiteResearch({
+          const saved = await persistProviderResultsToSiteResearch({
             siteResearch,
             registry,
             host: targetHost,
@@ -631,9 +630,25 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
             params: remoteTask.params,
             now: nowFn(),
           });
+          const posts = saved.find((r) => r.question === POSTS_QUESTION)?.records;
+          if (posts) {
+            resultObj = {
+              ...resultObj,
+              results: resultObj.results.map((raw: unknown) =>
+                isRecord(raw) && raw.question === POSTS_QUESTION ? { ...raw, records: posts } : raw,
+              ),
+            };
+          }
         }
       }
-    } else if (polled.value.status === "failed") {
+      siteResearch.updateRemoteTask(remoteTask.taskId, {
+        status: "done",
+        result: resultObj,
+        updatedAt,
+      });
+      return { ...polled, value: nested ? { ...polled.value, result: resultObj } : resultObj };
+    }
+    if (polled.value.status === "failed") {
       siteResearch.updateRemoteTask(remoteTask.taskId, {
         status: "failed",
         result: isRecord(polled.value.error) ? polled.value.error : {},

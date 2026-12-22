@@ -99,14 +99,17 @@ export function postKeyOf(url: string): PostKey | null {
   return null;
 }
 
-/** Whether a page belongs to Reddit, which answers servers with a sign-in check instead of the page. */
-export function isRedditUrl(url: string): boolean {
-  try {
-    const host = new URL(url.trim()).hostname.toLowerCase();
-    return host === "redd.it" || host === "reddit.com" || host.endsWith(".reddit.com");
-  } catch {
-    return false;
-  }
+/**
+ * Whether a link leads to a post or comment on Reddit, which answers servers with a sign-in check
+ * instead of the page. Such a thread is read with a query for its link.
+ */
+export function isRedditPost(url: string): boolean {
+  return postKeyOf(url)?.site === "reddit";
+}
+
+/** Whether a record holds what a web search showed of a page: the words may be cut or joined from several places. */
+export function isSearchExcerpt(record: PostRecord): boolean {
+  return record.search_excerpt === true;
 }
 
 /**
@@ -140,7 +143,9 @@ const SITE_NAMES: Readonly<Record<string, string>> = {
 
 /** What a whole post is quoted as: its text, or as many whole words of it as the preview holds. */
 export function postExcerpt(record: PostRecord): string {
-  const body = text(record.text) || text(record.title);
+  const whole = text(record.text) || text(record.title);
+  // A text that came already cut ends in an ellipsis the post does not have
+  const body = whole.endsWith("…") ? whole.slice(0, -1).trimEnd() : whole;
   if (body.length <= POST_PREVIEW_CHARS) return body;
   const cut = body.slice(0, POST_PREVIEW_CHARS);
   const lastBreak = Math.max(cut.lastIndexOf(" "), cut.lastIndexOf("\n"));
@@ -156,7 +161,7 @@ export function postEvidenceLine(
   return {
     kind: "quote",
     quote: options.quote ?? postExcerpt(record),
-    verbatim: true,
+    verbatim: !isSearchExcerpt(record),
     ...optional("quote_lang", text(record.lang)),
     ...optional("title", text(record.title)),
     ...optional("author", text(record.author)),

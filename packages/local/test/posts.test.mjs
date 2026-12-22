@@ -11,8 +11,11 @@ import { createLocalRuntime } from "../dist/index.js";
 const POST = "https://www.reddit.com/r/startups/comments/1abc2de/is_acme_worth_it/";
 const SCOPE = { source_types: ["community", "review_sites", "app_store"] };
 
-/** 30 posts for a search, a post with one comment for a link. */
+/** 30 posts for a search, one for a query named "only …", a post with one comment for a link. */
 function records(params) {
+  if (params.query?.startsWith("only ")) {
+    return [{ platform: "hacker_news", kind: "post", url: `https://news.ycombinator.com/item?id=9${params.query.length}`, text: `Words of ${params.query}` }];
+  }
   if (params.url) {
     return [
       { platform: "reddit", kind: "post", url: POST, title: "Is Acme worth it?", text: "Is Acme worth it?", date: "2026-11-02" },
@@ -38,6 +41,9 @@ describe("posts cited by their own number", () => {
   let assignmentOf;
   const asked = [];
   let sourceDown = false;
+  // What a source answers with instead of "ok", and how a page answers a quote
+  let answeredAs = "ok";
+  let checkQuote = () => ({ status: "rejected", reasonCode: "QUOTE_NOT_FOUND", detail: "not on the page" });
 
   before(async () => {
     dir = await mkdtemp(join(tmpdir(), "qw-posts-"));
@@ -53,16 +59,24 @@ describe("posts cited by their own number", () => {
         collectAuto: async () => ({ items: [] }),
         queryOnDemand: async (_site, _question, items) => {
           asked.push(...items);
+          const status = answeredAs;
+          await new Promise((resolve) => setTimeout(resolve, 5));
           return items.map((params) =>
             sourceDown
               ? { params, status: "failed", errorCode: "SOURCE_UNAVAILABLE", summary: "down", records: [] }
-              : { params, status: "ok", errorCode: null, summary: "Found posts.", records: records(params) },
+              : {
+                  params,
+                  status,
+                  errorCode: null,
+                  summary: "Found posts.",
+                  // Another server numbers its posts too; those numbers mean nothing here
+                  records: records(params).map((r) => (status === "cached" ? { ref: "s1-1", ...r } : r)),
+                },
           );
         },
       },
       quoteVerifier: {
-        verifyQuotes: async (requests) =>
-          requests.map((r) => ({ ref: r.ref, status: "rejected", reasonCode: "QUOTE_NOT_FOUND" })),
+        verifyQuotes: async (requests) => requests.map((r) => ({ ref: r.ref, ...checkQuote(r) })),
       },
     };
     const dispatch = createToolDispatcher(ports);
@@ -176,9 +190,72 @@ describe("posts cited by their own number", () => {
     assert.equal(new Set(both.evidence.map((e) => e.evidence_id)).size, 1);
     assert.equal((await runtime.siteResearch.getEvidence("acme.example")).length, before + 2);
 
-    const unknown = await call("record_findings", voices("v3", ["s9-1"]));
-    assert.equal(unknown.evidence[0].check, "rejected");
-    assert.equal(unknown.findings[0].result, "rejected");
+  });
+
+  it("says in the finding that nobody gave out the number it cites, and counts it like any mistake", async () => {
+    const results = [];
+    for (let i = 0; i < 4; i += 1) results.push(await call("record_findings", voices("v3", ["s99-1"])));
+    assert.deepEqual(results[0].evidence, []);
+    const [first] = results[0].findings;
+    assert.equal(first.result, "rejected");
+    assert.match(first.problems[0].problem, /cite a ref that query_data_source gave/);
+    assert.doesNotMatch(JSON.stringify(first.problems), /can stay as they are/);
+    assert.equal(results[3].findings[0].reason_code, "QUESTION_REJECTION_LIMIT");
+  });
+
+  it("gives searches that run at the same time numbers of their own", async () => {
+    const names = ["only a", "only bb", "only ccc", "only dddd"];
+    const replies = await Promise.all(
+      names.map((query) =>
+        call("query_data_source", { plan_id: planId, question: "social.mentions", items: [{ ...search, query }] }),
+      ),
+    );
+    const refs = replies.map((r) => r.results[0].records[0].ref);
+    assert.equal(new Set(refs).size, names.length, refs.join(", "));
+    const out = await call("record_findings", {
+      plan_id: planId,
+      assignment_id: assignmentOf("pricing.plans"),
+      findings: refs.map((ref, i) => ({
+        finding_id: `n${i}`,
+        question: "pricing.plans",
+        level: "quick",
+        status: "supported",
+        claim_type: "verified",
+        value: [{ plan: "Pro", price: 9, currency: "USD", period: "month" }],
+        statement: "Pro costs $9.",
+        evidence: [ref],
+      })),
+    });
+    const stored = new Map((await runtime.siteResearch.getEvidence("acme.example")).map((e) => [e.no, e.line.quote]));
+    // Each number still leads to the post its own search returned
+    assert.deepEqual(
+      refs.map((ref) => stored.get(out.evidence.find((e) => e.ref === ref).evidence_id)),
+      names.map((name) => `Words of ${name}`),
+    );
+  });
+
+  it("keeps and numbers posts a provider was paid for before", async () => {
+    answeredAs = "cached";
+    const query = { plan_id: planId, question: "social.mentions", items: [{ ...search, query: "only paid before" }] };
+    const [paid] = (await call("query_data_source", query)).results;
+    answeredAs = "ok";
+    assert.equal(paid.status, "cached");
+    const [{ ref }] = paid.records;
+    assert.notEqual(ref, "s1-1");
+    const out = await call("record_findings", voices("v5", [ref]));
+    assert.equal(out.evidence[0].check, "verified");
+    const stored = (await runtime.siteResearch.getEvidence("acme.example")).find((e) => e.no === out.evidence[0].evidence_id);
+    assert.equal(stored.line.quote, "Words of only paid before");
+  });
+
+  it("asks once for a search sent twice in one call", async () => {
+    asked.length = 0;
+    const item = { ...search, query: "only twice" };
+    const out = await call("query_data_source", { plan_id: planId, question: "social.mentions", items: [item, item] });
+    assert.equal(asked.length, 1);
+    assert.equal(out.results.length, 1);
+    const cited = await call("record_findings", voices("v6", [out.results[0].records[0].ref]));
+    assert.equal(cited.evidence[0].check, "verified");
   });
 
   it("checks a quote against the posts it returned, and says how to read a thread it has not", async () => {
@@ -200,11 +277,33 @@ describe("posts cited by their own number", () => {
       ["q4", "rejected"],
     ]);
     const unread = out.evidence.find((e) => e.ref === "q3");
-    assert.match(unread.detail, /query_data_source/);
+    assert.match(unread.detail, /does not say the quote is wrong.*query_data_source/);
+    assert.equal(out.evidence.find((e) => e.ref === "q4").detail, "not on the page");
     // The comment is cited, not the thread it is under
     const { evidence_id: id } = out.evidence.find((e) => e.ref === "q1");
     const stored = (await runtime.siteResearch.getEvidence("acme.example")).find((e) => e.no === id);
     assert.equal(stored.line.url, `${POST}p49gp3m/`);
+  });
+
+  it("checks Reddit like any page where no post is behind the link, and where the page does not open", async () => {
+    const evidence = [
+      { ref: "q1", kind: "quote", url: "https://ads.reddit.com/pricing", quote: "Pay as you go" },
+      { ref: "q2", kind: "quote", url: "https://www.reddit.com/r/startups/comments/8yyy8yy/closed/", quote: "could not be opened" },
+    ];
+    checkQuote = (r) =>
+      r.ref === "q1" ? { status: "rejected", reasonCode: "QUOTE_NOT_FOUND", detail: "not on the page" } : { status: "host_quoted_unverified" };
+    const send = () => call("record_findings", { plan_id: planId, assignment_id: assignmentOf("usage.voices"), evidence });
+    const out = await send();
+    assert.equal(out.evidence.find((e) => e.ref === "q1").detail, "not on the page");
+    const unverified = out.evidence.find((e) => e.ref === "q2");
+    assert.equal(unverified.check, "host_quoted_unverified");
+
+    // Once the page opens, the same quote counts as checked; after that it keeps its number
+    checkQuote = () => ({ status: "verified" });
+    const checked = (await send()).evidence.find((e) => e.ref === "q2");
+    assert.equal(checked.check, "verified");
+    assert.notEqual(checked.evidence_id, unverified.evidence_id);
+    assert.equal((await send()).evidence.find((e) => e.ref === "q2").evidence_id, checked.evidence_id);
   });
 
   it("rejects a cursor it never gave, and paging over several items", async () => {

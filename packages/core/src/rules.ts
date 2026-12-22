@@ -1,4 +1,5 @@
 // Mechanical acceptance checks for findings submitted through record_findings.
+import { isPostRef } from "./posts.js";
 import type { QuestionInfo } from "./registry.js";
 import { LEVEL_RANK } from "./registry.js";
 import { answerFormatProblems, type McpFieldProblem } from "./schema.js";
@@ -217,7 +218,9 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
     USER_VOICE_QUESTIONS.has(q.id) &&
     f.level === "deep" &&
     f.status !== "not_applicable" &&
-    !ctx.postsSearched
+    !ctx.postsSearched &&
+    // Past the limit only `uncertain` and `not_found` are left, and they have to get through
+    !ctx.rejectionLimitReached
   ) {
     method = true;
     add(
@@ -234,7 +237,9 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
           `${path}[${j}]`,
           /^e[1-9]\d*$/.test(ref)
             ? "no such evidence_id in your site research for this site"
-            : "no evidence with this ref in this call",
+            : isPostRef(ref)
+              ? "no post has this ref in your queries for this site; cite a ref that query_data_source gave"
+              : "no evidence with this ref in this call",
         );
       } else if ("rejected" in found) {
         // The evidence is what needs fixing, so it is named once however often the finding cites it

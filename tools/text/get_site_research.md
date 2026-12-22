@@ -18,7 +18,7 @@ Read the Quiet Winners site research this self-hosted server stores for a site, 
 
 Use this to resume an active plan after switching chats or compaction, inspect automatic data after `confirm_teardown_plan`, check gaps before judging or saving, or load findings one chapter at a time while drafting. Filter with `views` or `units` instead of pulling everything at once.
 
-Default `detail` `gaps` returns `plan` status, `coverage` (`required`, `answered`, `missing`, `expired`, `not_tested`), and `auto_data` statuses; failed sources include a `note` naming which keys supply them. Automatic data cannot be recorded by hand: failed sources stay gaps until a key is added and the site is planned again. Pass `detail` `findings` for paginated `findings` (`cursor`, `limit`); a `social.mentions` finding gives only how many posts it found.
+Default `detail` `gaps` returns `plan` status, `coverage` (`required`, `answered`, `missing`, `expired`, `not_tested`), and `auto_data` statuses; failed sources say why in `note`: a key is missing (it names which), or a source could not be reached. Automatic data cannot be recorded by hand: add the key, or give the source a few minutes, then plan the site again to collect it. Pass `detail` `findings` for paginated `findings` (`cursor`, `limit`); a `social.mentions` finding gives only how many posts it found.
 
 ## Parameters
 

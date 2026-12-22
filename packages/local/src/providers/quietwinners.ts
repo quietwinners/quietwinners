@@ -672,14 +672,17 @@ export function resolveQuietWinnersDataUrl(
   return null;
 }
 
-function quoteChangedMessage(questions: readonly string[], data: Record<string, unknown> | undefined): string {
+function quoteChangedMessage(
+  { questions, params }: Pick<ProviderFetchRequest, "questions" | "params">,
+  data: Record<string, unknown> | undefined,
+): string {
   const needed = typeof data?.new_credits === "number" ? data.new_credits : null;
   const allowed = typeof data?.quoted_credits === "number" ? data.quoted_credits : null;
   const what = questions.join(", ");
   if (needed === null) {
     return `Quiet Winners data needs more credits than allowed for ${what}. Nothing was charged.`;
   }
-  return `Quiet Winners data can answer ${what} for ${needed} credits (allowed: ${allowed ?? 0}). Nothing was charged. Ask the user; if they agree, call query_site_data with these questions and max_credits ${needed}.`;
+  return `Quiet Winners data can answer ${what} for ${needed} credits (allowed: ${allowed ?? 0}). Nothing was charged. Ask the user; if they agree, call query_site_data with ${params ? "the same question and params," : "these questions"} and max_credits ${needed}.`;
 }
 
 export class QuietWinnersDataProvider implements DataSourceProvider {
@@ -782,7 +785,7 @@ export class QuietWinnersDataProvider implements DataSourceProvider {
         (outcome.code === "RATE_LIMITED" || outcome.data?.transient === true);
       const message =
         outcome.code === "QUOTE_CHANGED"
-          ? quoteChangedMessage(request.questions, outcome.data)
+          ? quoteChangedMessage(request, outcome.data)
           : (outcome.message ?? `Quiet Winners data returned ${code}.`);
       return {
         status: "error",
