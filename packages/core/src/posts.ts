@@ -151,7 +151,8 @@ function indexLine(record: PostRecord, read: number): string {
     [text(record.platform), text(record.community)].filter(Boolean).join(" "),
     title.length > INDEX_TITLE_CHARS ? `${title.slice(0, INDEX_TITLE_CHARS - 1)}…` : title,
     [...heat, ...(read ? [`${read} read`] : [])].join(", "),
-    text(record.date),
+    // A platform that only says "3 weeks ago" gives a rougher date than its own words
+    text(record.posted) || text(record.date),
     `${text(record.text).length} characters`,
   ]
     .filter(Boolean)

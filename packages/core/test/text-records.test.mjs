@@ -70,6 +70,10 @@ describe("a video with what is said in it", () => {
     assert.equal(page.records[0].comments_unread, 56);
     assert.equal(page.index.length, 2);
     assert.match(page.index[0], /^s2-1 \| youtube \| I tried Acme for a month \| 400 likes, 12300 views, 57 comments, 1 read \| 2026-11-02/);
+    const rough = numberPosts([{ ...video, date: "2026", posted: "3 weeks before 2026-12-23" }, other], 4);
+    const [line] = postPage(rough, { index: true }).index;
+    assert.match(line, / \| 3 weeks before 2026-12-23 \| /);
+    assert.equal(postPage(rough).records[0].posted, "3 weeks before 2026-12-23");
   });
 
   it("reads the whole video by its number, or one stretch by its own", () => {
