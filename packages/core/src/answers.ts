@@ -217,6 +217,6 @@ export function unchangedProblem(
   const first = before[0]?.path;
   return {
     path: `findings[${index}]`,
-    problem: `identical to the version rejected before; change ${first ? `\`${first}\`` : "what the problems name"} first`,
+    problem: `identical to the version rejected before; first do what is said below${first ? ` about \`${first}\`` : ""}`,
   };
 }

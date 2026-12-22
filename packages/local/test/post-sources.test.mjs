@@ -82,6 +82,7 @@ async function server(keys, data, { page = () => ({ status: "rejected", reasonCo
   return {
     requests,
     call,
+    planId: confirmed.plan_id,
     mentions: async (item) =>
       (await call("query_data_source", { plan_id: confirmed.plan_id, question: "social.mentions", items: [item] })).results[0],
     record: (evidence, cited, base) =>
@@ -191,6 +192,30 @@ describe("posts from keyed providers", () => {
     // Asked again, the finished task gives the same numbers
     const again = await s.call("get_task_result", { task_id: pending.task_id });
     assert.deepEqual(again.result.results[0].records.map((r) => r.ref), ["s1-1", "s1-2"]);
+    // Posts bought on their own count as looked for: what users say may rest on them
+    const voices = await s.call("record_findings", {
+      plan_id: s.planId,
+      card: "usage",
+      findings: [
+        {
+          finding_id: "v1",
+          question: "usage.voices",
+          level: "deep",
+          status: "supported",
+          claim_type: "verified",
+          value: [{ kind: "complaint", summary: "Exports fail" }],
+          statement: "Users complain that exports fail.",
+          evidence: ["s1-1"],
+          search_scope: { source_types: ["community", "review_sites", "app_store"] },
+          sub_items: [
+            { id: "praise", status: "not_found", answer: "No praise found." },
+            { id: "complaints", answer: "Exports fail.", evidence: ["s1-1"] },
+            { id: "cancel_reasons", status: "not_found", answer: "No reasons found." },
+          ],
+        },
+      ],
+    });
+    assert.equal(voices.findings[0].result, "accepted", JSON.stringify(voices.findings[0]));
     // The thread read in full has the words, whatever an excerpt of it was saved as before
     await s.mentions(search);
     const inFull = await s.record([{ ref: "q1", kind: "quote", url: POST, quote: "The export kept failing." }], ["q1"]);

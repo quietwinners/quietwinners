@@ -730,7 +730,7 @@ describe("the summary of a call", () => {
     const first = submissionSha(f, to({ q1: "e7" }));
     assert.equal(submissionSha({ ...f, finding_id: "b", evidence: ["r9"], sub_items: [{ id: "plans", answer: "x", evidence: ["r9"] }] }, to({ r9: "e7" })), first);
     assert.notEqual(submissionSha({ ...f, statement: "t" }, to({ q1: "e7" })), first);
-    assert.match(unchangedProblem(2, [{ path: "findings[2].value", problem: "x" }]).problem, /identical .* change `findings\[2\]\.value` first/);
+    assert.match(unchangedProblem(2, [{ path: "findings[2].value", problem: "x" }]).problem, /identical .* first do what is said below about `findings\[2\]\.value`/);
   });
 });
 

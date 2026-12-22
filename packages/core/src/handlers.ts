@@ -1404,7 +1404,7 @@ async function cardPack(
           .filter((s) => AUTO_DATA_STATUS[s.status] === "failed")
           .map((s) => ({ source: s.question, reason: s.error ?? "source unavailable" })),
         ...[...notes.failedQueries]
-          .filter(([source]) => !findings.some((f) => f.question === source && f.source === "local"))
+          .filter(([source]) => !findings.some((f) => f.question === source && isFetched(f)))
           .map(([source, reason]) => ({ source, reason })),
       ],
       notes,
@@ -2049,6 +2049,9 @@ function evidenceContext(raw: Record<string, unknown>): Record<string, unknown> 
   };
 }
 
+/** Whether an answer is data a source returned, wherever it was asked for: by the plan or bought on its own. */
+const isFetched = (f: Pick<StoredFinding, "source">) => f.source === "local" || f.source === "data_service";
+
 /** How each data question of a plan fared: answered at least once, or tried and never answered. */
 async function dataOutcomes(ports: CorePorts, plan: StoredPlan): Promise<Map<string, DataOutcome>> {
   const out = new Map<string, DataOutcome>();
@@ -2059,7 +2062,7 @@ async function dataOutcomes(ports: CorePorts, plan: StoredPlan): Promise<Map<str
     else if (status === "failed") out.set(s.question, "failed");
   }
   for (const f of await ports.siteResearch.getFindings(plan.host)) {
-    if (f.state === "valid" && f.source === "local") out.set(f.question, "answered");
+    if (f.state === "valid" && isFetched(f)) out.set(f.question, "answered");
   }
   return out;
 }
@@ -2243,9 +2246,10 @@ async function handleQueryDataSource(
   }
 
   if (args.items === undefined) {
-    const valid = (await ports.siteResearch.getFindings(plan.host)).filter((f) => f.state === "valid");
-    // A number names a text whichever question brought it; without numbers the question decides
-    const posts = refs ? storedPosts(valid) : storedPosts(valid.filter((f) => f.question === question));
+    const findings = await ports.siteResearch.getFindings(plan.host);
+    // A number names a text whichever query brought it, one asked again since included; without
+    // numbers it is what the question has now
+    const posts = storedPosts(refs ? findings : findings.filter((f) => f.state === "valid" && f.question === question));
     return okOutcome({
       status: "done",
       plan_id: plan.id,

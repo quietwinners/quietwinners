@@ -356,7 +356,7 @@ describe("one card from start to follow-up", () => {
   });
 
   it("does not take a failed source for an empty one", async () => {
-    const { call, close } = open();
+    const { runtime, call, close } = open();
     try {
       const { planId } = await confirmed(call);
       // No key covers traffic or search data here, so the search question has nothing to read.
@@ -397,6 +397,36 @@ describe("one card from start to follow-up", () => {
       const full = await call("get_site_research", { site: "example.com", plan_id: planId, detail: "findings", questions: ["acquisition.search_read"] });
       assert.match(full.value.findings[0].derivation, /could not be fetched/);
       assert.deepEqual(full.value.findings[0].search_scope.failed_source_types, ["our_data"]);
+
+      // Data bought on its own afterwards was read all the same
+      for (const question of ["traffic.channels", "search.overview", "search.top_keywords"]) {
+        await runtime.siteResearch.writeFinding("example.com", {
+          layer: "private",
+          findingId: `d-${question}`,
+          question,
+          param: null,
+          level: "quick",
+          status: "not_found",
+          state: "valid",
+          claimType: null,
+          value: null,
+          statement: "Nothing was found.",
+          subItems: null,
+          extra: null,
+          evidenceNos: [],
+          source: "data_service",
+          planId: null,
+          assignmentId: null,
+          asOf: new Date().toISOString().slice(0, 10),
+          registryVersion: runtime.registry.version,
+        });
+      }
+      const bought = await call("record_findings", {
+        plan_id: planId,
+        card: "acquisition",
+        findings: [{ ...none, base_version: unclear.value.findings[0].version }],
+      });
+      assert.equal(bought.value.findings[0].result, "accepted", JSON.stringify(bought.value.findings[0]));
     } finally {
       close();
     }

@@ -349,6 +349,17 @@ describe("posts cited by their own number", () => {
     assert.equal((await send()).evidence.find((e) => e.ref === "q2").evidence_id, checked.evidence_id);
   });
 
+  it("opens a post by the number it had, after a later plan asked the same again", async () => {
+    const first = (await call("query_data_source", { plan_id: planId, question: "social.mentions", refs: ["s1-1"] })).results[0].records;
+    await call("confirm_teardown_plan", { action: "cancel", plan_id: planId });
+    const plan = await call("plan_teardown", { site: "acme.example", mode: "full", host: { browser: false, subagents: false } });
+    planId = (await call("confirm_teardown_plan", { plan_token: plan.plan_token })).plan_id;
+    const again = (await call("query_data_source", { plan_id: planId, question: "social.mentions", items: [search] })).results[0];
+    assert.notEqual(again.records[0].ref, "s1-1");
+    const old = await call("query_data_source", { plan_id: planId, question: "social.mentions", refs: ["s1-1"] });
+    assert.deepEqual(old.results?.[0].records, first, old.failed);
+  });
+
   it("rejects a cursor it never gave, and paging over several items", async () => {
     const query = { plan_id: planId, question: "social.mentions", items: [search] };
     const bad = await call("query_data_source", { ...query, cursor: "nonsense" });
