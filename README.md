@@ -24,9 +24,9 @@ When you come back later with deeper questions about the same site, a follow-up 
 
 Run a structured teardown on any website using Quiet Winners data and methods in one of three modes:
 
+- `full` (default): every research unit at deep coverage, six chapters, and a five-dimension scorecard.
+- `find-a-direction`: deep research on user voices, acquisition channels, revenue claims, rivals, entry directions, and build effort.
 - `quick`: one-page conclusion only, answering core questions at quick depth.
-- `find-a-direction` (default): deep research on user voices, acquisition channels, revenue claims, rivals, entry directions, and build effort.
-- `full`: every research unit at deep coverage, six chapters, and a five-dimension scorecard.
 
 For targeted questions, pass `focus` shortcuts (such as `how-much-it-makes`) without `mode` to research only those angles, store findings in private site research for reuse, answer directly in chat, and close the plan cleanly without saving a full report — or combine `focus` with `find-a-direction` or `full` (never `quick`). See [docs/tools.md](docs/tools.md) for every tool and parameter.
 

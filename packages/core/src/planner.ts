@@ -16,7 +16,7 @@ import {
   sortedIds,
 } from "./registry.js";
 
-export const DEFAULT_MODE = "find-a-direction";
+export const DEFAULT_MODE = "full";
 const HANDS_ON_UNIT = "hands_on";
 
 export interface ScopeInput {

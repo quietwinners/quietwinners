@@ -11,10 +11,10 @@ Tool descriptions, `next` hints, and error messages explain how each call works 
 
 ## Pick the scope
 
-- Specific question(s): `focus` (takes multiple ids). Answers go in chat.
-- Default, or "should I build something like this?": `find-a-direction`.
+- Default ("tear down example.com", general breakdown): `full` (all six chapters, five-dimension scorecard, and hands-on testing when a browser is available).
+- Entry angle or "should I build something like this?": `find-a-direction`.
 - Fast check on whether a site is worth deeper work: `quick`.
-- Full breakdown with the five-dimension scorecard: `full`.
+- Specific question(s): `focus` (takes multiple ids). Answers go in chat.
 
 Combine `focus` with `find-a-direction` or `full`, never `quick`. Read question counts and credit costs from `plan_teardown`, never from memory.
 
@@ -24,14 +24,18 @@ Hosted teardowns run by Quiet Winners (`request_hosted_teardown`, cloud version)
 
 ## Flow
 
-1. **Plan**: if no site was named, suggest three from `search_leaderboard` (cloud version) or ask which site (self-hosted server). Otherwise call `plan_teardown` with a truthful `host` and `skill_version` `0.1.0`. On the cloud version, if `official_report.exists` is `true`:
+1. **Plan**: if no site was named, suggest three from `search_leaderboard` (cloud version) or ask which site (self-hosted server). Otherwise call `plan_teardown` with a truthful `host` and `skill_version` `0.1.0` (defaulting to `mode` `full` unless the user asked for entry angles, a fast check, or specific questions). On the cloud version, if `official_report.exists` is `true`:
    - Already bought (`official_report.purchased` `true`): suggest reading it first with `get_teardown_report` before spending on a fresh run.
-   - Not yet bought: do not call `get_teardown_report` preemptively just to quote — `official_report` already carries the data issue (`issue`, `data_as_of`), `price_credits`, languages, chapter count, and scorecard flag, and `full_mode_comparison` (when the requested mode is narrower than `full`) gives the equivalent `full` self-run cost and duration.
-2. **Ask**: keep the approval message short, plain, and easy to decide on — not a billing spec sheet. Quote exact `quote.credits` (plus a one-phrase ceiling note for `quote.max_credits`), `quote.balance_credits`, rough wait time (`host_effort.minutes_low`–`minutes_high`), and rough AI token effort (`host_effort.tokens_low`–`tokens_high`, mostly cached reads). Skip internal breakdown details unless asked (`reserve_on_confirm`, `max_credits_min`–`max_credits_max`, new/reused/background question counts, per-screenshot math, or Site Research vs. My reports storage mechanics), and never dump raw field names or internal IDs. Mention hands-on testing only where it matters (such as skipped due to no browser on `full`, or out of scope on narrower modes).
-   - **When an unpurchased official report exists**, lay out the choice clearly across **price, time & AI quota, data freshness, and completeness**:
-     1. **Unlock the official report** (`official_report.price_credits`, instant, zero AI quota): finished six-chapter report with five-dimension scorecard and cited evidence; state its data period (`official_report.issue` / `data_as_of`) plainly so the user can judge how recent it is.
-     2. **Run a fresh self-run teardown** (`quote.credits`, capped at `quote.max_credits`, `minutes_low`–`minutes_high` min, AI tokens): gathers live public info and fresh data from scratch (locked official findings are not reused). Be realistic about duration — `find-a-direction` typically takes 20–40 min and a `full` six-chapter teardown takes much longer than a few minutes (often 25–55+ min with parallel subagents, or 45–75+ min without). If the requested scope is narrower than `full`, state what it leaves out relative to the official six-chapter scorecard report and note the equivalent `full` self-run cost and duration from `full_mode_comparison`.
-     3. **Check only recent changes** (especially when `official_report.issue` is an older month): offer a targeted `focus` run on 1–2 specific angles (such as recent traffic, pricing, or new rivals) as the quickest, lowest-cost way to see what changed.
+   - Not yet bought: do not call `get_teardown_report` preemptively just to quote — `official_report` already carries `data_as_of`, `issue`, `price_credits`, languages, chapter count, and scorecard flag.
+2. **Ask**: keep the approval message short, plain, and low-friction — never a billing spec sheet or a multi-mode matrix. Quote exact `quote.credits` (plus a brief ceiling note for `quote.max_credits`), `quote.balance_credits`, rough wait time (`host_effort.minutes_low`–`minutes_high` — be realistic that `full` takes tens of minutes, not a few minutes), and rough AI token effort (`host_effort.tokens_low`–`tokens_high`, mostly cached reads). Skip internal breakdown details unless asked (`reserve_on_confirm`, `max_credits_min`–`max_credits_max`, new/reused/background question counts, per-screenshot math, or storage mechanics), and never dump raw field names or internal IDs. Mention hands-on testing only where relevant (such as skipped due to no browser on `full`).
+   - **When an unpurchased official report exists**, keep it to a crisp **two-way choice** (never add a third numbered option and never list both `find-a-direction` and `full` side by side unless the user explicitly asked for a narrower mode):
+     1. **Unlock the official report** (`official_report.price_credits`, instant, zero AI quota): complete six-chapter report with five-dimension scorecard, citing `official_report.data_as_of`. Judge freshness from `data_as_of` vs. today (products iterate fast):
+        - **≤ 60 days**: state `data_as_of` plainly with no staleness warning, and mark the official report as recommended.
+        - **61–90 days**: gently note the data is 2–3 months old and traffic, pricing, or rivals may have shifted (and mention they can also check recent changes via `focus` or run fresh).
+        - **> 90 days**: clearly flag the report as dated and **drop the recommended label** from the official report; note that a fresh self-run teardown is better if they care about current status.
+     2. **Run a fresh self-run teardown** in the requested scope (`quote.credits`, capped at `quote.max_credits`, `minutes_low`–`minutes_high` min, AI tokens): gathers live public info and fresh data from scratch. Only mention `full_mode_comparison` briefly if the user asked for a mode narrower than `full`.
+     - Close with **one light closing line** (not a numbered option) letting them know they can ask for a faster check (`quick`), entry-angle focus (`find-a-direction`), or a single specific question (`focus`) instead.
+   - **When no official report exists**, share the concise quote for the requested scope and close with the same one-line note offering lighter modes (`quick`, `find-a-direction`, or `focus`) if they only want a faster peek.
    - On the cloud version, if balance is short (`quote.enough_balance` `false`), state the shortfall, suggest a narrower scope or lower `max_credits`, and share `top_up_url` and `plans_url` from `ADD_CREDITS`. Wait for approval unless `quote.credits` is `0`.
 3. **Confirm**: call `confirm_teardown_plan` (`action` `confirm`, `plan_token`). Hold onto `plan_id`, `task_id`, and finalized `assignments` (the quote preview is provisional) and pass `plan_id` on every later call.
 4. **Collect**: read the homepage and pricing page while automatic sources run, then poll `get_task_result` after `retry_after_seconds`. A failed source is a gap, not a blocker. When finished, share a quick 2-3 sentence read on what stood out.

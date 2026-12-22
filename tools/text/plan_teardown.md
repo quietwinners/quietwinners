@@ -6,19 +6,19 @@ Plan and quote a site teardown
 
 ## Description
 
-For the main agent: calculate the scope, task preview, data lists, and credit quote for a Quiet Winners website teardown, returning a signed `plan_token`. Read-only: creates no plan and spends or reserves nothing.
+For the main agent: calculate the scope, task preview, data lists, and credit quote for a Quiet Winners site teardown, returning a signed `plan_token`. Read-only: spends or reserves nothing.
 
-Use when the user asks to tear down a site, see how it grew or makes money, or decide whether to build something similar. Use `lookup_site_traffic` for traffic/age or `get_teardown_report` for an official report.
+Use when the user asks to tear down a site, see how it grew or makes money, or decide whether to build one. Default `mode` is `full` unless they ask for entry angles (`find-a-direction`), a fast check (`quick`), or `focus`. Use `lookup_site_traffic` for traffic/age or `get_teardown_report` for an official report.
 
-Returns `scope`, `assignments_preview` (provisional), `auto_fetched_on_confirm`, `agent_triggered_sources`, `usage_charges` (`site_screenshots` on `find-a-direction`/`full`; `evidence_screenshots` bill as used; `quote_check_fetches` cost zero credits up to the cap), `judgments`, `quote`, `host_effort` (`questions`, `tokens_low`-`tokens_high`, `minutes_low`-`minutes_high` — full runs take tens of minutes), `official_report` (`issue`, `data_as_of`, `price_credits`, `languages`, `chapters_count`, `has_scorecard`), optional `full_mode_comparison`, and `plan_token`.
+Returns `scope`, `assignments_preview`, `auto_fetched_on_confirm`, `agent_triggered_sources`, `usage_charges` (`site_screenshots`, `evidence_screenshots`, `quote_check_fetches` at zero credits up to the cap), `judgments`, `quote`, `host_effort` (`questions`, `tokens_low`-`tokens_high`, `minutes_low`-`minutes_high`), `official_report` (`issue`, `data_as_of`, `price_credits`, `languages`, `chapters_count`, `has_scorecard`), optional `full_mode_comparison`, and `plan_token`.
 
-Share exact `quote.credits`, cap (`quote.max_credits`), `quote.balance_credits`, wait time, and AI effort plainly without internal reservation or question breakdowns; confirm only after approval (or directly if 0). If `official_report.purchased` is true, suggest reading it first. If `official_report.exists` and not purchased, skip calling `get_teardown_report` just to quote; compare `official_report.price_credits` (instant, zero AI quota, noting `issue`/`data_as_of`) against `quote.credits` (plus `full_mode_comparison`) and offer `focus` for recent changes. If `quote.enough_balance` is false, share `ADD_CREDITS` links.
+Share exact `quote.credits`, cap (`quote.max_credits`), `quote.balance_credits`, wait time, and AI effort plainly without reservation/question breakdowns; confirm only after approval (or directly if 0). If `official_report.purchased`, suggest reading it first. If `official_report.exists` and not purchased, skip `get_teardown_report` just to quote and offer a two-way choice: `official_report.price_credits` (instant, zero AI quota; by `data_as_of`, recommend <=60d, note shifts 61-90d, flag dated >90d without recommending) vs. `quote.credits` (note `full_mode_comparison` only if narrower). If short, share `ADD_CREDITS`.
 
 Examples:
 ```json
+{"site":"example.com","mode":"full","host":{"browser":true,"subagents":true},"skill_version":"0.1.0"}
 {"site":"example.com","mode":"find-a-direction","host":{"browser":true,"subagents":true},"skill_version":"0.1.0"}
 {"site":"example.com","focus":["how-much-it-makes"],"host":{"browser":false,"subagents":false}}
-{"site":"example.com","mode":"full","host":{"browser":true,"subagents":true},"skill_version":"0.1.0"}
 ```
 
 ## Local description
@@ -33,16 +33,16 @@ Call `confirm_teardown_plan` with `plan_token` right away: nothing needs approva
 
 Examples:
 ```json
+{"site":"example.com","mode":"full","host":{"browser":true,"subagents":true},"skill_version":"0.1.0"}
 {"site":"example.com","mode":"find-a-direction","host":{"browser":true,"subagents":true},"skill_version":"0.1.0"}
 {"site":"example.com","focus":["how-much-it-makes"],"host":{"browser":false,"subagents":false}}
-{"site":"example.com","mode":"quick","host":{"browser":true,"subagents":true},"skill_version":"0.1.0"}
 ```
 
 ## Parameters
 
 ### mode
 
-Teardown preset: `quick` (one-page summary with `quick` answers only, lowest cost), `find-a-direction` (default; one-page summary plus deep work on voices, acquisition, revenue claims, rivals, entry angles, and build cost), or `full` (all units at `deep`, six chapters, and scorecard). Passing only `focus` scopes strictly to those angles without `one_pager` or automatic screenshots. Never combine `quick` with `focus`.
+Teardown preset: `full` (default; all units at `deep`, six chapters, and scorecard), `find-a-direction` (one-page summary plus deep work on voices, acquisition, revenue claims, rivals, entry angles, and build cost), or `quick` (one-page summary with `quick` answers only, lowest cost). Passing only `focus` scopes strictly to those angles without `one_pager` or automatic screenshots. Never combine `quick` with `focus`.
 
 ### focus
 
