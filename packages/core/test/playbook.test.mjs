@@ -24,6 +24,7 @@ import {
   findSameSourcePlaybooks,
   formatPlaybookVersionLabel,
   isPlaybookChangeType,
+  mcpToolDefinition,
   mergePlaybookMyNotes,
   mergePlaybookStepNotes,
   nextPlaybookVersionLabel,
@@ -1559,6 +1560,17 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.deepEqual(codes({ update_steps: [{ title: "x" }] }), ["INVALID_STEP_ID patch.update_steps[0].id"]);
     assert.deepEqual(codes({ update_steps: [{ id: "s1", title: "x" }, { id: "s1", detail: "y" }] }), ["DUPLICATE_STEP_ID patch.update_steps[1].id"]);
     assert.deepEqual(codes({ update_steps: [{ id: "s1", title: "x" }], set_steps: before.how_to.steps }), ["PATCH_CONFLICT patch.set_steps"]);
+
+    // A message only names patch keys the call takes: a review corrects the entry in place and adds no cases or steps.
+    const reviewKeys = Object.keys(mcpToolDefinition("verify_my_playbook").inputSchema.properties.patch.properties);
+    for (const patch of [{ update_proof: [{ index: 9, caveat: "x" }] }, { update_steps: [{ id: "s9", title: "x" }] }]) {
+      const said = (recordHistory) =>
+        applyPlaybookEvolutionPatch(base, patch, { action: "REFINE", changeReason: "Fix one field", todayIso: "2026-12-22T00:00:00Z", recordHistory })
+          .issues[0].message;
+      assert.match(said(true), /; use append_(proof|steps) for a new one\.$/);
+      const named = said(false).match(/\b(?:append|add|set|update|mark)_\w+/g) ?? [];
+      assert.deepEqual(named.filter((key) => !reviewKeys.includes(key)), [], said(false));
+    }
 
     // Null clears optional fields only: clearing a required one is still refused when the entry is validated.
     const emptied = run({ update_proof: [{ index: 0, takeaway: null }] });

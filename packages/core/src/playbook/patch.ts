@@ -272,6 +272,8 @@ export function applyPlaybookEvolutionPatch(
 ): ApplyEvolutionResult {
   const issues: PlaybookValidationIssue[] = [];
   const shouldRecordHistory = options.recordHistory !== false;
+  // A review corrects the entry in place: its patch takes no new cases or steps
+  const forANewOne = (key: string) => (shouldRecordHistory ? `; use ${key} for a new one` : "");
   const reason = options.changeReason.trim();
   if (shouldRecordHistory && reason.length < 3) {
     issues.push({
@@ -563,7 +565,7 @@ export function applyPlaybookEvolutionPatch(
             path: `${path}.index`,
             message: seen.has(index)
               ? `Case ${index} is updated twice in this patch; put all its changes in one item.`
-              : `${path}.index must be the position of a listed case, counting from 0 (this playbook has ${listed}); use append_proof for a new one.`,
+              : `${path}.index must be the position of a listed case, counting from 0 (this playbook has ${listed})${forANewOne("append_proof")}.`,
           });
           return;
         }
@@ -675,7 +677,7 @@ export function applyPlaybookEvolutionPatch(
             path: `${path}.id`,
             message: seen.has(id)
               ? `Step "${id}" is updated twice in this patch; put all its changes in one item.`
-              : `${path}.id must be the id of a listed step (${[...currentStepIds].join(", ") || "none"}); use append_steps for a new one.`,
+              : `${path}.id must be the id of a listed step (${[...currentStepIds].join(", ") || "none"})${forANewOne("append_steps")}.`,
           });
           return;
         }

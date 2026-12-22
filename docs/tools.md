@@ -1567,7 +1567,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `applies_to` | object | no |  | Optional corrected geographic or language applicability (`markets` and `languages`) applied in place during `submit`. |
 | `applies_to.markets` | array of string | no | at most 30 items | Optional list of two-letter ISO country codes (such as US or GB). |
 | `applies_to.languages` | array of string | no | at most 20 items | Optional list of BCP 47 language tags (such as en or zh-Hans). |
-| `patch` | object | no |  | Optional fixes to the text, applied in place during `submit` without changing `base_version`, `version_label`, or `content.history`. For a small fix use `update_proof`, `update_steps`, or `update_sources`; a `set_` key replaces the whole field. Status, links between playbooks, and the official base are changed with `update_my_playbook`. |
+| `patch` | object | no |  | Optional fixes to the text, applied in place during `submit` without changing `base_version`, `version_label`, or `content.history`. For a small fix use `update_proof`, `update_steps`, or `update_sources`; keys such as `set_steps` replace the whole field. Status, links between playbooks, and the official base are changed with `update_my_playbook`. |
 | `patch.evidence_level` | one of `L1`, `L2`, `L3`, `L4`, `L5` | no |  | Optional updated evidence level (`L1` through `L5`). |
 | `patch.set_tags` | array of string | no | at most 3 items | Optional replacement catalog tag slug list (1 to 3 active, 0 to 3 draft; first is primary). |
 | `patch.set_conditions` | object or null | no |  | Optional replacement conditions object (`budget`, `cadence`, `team_size`, `time_to_results`), or null to clear. |

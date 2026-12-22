@@ -126,7 +126,7 @@ Optional list of BCP 47 language tags (such as en or zh-Hans).
 
 ### patch
 
-Optional fixes to the text, applied in place during `submit` without changing `base_version`, `version_label`, or `content.history`. For a small fix use `update_proof`, `update_steps`, or `update_sources`; a `set_` key replaces the whole field. Status, links between playbooks, and the official base are changed with `update_my_playbook`.
+Optional fixes to the text, applied in place during `submit` without changing `base_version`, `version_label`, or `content.history`. For a small fix use `update_proof`, `update_steps`, or `update_sources`; keys such as `set_steps` replace the whole field. Status, links between playbooks, and the official base are changed with `update_my_playbook`.
 
 ### patch.evidence_level
 
