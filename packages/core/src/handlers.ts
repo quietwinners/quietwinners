@@ -6761,6 +6761,7 @@ export function createToolDispatcher(ports: CorePorts) {
     } catch (error) {
       if (!(error instanceof McpToolError)) throw error;
       const { data, next, message } = toolCaseOutcome(name, {
+        code: error.code,
         data: error.data,
         next: error.next,
         message: error.detailMessage,

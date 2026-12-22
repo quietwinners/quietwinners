@@ -30,8 +30,11 @@ function renameField(value: unknown, from: string, to: string, list = ""): unkno
   if (Array.isArray(value)) {
     const items = value.map((item) => renameField(item, from, to));
     if (!CASE_LISTS.has(list)) return items;
+    // One that already has the other name keeps both, so a check still sees the field it does not know
     return items.map((item) =>
-      isRecord(item) ? Object.fromEntries(Object.entries(item).map(([key, child]) => [key === from ? to : key, child])) : item,
+      isRecord(item) && !(to in item)
+        ? Object.fromEntries(Object.entries(item).map(([key, child]) => [key === from ? to : key, child]))
+        : item,
     );
   }
   if (!isRecord(value)) return value;

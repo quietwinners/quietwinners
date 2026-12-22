@@ -117,8 +117,30 @@ describe("a website has one name", () => {
       const { playbook } = (await call("get_my_playbooks", { private_playbook_id: `local_pb_by-hand-${name}` })).value;
       assert.equal(playbook.content.proof[0].site, "hand.example.com", name);
     }
-    const audit = (await call("get_my_playbooks", { mode: "audit" })).value;
-    assert.ok(!JSON.stringify(audit).includes("UNKNOWN_FIELD"), JSON.stringify(audit));
+    const audit = async () => JSON.stringify((await call("get_my_playbooks", { mode: "audit" })).value);
+    assert.ok(!(await audit()).includes("UNKNOWN_FIELD"), await audit());
+    // Both at once is a mistake to report, not one to settle by dropping either
+    writeFileSync(join(dir, "playbooks", "by-hand-both.yaml"), yaml("site").replace("      outcome:", "      host: other.example.com\n      outcome:"));
+    assert.match(await audit(), /UNKNOWN_FIELD/);
+  });
+
+  it("is what an error calls it, in its message as well as in the issues", async () => {
+    writeFileSync(
+      join(dir, "playbooks", "wrong-type.yaml"),
+      "title: Wrong type\nsummary: x\ncontent:\n  entry_kind: tactic\n  knowledge_status: draft\n  evidence_level: L4\n  tags: []\n  proof:\n    - subject: Example\n      site: [1, 2]\n      outcome: positive\n      takeaway: It worked.\n      quotes: []\n",
+    );
+    const refused = await call("update_my_playbook", {
+      action: "evolve",
+      private_playbook_id: "local_pb_wrong-type",
+      base_version: 1,
+      evolution_action: "REFINE",
+      change_type: "wording",
+      change_reason: "Shorter summary.",
+      patch: { update_proof: [{ index: 0, takeaway: "It worked twice." }] },
+    });
+    assert.ok(refused.error, JSON.stringify(refused));
+    assert.match(refused.error.message, /proof\[0\]\.site/);
+    assert.ok(!JSON.stringify(refused.error).includes("proof[0].host"), JSON.stringify(refused.error));
   });
 
   it("leaves the whole hand-written text out when only some sections are asked for", async () => {
@@ -129,6 +151,9 @@ describe("a website has one name", () => {
     const read = async (fields) => (await call("get_my_playbooks", { private_playbook_id: "local_pb_own-words", ...(fields ? { fields } : {}) })).value.playbook;
     assert.match((await read()).body_markdown, /only this file has/);
     assert.ok(!("body_markdown" in (await read(["proof"]))));
+    const official = async (fields) => (await call("get_playbook", { playbook_id: "own-words", ...(fields ? { fields } : {}) })).value.playbook;
+    assert.match((await official()).body_markdown, /only this file has/);
+    assert.ok(!("body_markdown" in (await official(["proof"]))));
   });
 });
 
