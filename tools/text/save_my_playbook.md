@@ -138,7 +138,7 @@ Source citation id in `content.sources` (such as R1).
 
 ### content.why_it_works_quotes[].text
 
-One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
+One continuous passage copied exactly from the source, in its original language, no longer than it takes to prove the point. No "..." joins; one list item per quote.
 
 ### content.why_it_works_quotes[].from_image
 
@@ -150,11 +150,11 @@ Only when the source lays out a real multi-stage funnel or loop.
 
 ### content.flow[].label
 
-Short step name (up to 80 characters).
+Short step name, a few words.
 
 ### content.flow[].sub
 
-Optional brief subtitle (up to 120 characters).
+Optional brief subtitle.
 
 ### content.proof
 
@@ -198,7 +198,7 @@ Source citation id in `content.sources` (such as R1).
 
 ### content.proof[].quotes[].text
 
-One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
+One continuous passage copied exactly from the source, in its original language, no longer than it takes to prove the point. No "..." joins; one list item per quote.
 
 ### content.proof[].quotes[].from_image
 
@@ -214,7 +214,7 @@ Optional Quiet Winners data sources backing the metric (`live_traffic_lookup`, `
 
 ### content.comparison_table
 
-Optional 2 to 6 row by 2 to 4 column table for benchmarks, tiers, or trade-offs from sources. Use it whenever one case, main or supporting, holds three or more pairs of numbers (before and after, version A and B, a site and its industry average; prices and terms count) or compares three or more options on two or more metrics; `summary` and `proof` then name only the headline pair. Skip it for one or two pairs, or for lifts with no baseline.
+Optional table for benchmarks, tiers, or trade-offs from sources. A phone fits about 4 columns; leave out rows that do not help the reader decide. Use it whenever one case, main or supporting, holds three or more pairs of numbers (before and after, version A and B, a site and its industry average; prices and terms count) or compares three or more options on two or more metrics; `summary` and `proof` then name only the headline pair. Skip it for one or two pairs, or for lifts with no baseline.
 
 ### content.comparison_table.caption
 
@@ -222,11 +222,11 @@ Optional short heading for the table.
 
 ### content.comparison_table.columns
 
-2 to 4 column header labels.
+Column header labels, at least 2.
 
 ### content.comparison_table.rows
 
-2 to 6 rows matching `columns`.
+At least 2 rows, each with one cell per column.
 
 ### content.comparison_table.rows[].cells
 
@@ -242,7 +242,7 @@ Source citation id in `content.sources`.
 
 ### content.comparison_table.quotes[].text
 
-One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
+One continuous passage copied exactly from the source, in its original language, no longer than it takes to prove the point. No "..." joins; one list item per quote.
 
 ### content.comparison_table.quotes[].from_image
 
@@ -398,7 +398,7 @@ Source citation id in `content.sources`.
 
 ### content.conflicts[].side_a_quotes[].text
 
-One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
+One continuous passage copied exactly from the source, in its original language, no longer than it takes to prove the point. No "..." joins; one list item per quote.
 
 ### content.conflicts[].side_a_quotes[].from_image
 
@@ -414,7 +414,7 @@ Source citation id in `content.sources`.
 
 ### content.conflicts[].side_b_quotes[].text
 
-One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
+One continuous passage copied exactly from the source, in its original language, no longer than it takes to prove the point. No "..." joins; one list item per quote.
 
 ### content.conflicts[].side_b_quotes[].from_image
 
@@ -470,7 +470,7 @@ Official version reviewed.
 
 ### content.official_relations[].reason
 
-Evidence-backed explanation (3 to 1,000 characters).
+Evidence-backed explanation.
 
 ### content.related
 

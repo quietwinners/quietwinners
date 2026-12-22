@@ -53,6 +53,7 @@ import {
   serializeYamlObject,
   validatePlaybookContent,
   validatePlaybookMyNotes,
+  playbookSizeProblem,
 } from "../dist/browser.js";
 
 function validActiveContent(overrides = {}) {
@@ -798,7 +799,7 @@ describe("@quietwinners/core/playbook engine", () => {
     );
   });
 
-  test("rejects inline [R#]/[Inference]/[Unverified] on new writes, keeps [label](R#), and validates quote length limits", () => {
+  test("rejects inline [R#]/[Inference]/[Unverified] on new writes, and keeps [label](R#)", () => {
     const base = validActiveContent();
     const withBracketRefs = validActiveContent({
       why_it_works: ["Combined insight from both sources [R1, R2]."],
@@ -826,24 +827,46 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(rejectedNew.ok, false);
     assert.ok(rejectedNew.issues.some((i) => i.code === "DEPRECATED_INLINE_TAG" && i.path === "content.why_it_works[0]"));
 
-    const overLongQuote = validActiveContent({
-      proof: [
-        {
-          ...base.proof[0],
-          quotes: [{ ref: "R1", text: "a".repeat(501) }],
-        },
-      ],
-    });
-    const longRes = validatePlaybookContent(overLongQuote, { title: "Overlong Quote", scope: "private" });
-    assert.equal(longRes.ok, false);
-    assert.ok(longRes.issues.some((i) => i.code === "TOO_LONG" && i.path === "content.proof[0].quotes[0].text"));
-
     const danglingLink = validActiveContent({
       why_it_works: ["Cites [missing link](R9)."],
     });
     const badRes = validatePlaybookContent(danglingLink, { title: "Dangling Link Ref" });
     assert.equal(badRes.ok, false);
     assert.ok(badRes.issues.some((i) => i.code === "DANGLING_REFERENCE" && i.message.includes("(R9)")));
+  });
+
+  test("accepts long and numerous content: how much to write is advice, not a limit", () => {
+    const base = validActiveContent();
+    const quotes = Array.from({ length: 14 }, (_, i) => ({ ref: "R1", text: `Passage ${i}: ${"words ".repeat(140)}end.` }));
+    const generous = validActiveContent({
+      why_it_works_quotes: quotes,
+      flow: Array.from({ length: 9 }, (_, i) => ({ label: `Step ${i} ${"label ".repeat(20)}`, sub: "sub ".repeat(40) })),
+      proof: [{ ...base.proof[0], when: "late in the year ".repeat(8), caveat: "One launch. ".repeat(60), quotes }],
+      comparison_table: {
+        columns: ["Metric", "A", "B", "C", "D", "E"],
+        rows: Array.from({ length: 12 }, (_, i) => ({ cells: [`Row ${i}`, "1", "2", "3", "4", "5"] })),
+        quotes,
+      },
+    });
+    const res = validatePlaybookContent(generous, { title: "T".repeat(300), summary: "S".repeat(900), scope: "private" });
+    assert.equal(res.ok, true, JSON.stringify(res.issues?.slice(0, 5)));
+    assert.equal(res.content.proof[0].quotes.length, 14);
+    assert.equal(res.content.comparison_table.rows.length, 12);
+
+    // A table still has to be a table: every row has one cell per column, and there is something to compare.
+    const codes = (table) =>
+      validatePlaybookContent(validActiveContent({ comparison_table: { quotes: quotes.slice(0, 1), ...table } }), { title: "Table" }).issues.map(
+        (i) => i.code,
+      );
+    assert.ok(codes({ columns: ["Metric", "A"], rows: [{ cells: ["x", "1"] }] }).includes("TOO_FEW_ITEMS"));
+    assert.ok(codes({ columns: ["Metric", "A"], rows: [{ cells: ["x", "1"] }, { cells: ["y"] }] }).includes("COLUMN_MISMATCH"));
+
+    // Total size is the only limit, and going over says by how much and what to do.
+    assert.equal(playbookSizeProblem({ title: "Fits", summary: "", content: { ...generous, why_it_works_quotes: [], comparison_table: null } }), null);
+    assert.match(
+      playbookSizeProblem({ title: "Big", content: { proof: "x".repeat(40 * 1024) } }),
+      /^is 41 KB in total, and a playbook holds at most 32 KB; shorten the quotes or split it into two playbooks$/,
+    );
   });
 
   test("parses YAML document markers, wrapped plain scalars, inline comments, and flow mappings while rejecting malformed YAML", () => {

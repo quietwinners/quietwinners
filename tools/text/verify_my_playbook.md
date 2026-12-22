@@ -6,11 +6,11 @@ Verify a private playbook against its original sources
 
 ## Description
 
-Verify a saved or updated Quiet Winners private playbook against its original source pages before releasing its shareable `url`. Spends no credits. Call `inspect` first so the server fetches every public source URL, checks every quote verbatim against its cited source page, and returns a version-bound `review_token`, a sanitized draft (without private source notes, revision history, or project logs), project briefs (`project_id`, `name`, `my_domain`, `pitch`), source overviews and bounded matched-quote excerpts (under 40,000 characters), unmatched quotes, the 9-question review checklist, and a `submit_template` to fill in and send back. If fetching is still in progress (`fetching`), call `inspect` again right away. Use `read_source` with `source_ref` and `page` (about 30,000 characters per page) or `query` to read full source pages — always read full pages for official platform/store/card rules before `q5`, and inspect any source flagged `possible_unreadable_page`. Then call `submit` with the `review_token` from `inspect`, answers to all 9 questions (`checks`), optional `unreadable_sources` (only for zero-match pages confirmed unreadable), and any in-place fixes (`title`, `summary`, `applies_to`, `patch`, or `my_notes`); fixes do not bump `base_version`, `version_label`, or `content.history`. If the playbook changed after `inspect`, `submit` fails with `PRIVATE_PLAYBOOK_VERSION_CONFLICT` so you re-run `inspect`. Once every quote on readable pages matches verbatim, the server marks the playbook verified and returns its `url`. Checking against the source is part of saving: in your reply, give the result (the linked title), not the process; if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not.
+Verify a saved or updated Quiet Winners private playbook against its original source pages before releasing its shareable `url`. Spends no credits. Call `inspect` first so the server fetches every public source URL, checks every quote verbatim against its cited source page, and returns a version-bound `review_token`, a sanitized draft (without private source notes, revision history, or project logs), project briefs (`project_id`, `name`, `my_domain`, `pitch`), source overviews and bounded matched-quote excerpts (under 40,000 characters), unmatched quotes with the closest passage on the page, the 9-question review checklist, and a `submit_template` to fill in and send back. If fetching is still in progress (`fetching`), call `inspect` again right away. Use `read_source` with `source_ref` and `page` (about 30,000 characters per page) or `query` to read full source pages — always read full pages for official platform/store/card rules before `q5`, and inspect any source flagged `possible_unreadable_page`. Then call `submit` with the `review_token` from `inspect`, answers to all 9 questions (`checks`), optional `accept_closest` (unmatched quotes to replace with that passage), optional `unreadable_sources` (only for zero-match pages confirmed unreadable), and any in-place fixes (`title`, `summary`, `applies_to`, `patch`, or `my_notes`); fixes do not bump `base_version`, `version_label`, or `content.history`. If the playbook changed after `inspect`, `submit` fails with `PRIVATE_PLAYBOOK_VERSION_CONFLICT` so you re-run `inspect`. Once every quote on readable pages matches verbatim, the server marks the playbook verified and returns its `url`. Checking against the source is part of saving: in your reply, give the result (the linked title), not the process; if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not.
 
 ## Local description
 
-Verify a saved or updated Quiet Winners private playbook (`local_pb_<slug>`) on this self-hosted server against its original source pages before releasing its local viewer `url`. Spends no credits. Call `inspect` first so the server fetches public source URLs, checks every quote verbatim against its cited source page, and returns a version-bound `review_token`, a sanitized draft (without private source notes, revision history, or project logs), local project briefs (`project_id`, `name`, `my_domain`, `pitch`), source overviews and bounded matched-quote excerpts (under 40,000 characters), unmatched quotes, the 9-question review checklist, and a `submit_template` to fill in and send back. If fetching is still in progress (`fetching`), call `inspect` again right away. Use `read_source` with `source_ref` and `page` (about 30,000 characters per page) or `query` to read full source pages — always read full pages for official platform/store/card rules before `q5`, and inspect any source flagged `possible_unreadable_page`. Then call `submit` with the `review_token` from `inspect`, answers to all 9 questions (`checks`), optional `unreadable_sources` (only for zero-match pages confirmed unreadable), and any in-place fixes (`title`, `summary`, `applies_to`, `patch`, or `my_notes`); fixes do not bump `base_version`, `version_label`, or `content.history`. If the playbook changed after `inspect`, `submit` fails with `PRIVATE_PLAYBOOK_VERSION_CONFLICT` so you re-run `inspect`. Once every quote on readable pages matches verbatim, the server marks the playbook verified and returns its `url`. Checking against the source is part of saving: in your reply, give the result (the linked title), not the process; if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not.
+Verify a saved or updated Quiet Winners private playbook (`local_pb_<slug>`) on this self-hosted server against its original source pages before releasing its local viewer `url`. Spends no credits. Call `inspect` first so the server fetches public source URLs, checks every quote verbatim against its cited source page, and returns a version-bound `review_token`, a sanitized draft (without private source notes, revision history, or project logs), local project briefs (`project_id`, `name`, `my_domain`, `pitch`), source overviews and bounded matched-quote excerpts (under 40,000 characters), unmatched quotes with the closest passage on the page, the 9-question review checklist, and a `submit_template` to fill in and send back. If fetching is still in progress (`fetching`), call `inspect` again right away. Use `read_source` with `source_ref` and `page` (about 30,000 characters per page) or `query` to read full source pages — always read full pages for official platform/store/card rules before `q5`, and inspect any source flagged `possible_unreadable_page`. Then call `submit` with the `review_token` from `inspect`, answers to all 9 questions (`checks`), optional `accept_closest` (unmatched quotes to replace with that passage), optional `unreadable_sources` (only for zero-match pages confirmed unreadable), and any in-place fixes (`title`, `summary`, `applies_to`, `patch`, or `my_notes`); fixes do not bump `base_version`, `version_label`, or `content.history`. If the playbook changed after `inspect`, `submit` fails with `PRIVATE_PLAYBOOK_VERSION_CONFLICT` so you re-run `inspect`. Once every quote on readable pages matches verbatim, the server marks the playbook verified and returns its `url`. Checking against the source is part of saving: in your reply, give the result (the linked title), not the process; if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not.
 
 ## Parameters
 
@@ -52,7 +52,11 @@ Why the fetched text is not readable source content (`blocked`, `login_wall`, `e
 
 ### unreadable_sources[].detail
 
-Short explanation of what the fetched text actually contained (2 to 300 characters).
+Short explanation of what the fetched text actually contained.
+
+### accept_closest
+
+Optional list for `action` `submit`: the `path` of each unmatched quote or evidence whose `closest` passage is the one you meant and still supports the claim. The server copies the exact page text for you, so never type a mismatched quote again.
 
 ### checks
 
@@ -68,7 +72,7 @@ Checklist question id (`q1` through `q9`).
 
 ### checks[].note
 
-One short sentence on what you checked, or what you changed when `fixed`, plus any other finding that does not belong in reader-facing text in a few words (2 to 2000 characters).
+One short sentence on what you checked, or what you changed when `fixed`, plus any other finding that does not belong in reader-facing text in a few words.
 
 ### checks[].source_evidence
 
@@ -80,7 +84,7 @@ Source citation id in `content.sources` (such as R1).
 
 ### checks[].source_evidence[].text
 
-Exact continuous passage copied from the cited source page in its original language (up to 500 characters).
+Exact continuous passage copied from the cited source page in its original language. The sentence that shows the fix is right is enough.
 
 ### checks[].source_evidence[].from_image
 
@@ -372,7 +376,7 @@ True if from an image.
 
 ### patch.set_comparison_table
 
-Optional replacement 2 to 6 row comparison table, or null to remove.
+Optional replacement comparison table, or null to remove.
 
 ### patch.set_comparison_table.caption
 
@@ -380,11 +384,11 @@ Optional short heading.
 
 ### patch.set_comparison_table.columns
 
-2 to 4 column header labels.
+Column header labels, at least 2.
 
 ### patch.set_comparison_table.rows
 
-2 to 6 rows matching `columns`.
+At least 2 rows, each with one cell per column.
 
 ### patch.set_comparison_table.rows[].cells
 

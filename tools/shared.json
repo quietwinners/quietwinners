@@ -235,7 +235,7 @@
         "playbook_id": { "$ref": "#/$defs/playbook_id" },
         "version": { "type": "integer", "minimum": 1 },
         "relation": { "$ref": "#/$defs/playbook_official_relation_kind" },
-        "reason": { "type": "string", "minLength": 3, "maxLength": 1000 }
+        "reason": { "type": "string", "minLength": 3 }
       },
       "required": ["playbook_id", "version", "relation", "reason"],
       "additionalProperties": false
@@ -337,7 +337,7 @@
       "type": "object",
       "properties": {
         "ref": { "type": "string", "minLength": 2, "maxLength": 16 },
-        "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "text": { "type": "string", "minLength": 1 },
         "from_image": { "type": "boolean" }
       },
       "required": ["ref", "text"],
@@ -355,8 +355,8 @@
     "playbook_flow_step": {
       "type": "object",
       "properties": {
-        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
-        "sub": { "type": ["string", "null"], "maxLength": 120 }
+        "label": { "type": "string", "minLength": 1 },
+        "sub": { "type": ["string", "null"] }
       },
       "required": ["label"],
       "additionalProperties": false
@@ -367,7 +367,6 @@
         "cells": {
           "type": "array",
           "minItems": 2,
-          "maxItems": 4,
           "items": { "type": "string" }
         }
       },
@@ -381,18 +380,15 @@
         "columns": {
           "type": "array",
           "minItems": 2,
-          "maxItems": 4,
           "items": { "type": "string" }
         },
         "rows": {
           "type": "array",
           "minItems": 2,
-          "maxItems": 6,
           "items": { "$ref": "#/$defs/playbook_comparison_table_row" }
         },
         "quotes": {
           "type": "array",
-          "maxItems": 10,
           "items": { "$ref": "#/$defs/playbook_quote" }
         }
       },
@@ -407,11 +403,10 @@
         "metric": { "type": ["string", "null"] },
         "takeaway": { "type": "string" },
         "host": { "type": ["string", "null"] },
-        "when": { "type": ["string", "null"], "maxLength": 80 },
-        "caveat": { "type": ["string", "null"], "maxLength": 400 },
+        "when": { "type": ["string", "null"] },
+        "caveat": { "type": ["string", "null"] },
         "quotes": {
           "type": "array",
-          "maxItems": 10,
           "items": { "$ref": "#/$defs/playbook_quote" }
         },
         "verified_at": { "type": ["string", "null"] },
@@ -508,7 +503,6 @@
         "project_id": { "type": ["string", "null"], "maxLength": 64 },
         "step_notes": {
           "type": "array",
-          "maxItems": 30,
           "items": { "$ref": "#/$defs/playbook_step_note" }
         },
         "first_test": {
@@ -523,12 +517,10 @@
         },
         "runs": {
           "type": "array",
-          "maxItems": 100,
           "items": { "$ref": "#/$defs/playbook_personal_run" }
         },
         "append_runs": {
           "type": "array",
-          "maxItems": 50,
           "items": { "$ref": "#/$defs/playbook_personal_run" }
         }
       },
@@ -587,12 +579,10 @@
         "side_b": { "type": "string" },
         "side_a_quotes": {
           "type": "array",
-          "maxItems": 10,
           "items": { "$ref": "#/$defs/playbook_quote" }
         },
         "side_b_quotes": {
           "type": "array",
-          "maxItems": 10,
           "items": { "$ref": "#/$defs/playbook_quote" }
         },
         "open_question": { "type": "string" }
@@ -688,13 +678,11 @@
         },
         "why_it_works_quotes": {
           "type": "array",
-          "maxItems": 10,
           "items": { "$ref": "#/$defs/playbook_quote" }
         },
         "flow": {
           "type": "array",
           "minItems": 2,
-          "maxItems": 6,
           "items": { "$ref": "#/$defs/playbook_flow_step" }
         },
         "proof": {
@@ -716,7 +704,6 @@
         "upstream": { "type": ["object", "null"], "properties": { "playbook_id": { "$ref": "#/$defs/playbook_id" }, "version": { "type": "integer", "minimum": 1 } }, "required": ["playbook_id", "version"], "additionalProperties": false },
         "official_relations": {
           "type": "array",
-          "maxItems": 20,
           "items": { "$ref": "#/$defs/playbook_official_relation" }
         },
         "related": {
@@ -865,17 +852,14 @@
         "set_why_it_works": { "type": "array", "items": { "type": "string" } },
         "append_why_it_works_quotes": {
           "type": "array",
-          "maxItems": 10,
           "items": { "$ref": "#/$defs/playbook_quote" }
         },
         "set_why_it_works_quotes": {
           "type": ["array", "null"],
-          "maxItems": 10,
           "items": { "$ref": "#/$defs/playbook_quote" }
         },
         "set_flow": {
           "type": ["array", "null"],
-          "maxItems": 6,
           "items": { "$ref": "#/$defs/playbook_flow_step" }
         },
         "append_proof": { "type": "array", "items": { "$ref": "#/$defs/playbook_proof_item" } },
@@ -891,9 +875,9 @@
               "outcome": { "$ref": "#/$defs/playbook_proof_outcome" },
               "metric": { "type": ["string", "null"] },
               "takeaway": { "type": "string" },
-              "when": { "type": ["string", "null"], "maxLength": 80 },
-              "caveat": { "type": ["string", "null"], "maxLength": 400 },
-              "quotes": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/playbook_quote" } }
+              "when": { "type": ["string", "null"] },
+              "caveat": { "type": ["string", "null"] },
+              "quotes": { "type": "array", "items": { "$ref": "#/$defs/playbook_quote" } }
             },
             "required": ["index"],
             "additionalProperties": false
@@ -906,18 +890,15 @@
             "columns": {
               "type": "array",
               "minItems": 2,
-              "maxItems": 4,
               "items": { "type": "string" }
             },
             "rows": {
               "type": "array",
               "minItems": 2,
-              "maxItems": 6,
               "items": { "$ref": "#/$defs/playbook_comparison_table_row" }
             },
             "quotes": {
               "type": "array",
-              "maxItems": 10,
               "items": { "$ref": "#/$defs/playbook_quote" }
             }
           },
@@ -992,7 +973,6 @@
         "set_upstream": { "type": ["object", "null"], "properties": { "playbook_id": { "$ref": "#/$defs/playbook_id" }, "version": { "type": "integer", "minimum": 1 } }, "required": ["playbook_id", "version"], "additionalProperties": false },
         "set_official_relations": {
           "type": ["array", "null"],
-          "maxItems": 20,
           "items": { "$ref": "#/$defs/playbook_official_relation" }
         },
         "mark_official_checked": { "type": "boolean" },
@@ -1269,10 +1249,9 @@
       "properties": {
         "question": { "$ref": "#/$defs/playbook_review_question_id" },
         "verdict": { "type": "string", "enum": ["ok", "fixed"] },
-        "note": { "type": "string", "minLength": 2, "maxLength": 2000 },
+        "note": { "type": "string", "minLength": 2 },
         "source_evidence": {
           "type": "array",
-          "maxItems": 5,
           "items": { "$ref": "#/$defs/playbook_quote" }
         }
       },
@@ -1324,7 +1303,7 @@
           "type": "string",
           "enum": ["blocked", "login_wall", "empty_shell", "not_text"]
         },
-        "detail": { "type": "string", "minLength": 2, "maxLength": 300 }
+        "detail": { "type": "string", "minLength": 2 }
       },
       "required": ["ref", "reason", "detail"],
       "additionalProperties": false
@@ -1342,6 +1321,15 @@
       "required": ["total", "matched", "not_found", "from_image", "source_unfetchable", "bad_source_url"],
       "additionalProperties": false
     },
+    "playbook_review_closest_passage": {
+      "type": "object",
+      "properties": {
+        "text": { "type": "string" },
+        "differences": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["text", "differences"],
+      "additionalProperties": false
+    },
     "playbook_review_unmatched_quote": {
       "type": "object",
       "properties": {
@@ -1350,7 +1338,8 @@
         "url": { "type": ["string", "null"] },
         "text": { "type": "string" },
         "reason": { "type": "string", "enum": ["not_found", "bad_source_url"] },
-        "detail": { "type": "string" }
+        "detail": { "type": "string" },
+        "closest": { "$ref": "#/$defs/playbook_review_closest_passage" }
       },
       "required": ["path", "ref", "url", "text", "reason", "detail"],
       "additionalProperties": false
@@ -1371,14 +1360,16 @@
     "playbook_review_unmatched_evidence": {
       "type": "object",
       "properties": {
+        "path": { "type": "string" },
         "question": { "$ref": "#/$defs/playbook_review_question_id" },
         "ref": { "type": "string" },
         "url": { "type": ["string", "null"] },
         "text": { "type": "string" },
         "reason": { "type": "string", "enum": ["not_found", "bad_source_url", "unknown_ref"] },
-        "detail": { "type": "string" }
+        "detail": { "type": "string" },
+        "closest": { "$ref": "#/$defs/playbook_review_closest_passage" }
       },
-      "required": ["question", "ref", "url", "text", "reason", "detail"],
+      "required": ["path", "question", "ref", "url", "text", "reason", "detail"],
       "additionalProperties": false
     },
     "playbook_review_draft": {

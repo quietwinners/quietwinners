@@ -590,9 +590,6 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     assert.ok(validatePlaybookReviewChecks(template.checks, checkOptions).issues.length >= 9);
     const filledIn = template.checks.map((c) => ({ ...c, verdict: "ok", note: "Matches the page." }));
     assert.deepEqual(validatePlaybookReviewChecks(filledIn, checkOptions).issues, []);
-    const withNote = (length) => filledIn.map((c, i) => (i === 0 ? { ...c, note: "n".repeat(length) } : c));
-    assert.deepEqual(validatePlaybookReviewChecks(withNote(2_000), checkOptions).issues, []);
-    assert.deepEqual(validatePlaybookReviewChecks(withNote(2_001), checkOptions).issues.map((i) => i.path), ["checks[0].note"]);
   });
 
   test("classifies dns_failed as source_unfetchable (not bad_source_url) and allows reviewer unreadable_sources ONLY for zero-match pages", () => {
@@ -869,7 +866,6 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
         assert.match(text, new RegExp(`\\b${reason}\\b`));
       }
     }
-    assert.equal($defs.playbook_review_check.properties.note.maxLength, 2_000);
     assert.match(reviewerBriefMd, /One reviewer per article/);
     assert.match(skillMd, /one fresh subagent per article/);
 

@@ -33,7 +33,7 @@ async function callChecked(dispatch, tool, args) {
   assert.equal(outcome.type, "ok", `${tool} failed: ${JSON.stringify(outcome)}`);
   const payload = {
     ...outcome.value,
-    versions: { registry: "3.7.0", interface: "3.7.0", min_skill_version: null },
+    versions: { registry: "3.8.0", interface: "3.8.0", min_skill_version: null },
     ...(outcome.notices?.length ? { notices: outcome.notices } : {}),
     ...(outcome.next?.length ? { next: outcome.next } : {}),
   };
@@ -572,6 +572,143 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
       assert.equal(promoted.next[0].hint, "VERIFY_PLAYBOOK");
     } finally {
       rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("shows the closest passage for a miscopied quote and copies the page text once the reviewer accepts it", async () => {
+    const tmpDir = makeTempDir("qw-verify-closest-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    const html = `<!doctype html><html><head><title>Price rules</title></head><body><article><h1>Price rules</h1>
+      <p>Subscribers told us "we would rather pay once a year." Most of them kept the plan for the whole season.</p>
+      <p>When you raise a price, existing subscribers must agree to the new price before the next renewal date.</p>
+      <p>${"In the northern region, a store must also show the renewal date, the price, and the way to cancel. ".repeat(8)}</p>
+    </article></body></html>`;
+    const rt = createLocalRuntime({
+      dbPath: join(tmpDir, "quietwinners.db"),
+      playbooksDir,
+      viewerOrigin: "http://127.0.0.1:3478",
+      now: () => new Date("2026-12-22T08:00:00.000Z"),
+      fetchOptions: { fetchImpl: async (url) => makeHtmlResponse(html, { url: String(url) }), allowPrivateHosts: true },
+    });
+    const pageSentence = "When you raise a price, existing subscribers must agree to the new price before the next renewal date.";
+    const miscopied = "When you raise the price, existing subscribers must agree to the new price before the next renewal date.";
+    const quoteTexts = (content) => content.proof[0].quotes.map((q) => q.text);
+    const readContent = async (id) =>
+      (await callChecked(rt.dispatch, "get_my_playbooks", { private_playbook_id: id })).value.playbook.content;
+
+    try {
+      const created = await callChecked(rt.dispatch, "save_my_playbook", {
+        action: "create",
+        title: "Tell subscribers before raising a price",
+        summary: "Ask existing subscribers to agree before a price goes up.",
+        content: makeActivePlaybookContent({
+          why_it_works: undefined,
+          why_it_works_quotes: undefined,
+          proof: [
+            {
+              subject: "Price rules",
+              outcome: "reference",
+              takeaway: "Existing subscribers have to agree to a higher price.",
+              quotes: [
+                { ref: "R1", text: miscopied },
+                // Same words as the page, but the closing quotation mark is missing.
+                { ref: "R1", text: "we would rather pay once a year. Most of them kept the plan for the whole season." },
+                { ref: "R1", text: "Lower prices always win back lapsed customers within a month." },
+              ],
+            },
+          ],
+        }),
+      });
+      const id = created.value.private_playbook_id;
+      const inspected = await callChecked(rt.dispatch, "verify_my_playbook", { action: "inspect", private_playbook_id: id });
+      assert.equal(inspected.value.quote_summary.matched, 1);
+      const [near, invented] = inspected.value.unmatched_quotes;
+      assert.equal(near.path, "content.proof[0].quotes[0]");
+      assert.deepEqual(near.closest, {
+        text: pageSentence,
+        differences: ['you wrote "raise the price", the page says "raise a price"'],
+      });
+      assert.match(near.detail, /accept_closest/);
+      // An invented quote gets no suggestion, and accepting its path changes nothing.
+      assert.equal(invented.path, "content.proof[0].quotes[2]");
+      assert.equal("closest" in invented, false);
+      assert.match(invented.detail, /Nothing like this is on the page/);
+
+      const submit = (extra) =>
+        callChecked(rt.dispatch, "verify_my_playbook", {
+          action: "submit",
+          private_playbook_id: id,
+          review_token: inspected.value.review_token,
+          checks: makeAllOkChecks(),
+          ...extra,
+        });
+      const refused = await submit({ accept_closest: [near.path, invented.path, "content.proof[7].quotes[0]"] });
+      assert.equal(refused.value.status, "needs_revision");
+      assert.deepEqual(refused.value.unmatched_quotes.map((q) => q.path), [invented.path]);
+      assert.deepEqual(quoteTexts(await readContent(id))[0], miscopied, "a refused submit must not write anything");
+
+      // Dropping the invented quote needs a patch; the other two are settled by the server.
+      const long = "In the northern region, a store must also show the renewal date, the price, and the way to cancel. ".repeat(6).trim();
+      const verified = await submit({
+        checks: makeAllOkChecks({
+          q1: {
+            verdict: "fixed",
+            note: "Removed a quote that is not on the page.",
+            source_evidence: [
+              { ref: "R1", text: long },
+              { ref: "R1", text: "existing subscribers have to agree to the new price" },
+            ],
+          },
+        }),
+        patch: {
+          update_proof: [
+            {
+              index: 0,
+              quotes: [
+                { ref: "R1", text: miscopied },
+                { ref: "R1", text: "we would rather pay once a year. Most of them kept the plan for the whole season." },
+              ],
+            },
+          ],
+        },
+        accept_closest: [near.path, "checks[0].source_evidence[1]"],
+      });
+      assert.equal(verified.value.status, "verified");
+      assert.equal(verified.value.applied_fixes, true);
+      assert.deepEqual(verified.value.quote_summary, {
+        total: 2, matched: 2, not_found: 0, from_image: 0, source_unfetchable: 0, bad_source_url: 0,
+      });
+      assert.deepEqual(quoteTexts(await readContent(id)), [
+        pageSentence,
+        'we would rather pay once a year." Most of them kept the plan for the whole season.',
+      ]);
+
+      // With only quotes to settle, no patch and no retyped evidence are needed.
+      const second = await callChecked(rt.dispatch, "save_my_playbook", {
+        action: "create",
+        title: "Ask before the next renewal",
+        summary: "Get agreement before the renewal date.",
+        content: makeActivePlaybookContent({
+          why_it_works: undefined,
+          why_it_works_quotes: undefined,
+          proof: [{ subject: "Price rules", outcome: "reference", takeaway: "Agreement comes first.", quotes: [{ ref: "R1", text: miscopied }] }],
+        }),
+      });
+      const secondId = second.value.private_playbook_id;
+      const look = await callChecked(rt.dispatch, "verify_my_playbook", { action: "inspect", private_playbook_id: secondId });
+      const done = await callChecked(rt.dispatch, "verify_my_playbook", {
+        action: "submit",
+        private_playbook_id: secondId,
+        review_token: look.value.review_token,
+        checks: makeAllOkChecks({ q1: { verdict: "fixed", note: "Quote now matches the page." } }),
+        accept_closest: [look.value.unmatched_quotes[0].path],
+      });
+      assert.equal(done.value.status, "verified");
+      assert.equal(done.value.applied_fixes, true);
+      assert.deepEqual(quoteTexts(await readContent(secondId)), [pageSentence]);
+    } finally {
+      rt.close?.();
       rmSync(tmpDir, { recursive: true, force: true });
     }
   });

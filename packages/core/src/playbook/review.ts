@@ -2,8 +2,13 @@
 // pagination, privacy sanitization for the reviewer, URL withholding, and catch-up nudge timing.
 import type { StoredPrivatePlaybookDetail } from "../privatePlaybooks.js";
 import type { StoredProject } from "../projects.js";
-import { findQuote } from "../quote/match.js";
-import { type NormOffsetsResult, sourceWithOffsets } from "../quote/textnorm.js";
+import {
+  type ClosestPassage,
+  closestPassage,
+  locateQuote,
+  type QuotablePage,
+  quotablePage,
+} from "../quote/passage.js";
 import type { EvolveAction } from "./patch.js";
 import type {
   PlaybookAppliesTo,
@@ -173,6 +178,7 @@ export interface PlaybookReviewUnmatchedQuote {
   text: string;
   reason: "not_found" | "bad_source_url";
   detail: string;
+  closest?: ClosestPassage;
 }
 
 export interface PlaybookReviewUnverifiedQuote {
@@ -185,12 +191,14 @@ export interface PlaybookReviewUnverifiedQuote {
 }
 
 export interface PlaybookReviewUnmatchedEvidence {
+  path: string;
   question: PlaybookReviewQuestionId;
   ref: string;
   url: string | null;
   text: string;
   reason: "not_found" | "bad_source_url" | "unknown_ref";
   detail: string;
+  closest?: ClosestPassage;
 }
 
 export interface PlaybookReviewDraft {
@@ -228,9 +236,6 @@ export interface PlaybookReviewSubmitTemplate {
   checks: Array<{ question: PlaybookReviewQuestionId; verdict: "ok | fixed"; note: "" }>;
 }
 
-/** Notes are asked to be one sentence; the limit only stops runaway text. */
-export const MAX_REVIEW_NOTE_CHARS = 2_000;
-
 export const PLAYBOOK_REVIEW_CHECKLIST: PlaybookReviewChecklist = {
   method: [
     "Do q5 first: call read_source to read the full source page(s) whenever a source is truncated — and ALWAYS read full source pages for official rules of platforms, card networks, or app stores — list every opposite result, caveat, eligibility requirement, time window, and exception from the source before comparing against the draft. Then cross-check each listed condition one by one against every actionable part of the draft — applicability (when_to_use, when_not_to_use, conditions), every step, every example (emails, UI copy, code), and every formula or worked calculation: does that part actually satisfy the condition? Any place that violates a condition is a defect to fix, even if the rule is quoted elsewhere.",
@@ -238,6 +243,7 @@ export const PLAYBOOK_REVIEW_CHECKLIST: PlaybookReviewChecklist = {
     "Fix only errors that would mislead a reader or cause wrong execution; do not add optional polish or bloat. Edit in place: a fixed field ends up about as long as it was, so swap a weaker point for a more important one instead of adding to it. Only an official rule the playbook relies on may grow, when a condition is missing. A condition counts as missing only when leaving it out would make a reader act wrongly. Put any other finding in that check's note in a few words: readers never see notes.",
     "Keep the writing rules while you edit. proof[].caveat is one or two short sentences with the fact that most changes how far to trust that result, never an inventory of what the source left out. Three or more pairs of numbers in one case go in comparison_table, and the case text names only the headline pair. Name sources in words, never by ref id (R1): readers never see those ids.",
     "To submit, copy submit_template, set each verdict to ok or fixed, and write one short sentence in each note; a fixed q1 to q5 also needs source_evidence [{ ref, text }]. To change a case or a step, add patch.update_proof [{ index, only the changed fields }] (index counts from 0) or patch.update_steps [{ id, only the changed fields }]; never resend whole cases or steps for a small fix. Any other patch key is the field name with set_ in front, such as set_at_a_glance or set_comparison_table (evidence_level has no prefix); send set_why_it_works together with set_why_it_works_quotes.",
+    "For every item in unmatched_quotes: when closest.text is the passage the draft meant and it supports the claim, put that item's path in accept_closest and the server copies the exact page text; never type a mismatched quote again. Otherwise quote another passage, correct ref, or remove the claim.",
     "Quotes marked from_image come from images, charts, or screenshots and will not appear in plain page text.",
     "proof[].host names the site the case is about, not the website hosting the article.",
     "When a source is flagged possible_unreadable_page, inspect it with read_source: if the server only captured a bot check, login wall, or empty JS shell without article text, list it in unreadable_sources on submit as { ref, reason, detail }, with reason blocked, login_wall, empty_shell, or not_text, and check against any raw source excerpts provided alongside the task; never mark a page unreadable when it actually contains readable content or when any quote matched on it.",
@@ -530,22 +536,26 @@ export function collectPlaybookQuotes(content: PlaybookContent): CollectedPlaybo
   return out;
 }
 
-interface PreparedPageCacheEntry {
-  nfcText: string;
-  haystack: NormOffsetsResult;
-}
-
-function getPreparedPage(
-  cache: Map<string, PreparedPageCacheEntry>,
-  normUrl: string,
-  text: string,
-): PreparedPageCacheEntry {
+function getPreparedPage(cache: Map<string, QuotablePage>, normUrl: string, text: string): QuotablePage {
   const existing = cache.get(normUrl);
   if (existing) return existing;
-  const nfcText = text.normalize("NFC");
-  const entry = { nfcText, haystack: sourceWithOffsets(nfcText) };
-  cache.set(normUrl, entry);
-  return entry;
+  const page = quotablePage(text);
+  cache.set(normUrl, page);
+  return page;
+}
+
+/** What to tell the reviewer about a quote whose words are not on the page it cites. */
+function notFound(page: QuotablePage, ref: string, text: string): { detail: string; closest?: ClosestPassage } {
+  const closest = closestPassage(page, text);
+  if (!closest) {
+    return {
+      detail: `Nothing like this is on the page the server read for ${ref}. Quote a passage that is on that page, point ref to the source that has it, or remove the claim. If the page read is only a login wall, bot check, or empty shell, list ${ref} in unreadable_sources.`,
+    };
+  }
+  return {
+    detail: `Not word for word on the page: ${closest.differences.join("; ")}. If closest.text is the passage you meant and it supports the claim, add this path to accept_closest and the server copies the exact text; do not type it again. Otherwise quote another passage or remove the claim.`,
+    closest,
+  };
 }
 
 export interface QuoteVerificationReport {
@@ -553,6 +563,8 @@ export interface QuoteVerificationReport {
   unmatched_quotes: PlaybookReviewUnmatchedQuote[];
   unverified_quotes: PlaybookReviewUnverifiedQuote[];
   matchedOffsetsByUrl: Map<string, number[]>;
+  /** Quotes with the page's words but other punctuation or spacing, and the page's own wording. */
+  wordings: ReadonlyMap<string, string>;
   /** Normalized URLs of fetched `ok` pages where at least one non-image quote matched verbatim. */
   matchedUrls: Set<string>;
   /** Normalized URLs of fetched `ok` pages that had >= 1 non-image quote and 0 matched verbatim. */
@@ -603,10 +615,11 @@ export function verifyPlaybookQuotesAgainstPages(
   };
   const unmatched_quotes: PlaybookReviewUnmatchedQuote[] = [];
   const unverified_quotes: PlaybookReviewUnverifiedQuote[] = [];
+  const wordings = new Map<string, string>();
   const matchedOffsetsByUrl = new Map<string, number[]>();
   const matchedCountByUrl = new Map<string, number>();
   const unmatchedCountByUrl = new Map<string, number>();
-  const preparedCache = new Map<string, PreparedPageCacheEntry>();
+  const preparedCache = new Map<string, QuotablePage>();
 
   for (const { path, quote } of collected) {
     const ref = String(quote.ref ?? "").trim();
@@ -695,8 +708,9 @@ export function verifyPlaybookQuotesAgainstPages(
     }
 
     const prepared = getPreparedPage(preparedCache, normUrl, page.text);
-    const matched = findQuote(prepared.nfcText, text, { preparedHaystack: prepared.haystack });
+    const matched = locateQuote(prepared, text);
     if (matched) {
+      if (matched.kind === "same_words") wordings.set(path, matched.text);
       summary.matched += 1;
       matchedCountByUrl.set(normUrl, (matchedCountByUrl.get(normUrl) ?? 0) + 1);
       const list = matchedOffsetsByUrl.get(normUrl) ?? [];
@@ -711,8 +725,7 @@ export function verifyPlaybookQuotesAgainstPages(
         url,
         text,
         reason: "not_found",
-        detail:
-          "Quote was not found verbatim on the cited source page. Copy an exact sentence from this source or point ref to the page where the sentence actually appears.",
+        ...notFound(prepared, ref, text),
       });
     }
   }
@@ -732,12 +745,59 @@ export function verifyPlaybookQuotesAgainstPages(
     quote_summary: summary,
     unmatched_quotes,
     unverified_quotes,
+    wordings,
     matchedOffsetsByUrl,
     matchedUrls,
     zeroMatchUrls,
     sourceState,
     hasFetchedSourcePage,
   };
+}
+
+export interface SettledPlaybookQuotes {
+  content: PlaybookContent;
+  quoteReport: QuoteVerificationReport;
+  /** Quote paths whose closest passage the reviewer accepted. */
+  accepted: string[];
+  /** Whether any quote text in `content` was replaced with the page's wording. */
+  changed: boolean;
+}
+
+/**
+ * Copies the page's own wording into quotes that differ from it only in punctuation or spacing,
+ * and into quotes whose closest passage the reviewer accepted.
+ */
+export function settlePlaybookQuotes(
+  content: PlaybookContent,
+  pagesByNormalizedUrl: ReadonlyMap<string, FetchedSourcePage>,
+  report: QuoteVerificationReport,
+  acceptClosest: ReadonlySet<string>,
+): SettledPlaybookQuotes {
+  const wordings = new Map(report.wordings);
+  const accepted: string[] = [];
+  for (const miss of report.unmatched_quotes) {
+    if (!miss.closest || !acceptClosest.has(miss.path)) continue;
+    wordings.set(miss.path, miss.closest.text);
+    accepted.push(miss.path);
+  }
+  if (wordings.size === 0) return { content, quoteReport: report, accepted, changed: false };
+  const next = structuredClone(content);
+  for (const { path, quote } of collectPlaybookQuotes(next)) {
+    const text = wordings.get(path);
+    if (text !== undefined) quote.text = text;
+  }
+  return {
+    content: next,
+    quoteReport: verifyPlaybookQuotesAgainstPages(next, pagesByNormalizedUrl),
+    accepted,
+    changed: true,
+  };
+}
+
+/** Reads the `accept_closest` argument: paths copied from unmatched quotes or evidence. */
+export function parseAcceptClosest(raw: unknown): ReadonlySet<string> {
+  if (!Array.isArray(raw)) return new Set();
+  return new Set(raw.filter((path) => typeof path === "string").map((path) => path.trim()));
 }
 
 const ALLOWED_REVIEWER_UNREADABLE_REASONS: ReadonlySet<string> = new Set([
@@ -769,12 +829,12 @@ export function applyReviewerUnreadableSources(
     return { issues: [], effectivePages: pagesByNormalizedUrl, quoteReport: baseReport };
   }
   const issues: PlaybookValidationIssue[] = [];
-  if (!Array.isArray(rawUnreadableSources) || rawUnreadableSources.length > 40) {
+  if (!Array.isArray(rawUnreadableSources)) {
     issues.push({
       severity: "error",
       code: "INVALID_UNREADABLE_SOURCES",
       path: "unreadable_sources",
-      message: "unreadable_sources must be an array of at most 40 entries.",
+      message: "unreadable_sources must be an array of { ref, reason, detail }.",
     });
     return { issues, effectivePages: pagesByNormalizedUrl, quoteReport: baseReport };
   }
@@ -838,12 +898,12 @@ export function applyReviewerUnreadableSources(
       });
       continue;
     }
-    if (detail.length < 2 || detail.length > 300) {
+    if (!detail) {
       issues.push({
         severity: "error",
         code: "INVALID_UNREADABLE_SOURCES",
         path: `${path}.detail`,
-        message: "detail must be between 2 and 300 characters.",
+        message: "detail must say what the fetched text actually contained.",
       });
       continue;
     }
@@ -1500,6 +1560,10 @@ export interface ValidateReviewChecksOptions {
   hasFetchedSourcePage: boolean;
   content: PlaybookContent;
   pagesByNormalizedUrl: ReadonlyMap<string, FetchedSourcePage>;
+  /** Paths whose closest passage stands in for the text the reviewer typed. */
+  acceptClosest?: ReadonlySet<string>;
+  /** The only changes are quotes copied from the page, which are their own evidence. */
+  quoteFixesOnly?: boolean;
 }
 
 export interface ValidateReviewChecksResult {
@@ -1539,7 +1603,7 @@ export function validatePlaybookReviewChecks(
       sourceByRef.set(src.ref.trim(), src);
     }
   }
-  const preparedCache = new Map<string, PreparedPageCacheEntry>();
+  const preparedCache = new Map<string, QuotablePage>();
 
   for (let i = 0; i < rawChecks.length; i += 1) {
     const raw = rawChecks[i];
@@ -1589,24 +1653,24 @@ export function validatePlaybookReviewChecks(
     if (verdict === "fixed") anyFixed = true;
 
     const note = typeof obj.note === "string" ? obj.note.trim() : "";
-    if (note.length < 2 || note.length > MAX_REVIEW_NOTE_CHARS) {
+    if (!note) {
       issues.push({
         severity: "error",
         code: "INVALID_REVIEW_NOTE",
         path: `${path}.note`,
-        message: `note must be between 2 and ${MAX_REVIEW_NOTE_CHARS} characters.`,
+        message: "note must say in one short sentence what you checked or changed.",
       });
       continue;
     }
 
     let sourceEvidence: PlaybookQuote[] | undefined;
     if (obj.source_evidence !== undefined) {
-      if (!Array.isArray(obj.source_evidence) || obj.source_evidence.length > 5) {
+      if (!Array.isArray(obj.source_evidence)) {
         issues.push({
           severity: "error",
           code: "INVALID_SOURCE_EVIDENCE",
           path: `${path}.source_evidence`,
-          message: "source_evidence must be an array of at most 5 quotes.",
+          message: "source_evidence must be an array of { ref, text } quotes.",
         });
         continue;
       }
@@ -1627,12 +1691,12 @@ export function validatePlaybookReviewChecks(
         const evRef = typeof evObj.ref === "string" ? evObj.ref.trim() : "";
         const evText = typeof evObj.text === "string" ? evObj.text.trim() : "";
         const fromImage = evObj.from_image === true;
-        if (!evRef || !evText || evText.length > 500) {
+        if (!evRef || !evText) {
           issues.push({
             severity: "error",
             code: "INVALID_SOURCE_EVIDENCE",
             path: evPath,
-            message: "Each source_evidence item requires a non-empty ref and verbatim text (<= 500 chars).",
+            message: "Each source_evidence item needs ref (such as R1) and text (a passage copied from that source).",
           });
           continue;
         }
@@ -1643,6 +1707,7 @@ export function validatePlaybookReviewChecks(
         const src = sourceByRef.get(evRef);
         if (!src) {
           unmatched_evidence.push({
+            path: evPath,
             question: questionId,
             ref: evRef,
             url: null,
@@ -1659,6 +1724,7 @@ export function validatePlaybookReviewChecks(
         if (!page) continue;
         if (page.status === "bad_url") {
           unmatched_evidence.push({
+            path: evPath,
             question: questionId,
             ref: evRef,
             url,
@@ -1670,14 +1736,17 @@ export function validatePlaybookReviewChecks(
         }
         if (page.status !== "ok" || !page.text) continue;
         const prepared = getPreparedPage(preparedCache, normUrl, page.text);
-        if (!findQuote(prepared.nfcText, evText, { preparedHaystack: prepared.haystack })) {
+        if (!locateQuote(prepared, evText)) {
+          const missing = notFound(prepared, evRef, evText);
+          if (missing.closest && options.acceptClosest?.has(evPath)) continue;
           unmatched_evidence.push({
+            path: evPath,
             question: questionId,
             ref: evRef,
             url,
             text: evText,
             reason: "not_found",
-            detail: "source_evidence quote was not found verbatim on the cited source page.",
+            ...missing,
           });
         }
       }
@@ -1687,13 +1756,14 @@ export function validatePlaybookReviewChecks(
       verdict === "fixed" &&
       SOURCE_EVIDENCE_REQUIRED_QUESTIONS.has(questionId) &&
       options.hasFetchedSourcePage &&
+      !options.quoteFixesOnly &&
       (!sourceEvidence || sourceEvidence.length === 0)
     ) {
       issues.push({
         severity: "error",
         code: "MISSING_SOURCE_EVIDENCE",
         path: `${path}.source_evidence`,
-        message: `Question ${questionId} marked "fixed" requires at least one verbatim source_evidence quote from the source page.`,
+        message: `${questionId} is marked "fixed", so it needs source_evidence: [{ ref, text }] with the passage from the source page that shows the fix is right.`,
       });
     }
 
@@ -1722,7 +1792,7 @@ export function validatePlaybookReviewChecks(
       code: "FIX_WITHOUT_CHANGES",
       path: "checks",
       message:
-        'At least one check has verdict "fixed", but no changes (title, summary, applies_to, patch, or my_notes) were provided.',
+        'At least one check has verdict "fixed", but nothing was changed. Send the change (title, summary, applies_to, patch, my_notes, or accept_closest), or answer "ok" and put the finding in note.',
     });
   }
 

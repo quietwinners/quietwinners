@@ -144,11 +144,11 @@ Only when the source lays out a real multi-stage funnel or loop.
 
 ### content.flow[].label
 
-Short step name (up to 80 characters).
+Short step name, a few words.
 
 ### content.flow[].sub
 
-Optional brief subtitle (up to 120 characters).
+Optional brief subtitle.
 
 ### content.proof
 
@@ -208,7 +208,7 @@ Optional Quiet Winners verification sources.
 
 ### content.comparison_table
 
-Optional 2 to 6 row by 2 to 4 column comparison table. Use it whenever one case, main or supporting, holds three or more pairs of numbers or compares three or more options on two or more metrics; `summary` and `proof` then name only the headline pair.
+Optional comparison table. A phone fits about 4 columns; leave out rows that do not help the reader decide. Use it whenever one case, main or supporting, holds three or more pairs of numbers or compares three or more options on two or more metrics; `summary` and `proof` then name only the headline pair.
 
 ### content.comparison_table.caption
 
@@ -216,11 +216,11 @@ Optional short heading for the table.
 
 ### content.comparison_table.columns
 
-2 to 4 column header labels.
+Column header labels, at least 2.
 
 ### content.comparison_table.rows
 
-2 to 6 rows matching `columns`.
+At least 2 rows, each with one cell per column.
 
 ### content.comparison_table.rows[].cells
 
@@ -464,7 +464,7 @@ Official relation kind.
 
 ### content.official_relations[].reason
 
-Evidence-backed explanation (3 to 1,000 characters).
+Evidence-backed explanation.
 
 ### content.related
 
@@ -508,7 +508,7 @@ How the edit alters meaning, setting `version_label`: `wording` (keeps label), `
 
 ### change_reason
 
-Concise explanation (3 to 500 characters) in the user's language of why the playbook changed, appended to `content.history` and naming playbooks by title rather than id. Required for `evolve`, `archive`, and `fork` into an existing entry.
+Concise explanation in the user's language of why the playbook changed, appended to `content.history` and naming playbooks by title rather than id. Required for `evolve`, `archive`, and `fork` into an existing entry.
 
 ### patch
 
@@ -776,7 +776,7 @@ True if from an image.
 
 ### patch.set_comparison_table
 
-Optional replacement 2 to 6 row comparison table, or null to remove.
+Optional replacement comparison table, or null to remove.
 
 ### patch.set_comparison_table.caption
 
@@ -784,11 +784,11 @@ Optional short heading.
 
 ### patch.set_comparison_table.columns
 
-2 to 4 column header labels.
+Column header labels, at least 2.
 
 ### patch.set_comparison_table.rows
 
-2 to 6 rows matching `columns`.
+At least 2 rows, each with one cell per column.
 
 ### patch.set_comparison_table.rows[].cells
 
@@ -1244,7 +1244,7 @@ Official relation kind.
 
 ### patch.set_official_relations[].reason
 
-Evidence-backed explanation (3 to 1,000 characters).
+Evidence-backed explanation.
 
 ### patch.mark_official_checked
 
@@ -1442,4 +1442,4 @@ Not used on a self-hosted server.
 
 ### change_reason
 
-Concise explanation (3 to 500 characters) of why the playbook is changing. Required for `evolve` and `archive`. An `evolve` appends it to `content.history`. Archiving and restoring keep it in the file header instead (`archive_note: <reason>` while archived and `restore_note: <reason>` after restore).
+Concise explanation of why the playbook is changing. Required for `evolve` and `archive`. An `evolve` appends it to `content.history`. Archiving and restoring keep it in the file header instead (`archive_note: <reason>` while archived and `restore_note: <reason>` after restore).

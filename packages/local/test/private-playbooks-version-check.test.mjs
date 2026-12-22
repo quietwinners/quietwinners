@@ -2986,7 +2986,7 @@ content:
         "      summary: Init",
       ].join("\n") + "\n";
 
-    // 1. Summary > 400 chars
+    // 1. Summary longer than most
     writeFileSync(
       join(playbooksDir, "long-summary.yaml"),
       makeBaseStructuredYaml({
@@ -3084,7 +3084,9 @@ content:
       const audited = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
       const issuesFor = (id) => audited.audit.issues.filter((i) => i.playbook_id === id);
 
-      assert.ok(issuesFor("local_pb_long-summary").some((i) => i.path === "summary" && i.code === "INVALID_VALUE"));
+      // A long summary is the writer's choice, so it is neither reported nor cut.
+      assert.deepEqual(issuesFor("local_pb_long-summary").filter((i) => i.path === "summary"), []);
+      assert.equal(listed.playbooks.find((p) => p.private_playbook_id === "local_pb_long-summary").summary.length, 420);
       assert.ok(issuesFor("local_pb_bad-tags").some((i) => i.path === "custom_tags" && i.code === "INVALID_VALUE"));
       assert.ok(issuesFor("local_pb_bad-tags").some((i) => i.path.startsWith("custom_tags[") && i.code === "INVALID_VALUE"));
 
@@ -3106,8 +3108,8 @@ content:
         "Non-string list items must never stringify to [object Object]",
       );
 
-      // All three malformed cards must be rejected by evolve with zero silent overwrite.
-      for (const badId of ["local_pb_long-summary", "local_pb_bad-tags", "local_pb_nested-custom"]) {
+      // Both malformed cards must be rejected by evolve with zero silent overwrite.
+      for (const badId of ["local_pb_bad-tags", "local_pb_nested-custom"]) {
         await callExpectError(
           rt.dispatch,
           "update_my_playbook",
