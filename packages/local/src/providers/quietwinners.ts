@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import {
   defaultRegistry,
   errorOutcome,
+  isTaskFailure,
   MCP_ERROR_CODES,
   okOutcome,
   type DataSourceProvider,
@@ -126,12 +127,24 @@ function extractStringParams(raw: unknown): Record<string, string> {
 }
 
 function errorFromObject(errObj: Record<string, unknown>): McpToolOutcome {
-  return errorOutcome(
-    parseKnownErrorCode(errObj.code),
-    isObjectRecord(errObj.data) ? errObj.data : undefined,
-    undefined,
-    typeof errObj.message === "string" && errObj.message.trim() ? errObj.message : undefined,
-  );
+  return {
+    type: "error",
+    code: parseKnownErrorCode(errObj.code),
+    ...(isObjectRecord(errObj.data) ? { data: errObj.data } : {}),
+    ...(typeof errObj.message === "string" && errObj.message.trim() ? { message: errObj.message } : {}),
+    ...(typeof errObj.retryable === "boolean" ? { retryable: errObj.retryable } : {}),
+  };
+}
+
+/** An error as it is kept with a slow request. */
+export function errorBody(outcome: Extract<McpToolOutcome, { type: "error" }>): Record<string, unknown> {
+  const { code, message, data, retryable } = outcome;
+  return {
+    code,
+    ...(retryable === undefined ? {} : { retryable }),
+    ...(message ? { message } : {}),
+    ...(data ? { data } : {}),
+  };
 }
 
 function parseErrorFromContent(result: Record<string, unknown>): McpToolOutcome | null {
@@ -422,7 +435,8 @@ export class QuietWinnersDataClient {
     let lastOutcome: McpToolOutcome | null = null;
     for (let attempt = 0; attempt <= this.maxPollRetries; attempt += 1) {
       const outcome = await this.call("get_task_result", { task_id: taskId });
-      if (outcome.type === "ok" || !isTransientOutcome(outcome)) {
+      // The request itself failed for good: reading it again gives the same answer
+      if (outcome.type === "ok" || isTaskFailure(outcome, taskId) || !isTransientOutcome(outcome)) {
         return outcome;
       }
       lastOutcome = outcome;
@@ -492,7 +506,13 @@ export class QuietWinnersDataClient {
       const nowIso = this.nowFn().toISOString();
 
       if (polled.type === "error") {
-        if (polled.code === "TASK_NOT_FOUND") {
+        if (isTaskFailure(polled, taskId)) {
+          options.taskStore?.updateRemoteTask(taskId, {
+            status: "failed",
+            result: errorBody(polled),
+            updatedAt: nowIso,
+          });
+        } else if (polled.code === "TASK_NOT_FOUND") {
           options.taskStore?.updateRemoteTask(taskId, { status: "expired", updatedAt: nowIso });
         }
         return polled;
@@ -518,23 +538,6 @@ export class QuietWinnersDataClient {
           updatedAt: nowIso,
         });
         return okOutcome(resultBody);
-      }
-
-      if (val.status === "failed") {
-        const errObj = isObjectRecord(val.error) ? val.error : {};
-        options.taskStore?.updateRemoteTask(taskId, {
-          status: "failed",
-          result: errObj,
-          updatedAt: nowIso,
-        });
-        return errorOutcome(
-          parseKnownErrorCode(errObj.code),
-          isObjectRecord(errObj.data) ? errObj.data : undefined,
-          undefined,
-          typeof errObj.message === "string" && errObj.message.trim()
-            ? errObj.message
-            : "Quiet Winners data request failed.",
-        );
       }
 
       return errorOutcome(

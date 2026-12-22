@@ -163,7 +163,7 @@ describe("posts cited by their own number", () => {
     const query = { plan_id: planId, question: "social.mentions", items: [search] };
     const first = (await call("query_data_source", { ...query, limit: 25 })).results[0];
     assert.equal(first.status, "ok");
-    assert.equal(first.evidence_id, null);
+    assert.equal(first.evidence_id, undefined);
     assert.equal(first.total_records, 30);
     assert.deepEqual(first.records.map((r) => r.ref), Array.from({ length: 25 }, (_, i) => `s1-${i + 1}`));
     // Whole posts, and one line for every post of the query
@@ -175,7 +175,7 @@ describe("posts cited by their own number", () => {
     const second = (await call("query_data_source", { ...query, limit: 25, cursor: first.next_cursor })).results[0];
     assert.equal(second.status, "cached");
     assert.deepEqual(second.records.map((r) => r.ref), ["s1-26", "s1-27", "s1-28", "s1-29", "s1-30"]);
-    assert.equal(second.next_cursor, null);
+    assert.equal(second.next_cursor, undefined);
     assert.equal(second.index, undefined);
 
     const whole = (await call("query_data_source", query)).results[0];

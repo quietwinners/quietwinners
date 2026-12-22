@@ -6,14 +6,15 @@ import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { buildUnreleased, loadContract } from "../../../scripts/lib/contract.mjs";
-import { validateSchema } from "../dist/index.js";
+import { validateSchema, withoutEmptyFields } from "../dist/index.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const definitions = new Map(
   buildUnreleased(loadContract(ROOT)).contract.tools.map((tool) => [tool.definition.name, tool.definition]),
 );
 const checker = (schema) => (name, value) => {
-  const problems = validateSchema(definitions.get(name)[schema], value);
+  const shape = definitions.get(name)[schema];
+  const problems = validateSchema(shape, schema === "outputSchema" ? withoutEmptyFields(shape, value) : value);
   return problems.length ? problems : null;
 };
 const validateToolArguments = checker("inputSchema");

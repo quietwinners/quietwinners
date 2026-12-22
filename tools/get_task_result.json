@@ -25,15 +25,6 @@
           "result": { "type": "object" }
         },
         "required": ["task_id", "tool", "result"]
-      },
-      "failed": {
-        "type": "object",
-        "properties": {
-          "task_id": { "$ref": "#/$defs/task_id" },
-          "tool": { "type": "string", "x-contract": "tools" },
-          "error": { "$ref": "#/$defs/error_body" }
-        },
-        "required": ["task_id", "tool", "error"]
       }
     }
   },

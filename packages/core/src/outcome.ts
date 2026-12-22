@@ -2,11 +2,15 @@
 import {
   MCP_CONTRACT,
   type McpErrorCode,
+  type McpToolName,
   mcpErrorEntry,
   mcpHintEntry,
   mcpNoticeMessage,
+  mcpToolDefinition,
+  mcpToolTerms,
   selfHostedHintMessage,
 } from "./contract.js";
+import { withoutEmptyFields } from "./schema.js";
 
 export interface McpNotice {
   code: string;
@@ -34,6 +38,8 @@ export type McpToolOutcome =
       data?: Record<string, unknown>;
       next?: McpNextStep[];
       message?: string;
+      /** Set when sending the same call again does not follow the error's usual rule. */
+      retryable?: boolean;
     };
 
 export class McpToolError extends Error {
@@ -116,12 +122,47 @@ function selfHostedStep(step: McpNextStep): McpNextStep {
   return { ...step, message: local };
 }
 
-export function contractVersions(minSkillVersion: string | null = null): Record<string, unknown> {
+/**
+ * A slow request that failed, as `get_task_result` gives it: the error of the tool that started it,
+ * with the task and the tool in `data`. When the task could not be read, `data` names no `tool`.
+ */
+export function taskFailedOutcome(task: {
+  id: string;
+  tool: string;
+  error?: { code: string; message?: string; retryable?: boolean; data?: Record<string, unknown>; next?: McpNextStep[] } | null;
+}): McpToolOutcome {
+  const { code, message, retryable, data, next } = task.error ?? { code: "INTERNAL_ERROR" };
+  return {
+    type: "error",
+    code: code as McpErrorCode,
+    data: { ...data, task_id: task.id, tool: task.tool },
+    ...(next?.length ? { next } : {}),
+    ...(message ? { message } : {}),
+    ...(retryable === undefined ? {} : { retryable }),
+  };
+}
+
+/** Whether an error of `get_task_result` is the task's own: asking again gives the same one. */
+export function isTaskFailure(outcome: McpToolOutcome, taskId: string): boolean {
+  return outcome.type === "error" && outcome.data?.task_id === taskId && typeof outcome.data.tool === "string";
+}
+
+/** The contract versions every tool result carries in `_meta`, out of the way of what the model reads. */
+export function contractVersions(): { registry: string; interface: string; min_skill_version: string } {
   return {
     registry: MCP_CONTRACT.registryVersion,
     interface: MCP_CONTRACT.interfaceVersion,
-    min_skill_version: minSkillVersion,
+    min_skill_version: MCP_CONTRACT.minSkillVersion,
   };
+}
+
+/** Whether an installed skill is older than the tools expect. A version that cannot be read is not. */
+export function isSkillOutdated(installed: unknown): boolean {
+  const parts = (version: unknown) => /^v?(\d+)\.(\d+)\.(\d+)/.exec(String(version ?? ""))?.slice(1).map(Number);
+  const [have, need] = [parts(installed), parts(MCP_CONTRACT.minSkillVersion)];
+  if (!have || !need) return false;
+  const at = have.findIndex((part, i) => part !== need[i]);
+  return at !== -1 && have[at]! < need[at]!;
 }
 
 /** Lists whose items hold lists of their own; every other list keeps one item per line. */
@@ -152,37 +193,31 @@ export function resultText(value: unknown, key = ""): string {
   return JSON.stringify(value) ?? "null";
 }
 
-export function formatMcpToolOutcome(
-  outcome: McpToolOutcome,
-  options: { minSkillVersion?: string | null; textOnly?: boolean } = {},
-): Record<string, unknown> {
-  const versions = contractVersions(options.minSkillVersion ?? null);
+export function formatMcpToolOutcome(tool: McpToolName, outcome: McpToolOutcome): Record<string, unknown> {
+  const _meta = { [MCP_CONTRACT.versionsMeta]: contractVersions() };
   if (outcome.type === "error") {
     const entry = mcpErrorEntry(outcome.code);
     const payload: Record<string, unknown> = {
       error: {
         code: outcome.code,
-        retryable: entry.retryable,
+        retryable: outcome.retryable ?? entry.retryable,
         message: outcome.message ?? entry.message,
         ...(outcome.data !== undefined ? { data: outcome.data } : {}),
         ...(outcome.next?.length ? { next: outcome.next } : {}),
       },
-      versions,
     };
     return {
       isError: true,
       content: [{ type: "text", text: JSON.stringify(payload) }],
+      _meta,
     };
   }
-  const structured: Record<string, unknown> = {
+  const structured = withoutEmptyFields(mcpToolDefinition(tool).outputSchema, {
     ...outcome.value,
     ...(outcome.notices?.length ? { notices: outcome.notices } : {}),
     ...(outcome.next?.length ? { next: outcome.next } : {}),
-    versions,
-  };
-  if (options.textOnly) return { content: [{ type: "text", text: resultText(structured) }] };
-  return {
-    structuredContent: structured,
-    content: [{ type: "text", text: resultText(structured) }],
-  };
+  });
+  const content = [{ type: "text", text: resultText(structured) }];
+  if (mcpToolTerms(tool).text_only) return { content, _meta };
+  return { structuredContent: structured, content, _meta };
 }

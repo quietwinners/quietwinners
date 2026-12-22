@@ -1,6 +1,5 @@
 // Dual-generation MCP JSON-RPC 2.0 protocol framing (2026-07-28 + 2025-11-25/06-18/03-26).
 import {
-  mcpToolTerms,
   isMcpToolName,
   MCP_CONTRACT,
   type McpToolName,
@@ -364,7 +363,6 @@ export async function handleMcpMessage(
   options: {
     headers?: McpHeaderReader;
     instructions?: string;
-    minSkillVersion?: string | null;
     /** Tools this server offers; other tool names are answered as unknown tools. Defaults to all. */
     tools?: readonly McpToolName[];
     /** A self-hosted server: tool descriptions and next steps use the contract's local wording. */
@@ -429,13 +427,14 @@ export async function handleMcpMessage(
       }
     }
     if (options.selfHosted) outcome = withSelfHostedWording(outcome);
-    const formatted = formatMcpToolOutcome(outcome, {
-      minSkillVersion: options.minSkillVersion,
-      textOnly: mcpToolTerms(toolName).text_only,
-    });
+    const formatted = formatMcpToolOutcome(toolName, outcome);
     const result =
       era === "modern"
-        ? { resultType: "complete", ...formatted, _meta: { [META_SERVER_INFO]: mcpServerInfo() } }
+        ? {
+            resultType: "complete",
+            ...formatted,
+            _meta: { [META_SERVER_INFO]: mcpServerInfo(), ...(formatted._meta as Record<string, unknown>) },
+          }
         : formatted;
     return { status: 200, body: rpcResult(id, result) };
   }

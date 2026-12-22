@@ -426,12 +426,59 @@ export function validateToolArguments(
   return problems.length ? summarizeFieldProblems(problems) : null;
 }
 
+/**
+ * A result as it is sent: a field the schema names is left out when it has no value, unless the
+ * schema allows null there. What sits under an object the schema does not spell out, such as data
+ * fetched from elsewhere, is sent as it came.
+ */
+export function withoutEmptyFields(
+  schema: Record<string, unknown>,
+  value: Record<string, unknown>,
+): Record<string, unknown> {
+  return dropEmpty([schema], value) as Record<string, unknown>;
+}
+
+/** The schema with every branch it offers: a field may be named by any of them. */
+function branches(schema: unknown): Record<string, unknown>[] {
+  if (typeof schema !== "object" || schema === null) return [];
+  const s = schema as Record<string, unknown>;
+  const more = [s.oneOf, s.anyOf, s.allOf].flatMap((list) => (Array.isArray(list) ? list : []));
+  return [s, ...more.flatMap(branches)];
+}
+
+function allowsNull(schema: Record<string, unknown>): boolean {
+  return schema.type === "null" || (Array.isArray(schema.type) && schema.type.includes("null"));
+}
+
+function dropEmpty(schemas: readonly unknown[], value: unknown): unknown {
+  if (typeof value !== "object" || value === null) return value;
+  const all = schemas.flatMap(branches);
+  if (Array.isArray(value)) {
+    const items = all.flatMap((s) => (s.items ? [s.items] : []));
+    return items.length ? value.map((item) => dropEmpty(items, item)) : value;
+  }
+  const named = (key: string): unknown[] =>
+    all.flatMap((s) => {
+      const field = (s.properties as Record<string, unknown> | undefined)?.[key];
+      return field === undefined ? [] : [field];
+    });
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([key, child]) => {
+      const fields = named(key);
+      if (!fields.length) return [[key, child]];
+      if (child !== null) return [[key, dropEmpty(fields, child)]];
+      return fields.flatMap(branches).some(allowsNull) ? [[key, null]] : [];
+    }),
+  );
+}
+
+/** Checks a result the way it is sent, without its empty fields. */
 export function validateToolResult(
   tool: McpToolName,
-  structured: Record<string, unknown>,
+  result: Record<string, unknown>,
 ): McpFieldProblem[] | null {
   const schema = mcpToolDefinition(tool).outputSchema;
-  const problems = validateSchema(schema, structured, schema, "");
+  const problems = validateSchema(schema, withoutEmptyFields(schema, result), schema, "");
   return problems.length ? summarizeFieldProblems(problems) : null;
 }
 

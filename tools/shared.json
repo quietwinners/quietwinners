@@ -533,6 +533,7 @@
     },
     "playbook_my_notes_output": {
       "type": "object",
+      "x-keep-null": true,
       "properties": {
         "playbook_id": { "type": "string" },
         "playbook_scope": { "type": "string", "enum": ["private", "official"] },
@@ -732,6 +733,7 @@
     },
     "playbook_content_output": {
       "type": "object",
+      "x-keep-null": true,
       "properties": {
         "entry_kind": { "$ref": "#/$defs/playbook_entry_kind" },
         "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
@@ -2694,19 +2696,13 @@
           "$ref": "#/$defs/semver"
         },
         "min_skill_version": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/semver"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "#/$defs/semver"
         }
       },
       "required": [
         "registry",
-        "interface"
+        "interface",
+        "min_skill_version"
       ]
     },
     "notice": {
@@ -2761,9 +2757,6 @@
     "envelope": {
       "type": "object",
       "properties": {
-        "versions": {
-          "$ref": "#/$defs/versions"
-        },
         "notices": {
           "type": "array",
           "items": {
@@ -2776,10 +2769,7 @@
             "$ref": "#/$defs/next_step"
           }
         }
-      },
-      "required": [
-        "versions"
-      ]
+      }
     },
     "pending": {
       "type": "object",
@@ -2858,14 +2848,10 @@
       "properties": {
         "error": {
           "$ref": "#/$defs/error_body"
-        },
-        "versions": {
-          "$ref": "#/$defs/versions"
         }
       },
       "required": [
-        "error",
-        "versions"
+        "error"
       ]
     }
   }

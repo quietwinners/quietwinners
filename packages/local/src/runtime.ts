@@ -5,11 +5,13 @@ import {
   createToolDispatcher,
   defaultRegistry,
   errorOutcome,
+  isTaskFailure,
   MCP_ERROR_CODES,
   nextStep,
   notice,
   okOutcome,
   hasTextRecords,
+  taskFailedOutcome,
   withOwnNumbers,
   type CorePorts,
   type DataSourceProvider,
@@ -45,7 +47,7 @@ import {
   routeQuestionsAcrossProviders,
   type ProviderGroupFailure,
 } from "./providers/index.js";
-import { DEFAULT_RESUME_WINDOW_HOURS } from "./providers/quietwinners.js";
+import { DEFAULT_RESUME_WINDOW_HOURS, errorBody } from "./providers/quietwinners.js";
 import { startUploadListener, type UploadListener } from "./server/uploads.js";
 import { LocalDataFetcher, type LocalDataFetcherOptions } from "./sources/freeSources.js";
 import { RoutedDataFetcher } from "./sources/routedFetcher.js";
@@ -239,7 +241,12 @@ function formatContractQuestionResult(item: ProviderQuestionResult): Record<stri
   };
 }
 
-function normalizeFailedTaskErrorBody(raw: Record<string, unknown> | null): Record<string, unknown> {
+function normalizeFailedTaskErrorBody(raw: Record<string, unknown> | null): {
+  code: string;
+  retryable: boolean;
+  message: string;
+  data?: Record<string, unknown>;
+} {
   const obj = raw ?? {};
   const code =
     typeof obj.code === "string" && KNOWN_MCP_ERROR_CODES.has(obj.code)
@@ -622,9 +629,8 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
       });
     }
     if (remoteTask.status === "failed") {
-      return okOutcome({
-        status: "failed",
-        task_id: remoteTask.taskId,
+      return taskFailedOutcome({
+        id: remoteTask.taskId,
         tool: remoteTask.toolName,
         error: normalizeFailedTaskErrorBody(remoteTask.result),
       });
@@ -664,7 +670,13 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     const polled = await provider.dataClient().getTaskResult(remoteTask.taskId);
     const updatedAt = nowFn().toISOString();
     if (polled.type === "error") {
-      if (polled.code === "TASK_NOT_FOUND") {
+      if (isTaskFailure(polled, remoteTask.taskId)) {
+        siteResearch.updateRemoteTask(remoteTask.taskId, {
+          status: "failed",
+          result: errorBody(polled),
+          updatedAt,
+        });
+      } else if (polled.code === "TASK_NOT_FOUND") {
         siteResearch.updateRemoteTask(remoteTask.taskId, { status: "expired", updatedAt });
       }
       return polled;
@@ -703,13 +715,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
       }
       return { ...polled, value: nested ? { ...polled.value, result: resultObj } : resultObj };
     }
-    if (polled.value.status === "failed") {
-      siteResearch.updateRemoteTask(remoteTask.taskId, {
-        status: "failed",
-        result: isRecord(polled.value.error) ? polled.value.error : {},
-        updatedAt,
-      });
-    } else if (polled.value.status === "pending") {
+    if (polled.value.status === "pending") {
       const nextRetry =
         typeof polled.value.retry_after_seconds === "number"
           ? Math.max(1, Math.ceil(polled.value.retry_after_seconds))

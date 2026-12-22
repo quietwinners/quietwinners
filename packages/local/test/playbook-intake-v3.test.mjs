@@ -708,7 +708,7 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
       assert.equal(officialNote.status, "note_saved");
       assert.equal(officialNote.playbook_id, "pb_programmatic_seo");
       assert.equal(officialNote.playbook_scope, "official");
-      assert.equal(officialNote.private_playbook_id, null);
+      assert.equal(officialNote.private_playbook_id, undefined);
 
       // Now create a private fork with upstream pointing to pb_programmatic_seo -> future notes redirect to the fork!
       const forkOfOfficial = await callChecked(
@@ -796,7 +796,7 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
         },
         seq,
       );
-      assert.equal(clearedDeleted.my_notes, null);
+      assert.equal(clearedDeleted.my_notes, undefined);
       const afterClearDeleted = await callChecked(
         rt.dispatch,
         "get_my_playbooks",
@@ -1382,15 +1382,8 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
         },
         seq,
       );
-      assert.deepEqual(officialFork.upstream, {
-        playbook_id: "pb_official_toggle",
-        version: 2,
-        version_label: null,
-        current_version: null,
-        current_version_label: null,
-        behind: null,
-        withdrawn: null,
-      });
+      // The rest of `upstream` is what only the official library knows
+      assert.deepEqual(officialFork.upstream, { playbook_id: "pb_official_toggle", version: 2 });
 
       // 3. Post-fork note on pb_official_toggle redirects to the fork AND merges with the copied pre-fork note!
       const redirected = await callChecked(
@@ -1461,7 +1454,7 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
         },
         seq,
       );
-      assert.equal(localFork.upstream, null);
+      assert.equal(localFork.upstream, undefined);
       const localForkDetail = await callChecked(
         dispatch,
         "get_my_playbooks",

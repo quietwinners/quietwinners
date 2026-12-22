@@ -62,6 +62,8 @@ interface McpContractFile {
   interface_version: string;
   registry_version: string;
   mcp_spec: string;
+  min_skill_version: string;
+  versions_meta: string;
   server: {
     name: string;
     url: string;
@@ -176,6 +178,10 @@ export const MCP_CONTRACT = {
   interfaceVersion: contract.interface_version,
   registryVersion: contract.registry_version,
   mcpSpec: contract.mcp_spec,
+  /** The oldest skill these tools still work with; `plan_teardown` answers an older one with a notice. */
+  minSkillVersion: contract.min_skill_version,
+  /** The `_meta` key every tool result carries the contract versions under. */
+  versionsMeta: contract.versions_meta,
   serverName: contract.server.name,
   serverUrl: contract.server.url,
   serverTitle: contract.server.title,

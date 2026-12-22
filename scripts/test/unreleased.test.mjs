@@ -100,9 +100,7 @@ test('a hosted teardown draft gives the private price range and, where allowed, 
   assert.deepEqual(range.required, ['period', 'low_credits', 'high_credits']);
   assert.ok(out.required.includes('price_range'));
   assert.ok(!out.required.includes('public_price_range'), 'the public range is optional');
-  const shapes = out.properties.public_price_range.anyOf;
-  assert.deepEqual(shapes.map((x) => x.type), ['object', 'null']);
-  assert.deepEqual(shapes[0], range);
+  assert.deepEqual(out.properties.public_price_range, range);
   assert.match(tools.request_hosted_teardown.description, /30 minutes/);
 });
 
@@ -147,8 +145,6 @@ test('watch tools keep their annotations, scopes and item kinds', () => {
   ]);
 
   assert.ok(byName.update_watchlist.contract.notices.includes('PARTIAL_ITEMS_STOPPED'));
-  const noticeEnum = tools.update_watchlist.outputSchema.properties.notices.items.properties.code.enum;
-  assert.ok(noticeEnum.includes('PARTIAL_ITEMS_STOPPED'));
   assert.match(tools.update_watchlist.inputSchema.properties.on_last_unlink.description, /PARTIAL_ITEMS_STOPPED/);
   assert.match(tools.update_watchlist.inputSchema.properties.on_last_unlink.description, /only the unlinked monitoring items stop/i);
   assert.match(tools.update_watchlist.inputSchema.properties.on_last_unlink.description, /entire watched site slot stops/i);
@@ -170,14 +166,14 @@ test('watch tools keep their annotations, scopes and item kinds', () => {
   assert.ok('operator_slots' in tools.get_watchlist.outputSchema.properties);
   assert.ok(!tools.get_watchlist.outputSchema.required.includes('operator_slots'));
   assert.equal(
-    tools.get_watchlist.outputSchema.properties.preview_cost.anyOf[0].properties.items.items.properties.runs_per_month.minimum,
+    tools.get_watchlist.outputSchema.properties.preview_cost.properties.items.items.properties.runs_per_month.minimum,
     0,
   );
   assert.ok('host' in tools.get_watch_updates.inputSchema.properties);
   const updateItemProps = tools.get_watch_updates.outputSchema.properties.items.items.properties;
   assert.ok('operator_slug' in updateItemProps);
   assert.ok('seed_host' in updateItemProps);
-  assert.deepEqual(updateItemProps.question.type, ['string', 'null']);
+  assert.equal(updateItemProps.question.type, 'string');
   for (const diffType of [
     'operator_new_site_discovered',
     'operator_site_traffic_event',
@@ -219,7 +215,6 @@ test('operator tools keep their annotations, inputs and result shapes', () => {
     'signal_count',
     'signals_preview',
     'sufficient_credits',
-    'versions',
   ]);
   assert.equal(byName.run_operator_xray.definition.annotations.readOnlyHint, false);
   assert.equal(byName.run_operator_xray.definition.annotations.destructiveHint, true);

@@ -198,7 +198,10 @@ export function resolveRefs(node, defs, problems, where, stack = []) {
   return out;
 }
 
-// Replaces x-registry and x-contract markers with enums and validates x-registry-check lists.
+// Replaces x-registry and x-contract markers with enums and validates x-registry-check lists. With
+// `ctx.openLists` the values are left out and the field stays a plain string: these lists grow, and a
+// client may check a result against a tool list it fetched before a value was added. docs/tools.md has
+// every value.
 export function applyMarkers(node, ctx, problems, where) {
   if (Array.isArray(node)) return node.map((n) => applyMarkers(n, ctx, problems, where));
   if (!node || typeof node !== 'object') return node;
@@ -211,13 +214,13 @@ export function applyMarkers(node, ctx, problems, where) {
     const list = ctx.ids[node['x-registry']];
     if (!list) problems.push(`${where}: unknown x-registry list "${node['x-registry']}"`);
     else if (!list.length) problems.push(`${where}: x-registry list "${node['x-registry']}" is empty`);
-    else out.enum = [...list];
+    else if (!ctx.openLists) out.enum = [...list];
   }
   if (node['x-contract'] !== undefined) {
     const list = ctx.contractLists[node['x-contract']];
     if (!list) problems.push(`${where}: unknown x-contract list "${node['x-contract']}"`);
     else if (!list.length) problems.push(`${where}: x-contract list "${node['x-contract']}" is empty`);
-    else out.enum = [...list];
+    else if (!ctx.openLists) out.enum = [...list];
   }
   if (node['x-registry-check'] !== undefined) {
     const known = new Set(ctx.ids[node['x-registry-check']] ?? []);
@@ -331,11 +334,51 @@ const wording = (body) => (isPlaceholder(body) ? 'TODO' : body);
 
 // ---------------------------------------------------------------- build
 
-const ENVELOPE_KEYS = ['versions', 'notices', 'next'];
+const ENVELOPE_KEYS = ['notices', 'next'];
+
+// A field without a value is left out of a result instead of being sent as null, so the published
+// schema of a result names no null and does not require such a field. A definition marked
+// `x-keep-null` keeps its nulls: what an agent copies back into a call has to fit the input, and a
+// gap in a series is part of the data.
+function withoutNulls(node) {
+  if (Array.isArray(node)) return node.map(withoutNulls);
+  if (!node || typeof node !== 'object') return node;
+  if (node['x-keep-null']) {
+    const { 'x-keep-null': _marker, ...kept } = node;
+    return kept;
+  }
+  const out = Object.fromEntries(Object.entries(node).map(([k, v]) => [k, withoutNulls(v)]));
+  if (!node.properties || typeof node.properties !== 'object') return out;
+  const optional = new Set();
+  for (const [key, child] of Object.entries(out.properties)) {
+    const value = valueSchema(child);
+    if (value === child) continue;
+    out.properties[key] = value;
+    optional.add(key);
+  }
+  if (Array.isArray(node.required)) out.required = node.required.filter((key) => !optional.has(key));
+  return out;
+}
+
+// The schema of a field once null is taken out; the same object when it never allowed null.
+function valueSchema(node) {
+  if (!node || typeof node !== 'object') return node;
+  const { type, anyOf, ...rest } = node;
+  if (Array.isArray(anyOf) && anyOf.some((branch) => branch.type === 'null')) {
+    const left = anyOf.filter((branch) => branch.type !== 'null');
+    return left.length === 1 ? { ...rest, ...left[0] } : { ...rest, anyOf: left };
+  }
+  if (!Array.isArray(type) || !type.includes('null')) return node;
+  const left = type.filter((t) => t !== 'null');
+  const out = { type: left.length === 1 ? left[0] : left, ...rest };
+  if (Array.isArray(out.enum)) out.enum = out.enum.filter((v) => v !== null);
+  return out;
+}
 
 // Output schema for MCP: one object with the shared envelope; tools with more than one
 // shape (or slow tools, which can also answer "pending") get a "status" discriminator.
-function composeOutput(src, ctx, problems, where) {
+function composeOutput(src, context, problems, where) {
+  const ctx = { ...context, openLists: true };
   const envelope = applyMarkers(resolveRefs(clone(ctx.shared.$defs.envelope), ctx.shared.$defs, problems, where), ctx, problems, where);
   let variants;
   if (src.output?.['x-variants']) variants = { ...src.output['x-variants'] };
@@ -347,11 +390,11 @@ function composeOutput(src, ctx, problems, where) {
     for (const k of ENVELOPE_KEYS) {
       if (body.properties?.[k]) problems.push(`${where}: output field "${k}" is reserved for the shared envelope`);
     }
-    return {
+    return withoutNulls({
       type: 'object',
       properties: { ...body.properties, ...envelope.properties },
-      required: [...(body.required ?? []), ...envelope.required],
-    };
+      required: body.required ?? [],
+    });
   }
 
   const names = Object.keys(variants);
@@ -367,12 +410,12 @@ function composeOutput(src, ctx, problems, where) {
       required: ['status', ...(body.required ?? [])],
     };
   });
-  return {
+  return withoutNulls({
     type: 'object',
     properties: { status: { type: 'string', enum: names }, ...envelope.properties },
-    required: ['status', ...envelope.required],
+    required: ['status'],
     oneOf,
-  };
+  });
 }
 
 function withDescriptions(schema, tool, text) {
@@ -415,6 +458,8 @@ export function buildContract(c, { tools: toolNames = c.index.tools } = {}) {
   const codes = codesOf(c, toolNames);
   const contractLists = { tools: [...toolNames], ...codes };
   const ctx = { shared: c.shared, ids, contractLists };
+  // For everything a server sends back
+  const sent = { ...ctx, openLists: true };
 
   const tools = [];
   for (const name of toolNames) {
@@ -462,7 +507,7 @@ export function buildContract(c, { tools: toolNames = c.index.tools } = {}) {
         errors: src.errors ?? [],
         ...(src.item_errors ? { item_errors: src.item_errors } : {}),
         ...(src.background_result
-          ? { background_result: applyMarkers(resolveRefs(clone(src.background_result), c.shared.$defs, problems, `${where} background_result`), toolCtx, problems, where) }
+          ? { background_result: withoutNulls(applyMarkers(resolveRefs(clone(src.background_result), c.shared.$defs, problems, `${where} background_result`), { ...toolCtx, openLists: true }, problems, where)) }
           : {}),
         ...(src.background_errors ? { background_errors: src.background_errors } : {}),
         ...(isPlaceholder(localDescription) ? {} : { local_description: localDescription }),
@@ -481,7 +526,7 @@ export function buildContract(c, { tools: toolNames = c.index.tools } = {}) {
     message: message(c.text.errors, code),
     data: {
       type: 'object',
-      properties: applyMarkers(resolveRefs(clone(e.data ?? {}), c.shared.$defs, problems, `tools/messages.json ${code}`), ctx, problems, code),
+      properties: applyMarkers(resolveRefs(clone(e.data ?? {}), c.shared.$defs, problems, `tools/messages.json ${code}`), sent, problems, code),
     },
   }));
   const notices = codes.notices.map((code) => ({ code, message: message(c.text.notices, code) }));
@@ -491,13 +536,15 @@ export function buildContract(c, { tools: toolNames = c.index.tools } = {}) {
   });
   const schemas = {};
   for (const key of ['error', 'pending', 'versions']) {
-    schemas[key] = applyMarkers(resolveRefs(clone(c.shared.$defs[key]), c.shared.$defs, problems, `tools/shared.json ${key}`), ctx, problems, key);
+    schemas[key] = applyMarkers(resolveRefs(clone(c.shared.$defs[key]), c.shared.$defs, problems, `tools/shared.json ${key}`), sent, problems, key);
   }
 
   const contract = {
     interface_version: c.index.interface_version,
     registry_version: c.registry.version,
     mcp_spec: c.index.mcp_spec,
+    min_skill_version: c.index.min_skill_version,
+    versions_meta: c.index.versions_meta,
     server: {
       name: c.index.server.name,
       url: c.index.server.url,

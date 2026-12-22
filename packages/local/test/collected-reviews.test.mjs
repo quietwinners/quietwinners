@@ -79,7 +79,7 @@ describe("reviews collected when a plan is confirmed", () => {
     assert.equal(first.records[0].ref, "s1-1");
     assert.match(first.records[0].text, /The export number 0 failed/);
     const rest = (await query({ question: "store.reviews", limit: 25, cursor: first.next_cursor })).results[0];
-    assert.deepEqual([rest.records.length, rest.records[0].ref, rest.next_cursor], [15, "s1-26", null]);
+    assert.deepEqual([rest.records.length, rest.records[0].ref, rest.next_cursor], [15, "s1-26", undefined]);
   });
 
   it("share one count with searches, so a number never names two things", async () => {

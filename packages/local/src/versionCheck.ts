@@ -122,7 +122,7 @@ function validSemverString(raw: unknown): string | null {
 
 /**
  * Extracts a remote server's advertised contract version from `/mcp` HTTP headers or JSON-RPC body
- * (`structuredContent.versions.interface`, `serverInfo.version`, `_meta` serverInfo, or JSON text block).
+ * (the versions a tool result carries in `_meta`, or the server info of either protocol generation).
  */
 export function extractRemoteContractVersion(input: {
   headers?: HeaderLookup | null;
@@ -140,11 +140,10 @@ export function extractRemoteContractVersion(input: {
 
   const result = isRecord(body.result) ? body.result : body;
 
-  const structured = isRecord(result.structuredContent) ? result.structuredContent : null;
-  if (structured && isRecord(structured.versions)) {
-    const ver =
-      validSemverString(structured.versions.interface) ??
-      validSemverString(structured.versions.registry);
+  const meta = isRecord(result._meta) ? result._meta : null;
+  const versions = meta?.[MCP_CONTRACT.versionsMeta];
+  if (isRecord(versions)) {
+    const ver = validSemverString(versions.interface) ?? validSemverString(versions.registry);
     if (ver) return ver;
   }
 
@@ -153,38 +152,8 @@ export function extractRemoteContractVersion(input: {
     if (ver) return ver;
   }
 
-  if (isRecord(result._meta)) {
-    const info = result._meta[META_SERVER_INFO];
-    if (isRecord(info)) {
-      const ver = validSemverString(info.version);
-      if (ver) return ver;
-    }
-  }
-
-  if (isRecord(result.versions)) {
-    const ver =
-      validSemverString(result.versions.interface) ?? validSemverString(result.versions.registry);
-    if (ver) return ver;
-  }
-
-  if (Array.isArray(result.content)) {
-    for (const block of result.content) {
-      if (!isRecord(block) || typeof block.text !== "string") continue;
-      try {
-        const parsed = JSON.parse(block.text) as unknown;
-        if (isRecord(parsed) && isRecord(parsed.versions)) {
-          const ver =
-            validSemverString(parsed.versions.interface) ??
-            validSemverString(parsed.versions.registry);
-          if (ver) return ver;
-        }
-      } catch {
-        // Ignore non-JSON text blocks.
-      }
-    }
-  }
-
-  return null;
+  const info = meta?.[META_SERVER_INFO];
+  return isRecord(info) ? validSemverString(info.version) : null;
 }
 
 export function formatContractUpdateNotice(remoteVersion: string, localVersion: string): string {

@@ -87,12 +87,12 @@ describe("a batch of evidence and findings", () => {
     assert.deepEqual(reply.findings.map((f) => f.finding_id), Array.from({ length: 10 }, (_, i) => `f${i}`));
     const rejected = reply.findings.filter((f) => f.result === "rejected");
     assert.deepEqual(rejected.map((f) => [f.finding_id, f.problems[0].path, f.method_ref]), [
-      ["f2", "findings[2].statement", null],
-      ["f7", "findings[7].evidence[0]", null],
+      ["f2", "findings[2].statement", undefined],
+      ["f7", "findings[7].evidence[0]", undefined],
     ]);
     assert.match(rejected[1].problems[0].problem, /q2 was rejected \(INVALID_ARGUMENTS\): quote has 501 characters; the limit is 500/);
     const bad = reply.evidence.find((e) => e.ref === "q2");
-    assert.deepEqual([bad.check, bad.evidence_id, bad.detail], ["rejected", null, "quote has 501 characters; the limit is 500"]);
+    assert.deepEqual([bad.check, bad.evidence_id, bad.detail], ["rejected", undefined, "quote has 501 characters; the limit is 500"]);
     assert.equal(reply.evidence.filter((e) => e.check === "verified").length, 2);
   });
 

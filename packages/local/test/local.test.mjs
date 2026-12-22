@@ -1176,7 +1176,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         focus: ["how-much-it-makes"],
         host: { browser: false, subagents: false },
       });
-      assert.equal(focusPlan.scope.mode, null);
+      assert.equal(focusPlan.scope.mode, undefined);
       assert.deepEqual(focusPlan.scope.focus, ["how-much-it-makes"]);
       assert.equal("units" in focusPlan.scope, false);
       assert.equal(focusPlan.scope.questions, 10);
@@ -1185,7 +1185,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         action: "confirm",
         plan_token: focusPlan.plan_token,
       });
-      assert.equal(focusConfirm.mode, null);
+      assert.equal(focusConfirm.mode, undefined);
 
       const rejectSaveReply = await handleMcpMessage(
         JSON.stringify({
@@ -1439,7 +1439,7 @@ describe("Local projects SQLite boundary and local playbooks guidance", () => {
       const proj = listed.projects[0];
       assert.equal(proj.name, "Indie Metrics Pro");
       assert.equal(proj.my_domain, "indiemetrics.example");
-      assert.equal(proj.pitch, null);
+      assert.equal(proj.pitch, undefined);
       assert.equal("stage" in proj, false);
       assert.equal("budget_tier" in proj, false);
       assert.equal("markets" in proj, false);
@@ -1659,7 +1659,7 @@ Ship clean, fast calculators paired with a contextual CTA to your core product.
       assert.equal(detail.source, "local");
       assert.equal(detail.playbook.title, "Free Calculator Micro-Tools");
       assert.ok(detail.playbook.body_markdown.includes("Ship clean, fast calculators"));
-      assert.equal(detail.stats, null);
+      assert.equal(detail.stats, undefined);
       assert.deepEqual(detail.examples, []);
 
       // 4. Uppercase .MD extension, unsafe .. filename rejection, and symlink escape blocking

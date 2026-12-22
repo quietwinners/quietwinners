@@ -84,7 +84,7 @@ describe("what a report is written from", () => {
       ],
     });
     const { evidence, next_cursor } = await call("get_site_research", { site: SITE, detail: "evidence" });
-    assert.equal(next_cursor, null);
+    assert.equal(next_cursor, undefined);
     assert.deepEqual(
       evidence.map(({ id, kind, quote, url }) => [id, kind, quote, url]),
       [

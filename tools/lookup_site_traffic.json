@@ -22,6 +22,7 @@
         "type": "array",
         "items": {
           "type": "object",
+          "x-keep-null": true,
           "properties": {
             "month": { "$ref": "#/$defs/month" },
             "visits": { "type": ["number", "null"] }

@@ -485,7 +485,7 @@ describe("a self-hosted teardown without keys has no dead ends", () => {
         "plan_id",
         "released_credits",
       ]);
-      assert.deepEqual(result.admission, { accepted: true, reason: null });
+      assert.deepEqual(result.admission, { accepted: true });
       assert.equal(result.charged_credits, 0);
       const collected = new Map(result.collected.map((c) => [c.question, c]));
       assert.equal(collected.get("admission.alive")?.status, "ok");

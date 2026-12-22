@@ -2733,7 +2733,7 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
       assert.equal(rt.siteResearch.getRemoteTask("task_old_25h")?.status, "expired");
       assert.equal(remoteCalls, 0);
 
-      // 2. Persisted failed task returns contract-valid failed status without re-polling remote.
+      // 2. A failed task kept here comes back as its own error, without asking the remote again.
       rt.siteResearch.saveRemoteTask({
         taskId: "task_cached_fail",
         toolName: "query_site_data",
@@ -2745,11 +2745,15 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
         createdAt: "2026-12-11T11:00:00.000Z",
         updatedAt: "2026-12-11T11:05:00.000Z",
       });
-      const failedOut = await callChecked(rt.dispatch, "get_task_result", {
+      const failed = await callExpectError(rt.dispatch, "get_task_result", {
         task_id: "task_cached_fail",
       });
-      assert.equal(failedOut.status, "failed");
-      assert.equal(failedOut.error.code, "SOURCE_UNAVAILABLE");
+      assert.deepEqual(failed, {
+        code: "SOURCE_UNAVAILABLE",
+        retryable: true,
+        message: "Upstream timed out.",
+        data: { task_id: "task_cached_fail", tool: "query_site_data" },
+      });
       assert.equal(remoteCalls, 0);
 
       // 3. Direct get_task_result completing a pending query_site_data task persists findings into SQLite.

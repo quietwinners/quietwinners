@@ -125,9 +125,10 @@ test('get_teardown_report reads a long chapter in parts and marks quotes cut sho
   assert.equal(tool.inputSchema.properties.cursor.maxLength, 512);
   assert.ok(!tool.inputSchema.required.includes('cursor'), 'cursor must stay optional');
   const chapter = tool.outputSchema.properties.chapter;
-  for (const field of ['part', 'next_cursor']) assert.ok(chapter.required.includes(field), `chapter does not require ${field}`);
+  assert.ok(chapter.required.includes('part'));
   assert.deepEqual(chapter.properties.part.required, ['index', 'total']);
-  assert.deepEqual(chapter.properties.next_cursor.type, ['string', 'null']);
+  assert.equal(chapter.properties.next_cursor.type, 'string');
+  assert.ok(!chapter.required.includes('next_cursor'), 'the last part has no next_cursor');
   const evidence = chapter.properties.evidence.items;
   for (const field of ['quote_truncated', 'quote_length']) {
     assert.ok(field in evidence.properties, `evidence has no ${field}`);
@@ -315,7 +316,7 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
   for (const text of [...contract.tools.map((t) => t.contract.local_description ?? ''), ...localHints.map((h) => h.local_message)]) {
     for (const cloudOnly of cloudOnlyNames) assert.ok(!text.includes(`\`${cloudOnly}\``), `local wording names ${cloudOnly}: ${text.slice(0, 60)}`);
   }
-  assert.deepEqual(byName.confirm_teardown_plan.contract.background_result.properties.collected.items.properties.note, { type: ['string', 'null'] });
+  assert.deepEqual(byName.confirm_teardown_plan.contract.background_result.properties.collected.items.properties.note, { type: 'string' });
 
   // Self-hosted parameter wording: each local parameter text belongs to a real parameter
   // and never sends the AI to a cloud-only tool
@@ -347,9 +348,6 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
     'confirm_teardown_plan outputSchema must include completed variant',
   );
   assert.ok(byName.get_site_research.contract.hints.includes('COMPLETE_PLAN'));
-  assert.ok(
-    tools.get_site_research.outputSchema.properties.next.items.properties.hint.enum.includes('COMPLETE_PLAN'),
-  );
   assert.equal(
     contract.hints.find((h) => h.code === 'COMPLETE_PLAN')?.tool,
     'confirm_teardown_plan',
@@ -398,7 +396,7 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
   assert.ok('audit' in tools.get_my_playbooks.outputSchema.properties);
   assert.ok('next_cursor' in tools.get_my_playbooks.outputSchema.properties);
   assert.deepEqual(
-    Object.keys(tools.get_my_playbooks.outputSchema.properties.audit.anyOf[0].properties).sort(),
+    Object.keys(tools.get_my_playbooks.outputSchema.properties.audit.properties).sort(),
     [
       'active_count',
       'align_candidate_ids',
@@ -419,7 +417,7 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
   );
   assert.deepEqual(
     tools.get_my_playbooks.outputSchema.properties.limits.properties.max_playbooks.type,
-    ['integer', 'null'],
+    'integer',
   );
 
   // 2. save_my_playbook (3.0.0: create + note + my_notes, no patch; compact size well below 46 KB)
@@ -607,12 +605,6 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
   assert.equal(trafficDone.redirect_target.type, 'string');
   assert.ok(byName.lookup_site_traffic.contract.notices.includes('DOMAIN_REDIRECTS'));
   assert.ok(byName.lookup_site_traffic.contract.hints.includes('LOOKUP_REDIRECT_TARGET'));
-  assert.ok(
-    tools.lookup_site_traffic.outputSchema.properties.notices.items.properties.code.enum.includes('DOMAIN_REDIRECTS'),
-  );
-  assert.ok(
-    tools.lookup_site_traffic.outputSchema.properties.next.items.properties.hint.enum.includes('LOOKUP_REDIRECT_TARGET'),
-  );
 
   // 3. search_playbooks (v3 progressive 3-step), search_leaderboard & get_playbook (single + batch)
   assert.equal(tools.search_playbooks.outputSchema.properties.catalog_size.type, 'integer');
@@ -676,7 +668,7 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
   // get_site_research related_brief.operator_clue
   const relatedBriefProps = tools.get_site_research.outputSchema.properties.related_brief.properties;
   assert.ok('operator_clue' in relatedBriefProps);
-  assert.deepEqual(relatedBriefProps.operator_clue.anyOf[0].required, [
+  assert.deepEqual(relatedBriefProps.operator_clue.required, [
     'operator_slug',
     'display_name',
     'identity_tier',
@@ -695,7 +687,6 @@ test('contract 2.15.0 labels playbook versions major.minor and asks for the chan
 
   const tools = builtTools();
   const isLabel = (schema) => schema?.type === 'string' && schema.pattern === defs.playbook_version_label.pattern;
-  const isNullableLabel = (schema) => schema?.anyOf?.length === 2 && isLabel(schema.anyOf[0]) && schema.anyOf[1].type === 'null';
 
   // Input: an optional change type on update_my_playbook, a plain enum with no anyOf.
   const upd = tools.update_my_playbook;
@@ -711,13 +702,12 @@ test('contract 2.15.0 labels playbook versions major.minor and asks for the chan
   // Outputs.
   const saved = tools.save_my_playbook.outputSchema.oneOf.find((v) => v.properties.status.const === 'saved');
   assert.ok(isLabel(saved.properties.version_label) && saved.required.includes('version_label'));
-  const upstream = saved.properties.upstream.anyOf[0];
-  assert.ok(isNullableLabel(upstream.properties.version_label) && isNullableLabel(upstream.properties.current_version_label));
-  for (const field of ['version_label', 'current_version_label']) assert.ok(upstream.required.includes(field), field);
+  const { upstream } = saved.properties;
+  assert.ok(isLabel(upstream.properties.version_label) && isLabel(upstream.properties.current_version_label));
 
   const mine = tools.get_my_playbooks.outputSchema.properties;
   const summary = mine.playbooks.items;
-  const detail = mine.playbook.anyOf[0];
+  const detail = mine.playbook;
   assert.ok(isLabel(summary.properties.version_label));
   assert.ok(isLabel(detail.properties.version_label) && detail.required.includes('version_label'));
   // Every playbook an answer can name comes with the page that shows it.
@@ -727,8 +717,8 @@ test('contract 2.15.0 labels playbook versions major.minor and asks for the chan
   for (const shape of [summary, detail]) assert.deepEqual(shape.properties.merged_into_withdrawn, upstream.properties.withdrawn);
   const revision = detail.properties.revisions.items;
   assert.ok(isLabel(revision.properties.version_label));
-  assert.deepEqual(revision.properties.change_type.anyOf.map((b) => b.enum ?? b.type), [['wording', 'addition', 'correction', 'scope'], 'null']);
-  for (const field of ['version_label', 'change_type']) assert.ok(revision.required.includes(field), field);
+  assert.deepEqual(revision.properties.change_type.enum, ['wording', 'addition', 'correction', 'scope']);
+  assert.ok(revision.required.includes('version_label'));
   assert.match(tools.get_my_playbooks.inputSchema.properties.include_revisions.description, /`version_label` and the `change_type`/);
 
   const search = tools.search_playbooks.outputSchema.properties;
@@ -737,7 +727,7 @@ test('contract 2.15.0 labels playbook versions major.minor and asks for the chan
   assert.ok(isLabel(hit.properties.version_label) && hit.required.includes('version_label'));
 
   const read = tools.get_playbook.outputSchema.properties;
-  const single = read.playbook.anyOf[0].properties;
+  const single = read.playbook.properties;
   assert.ok(isLabel(single.version_label) && isLabel(single.latest_version_label));
   assert.ok(isLabel(read.playbooks.items.properties.playbook.properties.version_label));
   const change = read.changes.items;

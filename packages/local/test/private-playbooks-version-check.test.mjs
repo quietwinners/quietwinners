@@ -26,6 +26,11 @@ import {
   UPDATE_CHECK_DISABLE_ENV,
 } from "../dist/index.js";
 
+/** The `_meta` a tool result carries its contract versions in. */
+const versionsMeta = (version, registry = version) => ({
+  [MCP_CONTRACT.versionsMeta]: { registry, interface: version, min_skill_version: "0.1.0" },
+});
+
 function makeTempDir(prefix) {
   return mkdtempSync(join(tmpdir(), prefix));
 }
@@ -175,7 +180,7 @@ function fakeDataEndpoint(advertise = () => ({})) {
       authorization: init?.headers?.authorization ?? null,
     });
     const { header = null, envelope = null } = advertise(calls.length) ?? {};
-    const versions = envelope ? { registry: envelope, interface: envelope, min_skill_version: null } : null;
+    const _meta = envelope ? { _meta: versionsMeta(envelope) } : {};
 
     let result;
     if (!args.max_credits) {
@@ -186,9 +191,8 @@ function fakeDataEndpoint(advertise = () => ({})) {
           message: "This request needs credits.",
           data: { quoted_credits: 0, new_credits: 5 },
         },
-        ...(versions ? { versions } : {}),
       };
-      result = { isError: true, content: [{ type: "text", text: JSON.stringify(payload) }] };
+      result = { isError: true, content: [{ type: "text", text: JSON.stringify(payload) }], ..._meta };
     } else {
       const structured = {
         status: "done",
@@ -202,11 +206,9 @@ function fakeDataEndpoint(advertise = () => ({})) {
           as_of: "2026-11-30",
           value: { low: 1000, high: 1200 },
           summary: `Fake ${question} answer.`,
-          error_code: null,
         })),
-        ...(versions ? { versions } : {}),
       };
-      result = { structuredContent: structured, content: [{ type: "text", text: JSON.stringify(structured) }] };
+      result = { structuredContent: structured, content: [{ type: "text", text: JSON.stringify(structured) }], ..._meta };
     }
     return new Response(JSON.stringify({ jsonrpc: "2.0", id: rpc.id, result }), {
       status: 200,
@@ -356,7 +358,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
       // 2. List returns metadata only (no content or body_markdown) and filters strictly on metadata.
       const listed = await callChecked(rt.dispatch, "get_my_playbooks", { tags: ["programmatic_seo"], budget: "zero_budget" }, seq);
       assert.equal(listed.storage, "local");
-      assert.equal(listed.playbook, null);
+      assert.equal(listed.playbook, undefined);
       assert.equal(listed.playbooks.length, 1);
       assert.equal(listed.playbooks[0].private_playbook_id, pbId);
       assert.equal(listed.playbooks[0].title, 'Programmatic SEO: "Free" Calculators [2026]');
@@ -655,7 +657,7 @@ ${longLooseTail}
         seq,
       );
       assert.equal(legacyUnarch.base_version, 3);
-      assert.equal(legacyUnarch.archive_note, null);
+      assert.equal(legacyUnarch.archive_note, undefined);
       assert.doesNotMatch(readFileSync(join(playbooksDir, "legacy-notes.md"), "utf8"), /archive_note:/);
       // Restoring keeps its own reason in the header, and neither write took a rollback slot: the one
       // revision now carries the restored file.
@@ -1024,7 +1026,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
       );
       assert.ok(forkedDetail.playbook.related_ids.includes(sourceId));
       assert.equal(forked.status, "pending_verification");
-      assert.equal(forkedDetail.playbook.upstream, null, "a self-hosted fork copies the file and has no official version");
+      assert.equal(forkedDetail.playbook.upstream, undefined, "a self-hosted fork copies the file and has no official version");
 
       const treeBeforeRefusedForks = snapshotTree(playbooksDir);
       const officialFork = await callExpectError(
@@ -1094,11 +1096,6 @@ CONFIDENTIAL_LOCAL_BODY_TWO
       const expectedBase = {
         playbook_id: "pb_official_sample",
         version: 2,
-        version_label: null,
-        current_version: null,
-        current_version_label: null,
-        behind: null,
-        withdrawn: null,
       };
       assert.deepEqual(rebased.upstream, expectedBase);
       assert.equal(forked.version_label, "1.0", "a fork starts at 1.0");
@@ -1170,7 +1167,7 @@ describe("Non-blocking contract version update notice", () => {
     const envelope = (version) => ({
       jsonrpc: "2.0",
       id: 1,
-      result: { structuredContent: { status: "done", versions: { registry: version, interface: version } } },
+      result: { structuredContent: { status: "done" }, _meta: versionsMeta(version) },
     });
     assert.equal(
       extractRemoteContractVersion({
@@ -1197,12 +1194,12 @@ describe("Non-blocking contract version update notice", () => {
       "3.0.0",
     );
 
-    // Envelopes: structured versions (interface first, registry as fallback) and the JSON text of
-    // an error result, which is how a refused or quoted data request reports its versions.
+    // Results carry their versions in `_meta` (interface first, registry as fallback), an error one too:
+    // that is how a refused or quoted data request reports them.
     assert.equal(extractRemoteContractVersion({ body: envelope("3.1.1") }), "3.1.1");
     assert.equal(
       extractRemoteContractVersion({
-        body: { result: { structuredContent: { versions: { interface: "unknown", registry: "3.0.1" } } } },
+        body: { result: { structuredContent: {}, _meta: versionsMeta("unknown", "3.0.1") } },
       }),
       "3.0.1",
     );
@@ -1219,10 +1216,10 @@ describe("Non-blocking contract version update notice", () => {
                 type: "text",
                 text: JSON.stringify({
                   error: { code: "QUOTE_CHANGED", retryable: false, message: "Needs credits." },
-                  versions: { registry: "3.2.0", interface: "3.2.0", min_skill_version: null },
                 }),
               },
             ],
+            _meta: versionsMeta("3.2.0"),
           },
         },
       }),
@@ -1263,7 +1260,7 @@ describe("Non-blocking contract version update notice", () => {
     assert.equal(notifier.getLastNotice(), null);
 
     const first = notifier.observeRemoteMcpResponse({
-      body: { result: { structuredContent: { versions: { interface: "2.10.0" } } } },
+      body: { result: { structuredContent: {}, _meta: versionsMeta("2.10.0") } },
     });
     assert.equal(first.latestVersion, "2.10.0");
     assert.equal(first.localVersion, "2.9.0");
@@ -1494,7 +1491,7 @@ Body for ${item.title}.
         onePage.playbooks.map((p) => p.private_playbook_id),
         seen.map((p) => p.private_playbook_id),
       );
-      assert.equal(onePage.next_cursor, null);
+      assert.equal(onePage.next_cursor, undefined);
     } finally {
       rt.close();
       rmSync(tmpDir, { recursive: true, force: true });
@@ -1663,7 +1660,7 @@ Local body.
       assert.equal(summary.mode, "summary");
       assert.equal(summary.total, 0);
       assert.deepEqual(summary.playbooks, []);
-      assert.equal(summary.summary_page, null);
+      assert.equal(summary.summary_page, undefined);
       assert.equal(summary.next, undefined);
       assert.match(summary.local_guidance, /part of the Quiet Winners cloud version/);
 
@@ -4321,7 +4318,7 @@ content:
       );
       assert.equal(checked.status, "validated");
       assert.equal(checked.action, "create");
-      assert.equal(checked.private_playbook_id, null);
+      assert.equal(checked.private_playbook_id, undefined);
       assert.ok(checked.quality_report);
       mkdirSync(playbooksDir, { recursive: true });
       assert.deepEqual(files(), []);
@@ -4720,7 +4717,7 @@ describe("Version labels on self-hosted private playbooks", () => {
       assert.equal(archived.archive_note, "Paused for the launch");
       assert.match(readFileSync(file, "utf8"), /^archive_note: "Paused for the launch"$/m);
       const restored = await t.save({ action: "archive", private_playbook_id: id, base_version: 6, archived: false, change_reason: "Launch is over" });
-      assert.equal(restored.archive_note, null);
+      assert.equal(restored.archive_note, undefined);
       let disk = readFileSync(file, "utf8");
       assert.match(disk, /^restore_note: "Launch is over"$/m, "restoring keeps its reason");
       assert.doesNotMatch(disk, /archive_note/);
@@ -4803,20 +4800,20 @@ describe("Version labels on self-hosted private playbooks", () => {
 
       const rolled = await t.save({ action: "rollback", private_playbook_id: id, base_version: 3, rollback_to_version: 2 });
       assert.equal(rolled.archived, false);
-      assert.equal(rolled.archive_note, null);
-      assert.equal(rolled.merged_into, null);
+      assert.equal(rolled.archive_note, undefined);
+      assert.equal(rolled.merged_into, undefined);
       const disk = readFileSync(file, "utf8");
       assert.match(disk, /^archived: false$/m);
       assert.doesNotMatch(disk, /archive_note|merged_into/);
       assert.match(disk, /^restore_note: "?The official one was withdrawn"?$/m);
       const listed = await t.read("get_my_playbooks", {});
       const row = listed.playbooks.find((p) => p.private_playbook_id === id);
-      assert.deepEqual([row.archived, row.archive_note, row.merged_into], [false, null, null]);
+      assert.deepEqual([row.archived, row.archive_note, row.merged_into], [false, undefined, undefined]);
 
       // A note left in the header of an entry that is not archived is not reported as its archive reason.
       writeFileSync(file, readFileSync(file, "utf8").replace(/^restore_note: .*$/m, 'archive_note: "Left over"\nmerged_into: "pb_old"'), "utf8");
       const read = await t.read("get_my_playbooks", { private_playbook_id: id });
-      assert.deepEqual([read.playbook.archive_note, read.playbook.merged_into], [null, null]);
+      assert.deepEqual([read.playbook.archive_note, read.playbook.merged_into], [undefined, undefined]);
     } finally {
       t.rt.close();
       rmSync(t.tmpDir, { recursive: true, force: true });

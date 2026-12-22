@@ -1,7 +1,15 @@
 // Unified MCP tool handlers implemented once against the pluggable ports.
 import { createHash, randomUUID } from "node:crypto";
 
-import { defaultRegistry, MCP_TOOL_NAMES, type McpErrorCode, type McpToolName } from "./contract.js";
+import {
+  defaultRegistry,
+  isMcpToolName,
+  MCP_TOOL_NAMES,
+  type McpErrorCode,
+  mcpToolDefinition,
+  type McpToolName,
+  mcpToolTerms,
+} from "./contract.js";
 import {
   countedFindings,
   findingIdFor,
@@ -82,7 +90,9 @@ import {
   type McpToolOutcome,
   nextStep,
   notice,
+  isSkillOutdated,
   okOutcome,
+  taskFailedOutcome,
 } from "./outcome.js";
 import { buildOverview } from "./overview.js";
 import { type CanonicalParams, canonicalParams, checkQueryItems, stableParamsJson } from "./params.js";
@@ -211,7 +221,7 @@ import {
 import type { ClosestPassage } from "./quote/passage.js";
 import { readerProblems, readerWarnings } from "./readerChecks.js";
 import { looseEndWarnings, selfReportedWarnings, unansweredProblems } from "./researchChecks.js";
-import { validateToolArguments } from "./schema.js";
+import { validateToolArguments, withoutEmptyFields } from "./schema.js";
 import {
   AGENT_KINDS,
   closeRequirement,
@@ -491,6 +501,8 @@ async function handlePlanTeardown(
   if (!skill) {
     notices.push(notice("SKILL_NOT_INSTALLED"));
     next.push(nextStep("INSTALL_SKILL"));
+  } else if (isSkillOutdated(args.skill_version)) {
+    notices.push(notice("SKILL_OUTDATED"));
   }
   if (official.purchased) notices.push(notice("OFFICIAL_REPORT_PURCHASED", "official_report"));
   else if (official.exists) notices.push(notice("OFFICIAL_REPORT_AVAILABLE", "official_report"));
@@ -3037,26 +3049,21 @@ async function handleGetTaskResult(
       { next: [nextStep("CHECK_TASK", { task_id: task.id })] },
     );
   }
-  if (task.status === "failed") {
-    return okOutcome({
-      status: "failed",
-      task_id: task.id,
-      tool: task.tool,
-      error: task.error ?? {
-        code: "INTERNAL_ERROR",
-        retryable: true,
-        message: "The background task failed",
-      },
-    });
-  }
+  if (task.status === "failed") return taskFailedOutcome(task);
   // A checked draft is kept with its check; the reply gives the check alone
   const { draft: _draft, ...checked } = task.result ?? {};
+  const result = task.tool === "save_teardown_report" ? checked : (task.result ?? {});
   return okOutcome({
     status: "done",
     task_id: task.id,
     tool: task.tool,
-    result: task.tool === "save_teardown_report" ? checked : (task.result ?? {}),
+    result: isMcpToolName(task.tool) ? withoutEmptyFields(slowResultSchema(task.tool), result) : result,
   });
+}
+
+/** What the finished result of a slow call holds: the tool's own result, or its background one. */
+function slowResultSchema(tool: McpToolName): Record<string, unknown> {
+  return mcpToolTerms(tool).background_result ?? mcpToolDefinition(tool).outputSchema;
 }
 
 function isSafePlaybookId(id: string): boolean {

@@ -246,29 +246,59 @@ test('query_data_source item fields must match the registry parameters', () => {
   assert.match(out(r), /items lack the registry parameter "since"/);
 });
 
-test('query_data_source per-item error codes are exactly the codes the tool lists', () => {
-  const dir = copy();
-  assert.equal(run(dir, 'build-tools.mjs').status, 0);
-  const contract = JSON.parse(read(dir, 'contract/tools.json'));
-  const tool = contract.tools.find((t) => t.definition.name === 'query_data_source');
-  const results = tool.definition.outputSchema.oneOf[0].properties.results.items.properties;
-  const [codes, none] = results.error_code.anyOf;
-  assert.deepEqual(codes.enum, tool.contract.item_errors);
-  assert.ok(codes.enum.includes('SITE_RESTRICTED'));
-  assert.deepEqual(none, { type: 'null' });
+test('a result never pins a list that grows: codes, tool names and registry ids stay open', () => {
+  const contract = JSON.parse(readFileSync(join(ROOT, 'contract', 'tools.json'), 'utf8'));
+  const registry = JSON.parse(readFileSync(join(ROOT, 'registry', 'registry.json'), 'utf8'));
+  const growing = new Set([
+    ...contract.tools.map((t) => t.definition.name),
+    ...[contract.errors, contract.notices, contract.hints].flat().map((entry) => entry.code),
+    ...Object.keys(registry.questions),
+    ...Object.keys(registry.blocks),
+  ]);
+  const enums = (node) =>
+    !node || typeof node !== 'object' ? [] : [...(Array.isArray(node.enum) ? [node.enum] : []), ...Object.values(node).flatMap(enums)];
+  const sent = [
+    ...contract.tools.flatMap((t) => [[t.definition.name, t.definition.outputSchema], [t.definition.name, t.contract.background_result]]),
+    ...contract.errors.map((e) => [e.code, e.data]),
+    ...Object.entries(contract.schemas),
+  ];
+  for (const [name, schema] of sent) {
+    for (const values of enums(schema)) assert.ok(!values.some((v) => growing.has(v)), `${name}: ${values.slice(0, 3)}`);
+  }
+  // The values are in the reference instead, one heading or row each
+  const reference = readFileSync(join(ROOT, 'docs', 'tools.md'), 'utf8');
+  for (const entry of [contract.errors, contract.notices, contract.hints].flat()) assert.ok(reference.includes(`\`${entry.code}\``), entry.code);
 });
 
-test('record_findings gives the reason for a rejected item from the codes it lists', () => {
-  const dir = copy();
-  assert.equal(run(dir, 'build-tools.mjs').status, 0);
-  const contract = JSON.parse(read(dir, 'contract/tools.json'));
-  const tool = contract.tools.find((t) => t.definition.name === 'record_findings');
-  const done = tool.definition.outputSchema.oneOf[0].properties;
-  for (const list of ['evidence', 'findings']) {
-    const [codes, none] = done[list].items.properties.reason_code.anyOf;
-    assert.deepEqual(codes.enum, tool.contract.item_errors, list);
-    assert.deepEqual(none, { type: 'null' }, list);
+test('the codes one item of a call can fail with are declared by its tool and are contract errors', () => {
+  const contract = JSON.parse(readFileSync(join(ROOT, 'contract', 'tools.json'), 'utf8'));
+  const known = new Set(contract.errors.map((e) => e.code));
+  for (const name of ['query_data_source', 'query_site_data', 'record_findings']) {
+    const { item_errors: codes } = contract.tools.find((t) => t.definition.name === name).contract;
+    assert.ok(codes.length > 0 && codes.every((code) => known.has(code)), name);
   }
+});
+
+test('a result names no null, except in what an agent copies back into a call', () => {
+  const contract = JSON.parse(readFileSync(join(ROOT, 'contract', 'tools.json'), 'utf8'));
+  const nullable = (node, path = '') => {
+    if (!node || typeof node !== 'object') return [];
+    const types = [node.type, ...(node.anyOf ?? []).map((branch) => branch.type)].flat();
+    return [...(types.includes('null') ? [path] : []), ...Object.entries(node).flatMap(([key, child]) => nullable(child, `${path}/${key}`))];
+  };
+  for (const { definition: d } of contract.tools) {
+    const left = nullable(d.outputSchema).filter((path) => !/\/(content|my_notes|draft|months)\//.test(path));
+    assert.deepEqual(left, [], d.name);
+  }
+});
+
+test('every result keeps its versions out of what the model reads', () => {
+  const contract = JSON.parse(readFileSync(join(ROOT, 'contract', 'tools.json'), 'utf8'));
+  for (const { definition: d } of contract.tools) assert.ok(!('versions' in d.outputSchema.properties), d.name);
+  assert.ok(!('versions' in contract.schemas.error.properties));
+  assert.deepEqual(contract.schemas.versions.required, ['registry', 'interface', 'min_skill_version']);
+  assert.match(contract.versions_meta, /^[a-z]+(\.[a-z]+)+\/[a-z]+$/);
+  assert.match(contract.min_skill_version, /^\d+\.\d+\.\d+$/);
 });
 
 test('a tool cannot use per-item error codes it does not list', () => {
@@ -301,7 +331,7 @@ test('slow tools can answer pending, and no input schema uses a combinator at an
     }
     assert.deepEqual(keywordPaths(d.inputSchema, combinators), [], `${d.name} input uses a combinator`);
   }
-  assert.ok(contract.schemas.error.properties.error.properties.code.enum.includes('PLAN_CAP_REACHED'));
+  assert.equal(contract.schemas.error.properties.error.properties.code.type, 'string');
 });
 
 test('an input schema cannot use a combinator deep inside', () => {
