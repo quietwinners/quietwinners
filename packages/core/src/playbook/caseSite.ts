@@ -18,8 +18,11 @@ const PLACE = /((?<![A-Za-z0-9-])(?:(?:set|append|update)_)?proof(?:\[\d*\])?\.)
 
 type Json = Record<string, unknown>;
 
+/** A plain object. Anything else, such as a date from a database row, passes through as it is. */
 function isRecord(value: unknown): value is Json {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+  if (typeof value !== "object" || value === null) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
 }
 
 /** Renames the field in the items of every list of cases, wherever in the value it sits. */

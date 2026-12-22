@@ -56,6 +56,14 @@ test("an error or a report names the field the way the call does, and quotes tex
   ]);
 });
 
+test("a value that is not a plain object passes through as it is", () => {
+  const at = new Date("2026-12-20T00:00:00.000Z");
+  const row = withToolCaseNames({ latest_stats: { updatedAt: at }, content: { proof: [{ host: "a.example", checked: at }] } });
+  assert.equal(row.latest_stats.updatedAt, at);
+  assert.deepEqual(row.content.proof[0], { site: "a.example", checked: at });
+  assert.equal(JSON.parse(JSON.stringify(row)).latest_stats.updatedAt, "2026-12-20T00:00:00.000Z");
+});
+
 test("other tools are left alone", () => {
   const value = { type: "ok", value: { proof: [{ host: "a.example" }] } };
   assert.equal(toolCaseOutcome("get_site_research", value), value);
