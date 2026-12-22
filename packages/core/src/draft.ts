@@ -1,6 +1,7 @@
 // Mechanical draft checks, length limits, and citation parsing.
 import { createHash } from "node:crypto";
 
+import { buildPlanProblems, type DraftTime } from "./buildPlan.js";
 import { lengthLimits, type LengthUnit } from "./lengthLimits.js";
 
 export const DEFAULT_LANGUAGE = "en";
@@ -33,6 +34,8 @@ export interface DraftRow {
   verdict?: string;
   result?: string;
   step?: string;
+  /** How long a step of a build plan takes. */
+  time?: DraftTime;
 }
 
 export interface DraftFigure {
@@ -48,6 +51,8 @@ export interface DraftFigure {
   ops?: string[];
   refs?: string[];
   result?: { label: string; unit: string };
+  /** Features of the site that a build plan leaves for later. */
+  not_in_first?: string[];
 }
 
 export interface DraftSection {
@@ -77,6 +82,7 @@ export type OnePager = { headline: string } & Record<(typeof ONE_PAGER_FIELDS)[n
 export interface CoverLines {
   growth_engine?: string;
   top_dependency?: string;
+  team_size?: string;
   funding?: string;
 }
 
@@ -551,5 +557,6 @@ export function figureShapeProblems(figures: readonly DraftFigure[]): DraftProbl
       });
     });
   });
+  problems.push(...buildPlanProblems(figures));
   return problems;
 }

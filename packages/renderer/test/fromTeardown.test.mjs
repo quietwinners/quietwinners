@@ -3,8 +3,11 @@ import test from "node:test";
 
 import { teardownReport } from "../dist/report/fromTeardown.js";
 import "../dist/report/lib/allLocales.js";
+import { coverFacts } from "../dist/report/factModel.js";
+import { savedBlockSummary } from "../dist/report/lib/panels.js";
 import { figureNumbering } from "../dist/report/lib/refs.js";
 import { compositeScore } from "../dist/report/lib/scores.js";
+import { shownAds } from "../dist/report/model.js";
 import {
   teardownCoverage,
   teardownFacts,
@@ -164,6 +167,78 @@ test("figures with nothing to draw are left out", () => {
   assert.deepEqual(placed(report), { "growth-s1": ["shot"] });
   assert.deepEqual(report.data_blocks, {});
   assert.deepEqual([...figureNumbering(report).keys()], ["shot"]);
+});
+
+test("ads are a figure once a library has some, and zeros alone are not", () => {
+  const library = (status, extra) => ({
+    status,
+    advertiser: "",
+    total: 0,
+    listed: 0,
+    capped: false,
+    active_total: null,
+    inactive_total: null,
+    sample_active: 0,
+    first_seen: "",
+    last_seen: "",
+    sample_complete: true,
+    creatives: [],
+    ...extra,
+  });
+  const drawn = (ads) => {
+    const { report } = teardown({
+      chapters: [chapter("growth", ["Ads. [fig:ads]"])],
+      figures: [{ id: "ads", chapter: "growth", title: "Ads", block: "ads-panel" }],
+      data_blocks: { "ads-panel": ads },
+    });
+    const placed = Object.keys(report.data_blocks).length > 0;
+    assert.equal(savedBlockSummary("ads-panel", ads) !== null, placed);
+    return placed ? shownAds(report.channel_panel.ads).map(({ network }) => network) : [];
+  };
+  const none = library("empty");
+  assert.deepEqual(drawn({ google: none, meta: library("unresolved"), tiktok: library("skipped") }), []);
+  assert.deepEqual(drawn({ google: none, meta: none }), []);
+  assert.deepEqual(drawn({ google: library("ok") }), [], "an advertiser without ads");
+  assert.deepEqual(drawn({}), []);
+  // The library without any stands beside the one that has some
+  assert.deepEqual(drawn({ meta: library("ok", { total: 12 }), google: none }), ["meta", "google"]);
+  assert.deepEqual(drawn({ meta: library("ok", { active_total: 3 }) }), ["meta"]);
+  assert.deepEqual(drawn({ google: library("ok", { creatives: [{ text: "Try it" }] }) }), ["google"]);
+});
+
+test("a block says in a few words what it would draw, and nothing when it is left out", () => {
+  const month = (visits) => ({ month: "2026-11", visits });
+  const seo = { top_keywords: [{ keyword: "convert wav" }], serp: [], backlinks: null };
+  const ads = { status: "ok", total: 12, active_total: 3, creatives: [] };
+  for (const [block, data, summary] of [
+    [
+      "traffic-block",
+      { trend: [month(1), month(2)], channels: [{ channel: "search", share: 1 }], countries: [] },
+      "2 months of visits, 1 channel",
+    ],
+    [
+      "seo-panel",
+      { ...seo, organic_keywords: 358, organic_etv: 2_737_264 },
+      "358 ranking keywords, estimated visits from search, 1 top keyword",
+    ],
+    ["seo-panel", { terms: [{ keyword: "convert wav", share: 40 }] }, "1 search term"],
+    ["seo-panel", { terms: [] }, null],
+    ["seo-panel", { organic_keywords: 0 }, "0 ranking keywords"],
+    ["cluster-panel", [{ template: "/convert/*" }, { template: "/blog/*" }], "2 groups of pages"],
+    ["cluster-panel", [], null],
+    ["ads-panel", { google: { status: "empty", total: 0 }, meta: ads }, "Meta 12 ads, Google 0 ads"],
+    ["ads-panel", { google: { status: "empty", total: 0 } }, null],
+    [
+      "product-panel",
+      { site_screenshots: [{ page: "home" }], apps: [{ store: "play", status: "ok" }, { store: "appstore", status: "not_found" }] },
+      "1 screenshot, Google Play listing",
+    ],
+    ["product-panel", { notes: [{ kind: "no_store_links" }] }, null],
+    ["traffic-block", null, null],
+    ["weather-panel", { trend: [month(1)] }, null],
+  ]) {
+    assert.equal(savedBlockSummary(block, data), summary, block);
+  }
 });
 
 test("a partial search reading is filled in before it is judged", () => {
@@ -444,6 +519,32 @@ test("research notes stay off the overview until there is a line for readers", (
   assert.equal(written.top_dependency.target, "Google Search");
   assert.deepEqual(written.top_dependency.refs, ["e4"]);
   assert.equal(written.funding.text, "$2M seed round");
+});
+
+test("a line about the team stands in for the headcount of its company page", () => {
+  const headcount = finding({ low: 30, high: null, unit: "people" }, { evidence: ["e7"] });
+  const shape = (extra) =>
+    finding("Solo founder; hires a designer now and then", {
+      claim_type: "self_reported",
+      evidence: ["e3"],
+      ...extra,
+    });
+  const shown = (findings, language = "en") => {
+    const { report } = teardown({ language, facts: factsOf(findings), evidence: [line("e3"), line("e7")] });
+    const fact = coverFacts(report, language)?.row.find(({ key }) => key === "team_size");
+    return fact && [fact.value, fact.status, fact.refs];
+  };
+  const both = { "team_data.headcount": [headcount], "team.shape": [shape({ line: " one founder " })] };
+  assert.deepEqual(shown(both), ["One founder", "self_reported", ["e3"]]);
+  assert.deepEqual(shown({ "team.shape": both["team.shape"] }), ["One founder", "self_reported", ["e3"]]);
+  // Without a line, or without an answer behind it, the headcount stays
+  const count = ["30\u00a0people", "estimated", ["e7"]];
+  assert.deepEqual(shown({ ...both, "team.shape": [shape()] }), count);
+  assert.deepEqual(
+    shown({ ...both, "team.shape": [shape({ value: null, status: "not_found", line: "One founder" })] }),
+    count,
+  );
+  assert.equal(shown({ "team.shape": [shape()] }), undefined);
 });
 
 test("values that cannot be read leave the fact out", () => {

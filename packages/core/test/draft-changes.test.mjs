@@ -67,6 +67,12 @@ describe("changes to a stored draft", () => {
     assert.equal(out.draft.chapters.length, 2);
   });
 
+  test("edits what a build plan leaves for later, like any other words in a figure", () => {
+    const plan = { id: "plan", chapter: "build", kind: "build_plan", title: "First version", rows: [], not_in_first: ["Team accounts", "Public API"] };
+    const out = changed({ figures: [plan], edits: [{ find: "Team accounts", replace: "Shared folders" }] });
+    assert.deepEqual(out.figures.at(-1).not_in_first, ["Shared folders", "Public API"]);
+  });
+
   test("edits a passage wherever readers see it, and only there", () => {
     const out = changed({
       edits: [

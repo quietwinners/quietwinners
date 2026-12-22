@@ -194,7 +194,7 @@ describe("self-hosted data providers in teardowns", () => {
       const auto = await teardown(runtime);
       assert.equal(auto.get("admission.alive")?.status, "ok");
       assert.equal(auto.get("admission.identity")?.status, "ok");
-      assert.equal(auto.get("stack.fingerprint")?.status, "ok");
+      assert.equal(auto.get("stack.fingerprint")?.status, "empty", "the page shows no known tool");
       // HOME is the test folder, so the providers.json this server reads shows as ~/providers.json.
       // The example entry names the first built-in provider that would answer.
       const where = (vars, id) =>

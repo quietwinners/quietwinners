@@ -2,6 +2,7 @@
 // data questions (b:<question ID>, with .<field> for one field of the answer). Whoever saves a
 // teardown resolves its figures here, so a reference shows the same value wherever it is saved.
 
+import { type DraftTime, planTimeOf, statesTime } from "./buildPlan.js";
 import { ANSWERS_SCHEMA } from "./contract.js";
 import { type CoverageFinding, findingIsFresh } from "./coverage.js";
 import type { DraftFigure, DraftProblem } from "./draft.js";
@@ -293,6 +294,9 @@ export function resolveRef<F extends CitedFinding>(
   return fromFinding(finding, field ?? null);
 }
 
+const timeText = (time: DraftTime, step: string | undefined) =>
+  displayValue(planTimeOf(time, step)) ?? "";
+
 /** Resolves every reference of `figures[k]`; the ones that cannot be resolved go to `problems`. */
 function resolveFigure<F extends CitedFinding>(
   ctx: RefContext<F>,
@@ -301,8 +305,8 @@ function resolveFigure<F extends CitedFinding>(
   problems: DraftProblem[],
 ): { figure: ResolvedFigure; shows: ShownValue[] } {
   const shows: ShownValue[] = [];
-  const cells = (figure.rows ?? []).map((row, r) =>
-    row.cells.map((cell, c): ResolvedValue | null => {
+  const cells = (figure.rows ?? []).map((row, r) => {
+    const values = row.cells.map((cell, c): ResolvedValue | null => {
       const label = figure.columns?.[c] ? `${row.label} \u00b7 ${figure.columns[c]}` : row.label;
       if (cell.text !== undefined) {
         shows.push({ label, value: cell.text });
@@ -324,11 +328,19 @@ function resolveFigure<F extends CitedFinding>(
         });
         return null;
       }
-      const { display, source } = result.resolved;
-      shows.push({ label, value: display, source });
+      const { display, source, value } = result.resolved;
+      if (figure.kind !== "build_plan") shows.push({ label, value: display, source });
+      else if (statesTime(value)) shows.push({ label, value: timeText(value, row.step), source });
+      // Any other value a step cites is only its source: the page prints none of it
       return result.resolved;
-    }),
-  );
+    });
+    if (row.time) {
+      const source = values.find((value) => value?.source)?.source;
+      const value = timeText(row.time, row.step);
+      shows.push({ label: row.label, value, ...(source ? { source } : {}) });
+    }
+    return values;
+  });
   const refs = (figure.refs ?? []).flatMap((ref, i) => {
     const result = resolveRef(ctx, ref, false);
     if (!result.ok) {
@@ -345,6 +357,8 @@ function resolveFigure<F extends CitedFinding>(
     else shows.push({ label: ref, value: display, source });
     return [{ ...result.resolved, ...(rows ? { rows } : {}) }];
   });
+  if (figure.not_in_first?.length)
+    shows.push({ label: "not_in_first", value: figure.not_in_first.join("; ") });
   return { figure: { ...figure, resolved: { cells, refs } }, shows };
 }
 
@@ -392,7 +406,7 @@ export async function resolveDraftFigures<F extends CitedFinding>(
         out.problems.push({
           code: "NO_BLOCK_DATA",
           path: `${path}.block`,
-          problem: `there is no ${draft.block} data for this site yet; leave this block out`,
+          problem: `${draft.block} has nothing to draw for this site; leave it out (available_blocks of get_site_research lists the blocks that have)`,
         });
       }
     }

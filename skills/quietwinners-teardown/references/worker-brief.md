@@ -20,7 +20,7 @@ A follow-up card comes in two kinds. **Check**: read only the sources it names a
 Use `get_site_research`, `query_data_source`, `record_findings`, `get_task_result`, web search and page reading, and nothing else: spending, planning, judging and saving belong to the main agent. Do not start subagents of your own.
 
 - `query_data_source` runs on-demand sources, the `suggested_queries` from `record_findings`, and automatic sources that failed or matched the wrong page or account (pass the exact `url` or advertiser `name`). Batch `items`.
-- **Posts** (`social.mentions`): scan `index`, read `records`, take more by `refs`. Products share names with other things, so make sure a post is about this one before you count or cite it. Cite it by its `ref`.
+- **Posts** (`social.mentions`): scan `index`, read `records`, take more by `refs`. Search in rounds with different wording (the tool's `query` description lists what to try), more for a product people talk about a lot, and stop once two rounds in a row bring nothing new. A popular thread found in web search: send its `url`. Products share names with other things, so make sure a post is about this one before you count or cite it. Cite it by its `ref`.
 - **Pages**: page-reading tools often return a summary, not the page. Before you call something absent, ask the page once more for exactly that. They usually fail on Reddit, X, web archives and paywalled databases: use `social.mentions`, `timeline_data.first_seen`, and company announcements or press instead.
 - When a call is `pending`, call `get_task_result`; it waits for the result. On `TASK_NOT_STARTED`, stop and report it.
 
@@ -41,7 +41,7 @@ Use `get_site_research`, `query_data_source`, `record_findings`, `get_task_resul
 - **One answer per question** (per `param` where it takes one). On `ALREADY_ANSWERED`, read `current`: drop yours, or send its `base_version` to replace it.
 - **After a rejection**, fix what `problems` names and resend only what came back; reread the method only when the reply gives a `method_ref`. After three on one question only `uncertain` or `not_found` is accepted.
 - **Language**: write `statement` and `sub_items` in English unless both the site and the report are Chinese.
-- **Screenshots**: `screenshot` `true` only on a public page the report should show, such as a pricing table; each new one costs credits on the cloud version. A self-hosted server takes none.
+- **Screenshots**: on the cloud version, `find-a-direction` and `full` capture the home and pricing pages by themselves, so `screenshot` `true` is only for one or two other public pages that show the key result or the paywall; each new one costs credits. A self-hosted server takes none.
 - Keep one slow call in flight at a time. On `RATE_LIMITED`, wait `retry_after_seconds` and send the same call again.
 
 ## What the main agent has to act on

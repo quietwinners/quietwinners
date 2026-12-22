@@ -55,7 +55,9 @@ import {
   UNKNOWN_DRAFT_ID,
 } from "./draft.js";
 import { applyDraftChanges, type DraftChanges, saveCallOf, saveCallProblems } from "./draftChanges.js";
+import { evidenceDetail } from "./evidenceDetail.js";
 import {
+  type BlockData,
   evidenceInfo,
   latestFindings,
   type RefContext,
@@ -282,6 +284,22 @@ export function decodeCursor(cursor: string): number | null {
   }
 }
 
+/** The page of a list that `cursor` and `limit` ask for, with the cursor of the page after it. */
+function pageOf<T>(
+  list: readonly T[],
+  args: Record<string, unknown>,
+  most: number,
+): { items: T[]; next: string | null } {
+  const offset = typeof args.cursor === "string" ? decodeCursor(args.cursor) : 0;
+  if (offset === null) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [{ path: "cursor", problem: "not a cursor this server returned" }],
+    });
+  }
+  const end = offset + Math.min(typeof args.limit === "number" ? args.limit : 20, most);
+  return { items: list.slice(offset, end), next: end < list.length ? encodeCursor(end) : null };
+}
+
 /** Records of one item that query_data_source gives when the call names no limit. */
 const DEFAULT_RECORDS_LIMIT = 25;
 
@@ -365,9 +383,11 @@ function filteredReq(req: Requirement, only: Set<string> | null): Requirement {
   return only ? new Map([...req].filter(([id]) => only.has(id))) : req;
 }
 
-const AUTO_DATA_STATUS: Record<string, "ok" | "failed" | "pending" | "not_applicable"> = {
+/** What readers of site research see of an automatic source; `empty` was looked up and has nothing. */
+type AutoDataStatus = "ok" | "empty" | "failed" | "pending" | "not_applicable";
+const AUTO_DATA_STATUS: Record<string, AutoDataStatus> = {
   ok: "ok",
-  not_found: "ok",
+  not_found: "empty",
   reused: "ok",
   not_applicable: "not_applicable",
   failed: "failed",
@@ -1073,6 +1093,25 @@ function collectedEntry(
   };
 }
 
+/**
+ * The data blocks that have something to draw for a site, in the order of the registry. What is
+ * listed for whoever writes the report is what saving it accepts.
+ */
+async function drawableBlocks(
+  ports: CorePorts,
+  reg: Registry,
+  host: string,
+): Promise<Map<string, { panel: BlockData; summary: string }>> {
+  const panels = await ports.siteResearch.getPanels(host);
+  const blocks = new Map<string, { panel: BlockData; summary: string }>();
+  for (const block of Object.keys(reg.raw.blocks ?? {})) {
+    const panel = Object.hasOwn(panels, block) ? panels[block] : undefined;
+    const summary = panel ? ports.figures.blockSummary(block, panel.data) : null;
+    if (panel && summary !== null) blocks.set(block, { panel, summary });
+  }
+  return blocks;
+}
+
 async function handleGetSiteResearch(
   ports: CorePorts,
   reg: Registry,
@@ -1117,9 +1156,17 @@ async function handleGetSiteResearch(
 
   const sources = plan ? await ports.siteResearch.getPlanSources(plan.id) : [];
   const shownSources = sources.filter((s) => !only || only.has(s.question));
-  // The overview and a card carry the automatic data themselves, next to the answers it belongs with.
-  const listsSources = args.detail !== "overview" && args.detail !== "card";
+  const autoDataStatus = ({ question, status }: StoredPlanSource): AutoDataStatus => {
+    const shown = AUTO_DATA_STATUS[status] ?? "failed";
+    // An answer kept from an earlier plan may be that there is nothing
+    const kept = status === "reused" ? findings.filter((f) => f.question === question) : [];
+    return kept.length && kept.every((f) => f.status === "not_found") ? "empty" : shown;
+  };
+  // The overview and a card carry the automatic data themselves, next to the answers it belongs with,
+  // and a list of evidence has no use for it.
+  const listsSources = !["overview", "card", "evidence"].includes(String(args.detail));
 
+  const listsEvidence = args.detail === "evidence";
   const value: Record<string, unknown> = {
     site: site.host,
     plan: plan
@@ -1131,11 +1178,11 @@ async function handleGetSiteResearch(
           reserved_credits: credits(plan.reservedUnits),
           max_credits: credits(plan.maxUnits),
           collection: {
-            done: sources.filter(
-              (s) => AUTO_DATA_STATUS[s.status] === "ok" || s.status === "not_applicable",
+            done: sources.filter((s) =>
+              ["ok", "empty", "not_applicable"].includes(autoDataStatus(s)),
             ).length,
-            failed: sources.filter((s) => AUTO_DATA_STATUS[s.status] === "failed").length,
-            pending: sources.filter((s) => AUTO_DATA_STATUS[s.status] === "pending").length,
+            failed: sources.filter((s) => autoDataStatus(s) === "failed").length,
+            pending: sources.filter((s) => autoDataStatus(s) === "pending").length,
           },
         }
       : null,
@@ -1151,7 +1198,7 @@ async function handleGetSiteResearch(
           auto_data: [...shownSources]
             .sort((a, b) => reg.questions.get(a.question)!.order - reg.questions.get(b.question)!.order)
             .map((s) => {
-              const status = AUTO_DATA_STATUS[s.status] ?? "failed";
+              const status = autoDataStatus(s);
               return {
                 question: s.question,
                 status,
@@ -1160,19 +1207,15 @@ async function handleGetSiteResearch(
                 ...(status === "failed" && s.error ? { note: s.error } : {}),
               };
             }),
+          available_blocks: [...(await drawableBlocks(ports, reg, site.host))].map(
+            ([block, { summary }]) => ({ block, summary }),
+          ),
         }
       : {}),
     next_cursor: null,
   };
 
-  if (args.detail === "findings") {
-    const offset = typeof args.cursor === "string" ? decodeCursor(args.cursor) : 0;
-    if (offset === null) {
-      throw new McpToolError("INVALID_ARGUMENTS", {
-        fields: [{ path: "cursor", problem: "not a cursor this server returned" }],
-      });
-    }
-    const limit = typeof args.limit === "number" ? args.limit : 20;
+  if (args.detail === "findings" || listsEvidence) {
     const listed = listedQuestions(
       reg,
       strings(args.views),
@@ -1188,9 +1231,24 @@ async function handleGetSiteResearch(
           (a.layer === b.layer ? 0 : a.layer === "official" ? -1 : 1) ||
           (a.param ?? "").localeCompare(b.param ?? ""),
       );
-    const pageItems = list.slice(offset, offset + limit);
-    value.findings = pageItems.map((f) => presentFinding(f, reg, now));
-    value.next_cursor = offset + limit < list.length ? encodeCursor(offset + limit) : null;
+    if (listsEvidence) {
+      // Asked for some questions only, the evidence is what their answers rest on
+      const behind = new Set(
+        list.flatMap((f) => [...f.evidenceNos, ...(f.subItems ?? []).flatMap((s) => s.evidence ?? [])]),
+      );
+      const own = (await ports.siteResearch.getEvidence(site.host))
+        .filter((e) => e.layer === "private" && (!listed || behind.has(e.no)))
+        .sort((a, b) => Number(a.no.slice(1)) - Number(b.no.slice(1)));
+      const page = pageOf(own, args, 100);
+      value.evidence = page.items.map((e) =>
+        evidenceDetail(e.no, { ...e.line, kind: e.kind, url: e.url }, e.check),
+      );
+      value.next_cursor = page.next;
+    } else {
+      const page = pageOf(list, args, 50);
+      value.findings = page.items.map((f) => presentFinding(f, reg, now));
+      value.next_cursor = page.next;
+    }
   }
   if (args.detail === "overview" || args.detail === "card") {
     if (!plan) {
@@ -2050,7 +2108,7 @@ async function dataOutcomes(ports: CorePorts, plan: StoredPlan): Promise<Map<str
   for (const id of foldNotes(plan.scope.notes).failedQueries.keys()) out.set(id, "failed");
   for (const s of await ports.siteResearch.getPlanSources(plan.id)) {
     const status = AUTO_DATA_STATUS[s.status];
-    if (status === "ok" || status === "not_applicable") out.set(s.question, "answered");
+    if (status === "ok" || status === "empty" || status === "not_applicable") out.set(s.question, "answered");
     else if (status === "failed") out.set(s.question, "failed");
   }
   for (const f of await ports.siteResearch.getFindings(plan.host)) {
@@ -2714,10 +2772,10 @@ async function handleSaveTeardownReport(
   }
 
   const now = ports.clock.now();
-  const [findings, evidenceRows, panels] = await Promise.all([
+  const [findings, evidenceRows, blocks] = await Promise.all([
     ports.siteResearch.getFindings(plan.host),
     ports.siteResearch.getEvidence(plan.host),
-    ports.siteResearch.getPanels(plan.host),
+    drawableBlocks(ports, reg, plan.host),
   ]);
   const validFindings = findings.filter((f) => f.state === "valid");
   const evidence = new Map(
@@ -2731,16 +2789,20 @@ async function handleSaveTeardownReport(
     numbersOf: (f) => f.evidenceNos,
   };
 
+  const known = new Set(evidence.keys());
+  const answers = { reg, findings: validFindings, now, numbersOf: refs.numbersOf };
   const lengthCheck = checkLengths(draft, language);
   const shapeErrs = figureShapeProblems(draft.figures ?? []);
-  const resolved = await resolveDraftFigures(refs, draft.figures ?? [], shapeErrs, async (block) => {
-    const panel = Object.hasOwn(panels, block) ? panels[block] : undefined;
-    return panel && ports.figures.blockDrawable(block, panel.data) ? panel : null;
-  });
+  const resolved = await resolveDraftFigures(
+    refs,
+    draft.figures ?? [],
+    shapeErrs,
+    async (block) => blocks.get(block)?.panel ?? null,
+  );
   const errors = [
     ...lengthCheck.hard,
-    ...textProblems(draft, new Set(evidence.keys())),
-    ...readerProblems(draft, new Set(evidence.keys())),
+    ...textProblems(draft, known),
+    ...readerProblems(draft, known, answers),
     ...shapeErrs,
     ...resolved.problems,
   ];
@@ -2759,7 +2821,7 @@ async function handleSaveTeardownReport(
 
   const warnings: DraftProblem[] = [
     ...lengthCheck.soft,
-    ...readerWarnings(draft, { reg, findings: validFindings, now }),
+    ...readerWarnings(draft, answers),
   ];
   const complete = isCompleteDraft(draft, plan.mode);
   if (complete || saving) {
@@ -2822,7 +2884,6 @@ async function handleSaveTeardownReport(
   }
 
   const teardownId = randomUUID();
-  const answers = { reg, findings: validFindings, now, numbersOf: refs.numbersOf };
   const keyFacts = savedKeyFacts(answers, draft.cover_lines);
   const scorecard = draft.include_scorecard ? savedScorecard(answers, draft.score_basis) : null;
   const cited = new Set([

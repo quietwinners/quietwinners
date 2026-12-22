@@ -355,6 +355,39 @@ describe("one card from start to follow-up", () => {
     }
   });
 
+  it("takes a source that was looked up and had nothing as read, even when asking it again failed", async () => {
+    const { runtime, call, close } = open();
+    try {
+      const { planId } = await confirmed(call);
+      const data = ["traffic.channels", "search.overview", "search.top_keywords"];
+      for (const question of data)
+        await runtime.siteResearch.updatePlanSource(planId, question, { status: "not_found", error: null });
+      await runtime.siteResearch.appendPlanNotes(planId, () =>
+        data.map((question) => ({ type: "source_failed", question, reason: "Timed out" })),
+      );
+      const { value } = await call("record_findings", {
+        plan_id: planId,
+        card: "acquisition",
+        findings: [
+          {
+            finding_id: "search-1",
+            question: "acquisition.search_read",
+            level: "quick",
+            status: "not_found",
+            statement: "No search traffic was found.",
+            search_scope: { source_types: ["our_data"] },
+          },
+        ],
+      });
+      assert.equal(value.findings[0].result, "accepted", JSON.stringify(value.findings[0]));
+      const gaps = await call("get_site_research", { site: "example.com", plan_id: planId });
+      const sources = Object.fromEntries(gaps.value.auto_data.map((s) => [s.question, s.status]));
+      assert.equal(sources["search.overview"], "empty");
+    } finally {
+      close();
+    }
+  });
+
   it("does not take a failed source for an empty one", async () => {
     const { runtime, call, close } = open();
     try {
