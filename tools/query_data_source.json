@@ -3,6 +3,7 @@
   "caller": "worker",
   "spends_credits": true,
   "slow": true,
+  "text_only": true,
   "always_load": false,
   "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": true},
   "input": {
@@ -24,17 +25,23 @@
             "name": { "type": "string", "minLength": 1, "maxLength": 100},
             "url": { "$ref": "#/$defs/url" },
             "query": { "type": "string", "minLength": 1, "maxLength": 200},
-            "platform": { "type": "string", "enum": ["reddit", "x"] },
+            "platform": { "type": "string", "enum": ["reddit", "x", "youtube", "tiktok", "hacker_news"] },
             "since": { "$ref": "#/$defs/date" }
           },
           "minProperties": 1,
           "additionalProperties": false
         }
       },
+      "refs": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 20,
+        "items": { "type": "string", "pattern": "^s[1-9][0-9]*-[1-9][0-9]*$" }
+      },
       "cursor": { "$ref": "#/$defs/cursor" },
-      "limit": { "type": "integer", "minimum": 1, "maximum": 25, "default": 10}
+      "limit": { "type": "integer", "minimum": 1, "maximum": 25, "default": 25}
     },
-    "required": ["plan_id", "question", "items"],
+    "required": ["plan_id", "question"],
     "additionalProperties": false
   },
   "output": {
@@ -52,7 +59,10 @@
             "charged_credits": { "$ref": "#/$defs/credits" },
             "evidence_id": { "anyOf": [{ "$ref": "#/$defs/evidence_id" }, { "type": "null" }] },
             "summary": { "type": ["string", "null"] },
+            "not_covered": { "type": "string" },
+            "index": { "type": "array", "items": { "type": "string" } },
             "records": { "type": "array", "items": { "type": "object" } },
+            "not_shown": { "type": "array", "items": { "type": "string" } },
             "total_records": { "type": "integer", "minimum": 0},
             "next_cursor": { "type": ["string", "null"] },
             "error_code": { "anyOf": [{ "type": "string", "x-contract": "item_errors" }, { "type": "null" }] }
@@ -66,10 +76,9 @@
         "properties": {
           "spent_credits": { "$ref": "#/$defs/credits" },
           "max_credits": { "$ref": "#/$defs/credits" },
-          "items_used": { "type": "integer", "minimum": 0},
-          "items_limit": { "type": "integer", "minimum": 0}
+          "items_used": { "type": "integer", "minimum": 0}
         },
-        "required": ["spent_credits", "max_credits", "items_used", "items_limit"]
+        "required": ["spent_credits", "max_credits", "items_used"]
       }
     },
     "required": ["plan_id", "question", "results", "charged_credits", "plan"]
@@ -87,6 +96,6 @@
     "SOURCE_UNAVAILABLE",
     "RATE_LIMITED", "INTERNAL_ERROR"],
   "item_errors": ["INVALID_ARGUMENTS", "SITE_RESTRICTED", "SOURCE_UNAVAILABLE", "INTERNAL_ERROR"],
-  "notices": ["CACHED_RESULT", "PARTIAL_FAILURE"],
+  "notices": ["CACHED_RESULT", "PARTIAL_FAILURE", "POSTS_NOT_RECORDED"],
   "hints": ["RECORD_FINDINGS", "CHECK_TASK", "RAISE_CAP_AFTER_USER_AGREES", "ADD_CREDITS"]
 }

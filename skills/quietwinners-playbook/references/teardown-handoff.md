@@ -6,7 +6,7 @@ Use this when distilling a completed teardown or Site Research (`get_site_resear
 
 When offering reusable playbooks right after delivering a teardown report or chat answer:
 
-- **Screen for `active` first, plus worthwhile `draft` moves**: apply [playbook-rubric.md](playbook-rubric.md) §1-§2 to the teardown's borrowable leads with **no cap on count** and **never pad**. Include only independent moves that stand on their own without the site's brand or unfair edge:
+- **Screen for `active` first, plus worthwhile `draft` moves**: apply [playbook-rubric.md](playbook-rubric.md) §1-§2 to the borrowable leads the writer returned (your own findings when there was no writer), without rereading the research for more, and **never pad**. Include only independent moves that stand on their own without the site's brand or unfair edge:
   - **`active` candidates**: concrete move with clear observed results in Site Research isolated to that move (list best first).
   - **Worthwhile `draft` candidates**: concrete, live, verified moves on the site that a builder could genuinely adopt even when external research cannot isolate their conversion or revenue lift — mark them in plain words as early ideas to save as a draft (noting there is no isolated result yet; never claim an unmeasured effect or attribute whole-site metrics to one feature, and skip generic fluff, brand-bound tricks, or unverified mentions).
   - **If nothing qualifies** (neither `active` nor worthwhile `draft`): skip the selection prompt and close with **one brief plain line** stating that no standalone reusable playbooks stood out from this teardown (never omit silently).

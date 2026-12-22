@@ -27,7 +27,6 @@ import { toggleTheme } from "../theme.js";
 configureReportUi({ Link: AppLink });
 
 const FULL = { state: "full" } as const;
-const NO_MEDIA = () => "";
 
 type Loaded =
   | { state: "loading" | "missing" | "failed" }
@@ -98,7 +97,8 @@ function Frame({ children }: { children: ReactNode }) {
   );
 }
 
-function SavedReport({
+/** A teardown that has loaded, with the images the server keeps for it. */
+export function SavedReport({
   teardown,
   language,
   search,
@@ -110,6 +110,10 @@ function SavedReport({
   const { report, ledger, evidence } = useMemo(
     () => savedTeardownReport(teardown, language),
     [teardown, language],
+  );
+  const mediaUrl = useCallback(
+    (path: string) => `/api/teardowns/${encodeURIComponent(teardown.id)}/${path}`,
+    [teardown.id],
   );
   const query = new URLSearchParams(search);
   const page = reportPageOf(query, report);
@@ -144,7 +148,7 @@ function SavedReport({
         access={FULL}
         ledger={ledger}
         evidence={evidence}
-        mediaUrl={NO_MEDIA}
+        mediaUrl={mediaUrl}
         hrefFor={hrefFor}
       />
     </ReportShellSlotContext>

@@ -35,6 +35,8 @@ import {
   startStdioMcpServer,
 } from "../dist/index.js";
 
+import { answerOpenQuestions } from "./helpers.mjs";
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CLI_PATH = join(HERE, "..", "dist", "cli.js");
 
@@ -471,13 +473,14 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       assert.equal(reply.status, 200);
       const res = reply.body.result;
       assert.equal(res.isError, undefined, `Unexpected error from ${name}: ${JSON.stringify(res)}`);
-      const problems = validateToolResult(name, res.structuredContent);
+      const structured = res.structuredContent ?? JSON.parse(res.content[0].text);
+  const problems = validateToolResult(name, structured);
       assert.equal(
         problems,
         null,
         `${name} outputSchema mismatch: ${JSON.stringify(problems)}`,
       );
-      return res.structuredContent;
+      return structured;
     }
 
     try {
@@ -505,8 +508,8 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       assert.equal(typeof confirmOut.to_research, "number");
       const planId = String(confirmOut.plan_id);
       const taskId = String(confirmOut.task_id);
-      const assignments = confirmOut.assignments;
-      assert.ok(assignments.length > 0);
+      const { cards } = confirmOut;
+      assert.ok(cards.length > 0);
 
       const taskOut = await callToolChecked("get_task_result", { task_id: taskId });
       assert.equal(taskOut.status, "done");
@@ -543,8 +546,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
 
       // 2. Reject duplicate ref in record_findings
       const pricingAssign =
-        assignments.find((a) => a.questions.some((q) => q.startsWith("pricing."))) ??
-        assignments[0];
+        cards.find((c) => c.card === "pricing");
       const dupReply = await handleMcpMessage(
         JSON.stringify({
           jsonrpc: "2.0",
@@ -554,7 +556,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
             name: "record_findings",
             arguments: {
               plan_id: planId,
-              assignment_id: pricingAssign.assignment_id,
+              card: pricingAssign.card,
               evidence: [
                 { ref: "dup1", kind: "quote", url: `${mockSite.baseUrl}/pricing`, quote: "Simple pricing" },
                 { ref: "dup1", kind: "quote", url: `${mockSite.baseUrl}/pricing`, quote: "Fake quote" },
@@ -573,19 +575,26 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
 
       const recOut = await callToolChecked("record_findings", {
         plan_id: planId,
-        assignment_id: pricingAssign.assignment_id,
+        card: pricingAssign.card,
         evidence: [
           {
             ref: "q_good",
             kind: "quote",
             url: `${mockSite.baseUrl}/pricing`,
             quote: "Starter tier costs $19/month for up to 100k monthly pageviews.",
+            screenshot: true,
           },
           {
             ref: "q_fake",
             kind: "quote",
             url: `${mockSite.baseUrl}/pricing`,
             quote: "This fabricated quote definitely does not exist on the page.",
+          },
+          {
+            ref: "q_near",
+            kind: "quote",
+            url: `${mockSite.baseUrl}/pricing`,
+            quote: "Starter tier costs $29/month for up to 100k monthly pageviews.",
           },
         ],
         findings: [
@@ -617,11 +626,32 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       assert.equal(goodEv.check, "verified");
       assert.equal(fakeEv.check, "rejected");
       assert.equal(fakeEv.reason_code, "QUOTE_NOT_FOUND");
+      // A quote close to the page's text comes back with that text, and sending it is enough.
+      assert.equal("closest" in fakeEv, false);
+      const nearEv = recOut.evidence.find((e) => e.ref === "q_near");
+      assert.equal(nearEv.reason_code, "QUOTE_NOT_FOUND");
+      assert.deepEqual(nearEv.closest, {
+        text: "Starter tier costs $19/month for up to 100k monthly pageviews.",
+        differences: ['you wrote "costs $29/month", the page says "costs $19/month"'],
+      });
+      const resent = await callToolChecked("record_findings", {
+        plan_id: planId,
+        card: pricingAssign.card,
+        evidence: [
+          { ref: "q_near", kind: "quote", url: `${mockSite.baseUrl}/pricing`, quote: nearEv.closest.text },
+        ],
+      });
+      assert.equal(resent.evidence[0].check, "verified");
+      // The server takes no screenshots and says so, but only where one was asked for.
+      assert.equal(goodEv.screenshot, "skipped");
+      assert.match(goodEv.screenshot_note, /takes no screenshots/);
+      assert.equal(fakeEv.screenshot, "none");
+      assert.equal("screenshot_note" in fakeEv, false);
       assert.equal(recOut.findings[0].result, "accepted");
       assert.equal(typeof recOut.progress.done, "number");
       assert.equal(typeof recOut.progress.total, "number");
 
-      // 4. Save report (dry_run + save + replay) in stdio mode -> strictly validates http:// URL & outputSchema
+      // 4. Save report (check + save + replay) in stdio mode -> strictly validates http:// URL & outputSchema
       const evId = goodEv.evidence_id;
       const draftBase = {
         plan_id: planId,
@@ -651,17 +681,27 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         figures: [],
       };
 
-      const dryOut = await callToolChecked("save_teardown_report", { ...draftBase, dry_run: true });
-      assert.equal(dryOut.status, "checked");
-      assert.equal(dryOut.ok, true);
+      // A question nobody answered is named, and keeps the report from being saved.
+      const skipped = await callToolChecked("save_teardown_report", draftBase);
+      assert.equal(skipped.ok, false);
+      assert.deepEqual(skipped.errors.map((e) => e.code), ["QUESTIONS_UNANSWERED"]);
+      await answerOpenQuestions(runtime, planId);
+      const checkOut = await callToolChecked("save_teardown_report", { plan_id: planId, idempotency_key: draftBase.idempotency_key, draft_id: skipped.draft_id, language: "en" });
+      assert.equal(checkOut.status, "checked");
+      assert.equal(checkOut.ok, true);
 
-      const saveOut = await callToolChecked("save_teardown_report", { ...draftBase, dry_run: false });
+      const saveArgs = {
+        plan_id: planId,
+        idempotency_key: draftBase.idempotency_key,
+        draft_id: checkOut.draft_id,
+      };
+      const saveOut = await callToolChecked("save_teardown_report", saveArgs);
       assert.equal(saveOut.status, "saved");
       assert.equal(saveOut.spent_credits, 0);
       assert.match(saveOut.url, /^http:\/\/127\.0\.0\.1:\d+\/teardowns\//);
       const teardownId = String(saveOut.teardown_id);
 
-      const replayOut = await callToolChecked("save_teardown_report", { ...draftBase, dry_run: false });
+      const replayOut = await callToolChecked("save_teardown_report", saveArgs);
       assert.equal(replayOut.replayed, true);
       assert.equal(replayOut.teardown_id, teardownId);
       assert.equal(replayOut.spent_credits, 0);
@@ -708,9 +748,9 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         });
         assert.equal(authMcp.status, 200);
         const toolsJson = await authMcp.json();
-        // A self-hosted server lists only its own 17 tools, never the cloud-only ones.
+        // A self-hosted server lists only its own 18 tools, never the cloud-only ones.
         const listedNames = toolsJson.result.tools.map((t) => t.name);
-        assert.equal(listedNames.length, 17);
+        assert.equal(listedNames.length, 18);
         assert.deepEqual(listedNames, [...SELF_HOSTED_TOOL_NAMES]);
         assert.ok(listedNames.every((name) => !CLOUD_ONLY_TOOL_NAMES.has(name)));
 
@@ -869,10 +909,10 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
           assertNoAccountSignIn(mentions.summary, `social.mentions summary for ${platform}`);
         }
 
-        const fullSave = await callToolChecked("save_teardown_report", {
+        await answerOpenQuestions(runtime, fullPlanId);
+        const fullCheck = await callToolChecked("save_teardown_report", {
           plan_id: fullPlanId,
           idempotency_key: "local-e2e-full-1",
-          dry_run: false,
           language: "en",
           one_pager: draftBase.one_pager,
           chapters: [
@@ -898,6 +938,11 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
               takeaway: "Blog and tools directories account for most indexed paths.",
             },
           ],
+        });
+        const fullSave = await callToolChecked("save_teardown_report", {
+          plan_id: fullPlanId,
+          idempotency_key: "local-e2e-full-1",
+          draft_id: fullCheck.draft_id,
         });
         const fullUrl = `${httpSrv.url}/teardowns/${fullSave.teardown_id}/print`;
         const fullHtml = await (await fetch(fullUrl)).text();
@@ -1073,7 +1118,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
           "record_findings",
           {
             plan_id: cancelConfirm.plan_id,
-            assignment_id: cancelConfirm.assignments[0].assignment_id,
+            card: cancelConfirm.cards[0].card,
             evidence: [
               {
                 ref: "q1",
@@ -1152,7 +1197,6 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
             arguments: {
               plan_id: focusConfirm.plan_id,
               idempotency_key: "focus-save-reject-v1",
-              dry_run: true,
               figures: [],
             },
           },
@@ -1235,9 +1279,10 @@ describe("Local projects SQLite boundary and local playbooks guidance", () => {
       assert.equal(reply.status, 200);
       const res = reply.body.result;
       assert.equal(res.isError, undefined, `Unexpected error from ${name}: ${JSON.stringify(res)}`);
-      const problems = validateToolResult(name, res.structuredContent);
+      const structured = res.structuredContent ?? JSON.parse(res.content[0].text);
+  const problems = validateToolResult(name, structured);
       assert.equal(problems, null, `${name} outputSchema mismatch: ${JSON.stringify(problems)}`);
-      return res.structuredContent;
+      return structured;
     }
 
     async function callExpectError(name, args, expectedCode) {
@@ -1520,9 +1565,10 @@ describe("Local projects SQLite boundary and local playbooks guidance", () => {
     async function callChecked(name, args) {
       const res = await call(name, args);
       assert.equal(res.isError, undefined, `Unexpected error from ${name}: ${JSON.stringify(res)}`);
-      const problems = validateToolResult(name, res.structuredContent);
+      const structured = res.structuredContent ?? JSON.parse(res.content[0].text);
+  const problems = validateToolResult(name, structured);
       assert.equal(problems, null, `${name} outputSchema mismatch: ${JSON.stringify(problems)}`);
-      return res.structuredContent;
+      return structured;
     }
 
     async function callExpectError(name, args, expectedCode) {
@@ -1746,7 +1792,7 @@ describe("Self-hosted runtime boundary for cloud-only tools", () => {
       assert.equal(dataProvider?.isConfigured(), true, "The fake Quiet Winners data key must be configured");
 
       assert.equal(CLOUD_ONLY_TOOL_NAMES.size, 5);
-      assert.equal(SELF_HOSTED_TOOL_NAMES.length, 17);
+      assert.equal(SELF_HOSTED_TOOL_NAMES.length, 18);
       let seq = 0;
       for (const name of CLOUD_ONLY_TOOL_NAMES) {
         assert.ok(!SELF_HOSTED_TOOL_NAMES.includes(name), `${name} must not be a self-hosted tool`);

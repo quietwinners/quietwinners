@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   errorOutcome,
+  EVIDENCE_UPLOAD_PATH,
   handleMcpMessage,
   MCP_CONTRACT,
   McpToolError,
@@ -35,7 +36,13 @@ import {
 import { DEFAULT_VIEWER_HOST, DEFAULT_VIEWER_PORT } from "../config.js";
 import { ProvidersConfigError } from "../providers/configStore.js";
 import type { LocalRuntime } from "../runtime.js";
-import { toDashboardData, toSavedTeardown, toSiteResearchData } from "../viewer/adapt.js";
+import {
+  embeddedImages,
+  imagePathsOf,
+  toDashboardData,
+  toSavedTeardown,
+  toSiteResearchData,
+} from "../viewer/adapt.js";
 import {
   applyByokProviderUpdate,
   applySiteDiffArchive,
@@ -72,6 +79,7 @@ import {
   type ParsedPublicOrigin,
   type ServerSecurityPolicy,
 } from "./security.js";
+import { answerEvidenceUpload } from "./uploads.js";
 
 const MAX_MCP_BODY_BYTES = 4 * 1024 * 1024;
 const MAX_API_BODY_BYTES = 512 * 1024;
@@ -745,7 +753,14 @@ export async function startLocalHttpServer(
         return;
       }
 
-      // 5. Protected JSON API routes backing the local web dashboard.
+      // 5. One-time links that take screenshots from the user's own agent. The token in the address is
+      // the credential, and it cannot be guessed.
+      if (pathname.startsWith(EVIDENCE_UPLOAD_PATH)) {
+        await answerEvidenceUpload(req, res, runtime.evidenceImages);
+        return;
+      }
+
+      // 6. Protected JSON API routes backing the local web dashboard.
       if (pathname.startsWith("/api/")) {
         // Enforce POST-only BEFORE auth/origin checks so non-POST on mutation routes always yields 405.
         const isPostOnlyRoute =
@@ -767,7 +782,7 @@ export async function startLocalHttpServer(
         const isGetRoute =
           GET_API_PATHS.has(pathname) ||
           /^\/api\/sites\/[^/]+$/.test(pathname) ||
-          /^\/api\/teardowns\/[^/]+$/.test(pathname) ||
+          /^\/api\/teardowns\/[^/]+(\/media\/[^/]+)?$/.test(pathname) ||
           /^\/api\/playbooks\/[^/]+(\/export)?$/.test(pathname);
         if (!isPostOnlyRoute && !isDualMethodRoute && !isGetRoute) {
           sendJson(res, 404, { error: "API route not found." });
@@ -845,6 +860,29 @@ export async function startLocalHttpServer(
           }
           const evidence = await runtime.siteResearch.getEvidence(teardown.host);
           sendJson(res, 200, { teardown: toSavedTeardown(teardown, evidence) });
+          return;
+        }
+
+        // An image is served with the report that shows it, never by its name alone.
+        const apiMediaMatch = pathname.match(/^\/api\/teardowns\/([^/]+)\/(media\/[^/]+)$/);
+        if (method === "GET" && apiMediaMatch?.[1] && apiMediaMatch[2]) {
+          const id = safeDecodeUriComponent(apiMediaMatch[1]);
+          const teardown = id === null ? null : runtime.siteResearch.getTeardownById(id);
+          const image =
+            teardown && imagePathsOf(teardown).includes(apiMediaMatch[2])
+              ? await runtime.evidenceImages.read(apiMediaMatch[2])
+              : null;
+          if (!image) {
+            sendJson(res, 404, { error: "Image not found." });
+            return;
+          }
+          res.writeHead(200, {
+            "content-type": image.contentType,
+            "content-security-policy": "default-src 'none'; sandbox",
+            "x-content-type-options": "nosniff",
+            "cache-control": "private, no-store",
+          });
+          res.end(image.bytes);
           return;
         }
 
@@ -1080,7 +1118,7 @@ export async function startLocalHttpServer(
         return;
       }
 
-      // 6. Teardown reports: a page of the web app, and the whole report as one HTML document to
+      // 7. Teardown reports: a page of the web app, and the whole report as one HTML document to
       // download (/export), to print (/print), or to read when there is no web app.
       const teardownMatch = pathname.match(/^\/teardowns\/([^/]+?)(?:\/(export|print))?\/?$/);
       if (method === "GET" && teardownMatch?.[1]) {
@@ -1115,6 +1153,7 @@ export async function startLocalHttpServer(
         const html = exportTeardownHtml(toSavedTeardown(teardown, evidence), {
           language,
           messages,
+          images: await embeddedImages(teardown, runtime.evidenceImages),
           ...(document
             ? {}
             : { back: { href: "/", label: messages["viewer.dashboardTitle"] ?? "" } }),
@@ -1135,7 +1174,7 @@ export async function startLocalHttpServer(
         return;
       }
 
-      // 7. Site detail route: keep strict 404 escaping for unknown/malformed hosts, serve SPA for known sites.
+      // 8. Site detail route: keep strict 404 escaping for unknown/malformed hosts, serve SPA for known sites.
       const siteMatch = pathname.match(/^\/sites\/([^/]+)\/?$/);
       if (method === "GET" && siteMatch?.[1]) {
         const authCheck = inspectOptionalAuth(req, res);
@@ -1205,7 +1244,7 @@ export async function startLocalHttpServer(
         return;
       }
 
-      // 8. SPA routes (/, /matrix, /brief, /sites, /library, /playbooks[/id], /settings).
+      // 9. SPA routes (/, /matrix, /brief, /sites, /library, /playbooks[/id], /settings).
       const cleanPath = pathname.replace(/\/+$/, "") || "/";
       if (
         method === "GET" &&

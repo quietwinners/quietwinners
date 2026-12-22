@@ -46,7 +46,7 @@ Keep user-specific notes, project examples, `first_test`, and first-party `runs`
 Browse official playbooks with `search_playbooks` (`mode` `catalog` -> `list` -> optional `summary`) and read full cards with `get_playbook` (`playbook_id` or `playbook_ids`, 1-10; `is_sample` `true` on any tier, others require Pro/Max).
 
 - **To use an official playbook as-is**: do not fork it. Read it, attach personal notes or project examples directly via `save_my_playbook` (`action` `note`, `playbook_id`, `my_notes`), or log it on a project via `save_my_project`.
-- **To change the playbook body itself**: call `update_my_playbook` (`action` `fork`, `source_playbook_id`, `change_type`, `change_reason`) with the user's changes as `patch` (or full rebuilt `content`). The server records `content.upstream` and back-links it in `content.related`.
+- **To change the playbook body itself**: say in one line what changes, get a yes, then call `update_my_playbook` (`action` `fork`, `source_playbook_id`, `change_type`, `change_reason`) with the user's changes as `patch` (or full rebuilt `content`). The server records `content.upstream` and back-links it in `content.related`.
 
 ## Versions, rollback, and archive
 
@@ -56,7 +56,7 @@ Browse official playbooks with `search_playbooks` (`mode` `catalog` -> `list` ->
 
 ## Health audit, local files, and conflicts
 
-- **Audit**: call `get_my_playbooks` (`mode` `audit`, read-only) to inspect validation `issues`, `contested_ids`, `stale_ids` (> 180 days), `superseded_ids`, `upstream_behind_ids`, `upstream_withdrawn_ids`, `align_candidate_ids`, and `relation_recheck_ids`. Use `fields` for trimmed detail reads and `include_revisions` `true` (up to 5 revisions) when reviewing history.
+- **Audit**: call `get_my_playbooks` (`mode` `audit`, read-only) to inspect validation `issues`, `contested_ids`, `stale_ids` (> 180 days), `superseded_ids`, `upstream_behind_ids`, `upstream_withdrawn_ids`, `align_candidate_ids`, and `relation_recheck_ids`. Summarize the status counts and what each list holds, propose targeted updates, and never edit in bulk without a yes. Use `fields` for trimmed detail reads and `include_revisions` `true` (up to 5 revisions) when reviewing history.
 - **ID prefix routing**: local Markdown/YAML files in `QUIETWINNERS_PLAYBOOKS_DIR` carry `local_pb_<slug>` (with personal notes stored separately in the local SQLite database `~/.quietwinners/quietwinners.db`, scoped by playbooks folder); hosted cloud entries carry UUIDs. Pass `import_key` on `save_my_playbook` (`action` `create`) for idempotent local-to-hosted imports.
 - **`HAND_EDITED_MARKDOWN_CONFLICT`**: read `body_markdown` via `get_my_playbooks`, fold the user's hand edits into `patch`, confirm, and retry `update_my_playbook` (`action` `evolve`) with `reconcile_markdown_sha256`. On `YAML_PARSE_ERROR` or `UNKNOWN_FIELD`, ask the user to fix the disk YAML first.
 - **`PRIVATE_PLAYBOOK_VERSION_CONFLICT`**: refetch via `get_my_playbooks` and retry with the fresh `base_version`.

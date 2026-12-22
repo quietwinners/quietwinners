@@ -294,3 +294,16 @@ export function closestPassage(page: QuotablePage, quote: string): ClosestPassag
     differences,
   };
 }
+
+/** As long as a quote may be when it is sent to be recorded. */
+const MAX_QUOTE_CHARS = 500;
+
+/**
+ * The passage to offer for a quote that is not on the page: its closest passage, when that text can
+ * be sent back as it is and pass the same check.
+ */
+export function offeredPassage(page: QuotablePage, quote: string): ClosestPassage | null {
+  const closest = closestPassage(page, quote);
+  if (!closest || [...closest.text].length > MAX_QUOTE_CHARS) return null;
+  return findQuote(page.text, closest.text, { preparedHaystack: page.haystack }) ? closest : null;
+}

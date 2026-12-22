@@ -1,7 +1,8 @@
 // SSRF-safe local quote verifier and linear-time structured HTML-to-text extractor.
 import {
   findQuote,
-  sourceWithOffsets,
+  offeredPassage,
+  quotablePage,
   type QuoteVerifierPort,
   type QuoteVerifyRequest,
   type QuoteVerifyResult,
@@ -424,7 +425,7 @@ export class LocalQuoteVerifier implements QuoteVerifierPort {
           if (res.status >= 200 && res.status < 300) {
             const contentType = res.headers.get("content-type");
             const visible = extractVisibleText(res.text, contentType).normalize("NFC");
-            const preparedHaystack = sourceWithOffsets(visible);
+            const page = quotablePage(visible);
             const title = extractHtmlTitle(res.text);
             for (const { index, req } of group) {
               if (!normalizeText(req.quote)) {
@@ -436,18 +437,20 @@ export class LocalQuoteVerifier implements QuoteVerifierPort {
                 };
                 continue;
               }
-              if (findQuote(visible, req.quote, { preparedHaystack })) {
+              if (findQuote(page.text, req.quote, { preparedHaystack: page.haystack })) {
                 results[index] = {
                   ref: req.ref,
                   status: "verified",
                   ...(title ? { title } : {}),
                 };
               } else {
+                const closest = offeredPassage(page, req.quote);
                 results[index] = {
                   ref: req.ref,
                   status: "rejected",
                   reasonCode: "QUOTE_NOT_FOUND",
                   detail: "Submitted quote was not found verbatim on the fetched page",
+                  ...(closest ? { closest } : {}),
                 };
               }
             }

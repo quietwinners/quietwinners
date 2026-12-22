@@ -9,12 +9,16 @@ import {
   nextStep,
   notice,
   okOutcome,
+  hasTextRecords,
+  withOwnNumbers,
   type CorePorts,
   type DataSourceProvider,
   type KeyPlaces,
   type McpErrorCode,
+  McpToolError,
   type McpToolName,
   type McpToolOutcome,
+  type PostRecord,
   type ProviderConfigStore,
   type ProviderQuestionResult,
   type Registry,
@@ -22,7 +26,7 @@ import {
   type ToolDispatcher,
 } from "@quietwinners/core";
 import { finishFigure } from "@quietwinners/renderer/report/finishFigure";
-import { savedBlockDrawable } from "@quietwinners/renderer/report/lib/panels";
+import { savedBlockSummary } from "@quietwinners/renderer/report/lib/panels";
 import { homedir } from "node:os";
 import { sep } from "node:path";
 
@@ -32,6 +36,7 @@ import { LocalJudgmentRunner } from "./judgments.js";
 import type { SafeFetchOptions } from "./net/safeFetch.js";
 import {
   buildProviderChain,
+  deriveProviderFindingIdentity,
   FileProviderConfigStore,
   normalizeRemoteQuestionResult,
   persistProviderResultsToSiteResearch,
@@ -41,8 +46,10 @@ import {
   type ProviderGroupFailure,
 } from "./providers/index.js";
 import { DEFAULT_RESUME_WINDOW_HOURS } from "./providers/quietwinners.js";
+import { startUploadListener, type UploadListener } from "./server/uploads.js";
 import { LocalDataFetcher, type LocalDataFetcherOptions } from "./sources/freeSources.js";
 import { RoutedDataFetcher } from "./sources/routedFetcher.js";
+import { LocalEvidenceImages } from "./storage/localEvidenceImages.js";
 import { LocalPlaybookNotesStore } from "./storage/localPlaybookNotes.js";
 import { LocalPlaybookStore } from "./storage/localPlaybooks.js";
 import { LocalPlaybookVerificationPort } from "./storage/localPlaybookVerification.js";
@@ -61,6 +68,8 @@ import {
 export interface LocalRuntimeOptions {
   dbPath?: string;
   playbooksDir?: string;
+  /** Where uploaded screenshots are stored. Defaults to `media` in the data directory. */
+  mediaDir?: string;
   providersConfigPath?: string;
   providersConfigStore?: ProviderConfigStore;
   viewerOrigin?: string | null;
@@ -106,6 +115,8 @@ export interface LocalRuntime {
   siteResearch: SqliteSiteResearchStore;
   providersConfigStore: ProviderConfigStore;
   versionNotifier: ContractVersionNotifier;
+  /** Screenshots uploaded by the user's own agent. */
+  evidenceImages: LocalEvidenceImages;
   registerProvider(provider: DataSourceProvider): void;
   listProviders(): Promise<DataSourceProvider[]>;
   ports: CorePorts;
@@ -260,6 +271,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     {
       dbPath: options.dbPath,
       playbooksDir: options.playbooksDir,
+      mediaDir: options.mediaDir,
       providersConfigPath: options.providersConfigPath,
       viewerOrigin: options.viewerOrigin,
       publicDns: options.publicDns,
@@ -278,11 +290,12 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
   // Messages about keys name the file this server actually reads.
   const keysFile = displayPath(config.providersConfigPath, env.HOME?.trim() || homedir());
   const viewerCommand = options.viewerCommand ?? "quietwinners serve";
-  let viewerServedHere = false;
+  /** Origin of the web server this runtime is behind, when there is one. It serves the viewer. */
+  let servedOrigin: string | null = null;
   // Where a user adds a key: the file this server reads, or the Settings page of a viewer on the same data.
   const keyPlaces = (): KeyPlaces => ({
     keysFile,
-    settingsPage: viewerServedHere
+    settingsPage: servedOrigin
       ? "the Settings page of the local viewer this server runs"
       : `the Settings page of the local viewer (start it with \`${viewerCommand}\`)`,
   });
@@ -312,6 +325,27 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
   });
   const judgmentRunner = new LocalJudgmentRunner();
   const clock = { now: nowFn };
+  let uploadListener: Promise<UploadListener> | null = null;
+  const evidenceImages = new LocalEvidenceImages({
+    mediaDir: config.mediaDir,
+    siteResearch,
+    now: nowFn,
+    async uploadOrigin() {
+      if (servedOrigin) return servedOrigin;
+      uploadListener ??= startUploadListener(evidenceImages);
+      try {
+        return (await uploadListener).origin;
+      } catch {
+        uploadListener = null;
+        throw new McpToolError(
+          "SERVICE_UNAVAILABLE",
+          undefined,
+          undefined,
+          "This server could not open a local address for uploads. Continue with the written steps.",
+        );
+      }
+    },
+  });
   const playbooks = new LocalPlaybookStore(config.playbooksDir, { viewerOrigin: config.viewerOrigin });
   const playbookNotes = new LocalPlaybookNotesStore(siteResearch);
   const sourcePageFetcher = new LocalSourcePageFetcher({
@@ -375,12 +409,13 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     judgmentRunner,
     billing,
     clock,
-    figures: { finish: finishFigure, blockDrawable: savedBlockDrawable },
+    figures: { finish: finishFigure, blockSummary: savedBlockSummary },
     projects: siteResearch,
     playbooks,
     privatePlaybooks: playbooks,
     playbookNotes,
     playbookVerification,
+    evidenceUploads: evidenceImages,
   };
 
   const baseDispatch = createToolDispatcher(ports);
@@ -448,6 +483,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     const displayNames = new Map(resolved.providers.map((p) => [p.id, p.displayName]));
 
     const now = nowFn();
+    const saved = new Map<string, ProviderQuestionResult>();
     const routed = await routeQuestionsAcrossProviders(
       {
         host: checked.site.host,
@@ -461,7 +497,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         keyPlaces: keyPlaces(),
         // Persist every answered group at once so results are kept even if another group fails.
         onGroupDone: async (groupEvent) => {
-          await persistProviderResultsToSiteResearch({
+          const results = await persistProviderResultsToSiteResearch({
             siteResearch,
             registry,
             host: checked.site.host,
@@ -472,6 +508,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
             params,
             now,
           });
+          for (const result of results) saved.set(result.question, result);
         },
       },
     );
@@ -488,7 +525,8 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     if (routed.status === "pending") {
       const completedCount = routed.completedResults?.length ?? 0;
       const partialFailures = routed.partialFailures ?? [];
-      const msgParts: string[] = [`Poll task_id for the remaining ${QUIETWINNERS_DATA_NAME} results.`];
+      const check = nextStep("CHECK_TASK", { task_id: routed.taskId });
+      const msgParts: string[] = [check.message];
       if (completedCount > 0) {
         msgParts.push(`${completedCount} answered question(s) are already saved to local site research.`);
       }
@@ -513,7 +551,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         {
           ...(partialFailures.length > 0 ? { notices: [notice("PARTIAL_FAILURE")] } : {}),
           next: [
-            nextStep("CHECK_TASK", { task_id: routed.taskId }, msgParts.join(" ")),
+            { ...check, message: msgParts.join(" ") },
             ...nextStepsForFailures(partialFailures),
           ],
         },
@@ -529,7 +567,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         status: "done",
         host: checked.site.host,
         provider: routed.providerIds.join(","),
-        results: routed.results.map(formatContractQuestionResult),
+        results: routed.results.map((r) => formatContractQuestionResult(saved.get(r.question) ?? r)),
         charged_credits: routed.chargedCredits,
         balance_credits: null,
       },
@@ -538,6 +576,34 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         ...(extraNext.length > 0 ? { next: extraNext } : {}),
       },
     );
+  }
+
+  /** The result of a direct query with its texts under this server's own numbers instead of the cloud's. */
+  async function withLocalPosts(
+    host: string,
+    params: Readonly<Record<string, string>> | null | undefined,
+    result: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    if (!Array.isArray(result.results)) return result;
+    const findings = await siteResearch.getFindings(host);
+    // Every answer to the same query: it may have been asked again since and brought other texts, or none
+    const own = (question: string): PostRecord[] => {
+      const { findingId } = deriveProviderFindingIdentity(question, params);
+      return findings
+        .filter((f) => f.findingId === findingId)
+        .flatMap((f) => (Array.isArray(f.extra?.records) ? (f.extra.records as PostRecord[]) : []));
+    };
+    return {
+      ...result,
+      results: result.results.map((raw: unknown) =>
+        isRecord(raw) &&
+        typeof raw.question === "string" &&
+        hasTextRecords(raw.question) &&
+        Array.isArray(raw.records)
+          ? { ...raw, records: withOwnNumbers(raw.records, own(raw.question)) }
+          : raw,
+      ),
+    };
   }
 
   /** Reads a slow Quiet Winners data request saved by this server, polling it with the data key. */
@@ -552,7 +618,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         status: "done",
         task_id: remoteTask.taskId,
         tool: remoteTask.toolName,
-        result: remoteTask.result,
+        result: await withLocalPosts(remoteTask.host, remoteTask.params, remoteTask.result),
       });
     }
     if (remoteTask.status === "failed") {
@@ -604,7 +670,8 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
       return polled;
     }
     if (polled.value.status === "done") {
-      const resultObj = isRecord(polled.value.result) ? polled.value.result : polled.value;
+      const nested = isRecord(polled.value.result);
+      let resultObj = isRecord(polled.value.result) ? polled.value.result : polled.value;
       siteResearch.updateRemoteTask(remoteTask.taskId, {
         status: "done",
         result: resultObj,
@@ -631,9 +698,12 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
             params: remoteTask.params,
             now: nowFn(),
           });
+          resultObj = await withLocalPosts(targetHost, remoteTask.params, resultObj);
         }
       }
-    } else if (polled.value.status === "failed") {
+      return { ...polled, value: nested ? { ...polled.value, result: resultObj } : resultObj };
+    }
+    if (polled.value.status === "failed") {
       siteResearch.updateRemoteTask(remoteTask.taskId, {
         status: "failed",
         result: isRecord(polled.value.error) ? polled.value.error : {},
@@ -672,7 +742,6 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     const baseOutcome = await baseDispatch(name, args);
     if (
       name === "save_teardown_report" &&
-      args.dry_run === false &&
       baseOutcome.type === "ok" &&
       baseOutcome.value.status === "saved" &&
       baseOutcome.value.replayed !== true &&
@@ -689,7 +758,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
   /** A saved report's link says how it opens on this server: in the viewer it runs, or with the command that starts one. */
   function withViewerHelp(outcome: McpToolOutcome): McpToolOutcome {
     if (outcome.type !== "ok" || !outcome.next?.some((step) => step.hint === "SHARE_LINK")) return outcome;
-    const message = viewerServedHere
+    const message = servedOrigin
       ? "Share the returned `url` with the user; it opens in the local viewer this server already runs."
       : `Share the returned \`url\` with the user. It opens while the local viewer runs on this machine; if it is not running, tell the user to start it with \`${viewerCommand}\`, which reads the same data as this server.`;
     return {
@@ -704,6 +773,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     siteResearch,
     providersConfigStore,
     versionNotifier,
+    evidenceImages,
     registerProvider,
     async listProviders() {
       const { providers } = await resolveProviders();
@@ -714,9 +784,13 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     serveViewer(origin: string) {
       siteResearch.setViewerOrigin(origin);
       playbooks.setViewerOrigin(origin);
-      viewerServedHere = true;
+      servedOrigin = origin;
     },
     close() {
+      void uploadListener?.then(
+        (listener) => listener.close(),
+        () => undefined,
+      );
       siteResearch.close();
     },
   };

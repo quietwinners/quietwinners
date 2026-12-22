@@ -11,6 +11,8 @@ export const LIMITS = {
   title: 60,
   paramWarn: 600,
   paramHard: 2000,
+  // The most a client may be asked to show of one result through _meta["anthropic/maxResultSizeChars"].
+  resultChars: 500000,
   messageWarn: 240,
   messageHard: 600,
   guide: 1200,
@@ -33,7 +35,7 @@ export const OPTIONAL_TOOL_SECTIONS = ['Local description', 'Local parameters'];
 export const OPTIONAL_HINT_SUBSECTIONS = ['Local'];
 
 // Verbs a tool name may start with. Each verb has one meaning across the tool set.
-export const TOOL_VERBS = ['search', 'get', 'buy', 'lookup', 'plan', 'confirm', 'query', 'quote', 'record', 'run', 'save', 'request', 'update', 'verify'];
+export const TOOL_VERBS = ['search', 'get', 'buy', 'lookup', 'plan', 'confirm', 'prepare', 'query', 'quote', 'record', 'run', 'save', 'request', 'update', 'verify'];
 
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
 
@@ -442,13 +444,21 @@ export function buildContract(c, { tools: toolNames = c.index.tools } = {}) {
       outputSchema,
       annotations: { title, ...src.annotations },
     };
-    if (src.always_load) definition._meta = { 'anthropic/alwaysLoad': true };
+    const meta = {
+      ...(src.always_load ? { 'anthropic/alwaysLoad': true } : {}),
+      ...(src.max_result_chars ? { 'anthropic/maxResultSizeChars': src.max_result_chars } : {}),
+    };
+    if (Object.keys(meta).length) definition._meta = meta;
     tools.push({
       definition,
       contract: {
         caller: src.caller,
         spends_credits: src.spends_credits,
         slow: src.slow,
+        // Long replies go out as text laid out by line, without structured content: hosts that get both
+        // hand the model the structured one on a single line. `definition.outputSchema` still says what
+        // the text holds; servers check replies against it and leave it out of the tool list.
+        ...(src.text_only ? { text_only: true } : {}),
         errors: src.errors ?? [],
         ...(src.item_errors ? { item_errors: src.item_errors } : {}),
         ...(src.background_result

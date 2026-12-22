@@ -99,7 +99,7 @@ Search query text for the watched question.
 
 ### items[].params_json.platform
 
-Social platform (`reddit` or `x`) for the watched question.
+Platform to search for the watched question: `reddit`, `x`, `youtube`, `tiktok` or `hacker_news`.
 
 ### items[].params_json.since
 

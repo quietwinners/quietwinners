@@ -155,6 +155,13 @@ function checkToolNames(file, text) {
 }
 
 // Tool names listed under a "## <heading>" in a brief.
+// A brief either lists its tools and the ones it forbids, or names the few it needs "and nothing else".
+function onlyTools(text) {
+  const section = /^## Tools\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(text)?.[1];
+  const named = section?.split('nothing else')[0];
+  if (!section?.includes('nothing else')) return null;
+  return new Set([...named.matchAll(/`([a-z_]+)`/g)].map((m) => m[1]).filter((t) => TOOLS.has(t)));
+}
 function briefTools(text, heading) {
   const m = new RegExp(`^## ${heading}\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`, 'm').exec(text);
   return m ? [...m[1].matchAll(/^- `([a-z_]+)`/gm)].map((x) => x[1]) : [];
@@ -283,12 +290,16 @@ for (const [name, brief] of Object.entries(AGENT_BRIEFS)) {
     continue;
   }
   const briefText = read(brief);
-  for (const t of briefTools(briefText, 'Tools you may use')) {
+  const only = onlyTools(briefText);
+  for (const t of only ?? briefTools(briefText, 'Tools you may use')) {
     if (!TOOLS.has(t)) continue;
     if (!pluginMcp.has(t)) fail(`${file}: ${brief} allows ${t}, but the agent's tools leave out ${MCP_PLUGIN_PREFIX}${t}`);
     if (!serverMcp.has(t)) fail(`${file}: ${brief} allows ${t}, but the agent's tools leave out ${MCP_SERVER_PREFIX}${t}`);
   }
-  for (const t of briefTools(briefText, 'Tools you must not use')) {
+  const forbidden = only
+    ? [...new Set([...pluginMcp, ...serverMcp])].filter((t) => !only.has(t))
+    : briefTools(briefText, 'Tools you must not use');
+  for (const t of forbidden) {
     if (pluginMcp.has(t) || serverMcp.has(t)) fail(`${file}: ${brief} forbids ${t}, but the agent's tools include it`);
   }
 }

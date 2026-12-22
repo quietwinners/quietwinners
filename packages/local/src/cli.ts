@@ -14,7 +14,7 @@ import { sanitizeExportFilename } from "./server/security.js";
 import { startStdioMcpServer } from "./server/stdio.js";
 import { formatLocalStatus } from "./status.js";
 import { viewerCommandFor } from "./viewerCommand.js";
-import { toSavedTeardown } from "./viewer/adapt.js";
+import { embeddedImages, toSavedTeardown } from "./viewer/adapt.js";
 
 const VERSION = "0.1.0";
 
@@ -194,6 +194,7 @@ async function runCli(argv: readonly string[]): Promise<number> {
       const html = exportTeardownHtml(toSavedTeardown(teardown, evidence), {
         language,
         messages: getLocaleMessages(language),
+        images: await embeddedImages(teardown, runtime.evidenceImages),
       });
       const outPath = resolve(
         stringFlag(flags, "out") ??

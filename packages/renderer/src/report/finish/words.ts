@@ -1,6 +1,7 @@
 // Figures that show words: quote cards, tables, test logs, contrasts, and build plans.
 
 import type { DraftProblem } from "@quietwinners/core";
+import { planTimeOf, statesTime } from "@quietwinners/core/browser";
 
 import { fieldsOf } from "../lib/fields.js";
 import type {
@@ -253,33 +254,33 @@ export function contrast(job: FinishJob): FigureOf<"bull_bear"> | null {
   };
 }
 
-const PLAN_UNITS: ReadonlySet<string> = new Set<PlanSpan["unit"]>(["hours", "days", "months"]);
-/** Times in other units are refused rather than passed over. */
-const OTHER_TIME_UNITS: ReadonlySet<string> = new Set([
+/** Times a build plan has no bar for. They are refused rather than passed over. */
+const OTHER_TIME_UNITS: ReadonlySet<unknown> = new Set([
   "milliseconds",
   "seconds",
   "minutes",
-  "weeks",
   "years",
 ]);
 
 /** The time a value states, why a plan cannot show it, or null for a value that is no time. */
-function planTime(value: unknown): PlanSpan | { problem: string } | null {
-  const { low, high: end, unit } = fieldsOf(value) ?? {};
-  if (typeof low !== "number" || !Number.isFinite(low) || typeof unit !== "string") return null;
+function planTime(value: unknown, step: string): PlanSpan | { problem: string } | null {
+  const unit = fieldsOf(value)?.unit;
   if (OTHER_TIME_UNITS.has(unit))
-    return { problem: `a build step's time is in hours, days or months; this one is in ${unit}` };
-  if (!PLAN_UNITS.has(unit)) return null;
-  const high = typeof end === "number" && Number.isFinite(end) ? end : low;
-  if (high < low)
-    return { problem: `this range ends at ${high}, below where it starts (${low})` };
-  if (low <= 0) return { problem: "a build step's time is more than zero" };
-  return { low, high, unit: unit as PlanSpan["unit"] };
+    return {
+      problem: `a build step's time is in hours, days, weeks or months; this one is in ${String(unit)}`,
+    };
+  if (!statesTime(value)) return null;
+  const time = planTimeOf(value, step);
+  if (time.high < time.low)
+    return { problem: `this range ends at ${value.high}, below where it starts (${value.low})` };
+  if (time.low <= 0) return { problem: "a build step's time is more than zero" };
+  return time;
 }
 
 /**
  * A build plan: work to do, waits for someone else, and gates that hold until a condition is met.
- * The first text cell of a row says more about its step; on a gate it is the condition.
+ * The text cell of a row says more about its step; on a gate it is the condition. How long a step
+ * takes is written in the row, or read from a value it cites.
  */
 export function buildPlan(job: FinishJob): FigureOf<"build_plan"> | null {
   const draftRows = job.figure.rows ?? [];
@@ -296,15 +297,22 @@ export function buildPlan(job: FinishJob): FigureOf<"build_plan"> | null {
         pathOf(job, `rows[${r}].step`),
         "each build_plan row needs a step: work, wait or gate",
       );
-    let time: PlanSpan | undefined;
+    let time: PlanSpan | undefined = row.time && planTimeOf(row.time, kind);
     const sources: string[][] = [];
     row.cells.forEach((cell, c) => {
       const resolved = job.figure.resolved.cells[r]?.[c];
       if (!cell.ref || !resolved) return;
       sources.push(sourcesOf(resolved));
-      const stated = planTime(resolved.value);
+      const stated = planTime(resolved.value, kind);
       if (!stated) return;
       const path = cellPath(job, r, c);
+      if (row.time)
+        return refuse(
+          job,
+          "FIGURE_CONTRACT",
+          pathOf(job, `rows[${r}].time`),
+          `${cell.ref} already gives how long this step takes; leave out time, or cite a finding that explains it instead`,
+        );
       if ("problem" in stated) return refuse(job, "FIGURE_UNIT", path, stated.problem);
       if (kind === "gate")
         return refuse(
@@ -316,12 +324,12 @@ export function buildPlan(job: FinishJob): FigureOf<"build_plan"> | null {
       if (time) return refuse(job, "FIGURE_CONTRACT", path, "a build_plan row takes one time");
       time = stated;
     });
-    const first = row.cells[0]?.text?.trim();
+    const note = row.cells.find(({ text }) => text !== undefined)?.text?.trim();
     rows.push({
-      text: kind !== "gate" && first ? `${row.label}${separator}${first}` : row.label,
+      text: kind !== "gate" && note ? `${row.label}${separator}${note}` : row.label,
       kind,
       ...(time ? { time } : {}),
-      ...(kind === "gate" && first ? { condition: first } : {}),
+      ...(kind === "gate" && note ? { condition: note } : {}),
       source: union(sources),
     });
   });
@@ -333,5 +341,6 @@ export function buildPlan(job: FinishJob): FigureOf<"build_plan"> | null {
       pathOf(job, "rows"),
       "a build_plan needs at least one work row (a step you or a coding assistant do)",
     );
-  return { ...job.base, type: "build_plan", rows, not_in_first: [] };
+  const later = (job.figure.not_in_first ?? []).map((feature) => feature.trim()).filter(Boolean);
+  return { ...job.base, type: "build_plan", rows, not_in_first: later };
 }

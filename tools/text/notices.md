@@ -32,6 +32,10 @@ Because `host.browser` is false, `hands_on` questions were dropped from this pla
 
 Extra background context questions were added for this preset; you may record them, though they are not needed to finish the plan.
 
+## LONG_RUN_WITHOUT_SUBAGENTS
+
+This scope takes well over a hundred turns, and without subagents all of them share one context. Suggest `quick` or a single `focus` question instead, unless the user wants the full run anyway.
+
 ## CACHED_RESULT
 
 Returned the saved result from an earlier identical call without charging credits again.
@@ -39,6 +43,10 @@ Returned the saved result from an earlier identical call without charging credit
 ## PARTIAL_FAILURE
 
 Part of this request failed or was unavailable at no charge; the rest returned normally.
+
+## POSTS_NOT_RECORDED
+
+Posts from several earlier searches are still uncited. Record what they show with `record_findings` before searching further.
 
 ## QUOTE_UNVERIFIED
 

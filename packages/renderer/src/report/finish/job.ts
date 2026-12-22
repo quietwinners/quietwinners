@@ -13,8 +13,9 @@ export interface SavedMedia {
   bytes: number;
   width: number | null;
   height: number | null;
-  url: string | null;
-  title: string | null;
+  /** Page and caption of the file itself. Without them the ones of the evidence are used. */
+  url?: string | null;
+  title?: string | null;
 }
 
 export interface FinishContext {

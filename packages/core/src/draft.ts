@@ -1,6 +1,7 @@
 // Mechanical draft checks, length limits, and citation parsing.
 import { createHash } from "node:crypto";
 
+import { buildPlanProblems, type DraftTime } from "./buildPlan.js";
 import { lengthLimits, type LengthUnit } from "./lengthLimits.js";
 
 export const DEFAULT_LANGUAGE = "en";
@@ -33,6 +34,8 @@ export interface DraftRow {
   verdict?: string;
   result?: string;
   step?: string;
+  /** How long a step of a build plan takes. */
+  time?: DraftTime;
 }
 
 export interface DraftFigure {
@@ -48,6 +51,8 @@ export interface DraftFigure {
   ops?: string[];
   refs?: string[];
   result?: { label: string; unit: string };
+  /** Features of the site that a build plan leaves for later. */
+  not_in_first?: string[];
 }
 
 export interface DraftSection {
@@ -77,6 +82,7 @@ export type OnePager = { headline: string } & Record<(typeof ONE_PAGER_FIELDS)[n
 export interface CoverLines {
   growth_engine?: string;
   top_dependency?: string;
+  team_size?: string;
   funding?: string;
 }
 
@@ -103,7 +109,6 @@ export interface DraftTimelineEvent {
 export interface Draft {
   plan_id: string;
   idempotency_key: string;
-  dry_run?: boolean;
   language?: string;
   one_pager?: OnePager;
   chapters?: DraftChapter[];
@@ -114,10 +119,38 @@ export interface Draft {
   timeline?: DraftTimelineEvent[];
 }
 
+/** What a draft holds besides its plan and key. */
+export const DRAFT_CONTENT_FIELDS = [
+  "language",
+  "one_pager",
+  "chapters",
+  "figures",
+  "include_scorecard",
+  "cover_lines",
+  "score_basis",
+  "timeline",
+] as const satisfies readonly (keyof Draft)[];
+
+/** How long a checked draft can still be changed or saved. */
+export const CHECKED_DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
+
+/** Why a `draft_id` cannot be used, with what to do about it. */
+export const UNKNOWN_DRAFT_ID =
+  "no draft of this plan has this id: it is over 24 hours old, belongs to another plan, or was not returned as `draft_id`; send the complete draft again and go on with the `draft_id` in the reply";
+
 export interface DraftProblem {
   code?: string;
   path: string;
   problem: string;
+}
+
+/** Why a stored draft cannot be saved yet. */
+export const INCOMPLETE_DRAFT =
+  "a report needs one_pager and, except on a quick plan, chapters; send what is missing with this draft_id";
+
+/** Whether a draft holds all a saved report needs: the one-page summary and, except on a quick plan, chapters. */
+export function isCompleteDraft(draft: Draft, mode: string | null): boolean {
+  return !!draft.one_pager && (mode === "quick" || !!draft.chapters?.length);
 }
 
 export interface LengthEntry {
@@ -171,7 +204,7 @@ function stableJson(value: unknown): string {
 }
 
 export function draftSha256(draft: Draft): string {
-  const { idempotency_key: _key, dry_run: _dry, ...rest } = draft;
+  const { idempotency_key: _key, ...rest } = draft;
   return createHash("sha256")
     .update(stableJson({ ...rest, language: draft.language ?? DEFAULT_LANGUAGE }))
     .digest("hex");
@@ -524,5 +557,6 @@ export function figureShapeProblems(figures: readonly DraftFigure[]): DraftProbl
       });
     });
   });
+  problems.push(...buildPlanProblems(figures));
   return problems;
 }

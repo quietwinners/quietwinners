@@ -74,7 +74,7 @@ function savedWith(job: FinishJob): Found | null {
       job,
       "FIGURE_VALUE",
       path,
-      `${ref} has no server-captured media asset attached; only evidence with a server screenshot or asset can be used in a ${figure.kind} figure`,
+      `${ref} has no image or file attached; a ${figure.kind} figure shows evidence with a server screenshot, an uploaded screenshot, or media collected with automatic data`,
     );
   return { ref, line, media };
 }

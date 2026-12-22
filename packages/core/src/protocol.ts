@@ -1,5 +1,6 @@
 // Dual-generation MCP JSON-RPC 2.0 protocol framing (2026-07-28 + 2025-11-25/06-18/03-26).
 import {
+  mcpToolTerms,
   isMcpToolName,
   MCP_CONTRACT,
   type McpToolName,
@@ -12,6 +13,7 @@ import {
   type McpToolOutcome,
   withSelfHostedWording,
 } from "./outcome.js";
+import { checkToolCall } from "./recordInput.js";
 import { validateToolArguments } from "./schema.js";
 
 export const MODERN_PROTOCOL_VERSION = "2026-07-28";
@@ -411,13 +413,13 @@ export async function handleMcpMessage(
         body: rpcError(id, RPC_ERROR.INVALID_PARAMS, "Tool arguments must be an object"),
       };
     }
-    const fieldProblems = validateToolArguments(toolName, rawArgs);
+    const checked = checkToolCall(toolName, rawArgs, validateToolArguments);
     let outcome: McpToolOutcome;
-    if (fieldProblems) {
-      outcome = errorOutcome("INVALID_ARGUMENTS", { fields: fieldProblems });
+    if (!checked.ok) {
+      outcome = errorOutcome("INVALID_ARGUMENTS", { fields: checked.problems });
     } else {
       try {
-        outcome = await dispatch(toolName, rawArgs);
+        outcome = await dispatch(toolName, checked.args);
       } catch (error) {
         if (error instanceof McpToolError) {
           outcome = error.toOutcome();
@@ -427,7 +429,10 @@ export async function handleMcpMessage(
       }
     }
     if (options.selfHosted) outcome = withSelfHostedWording(outcome);
-    const formatted = formatMcpToolOutcome(outcome, { minSkillVersion: options.minSkillVersion });
+    const formatted = formatMcpToolOutcome(outcome, {
+      minSkillVersion: options.minSkillVersion,
+      textOnly: mcpToolTerms(toolName).text_only,
+    });
     const result =
       era === "modern"
         ? { resultType: "complete", ...formatted, _meta: { [META_SERVER_INFO]: mcpServerInfo() } }

@@ -1,10 +1,10 @@
 // Checks the sample teardowns in examples/. Each folder there holds:
 //   draft.json     what an agent passes to save_teardown_report, without plan_id, idempotency_key
-//                  and dry_run: language, one_pager, chapters, figures and include_scorecard
+//                  and draft_id: language, one_pager, chapters, figures and include_scorecard
 //   evidence.json  the evidence the draft cites: [{ id: "e1", kind, url, quote | steps }]
 //   findings.json  optional: recorded findings, in the shape record_findings takes; figures cite
 //                  them with f:<finding_id>
-// The checks are the mechanical ones the server runs on a dry run: the draft and findings match
+// The checks are the mechanical ones the server runs on a draft: the draft and findings match
 // the contract, every cited id exists, each figure is placed once in its own chapter, references
 // resolve, figures that draw numbers take them from findings and data questions, a calc figure has
 // one row per number with ops between them and a named result, and the hard length limits hold.
@@ -37,7 +37,7 @@ const NUMBER_KINDS = new Set(['kpis', 'bars', 'line', 'share', 'change', 'calc']
 
 // The draft is a full save: one_pager and language are required, the plan fields are left out.
 const draftSchema = structuredClone(tools.save_teardown_report.inputSchema);
-for (const k of ['plan_id', 'idempotency_key', 'dry_run']) delete draftSchema.properties[k];
+for (const k of ['plan_id', 'idempotency_key', 'draft_id']) delete draftSchema.properties[k];
 draftSchema.required = ['language', 'one_pager'];
 const findingSchema = tools.record_findings.inputSchema.properties.findings.items;
 const evidenceSchema = {
@@ -117,7 +117,7 @@ for (const name of folders) {
   });
 
   // ---------------------------------------------------------------- text, citations and lengths
-  // Hard limits the server applies on a dry run.
+  // Hard limits the server applies when it checks a draft.
   const limits = lengthLimits(String(draft.language ?? 'en'));
   const cited = (text, where) => {
     for (const m of text.matchAll(CITE)) for (const id of m[1].split(/\s*,\s*/)) if (!evidenceIds.has(id)) fail(`${where}: cites ${id}, which is not in evidence.json`);

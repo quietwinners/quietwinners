@@ -9,6 +9,8 @@ export interface LocalRuntimeConfig {
   dataDir: string;
   dbPath: string;
   playbooksDir: string;
+  /** Where uploaded screenshots are stored. */
+  mediaDir: string;
   providersConfigPath: string;
   viewerOrigin: string | null;
   publicDns: boolean | string;
@@ -91,6 +93,7 @@ export function loadLocalConfig(
   options: {
     dbPath?: string;
     playbooksDir?: string;
+    mediaDir?: string;
     providersConfigPath?: string;
     viewerOrigin?: string | null;
     publicDns?: boolean | string;
@@ -105,6 +108,7 @@ export function loadLocalConfig(
     dataDir: defaultDataDir(env),
     dbPath: resolveDbPath(options.dbPath, env),
     playbooksDir: resolvePlaybooksDir(options.playbooksDir, env),
+    mediaDir: options.mediaDir ?? join(defaultDataDir(env), "media"),
     providersConfigPath: resolveProvidersConfigPath(options.providersConfigPath, env),
     viewerOrigin,
     publicDns: resolvePublicDns(options.publicDns, env),

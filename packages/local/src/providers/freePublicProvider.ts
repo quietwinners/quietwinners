@@ -19,9 +19,11 @@ export const FREE_PUBLIC_QUESTIONS: ReadonlySet<string> = new Set([
   "timeline_data.registered",
   "timeline_data.first_seen",
   "timeline_data.first_mentions",
+  "timeline_data.page_changes",
   "store.metrics",
   "store.pricing",
   "store.versions",
+  "store.reviews",
 ]);
 
 export class FreePublicProvider implements DataSourceProvider {

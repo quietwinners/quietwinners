@@ -1,7 +1,15 @@
 // Shared SQLite persistence for provider query results with deterministic parameterized finding IDs.
 import { createHash } from "node:crypto";
 
-import type { FindingSource, ProviderQuestionResult, Registry } from "@quietwinners/core";
+import {
+  type FindingSource,
+  postAnswer,
+  type PostRecord,
+  hasTextRecords,
+  POSTS_QUESTION,
+  type ProviderQuestionResult,
+  type Registry,
+} from "@quietwinners/core";
 
 import { canonicalParamsJson, type SqliteSiteResearchStore } from "../storage/sqlite.js";
 
@@ -85,11 +93,15 @@ export interface PersistProviderResultsInput {
   now?: Date;
 }
 
-/** Persists normalized provider question results and observation evidence into local SQLite. */
+/**
+ * Persists normalized provider question results and observation evidence into local SQLite. Returns
+ * the results as saved: posts carry the numbers this server cites them by, not the provider's own.
+ */
 export async function persistProviderResultsToSiteResearch(
   input: PersistProviderResultsInput,
-): Promise<void> {
+): Promise<ProviderQuestionResult[]> {
   const today = (input.now ?? new Date()).toISOString().slice(0, 10);
+  const saved: ProviderQuestionResult[] = [];
   for (const item of input.results) {
     if (
       item.status !== "ok" &&
@@ -97,6 +109,7 @@ export async function persistProviderResultsToSiteResearch(
       item.status !== "not_found" &&
       item.status !== "not_applicable"
     ) {
+      saved.push(item);
       continue;
     }
     const asOf = item.asOf && /^\d{4}-\d{2}-\d{2}$/.test(item.asOf) ? item.asOf : today;
@@ -126,7 +139,12 @@ export async function persistProviderResultsToSiteResearch(
           ? "not_found"
           : "not_applicable";
     const { findingId, param } = deriveProviderFindingIdentity(item.question, input.params);
-    await input.siteResearch.writeFinding(input.host, {
+    // What people wrote is kept in full, to read, quote and cite later
+    const texts =
+      hasTextRecords(item.question) && findingStatus === "supported" && item.records?.length
+        ? item.records
+        : null;
+    const finding = await input.siteResearch.writeFinding(input.host, {
       layer: "private",
       findingId,
       question: item.question,
@@ -135,13 +153,19 @@ export async function persistProviderResultsToSiteResearch(
       status: findingStatus,
       state: "valid",
       claimType: findingStatus === "supported" ? "estimated" : null,
-      value: findingStatus === "supported" ? (item.value ?? null) : null,
+      value:
+        texts && item.question === POSTS_QUESTION
+          ? postAnswer(texts as PostRecord[])
+          : findingStatus === "supported"
+            ? (item.value ?? null)
+            : null,
       statement: item.summary ?? `${item.question}: ${item.status}`,
       subItems: null,
       extra: {
         provider: input.providerId,
         data_as_of: asOf,
         ...(item.records ? { records_count: item.records.length } : {}),
+        ...(texts ? { records: texts } : {}),
       },
       evidenceNos: evidenceRows.map((e) => e.no),
       source: input.findingSource,
@@ -150,5 +174,7 @@ export async function persistProviderResultsToSiteResearch(
       asOf,
       registryVersion: input.registry.version,
     });
+    saved.push(texts ? { ...item, records: finding.extra?.records as unknown[] } : item);
   }
+  return saved;
 }
