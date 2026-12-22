@@ -13,8 +13,8 @@ const EVIDENCE_ID_RE = /^e[1-9]\d*$/;
 const DATA_REF_RE = /^b:([a-z][a-z_]*\.[a-z][a-z_]*)(?:\.([a-z][a-z_]*))?$/;
 const SHA256_RE = /^[a-f0-9]{64}$/;
 
-/** Characters of a finding's sentence shown in one cell. */
-const STATEMENT_LIMIT = 300;
+/** Characters of a finding's sentence shown in one cell: as many as a sentence may have, so none is cut short. */
+const STATEMENT_LIMIT = 500;
 
 /** The value behind one reference. */
 export interface ResolvedValue {
