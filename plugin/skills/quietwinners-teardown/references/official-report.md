@@ -1,6 +1,8 @@
 # When an official report exists
 
-Cloud version only. Read this when `plan_teardown` returns `official_report.exists` `true`, before you quote. It changes what you say and offer in the **Ask** step of the skill, not how you ask: with an interactive choice tool, call it with the question and options below, and never list or number the options in the message. Without one, the message says what the question would.
+Cloud version only. `official_report.exists` `false` (and `on_board` `false`) only means that this account cannot see one. There may still be one, so never tell the user there is none, and do not bring the subject up; if they ask, say that this account sees none. Bad: "example.com has no official report yet, so I will tear it down from scratch."
+
+Read the rest when `plan_teardown` returns `official_report.exists` `true`, before you quote. It changes what you say and offer in the **Ask** step of the skill, not how you ask: with an interactive choice tool, call it with the question and options below, and never list or number the options in the message. Without one, the message says what the question would.
 
 - **Already bought** (`official_report.purchased` `true`)
   - Message: they can read the official report first with `get_teardown_report`, before spending on a fresh run, and how much of their own AI that run uses.

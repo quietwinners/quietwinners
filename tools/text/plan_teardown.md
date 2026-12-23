@@ -6,15 +6,15 @@ Plan and quote a site teardown
 
 ## Description
 
-Plan and price a Quiet Winners teardown of a website: questions to answer, research cards and data collected automatically. Read-only: nothing is spent until `confirm_teardown_plan`. For the main agent.
+Plan and price a Quiet Winners teardown of a website: its questions, research cards and automatic data. Read-only: nothing is spent until `confirm_teardown_plan`. For the main agent.
 
-Use when the user asks to tear down a site, see how it grew or makes money, or decide whether to build one, also when one was started before: what is known is reused and only the rest priced. Default `mode` is `full`, or the scope of what is `unfinished`; set it only for entry angles (`find-a-direction`), a fast check (`quick`), or `focus`. For traffic or age alone use `lookup_site_traffic`.
+Use when the user asks to tear down a site, see how it grew or makes money, or decide whether to build one, also when one was started before: what is known is reused and only the rest priced. Default `mode` is `full`, or the scope of what is `unfinished`; set it only for entry angles (`find-a-direction`) or a fast check (`quick`). For traffic or age alone use `lookup_site_traffic`.
 
-Returns `scope`, `cards_preview`, `auto_fetched_on_confirm`, `agent_triggered_sources` (items alike in `batch_by` bill as one), `usage_charges` (`site_screenshots`, `evidence_screenshots`), `judgments`, `quote` (`credits`, the cap `max_credits`, `balance_credits`), `host_effort` (`tokens_low`-`tokens_high`, mostly cached, depends on the client; `minutes_low`-`minutes_high`), `full_mode_comparison`, and `plan_token`, valid 30 minutes. A source with `max_items` is quoted at most; unused credits return. `official_report` (`exists`, `purchased`, `price_credits`, `freshness`) is Quiet Winners' own.
+Returns `scope`, `cards_preview`, `auto_fetched_on_confirm`, `agent_triggered_sources` (items alike in `batch_by` bill as one), `usage_charges` (`site_screenshots`, `evidence_screenshots`), `judgments`, `quote` (`credits`, the cap `max_credits`, `balance_credits`), `host_effort` (`tokens_low`-`tokens_high`, mostly cached; `minutes_low`-`minutes_high`), `full_mode_comparison` and `plan_token`. A source with `max_items` is quoted at most; unused credits return. `official_report` (`exists`, `purchased`, `price_credits`, `freshness`) is Quiet Winners' own. If it `exists`, say so first: it may already answer the question. `exists` or `on_board` `false` means this account sees none, not that there is none: never bring it up.
 
-`unfinished` is set when an earlier teardown of this site stopped partway or is running in another conversation: how far it got, its spend, when last active, what starting over costs. Confirming ends it, so the user chooses first.
+`unfinished` is set when an earlier teardown of this site stopped partway or is running in another conversation: how far it got, its spend, what starting over costs. Confirming ends it, so the user chooses first.
 
-Put price, cap, balance and time in the question itself; confirm after a yes. A 0-credit quote with nothing `unfinished` needs none. When `official_report.exists`, say so first: it may already answer the question.
+Put price, cap, balance and time in the question itself; confirm after a yes. A 0-credit quote with nothing `unfinished` needs none.
 
 Examples:
 ```json

@@ -14,7 +14,13 @@ This unit covers two `@deep`-only browser tests: `hands_on.core_flow` and `hands
   1. Read `audience.job` and `product.core` (required prerequisites) via `get_site_research` (`detail: "findings"`) first.
   2. Pick **one** primary user role and its most common core task. Treat that role explicitly as a test hypothesis, never as real customer feedback.
   3. Prepare realistic synthetic test input (never private user data) and decide upfront what counts as a first usable result (for instance, downloading a formatted PDF label, generating a clean export, or publishing a working preview).
-  4. Run **one** core flow by default. Finish every observable logged-out check first (landing page, public previews, pricing page). If the first try fails from a fixable input mistake on your side, fix the input and try once more.
+  4. Run **one** core flow by default. Finish every observable logged-out check first (landing page, public previews, pricing page). If the first try fails from a fixable input mistake on your side, fix the input and try once more. Stop once going on would show nothing new.
+     - **When every round has a result of its own** (levels, matches, generated images), one round is a first usable output already. Go on only for a screen that comes at the very end, such as a final score or an offer, and only while that end is within reach. Without a browser subagent, stop after a round or two and say in `first_result` what you did not reach.
+     - **When the result comes only after the last step** (a quiz, a setup questionnaire), the whole run is the core flow. Finish it while the end is within reach.
+     - **Give a long run to a browser subagent**: tell it which screens to save, when to stop, and to give up if the end stays far off. It returns the steps and the image paths, and the pages it opens stay out of your context.
+     - Good: a daily game of six rounds ends in a score page and an offer. A browser subagent plays it while you compare cards, and returns ten steps and three images.
+     - Bad: you play all six rounds yourself, and every turn carries everything the teardown has gathered so far.
+     - Bad: a game of a hundred levels, played by the subagent until it times out, because nobody told it that one cleared level is enough.
   5. **Normal login/signup wall**: if reaching a first usable output requires normal account sign-in or signup (email or standard OAuth — not a hard barrier like upfront payment, phone check, or invite wall), do **not** silently stop and close the test. Pause on the sign-in screen and ask the user (using an interactive single-select choice prompt when your client provides one, otherwise a crisp two-option plain-text question):
      - Sign in yourself in the browser tab and let me know when ready so I can continue testing the logged-in core flow (never ask for credentials in chat; resume in the same browser session once signed in).
      - Skip signing in and record only what is visible while logged out.
@@ -25,9 +31,12 @@ This unit covers two `@deep`-only browser tests: `hands_on.core_flow` and `hands
      - a paywall, upgrade box or sign-in wall that interrupts the flow.
 
      Good: a label maker's empty recipe form, the finished label, and the upgrade box behind "Download print PDF". Bad: only its template gallery, because that was open when the test ended.
+     - **Look at each image while its page is still open.** If a black or empty box, an ad or a cookie bar covers what the image is for, close it, scroll or wait, and take it again. If it stays covered, leave the image out.
+       - Good: the sale box scrolled clear of the blank ad slot, then saved whole.
+       - Bad: the sale box sent with its top half under a black block, and a note to the writer not to mention the block.
      - **Nothing to save** when the plan has no `mode`, when your client cannot save images or run commands, or when the core action is out of reach: it takes payment, an account the user chose not to use, or a device or data you do not have. The written steps are enough then. Look for no substitute screen, and do not bring up missing images, not even to explain them.
-     - **Send them** with `prepare_evidence_upload`: it costs no credits, and the images appear only in the user's own private report. Put the returned `evidence_id` values in the finding's `evidence`, next to the written steps: a writer who reads by chapter sees only what findings cite.
-     - **Tell a browser subagent beforehand** which screens to save and to give you the file paths: by the time it reports, the pages are gone. Sending them is yours.
+     - **Send them** with `prepare_evidence_upload`: it costs no credits, and the images appear only in the user's own private report. Put the returned `evidence_id` values in the finding's `evidence`, next to the written steps, so that each image stays tied to its moment.
+     - **Tell a browser subagent beforehand** which screens to save, to check each one as above, and to give you the file paths: by the time it reports, the pages are gone. Sending them is yours.
      - After sign-in, capture only the core feature area: no email addresses, billing details, card numbers, API keys, personal settings, or other people's data. Tell the user which signed-in screens you are sending before you send them.
      - If saving or sending is blocked or declined, go on with the written steps; never hold up the teardown for an image.
      - A self-hosted server captures nothing by itself, so send the homepage and pricing page there too.

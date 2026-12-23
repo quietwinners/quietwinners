@@ -1506,7 +1506,7 @@
       "definition": {
         "name": "plan_teardown",
         "title": "Plan and quote a site teardown",
-        "description": "Plan and price a Quiet Winners teardown of a website: questions to answer, research cards and data collected automatically. Read-only: nothing is spent until `confirm_teardown_plan`. For the main agent.\n\nUse when the user asks to tear down a site, see how it grew or makes money, or decide whether to build one, also when one was started before: what is known is reused and only the rest priced. Default `mode` is `full`, or the scope of what is `unfinished`; set it only for entry angles (`find-a-direction`), a fast check (`quick`), or `focus`. For traffic or age alone use `lookup_site_traffic`.\n\nReturns `scope`, `cards_preview`, `auto_fetched_on_confirm`, `agent_triggered_sources` (items alike in `batch_by` bill as one), `usage_charges` (`site_screenshots`, `evidence_screenshots`), `judgments`, `quote` (`credits`, the cap `max_credits`, `balance_credits`), `host_effort` (`tokens_low`-`tokens_high`, mostly cached, depends on the client; `minutes_low`-`minutes_high`), `full_mode_comparison`, and `plan_token`, valid 30 minutes. A source with `max_items` is quoted at most; unused credits return. `official_report` (`exists`, `purchased`, `price_credits`, `freshness`) is Quiet Winners' own.\n\n`unfinished` is set when an earlier teardown of this site stopped partway or is running in another conversation: how far it got, its spend, when last active, what starting over costs. Confirming ends it, so the user chooses first.\n\nPut price, cap, balance and time in the question itself; confirm after a yes. A 0-credit quote with nothing `unfinished` needs none. When `official_report.exists`, say so first: it may already answer the question.\n\nExamples:\n```json\n{\"site\":\"example.com\",\"mode\":\"full\",\"host_capabilities\":{\"browser\":true,\"subagents\":true},\"skill_version\":\"0.1.0\"}\n{\"site\":\"example.com\",\"mode\":\"find-a-direction\",\"host_capabilities\":{\"browser\":true,\"subagents\":false}}\n{\"site\":\"example.com\",\"focus\":[\"how-much-it-makes\"],\"host_capabilities\":{\"browser\":false,\"subagents\":false}}\n```",
+        "description": "Plan and price a Quiet Winners teardown of a website: its questions, research cards and automatic data. Read-only: nothing is spent until `confirm_teardown_plan`. For the main agent.\n\nUse when the user asks to tear down a site, see how it grew or makes money, or decide whether to build one, also when one was started before: what is known is reused and only the rest priced. Default `mode` is `full`, or the scope of what is `unfinished`; set it only for entry angles (`find-a-direction`) or a fast check (`quick`). For traffic or age alone use `lookup_site_traffic`.\n\nReturns `scope`, `cards_preview`, `auto_fetched_on_confirm`, `agent_triggered_sources` (items alike in `batch_by` bill as one), `usage_charges` (`site_screenshots`, `evidence_screenshots`), `judgments`, `quote` (`credits`, the cap `max_credits`, `balance_credits`), `host_effort` (`tokens_low`-`tokens_high`, mostly cached; `minutes_low`-`minutes_high`), `full_mode_comparison` and `plan_token`. A source with `max_items` is quoted at most; unused credits return. `official_report` (`exists`, `purchased`, `price_credits`, `freshness`) is Quiet Winners' own. If it `exists`, say so first: it may already answer the question. `exists` or `on_board` `false` means this account sees none, not that there is none: never bring it up.\n\n`unfinished` is set when an earlier teardown of this site stopped partway or is running in another conversation: how far it got, its spend, what starting over costs. Confirming ends it, so the user chooses first.\n\nPut price, cap, balance and time in the question itself; confirm after a yes. A 0-credit quote with nothing `unfinished` needs none.\n\nExamples:\n```json\n{\"site\":\"example.com\",\"mode\":\"full\",\"host_capabilities\":{\"browser\":true,\"subagents\":true},\"skill_version\":\"0.1.0\"}\n{\"site\":\"example.com\",\"mode\":\"find-a-direction\",\"host_capabilities\":{\"browser\":true,\"subagents\":false}}\n{\"site\":\"example.com\",\"focus\":[\"how-much-it-makes\"],\"host_capabilities\":{\"browser\":false,\"subagents\":false}}\n```",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -3274,7 +3274,7 @@
               }
             },
             "findings": {
-              "description": "Question answers to save (up to 25 per call). Send each one as soon as it is settled: the first shows whether the format is right, and nothing is lost if you are cut off. Omit when registering `evidence` alone first.",
+              "description": "Question answers to save (up to 25 per call). Send each one as soon as it is settled, in the same turn as your next lookups: the first shows whether the format is right, and nothing is lost if you are cut off. Omit when registering `evidence` alone first.",
               "type": "array",
               "maxItems": 25,
               "items": {
@@ -3413,7 +3413,7 @@
                         }
                       },
                       "failed_source_types": {
-                        "description": "Source types you tried but could not read: an error, a timeout, a block, a login wall. While a required one is listed here, the answer is `uncertain`, not `not_found`.",
+                        "description": "Source types you tried but could not read: an error, a timeout, a block, a login wall. While a required one is listed here, a question it leaves open is `uncertain`, not `not_found`.",
                         "type": "array",
                         "maxItems": 12,
                         "items": {
@@ -4635,7 +4635,7 @@
               "maxLength": 64
             },
             "views": {
-              "description": "Optional report view ids (such as `one-pager`, `chapter-growth`, `scorecard`) limiting `coverage`, `findings`, and the `evidence` behind them to those views. Useful for drafting one chapter at a time: `findings` lists a view's own questions and the recorded data behind them, and on plans with chapters leaves other research to the chapter that covers it; `scorecard` lists scores only.",
+              "description": "Optional report view ids (such as `one-pager`, `chapter-growth`, `scorecard`) limiting `coverage`, `findings`, and the `evidence` behind them to those views. `findings` lists a view's own questions and the recorded data behind them, and on plans with chapters leaves other research to the chapter that covers it; `scorecard` lists scores only. To write a whole report, send all its views in one call, so each finding comes back once. Read one view at a time, and the findings they share come back every time.",
               "type": "array",
               "items": {
                 "type": "string",
@@ -20413,7 +20413,7 @@
     {
       "code": "REPORT_NOT_FOUND",
       "retryable": false,
-      "message": "No official Quiet Winners teardown report exists for this site; run your own with `plan_teardown`.",
+      "message": "No official Quiet Winners teardown report on this site is available to this account; run your own with `plan_teardown`.",
       "data": {
         "type": "object",
         "properties": {}

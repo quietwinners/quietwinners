@@ -40,7 +40,12 @@ When your assignment names a draft to go on with, another writer began this repo
    - `failed`: the server could not get these. Go on without them.
    - Mention a gap in prose only where it changes a conclusion, in plain reader terms per `writing.md` Rules 3 and 5.
    - `not_found` and unread are different to a reader: write "no X was found", never "there is no X", when the search was complete, and "X is currently unknown" when a source could not be read (`failed_source_types`) or the data is missing. Never "data failed to fetch".
-2. Fetch findings one view at a time via `get_site_research` (`site`, `plan_id`, `views`, `detail` `findings`), paginating with `cursor` until there is no `next_cursor`. Then, except on `quick`, read the evidence once the same way (`detail` `evidence`, `limit` 100), noting people's own words for `quotes` and every line with `has_media`, which is an image you can show.
+2. Read the research once, from start to end: `get_site_research` with all your views in one call (`site`, `plan_id`, `views`, `detail` `findings`, `limit` 50), then page by page with `cursor` until there is no `next_cursor`. Except on `quick`, page through the evidence in the same turns (`detail` `evidence`, `limit` 100, without `views`: they would leave out images no finding cites), noting people's own words for `quotes` and every line with `has_media`, which is an image you can show. A line no finding cites is there for its image only: do not quote it.
+   - Going view by view returns the same answers several times, because views share them. Leave out the `overview`: it is the main agent's, and the findings hold its answers in full.
+   - When your client saves a long reply to a file, open it at the exact path the reply gives and read it to the end. If it does not open, suspect the path, not the file: put the one you sent next to the one in the reply, find the characters that differ, and correct them. Sending the same path again will only fail again. Asking for the same research in smaller parts only brings back what you already have.
+     - Good: the reply says `.../7c1e-a94bd2/steps/12.txt`, you sent `.../7c1e-a94f60/steps/12.txt`. The end of the folder name is off; with `a94bd2` the file opens.
+     - Bad: the path fails, so you fetch the same findings again by unit, then by question, then one by one.
+   - After that, use `questions` to reread single answers, and only those no longer in your context.
 3. For `quick`, skip figures and go straight to Step 2 with `one_pager` only.
 4. For other modes, plan every figure upfront, screenshots included (`id`, `chapter`, `kind`, takeaway-style `title`, columns/rows, optional `takeaway`) per `writing.md`: use `data_block` only for blocks in `available_blocks`; use `f:` / `b:` refs in numeric figures (plus positive `value` constants, `ops`, and `result` for `calc`; lists in figure-level `refs`), `e12` in cells only for quotes in `table`/`bull_bear`/`probe_log`, and `text` only for labels.
 5. Call `save_teardown_report` with `figures` only (a call that carries a draft only checks it), read `figures` (`shows`) in the reply, and keep figures fixed while drafting. Keep its `draft_id`: everything after this is added to that draft.
@@ -71,7 +76,7 @@ The steps of the browser test go into a `probe_log` figure, and images into `scr
 
 ## Tools
 
-Use `get_site_research` (one view at a time), `save_teardown_report` and `get_task_result` (it waits for a `pending` call), and nothing else: research, judging, spending and planning belong to the main agent.
+Use `get_site_research` (all views in one call), `save_teardown_report` and `get_task_result` (it waits for a `pending` call), and nothing else: research, judging, spending and planning belong to the main agent.
 
 ## What to report back
 
