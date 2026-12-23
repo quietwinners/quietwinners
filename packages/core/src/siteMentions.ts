@@ -2,7 +2,7 @@
 // site's name means other things too, and what in a post shows that it is about this site. Fetching is
 // left to the caller, so every server searches the same way and labels what it finds the same way.
 import type { SiteVisit } from "./baseline.js";
-import { isSearchExcerpt, type PostRecord, postTextKey } from "./posts.js";
+import { isReadAlong, isSearchExcerpt, MATCHED_BY_NOTHING, type PostRecord, postTextKey } from "./posts.js";
 import { clip } from "./text.js";
 
 export const MENTION_PLATFORMS = ["reddit", "x", "youtube", "tiktok", "hacker_news"] as const;
@@ -257,10 +257,7 @@ interface Match {
   byName?: boolean;
 }
 
-const NOTHING: Match = { sure: "no", label: "nothing" };
-
-/** A comment that came with its post rather than as a result of its own. */
-const isReadAlong = (record: PostRecord): boolean => !!record.on && record.platform !== "hacker_news";
+const NOTHING: Match = { sure: "no", label: MATCHED_BY_NOTHING };
 
 /** Finds what ties a post to the site, strongest first, by looking for exact words only. */
 function matchOf(record: PostRecord, subject: SiteSubject, nameIsOwn: boolean): Match {
@@ -514,6 +511,19 @@ function missingText(answered: readonly Searched[], failed: readonly Searched[])
 }
 
 // ---- What a card is told ----
+
+/**
+ * The searches the server made already, from a recorded answer to `social.site_mentions`: each query
+ * once, with how many of the posts every platform gave for it are about the site, such as "5 of 16".
+ */
+export function searchesMade(value: unknown): Array<{ query: string; about_site: Record<string, string> }> {
+  const made = new Map<string, Record<string, string>>();
+  for (const item of (Array.isArray(value) ? value : []) as Array<Partial<SiteMentions["value"][number]> | null>) {
+    if (typeof item?.query !== "string" || typeof item.platform !== "string") continue;
+    made.set(item.query, { ...made.get(item.query), [item.platform]: `${Number(item.about_site)} of ${Number(item.posts)}` });
+  }
+  return [...made].map(([query, about_site]) => ({ query, about_site }));
+}
 
 /** The words the server searched the site by, from a recorded answer to `social.site_mentions`. */
 export function searchedTerms(value: unknown): Array<{ by: MentionTerm; query: string }> {

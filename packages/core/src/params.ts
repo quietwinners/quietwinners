@@ -90,7 +90,10 @@ const PARAM_FIELDS = [
   "since",
 ] as const;
 
-const TEXT_FIELDS: ReadonlySet<string> = new Set(["keyword", "query", "name"]);
+/** Compared without case. */
+const NAME_FIELDS: ReadonlySet<string> = new Set(["keyword", "name"]);
+
+const oneLine = (raw: string): string => raw.normalize("NFC").trim().replace(/\s+/gu, " ");
 
 /** Only these names: reading one a question does not have is a type error, not a silent `undefined`. */
 export type CanonicalParams = { [field in (typeof PARAM_FIELDS)[number]]?: string };
@@ -108,8 +111,11 @@ export function canonicalParams(
       const host = deps.normalizeHost(raw);
       if (!host) return { ok: false, field, problem: "not a valid host name" };
       value = host;
-    } else if (TEXT_FIELDS.has(field)) {
-      value = raw.normalize("NFC").trim().replace(/\s+/gu, " ").toLowerCase();
+    } else if (NAME_FIELDS.has(field)) {
+      value = oneLine(raw).toLowerCase();
+    } else if (field === "query") {
+      // Case can carry meaning: X takes OR between words as an operator only in capitals
+      value = oneLine(raw);
     } else if (field === "country") {
       value = raw.trim().toUpperCase();
     } else if (field === "language") {

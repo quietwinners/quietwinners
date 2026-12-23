@@ -61,6 +61,7 @@
             "charged_credits": { "$ref": "#/$defs/credits" },
             "evidence_id": { "anyOf": [{ "$ref": "#/$defs/evidence_id" }, { "type": "null" }] },
             "summary": { "type": ["string", "null"] },
+            "seen_before": { "type": "string" },
             "not_covered": { "type": "string" },
             "index": { "type": "array", "items": { "type": "string" } },
             "records": { "type": "array", "items": { "type": "object" } },

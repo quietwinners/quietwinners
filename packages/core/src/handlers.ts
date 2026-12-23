@@ -156,6 +156,7 @@ import {
   mentionsNotCovered,
   postPage,
   postsByRef,
+  seenBefore,
   SITE_MENTIONS_QUESTION,
   textQuestions,
 } from "./posts.js";
@@ -2369,6 +2370,10 @@ export function shownPosts(
   };
 }
 
+/** What the page that ends with the posts about the site says of the others. */
+const untiedNote = (count: number): string =>
+  `${count === 1 ? "1 of the posts has nothing that ties it to this site: `next_cursor` lists it." : `${count} of the posts have nothing that ties them to this site: \`next_cursor\` lists those.`} Look there for rivals and the need behind the product, not for what people say about this site.`;
+
 /**
  * The result item for texts a site's queries already brought: the ones with these numbers, or all of
  * them, which for many posts is their index alone.
@@ -2376,7 +2381,8 @@ export function shownPosts(
 export function readPosts(
   posts: readonly PostRecord[],
   refs: readonly string[] | null,
-  page: { from: number; limit?: number },
+  /** Without `from`, the first page. */
+  page: { from?: number; limit?: number },
   /** The question asked; with `about`, what its own answer says, when its texts came from one lookup. */
   asked: { question: string; about?: string | null },
 ): Record<string, unknown> {
@@ -2401,12 +2407,17 @@ export function readPosts(
   }
   const shown = refs ? postPage(records, page) : listPosts(records, page);
   const indexOnly = shown.index !== undefined && !shown.records.length;
+  const summary = [
+    about ?? `${shown.total} texts fetched earlier for this site.`,
+    ...(indexOnly ? ["Pick the ones your questions need from `index` and read them by `refs`."] : []),
+    ...(shown.untied ? [untiedNote(shown.untied)] : []),
+  ].join(" ");
   return {
     item: refs ? { refs: [...refs] } : {},
     status: "ok",
     charged_credits: 0,
     evidence_id: null,
-    summary: `${about ?? `${shown.total} texts fetched earlier for this site.`}${indexOnly ? " Pick the ones your questions need from `index` and read them by `refs`." : ""}`,
+    summary,
     ...(shown.index ? { index: shown.index } : {}),
     records: shown.records,
     ...(shown.notShown.length ? { not_shown: shown.notShown } : {}),
@@ -2434,7 +2445,7 @@ async function handleQueryDataSource(
 
   // A cursor of a lookup goes on with it, whatever stands in `items`
   const lookup = refs ? null : readLookupCursor(args.cursor);
-  const offset = lookup ? lookup.from : typeof args.cursor === "string" ? decodeCursor(args.cursor) : 0;
+  const offset = lookup ? lookup.from : typeof args.cursor === "string" ? decodeCursor(args.cursor) : undefined;
   const badCursor = () =>
     new McpToolError("INVALID_ARGUMENTS", {
       fields: [cursorProblem(String(args.cursor), refs ? "refs" : args.items === undefined ? null : "items")],
@@ -2478,15 +2489,16 @@ async function handleQueryDataSource(
 
   const qInfo = reg.questions.get(question)!;
   const page = {
-    from: offset,
+    from: offset ?? 0,
     size: typeof args.limit === "number" ? args.limit : DEFAULT_RECORDS_LIMIT,
   };
   const now = ports.clock.now();
   // What this plan already asked is answered from its finding: later pages carry the same records
   // and post numbers, and nothing is fetched or charged twice
-  const storedFindings = (await ports.siteResearch.getFindings(plan.host)).filter(
-    (f) => f.state === "valid" && f.question === question,
-  );
+  const held = await ports.siteResearch.getFindings(plan.host);
+  const storedFindings = held.filter((f) => f.state === "valid" && f.question === question);
+  // The addresses of every post here so far, to say how many of them a search brings again
+  const known = new Set(question === POSTS_QUESTION ? storedPosts(held).map((post) => String(post.url)) : []);
   const answered = new Map(
     storedFindings
       .filter((f) => f.planId === plan.id && Array.isArray(f.extra?.records))
@@ -2621,6 +2633,8 @@ async function handleQueryDataSource(
         await ports.billing.charge(plan.id, item.chargedUnits, `q:${plan.id}:${question}:${paramsSha}`);
       }
     }
+    const again = posts && item.params.query ? seenBefore(records as PostRecord[], known) : null;
+    if (posts) for (const record of records as PostRecord[]) known.add(String(record.url));
     const resultStatus =
       item.status === "cached"
         ? "cached"
@@ -2635,6 +2649,7 @@ async function handleQueryDataSource(
       charged_credits: credits(item.chargedUnits ?? 0),
       evidence_id: evidenceId,
       summary: item.summary,
+      ...(again ? { seen_before: again } : {}),
       ...paged(records, item.params, resultStatus === "ok" || resultStatus === "cached"),
       error_code: item.errorCode,
     });
