@@ -20,7 +20,7 @@
             "url": { "$ref": "#/$defs/url" },
             "content_type": { "type": "string", "enum": ["image/png", "image/jpeg", "image/webp"] },
             "caption": { "type": "string", "minLength": 1, "maxLength": 160 },
-            "logged_in": { "type": "boolean", "default": false }
+            "logged_in": { "type": "boolean" }
           },
           "required": ["ref", "url", "content_type", "caption"],
           "additionalProperties": false

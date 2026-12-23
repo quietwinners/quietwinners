@@ -69,6 +69,7 @@ export interface TeardownEvidence {
   source_name: string | null;
   url: string | null;
   title: string | null;
+  /** One of `Source["visibility"]`. Anything else counts as not said. */
   visibility: string | null;
   published_at: string | null;
   observed_at: string | null;
@@ -430,13 +431,19 @@ function hostOf(url: string | null): string | null {
   }
 }
 
+const VISIBILITIES: ReadonlySet<string | null> = new Set<Source["visibility"]>([
+  "public",
+  "signed_in",
+  "archive",
+  "desk",
+]);
+
 function sourceOf(line: TeardownEvidence): Source {
-  const { visibility } = line;
-  const desk = visibility === "desk";
+  const desk = line.visibility === "desk";
   return {
     id: line.id,
     evidence_ref: line.id,
-    visibility: desk || visibility === "archive" ? visibility : "public",
+    visibility: VISIBILITIES.has(line.visibility) ? (line.visibility as Source["visibility"]) : null,
     name: line.source_name || (desk ? "" : (hostOf(line.url) ?? "")),
     url: desk ? null : pageUrl(line.url),
     fetched_at: line.observed_at ?? "",

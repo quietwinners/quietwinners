@@ -499,6 +499,7 @@ const messages: Readonly<Record<ReportMessage, string>> = {
   views: "vistas",
   "visibility.archive": "Registro archivado",
   "visibility.public": "Página pública",
+  "visibility.signed_in": "Pantalla con sesión iniciada",
   Visits: "Visitas",
   "Visits in {month}": "Visitas en {month}",
   "visits.changeAmount": "{arrow} {amount}",

@@ -89,6 +89,14 @@ describe("a video with what is said in it", () => {
     assert.deepEqual([line.url, line.source_name, line.quote_lang, line.author], [`${VIDEO}&t=200s`, "youtube.com", "en", "Meal Lab"]);
   });
 
+  it("names the video a comment is on in its evidence, and no page when that is not known", () => {
+    const cite = (record) => postEvidenceLine(record, { observedOn: "2026-12-23" });
+    const line = cite(read[3]);
+    assert.deepEqual([line.title, line.author, line.url], [video.title, "viewer", `${VIDEO}&lc=UgxA`]);
+    assert.equal(cite(read[0]).title, video.title);
+    assert.ok(!("title" in cite({ ...read[3], on: { url: VIDEO } })));
+  });
+
   it("says what a comment is on when its post is not there", () => {
     const [alone] = postPage([read[3]]).records;
     assert.deepEqual([alone.platform, alone.url, alone.on], ["youtube", `${VIDEO}&lc=UgxA`, video.title]);

@@ -33,7 +33,7 @@ The command prints the `evidence_id` of the stored image. Cite it in `record_fin
 
 Example:
 ```json
-{"plan_id":"plan_123","items":[{"ref":"result","url":"https://example.com/app/result","content_type":"image/png","caption":"Result page after pasting a six-ingredient recipe"}]}
+{"plan_id":"plan_123","items":[{"ref":"result","url":"https://example.com/app/result","content_type":"image/png","caption":"Result page after pasting a six-ingredient recipe","logged_in":false}]}
 ```
 
 ## Parameters
@@ -60,4 +60,4 @@ One line telling the reader what the image shows, in the report's language (up t
 
 ### items[].logged_in
 
-True when the screen is only visible after signing in.
+True when the screen only shows after signing in to the site, false when anyone can open it. The report tells readers which it was, so always say.

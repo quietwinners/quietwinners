@@ -337,6 +337,8 @@ test("sources of one page share a number, and data under license has no address"
       line("e8", { url: "https://acme-tools.example/pricing" }),
       line("e9", { visibility: "archive", url: "https://web.archive.org/web/20250304050607/https://a.example/" }),
       line("e12", { url: "https://news.example/item?id=1", kind: "observation" }),
+      line("e13", { url: "https://acme-tools.example/app", kind: "observation", visibility: "signed_in" }),
+      line("e14", { url: "https://acme-tools.example/app", kind: "observation", visibility: null }),
     ],
   });
   assert.deepEqual(
@@ -348,6 +350,8 @@ test("sources of one page share a number, and data under license has no address"
       ["e8", "public", "acme-tools.example", "https://acme-tools.example/pricing"],
       ["e9", "archive", "web.archive.org", "https://web.archive.org/web/20250304050607/https://a.example/"],
       ["e12", "public", "news.example", "https://news.example/item?id=1"],
+      ["e13", "signed_in", "acme-tools.example", "https://acme-tools.example/app"],
+      ["e14", null, "acme-tools.example", "https://acme-tools.example/app"],
     ],
   );
   assert.equal(ledger.numbers.get("e3"), 1);

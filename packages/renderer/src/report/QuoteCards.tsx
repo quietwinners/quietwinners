@@ -89,8 +89,52 @@ function statIcon(platform: QuotePost["platform"], key: PostStatKey): LucideIcon
   return STAT_ICONS[key];
 }
 
-// Cards with the author's picture or initials on the left and the platform's icon on the right
-const PERSON_PLATFORMS = new Set(["x", "linkedin", "youtube", "product_hunt"]);
+// Pages whose icon stands for a platform that has several addresses, some with an icon of their own
+const YOUTUBE_HOME = { url: "https://www.youtube.com" };
+const STORE_HOMES = {
+  appstore: { url: "https://apps.apple.com" },
+  play: { url: "https://play.google.com" },
+};
+
+interface CardHead {
+  /** Has the author's picture or initials on the left and the platform's icon on the right. */
+  person: boolean;
+  primary: string;
+  secondary: string | null;
+  icon: Pick<Source, "url"> | undefined;
+}
+
+/** What the head of a card says: who wrote the post, or the place it was written in. */
+function cardHead(author: QuoteAuthor, source: Source | undefined): CardHead {
+  const { platform, name, handle, community } = author;
+  const site = source?.name ?? "";
+  const who = name ?? handle ?? site;
+  switch (platform) {
+    case "x":
+      return { person: true, primary: who, secondary: handle && `@${handle}`, icon: source };
+    case "linkedin":
+      return { person: true, primary: who, secondary: "LinkedIn", icon: source };
+    case "product_hunt":
+      return { person: true, primary: who, secondary: site, icon: source };
+    case "youtube":
+      // A page of YouTube itself, or a video whose channel is not known, is nobody's
+      return name
+        ? { person: true, primary: name, secondary: "YouTube", icon: YOUTUBE_HOME }
+        : { person: false, primary: "YouTube", secondary: null, icon: YOUTUBE_HOME };
+    case "reddit":
+      return { person: false, primary: community ?? site, secondary: name, icon: source };
+    case "hn":
+      return { person: false, primary: "Hacker News", secondary: name, icon: source };
+    case "app_store": {
+      const store = storeOfUrl(source?.url);
+      return store
+        ? { person: false, primary: STORE_NAMES[store], secondary: name, icon: STORE_HOMES[store] }
+        : { person: false, primary: site, secondary: name, icon: source };
+    }
+    case "web":
+      return { person: false, primary: site, secondary: name, icon: source };
+  }
+}
 
 /**
  * Numbers of a post: likes, comments, and so on. The date they were counted on is written when it
@@ -226,13 +270,22 @@ export function QuoteCards({ figure }: { figure: Extract<Figure, { type: "quotes
     const id = item.source[0] ?? "";
     const source = sources.get(id);
     const url = source && source.visibility !== "desk" ? safeHttpUrl(source.url) : null;
-    const guessed = quoteAuthor(url, item.speaker, titles.get(id));
+    const title = titles.get(id);
+    const read = quoteAuthor(url, item.speaker, title);
+    // Videos, apps, and reviews go without a title that says nothing new: the name of the site, which
+    // stands in for a missing one, or the words a whole description or review starts with
+    const idle =
+      (read.platform === "youtube" || read.platform === "app_store") &&
+      (title === source?.name || (read.context !== null && item.text.startsWith(read.context)));
+    const guessed = idle ? { ...read, context: null } : read;
     const author = item.post ? postAuthor(item.post, guessed) : guessed;
-    // One card per page on websites and on X, per author everywhere else
-    const key =
-      author.platform === "web" || author.platform === "x"
-        ? `${author.platform}:${url ?? id}`
-        : `${author.platform}:${author.handle ?? author.name ?? url ?? id}`;
+    // One card per page on websites and on X, per author everywhere else, and per video of a channel
+    const { platform } = author;
+    const page =
+      platform === "web" || platform === "x"
+        ? (url ?? id)
+        : (author.handle ?? author.name ?? url ?? id);
+    const key = [platform, page, ...(platform === "youtube" ? [title] : [])].join(":");
     const last = cards.at(-1);
     if (last && last.key === key) {
       last.items.push({ item, index, url });
@@ -246,32 +299,12 @@ export function QuoteCards({ figure }: { figure: Extract<Figure, { type: "quotes
     <div className="rq-qcards" data-many={cards.length > 2 || undefined}>
       {cards.map((card) => {
         const { author, source, post } = card;
-        const site = source?.name ?? "";
-        const person = PERSON_PLATFORMS.has(author.platform);
-        const store = author.platform === "app_store" ? storeOfUrl(source?.url) : null;
-        const primary =
-          author.platform === "reddit"
-            ? (author.community ?? site)
-            : author.platform === "hn"
-              ? "Hacker News"
-              : store
-                ? STORE_NAMES[store]
-                : author.platform === "web" || author.platform === "app_store"
-                  ? site
-                  : (author.name ?? author.handle ?? site);
+        const { person, primary, secondary, icon } = cardHead(author, source);
         // A single store review shows its stars in the corner; several on one card keep them below
         const stars =
           author.platform === "app_store" && card.items.length === 1
             ? post?.metrics?.rating
             : undefined;
-        const secondary =
-          author.platform === "x"
-            ? author.handle && `@${author.handle}`
-            : author.platform === "linkedin"
-              ? "LinkedIn"
-              : person
-                ? site
-                : author.name;
         const avatar = image(post?.avatar);
         const communityIcon = image(post?.community_icon);
         const urls = new Set(card.items.map(({ url }) => url));
@@ -296,7 +329,7 @@ export function QuoteCards({ figure }: { figure: Extract<Figure, { type: "quotes
               {link(url, texts)}
             </p>
           );
-        const initials = initialsOf(author.name ?? author.handle ?? site);
+        const who = author.name ?? author.handle ?? source?.name ?? "";
         // Sources that all quotes on the card share go after the name at the top
         const cardCites = groupCites(
           card.items.map(({ item }) => item.source),
@@ -316,20 +349,18 @@ export function QuoteCards({ figure }: { figure: Extract<Figure, { type: "quotes
                 ) : (
                   <span
                     className="rq-qcard-av"
-                    style={
-                      { "--av": avatarColor(author.name ?? author.handle ?? site) } as CSSProperties
-                    }
+                    style={{ "--av": avatarColor(who) } as CSSProperties}
                     aria-hidden="true"
                   >
-                    {initials}
+                    {initialsOf(who)}
                   </span>
                 )
               ) : communityIcon ? (
                 <img className="rq-qcard-community" src={communityIcon} alt="" loading="lazy" />
               ) : (
-                source && (
+                icon && (
                   <span className="rq-qcard-mark">
-                    <SiteIcon source={source} />
+                    <SiteIcon source={icon} />
                   </span>
                 )
               )}
@@ -358,9 +389,9 @@ export function QuoteCards({ figure }: { figure: Extract<Figure, { type: "quotes
                   </span>
                 )}
               </span>
-              {person && source && (
+              {person && icon && (
                 <span className="rq-qcard-platform">
-                  <SiteIcon source={source} />
+                  <SiteIcon source={icon} />
                 </span>
               )}
               {stars !== undefined && (

@@ -21,6 +21,8 @@ export interface EvidenceDetail {
   published_at?: string;
   /** The server saved an image of it. */
   has_media?: true;
+  /** Seen after signing in to the site, so it is no public page. */
+  logged_in?: true;
 }
 
 function clipped(text: string): string {
@@ -55,6 +57,7 @@ export function evidenceDetail(
           url,
           published_at,
           has_media: (media_sha256?.length ?? 0) > 0,
+          logged_in: line.logged_in === true && check !== "verified",
         }),
   };
   return {

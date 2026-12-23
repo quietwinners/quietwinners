@@ -9,6 +9,7 @@ export * from "./coverage.js";
 export * from "./draft.js";
 export * from "./draftChanges.js";
 export * from "./evidenceDetail.js";
+export * from "./evidenceVisibility.js";
 export * from "./figureValues.js";
 export * from "./freshness.js";
 export * from "./hackerNews.js";

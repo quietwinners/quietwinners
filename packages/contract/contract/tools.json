@@ -1,6 +1,6 @@
 {
-  "interface_version": "4.0.0",
-  "registry_version": "4.0.0",
+  "interface_version": "4.1.0",
+  "registry_version": "4.1.0",
   "mcp_spec": "2026-07-28",
   "min_skill_version": "0.1.0",
   "versions_meta": "com.quietwinners/versions",
@@ -3075,6 +3075,10 @@
                     "type": "boolean",
                     "default": false
                   },
+                  "logged_in": {
+                    "description": "For an `observation`: true when anything in `steps` only shows after signing in to the site, false when all of it is visible signed out. The report tells readers which it was, so always say.",
+                    "type": "boolean"
+                  },
                   "source_name": {
                     "description": "Name readers know the source by (such as Trustpilot or The Guardian). Omit when the page's domain says enough.",
                     "type": "string",
@@ -3953,9 +3957,8 @@
                     "maxLength": 160
                   },
                   "logged_in": {
-                    "description": "True when the screen is only visible after signing in.",
-                    "type": "boolean",
-                    "default": false
+                    "description": "True when the screen only shows after signing in to the site, false when anyone can open it. The report tells readers which it was, so always say.",
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -4073,7 +4076,7 @@
           "RATE_LIMITED",
           "INTERNAL_ERROR"
         ],
-        "local_description": "Get one-time links to add screenshots from your hands-on test to a report on this self-hosted Quiet Winners server. The server takes no screenshots itself, so this is how the homepage, input turning into output, a paywall that popped up, or the workspace after sign-in get into the report. Images are stored on this machine only.\n\n**Capture only the core feature area. Never upload email addresses, billing details, card numbers, API keys, personal settings, or other people's data.**\n\nEach link takes one PNG, JPEG, or WebP file up to 2 MB, works once, and expires after 10 minutes. A call takes up to 4 images and a plan up to 6. Send each file with one command:\n`curl -sS -X PUT -H \"Content-Type: image/png\" --data-binary @shot.png \"<upload_url>\"`\n\nThe command prints the `evidence_id` of the stored image. Cite it in `record_findings`, and in the `refs` of a `screenshot` figure in `save_teardown_report`. If a sandbox blocks the command or the user declines it, continue with the written steps: the teardown works without images.\n\nExample:\n```json\n{\"plan_id\":\"plan_123\",\"items\":[{\"ref\":\"result\",\"url\":\"https://example.com/app/result\",\"content_type\":\"image/png\",\"caption\":\"Result page after pasting a six-ingredient recipe\"}]}\n```",
+        "local_description": "Get one-time links to add screenshots from your hands-on test to a report on this self-hosted Quiet Winners server. The server takes no screenshots itself, so this is how the homepage, input turning into output, a paywall that popped up, or the workspace after sign-in get into the report. Images are stored on this machine only.\n\n**Capture only the core feature area. Never upload email addresses, billing details, card numbers, API keys, personal settings, or other people's data.**\n\nEach link takes one PNG, JPEG, or WebP file up to 2 MB, works once, and expires after 10 minutes. A call takes up to 4 images and a plan up to 6. Send each file with one command:\n`curl -sS -X PUT -H \"Content-Type: image/png\" --data-binary @shot.png \"<upload_url>\"`\n\nThe command prints the `evidence_id` of the stored image. Cite it in `record_findings`, and in the `refs` of a `screenshot` figure in `save_teardown_report`. If a sandbox blocks the command or the user declines it, continue with the written steps: the teardown works without images.\n\nExample:\n```json\n{\"plan_id\":\"plan_123\",\"items\":[{\"ref\":\"result\",\"url\":\"https://example.com/app/result\",\"content_type\":\"image/png\",\"caption\":\"Result page after pasting a six-ingredient recipe\",\"logged_in\":false}]}\n```",
         "notices": [],
         "hints": [
           "UPLOAD_IMAGES"
@@ -4473,7 +4476,7 @@
               "maxLength": 64
             },
             "detail": {
-              "description": "How much to return: `gaps` (default), `overview` (one line per question plus what to do next), `card` (what one research card starts from; needs `card` or `questions`), `findings` (full findings, paginated) or `evidence` (your evidence by number, paginated: who said it, where and when, up to 300 characters of the words, `has_media` when the server saved an image, and `check` `host_quoted_unverified` when the words were not found on their page). Data the server collected has no words to quote. It covers your own research, not official reports.",
+              "description": "How much to return: `gaps` (default), `overview` (one line per question plus what to do next), `card` (what one research card starts from; needs `card` or `questions`), `findings` (full findings, paginated) or `evidence` (your evidence by number, paginated: who said it, where and when, up to 300 characters of the words, `has_media` when the server saved an image, `logged_in` when it only shows after signing in, and `check` `host_quoted_unverified` when the words were not found on their page). Data the server collected has no words to quote. It covers your own research, not official reports.",
               "type": "string",
               "enum": [
                 "gaps",
@@ -4936,6 +4939,9 @@
                     "type": "string"
                   },
                   "has_media": {
+                    "type": "boolean"
+                  },
+                  "logged_in": {
                     "type": "boolean"
                   }
                 },

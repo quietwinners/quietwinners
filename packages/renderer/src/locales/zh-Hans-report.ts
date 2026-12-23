@@ -499,6 +499,7 @@ const messages: Readonly<Record<ReportMessage, string>> = {
   views: "次查看",
   "visibility.archive": "存档记录",
   "visibility.public": "公开页面",
+  "visibility.signed_in": "登录后的画面",
   Visits: "访问量",
   "Visits in {month}": "{month}的访问量",
   "visits.changeAmount": "{arrow}{amount}",

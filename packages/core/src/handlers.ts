@@ -65,6 +65,7 @@ import {
 } from "./draft.js";
 import { applyDraftChanges, type DraftChanges, saveCallOf, saveCallProblems } from "./draftChanges.js";
 import { evidenceDetail } from "./evidenceDetail.js";
+import { hasSignIn, signInFields } from "./evidenceVisibility.js";
 import {
   type BlockData,
   evidenceInfo,
@@ -1680,7 +1681,8 @@ async function handleRecordFindings(
     other.kind === item.kind &&
     other.url === item.url &&
     other.line.quote === item.line.quote &&
-    JSON.stringify(other.line.steps) === JSON.stringify(item.line.steps);
+    JSON.stringify(other.line.steps) === JSON.stringify(item.line.steps) &&
+    hasSignIn(other.line, item.line.logged_in as boolean | undefined);
   const store = (ref: string, item: NewEvidenceInput) => {
     // The one that was checked wins; a quote checked only now is worth a number of its own
     const alike = existingEvidence.filter((e) => sameAs(item, e));
@@ -1756,7 +1758,7 @@ async function handleRecordFindings(
           title: checked?.title ?? null,
           ...evidenceContext(rawEv),
           observed_at: asOfToday,
-          visibility: "public",
+          ...signInFields(rawEv.logged_in, checkStatus),
         },
       });
     } else {
@@ -1771,7 +1773,7 @@ async function handleRecordFindings(
           steps: rawEv.steps ?? [],
           ...evidenceContext(rawEv),
           observed_at: asOfToday,
-          visibility: "public",
+          ...signInFields(rawEv.logged_in, "observation"),
         },
       });
     }
