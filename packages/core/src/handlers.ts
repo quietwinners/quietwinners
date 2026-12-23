@@ -1676,6 +1676,12 @@ async function handleRecordFindings(
     screenshotAsked.has(ref)
       ? { screenshot: "skipped", screenshot_note: NO_LOCAL_SCREENSHOTS }
       : { screenshot: "none" };
+  const sentQuotes = new Map(
+    evidenceInputs.filter((e) => e.kind === "quote").map((e) => [String(e.ref), String(e.quote)]),
+  );
+  // The saved text goes back only when it is not the one that was sent
+  const savedQuote = (ref: string, { line }: Pick<NewEvidenceInput, "line">) =>
+    sentQuotes.has(ref) && line.quote !== sentQuotes.get(ref) ? { quote: line.quote } : {};
   // The same quote or observation is stored once, whichever call or ref it comes under
   const sameAs = (item: NewEvidenceInput, other: Pick<NewEvidenceInput, "kind" | "url" | "line">) =>
     other.kind === item.kind &&
@@ -1695,6 +1701,7 @@ async function handleRecordFindings(
         ref,
         evidence_id: same.no,
         check: same.check ?? "verified",
+        ...savedQuote(ref, same),
         ...screenshotOf(ref),
       });
       return;
@@ -1753,7 +1760,7 @@ async function handleRecordFindings(
         line: {
           kind: "quote",
           url,
-          quote: rawEv.quote,
+          quote: checked?.wording ?? rawEv.quote,
           quote_lang: rawEv.quote_lang ?? null,
           title: checked?.title ?? null,
           ...evidenceContext(rawEv),
@@ -1793,6 +1800,7 @@ async function handleRecordFindings(
           ref,
           evidence_id: ev.no,
           check: ev.check ?? "verified",
+          ...savedQuote(ref, entry.item),
           ...screenshotOf(ref),
         });
       }

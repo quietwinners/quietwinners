@@ -3,7 +3,8 @@
 // and the evidence a cited one becomes. Records stay with the query that returned them; only the ones
 // a finding cites are stored as evidence.
 import { APP_REVIEWS_QUESTION } from "./appReviews.js";
-import { findQuote } from "./quote/match.js";
+import { quotablePage } from "./quote/passage.js";
+import { quoteOnPage } from "./quote/spacing.js";
 import { clip, storable } from "./text.js";
 
 /** The data question that searches communities for posts. */
@@ -452,8 +453,8 @@ export function findPostQuote(
   });
   onPage.sort((a, b) => Number(b.key.item === wanted.item) - Number(a.key.item === wanted.item));
   for (const { record } of onPage) {
-    const found = findQuote(text(record.text), quote);
-    if (found) return { record, quote: found.text };
+    const found = quoteOnPage(quotablePage(text(record.text)), quote);
+    if (found) return { record, quote: found.wording ?? found.text };
   }
   return null;
 }

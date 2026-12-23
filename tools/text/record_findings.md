@@ -56,7 +56,7 @@ Full URL of the page where the `quote` appears or the `observation` took place.
 
 ### evidence[].quote
 
-**Copy the text word for word in the source page's original language; never translate or paraphrase it.** Required for `quote`; must match text on `url` exactly, so open the page instead of copying a search snippet. A `QUOTE_NOT_FOUND` reply gives the page's `closest` passage when one is similar: if it is the one you meant, send its text. Keep to one short contiguous excerpt (up to 125 chars, or your fetch tool's verbatim limit if lower) without joining separate passages with ellipses. Omit for `observation`.
+**Copy the text word for word in the source page's original language; never translate or paraphrase it.** Required for `quote`; must match text on `url` exactly, so open the page instead of copying a search snippet. Only the spacing may differ: the page's is saved, and the reply's `quote` is the text to use. A `QUOTE_NOT_FOUND` reply gives the page's `closest` passage, if any: when it is the one you meant, send its text. Keep to one short contiguous excerpt (up to 125 chars, or your fetch tool's verbatim limit if lower) without joining separate passages with ellipses. Omit for `observation`.
 
 ### evidence[].steps
 

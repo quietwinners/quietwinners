@@ -310,6 +310,8 @@ export interface QuoteVerifyResult {
   detail?: string;
   /** For a quote that is not on the page, the passage it most resembles, to send instead if it is the one. */
   closest?: ClosestPassage;
+  /** For a quote whose spacing is all that differs from the page: the page's text, which is the one to keep. */
+  wording?: string;
   title?: string;
 }
 
