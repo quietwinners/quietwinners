@@ -346,9 +346,9 @@ describe("newEvidenceUpload", () => {
       plan_id: "plan_1",
       site: "example.com",
       ...item(),
-      logged_in: false,
       expires_at: link.expires_at,
     });
+    for (const logged_in of [true, false]) assert.equal(upload({ logged_in }).grant.logged_in, logged_in);
     assert.notEqual(upload().link.upload_url, link.upload_url);
   });
 });
@@ -488,6 +488,16 @@ describe("uploadedEvidenceLine", () => {
     assert.deepEqual(info.media_sha256, [image.sha256]);
   });
 
+  test("is a public page or a screen behind a sign-in, as the agent said", () => {
+    const seen = (change) => {
+      const { logged_in, visibility } = uploadedEvidenceLine(upload(change).grant, image, NOW);
+      return [logged_in, visibility];
+    };
+    assert.deepEqual(seen({ logged_in: true }), [true, "signed_in"]);
+    assert.deepEqual(seen({ logged_in: false }), [false, "public"]);
+    assert.deepEqual(seen({}), [undefined, null], "an agent that does not say is not taken to mean public");
+  });
+
   test("is told apart by plan, and by image, caption and address", () => {
     assert.equal(isUploadedEvidence(line), true);
     assert.equal(isUploadedEvidence(line, "plan_1"), true);
@@ -497,6 +507,12 @@ describe("uploadedEvidenceLine", () => {
     assert.equal(isSameUpload(line, grant, { sha256: "b".repeat(64) }), false);
     assert.equal(isSameUpload(line, { ...grant, caption: "Another" }, image), false);
     assert.equal(isSameUpload(line, { ...grant, url: "https://example.com/" }, image), false);
+    // Sent again to say what was left out, or to set it right
+    assert.equal(isSameUpload(line, { ...grant, logged_in: true }, image), false);
+    const signedIn = uploadedEvidenceLine({ ...grant, logged_in: true }, image, NOW);
+    assert.equal(isSameUpload(signedIn, { ...grant, logged_in: true }, image), true);
+    assert.equal(isSameUpload(signedIn, { ...grant, logged_in: false }, image), false);
+    assert.equal(isSameUpload(signedIn, grant, image), true);
   });
 });
 

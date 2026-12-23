@@ -500,6 +500,7 @@ const messages = {
   views: "views",
   "visibility.archive": "Archived record",
   "visibility.public": "Public page",
+  "visibility.signed_in": "Signed-in screen",
   Visits: "Visits",
   "Visits in {month}": "Visits in {month}",
   "visits.changeAmount": "{arrow} {amount}",

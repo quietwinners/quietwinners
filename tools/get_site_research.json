@@ -115,7 +115,8 @@
             "title": { "type": "string" },
             "url": { "type": "string" },
             "published_at": { "type": "string" },
-            "has_media": { "type": "boolean" }
+            "has_media": { "type": "boolean" },
+            "logged_in": { "type": "boolean" }
           },
           "required": ["id", "kind"]
         }

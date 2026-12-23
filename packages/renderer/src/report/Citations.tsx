@@ -48,6 +48,7 @@ import {
   type MarkdownNode,
   type MarkupNode,
   pagePath,
+  pageVisibility,
   parseCiteHref,
   quoteLink,
   safeHttpUrl,
@@ -62,11 +63,7 @@ import { TableScroll } from "./TableScroll.js";
 import type { Source } from "./types.js";
 import { Link } from "./ui.js";
 import { useMedia } from "./useMedia.js";
-import {
-  EVIDENCE_CHECK_COPY,
-  type ReportLocale,
-  VISIBILITY_COPY,
-} from "./vocab.js";
+import { EVIDENCE_CHECK_COPY, type ReportLocale, visibilityName } from "./vocab.js";
 
 // Excerpts listed in an expanded source, each cut to three lines by sources.css. Its popover has
 // them all.
@@ -208,6 +205,7 @@ function SourceDetails({ ids }: { ids: readonly string[] }) {
   const t = reportText(locale);
   const { head, link, url, listed, locked } = useSourceLines(ids);
   if (!head) return null;
+  const shared = pageVisibility(sourcesOf(ids, sources));
   const fetched =
     ids
       .map((id) => sources.get(id)?.fetched_at ?? "")
@@ -215,7 +213,12 @@ function SourceDetails({ ids }: { ids: readonly string[] }) {
       .at(-1) ?? "";
   const shown = listed
     .map((item) => ({ ...item, notes: sourceNotes(item.line, locale) }))
-    .filter(({ excerpt, notes }) => excerpt || notes.length > 0);
+    .filter(({ excerpt, notes }) => excerpt || notes.length > 0)
+    .map(({ notes, ...item }) => {
+      // The head of the popover says it when it holds for the whole page
+      const seen = shared ? "" : visibilityName(item.source.visibility, locale);
+      return { ...item, notes: seen ? [seen, ...notes] : notes };
+    });
   return (
     <>
       {shown.length > 0 ? (
@@ -244,13 +247,18 @@ function SourceDetails({ ids }: { ids: readonly string[] }) {
   );
 }
 
+const sourcesOf = (ids: readonly string[], sources: ReadonlyMap<string, Source>): Source[] =>
+  ids.flatMap((id) => sources.get(id) ?? []);
+
+/** What lists say a source is. A public page goes without saying, as most of them are. */
+const listedVisibility = (visibility: Source["visibility"], locale: ReportLocale): string =>
+  visibility === "public" ? "" : visibilityName(visibility, locale);
+
 /** Popover of a source number, which stands for one page: name, title, and excerpts. */
-function SourceCard({ ids }: { ids: readonly string[] }) {
+export function SourceCard({ ids }: { ids: readonly string[] }) {
   const { evidence, locale, numbers, sources, titles } = useReport();
-  const head = ids.flatMap((id) => {
-    const source = sources.get(id);
-    return source ? [{ id, source }] : [];
-  })[0];
+  const page = sourcesOf(ids, sources);
+  const [head] = page;
   if (!head) return null;
   const title =
     ids.map((id) => titles.get(id)).find(Boolean) ??
@@ -260,10 +268,10 @@ function SourceCard({ ids }: { ids: readonly string[] }) {
     <>
       <div className="rq-pop-head">
         <span className="rq-pop-n">{numbers.get(head.id)}</span>
-        <span>{head.source.name}</span>
+        <span>{head.name}</span>
       </div>
       <div className="rq-pop-meta">
-        {[VISIBILITY_COPY[head.source.visibility]?.[locale], title].filter(Boolean).map((item) => (
+        {[visibilityName(pageVisibility(page), locale), title].filter(Boolean).map((item) => (
           <span key={item}>{item}</span>
         ))}
       </div>
@@ -467,7 +475,7 @@ function SourceRow({
   const expanded = wide && mine(scope?.expanded) ? scope?.expanded : null;
   const meta = [
     source.name,
-    source.visibility === "public" ? "" : VISIBILITY_COPY[source.visibility]?.[locale],
+    listedVisibility(pageVisibility(sourcesOf(page, sources)), locale),
   ].filter(Boolean);
   const head = (
     <>
@@ -855,13 +863,22 @@ function LedgerRow({ no, page }: { no: number; page: readonly string[] }) {
     .map((id) => sources.get(id)?.fetched_at ?? "")
     .sort()
     .at(-1);
+  const shared = pageVisibility(sourcesOf(page, sources));
+  const visibility = listedVisibility(shared, locale);
   // A reader's own agent leaves a trail to check: every excerpt, how it was checked, and the id the
   // agent cites it by
   const checked = page.flatMap((id) => {
     const item = sources.get(id) as Source;
     const line = evidence(item.evidence_ref);
     return line?.check
-      ? [{ ref: item.evidence_ref, check: line.check, excerpt: sourceExcerpt(item, line) }]
+      ? [
+          {
+            ref: item.evidence_ref,
+            check: line.check,
+            excerpt: sourceExcerpt(item, line),
+            seen: shared ? "" : listedVisibility(item.visibility, locale),
+          },
+        ]
       : [];
   });
   return (
@@ -880,19 +897,18 @@ function LedgerRow({ no, page }: { no: number; page: readonly string[] }) {
           ) : (
             <span>{source.name}</span>
           )}
-          {source.visibility !== "public" && (
-            <span>{VISIBILITY_COPY[source.visibility]?.[locale]}</span>
-          )}
+          {visibility && <span>{visibility}</span>}
           {page.length > 1 && <span>{t("{count} excerpts", { count: page.length })}</span>}
           {fetched && <span>{t("Retrieved {date}", { date: formatDate(fetched, locale) })}</span>}
         </span>
       </span>
       {checked.length > 0 && (
         <ul className="rq-src-trail">
-          {checked.map(({ ref, check, excerpt }) => (
+          {checked.map(({ ref, check, excerpt, seen }) => (
             <li key={ref}>
               {excerpt && <Excerpt excerpt={excerpt} />}
               <p className="rq-src-meta">
+                {seen && <span>{seen}</span>}
                 <span>{EVIDENCE_CHECK_COPY[check][locale]}</span>
                 <span>{ref}</span>
               </p>

@@ -499,6 +499,7 @@ const messages: Readonly<Record<ReportMessage, string>> = {
   views: "조회",
   "visibility.archive": "아카이브 기록",
   "visibility.public": "공개 페이지",
+  "visibility.signed_in": "로그인 후 화면",
   Visits: "방문수",
   "Visits in {month}": "{month} 방문수",
   "visits.changeAmount": "{arrow}{amount}",

@@ -678,8 +678,11 @@ export interface PlanSpan {
 export interface Source {
   id: string;
   evidence_ref: string;
-  /** `desk` has no page to open. Numbers lead to pages, so it goes without one. */
-  visibility: "public" | "archive" | "desk";
+  /**
+   * `signed_in` only shows after signing in to the site. `desk` has no page to open; numbers lead to
+   * pages, so it goes without one. Null when nobody said what it is.
+   */
+  visibility: "public" | "signed_in" | "archive" | "desk" | null;
   /** What readers see. */
   name: string;
   url: string | null;

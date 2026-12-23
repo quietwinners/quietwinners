@@ -66,6 +66,10 @@ Ordered steps taken and screen outcomes seen during a browser test. Required for
 
 Set true only when the report should display this public page as an image; each new capture costs credits (repeated requests for the same page reuse it free). Most quotes need none. For a screen only a browser can reach, the main agent uses `prepare_evidence_upload`. When the reply says `failed` or `skipped`, the evidence is still saved and `screenshot_note` gives the reason.
 
+### evidence[].logged_in
+
+For an `observation`: true when anything in `steps` only shows after signing in to the site, false when all of it is visible signed out. The report tells readers which it was, so always say.
+
 ### evidence[].source_name
 
 Name readers know the source by (such as Trustpilot or The Guardian). Omit when the page's domain says enough.

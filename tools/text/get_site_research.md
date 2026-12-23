@@ -51,7 +51,7 @@ Optional plan id from `confirm_teardown_plan`. Scopes `plan` and `coverage` gaps
 
 ### detail
 
-How much to return: `gaps` (default), `overview` (one line per question plus what to do next), `card` (what one research card starts from; needs `card` or `questions`), `findings` (full findings, paginated) or `evidence` (your evidence by number, paginated: who said it, where and when, up to 300 characters of the words, `has_media` when the server saved an image, and `check` `host_quoted_unverified` when the words were not found on their page). Data the server collected has no words to quote. It covers your own research, not official reports.
+How much to return: `gaps` (default), `overview` (one line per question plus what to do next), `card` (what one research card starts from; needs `card` or `questions`), `findings` (full findings, paginated) or `evidence` (your evidence by number, paginated: who said it, where and when, up to 300 characters of the words, `has_media` when the server saved an image, `logged_in` when it only shows after signing in, and `check` `host_quoted_unverified` when the words were not found on their page). Data the server collected has no words to quote. It covers your own research, not official reports.
 
 ### card
 

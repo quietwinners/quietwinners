@@ -1,0 +1,255 @@
+// Quote cards: which platform an address belongs to, and what the card says about it.
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import "../dist/report/lib/allLocales.js";
+import { teardownReport } from "../dist/report/fromTeardown.js";
+import { quoteAuthor, storeOfUrl } from "../dist/report/model.js";
+import { QuoteCards } from "../dist/report/QuoteCards.js";
+import { ReportProvider } from "../dist/report/ReportContext.js";
+import { configureReportUi } from "../dist/report/ui.js";
+
+const platform = (url) => quoteAuthor(url, undefined, undefined).platform;
+
+const VIDEO = "https://www.youtube.com/watch?v=DXXhDS9tc00";
+const APP = "https://apps.apple.com/us/app/acme/id6692609366";
+const PLAY = "https://play.google.com/store/apps/details?id=com.acme.app";
+
+test("addresses of YouTube are recognized in every spelling", () => {
+  for (const url of [
+    VIDEO,
+    `${VIDEO}&t=200s`,
+    "https://youtube.com/shorts/DXXhDS9tc00",
+    "https://youtu.be/DXXhDS9tc00?si=1",
+    "http://www.youtu.be/DXXhDS9tc00",
+    "https://m.youtube.com/watch?v=DXXhDS9tc00",
+    "https://music.youtube.com/watch?v=DXXhDS9tc00",
+    "https://www.youtube.com/@acme",
+    "https://WWW.YouTube.com/watch?v=DXXhDS9tc00",
+    "https://www.youtube-nocookie.com/embed/DXXhDS9tc00",
+  ])
+    assert.equal(platform(url), "youtube", url);
+});
+
+test("addresses of both stores are recognized, with a country in the path or without", () => {
+  for (const url of [
+    APP,
+    `${APP}?see-all=reviews`,
+    "https://apps.apple.com/app/id6692609366",
+    "https://apps.apple.com/jp/app/%E3%83%AC%E3%82%B7%E3%83%94/id6692609366?l=en",
+    "https://apps.apple.com/de/developer/acme/id1",
+    "https://itunes.apple.com/us/app/acme/id6692609366?mt=8",
+    "https://itunes.apple.com/us/rss/customerreviews/page=1/id=6692609366/sortBy=mostRecent/json",
+    "https://itunes.apple.com/us/review?id=6692609366&type=Purple%20Software",
+    "https://itunes.apple.com/lookup?id=6692609366&country=us",
+  ])
+    assert.deepEqual([platform(url), storeOfUrl(url)], ["app_store", "appstore"], url);
+  for (const url of [PLAY, `${PLAY}&hl=en_US&reviewId=abc`, "https://play.google.com/store/apps/dev?id=1"])
+    assert.deepEqual([platform(url), storeOfUrl(url)], ["app_store", "play"], url);
+});
+
+test("other sites stay what they are, even with one of the names in their address", () => {
+  for (const url of [
+    "https://youtubetomp3.example/",
+    "https://notyoutube.com/watch?v=DXXhDS9tc00",
+    "https://youtube.com.acme.example/watch?v=DXXhDS9tc00",
+    "https://acme.example/youtube.com/watch",
+    "https://acme.example/?u=https://youtu.be/DXXhDS9tc00",
+    "https://myyoutu.be/x",
+    "https://support.google.com/youtube/answer/1",
+    "https://www.google.com/store",
+    "https://googleplay.example/store/apps/details?id=com.acme.app",
+    "https://www.apple.com/app-store/",
+    "https://podcasts.apple.com/us/podcast/acme/id1",
+    "https://itunes.apple.com/us/podcast/acme/id1",
+    "https://itunes.apple.com/album/acme/id1",
+    "https://web.archive.org/web/20250304050607/https://www.youtube.com/watch?v=DXXhDS9tc00",
+    "not an address",
+    null,
+  ])
+    assert.deepEqual([platform(url), storeOfUrl(url)], ["web", null], String(url));
+  for (const [url, name] of [
+    ["https://x.com/acme/status/1", "x"],
+    ["https://mobile.twitter.com/acme/status/1", "x"],
+    ["https://old.reddit.com/r/SaaS/comments/1/", "reddit"],
+    ["https://news.ycombinator.com/item?id=1", "hn"],
+    ["https://de.linkedin.com/company/acme", "linkedin"],
+  ])
+    assert.equal(platform(url), name, url);
+});
+
+test("a video and an app go by their own names, without what the page adds", () => {
+  const context = (url, title) => quoteAuthor(url, undefined, title).context;
+  assert.equal(context(VIDEO, "I tried Acme for a month - YouTube"), "I tried Acme for a month");
+  assert.equal(context(VIDEO, "I tried Acme for a month"), "I tried Acme for a month");
+  assert.equal(context(VIDEO, "YouTube"), "YouTube");
+  assert.equal(context(APP, "\u200eAcme: Labels App - App Store"), "Acme: Labels App");
+  assert.equal(context(APP, "\u200eAcme on the App Store"), "Acme");
+  assert.equal(context(PLAY, "Acme: Labels - Apps on Google Play"), "Acme: Labels");
+  assert.equal(context(PLAY, "Acme - Labels \u2013 Apps bei Google Play"), "Acme - Labels");
+  // The title of a review stays as its author wrote it
+  assert.equal(context(APP, "Best app - ever"), "Best app - ever");
+  assert.equal(context(APP, "Better than any other App Store app"), "Better than any other App Store app");
+  assert.equal(context("https://acme.example/blog", "A year on YouTube - YouTube"), "A year on YouTube - YouTube");
+  assert.equal(context(VIDEO, undefined), null);
+});
+
+// ---- the cards ----
+
+const icons = (host) => `/icons/${host}`;
+
+/** The cards drawn for quotes given as evidence lines, in the order of the lines. */
+function cards(lines, language = "en") {
+  const evidence = lines.map((line, i) => ({
+    id: `e${i + 1}`,
+    kind: "quote",
+    quote: `Quote ${i + 1}`,
+    quote_lang: "en",
+    source_name: null,
+    title: null,
+    visibility: "public",
+    published_at: null,
+    observed_at: "2026-11-20",
+    check: "verified",
+    ...line,
+  }));
+  const { report, ledger, evidence: find } = teardownReport({
+    site: "acme-tools.example",
+    language,
+    run_date: "2026-11-20",
+    one_pager: { headline: "Labels." },
+    facts: {},
+    scorecard: {},
+    chapters: [],
+    figures: [],
+    data_blocks: {},
+    evidence,
+  });
+  const items = lines.map((line, i) => ({
+    text: line.quote ?? `Quote ${i + 1}`,
+    source: [`e${i + 1}`],
+    ...(line.author ? { speaker: line.author } : {}),
+  }));
+  configureReportUi({ siteIconUrl: icons });
+  const html = renderToStaticMarkup(
+    createElement(
+      ReportProvider,
+      {
+        report,
+        ledger,
+        evidence: find,
+        locale: language,
+        page: "cover",
+        access: { state: "full" },
+        mediaUrl: () => "",
+        mediaRemoved: () => false,
+        revisions: [],
+        hrefFor: () => "#",
+        loadEvidence: () => {},
+      },
+      createElement(QuoteCards, { figure: { type: "quotes", fig_id: "q", title: "Quotes", items } }),
+    ),
+  );
+  const text = (part) => part?.replace(/<button.*?<\/button>/gs, "").replace(/<[^>]+>/g, "") ?? null;
+  return html
+    .split("<article ")
+    .slice(1)
+    .map((card) => ({
+      platform: /data-platform="([^"]+)"/.exec(card)[1],
+      name: text(/<b>(.*?)<\/b>/s.exec(card)?.[1]),
+      under: text(/<\/b><span>(.*?)<\/span>/s.exec(card)?.[1]),
+      context: text(/rq-qcard-context">(.*?)<\/p>/s.exec(card)?.[1]),
+      icon: /src="\/icons\/([^"]+)"/.exec(card)?.[1] ?? null,
+      initials: text(/rq-qcard-av"[^>]*>(.*?)<\/span>/s.exec(card)?.[1]),
+      quotes: card.split('rq-qcard-text"').length - 1,
+    }));
+}
+
+test("a video has its channel or commenter on the card, the title of the video, and YouTube's icon", () => {
+  const [channel, commenter] = cards([
+    { url: `${VIDEO}&t=200s`, author: "Meal Lab", title: "I tried Acme for a month", source_name: "youtube.com" },
+    { url: "https://youtu.be/EB_QAZbmRt4?lc=UgxA", author: "@viewer-1", title: "Another - YouTube", source_name: "youtube.com" },
+  ]);
+  assert.deepEqual(channel, {
+    platform: "youtube",
+    name: "Meal Lab",
+    under: "YouTube",
+    context: "I tried Acme for a month",
+    icon: "www.youtube.com",
+    initials: "ML",
+    quotes: 1,
+  });
+  assert.deepEqual(
+    [commenter.name, commenter.under, commenter.context, commenter.icon],
+    ["@viewer-1", "YouTube", "Another", "www.youtube.com"],
+  );
+});
+
+test("reviews name the store, their author, and the app or the title they have", () => {
+  const [apple, google, feed] = cards([
+    { url: `${APP}?see-all=reviews`, author: "Dana", title: "Saves me hours", source_name: "apps.apple.com" },
+    { url: PLAY, title: "Acme: Labels - Apps on Google Play", source_name: "play.google.com" },
+    { url: "https://itunes.apple.com/us/rss/customerreviews/id=6692609366/json" },
+  ]);
+  assert.deepEqual(
+    [apple.platform, apple.name, apple.under, apple.context, apple.icon, apple.initials],
+    ["app_store", "App Store", "Dana", "Saves me hours", "apps.apple.com", null],
+  );
+  assert.deepEqual(
+    [google.name, google.under, google.context, google.icon],
+    ["Google Play", null, "Acme: Labels", "play.google.com"],
+  );
+  // Neither an author nor a title is known, so neither is on the card
+  assert.deepEqual([feed.name, feed.under, feed.context, feed.icon], ["App Store", null, null, "apps.apple.com"]);
+});
+
+test("the title of a review is on the card once, also when the quote starts with it", () => {
+  const review = { url: APP, author: "Dana", title: "Saves me hours", source_name: "apps.apple.com" };
+  const [whole, part] = cards([
+    { ...review, quote: "Saves me hours\n\nI print labels every morning." },
+    { ...review, author: "Kim", quote: "I print labels every morning." },
+  ]);
+  assert.equal(whole.context, null);
+  assert.equal(part.context, "Saves me hours");
+});
+
+test("a video without a known channel is nobody's, and is not named after the site", () => {
+  const [card] = cards([{ url: VIDEO }]);
+  assert.deepEqual(
+    [card.name, card.under, card.context, card.initials, card.icon],
+    ["YouTube", null, null, null, "www.youtube.com"],
+  );
+});
+
+test("two videos of a channel get a card each, two moments of one video share a card", () => {
+  const video = (url, title) => ({ url, title, author: "Meal Lab", source_name: "youtube.com" });
+  const drawn = cards([
+    video(`${VIDEO}&t=10s`, "First"),
+    video(`${VIDEO}&t=90s`, "First"),
+    video("https://www.youtube.com/watch?v=EB_QAZbmRt4", "Second"),
+  ]);
+  assert.deepEqual(drawn.map(({ context, quotes }) => [context, quotes]), [["First", 2], ["Second", 1]]);
+});
+
+test("cards of other sites are drawn as before", () => {
+  const drawn = cards([
+    { url: "https://www.reddit.com/r/SaaS/comments/1/x/", author: "someone", title: "Looking for a tool : r/SaaS", source_name: "reddit.com" },
+    { url: "https://www.linkedin.com/posts/acme_1", author: "Ana Ruiz", title: "Pricing", source_name: "linkedin.com" },
+    { url: "https://x.com/acme/status/1", author: "Acme (@acme)", source_name: "x.com" },
+    { url: "https://news.ycombinator.com/item?id=1", author: "kim", title: "Show HN: Acme", source_name: "news.ycombinator.com" },
+    { url: "https://blog.example/post", author: "Lucy Hall", title: "A title", source_name: "blog.example" },
+  ]);
+  assert.deepEqual(
+    drawn.map(({ platform, name, under, context, icon }) => [platform, name, under, context, icon]),
+    [
+      ["reddit", "r/SaaS", "u/someone", "Looking for a tool", "www.reddit.com"],
+      ["linkedin", "Ana Ruiz", "LinkedIn", "Pricing", "www.linkedin.com"],
+      ["x", "Acme", "@acme", null, "x.com"],
+      ["hn", "Hacker News", "kim", "Show HN: Acme", "news.ycombinator.com"],
+      ["web", "blog.example", "Lucy Hall", "A title", "blog.example"],
+    ],
+  );
+});

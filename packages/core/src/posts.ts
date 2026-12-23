@@ -487,12 +487,14 @@ export function postEvidenceLine(
   options: { observedOn: string; quote?: string },
 ): Record<string, unknown> {
   const optional = (key: string, value: string) => (value ? { [key]: value } : {});
+  // A comment has no title of its own: its page is that of the post or video it is on
+  const page = isComment(record) ? text((record.on as { title?: unknown }).title) : "";
   return {
     kind: "quote",
     quote: options.quote ?? postExcerpt(record),
     verbatim: !isSearchExcerpt(record),
     ...optional("quote_lang", text(record.lang)),
-    ...optional("title", text(record.title)),
+    ...optional("title", text(record.title) || page),
     ...optional("author", text(record.author)),
     source_name: SITE_NAMES[text(record.platform)] ?? (text(record.platform) || "web"),
     url: text(record.url),

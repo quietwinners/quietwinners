@@ -1490,15 +1490,23 @@ export const STORE_NAMES: Readonly<Record<StoreApp["store"], string>> = {
   play: "Google Play",
 };
 
+// What else Apple's older addresses lead to: podcasts, music, books, and films
+const ITUNES_MEDIA_RE =
+  /^\/(?:[a-z]{2}\/)?(?:album|artist|audiobook|author|book|movie|music-video|playlist|podcast|tv-season)\//;
+
 /** The store an address belongs to, or null for any other site. */
 export function storeOfUrl(url: string | null | undefined): StoreApp["store"] | null {
   let host = "";
+  let path = "";
   try {
-    host = url ? new URL(url).hostname.replace(/^www\./, "") : "";
+    const parsed = url ? new URL(url) : null;
+    host = parsed?.hostname.replace(/^www\./, "") ?? "";
+    path = parsed?.pathname ?? "";
   } catch {
     return null;
   }
-  if (host === "apps.apple.com" || host === "itunes.apple.com") return "appstore";
+  if (host === "apps.apple.com") return "appstore";
+  if (host === "itunes.apple.com") return ITUNES_MEDIA_RE.test(path) ? null : "appstore";
   if (host === "play.google.com") return "play";
   return null;
 }
@@ -2711,6 +2719,19 @@ export function sourceExcerpt(
 }
 
 /**
+ * What all of these sources of one page are, or null when they differ: a page can be quoted as anyone
+ * sees it and tested after signing in. Each excerpt then says for itself where it was seen.
+ */
+export function pageVisibility(
+  sources: readonly Pick<Source, "visibility">[],
+): Source["visibility"] {
+  const [first, ...rest] = sources;
+  return first && rest.every(({ visibility }) => visibility === first.visibility)
+    ? first.visibility
+    : null;
+}
+
+/**
  * A row of a contrast drawn point by point, with positions in `for` (`left`) and `against`
  * (`right`). `left` is null in the last row, which holds the points that are left over.
  */
@@ -2749,7 +2770,26 @@ const PLATFORM_HOSTS: readonly [RegExp, QuotePlatform][] = [
   [/(^|\.)reddit\.com$/, "reddit"],
   [/^(news\.ycombinator\.com|hn\.algolia\.com)$/, "hn"],
   [/(^|\.)linkedin\.com$/, "linkedin"],
+  [/(^|\.)youtube(-nocookie)?\.com$|^youtu\.be$/, "youtube"],
 ];
+
+/** The platform an address belongs to. */
+function platformOf(url: string | null, host: string): QuotePlatform {
+  return storeOfUrl(url)
+    ? "app_store"
+    : (PLATFORM_HOSTS.find(([re]) => re.test(host))?.[1] ?? "web");
+}
+
+const STORE_TITLE_TAIL_RE =
+  /\s+(?:[-\u2013]\s+[^-\u2013]*(?:App Store|Google Play)[^-\u2013]*|on the App Store)$/;
+
+/** Title of a page without the name YouTube and the stores add to it, as the card has that already. */
+function ownTitle(title: string, platform: QuotePlatform): string {
+  if (platform === "youtube") return title.replace(/\s+-\s+YouTube$/, "");
+  if (platform !== "app_store") return title;
+  // Apple starts its titles with an invisible mark for the direction of the text
+  return title.replace(/^\u200e+/, "").replace(STORE_TITLE_TAIL_RE, "");
+}
 
 // Paths on X that do not lead to an account
 const X_RESERVED = new Set(["i", "home", "search", "hashtag", "explore", "intent", "share"]);
@@ -2763,7 +2803,10 @@ export interface QuoteAuthor {
   handle: string | null;
   /** Subreddit, as `r/name`. */
   community: string | null;
-  /** Title of the post or article. Null on X, where the page title is the post itself. */
+  /**
+   * Title of the post, video, or article; in a store, the name of the app or the title of the review.
+   * Null on X, where the page title is the post itself.
+   */
   context: string | null;
 }
 
@@ -2786,7 +2829,7 @@ export function quoteAuthor(
   } catch {
     host = "";
   }
-  const platform = PLATFORM_HOSTS.find(([re]) => re.test(host))?.[1] ?? "web";
+  const platform = platformOf(url, host);
   const said = speaker?.replace(/\s*\(@[^)]*\)\s*$/, "").trim() || null;
   const page = title?.trim() || null;
   if (platform === "x") {
@@ -2804,7 +2847,8 @@ export function quoteAuthor(
     const context = page?.replace(/\s*:\s*r\/[^\s]+\s*$/, "").trim() || null;
     return { platform, name: said ? `u/${said}` : null, handle: null, community, context };
   }
-  return { platform, name: said, handle: null, community: null, context: page };
+  const context = page && ownTitle(page, platform);
+  return { platform, name: said, handle: null, community: null, context };
 }
 
 // Card for each platform a post can come from

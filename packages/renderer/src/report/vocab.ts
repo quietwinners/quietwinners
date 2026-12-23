@@ -232,11 +232,18 @@ export const KEY_NUMBER_COPY: Record<KeyNumberKey, Bilingual> = {
   funding: b("keyNumber.funding"),
 };
 
-/** Kinds of sources in the source list. */
-export const VISIBILITY_COPY: Partial<Record<Source["visibility"], Bilingual>> = {
+/** Kinds of sources in the source list. Collected data has no entry there. */
+const VISIBILITY_COPY: Record<Exclude<Source["visibility"], "desk" | null>, Bilingual> = {
   public: b("visibility.public"),
+  signed_in: b("visibility.signed_in"),
   archive: b("visibility.archive"),
 };
+
+/** What a source is, in words. Empty when nobody said, and for a kind this page does not know. */
+export function visibilityName(visibility: Source["visibility"], locale: ReportLocale): string {
+  const copy: Partial<Record<string, Bilingual>> = VISIBILITY_COPY;
+  return copy[visibility ?? ""]?.[locale] ?? "";
+}
 
 /** Word in front of a number. Exact ones have none. */
 export const QUALIFIER_COPY: Record<Qualifier, Bilingual> = {

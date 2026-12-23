@@ -1,6 +1,7 @@
 // Adapts records of the local store to what @quietwinners/renderer shows.
 import {
   evidenceInfo,
+  evidenceVisibility,
   findingIsFresh,
   type Registry,
   type StoredEvidence,
@@ -40,7 +41,7 @@ function toTeardownEvidence({
     source_name: info.source_name ?? null,
     url: info.url,
     title: info.title ?? null,
-    visibility: text(line.visibility),
+    visibility: evidenceVisibility(line, { check, source }),
     published_at: info.published_at,
     observed_at: info.observed_at ?? null,
     // Only what an agent handed in was checked; the rest this server collected itself

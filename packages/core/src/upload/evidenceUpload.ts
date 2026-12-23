@@ -5,6 +5,7 @@
 // and the link answers with the evidence ID of the stored image.
 import { createHash, randomBytes } from "node:crypto";
 
+import { hasSignIn, signInFields } from "../evidenceVisibility.js";
 import { cleanImage, type CleanImage, type ImageRefusal, type UploadImageType } from "./image.js";
 
 export const EVIDENCE_UPLOAD_MAX_BYTES = 2 * 1024 * 1024;
@@ -33,13 +34,14 @@ export interface EvidenceUploadGrant {
   url: string;
   content_type: UploadImageType;
   caption: string;
-  logged_in: boolean;
+  /** Left out when the agent did not say. */
+  logged_in?: boolean;
   /** Date and time in ISO 8601. */
   expires_at: string;
 }
 
 /** An item that passed the checks, ready for a link. */
-export type AcceptedUploadItem = Required<EvidenceUploadItem>;
+export type AcceptedUploadItem = EvidenceUploadItem;
 
 interface FieldProblem {
   path: string;
@@ -79,7 +81,7 @@ export function checkEvidenceUploads(
       url: url ?? "",
       content_type: item.content_type,
       caption,
-      logged_in: item.logged_in === true,
+      ...(item.logged_in === undefined ? {} : { logged_in: item.logged_in }),
     };
   });
   return problems.length ? { ok: false, problems } : { ok: true, items: accepted };
@@ -169,11 +171,10 @@ export function uploadedEvidenceLine(
     title: grant.caption,
     source_name: new URL(grant.url).hostname.replace(/^www\./, ""),
     url: grant.url,
-    visibility: "public",
+    ...signInFields(grant.logged_in, "observation"),
     observed_at: now.toISOString().slice(0, 10),
     media_sha256: [image.sha256],
     uploaded: true,
-    logged_in: grant.logged_in,
     plan_id: grant.plan_id,
   };
 }
@@ -194,6 +195,7 @@ export const isSameUpload = (
   isUploadedEvidence(line, grant.plan_id) &&
   line.title === grant.caption &&
   line.url === grant.url &&
+  hasSignIn(line, grant.logged_in) &&
   Array.isArray(line.media_sha256) &&
   line.media_sha256[0] === image.sha256;
 
