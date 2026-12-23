@@ -24,6 +24,7 @@ import {
   type ReviewedApp,
   type SiteVisit,
   sortSitePages,
+  type StoreApp,
   trackedPageName,
   type TrackedPageName,
   trackPage,
@@ -1514,6 +1515,11 @@ export class LocalDataFetcher implements DataFetcherPort {
     const pricing: Array<{ store: "app_store" | "google_play"; name: string; price: number; currency: string }> = [];
     const versions: Array<{ store: "app_store" | "google_play"; version: string; date: string }> = [];
     const evidence: NewEvidenceInput[] = [];
+    // The names and ids that show a post is about this app
+    const apps = new Map<string, StoreApp>([
+      ...appleIds.map((id) => [id, { store: "app_store", id, name: "", seller: "" }] as const),
+      ...googlePlayIds.map((id) => [id, { store: "google_play", id, name: "", seller: "" }] as const),
+    ]);
     let failure: string | null = null;
 
     if (!this.disableExternalApis && appleIds.length) {
@@ -1526,7 +1532,9 @@ export class LocalDataFetcher implements DataFetcherPort {
         });
         const parsed = JSON.parse(requireSuccess(res).text) as {
           results?: Array<{
+            trackId?: number;
             trackName?: string;
+            sellerName?: string;
             averageUserRating?: number;
             userRatingCount?: number;
             price?: number;
@@ -1537,6 +1545,11 @@ export class LocalDataFetcher implements DataFetcherPort {
           }>;
         };
         for (const app of parsed.results ?? []) {
+          const listed = apps.get(String(app.trackId ?? ""));
+          if (listed) {
+            listed.name = app.trackName ?? "";
+            listed.seller = app.sellerName ?? "";
+          }
           if (typeof app.averageUserRating === "number") {
             metrics.push({
               store: "app_store",
@@ -1576,8 +1589,9 @@ export class LocalDataFetcher implements DataFetcherPort {
 
     const add = (question: string, value: unknown[], found: () => string, missing: string) => {
       if (!qSet.has(question)) return;
+      const listings = question === "store.metrics" ? { apps: [...apps.values()] } : {};
       if (!value.length && failure) {
-        out.push({ question, status: "failed", error: failure });
+        out.push({ question, status: "failed", error: failure, ...listings });
         return;
       }
       out.push({
@@ -1587,6 +1601,7 @@ export class LocalDataFetcher implements DataFetcherPort {
         statement: value.length ? found() : missing,
         asOf,
         evidence: evidence.length ? evidence : undefined,
+        ...listings,
       });
     };
     add(

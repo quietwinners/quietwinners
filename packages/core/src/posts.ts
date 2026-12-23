@@ -8,6 +8,9 @@ import { clip, shorten, storable } from "./text.js";
 /** The data question that searches communities for posts. */
 export const POSTS_QUESTION = "social.mentions";
 
+/** The data question that holds the posts about the site itself, searched once a plan is confirmed. */
+export const SITE_MENTIONS_QUESTION = "social.site_mentions";
+
 /**
  * Data questions whose records are texts people wrote. Each record of theirs has a short number, comes
  * back whole, can be read again by its number and is cited by it. A record holds `kind`, `platform`,
@@ -16,6 +19,7 @@ export const POSTS_QUESTION = "social.mentions";
  */
 const TEXT_QUESTIONS: ReadonlySet<string> = new Set([
   POSTS_QUESTION,
+  SITE_MENTIONS_QUESTION,
   APP_REVIEWS_QUESTION,
   "reviews_data.ratings",
 ]);
@@ -153,6 +157,7 @@ function indexLine(record: PostRecord, read: number): string {
     // A platform that only says "3 weeks ago" gives a rougher date than its own words
     text(record.posted) || text(record.date),
     `${text(record.text).length} characters`,
+    text(record.matched_by) ? `matched by ${text(record.matched_by)}` : "",
   ]
     .filter(Boolean)
     .join(" | ");
@@ -231,7 +236,7 @@ export function postPage(
  * What makes a text the same one when it is read again: the address of the post or comment itself,
  * and where several texts share an address, the words too.
  */
-function sameText(record: PostRecord): string {
+export function postTextKey(record: PostRecord): string {
   const page = postKeyOf(text(record.url));
   const on = isComment(record) ? postKeyOf(text((record.on as { url?: unknown }).url)) : null;
   // A comment without an address of its own carries the address of its thread, and reviews of one app
@@ -249,12 +254,12 @@ function sameText(record: PostRecord): string {
 export function withOwnNumbers(records: readonly unknown[], own: readonly PostRecord[]): PostRecord[] {
   const numbers = new Map<string, unknown>();
   for (const record of own) {
-    const key = sameText(record);
+    const key = postTextKey(record);
     if (!isSearchExcerpt(record) && !numbers.has(key)) numbers.set(key, record.ref);
   }
   // Numbered here only so that each text is cleaned the way a saved one is
   return numberPosts(records, 1).map(({ ref: _ref, ...fields }) => {
-    const ref = numbers.get(sameText(fields));
+    const ref = numbers.get(postTextKey(fields));
     return ref === undefined ? fields : { ref, ...fields };
   });
 }
@@ -279,14 +284,14 @@ export function postsByRef(
   const asked = new Set(refs ?? []);
   const copies = new Map<string, PostRecord>();
   for (const record of records) {
-    const key = sameText(record);
+    const key = postTextKey(record);
     const held = copies.get(key);
     if (!held || betterCopy(record, held, asked)) copies.set(key, record);
   }
   const out: PostRecord[] = [];
   const seen = new Set<string>();
   const add = (record: PostRecord) => {
-    const key = sameText(record);
+    const key = postTextKey(record);
     if (seen.has(key)) return;
     seen.add(key);
     out.push(copies.get(key)!);

@@ -214,6 +214,8 @@ export interface AutoSourceQuote {
   units: number;
   reused: boolean;
   background: boolean;
+  /** Most lookups it makes, when that depends on the site: `units` covers all of them, and unused ones come back. */
+  maxItems?: number;
 }
 
 export interface OnDemandQuote {
@@ -314,6 +316,7 @@ export function quotePlan(
         units: open ? quoteAuto(id) : 0,
         reused: !open,
         background: false,
+        ...(q.maxItems !== null ? { maxItems: q.maxItems } : {}),
       });
     } else if (q.kind === "data" && q.fetchMode === "on_demand") {
       const quoteItems = itemsLeft(q);
@@ -362,6 +365,20 @@ export function quotePlan(
     onDemandUnits,
     judgmentUnits: judgmentTotal,
     totalUnits: autoUnits + onDemandUnits + judgmentTotal,
+  };
+}
+
+/** An automatic source as `plan_teardown` quotes it; `credits` turns ledger units into credits. */
+export function presentAutoSource(
+  source: AutoSourceQuote,
+  credits: (units: number) => number,
+): Record<string, unknown> {
+  const { question, units, reused, maxItems } = source;
+  return {
+    question,
+    credits: credits(units),
+    reused,
+    ...(maxItems && !reused ? { max_items: maxItems, credits_per_item: credits(units / maxItems) } : {}),
   };
 }
 

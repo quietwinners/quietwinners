@@ -10,11 +10,11 @@ Plan and price a Quiet Winners teardown of a website: questions to answer, resea
 
 Use when the user asks to tear down a site, see how it grew or makes money, or decide whether to build one, also when a teardown of it was started before: what is known is reused and only the rest priced. Default `mode` is `full`, or the scope of what is `unfinished`; set it only for entry angles (`find-a-direction`), a fast check (`quick`), or `focus`. For traffic or age alone use `lookup_site_traffic`.
 
-Returns `scope`, `cards_preview`, `auto_fetched_on_confirm`, `agent_triggered_sources`, `usage_charges` (`site_screenshots`, `evidence_screenshots`), `judgments`, `quote` (`credits`, the cap `max_credits`, `balance_credits`), `host_effort` (`tokens_low`-`tokens_high` the user's AI reads, mostly cached, and `minutes_low`-`minutes_high`), `full_mode_comparison`, and `plan_token`, valid for 30 minutes. `official_report` is Quiet Winners' own report on this site: whether it `exists` and is `purchased`, its `price_credits` and `freshness`.
+Returns `scope`, `cards_preview`, `auto_fetched_on_confirm`, `agent_triggered_sources`, `usage_charges` (`site_screenshots`, `evidence_screenshots`), `judgments`, `quote` (`credits`, the cap `max_credits`, `balance_credits`), `host_effort` (`tokens_low`-`tokens_high`, mostly cached, `minutes_low`-`minutes_high`), `full_mode_comparison`, and `plan_token`, valid 30 minutes. A source with `max_items` is quoted at its most; unused credits come back. `official_report` is Quiet Winners' own report on this site: `exists`, `purchased`, `price_credits`, `freshness`.
 
-`unfinished` is set when an earlier teardown of this site stopped partway or is running in another conversation: how far it got, what it spent, when it was last active, what starting over costs. Confirming here ends it, so the user chooses first.
+`unfinished` is set when an earlier teardown of this site stopped partway or is running in another conversation: how far it got, what it spent, when it was last active, what starting over costs. Confirming ends it, so the user chooses first.
 
-Confirm once the user has seen the price, the cap, their balance and the time, and agreed; only a 0-credit quote with nothing `unfinished` needs no yes. When `official_report.exists`, say so first: it may already answer the question.
+Confirm once the user has seen price, cap, balance and time, and agreed; only a 0-credit quote with nothing `unfinished` needs no yes. When `official_report.exists`, say so first: it may already answer the question.
 
 Examples:
 ```json

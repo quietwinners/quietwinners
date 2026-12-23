@@ -663,6 +663,7 @@ const messages = {
   "question.store.reviews": "App store reviews",
   "question.social.company_accounts": "Company social profiles",
   "question.social.founder_accounts": "Founder social profiles",
+  "question.social.site_mentions": "Posts about the site",
   "question.social.mentions": "Social mentions",
   "question.team_data.headcount": "Team size",
   "question.team_data.distribution": "Team roles",

@@ -160,11 +160,11 @@ export function registryIds(registry) {
     views,
     chapters: views.filter((v) => v.startsWith('chapter-')).map((v) => v.slice('chapter-'.length)),
     questions: Object.keys(registry.questions),
-    // Questions the agent can request with query_data_source: the on-demand ones a plan can
-    // contain, and the automatic ones it may re-request with a corrected link or account.
+    // Questions query_data_source takes: the on-demand ones a plan can contain, the automatic ones
+    // it may re-request with a corrected link or account, and those whose texts it reads again.
     queryable: Object.keys(registry.questions).filter((id) => {
       const q = registry.questions[id];
-      return planned.has(id) && (q.fetch_mode === 'on_demand' || Array.isArray(q.override_params));
+      return planned.has(id) && (q.fetch_mode === 'on_demand' || Array.isArray(q.override_params) || q.texts === true);
     }),
     // Questions query_site_data takes: collected data, without what is worked out from other answers
     // and what only a teardown plan collects.

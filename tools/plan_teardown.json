@@ -71,7 +71,9 @@
           "properties": {
             "question": { "$ref": "#/$defs/question_id" },
             "credits": { "$ref": "#/$defs/credits" },
-            "reused": { "type": "boolean" }
+            "reused": { "type": "boolean" },
+            "max_items": { "type": "integer", "minimum": 1 },
+            "credits_per_item": { "$ref": "#/$defs/credits" }
           },
           "required": ["question", "credits", "reused"]
         }
