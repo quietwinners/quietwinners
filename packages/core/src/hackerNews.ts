@@ -4,6 +4,8 @@ import type { PostRecord } from "./posts.js";
 
 /** Posts and comments one search returns. */
 export const HACKER_NEWS_LIMIT = 25;
+/** The most one search can return, to find the oldest: results come by relevance, never by age. */
+export const HACKER_NEWS_MAX = 1000;
 
 const pageOf = (id: unknown): string => `https://news.ycombinator.com/item?id=${String(id)}`;
 

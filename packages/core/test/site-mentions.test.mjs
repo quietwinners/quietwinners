@@ -7,6 +7,7 @@ import {
   collectSiteMentions,
   defaultRegistry,
   foldNotes,
+  hasHost,
   MENTION_PLATFORMS,
   nameCheckOf,
   numberPosts,
@@ -489,5 +490,44 @@ describe("the searches in a plan", () => {
     const before = baseline(null);
     assert.deepEqual(before.names.search_as, ["Icon", "icon.example", "Icon Ads"]);
     assert.equal(before.posts, undefined);
+  });
+});
+
+describe("whether a text gives an address", () => {
+  it("takes the address and its subdomains, in any case, wherever it stands", () => {
+    for (const text of [
+      "acme.example",
+      "Is Acme.Example legit?",
+      "I use acme.example.",
+      "[acme.example](https://www.acme.example/pricing?ref=1)",
+      "play.acme.example is down",
+      "mail help@acme.example",
+      "_acme.example_ is down",
+      "acme.example- great",
+      "like an acme.example-clone. Fun!",
+      "-acme.example",
+      "acme.example\u3067\u904a\u3093\u3060",
+      "\u6bce\u65e5acme.example",
+    ])
+      assert.equal(hasHost(text, "acme.example"), true, text);
+    assert.equal(hasHost("acme.example is down", "www.acme.example"), true);
+  });
+
+  it("leaves out longer addresses and words that only look like it", () => {
+    for (const text of [
+      "notacme.example",
+      "my-acme.example",
+      "my_acme.example",
+      "acme.example.au",
+      "acme.examples",
+      "acme.example-shop.com",
+      "acme.example_shop.com",
+      "acme example",
+      "acmeexample",
+      "https://www.reddit.com/r/apps/comments/1/acmeexample_is_down/",
+      "",
+    ])
+      assert.equal(hasHost(text, "acme.example"), false, text);
+    assert.equal(hasHost("Is it down?", ""), false);
   });
 });

@@ -1,10 +1,11 @@
 // Optional user-supplied BYOK adapter for the official Tavily Search API.
 // Official API docs: https://docs.tavily.com/ (captured 2026-12-11)
-import type {
-  DataSourceProvider,
-  ProviderFetchOutcome,
-  ProviderFetchRequest,
-  ProviderQuestionResult,
+import {
+  type DataSourceProvider,
+  hasHost,
+  type ProviderFetchOutcome,
+  type ProviderFetchRequest,
+  type ProviderQuestionResult,
 } from "@quietwinners/core";
 
 import {
@@ -248,19 +249,26 @@ export class TavilyProvider implements DataSourceProvider {
       const res = await this.runQuery(query);
       if (!res.ok) return res.outcome;
 
-      if (res.results.length === 0) {
+      // A search also brings in pages that only have similar words; a mention gives the address itself
+      const found =
+        question === "timeline_data.first_mentions"
+          ? res.results.filter(({ title, content }) => hasHost(`${title}\n${content}`, domain))
+          : res.results;
+      if (found.length === 0) {
         results.push({
           question,
           status: "not_found",
           chargedCredits: 0,
           asOf: snapshotDate,
-          summary: `Tavily returned no search results for "${query}".`,
+          summary: res.results.length
+            ? `None of the search results for "${query}" gives ${domain}.`
+            : `Tavily returned no search results for "${query}".`,
           records: [],
         });
         continue;
       }
 
-      const pages = res.results.map((item) => ({
+      const pages = found.map((item) => ({
         title: item.title,
         url: item.url,
         content: item.content,
