@@ -6,7 +6,7 @@ Call `plan_teardown` if the user wants a deeper look at how this site grew, make
 
 ## BUY_AFTER_USER_AGREES
 
-Share the exact `price_credits` and `balance_credits` in plain words, and call `buy_teardown_report` with `confirm_code` only after the user agrees.
+In the question you ask the user, not in the text before it, give the exact `price_credits` and `balance_credits` in plain words. Call `buy_teardown_report` with `confirm_code` only after they agree.
 
 ## READ_CHAPTER
 
@@ -22,11 +22,15 @@ Suggest installing the Quiet Winners skill with `npx skills add quietwinners/qui
 
 ## ASK_ABOUT_UNFINISHED
 
-Unless the user just chose this, tell them where the `unfinished` teardown stands and ask before you confirm, even at 0 credits: finish it here, start over (`start_over`), or leave it to the other conversation if it was active minutes ago.
+Unless the user just chose, ask before you confirm, even at 0 credits, with where it stands, price and balance in the question itself: finish it here, start over (`start_over`), or leave it to the other conversation if active minutes ago.
+
+### Local
+
+Unless the user just chose, ask before you confirm, with where it stands in the question itself: finish it here, start over (`start_over`), or leave it to the other conversation if active minutes ago. There is no price or balance to give.
 
 ## CONFIRM_AFTER_USER_AGREES
 
-Share the exact `quote.credits` and `quote.balance_credits` in plain words, and call `confirm_teardown_plan` with `plan_token` only after the user agrees.
+In the question you ask the user, not in the text before it, give the exact `quote.credits`, `quote.max_credits`, `quote.balance_credits` and minutes in plain words. Call `confirm_teardown_plan` with `plan_token` only after they agree.
 
 ## CONFIRM_FREE_PLAN
 
@@ -90,7 +94,7 @@ Call `run_site_judgment` for this judgment now that the plan's research is recor
 
 ## RAISE_CAP_AFTER_USER_AGREES
 
-Tell the user the plan hit its credit cap and quote the proposed new cap; call `confirm_teardown_plan` with `action` `raise_cap` and `confirm_code` only after they agree.
+The plan hit its credit cap. In the question you ask the user, not in the text before it, say what it spent, its cap and the proposed one. Call `confirm_teardown_plan` with `action` `raise_cap` and `confirm_code` only after they agree.
 
 ## COMPLETE_PLAN
 

@@ -61,7 +61,7 @@
     {
       "hint": "CONFIRM_AFTER_USER_AGREES",
       "tool": "confirm_teardown_plan",
-      "message": "Share the exact `quote.credits` and `quote.balance_credits` in plain words, and call `confirm_teardown_plan` with `plan_token` only after the user agrees."
+      "message": "In the question you ask the user, not in the text before it, give the exact `quote.credits`, `quote.max_credits`, `quote.balance_credits` and minutes in plain words. Call `confirm_teardown_plan` with `plan_token` only after they agree."
     }
   ],
   "full_mode_comparison": {

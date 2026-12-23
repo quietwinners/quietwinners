@@ -14,7 +14,7 @@ Locked leaderboard rows are hidden on the free tier; upgrade your Quiet Winners 
 
 ## OFFICIAL_REPORT_AVAILABLE
 
-An official teardown report exists for this site; use `official_report` to compare its `issue`, price, and scope against a self-run teardown, and call `get_teardown_report` only if the user wants to preview or unlock it.
+An official teardown report exists for this site. In the question you ask, compare its price and the date of its data (`data_as_of`) with a self-run teardown; call `get_teardown_report` only if the user wants to preview or unlock it.
 
 ## OFFICIAL_REPORT_PURCHASED
 
