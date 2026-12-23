@@ -190,7 +190,7 @@ describe("evidence from behind a sign-in", () => {
     );
 
     const offline = await (await fetch(`${saved.value.url}/export`)).text();
-    const trail = (id) => offline.split("<li>").find((item) => item.includes(`<span>${id}</span>`));
+    const trail = (id) => offline.split("<li ").find((item) => item.startsWith(`data-evidence="${id}"`));
     for (const id of [ids.signedIn, ids.shot, ids.quoteIn]) assert.match(trail(id), /<span>Signed-in screen<\/span>/, id);
     for (const id of [ids.open, ids.unsaid, ids.quote]) assert.doesNotMatch(trail(id), /Signed-in screen/, id);
   });

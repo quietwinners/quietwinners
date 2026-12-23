@@ -165,8 +165,38 @@ test("a quote carries no word on who found it; a test and collected data do", ()
   // Reports that are not from a reader's own agent say nothing about it
   assert.deepEqual(notes(quote("e1", { collected: undefined })), [[]]);
   const trail = exportTeardownHtml(saved([quote("e1"), tested("e2")]), { language: "en" }).split('<ul class="rq-src-trail">')[1];
-  assert.match(trail, /Words of e1.*?<p class="rq-src-meta"><span>e1<\/span><\/p>/s);
-  assert.match(trail, /Steps of e2.*?<span>Tested by your AI<\/span><span>e2<\/span>/s);
+  const [first, second] = trail.split("</li>");
+  assert.match(first, /Words of e1”<\/blockquote>$/);
+  assert.match(second, /Steps of e2<\/p><p class="rq-src-meta"><span>Tested by your AI<\/span><\/p>$/);
+});
+
+test("the list of all sources keeps the ids an agent cites by out of what readers see", () => {
+  const evidence = [
+    quote("e1", { quote: "Bakers love it" }),
+    quote("e2", { quote: null }),
+    tested("e3", { quote: "Printed a label" }),
+    tested("e4", { quote: null, url: APP, visibility: "signed_in" }),
+  ];
+  const rows = exportTeardownHtml(saved(evidence), { language: "en" })
+    .split('<li class="rq-src-row"')
+    .slice(1);
+  assert.equal(rows.length, 2);
+  for (const row of rows) assert.doesNotMatch(row.replace(/<[^>]+>/g, " "), /\be\d+\b/);
+  // Each excerpt still tells which evidence it is. One with neither text nor a note gets no entry.
+  const entries = rows.map((row) =>
+    [...row.matchAll(/<li data-evidence="(e\d+)">(.*?)<\/li>/gs)].map(([, id, html]) => [
+      id,
+      html.replace(/<[^>]+>/g, "|").split("|").filter(Boolean),
+    ]),
+  );
+  assert.deepEqual(entries, [
+    [
+      ["e1", ["“Bakers love it”"]],
+      ["e3", ["Printed a label", TESTED]],
+    ],
+    [["e4", [TESTED]]],
+  ]);
+  assert.match(rows[0], /3 excerpts/);
 });
 
 test("the list of all sources marks what is behind a sign-in, for the page or for the excerpt", () => {

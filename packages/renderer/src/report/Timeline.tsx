@@ -4,6 +4,7 @@ import { RichText } from "./Citations.js";
 import { reportText } from "./lib/copy.js";
 import {
   emptyCell,
+  fitLabel,
   formatDate,
   labelWidth,
   monthAxis,
@@ -22,17 +23,19 @@ interface StripGeometry {
   w: number;
   /** Names of the lanes stand left of their lines instead of above them. */
   labelsLeft: boolean;
+  /** Longest name of a lane that stays inside the figure, in the units of `labelWidth`. */
+  nameWidth: number;
   /** Fewest months between two ticks. */
   minStep: number;
 }
 
-const WIDE: StripGeometry = { w: 640, labelsLeft: true, minStep: 3 };
-const NARROW: StripGeometry = { w: 360, labelsLeft: false, minStep: 6 };
+const WIDE: StripGeometry = { w: 640, labelsLeft: true, nameWidth: 191, minStep: 3 };
+const NARROW: StripGeometry = { w: 360, labelsLeft: false, nameWidth: 350, minStep: 6 };
 
 /**
  * All events on one strip: a line per lane, a dot per event. The dots have no labels of their own,
- * since the list below names them in the same colors. What comes after the research date lies on
- * grey, as hollow dots.
+ * since the list below names them in the same colors. It also has the full names of the lanes, which
+ * are cut to fit here. What comes after the research date lies on grey, as hollow dots.
  */
 function StripVariant({
   events,
@@ -55,7 +58,7 @@ function StripVariant({
   variant: "wide" | "narrow";
 }) {
   const { locale } = useChartEnv();
-  const { w, labelsLeft, minStep } = geometry;
+  const { w, labelsLeft, nameWidth, minStep } = geometry;
   const named = lanes.length > 1;
   const ml = named && labelsLeft ? Math.min(Math.max(...laneNames.map(labelWidth)) + 18, 180) : 14;
   const mr = 16;
@@ -103,7 +106,7 @@ function StripVariant({
                 y={labelsLeft ? laneY(lane) + 4 : laneY(lane) - 10}
                 textAnchor={labelsLeft ? "end" : "start"}
               >
-                {laneNames[i]}
+                {fitLabel(laneNames[i] ?? "", nameWidth)}
               </text>
             )}
           </g>

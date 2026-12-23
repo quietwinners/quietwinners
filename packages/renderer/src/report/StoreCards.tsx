@@ -438,7 +438,8 @@ function AppStoreCard({ app, compact = false }: { app: StoreApp; compact?: boole
     cells.push({
       key: "released",
       label: t("Released"),
-      value: dateText(app.released),
+      // Dates do not wrap elsewhere, but in some languages this one is wider than its cell
+      value: dateText(app.released).replace(/\u00a0(?=\d)/g, " "),
       small: true,
       sub: app.versions_count ? t("{count} versions", { count: app.versions_count }) : undefined,
     });

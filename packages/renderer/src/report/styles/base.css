@@ -93,7 +93,11 @@
   line-height: 1.6;
   font-kerning: normal;
   -webkit-font-smoothing: antialiased;
-  /* Long strings such as addresses wrap instead of widening the page */
+  /* A string too long for its line, such as an address, breaks inside instead of running out of its
+     box. This does not make the string count as any narrower, so a grid column or a flex item that
+     holds free text also has to be allowed to shrink below its longest word: minmax(0, 1fr) or
+     min-width: 0. Text placed right inside a flex container has neither and takes
+     overflow-wrap: anywhere. */
   overflow-wrap: break-word;
   /* Shadows and veils, which stay dark on a dark page */
   --rq-shade: var(--color-shade, var(--color-foreground));

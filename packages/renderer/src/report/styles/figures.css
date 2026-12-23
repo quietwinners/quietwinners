@@ -45,6 +45,7 @@
 
 .rq-fig-cap {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 2px;
   margin-bottom: 16px;
@@ -234,6 +235,7 @@
 }
 
 .rq-fig-sub {
+  max-width: 100%;
   font-size: 13.5px;
   color: var(--rq-ink-2);
 }
@@ -1147,6 +1149,7 @@
 
 .rq-num-text {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   min-width: 0;
 }
@@ -1202,6 +1205,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  overflow-wrap: anywhere;
 }
 
 .rq-pairs-list {
@@ -1216,6 +1220,7 @@
 
 .rq-pair-side {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 6px;
   padding: 10px 12px;
@@ -1343,6 +1348,7 @@
 
 .rq-qcard {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: 12px 14px;
   border: 1px solid var(--rq-rule);
@@ -1423,6 +1429,7 @@
   gap: 0 6px;
   min-width: 0;
   line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 /* Keeps a name with its badge and a handle with its picture */
@@ -1441,7 +1448,6 @@
   gap: 4px;
   font-size: 13px;
   color: var(--rq-ink-3);
-  overflow-wrap: anywhere;
 }
 
 .rq-qcard-context {
@@ -1453,6 +1459,7 @@
 
 .rq-qcard-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   list-style: none;
 }
@@ -1676,6 +1683,7 @@
   font-size: 13.5px;
   font-weight: 600;
   color: var(--rq-ink);
+  overflow-wrap: anywhere;
 }
 
 .rq-contrast-icon {
@@ -1706,6 +1714,7 @@
 
 .rq-contrast-col ul {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 7px;
   margin-top: 8px;
   padding-left: 1.05em;
@@ -1792,9 +1801,11 @@
   font-size: 14px;
   font-weight: 500;
   color: var(--rq-accent);
+  overflow-wrap: anywhere;
 }
 
 .rq-media-download svg {
+  flex: none;
   width: 15px;
   height: 15px;
 }
@@ -2423,6 +2434,7 @@
 
 .rq-tl-lane {
   display: inline-block;
+  max-width: 100%;
   margin-right: 8px;
   padding: 0 7px;
   border-radius: 999px;
@@ -2496,6 +2508,7 @@
 }
 
 .rq-step-title b {
+  min-width: 0;
   font-weight: 600;
 }
 
@@ -2550,9 +2563,11 @@
   font-size: 13px;
   font-weight: 600;
   color: var(--rq-ink-2);
+  overflow-wrap: anywhere;
 }
 
 .rq-group h4 span {
+  flex: none;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--rq-ink-3);
@@ -2680,6 +2695,7 @@
 
 .rq-calc-row {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 
@@ -2698,6 +2714,7 @@
 
 .rq-calc-term {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 2px;
   min-width: 0;
@@ -2746,6 +2763,7 @@
 .rq-stair-list li {
   display: flex;
   gap: 8px;
+  overflow-wrap: anywhere;
 }
 
 .rq-stair-list b {

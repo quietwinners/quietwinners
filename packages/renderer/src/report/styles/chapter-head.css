@@ -17,6 +17,7 @@
 }
 
 .rq-ch-name {
+  min-width: 0;
   font-family: var(--rq-head);
   font-weight: var(--rq-head-weight);
   font-size: 56px;
@@ -131,6 +132,7 @@
   line-height: 1.2;
   letter-spacing: -0.022em;
   text-wrap: balance;
+  overflow-wrap: anywhere;
   scroll-margin-top: var(--rq-anchor);
 }
 

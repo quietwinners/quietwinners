@@ -20,7 +20,7 @@
   color: var(--rq-accent-2);
 }
 
-/* Excerpts under a source, each with how it was checked and the id an agent cites it by */
+/* Excerpts under a source, each with where it was seen and who found it when that needs saying */
 .rq-src-trail {
   display: grid;
   grid-column: 2;
