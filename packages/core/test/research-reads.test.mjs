@@ -60,21 +60,24 @@ const read = (args, mode = "full") => {
   return { list, questions: list.map(({ question }) => question), searches: searches.length };
 };
 
-test("searches for posts never stand before an answer, and a view leaves them out", () => {
+test("searches for posts are left out unless the call names them", () => {
   for (const view of ["chapter-demand", "chapter-entry", "chapter-playbook"]) {
     const { questions, searches } = read({ views: [view] });
     assert.equal(questions.includes("social.mentions"), false, view);
     assert.equal(searches, 57, view);
   }
   assert.ok(read({ views: ["chapter-demand"] }).questions.includes("usage.voices"));
-  // A unit whose questions read posts did not ask for the searches either
-  assert.deepEqual([read({ units: ["usage"] }).questions.includes("social.mentions"), read({ units: ["usage"] }).searches], [false, 57]);
+  // Neither a unit whose questions read posts nor a call for everything asked for the searches
+  for (const args of [{ units: ["usage"] }, {}]) {
+    const { questions, searches } = read(args);
+    assert.deepEqual([questions.includes("social.mentions"), searches], [false, 57], JSON.stringify(args));
+  }
   // Nothing is said where there is nothing to leave out
   assert.equal(read({ views: ["chapter-overview"] }).searches, 0);
 });
 
 test("whoever asks for the searches gets them, after everything else", () => {
-  for (const args of [{}, { questions: ["social.mentions", "usage.voices"] }, { units: ["social"], views: ["chapter-demand"] }]) {
+  for (const args of [{ questions: ["social.mentions", "usage.voices"] }, { units: ["social"], views: ["chapter-demand"] }]) {
     const { questions, searches } = read(args);
     const first = questions.indexOf("social.mentions");
     assert.equal(searches, 0, JSON.stringify(args));

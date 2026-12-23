@@ -63,8 +63,8 @@ export const unknownQuestionReminders = (unknown: readonly McpFieldProblem[]) =>
 
 /**
  * The findings a call lists, in the order of the registry. A search for posts says how many it brought
- * and nothing more, and a big site has dozens of them. So they come after everything else, and a call
- * that never named them, only a view or a unit that builds on them, gets them in `searches` instead.
+ * and nothing more, and a big site has dozens of them. So they come after everything else, and only for
+ * a call that names them; any other gets them in `searches` instead.
  */
 export function findingsToRead<F extends { question: string; layer: string; param: string | null }>(
   reg: Registry,
@@ -84,9 +84,7 @@ export function findingsToRead<F extends { question: string; layer: string; para
   const searches = sorted.filter((f) => f.question === POSTS_QUESTION);
   const list = sorted.filter((f) => f.question !== POSTS_QUESTION);
   const named =
-    !listed ||
-    asked.questions.includes(POSTS_QUESTION) ||
-    asked.units.includes(reg.questions.get(POSTS_QUESTION)!.unit);
+    asked.questions.includes(POSTS_QUESTION) || asked.units.includes(reg.questions.get(POSTS_QUESTION)!.unit);
   return named ? { list: [...list, ...searches], searches: [] } : { list, searches };
 }
 

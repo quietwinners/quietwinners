@@ -357,19 +357,25 @@ export function readLookupCursor(cursor: unknown): { from: number; lookup: strin
   return from !== null && lookup ? { from, lookup } : null;
 }
 
-/** Why a cursor does not work here, and what would. `beside` is what the call has next to it. */
+/** What is wrong with a cursor that no list gave out. */
+export const UNKNOWN_CURSOR = {
+  path: "cursor",
+  problem: "not a cursor this server returned: copy `next_cursor` from the reply as it is",
+} as const;
+
+/** Why a data query cannot use a cursor, and what would work. `beside` is what the call has next to it. */
 export function cursorProblem(cursor: string, beside: "items" | "refs" | null): { path: string; problem: string } {
-  const why = () => {
-    if (readLookupCursor(cursor)) {
-      return beside === "refs"
+  const problem = (why: string) => ({ path: "cursor", problem: why });
+  if (readLookupCursor(cursor)) {
+    return problem(
+      beside === "refs"
         ? "continues a lookup, not a list of `refs`: send it without them"
-        : "belongs to a lookup this plan has not made for this question: send it with the `plan_id` and `question` it came with";
-    }
-    return beside === "items" && decodeCursor(cursor) !== null
-      ? "continues the list of everything fetched for this question: send it without `items`"
-      : "not a cursor this server returned: copy `next_cursor` from the reply as it is";
-  };
-  return { path: "cursor", problem: why() };
+        : "belongs to a lookup this plan has not made for this question: send it with the `plan_id` and `question` it came with",
+    );
+  }
+  return beside === "items" && decodeCursor(cursor) !== null
+    ? problem("continues the list of everything fetched for this question: send it without `items`")
+    : UNKNOWN_CURSOR;
 }
 
 /** Says that a page was read, and that the lookups sent along with its cursor were not made. */
@@ -394,7 +400,7 @@ function pageOf<T>(
   const offset = typeof args.cursor === "string" ? decodeCursor(args.cursor) : 0;
   if (offset === null) {
     throw new McpToolError("INVALID_ARGUMENTS", {
-      fields: [cursorProblem(String(args.cursor), null)],
+      fields: [UNKNOWN_CURSOR],
     });
   }
   const end = offset + Math.min(typeof args.limit === "number" ? args.limit : 20, most);

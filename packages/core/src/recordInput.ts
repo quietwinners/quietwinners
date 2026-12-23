@@ -270,19 +270,18 @@ export function checkToolCall<T extends McpToolName>(
   return problems ? { ok: false, problems } : { ok: true, args };
 }
 
-/** What a call came with when it was not checked first, as from the server's own code. */
+/** What a call came with. Whatever is not said of it, as when the server's own code made it, was in order. */
 export function recordIntake(args: Fields, evidence: number, findings: number): RecordIntake {
   const places = (count: number) => Array.from({ length: count }, (_, i) => i);
-  return (
-    (args.intake as RecordIntake | undefined) ?? {
-      leftOut: [],
-      overLimit: [],
-      at: { evidence: places(evidence), findings: places(findings) },
-      unusableRefs: [],
-      partial: [],
-      lost: { findings: [], wrapUp: false },
-    }
-  );
+  return {
+    leftOut: [],
+    overLimit: [],
+    at: { evidence: places(evidence), findings: places(findings) },
+    unusableRefs: [],
+    partial: [],
+    lost: { findings: [], wrapUp: false },
+    ...(args.intake as Partial<RecordIntake> | undefined),
+  };
 }
 
 /** The ref a piece of evidence was sent with, which the server may have swapped for a name of its own. */

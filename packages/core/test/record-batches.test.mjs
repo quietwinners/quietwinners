@@ -8,6 +8,7 @@ import {
   checkToolCall,
   defaultRegistry,
   listProblems,
+  recordIntake,
   recordSummary,
   sentRefOf,
   takenRefReminders,
@@ -140,6 +141,14 @@ test("a finding whose lists came in without their content is told from one that 
   const lead = { seen: "A second site", source: "https://acme.example/about", why: "Same owner" };
   for (const value of [{ leads: [null] }, { leads: [lead, 3] }, { unfinished: "x" }, 7]) assert.equal(wrapUp(value), true, JSON.stringify(value));
   for (const value of [undefined, null, {}, { leads: [] }, { leads: [lead] }, { leads: [{ seen: "x" }] }]) assert.equal(wrapUp(value), false, JSON.stringify(value));
+});
+
+test("what is not said of a call was in order", () => {
+  const whole = { leftOut: [], overLimit: [], at: { evidence: [0, 1], findings: [0] }, unusableRefs: [], partial: [], lost: { findings: [], wrapUp: false } };
+  assert.deepEqual(recordIntake({}, 2, 1), whole);
+  // A call that was checked by another version before it had to wait for its turn
+  const { lost: _lost, ...before } = { ...whole, at: { evidence: [0, 2], findings: [3] }, partial: [3] };
+  assert.deepEqual(recordIntake({ intake: before }, 2, 1), { ...before, lost: whole.lost });
 });
 
 test("the summary says to send one finding at a time once lists were lost, and only then", () => {

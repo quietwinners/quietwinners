@@ -372,6 +372,9 @@ describe("posts cited by their own number", () => {
       assert.match(failed, /INVALID_ARGUMENTS/, JSON.stringify(args));
       assert.match(JSON.parse(failed).error.data.fields[0].problem, why, JSON.stringify(args));
     }
+    // To a list, the cursor of a lookup is no cursor at all
+    const { failed } = await call("get_site_research", { site: "acme.example", plan_id: planId, detail: "findings", cursor });
+    assert.match(JSON.parse(failed).error.data.fields[0].problem, /not a cursor this server returned/);
   });
 
   it("lists searches for posts only for whoever asks for them", async () => {
