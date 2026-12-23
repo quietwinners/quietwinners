@@ -192,6 +192,16 @@ describe("what a teardown costs the user's AI", () => {
   };
   const ALONE = { browser: true, subagents: false };
 
+  test("no mode and no single question is given a range too wide to plan by", () => {
+    const scopes = [...["quick", "find-a-direction", "full"].map((mode) => ({ mode })), ...Object.keys(reg.raw.capabilities).map((id) => ({ focus: [id] }))];
+    for (const input of scopes) {
+      for (const host of [FULL_HOST, ALONE, { browser: false, subagents: true }]) {
+        const { low, high } = effort(input, host);
+        assert.ok(low > 0 && high < low * 3, `${JSON.stringify(input)}: ${low} to ${high}`);
+      }
+    }
+  });
+
   test("a card costs the same whether it has two questions or eight, and less when they need main answers only", () => {
     const card = (count, level = "deep") => ({
       card: "pricing",
