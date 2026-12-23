@@ -2600,9 +2600,16 @@
   color: var(--rq-ink-2);
 }
 
+.rq-tl-name,
 .rq-tl-meta > span:first-child {
   font-weight: 600;
   color: var(--rq-ink-3);
+}
+
+/* Only where the date stands right before it */
+.rq-tl-name {
+  display: none;
+  font-size: 13px;
 }
 
 @container (max-width: 520px) {
@@ -2618,8 +2625,12 @@
     --rq-node: 16px;
   }
 
-  .rq-tl .rq-timeline-date {
-    padding-top: calc(var(--rq-row) - 1px);
+  .rq-tl .rq-timeline-list > .rq-timeline-item {
+    font-size: 15px;
+  }
+
+  .rq-tl-name {
+    display: inline;
   }
 }
 

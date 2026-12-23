@@ -210,7 +210,6 @@ export function MomentsTimeline({
               key={`e-${row.index}`}
               className="rq-timeline-item"
               style={kindStyle(moment.kind)}
-              data-undated={!date || undefined}
               data-off={off}
               data-future={row.future || undefined}
               data-first={row.first || undefined}

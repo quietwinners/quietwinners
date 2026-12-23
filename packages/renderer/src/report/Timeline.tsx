@@ -7,6 +7,7 @@ import {
   fitLabel,
   formatDate,
   labelWidth,
+  leadsWithNumber,
   monthAxis,
   monthPosition,
   timelineDate,
@@ -160,8 +161,9 @@ function StripVariant({
  *
  * Events in different columns make lanes, each with a color and with its name before the event. In
  * a single lane the five colors take turns instead, so that dots close together can be matched with
- * the list. The strip and the split at the research date need a position for every date; otherwise
- * both are left out.
+ * the list. There a number has the name of its column in front on phones, where it comes right
+ * after the date and would read as a part of it ("Mar 2026 6"). The strip and the split at the
+ * research date need a position for every date; otherwise both are left out.
  */
 export function TableTimeline({ figure }: { figure: Table }) {
   const { locale, runDate } = useChartEnv();
@@ -223,6 +225,12 @@ export function TableTimeline({ figure }: { figure: Table }) {
               <div className="rq-timeline-body">
                 <p className="rq-timeline-event">
                   {named && <span className="rq-tl-lane">{figure.columns[event.lane]}</span>}
+                  {!named && leadsWithNumber(row[event.lane] ?? "") && (
+                    <span className="rq-tl-name">
+                      {figure.columns[event.lane]}
+                      {colon}
+                    </span>
+                  )}
                   <RichText markdown={row[event.lane] ?? ""} inline />
                   <ItemCites refs={figure.row_sources[event.row] ?? []} />
                 </p>

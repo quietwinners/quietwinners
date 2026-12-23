@@ -39,8 +39,8 @@ const EVIDENCE = [1, 2].map((n) => ({
   observed_at: "2026-11-20",
 }));
 
-/** The table as printed: its form, its rows as [first cell, marks], and the button below it. */
-function drawn(figure, { flat = false } = {}) {
+/** A figure as printed in a report. */
+function printed(figure, { flat = false } = {}) {
   const { report, ledger, evidence } = savedTeardownReport(
     {
       id: "td-1",
@@ -58,7 +58,7 @@ function drawn(figure, { flat = false } = {}) {
     },
     "en",
   );
-  const html = renderToStaticMarkup(
+  return renderToStaticMarkup(
     createElement(
       ReportProvider,
       {
@@ -78,6 +78,11 @@ function drawn(figure, { flat = false } = {}) {
       createElement(FigureBody, { figure }),
     ),
   );
+}
+
+/** What a printed table is like: its form, its rows and their cells, and the button below it. */
+function drawn(figure, options) {
+  const html = printed(figure, options);
   const body = /<tbody>(.*)<\/tbody>/s.exec(html)[1];
   const rows = body.split("<tr").slice(1).map((row) => ({
     rest: /^[^>]*data-rest/.test(row),
@@ -173,4 +178,17 @@ test("tables of data blocks follow the same rules, with their number columns nam
   assert.deepEqual(form(["Month", "Visits"], [1], 24), [null, false]);
   assert.deepEqual(form(["Keyword", "Country", "Share"], [2], 24), ["numbers", false]);
   assert.deepEqual(form(["Item", "App Store", "Google Play"], [], 10), ["cards", true]);
+});
+
+test("in a table of dates, a number has the name of its column in front for phones", () => {
+  const names = (columns, cells) => {
+    const html = printed(table(["Month", ...columns], cells.map((row, i) => [`2026-0${i + 1}`, ...row])));
+    assert.match(html, /class="rq-tl"/);
+    return [...html.matchAll(/<span class="rq-tl-name">(.*?)<\/span>/g)].map(([, name]) => name.trim());
+  };
+  assert.deepEqual(names(["Releases"], [["6"], ["$8"], ["71 photos"]]), ["Releases:", "Releases:", "Releases:"]);
+  const events = [["The site opens"], ["Version 2 is out"], ["3 of the 4 founders leave the company"]];
+  assert.deepEqual(names(["What happened"], events), []);
+  // Events in several columns have the name of theirs in front at every width
+  assert.deepEqual(names(["Releases", "Prices"], [["6", ""], ["", "$8"], ["7", ""]]), []);
 });

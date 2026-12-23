@@ -1857,6 +1857,12 @@ export function numberColumns({
   });
 }
 
+/** Whether a cell is one short line that starts with a number, like "6", "$8", or "71 photos". */
+export function leadsWithNumber(cell: string): boolean {
+  const text = stripCitations(cell).trim();
+  return /^\P{L}*\d/u.test(text) && textWidth(text) <= NUMBER_CELL_MAX;
+}
+
 /**
  * Whether a table is mostly numbers: at least two columns of them, and at least half of those after
  * the first. Verdicts count as neither.
