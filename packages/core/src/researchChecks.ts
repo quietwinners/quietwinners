@@ -7,6 +7,7 @@ import {
   planRefs,
   type ResearchFinding,
 } from "./cards.js";
+import type { RequirementGaps } from "./coverage.js";
 import { citedEvidence, type Draft, type DraftProblem } from "./draft.js";
 import type { Registry, Requirement } from "./registry.js";
 import type { ClaimType } from "./rules.js";
@@ -21,12 +22,16 @@ const listed = (refs: readonly string[]) =>
 /**
  * The required questions that are still open or answered too long ago, named once before the report is
  * saved, which is when they can still be filled. None of them holds the save up: the report lists what
- * stays open. What the server failed to get does not belong here, since the agent cannot change it.
+ * stays open. What the server failed to get, or to refresh, does not belong here: the agent cannot
+ * change it.
  */
 export function openQuestionsReminder(
   reg: Registry,
-  { total, missing, expired }: { total: number; missing: Requirement; expired: Requirement },
+  total: number,
+  { missing, expired: old }: Pick<RequirementGaps, "missing" | "expired">,
+  failedOnServer: (question: string) => boolean,
 ): DraftProblem[] {
+  const expired: Requirement = new Map([...old].filter(([id]) => !failedOnServer(id)));
   if (!missing.size && !expired.size) return [];
   const refs = (gaps: Requirement) => listed(planRefs(reg, gaps, gaps.keys()));
   const parts = [

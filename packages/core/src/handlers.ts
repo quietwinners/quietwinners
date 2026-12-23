@@ -2793,10 +2793,8 @@ async function handleSaveTeardownReport(
   }
   const ready = complete && !errors.length;
   if (ready) {
-    const { missing, expired } = requirementGaps(required, coverage, notServed);
-    // Data the server could not refresh is out of date, but not for the agent to renew
-    for (const id of expired.keys()) if (notServed(id)) expired.delete(id);
-    warnings.unshift(...openQuestionsReminder(reg, { total: required.size, missing, expired }));
+    const gaps = requirementGaps(required, coverage, notServed);
+    warnings.unshift(...openQuestionsReminder(reg, required.size, gaps, notServed));
   }
   warnings.push(
     ...draftReminders(draft, {

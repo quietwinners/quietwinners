@@ -102,10 +102,8 @@ const gaps = (required, findings, failed = []) => {
   const levels = new Map(Object.entries(required).map(([id, name]) => [id, name === "deep" ? 2 : 1]));
   return requirementGaps(levels, coverageOf(reg, findings, NOW), (id) => failed.includes(id));
 };
-const remind = (required, findings, failed) => {
-  const { missing, expired } = gaps(required, findings, failed);
-  return openQuestionsReminder(reg, { total: Object.keys(required).length, missing, expired });
-};
+const remind = (required, findings, failed = []) =>
+  openQuestionsReminder(reg, Object.keys(required).length, gaps(required, findings, failed), (id) => failed.includes(id));
 
 describe("cards by unit", () => {
   test("a full teardown gets one card per unit, in the order the registry's rules imply", () => {
@@ -814,6 +812,9 @@ describe("what a complete draft owes the research", () => {
     // An answer that is only out of date is worth a word too
     const [old] = remind({ "scores.demand": "deep" }, [finding("scores.demand", { asOf: "2024-01-01" })]);
     assert.match(old.problem, /: 1 of 1 \(answered too long ago: scores\.demand@deep\)/);
+    // Unless it is data the server failed to refresh
+    const stale = finding("stack.fingerprint", { level: "quick", asOf: "2024-01-01" });
+    assert.deepEqual(remind({ "stack.fingerprint": "quick" }, [stale], ["stack.fingerprint"]), []);
   });
 
   test("warns where a page rests on the site's own word, revenue aside", () => {
