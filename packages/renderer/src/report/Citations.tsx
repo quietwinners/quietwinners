@@ -1200,13 +1200,34 @@ const BLOCK_COMPONENTS: Components = {
   li: MarkdownListItem,
   pre: MarkdownCode,
 };
-const INLINE_COMPONENTS: Components = { ...BLOCK_COMPONENTS, p: MarkdownInlineParagraph };
+const INLINE_COMPONENTS: Components = { a: MarkdownLink, p: MarkdownInlineParagraph };
+
+// Everything in Markdown that starts with the first characters of a line, but for paragraphs
+const BLOCK_SYNTAX = [
+  "blockQuote",
+  "codeFenced",
+  "codeIndented",
+  "definition",
+  "gfmFootnoteDefinition",
+  "headingAtx",
+  "htmlFlow",
+  "list",
+  "setextUnderline",
+  "table",
+  "thematicBreak",
+];
+
+/** Makes a parser read text as words only: a "1." or "-" in front is typed text, and no list. */
+function remarkWordsOnly(this: { data: () => unknown }) {
+  const data = this.data() as { micromarkExtensions?: unknown[] };
+  (data.micromarkExtensions ??= []).push({ disable: { null: BLOCK_SYNTAX } });
+}
 
 /**
  * Markdown text of a report. Images are shown as they were typed, since pictures only come from
  * fields of their own. `notes` puts margin sources beside every block that cites something.
- * `inline` leaves out the paragraph around short texts; lists and tables still come out as blocks,
- * so the container should be a `div`, not a `p`.
+ * `inline` is for short texts such as a cell or a title. It leaves out the paragraph around them
+ * and knows only the markup within a line, so that they fit into any element.
  */
 export function RichText({
   markdown,
@@ -1224,7 +1245,12 @@ export function RichText({
   return (
     <RichTextOptions value={{ notes }}>
       <Markdown
-        remarkPlugins={[remarkGfm, remarkImages, remarkCiteColumns]}
+        remarkPlugins={[
+          remarkGfm,
+          ...(inline ? [remarkWordsOnly] : []),
+          remarkImages,
+          remarkCiteColumns,
+        ]}
         skipHtml
         components={inline ? INLINE_COMPONENTS : BLOCK_COMPONENTS}
       >

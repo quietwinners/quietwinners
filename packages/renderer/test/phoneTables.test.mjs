@@ -8,77 +8,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import "../dist/report/lib/allLocales.js";
 import { DataTable } from "../dist/report/ChannelPanels.js";
-import { FigureBody } from "../dist/report/Figures.js";
 import { mostlyNumbers } from "../dist/report/model.js";
-import { ChartEnvProvider, ReportProvider } from "../dist/report/ReportContext.js";
-import { savedTeardownReport } from "../dist/report/savedTeardown.js";
+import { ChartEnvProvider } from "../dist/report/ReportContext.js";
+import { printed, table } from "./printed.mjs";
 
-const table = (columns, rows, extra) => ({
-  type: "table",
-  fig_id: "plans",
-  title: "Plans",
-  columns,
-  rows,
-  row_sources: rows.map(() => []),
-  source: [],
-  ...extra,
-});
 const rowsOf = (count, cells = ["Cards for home bakers", "Printed at home"]) =>
   Array.from({ length: count }, (_, i) => [`Row ${"abcdefghijkl"[i]}`, ...cells]);
-
-const EVIDENCE = [1, 2].map((n) => ({
-  id: `e${n}`,
-  kind: "quote",
-  quote: `Words ${n}`,
-  quote_lang: "en",
-  source_name: "acme-tools.example",
-  url: `https://acme-tools.example/${n}`,
-  title: `Page ${n}`,
-  visibility: "public",
-  published_at: null,
-  observed_at: "2026-11-20",
-}));
-
-/** A figure as printed in a report. */
-function printed(figure, { flat = false } = {}) {
-  const { report, ledger, evidence } = savedTeardownReport(
-    {
-      id: "td-1",
-      site: "acme-tools.example",
-      language: "en",
-      created_at: "2026-11-20T08:00:00.000Z",
-      coverage: { questionsTotal: 1, questionsAnswered: 1, handsOn: "included", missing: [], expired: [] },
-      one_pager: { headline: "Labels for home bakers." },
-      key_facts: {},
-      scorecard: null,
-      chapters: [{ key: "growth", title: "Growth", sections: [{ heading: "Test", body: "See [e1, e2]." }] }],
-      figures: [],
-      data_blocks: {},
-      evidence: EVIDENCE,
-    },
-    "en",
-  );
-  return renderToStaticMarkup(
-    createElement(
-      ReportProvider,
-      {
-        report,
-        ledger,
-        evidence,
-        locale: "en",
-        page: "growth",
-        access: { state: "full" },
-        mediaUrl: () => "",
-        mediaRemoved: () => false,
-        revisions: [],
-        hrefFor: () => "#",
-        loadEvidence: () => {},
-        flat,
-      },
-      createElement(FigureBody, { figure }),
-    ),
-  );
-}
 
 /** What a printed table is like: its form, its rows and their cells, and the button below it. */
 function drawn(figure, options) {

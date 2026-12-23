@@ -19,6 +19,12 @@ export function CheckMark({ result }: { result: CheckResult }) {
   );
 }
 
+/** The title of step `n` without the number it may start with, which stands beside it already. */
+function stepTitle(cell: string, n: number): string {
+  const number = /^\s*(\d+)[.)]\s+/.exec(cell);
+  return number && Number(number[1]) === n ? cell.slice(number[0].length) : cell;
+}
+
 /**
  * Table with rows in order, drawn as numbered steps: the first cell names the step and the other
  * filled cells follow, one per line, after their column names.
@@ -41,7 +47,7 @@ export function StepsList({ figure }: { figure: Table }) {
             <div className="rq-step-body">
               <p className="rq-step-title">
                 <b>
-                  <RichText markdown={row[0] ?? ""} inline />
+                  <RichText markdown={stepTitle(row[0] ?? "", r + 1)} inline />
                 </b>
                 {check && <CheckMark result={check} />}
                 {!filled.length && <ItemCites refs={figure.row_sources[r] ?? []} />}
