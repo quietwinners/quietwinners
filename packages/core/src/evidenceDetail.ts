@@ -2,9 +2,10 @@
 // and to cite the right line, without everything a stored line holds.
 
 import { evidenceInfo } from "./figureValues.js";
+import { POST_QUOTE_CHARS } from "./posts.js";
 
-/** Characters listed of a quote or an observation. A quote card draws the whole quote. */
-const TEXT_LIMIT = 300;
+/** Characters listed of an observation. A quote is listed as long as a cited post can be: a quote card draws it whole. */
+const OBSERVATION_CHARS = 300;
 
 export interface EvidenceDetail {
   id: string;
@@ -23,11 +24,9 @@ export interface EvidenceDetail {
   logged_in?: true;
 }
 
-function clipped(text: string): string {
+function clipped(text: string, limit: number): string {
   const chars = [...text.trim()];
-  return chars.length > TEXT_LIMIT
-    ? `${chars.slice(0, TEXT_LIMIT).join("").trimEnd()}\u2026`
-    : chars.join("");
+  return chars.length > limit ? `${chars.slice(0, limit).join("").trimEnd()}\u2026` : chars.join("");
 }
 
 /** One stored evidence line under its evidence ID. What the line does not say is left out. */
@@ -44,7 +43,7 @@ export function evidenceDetail(
     ...(collected
       ? {}
       : {
-          quote: clipped(quote ?? ""),
+          quote: clipped(quote ?? "", kind === "quote" ? POST_QUOTE_CHARS : OBSERVATION_CHARS),
           quote_lang: quote ? line.quote_lang : null,
           author,
           title,

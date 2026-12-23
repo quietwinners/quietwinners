@@ -30,8 +30,11 @@ export const hasTextRecords = (question: string): boolean => TEXT_QUESTIONS.has(
 /** Characters of a post kept with its query. */
 export const POST_TEXT_MAX_CHARS = 10_000;
 
-/** Characters of a post quoted when a whole post is cited. */
-export const POST_PREVIEW_CHARS = 300;
+/** Characters a cited post is quoted with. Comments and reviews are quoted whole. */
+export const POST_QUOTE_CHARS = 1_000;
+
+/** Characters of each post in the answer to a search, whose posts are kept in full beside it. */
+const POST_ANSWER_CHARS = 300;
 
 /** Characters of posts one reply carries. A page size: the rest is on the next page or read by ref. */
 export const POSTS_PAGE_CHARS = 30_000;
@@ -79,8 +82,13 @@ export function lastPostQueryNo(records: Iterable<PostRecord>): number {
 
 // ---- How a reply shows them ----
 
+/** What `matched_by` says of a post found by a search for the site when nothing in it ties it to the site. */
+export const MATCHED_BY_NOTHING = "nothing";
+
 /** Whether a record is shown under another one: a comment under its post, a transcript under its video. */
 const isComment = (record: PostRecord) => !!record.on;
+/** A comment that came with its post rather than as a result of its own. */
+export const isReadAlong = (record: PostRecord): boolean => isComment(record) && record.platform !== "hacker_news";
 const isTranscript = (record: PostRecord) => record.kind === "transcript";
 /** Reviews are short and many: read in order, without an index or the address they share. */
 const isReview = (record: PostRecord) => record.kind === "review";
@@ -95,7 +103,17 @@ const threadOfRecord = (record: PostRecord) =>
 interface Thread {
   post: PostRecord | null;
   read: number;
+  tied: boolean;
 }
+
+/**
+ * Whether a thread is one to read about the site: its post or a comment on it says what ties it to the
+ * site. Only posts found by searching for the site carry such a label, so all others pass.
+ */
+const isTied = (post: PostRecord, comments: readonly PostRecord[] = []): boolean => {
+  const labels = [post, ...comments].map((record) => text(record.matched_by));
+  return !labels[0] || labels.some((label) => label && label !== MATCHED_BY_NOTHING);
+};
 
 /** One post or comment, short number first so a saved reply can be searched by it. */
 function shownPost(record: PostRecord, thread: Thread): PostRecord {
@@ -178,10 +196,14 @@ function threaded(records: readonly PostRecord[]): Array<{ record: PostRecord; t
   return records.flatMap((record): Array<{ record: PostRecord; thread: Thread }> => {
     const key = threadOfRecord(record);
     const post = posts.get(key) ?? null;
-    if (isComment(record)) return post ? [] : [{ record, thread: { post: null, read: 0 } }];
-    if (record !== post) return [{ record, thread: { post: record, read: 0 } }];
+    if (isComment(record)) return post ? [] : [{ record, thread: { post: null, read: 0, tied: isTied(record) } }];
+    if (record !== post) return [{ record, thread: { post: record, read: 0, tied: isTied(record) } }];
     const replies = comments.get(key) ?? [];
-    const thread = { post, read: replies.filter((reply) => !isTranscript(reply)).length };
+    const thread = {
+      post,
+      read: replies.filter((reply) => !isTranscript(reply)).length,
+      tied: isTied(record, replies),
+    };
     return [record, ...replies].map((r) => ({ record: r, thread }));
   });
 }
@@ -195,7 +217,13 @@ export interface PostPage {
   next: number | null;
   /** Posts whose text is not on this page or an earlier one. Reviews are read in order instead. */
   notShown: string[];
+  /** Posts nothing ties to the site that this page leaves to the next one. */
+  untied?: number;
 }
+
+/** Whether a post has a line of its own in an index: comments go with their post, reviews have no index. */
+const isListed = ({ record, thread }: { record: PostRecord; thread: Thread }): boolean =>
+  !isReview(record) && !(isComment(record) && thread.post);
 
 /**
  * One page of posts in full: best first as the source ranked them, comments under their post, cut by
@@ -220,15 +248,13 @@ export function postPage(
   }
   const end = from + shown.length;
   const rest = list.slice(end);
-  const named = (entries: typeof list) =>
-    entries.filter(({ record, thread }) => !isReview(record) && !(isComment(record) && thread.post));
-  const index = options.index && from === 0 && (list.length > 1 || !shown.length) ? named(list) : [];
+  const index = options.index && from === 0 && (list.length > 1 || !shown.length) ? list.filter(isListed) : [];
   return {
     ...(index.length ? { index: index.map(({ record, thread }) => indexLine(record, thread.read)) } : {}),
     records: shown,
     total: list.length,
     next: rest.length ? end : null,
-    notShown: named(rest).map(({ record }) => text(record.ref)),
+    notShown: rest.filter(isListed).map(({ record }) => text(record.ref)),
   };
 }
 
@@ -238,28 +264,44 @@ const POSTS_WHOLE_CHARS = 6_000;
 /**
  * A page of everything a question has fetched. Many posts come as their index alone: whoever asks needs
  * a few of them, and the texts of all would stay in the context to the end. `from` then counts lines of
- * the index. Reviews have no index and are read in order.
+ * the index. Posts that nothing ties to the site come last, and the first page, which is asked for
+ * without `from`, ends before them. Reviews have no index and are read in order.
  */
 export function listPosts(
   records: readonly PostRecord[],
   options: { from?: number; limit?: number } = {},
 ): PostPage {
+  const entries = threaded(records);
+  const tied = entries.filter(({ thread }) => thread.tied);
+  const posts = [...tied, ...entries.filter(({ thread }) => !thread.tied)].filter(isListed);
+  // With nothing to pick from, the texts are read in order
+  if (posts.length < 2) return postPage(records, { ...options, index: true });
+
+  const own = tied.filter(isListed).length;
+  const upTo = (end: number) => ({
+    total: entries.length,
+    next: end < posts.length ? end : null,
+    ...(end === own && end < posts.length ? { untied: posts.length - own } : {}),
+  });
+  if (options.from === undefined) {
+    const whole = (list: readonly PostRecord[], end: number): PostPage | null => {
+      const page = postPage(list, { limit: options.limit, index: true });
+      const isShort = end < 2 || JSON.stringify(page.records).length <= POSTS_WHOLE_CHARS;
+      return page.next === null && isShort ? { ...page, ...upTo(end) } : null;
+    };
+    const page = whole(records, posts.length) ?? whole(tied.map(({ record }) => record), own);
+    if (page) return page;
+  }
   const from = options.from ?? 0;
-  const page = postPage(records, { ...options, index: true });
-  const lines = threaded(records)
-    .filter(({ record, thread }) => !isReview(record) && !(isComment(record) && thread.post))
-    .map(({ record, thread }) => indexLine(record, thread.read));
-  const whole = from === 0 && page.next === null && JSON.stringify(page.records).length <= POSTS_WHOLE_CHARS;
-  if (whole || lines.length < 2) return page;
-  let end = from;
-  for (let left = POSTS_PAGE_CHARS; end < lines.length && lines[end]!.length <= left; end += 1) left -= lines[end]!.length;
-  return {
-    index: lines.slice(from, end),
-    records: [],
-    total: page.total,
-    next: end < lines.length ? end : null,
-    notShown: [],
-  };
+  const index: string[] = [];
+  let left = POSTS_PAGE_CHARS;
+  for (const { record, thread } of posts.slice(from, from < own ? own : posts.length)) {
+    const line = indexLine(record, thread.read);
+    if (line.length > left) break;
+    index.push(line);
+    left -= line.length;
+  }
+  return { index, records: [], notShown: [], ...upTo(from + index.length) };
 }
 
 /**
@@ -362,6 +404,28 @@ export function mentionsNotCovered(item: Readonly<Record<string, unknown>>, tota
     item.since ? `from ${text(item.since)} on` : "for about the past year",
     total ? "and posts further down the results were not read" : "with these exact words",
   ].join(", ").concat(".");
+}
+
+/** What makes two addresses the same post, comment or review. */
+const addressKey = (url: string): string => {
+  const key = postKeyOf(url);
+  return key ? `${key.site}:${key.thread}:${key.item}` : url.trim();
+};
+
+/**
+ * How many of the posts a search found were here before it, in one sentence; null when all are new.
+ * `known` holds the addresses of what earlier searches for the site brought.
+ */
+export function seenBefore(found: readonly PostRecord[], known: Iterable<string>): string | null {
+  const before = new Set([...known].map(addressKey));
+  const posts = found.filter((record) => !isReadAlong(record));
+  const seen = posts.filter((record) => before.has(addressKey(text(record.url)))).length;
+  if (!seen) return null;
+  if (seen < posts.length) {
+    return `${seen} of these ${posts.length} posts ${seen === 1 ? "was" : "were"} here already, from earlier searches for this site.`;
+  }
+  const all = seen === 1 ? "The one post found was" : `All ${seen} posts were`;
+  return `${all} here already, from earlier searches for this site. Search from another angle, or stop.`;
 }
 
 /** Where a link to something people wrote leads: the thread, and the post, comment or review in it. */
@@ -472,28 +536,51 @@ const SITE_NAMES: Readonly<Record<string, string>> = {
   trustpilot: "trustpilot.com",
 };
 
-/** What a whole post is quoted as: its text, or as many whole words of it as the preview holds. */
-export function postExcerpt(record: PostRecord): string {
-  const whole = text(record.text) || text(record.title);
-  // A text that came already cut ends in an ellipsis the post does not have
-  const body = whole.endsWith("…") ? whole.slice(0, -1).trimEnd() : whole;
-  if (body.length <= POST_PREVIEW_CHARS) return body;
-  const cut = clip(body, POST_PREVIEW_CHARS);
-  const lastBreak = Math.max(cut.lastIndexOf(" "), cut.lastIndexOf("\n"));
-  return (lastBreak > 0 ? cut.slice(0, lastBreak) : cut).trimEnd();
+/** The start of a post in the post's own words, and whether the post goes on after it. */
+export interface PostExcerpt {
+  text: string;
+  cut: boolean;
 }
 
-/** The evidence line a cited record becomes, quoting an excerpt of the post. */
+/** The text of a post, or as many whole words of it as `max` characters hold. */
+export function postExcerpt(record: PostRecord, max = Infinity): PostExcerpt {
+  const whole = text(record.text) || text(record.title);
+  // A text that came already cut ends in an ellipsis the post does not have
+  const cameCut = whole.endsWith("…");
+  const body = cameCut ? whole.slice(0, -1).trimEnd() : whole;
+  if (body.length <= max) return { text: body, cut: cameCut };
+  const head = clip(body, max);
+  const lastBreak = Math.max(head.lastIndexOf(" "), head.lastIndexOf("\n"));
+  return { text: (lastBreak > 0 ? head.slice(0, lastBreak) : head).trimEnd(), cut: true };
+}
+
+/**
+ * What a cited text is quoted as. The words a finding rests on can stand anywhere in it, so a comment
+ * or a review is quoted whole; only a long post, or a stretch of a transcript, stops early. What a web
+ * search showed of a page is a part of it, wherever it ends.
+ */
+function quoted(record: PostRecord): PostExcerpt {
+  const isWhole = isReview(record) || (isComment(record) && !isTranscript(record));
+  const { text: words, cut } = postExcerpt(record, isWhole ? Infinity : POST_QUOTE_CHARS);
+  return { text: words, cut: cut || isSearchExcerpt(record) };
+}
+
+/**
+ * The evidence line a cited record becomes. `quote_cut` marks a quote the text goes on after: the quote
+ * itself keeps to the words of the post, and whoever shows it adds the ellipsis.
+ */
 export function postEvidenceLine(
   record: PostRecord,
   { observedOn }: { observedOn: string },
 ): Record<string, unknown> {
   const optional = (key: string, value: string) => (value ? { [key]: value } : {});
+  const { text: quote, cut } = quoted(record);
   // A comment has no title of its own: its page is that of the post or video it is on
   const page = isComment(record) ? text((record.on as { title?: unknown }).title) : "";
   return {
     kind: "quote",
-    quote: postExcerpt(record),
+    quote,
+    ...(cut ? { quote_cut: true } : {}),
     verbatim: !isSearchExcerpt(record),
     ...optional("quote_lang", text(record.lang)),
     ...optional("title", text(record.title) || page),
@@ -513,7 +600,7 @@ export function postAnswer(records: readonly PostRecord[], limit = 50): Record<s
     ...optional("platform", text(record.platform)),
     ...optional("url", text(record.url)),
     ...optional("date", text(record.date)),
-    ...optional("text", postExcerpt(record)),
+    ...optional("text", postExcerpt(record, POST_ANSWER_CHARS).text),
   }));
 }
 

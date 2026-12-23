@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
 import {
+  decodeCursor,
   defaultRegistry,
   foldNotes,
   listPosts,
@@ -11,6 +12,7 @@ import {
   openForCard,
   planDelta,
   quotePlan,
+  readPosts,
   scopeRequirement,
   zeroPriceList,
 } from "../dist/index.js";
@@ -65,6 +67,85 @@ describe("everything a question fetched", () => {
     assert.equal(page.index, undefined);
     assert.equal(page.records.length, 25);
     assert.equal(page.next, 25);
+  });
+});
+
+describe("posts that searches for the site brought", () => {
+  const found = (id, label, more = {}) => ({ ...post(id, `Post ${id} ${"word ".repeat(80)}`), matched_by: label, ...more });
+  const many = (n, label) => Array.from({ length: n }, (_, i) => found(`${label[0]}${i}`, label));
+  const refsIn = (page) => page.index.map((line) => line.split(" | ")[0]);
+  const refsOf = (posts) => posts.map((p) => p.ref);
+  /** Every page, following the cursor from the first one. */
+  const pagesOf = (all) => {
+    const pages = [listPosts(all)];
+    while (pages.at(-1).next !== null) pages.push(listPosts(all, { from: pages.at(-1).next }));
+    return pages;
+  };
+
+  test("the first page ends with those tied to the site and counts the rest, which the next one lists", () => {
+    const all = numberPosts([...many(9, "address"), ...many(3, "maybe name Acme"), ...many(90, "nothing")], 1);
+    const [first, rest, ...more] = pagesOf(all);
+    assert.deepEqual(refsIn(first), refsOf(all.slice(0, 12)));
+    assert.deepEqual([first.records, first.untied, first.total], [[], 90, 102]);
+    assert.deepEqual(refsIn(rest), refsOf(all.slice(12)));
+    assert.equal(rest.untied, undefined);
+    assert.deepEqual(more, []);
+  });
+
+  test("no page mixes the two, and every post is listed once", () => {
+    const all = numberPosts([...many(500, "name Acme"), ...many(400, "nothing")], 1);
+    const pages = pagesOf(all);
+    assert.ok(pages.length >= 4, String(pages.length));
+    assert.deepEqual(pages.flatMap(refsIn), refsOf(all));
+    for (const page of pages) assert.equal(new Set(page.index.map((line) => line.endsWith("matched by nothing"))).size, 1);
+    assert.deepEqual(pages.map((page) => page.untied).filter(Boolean), [400]);
+  });
+
+  test("with nothing tied to the site the first page only says how many there are", () => {
+    const all = numberPosts(many(40, "nothing"), 1);
+    const [first, rest] = pagesOf(all);
+    assert.deepEqual([first.index, first.records, first.untied, first.next], [undefined, [], 40, 0]);
+    assert.deepEqual(refsIn(rest), refsOf(all));
+  });
+
+  test("what fits on a page comes whole: all of it, or those tied to the site", () => {
+    const short = (id, label) => found(id, label, { text: `Post ${id}` });
+    const few = listPosts(numberPosts([short("a", "address"), short("n", "nothing")], 1));
+    assert.deepEqual([refsOf(few.records), few.next, few.untied], [["s1-1", "s1-2"], null, undefined]);
+    const some = listPosts(numberPosts([short("a", "address"), short("b", "name Acme"), ...many(60, "nothing")], 1));
+    assert.deepEqual([refsOf(some.records), some.next, some.untied], [["s1-1", "s1-2"], 2, 60]);
+    // One post has nothing to pick from, however long it is
+    const long = found("a", "address", { text: "long ".repeat(1900) });
+    const alone = listPosts(numberPosts([long, ...many(60, "nothing")], 1));
+    assert.deepEqual([refsOf(alone.records), alone.next, alone.untied], [["s1-1"], 1, 60]);
+  });
+
+  test("a limit that cuts off some of those tied to the site brings the index of them all", () => {
+    const short = Array.from({ length: 8 }, (_, i) => found(`a${i}`, "address", { text: `Post a${i}` }));
+    const page = listPosts(numberPosts([...short, ...many(60, "nothing")], 1), { limit: 5 });
+    assert.deepEqual([page.index.length, page.records, page.next, page.untied], [8, [], 8, 60]);
+  });
+
+  test("a comment that names the site keeps its post with those tied to it", () => {
+    const item = (id) => `https://news.ycombinator.com/item?id=${id}`;
+    const thread = found("t", "nothing", { platform: "hacker_news", url: item(1) });
+    const reply = found("r", "address", { platform: "hacker_news", kind: "comment", url: item(2), on: { url: item(1) } });
+    const page = listPosts(numberPosts([...many(20, "address"), ...many(20, "nothing"), thread, reply], 1));
+    assert.deepEqual(refsIn(page).slice(-1), ["s1-41"]);
+    assert.equal(page.untied, 20);
+  });
+
+  test("the reply says where the rest is and what it is good for", () => {
+    const asked = { question: "social.site_mentions", about: "41 posts." };
+    const read = (all, page = {}) => readPosts(all, null, page, asked);
+    const all = numberPosts([...many(20, "address"), ...many(21, "nothing")], 1);
+    const first = read(all);
+    // The 41 counted before include them
+    assert.match(first.summary, /^41 posts\. Pick the ones .* by `refs`\. 21 of the posts have nothing that ties them to this site: `next_cursor` lists those\. Look there for rivals/);
+    const rest = read(all, { from: decodeCursor(first.next_cursor) });
+    assert.deepEqual([rest.index.length, rest.next_cursor], [21, null]);
+    assert.doesNotMatch(rest.summary, /nothing that ties/);
+    assert.match(read(all.slice(0, 21)).summary, /1 of the posts has nothing that ties it to this site: `next_cursor` lists it\./);
   });
 });
 

@@ -51,7 +51,7 @@ The plan this conversation confirmed with `confirm_teardown_plan`: `plan`, `cove
 
 ### detail
 
-How much to return: `gaps` (default), `overview` (one line per question plus what to do next), `card` (what one research card starts from; needs `card` or `questions`), `findings` (full findings, paginated) or `evidence` (your evidence by number, paginated: who said it, where and when, up to 300 characters of the words, `has_media` when the server saved an image, and `logged_in` when it only shows after signing in). Data the server collected has no words to quote. It covers your own research, not official reports.
+How much to return: `gaps` (default), `overview` (one line per question plus what to do next), `card` (what one research card starts from; needs `card` or `questions`), `findings` (full findings, paginated) or `evidence` (your evidence by number, paginated: who said it, where and when, the words themselves with quotes up to 1,000 characters, `has_media` when the server saved an image, and `logged_in` when it only shows after signing in). Data the server collected has no words to quote. It covers your own research, not official reports.
 
 ### card
 

@@ -92,6 +92,12 @@ export type RefResult =
   | { ok: true; resolved: ResolvedValue; list?: unknown[] }
   | { ok: false; problem: string };
 
+/** The quote of a stored evidence line as it is shown: with an ellipsis where its source goes on. */
+export function shownQuote(line: Readonly<Record<string, unknown>>): string | null {
+  if (typeof line.quote !== "string") return null;
+  return line.quote_cut === true ? `${line.quote}\u2026` : line.quote;
+}
+
 /** The part of a stored evidence line that figures read. An observation reads as its steps. */
 export function evidenceInfo(line: Readonly<Record<string, unknown>>): EvidenceInfo {
   const text = (value: unknown) => (typeof value === "string" ? value : null);
@@ -99,7 +105,7 @@ export function evidenceInfo(line: Readonly<Record<string, unknown>>): EvidenceI
   const media = Array.isArray(line.media_sha256) ? line.media_sha256 : [];
   return {
     kind: String(line.kind ?? "quote"),
-    quote: text(line.quote) ?? (steps || null),
+    quote: shownQuote(line) ?? (steps || null),
     author: text(line.author),
     published_at: text(line.published_at),
     observed_at: text(line.observed_at),
