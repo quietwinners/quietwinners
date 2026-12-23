@@ -11,11 +11,12 @@ import { Link } from "./ui.js";
 import { pageCopy } from "./vocab.js";
 
 /** Questions the research left open, and whether the product was tried out. */
-function Gaps({ gaps: { missing, expired, untested } }: { gaps: ReportGaps }) {
+function Gaps({ gaps: { missing, failed, expired, untested } }: { gaps: ReportGaps }) {
   const { locale } = useReport();
   const t = reportText(locale);
   const lists = [
     { note: t("Items your AI didn't cover before saving."), questions: missing },
+    { note: t("Items whose data couldn't be retrieved."), questions: failed },
     { note: t("Items whose data was outdated when saved."), questions: expired },
   ].filter(({ questions }) => questions.length > 0);
   return (

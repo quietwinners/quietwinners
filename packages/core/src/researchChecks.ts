@@ -1,16 +1,15 @@
-// What a complete draft owes the research behind it: every question answered one way or another, no
-// headline that rests on the site's own word alone, and nothing decided before its inputs changed.
+// What a complete draft owes the research behind it: no question left open without the writer knowing,
+// no headline that rests on the site's own word alone, and nothing decided before its inputs changed.
 import {
-  isAgentQuestion,
   openLeads,
   outdatedJudgments,
   type PlanNotes,
   planRefs,
   type ResearchFinding,
 } from "./cards.js";
-import { hasNoDirections } from "./coverage.js";
+import type { RequirementGaps } from "./coverage.js";
 import { citedEvidence, type Draft, type DraftProblem } from "./draft.js";
-import { LEVEL_RANK, type LevelName, type Registry } from "./registry.js";
+import type { Registry, Requirement } from "./registry.js";
 import type { ClaimType } from "./rules.js";
 
 const SHOWN_REFS = 20;
@@ -21,29 +20,29 @@ const listed = (refs: readonly string[]) =>
     : refs.join(", ");
 
 /**
- * Questions an agent can answer that nobody recorded anything for. An answer that says uncertain or
- * not found counts: what must not happen is a report that skips a question without saying so.
+ * The required questions that are still open or answered too long ago, named once before the report is
+ * saved, which is when they can still be filled. None of them holds the save up: the report lists what
+ * stays open. What the server failed to get, or to refresh, does not belong here: the agent cannot
+ * change it.
  */
-export function unansweredProblems(
+export function openQuestionsReminder(
   reg: Registry,
-  required: Readonly<Record<string, LevelName>>,
-  findings: readonly Pick<ResearchFinding, "question" | "value">[],
+  total: number,
+  { missing, expired: old }: Pick<RequirementGaps, "missing" | "expired">,
+  failedOnServer: (question: string) => boolean,
 ): DraftProblem[] {
-  const answered = new Set(findings.map((f) => f.question));
-  const noDirections = hasNoDirections(findings);
-  const levels = new Map(
-    Object.entries(required)
-      .filter(([id]) => isAgentQuestion(reg, id) && !answered.has(id))
-      .filter(([id]) => !(noDirections && reg.questions.get(id)?.param === "direction"))
-      .map(([id, name]) => [id, LEVEL_RANK[name]] as const),
-  );
-  if (!levels.size) return [];
-  const refs = planRefs(reg, levels, levels.keys());
+  const expired: Requirement = new Map([...old].filter(([id]) => !failedOnServer(id)));
+  if (!missing.size && !expired.size) return [];
+  const refs = (gaps: Requirement) => listed(planRefs(reg, gaps, gaps.keys()));
+  const parts = [
+    ...(missing.size ? [`still open: ${refs(missing)}`] : []),
+    ...(expired.size ? [`answered too long ago: ${refs(expired)}`] : []),
+  ];
   return [
     {
       code: "QUESTIONS_UNANSWERED",
       path: "plan_id",
-      problem: `no answer is recorded for ${listed(refs)}; answer each one first, as uncertain or not_found when nothing turned up`,
+      problem: `Required questions without a current answer: ${missing.size + expired.size} of ${total} (${parts.join("; ")}). Now is the time to fill the ones that can be filled: have them answered, as uncertain or not_found when a search turned up nothing, and check again. Leave the rest and save as it is: the report lists them as not covered. This is only a reminder.`,
     },
   ];
 }

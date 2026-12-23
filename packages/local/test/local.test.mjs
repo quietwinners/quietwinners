@@ -610,10 +610,9 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         figures: [],
       };
 
-      // A question nobody answered is named, and keeps the report from being saved.
+      // Questions nobody answered are named once, before anything else, and hold nothing up.
       const skipped = await callToolChecked("save_teardown_report", draftBase);
-      assert.equal(skipped.ok, false);
-      assert.deepEqual(skipped.errors.map((e) => e.code), ["QUESTIONS_UNANSWERED"]);
+      assert.deepEqual([skipped.ok, skipped.errors, skipped.warnings[0].code], [true, [], "QUESTIONS_UNANSWERED"]);
       await answerOpenQuestions(runtime, planId);
       const checkOut = await callToolChecked("save_teardown_report", { plan_id: planId, idempotency_key: draftBase.idempotency_key, draft_id: skipped.draft_id, language: "en" });
       assert.equal(checkOut.status, "checked");

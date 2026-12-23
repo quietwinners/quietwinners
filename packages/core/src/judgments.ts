@@ -92,6 +92,42 @@ export function judgmentsReadyToRun(
   return out;
 }
 
+/** What the server tried in a plan and got no answer to. */
+export interface ServerFailures {
+  /** Whether a data question failed, or has no source on this server. */
+  data: (question: string) => boolean;
+  /** Judgments that ran as often as a plan allows. */
+  judgments: ReadonlySet<JudgmentUnit>;
+  /** False when the judgment runner does not read prerequisite findings (it records unjudged). */
+  inputsRequired?: boolean;
+}
+
+/**
+ * Which questions the server failed to answer, so that the agent has nothing left to do about them: its
+ * own data, and the judgments that have no attempt left or wait for data that did not come.
+ */
+export function failedOnServer(
+  reg: Registry,
+  required: Readonly<Record<string, "quick" | "deep">>,
+  coverage: Pick<SiteResearchCoverage, "level">,
+  { data, judgments, inputsRequired = true }: ServerFailures,
+): (question: string) => boolean {
+  const stuck = new Set<string>(judgments);
+  if (inputsRequired) {
+    for (const unit of JUDGMENT_UNITS) {
+      const level = planJudgmentLevel(reg, required, unit);
+      if (!level) continue;
+      const waitsFor = [...judgmentInputs(reg, unit, level)].filter(([id, l]) => coverage.level(id) < l);
+      if (waitsFor.some(([id]) => data(id))) stuck.add(unit);
+    }
+  }
+  return (question) => {
+    const q = reg.questions.get(question);
+    if (!q) return false;
+    return q.kind === "data" ? data(question) : stuck.has(q.unit);
+  };
+}
+
 export interface InputRef {
   layer: "official" | "private";
   finding_id: string;
