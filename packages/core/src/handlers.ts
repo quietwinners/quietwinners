@@ -84,6 +84,7 @@ import {
   waitingReminder,
 } from "./draftParts.js";
 import { draftReminders, sentScreenshots } from "./draftReminders.js";
+import { checkResult, namedPaths, replyToCall } from "./draftReply.js";
 import { evidenceDetail } from "./evidenceDetail.js";
 import { hasSignIn, signInFields } from "./evidenceVisibility.js";
 import {
@@ -92,6 +93,7 @@ import {
   latestFindings,
   type RefContext,
   resolveDraftFigures,
+  type ShownFigure,
 } from "./figureValues.js";
 import { checkAnalyzableHost, normalizeHost, type NormalizedSite } from "./host.js";
 import {
@@ -2855,7 +2857,7 @@ async function checkedDraft(
   ports: CorePorts,
   plan: StoredPlan,
   draftId: string,
-): Promise<{ draft: Draft; warnings: DraftProblem[] }> {
+): Promise<{ draft: Draft; warnings: DraftProblem[]; figures: ShownFigure[] }> {
   const task = await ports.siteResearch.getTask(draftId);
   const result = task?.tool === "save_teardown_report" ? task.result : undefined;
   const draft = result?.draft as Draft | undefined;
@@ -2865,7 +2867,11 @@ async function checkedDraft(
       fields: [{ path: "draft_id", problem: UNKNOWN_DRAFT_ID }],
     });
   }
-  return { draft, warnings: (result?.warnings as DraftProblem[] | undefined) ?? [] };
+  return {
+    draft,
+    warnings: (result?.warnings as DraftProblem[] | undefined) ?? [],
+    figures: (result?.figures as ShownFigure[] | undefined) ?? [],
+  };
 }
 
 /** The stored draft with the changes a call sends, checked for shape as if it had been sent whole. */
@@ -2876,7 +2882,7 @@ function changedDraft(
   const { draft: changed, changed: any, problems: unfit } = applyDraftChanges(base.draft, args as DraftChanges, missingFigures(base.warnings));
   if (!any) throw new McpToolError("INVALID_ARGUMENTS", { fields: unfit });
   const draft = { ...changed, idempotency_key: String(args.idempotency_key) };
-  const problems = draftShapeProblems(draft);
+  const problems = namedPaths(draft, draftShapeProblems(draft));
   if (problems.length) throw new McpToolError("INVALID_ARGUMENTS", { fields: problems });
   return { draft, unfit };
 }
@@ -3012,7 +3018,7 @@ async function handleSaveTeardownReport(
   const notServed = await serverFailures(ports, reg, plan, coverage);
 
   const warnings: DraftProblem[] = [
-    ...lengthCheck.soft,
+    ...namedPaths(draft, lengthCheck.soft),
     ...readerWarnings(draft, answers),
   ];
   const saveable = isCompleteDraft(draft, plan.mode);
@@ -3057,10 +3063,7 @@ async function handleSaveTeardownReport(
       ok,
       complete,
       draft_id: draftId,
-      errors,
-      warnings,
-      figures: resolved.shown,
-      ...(draft.one_pager || draft.chapters?.length ? { lengths: lengthCheck.lengths } : {}),
+      ...checkResult(draft, { errors, warnings, lengths: lengthCheck.lengths, shown: resolved.shown }),
     };
     if (!saving) {
       await ports.siteResearch.saveTask({
@@ -3082,7 +3085,7 @@ async function handleSaveTeardownReport(
         }),
       );
     }
-    return okOutcome(checked, { notices, ...(next.length ? { next } : {}) });
+    return okOutcome(replyToCall(checked, sent, base?.figures), { notices, ...(next.length ? { next } : {}) });
   }
 
   const teardownId = randomUUID();
@@ -3195,7 +3198,7 @@ async function handleGetTaskResult(
     );
   }
   if (task.status === "failed") return taskFailedOutcome(task);
-  // A checked draft is kept with its check; the reply gives the check alone
+  // A checked draft is kept with its check; the reply gives the check alone, with every figure of the draft
   const { draft: _draft, ...checked } = task.result ?? {};
   const result = task.tool === "save_teardown_report" ? checked : (task.result ?? {});
   return okOutcome({
