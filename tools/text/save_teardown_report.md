@@ -167,7 +167,7 @@ Positive constant (> 0) for a `calc` row only (such as 12 for months in a year);
 
 ### figures[].rows[].refs
 
-Evidence ids (such as e12) behind the `text` cells of this row. Give them on every row that types a price, count, date or other fact to check; a cell with a `ref` brings its own. Those readers can open become numbers at the end of the row. A finding (`f:finding_id`) or data question (`b:<question id>`) works too, even one that found nothing, but only its first evidence shows. Good: `{"label":"Pro","cells":[{"text":"$12 a month, paid yearly"}],"refs":["e12"]}`. Only for `table`, `probe_log`, `build_plan` and `bull_bear`; a `bull_bear` shows them on the side without a `ref`, or else on both.
+Evidence ids (such as e12) behind the `text` cells of this row. Give them on every row that types a price, count, date or other fact to check; a cell with a `ref` brings its own. The ones readers can open become numbers at the end of the row. A finding (`f:finding_id`) or data question (`b:<question id>`) works too, even one that found nothing, but only its first evidence shows. Good: `{"label":"Pro","cells":[{"text":"$12 a month, paid yearly"}],"refs":["e12"]}`. Only for `table`, `probe_log`, `build_plan` and `bull_bear`; a `bull_bear` shows them on the side without a `ref`, or else on both.
 
 ### figures[].rows[].verdict
 

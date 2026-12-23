@@ -108,6 +108,13 @@ test("a finding that nothing was found is a source as good as any, though a cell
   }
 });
 
+test("a side of a contrast reads a finding as its sentence and a data question as its value", async () => {
+  const sides = figure("bull_bear", [row("Visits", [{ ref: "f:visits" }, { ref: "b:traffic.visits" }])], { columns: ["Then", "Now"], relation: "claim_vs_record" });
+  const { figures, problems } = await resolve(sides);
+  assert.deepEqual(problems, []);
+  assert.deepEqual(figures[0].resolved.cells[0].map(({ display }) => display), ["Statement of visits.", "40,000 visits per month"]);
+});
+
 test("rows of words take refs, and rows of numbers bring their sources with their values", () => {
   const cited = { refs: ["e3"] };
   const two = { columns: ["Now", "Then"] };
