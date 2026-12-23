@@ -49,6 +49,8 @@ interface CardItem {
 interface Card {
   key: string;
   author: QuoteAuthor;
+  /** One of the quotes has the title in front, see quotesTitle. */
+  told: boolean;
   source: Source | undefined;
   /** Details of the post, from the first quote here that has them. */
   post: QuotePost | undefined;
@@ -284,8 +286,8 @@ export function QuoteCards({ figure }: { figure: Extract<Figure, { type: "quotes
     const title = titles.get(id);
     // The name of the site stands in for a missing title, and says nothing new
     const read = quoteAuthor(url, item.speaker, title === source?.name ? undefined : title);
-    const known = item.post ? postAuthor(item.post, read) : read;
-    const author = quotesTitle(item.text, known) ? { ...known, context: null } : known;
+    const author = item.post ? postAuthor(item.post, read) : read;
+    const told = quotesTitle(item.text, author);
     // One card per page on websites and on X, per author everywhere else, and per video of a channel
     const { platform } = author;
     const page =
@@ -299,13 +301,15 @@ export function QuoteCards({ figure }: { figure: Extract<Figure, { type: "quotes
       // Some sources of a page may lack its title, so it comes from the first one that has it
       if (!last.author.context && author.context)
         last.author = { ...last.author, context: author.context };
+      if (told && author.context === last.author.context) last.told = true;
       if (!last.post && item.post) last.post = item.post;
-    } else cards.push({ key, author, source, post: item.post, items: [{ item, index, url }] });
+    } else cards.push({ key, author, told, source, post: item.post, items: [{ item, index, url }] });
   });
   return (
     <div className="rq-qcards" data-many={cards.length > 2 || undefined}>
       {cards.map((card) => {
-        const { author, source, post } = card;
+        const { source, post } = card;
+        const author = card.told ? { ...card.author, context: null } : card.author;
         const { person, primary, secondary, icon } = cardHead(author, source);
         // A single store review shows its stars in the corner; several on one card keep them below
         const stars =

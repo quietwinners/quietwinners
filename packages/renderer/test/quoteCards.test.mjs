@@ -259,6 +259,18 @@ test("so is the title of a post or an article that the quote has in front", () =
   }
 });
 
+test("a card with several quotes has no title either when one of them has it in front", () => {
+  const titled = { url: "https://blog.example/post", title: "Our first year" };
+  const whole = { ...titled, quote: "Our first year\n\nIt went well." };
+  const part = { ...titled, quote: "It went well." };
+  for (const lines of [[whole, part], [part, whole]])
+    assert.deepEqual(cards(lines).map(({ context, quotes }) => [context, quotes]), [[null, 2]]);
+  // The title of another post by the same author is not the one on the card
+  const thread = (n, title, quote) => ({ url: `https://www.reddit.com/r/SaaS/comments/${n}/x/`, author: "Dana", title, quote });
+  const two = cards([thread(1, "Day one", "It works."), thread(2, "Day two", "Day two\n\nIt broke.")]);
+  assert.deepEqual(two.map(({ context, quotes }) => [context, quotes]), [["Day one", 2]]);
+});
+
 test("a video without a known channel is nobody's, and is not named after the site", () => {
   const [card] = cards([{ url: VIDEO }]);
   assert.deepEqual(

@@ -2826,9 +2826,9 @@ function mostCommon(values: readonly string[]): string | null {
 const hyphenated = (text: string) => `-${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-")}-`;
 
 /**
- * Title of a page from those its sources give. In a store that can be the title of a review. So the
- * ones with the name of the app come first there, which most addresses have, and then those without
- * a date, which every review has. A page with nothing but reviews goes by what it lists.
+ * Title of a page from those its sources give. In a store that can be the title of a review, which
+ * all have a date. So the ones with the name of the app come first there, which most addresses have,
+ * and those without a date before the others. A page with nothing but reviews goes by what it lists.
  */
 function pageTitle(
   page: readonly Source[],
@@ -2839,9 +2839,11 @@ function pageTitle(
   const url = page[0]?.url;
   if (!url || !storeOfUrl(url)) return mostCommon(titlesOf(page));
   const app = /\/app\/([^/]+)\/id\d/.exec(pageAddress(url))?.[1];
-  const named = titlesOf(page).filter((title) => app && hyphenated(title).includes(hyphenated(app)));
-  if (named.length) return mostCommon(named);
   const undated = page.filter((source) => !source.published_at);
+  for (const sources of [undated, page]) {
+    const named = titlesOf(sources).filter((title) => app && hyphenated(title).includes(hyphenated(app)));
+    if (named.length) return mostCommon(named);
+  }
   return undated.length ? mostCommon(titlesOf(undated)) : reportText(locale)("question.store.reviews");
 }
 

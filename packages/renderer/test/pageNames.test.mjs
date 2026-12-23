@@ -201,6 +201,10 @@ test("the page of an app goes by the app, and one with nothing but reviews by wh
     [`${APPLE}/go/id1`, "Go: the game"],
   ])
     assert.deepEqual(named(url, review("e3", title, url)).beside(["e1"]), [title], url);
+  // A review can have the name in its title too, but the page itself seldom has a date
+  const ACME = `${APPLE}/acme-labels/id1`;
+  const angry = ["e1", "e2"].map((id) => review(id, "Acme Labels is a scam", ACME));
+  assert.deepEqual(report([...angry, line("e3", { url: ACME, title: "Acme Labels" })]).beside(["e1"]), ["Acme Labels"]);
   // Without one, by what is not a review
   for (const url of [`${APPLE}/id1`, "https://play.google.com/store/apps/details?id=com.acme"]) {
     assert.deepEqual(named(url, line("e3", { url, title: "Acme Labels" })).beside(["e1"]), ["Acme Labels"], url);
