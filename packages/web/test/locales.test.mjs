@@ -44,7 +44,7 @@ describe("@quietwinners/web locales", () => {
       assert.ok(enKeys.length >= 200, `Expected at least 200 web keys, got ${enKeys.length}`);
       assert.deepEqual(
         SUPPORTED_LOCALES,
-        ["en", "zh-Hans", "zh-Hant", "ja", "ko", "es", "pt-BR"],
+        ["en", "es", "pt-BR", "ja", "ko", "zh-Hans", "zh-Hant"],
       );
       assert.equal(LOCALE_OPTIONS.length, SUPPORTED_LOCALES.length);
 

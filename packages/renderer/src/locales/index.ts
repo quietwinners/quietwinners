@@ -17,24 +17,28 @@ export interface LocaleOption {
   readonly label: string;
 }
 
+/**
+ * Menus list languages in this order: the default first, then Latin-script languages by the
+ * alphabetical order of their own names, then the rest with both Chinese scripts together.
+ */
 export const SUPPORTED_LOCALES: readonly SupportedLocale[] = [
   "en",
-  "zh-Hans",
-  "zh-Hant",
-  "ja",
-  "ko",
   "es",
   "pt-BR",
+  "ja",
+  "ko",
+  "zh-Hans",
+  "zh-Hant",
 ];
 
 export const LOCALE_OPTIONS: readonly LocaleOption[] = [
   { code: "en", label: "English" },
-  { code: "zh-Hans", label: ZH_HANS_LOCALE_LABEL },
-  { code: "zh-Hant", label: ZH_HANT_LOCALE_LABEL },
-  { code: "ja", label: JA_LOCALE_LABEL },
-  { code: "ko", label: KO_LOCALE_LABEL },
   { code: "es", label: ES_LOCALE_LABEL },
   { code: "pt-BR", label: PT_BR_LOCALE_LABEL },
+  { code: "ja", label: JA_LOCALE_LABEL },
+  { code: "ko", label: KO_LOCALE_LABEL },
+  { code: "zh-Hans", label: ZH_HANS_LOCALE_LABEL },
+  { code: "zh-Hant", label: ZH_HANT_LOCALE_LABEL },
 ];
 
 export const RENDERER_LOCALES: Readonly<Record<SupportedLocale, Readonly<Record<string, string>>>> = {

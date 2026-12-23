@@ -14,6 +14,7 @@ import {
   resolveLocaleFromAcceptLanguage,
   SUPPORTED_LOCALES,
 } from "../dist/locales/index.js";
+import { REPORT_LANGUAGES } from "../dist/report/lib/langs.js";
 import { renderDashboardHtml, renderSiteResearchHtml } from "../dist/ssr.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -35,9 +36,10 @@ describe("@quietwinners/renderer locales", () => {
     assert.ok(enKeys.length >= 200, `Expected at least 200 keys, got ${enKeys.length}`);
     assert.deepEqual(
       SUPPORTED_LOCALES,
-      ["en", "zh-Hans", "zh-Hant", "ja", "ko", "es", "pt-BR"],
+      ["en", "es", "pt-BR", "ja", "ko", "zh-Hans", "zh-Hant"],
     );
-    assert.equal(LOCALE_OPTIONS.length, SUPPORTED_LOCALES.length);
+    assert.deepEqual(LOCALE_OPTIONS.map(({ code }) => code), SUPPORTED_LOCALES);
+    assert.deepEqual(REPORT_LANGUAGES.map(({ code }) => code), SUPPORTED_LOCALES);
 
     for (const locale of SUPPORTED_LOCALES) {
       const dict = RENDERER_LOCALES[locale];

@@ -1,14 +1,15 @@
 // Languages a report can be written in. Data uses `code` (BCP 47), the interface uses `ui_locale`;
-// this table is the only place the two are mapped. The first entry is the default language.
+// this table is the only place the two are mapped. The first entry is the default language; the
+// order matches SUPPORTED_LOCALES in ../../locales/index.ts.
 
 export const REPORT_LANGUAGES = [
   { code: "en", ui_locale: "en" },
-  { code: "zh-Hans", ui_locale: "zh-CN" },
-  { code: "zh-Hant", ui_locale: "zh-TW" },
-  { code: "ja", ui_locale: "ja" },
-  { code: "ko", ui_locale: "ko" },
   { code: "es", ui_locale: "es" },
   { code: "pt-BR", ui_locale: "pt-BR" },
+  { code: "ja", ui_locale: "ja" },
+  { code: "ko", ui_locale: "ko" },
+  { code: "zh-Hans", ui_locale: "zh-CN" },
+  { code: "zh-Hant", ui_locale: "zh-TW" },
 ] as const;
 
 export type Lang = (typeof REPORT_LANGUAGES)[number]["code"];
