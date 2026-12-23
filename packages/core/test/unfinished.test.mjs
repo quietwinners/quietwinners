@@ -9,6 +9,7 @@ import {
   coverageOf,
   defaultRegistry,
   foldNotes,
+  itemsAnswered,
   mcpErrorEntry,
   nextPlanStatus,
   notesTakenOver,
@@ -227,4 +228,13 @@ test("what an on-demand source still costs shrinks with the research that is lef
   assert.equal(items([...research.slice(1), "social.mentions"], { "social.mentions": 9 })["social.mentions"], 1);
   // All research done: nothing more is asked
   assert.equal(items([...research, "social.mentions"], { "social.mentions": 9 })["social.mentions"], undefined);
+
+  // What was asked is read off the answers: one per item while they are fresh, and an answer to the
+  // whole question leaves nothing to ask
+  const rival = (param, patch = {}) => finding("traffic.rivals", { param, ...patch });
+  const count = (...answers) => itemsAnswered(reg, answers, NOW).get("traffic.rivals");
+  assert.equal(count(), undefined);
+  assert.equal(count(rival("a.com"), rival("b.com", { status: "not_found" }), rival("c.com", { asOf: "2025-01-01" })), 2);
+  const none = count(rival("a.com"), rival(null, { status: "not_applicable" }), rival("b.com"));
+  assert.equal(items(["traffic.rivals"], { "traffic.rivals": none })["traffic.rivals"], undefined);
 });

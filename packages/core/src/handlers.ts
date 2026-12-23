@@ -47,6 +47,7 @@ import {
   outlivedDirections,
   candidateDirections,
   coverageOf,
+  itemsAnswered,
   findingIsFresh,
   requirementGaps,
   type SiteResearchCoverage,
@@ -629,18 +630,9 @@ function planWork(
   const findings = input.findings.filter((f) => f.state === "valid");
   const coverage = coverageOf(reg, findings, now);
   const scopeReq = scopeRequirement(reg, scope, hostCaps);
-  const lookUpAgain = questionsToLookUpAgain(
-    reg,
-    scope,
-    scopeReq,
-    open && { id: open.id, lookUpAgain: open.scope.force_refresh_questions },
-    findings,
-  );
-  // Each item asked of an on-demand source leaves an answer of its own
-  const asked = new Map<string, number>();
-  for (const f of findings) {
-    if (f.param !== null) asked.set(f.question, (asked.get(f.question) ?? 0) + 1);
-  }
+  const unfinished = open && { id: open.id, lookUpAgain: open.scope.force_refresh_questions };
+  const lookUpAgain = questionsToLookUpAgain(reg, scope, scopeReq, unfinished, findings);
+  const asked = itemsAnswered(reg, unfinished ? countedFindings(findings, unfinished) : findings, now);
   const quoteFor = (again: readonly string[]) => {
     const delta = planDelta(reg, scopeReq, (q) => coverage.level(q), { forceRefreshQuestions: again });
     return {

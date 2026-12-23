@@ -157,7 +157,7 @@ Errors: `INVALID_ARGUMENTS`, `SITE_RESTRICTED`, `DAILY_FREE_LIMIT_REACHED`, `FRE
 
 **Plan and quote a site teardown**
 
-Plan and price a teardown of a website: the questions to answer, the research cards to hand out and the data collected automatically. Read-only: nothing is spent until `confirm_teardown_plan`. For the main agent.
+Plan and price a Quiet Winners teardown of a website: questions to answer, research cards to hand out and data collected automatically. Read-only: nothing is spent until `confirm_teardown_plan`. For the main agent.
 
 Use when the user asks to tear down a site, see how it grew or makes money, or decide whether to build one, also when a teardown of it was started before: what is known is reused and only the rest priced. Default `mode` is `full`, or the scope of what is `unfinished`; set it only for entry angles (`find-a-direction`), a fast check (`quick`), or `focus`. For traffic or age alone use `lookup_site_traffic`.
 
