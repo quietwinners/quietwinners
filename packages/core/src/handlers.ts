@@ -1086,7 +1086,7 @@ async function executeConfirmPlan(
 
   const next: McpNextStep[] = [nextStep("CHECK_TASK", { task_id: taskId })];
   if (cards.length) {
-    next.push(nextStep("DISPATCH_CARDS", { plan_id: planId }));
+    next.push(nextStep("DISPATCH_CARDS", { site: payload.host, plan_id: planId }));
   }
   return okOutcome(responseValue, { next });
 }
@@ -1305,7 +1305,8 @@ async function handleGetSiteResearch(
   const next: McpNextStep[] = [];
   const readyCards = (value.overview as { ready_cards?: string[] } | undefined)?.ready_cards ?? [];
   if (plan && isOpenPlanStatus(plan.status) && readyCards.length) {
-    next.push(nextStep("DISPATCH_CARDS", { plan_id: plan.id, cards: readyCards }));
+    // The overview names the cards; these are the arguments every one of them starts with
+    next.push(nextStep("DISPATCH_CARDS", { site: site.host, plan_id: plan.id }));
   }
   if (plan) {
     if (plan.status === "collecting" && plan.taskId) {

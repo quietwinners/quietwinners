@@ -7,9 +7,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 
-import { validateToolResult } from "@quietwinners/core";
+import { formatMcpToolOutcome, validateToolResult } from "@quietwinners/core";
 
 import { createLocalRuntime } from "../dist/runtime.js";
+import { answerOpenQuestions, nextStepProblems } from "./helpers.mjs";
 
 const PAGES = {
   "/": `<!doctype html><html><head><title>Label Maker</title><meta property="og:site_name" content="Label Maker">
@@ -52,6 +53,7 @@ function open() {
     const out = await runtime.dispatch(name, args);
     assert.equal(out.type, "ok", JSON.stringify(out));
     assert.equal(validateToolResult(name, { ...out.value, ...(out.notices ? { notices: out.notices } : {}), ...(out.next ? { next: out.next } : {}), versions: { registry: runtime.registry.version, interface: "1.0.0", min_skill_version: null } }), null);
+    for (const step of out.next ?? []) assert.deepEqual(nextStepProblems(step), [], `${name}: the arguments of ${step.hint}`);
     return out;
   };
   const close = () => {
@@ -110,6 +112,61 @@ describe("one card from start to follow-up", () => {
         ["pricing.plans", true],
       ]);
       assert.deepEqual([card.unfinished, card.leads, card.dead_ends, card.answered], [[], [], [], []]);
+    } finally {
+      close();
+    }
+  });
+
+  it("names the ready cards in the reply, and points to them with arguments an agent can copy", async () => {
+    const { call, close } = open();
+    try {
+      const { planId, out } = await confirmed(call);
+      const args = { site: "example.com", plan_id: planId };
+      const handOut = (reply) => reply.next?.find((n) => n.hint === "DISPATCH_CARDS");
+      assert.deepEqual(handOut(out).args, args);
+
+      const overview = await call("get_site_research", { ...args, detail: "overview" });
+      const ready = overview.value.overview.ready_cards;
+      assert.ok(ready.length > 1, JSON.stringify(ready));
+      assert.deepEqual(handOut(overview).args, args);
+      // The reply is text alone, so the names have to be in it
+      const reply = formatMcpToolOutcome("get_site_research", overview);
+      assert.equal("structuredContent" in reply, false);
+      assert.deepEqual(JSON.parse(reply.content[0].text).overview.ready_cards, ready);
+
+      // Taken as they are, and with the name of a card they start that card
+      await call("get_site_research", handOut(overview).args);
+      for (const card of ready) {
+        const started = await call("get_site_research", { ...handOut(overview).args, detail: "card", card });
+        assert.equal(started.value.card.card, card);
+      }
+
+      // Every ready card is with an agent now, so there is none to hand out
+      const later = await call("get_site_research", { ...args, detail: "overview" });
+      assert.deepEqual(later.value.overview.ready_cards, []);
+      assert.equal(handOut(later), undefined);
+    } finally {
+      close();
+    }
+  });
+
+  it("hands out no card of a plan that is closed, or that has none", async () => {
+    const { runtime, call, close } = open();
+    try {
+      const hints = (reply) => (reply.next ?? []).map((n) => n.hint);
+      const { planId } = await confirmed(call);
+      await call("confirm_teardown_plan", { action: "cancel", plan_id: planId });
+      const closed = await call("get_site_research", { site: "example.com", plan_id: planId, detail: "overview" });
+      assert.ok(closed.value.overview.ready_cards.length > 0);
+      assert.equal(hints(closed).includes("DISPATCH_CARDS"), false);
+
+      // Everything was answered by an earlier plan
+      const earlier = await confirmed(call, { mode: "quick" });
+      await answerOpenQuestions(runtime, earlier.planId);
+      await call("confirm_teardown_plan", { action: "cancel", plan_id: earlier.planId });
+      const again = await confirmed(call, { mode: "quick" });
+      assert.deepEqual(again.cards, []);
+      assert.equal(hints(again.out).includes("DISPATCH_CARDS"), false);
     } finally {
       close();
     }
@@ -326,7 +383,8 @@ describe("one card from start to follow-up", () => {
       const before = await call("get_site_research", { site: "example.com", plan_id: planId, detail: "overview" });
       assert.deepEqual(before.value.overview.open_leads.map((l) => l.lead_id), ["l1"]);
       assert.equal(before.value.overview.ready_cards.includes("pricing"), false);
-      assert.ok(before.next.some((n) => n.hint === "DISPATCH_CARDS" && n.args.cards.includes("origin")));
+      assert.ok(before.value.overview.ready_cards.includes("origin"));
+      assert.deepEqual(before.next.find((n) => n.hint === "DISPATCH_CARDS").args, { site: "example.com", plan_id: planId });
 
       const unknown = await call("record_findings", { plan_id: planId, settle_leads: [{ lead_id: "l1", decision: "parked", note: "waits for revenue" }] });
       assert.equal(unknown.value.summary, "1 lead settled.");
