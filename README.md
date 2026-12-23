@@ -30,7 +30,7 @@ Run a structured teardown on any website using Quiet Winners data and methods in
 
 For targeted questions, pass `focus` shortcuts (such as `how-much-it-makes`) without `mode` to research only those angles, store findings in private site research for reuse, answer directly in chat, and close the plan cleanly without saving a full report — or combine `focus` with `find-a-direction` or `full` (never `quick`). See [docs/tools.md](docs/tools.md) for every tool and parameter.
 
-Before spending credits, your agent shows the quote and your balance and waits for approval. Once confirmed, work stays within the plan's credit cap. Verified evidence and findings stay in your private site research for that site (reused on future follow-up teardowns), and finished reports save to **My reports** on [quietwinners.com](https://quietwinners.com), visible only to your account.
+Before spending credits, your agent shows the quote and your balance and waits for approval. Once confirmed, work stays within the plan's credit cap. Evidence and findings stay in your private site research for that site (reused on future follow-up teardowns), and finished reports save to **My reports** on [quietwinners.com](https://quietwinners.com), visible only to your account.
 
 ### Build and evolve growth playbooks
 
