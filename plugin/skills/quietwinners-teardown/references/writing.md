@@ -29,7 +29,7 @@ Keep `headline` under 20 words and each field to one sentence of about 30 words 
 
 - Cite `[e12]` or `[e12, e15]` on every factual sentence in the five fields; leave IDs out of `headline` and `[fig:...]` out of `one_pager`.
 - Key numbers already sit beside `one_pager` on the web, so focus on *why* it grew, *which* channels worked, and *how firm* revenue is instead of reciting raw figures.
-- State revenue basis (verified, self-reported, or estimated) once in `one_pager.revenue`; do not repeat that label later.
+- State revenue basis (verified, self-reported, or estimated) once, in `one_pager.revenue`.
 
 ### Words for key facts and scores (`cover_lines`, `score_basis`)
 
@@ -115,8 +115,8 @@ Each rule gives the point, why it matters, and a fresh Bad/Good example using re
 
 ### 4. Headline: real contrast only, include revenue when known
 
-- Rule: Pair two facts that surprise together (often modest traffic beside steady revenue); otherwise state plainly what the site does and earns. Include revenue when known. Leave qualifiers ("about", "estimated", "self-reported") out of `headline` and state them once below. Never invent numbers, confuse funding with revenue, pass monthly as annual, round up, attach unverified negative labels, or promise earnings.
-- Why: A headline earns the next sentence; hype and hedge-heavy lines get skipped.
+- Rule: Pair two facts that surprise together (often modest traffic beside steady revenue); otherwise state plainly what the site does and earns. Include revenue when known. When it is an estimate that clashes with another number about the site, such as how many users the owner claims, lead with a fact that holds either way and give both numbers in the body. Leave qualifiers ("about", "estimated", "self-reported") out of `headline` and state them once below. Never invent numbers, confuse funding with revenue, pass monthly as annual, round up, attach unverified negative labels, or promise earnings.
+- Why: A headline earns the next sentence; hype and hedge-heavy lines get skipped. It has no room to explain a doubt, so a number there reads as settled.
 - Bad: "A hidden-gem self-reported ~$9K/mo passive-income machine anyone can clone effortlessly."
 - Good: "example.com generates custom funeral programs from family photos and earns $9,000 a month on 14,000 visits."
 
@@ -267,7 +267,7 @@ Link a figure the same way wherever it comes up again. Readers see a link as a n
 
 ## Citing evidence
 
-- Syntax: `[e12]` or `[e12, e15]`, never `[e12][e15]`. Cite every factual sentence in chapters and the five `one_pager` fields (none in `headline`; skip transitions and common knowledge per Rule 2).
+- Syntax: `[e12]` or `[e12, e15]`, never `[e12][e15]`. Cite every factual sentence in chapters and the five `one_pager` fields (skip transitions and common knowledge per Rule 2).
 - The server checks structure, evidence IDs, figure placement, and lengths, and refuses a score without its `score_basis` or a starter prompt outside a code block. It cannot check the numbers in your prose: verify those against site research yourself.
 - No facts outside site research.
 - Quotes: put verbatim original-language quotes in `quotes` figures or quote cells (`table`/`bull_bear`/`probe_log`); paraphrase into `language` with citations in prose.
@@ -275,7 +275,7 @@ Link a figure the same way wherever it comes up again. Readers see a link as a n
 ## Language notes
 
 - Choosing `language`: pass a BCP 47 tag matching the user's language (`en`, `zh-Hans`, `zh-Hant`, `ja`, `ko`, `es`, `pt-BR`, etc.). The web UI and renderer support those seven languages directly; other languages follow Rules 9 and 10.
-- English drafts: follow Rule 6 for address, Rule 8 for headings and figure titles, and standard money shorthand (`$53K/month`, `$1.2M/year`).
-- Chinese drafts: follow Rule 6 (no second-person pronoun; name readers or builders with plain nouns). Keep subtitles and headings within 14 characters using natural Chinese wording — no coined compounds, stiff four-character idioms, or translated clause patterns. Use standard ten-thousand and hundred-million units and full-width Chinese sentence punctuation.
-- Japanese, Korean, Spanish, Portuguese, and other languages: follow each language's own natural heading, register, and punctuation habits rather than mirroring English phrasing.
+- English drafts: use standard money shorthand (`$53K/month`, `$1.2M/year`).
+- Chinese drafts: keep subtitles and headings within 14 characters using natural Chinese wording — no coined compounds, stiff four-character idioms, or translated clause patterns. Use standard ten-thousand and hundred-million units and full-width Chinese sentence punctuation.
+- Japanese, Korean, Spanish, Portuguese, and other languages: follow each language's own heading, register, and punctuation habits.
 - All languages: replace research shorthand from findings with everyday wording, and keep proper nouns (product, platform, and personal names) in their original spelling.

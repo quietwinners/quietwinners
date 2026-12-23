@@ -7,6 +7,7 @@ import {
   type Level,
   LEVEL_NAME,
   LEVEL_RANK,
+  mergeRequirements,
   type Registry,
   type Requirement,
   sortedIds,
@@ -60,6 +61,44 @@ export function judgmentInputs(reg: Registry, unit: JudgmentUnit, level: Level):
   return out;
 }
 
+/**
+ * Answers a judgment reads when site research has them, from the registry's context rules. They never
+ * count as missing: a plan that does not ask for them gains no question, and the judgment runs without.
+ */
+export function optionalJudgmentInputs(reg: Registry, unit: JudgmentUnit, level: Level): Requirement {
+  const needed = judgmentInputs(reg, unit, level);
+  const out: Requirement = new Map();
+  for (const rule of reg.contextRules) {
+    if (reg.questions.get(rule.question)?.unit !== unit || rule.at > level) continue;
+    for (const [id, l] of rule.targets) {
+      if (reg.questions.get(id)?.unit !== unit && (needed.get(id) ?? 0) < l) bump(out, id, l);
+    }
+  }
+  return out;
+}
+
+/** Everything a judgment reads: the answers it needs, and those it takes when they are there. */
+export function judgmentReads(reg: Registry, unit: JudgmentUnit, level: Level): Requirement {
+  return mergeRequirements(judgmentInputs(reg, unit, level), optionalJudgmentInputs(reg, unit, level));
+}
+
+/**
+ * Optional answers the plan asks for and does not have yet. A judgment is worth holding back for them:
+ * made without them it would have to be made again, and a plan allows few runs.
+ */
+export function awaitedInputs(
+  reg: Registry,
+  required: Readonly<Record<string, "quick" | "deep">>,
+  coverage: Pick<SiteResearchCoverage, "level">,
+  unit: JudgmentUnit,
+  level: Level,
+): string[] {
+  return sortedIds(reg, optionalJudgmentInputs(reg, unit, level).keys()).filter((id) => {
+    const planned = required[id];
+    return !!planned && coverage.level(id) < LEVEL_RANK[planned];
+  });
+}
+
 export function missingInputs(
   reg: Registry,
   inputs: ReadonlyMap<string, Level>,
@@ -86,7 +125,10 @@ export function judgmentsReadyToRun(
     const planned = plannedJudgmentQuestions(reg, required, unit);
     if (only && ![...planned.keys()].some((id) => only.has(id))) continue;
     if ([...planned].every(([id, l]) => coverage.level(id) >= l)) continue;
-    if (inputsRequired && missingInputs(reg, judgmentInputs(reg, unit, level), coverage).length) continue;
+    if (inputsRequired) {
+      if (missingInputs(reg, judgmentInputs(reg, unit, level), coverage).length) continue;
+      if (awaitedInputs(reg, required, coverage, unit, level).length) continue;
+    }
     out.push({ unit, level });
   }
   return out;
