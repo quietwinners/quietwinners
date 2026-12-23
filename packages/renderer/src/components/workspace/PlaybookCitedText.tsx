@@ -49,7 +49,9 @@ export function buildQuoteHref(
   if (words.length >= 12) {
     directive = `${encodeTextFragmentPart(words.slice(0, 5).join(" "))},${encodeTextFragmentPart(words.slice(-5).join(" "))}`;
   } else if (words.length <= 2 && target.length > 44) {
-    directive = `${encodeTextFragmentPart(target.slice(0, 16))},${encodeTextFragmentPart(target.slice(-16))}`;
+    // Whole characters: encodeURIComponent throws on half an emoji
+    const chars = [...target];
+    directive = `${encodeTextFragmentPart(chars.slice(0, 16).join(""))},${encodeTextFragmentPart(chars.slice(-16).join(""))}`;
   } else {
     directive = encodeTextFragmentPart(target);
   }

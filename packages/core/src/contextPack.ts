@@ -7,6 +7,7 @@ import type {
   StoredProjectDisposition,
   StoredProjectLog,
 } from "./projects.js";
+import { clip } from "./text.js";
 
 export const CONTEXT_PACKET_TOKEN_BUDGET = 800;
 
@@ -73,7 +74,7 @@ export function formatProjectContextMarkdown(
   if (playbooks.length && maxPlaybooks > 0) {
     lines.push("", "Playbooks:");
     for (const pb of playbooks.slice(0, maxPlaybooks)) {
-      const note = pb.note?.trim() ? `: ${pb.note.trim().slice(0, 120)}` : "";
+      const note = pb.note?.trim() ? `: ${clip(pb.note.trim(), 120)}` : "";
       lines.push(`- ${pb.playbookId} [${pb.status}]${note}`);
     }
   }
@@ -91,7 +92,7 @@ export function formatProjectContextMarkdown(
       if (!matched.length) continue;
       const shown = matched
         .slice(0, limits.maxDispositionsPerGroup)
-        .map((d) => (d.reason ? `${d.host} (${d.reason.slice(0, 60)})` : d.host));
+        .map((d) => (d.reason ? `${d.host} (${clip(d.reason, 60)})` : d.host));
       const extra =
         matched.length > limits.maxDispositionsPerGroup
           ? ` +${matched.length - limits.maxDispositionsPerGroup} more`
@@ -112,7 +113,7 @@ export function formatProjectContextMarkdown(
           ? `${log.logType}:${log.playbookId}=${log.playbookStatus ?? ""}`
           : log.logType;
       const hostPart = log.host ? ` [${log.host}]` : "";
-      lines.push(`- ${date} (${tag}${hostPart}, ${log.source}): ${log.note.slice(0, 140)}`);
+      lines.push(`- ${date} (${tag}${hostPart}, ${log.source}): ${clip(log.note, 140)}`);
     }
   }
 
@@ -126,9 +127,9 @@ export function trimContextPackToBudget(
 ): string {
   if (estimateApproxTokens(text) <= maxTokens) return text;
   const maxChars = Math.max(64, maxTokens * 4 - 4);
-  let trimmed = text.slice(0, maxChars).trimEnd();
+  let trimmed = clip(text, maxChars).trimEnd();
   while (trimmed.length > 32 && estimateApproxTokens(`${trimmed}...`) > maxTokens) {
-    trimmed = trimmed.slice(0, Math.floor(trimmed.length * 0.9)).trimEnd();
+    trimmed = clip(trimmed, Math.floor(trimmed.length * 0.9)).trimEnd();
   }
   return `${trimmed}...`;
 }
