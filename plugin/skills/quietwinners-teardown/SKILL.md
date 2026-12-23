@@ -103,7 +103,7 @@ When the server says it is self-hosted (no leaderboard, official report, traffic
 
 ## Resume
 
-In the conversation that confirmed the plan, such as after a compaction or when the user says to go on, do not quote or ask again: call `get_site_research` with `plan_id` and `detail` `overview`, then go on from your notes. If the id is lost, `get_account_credits` `active_plans` lists it (cloud version). Reread method files and [references/worker-brief.md](references/worker-brief.md) before recording: compaction restores this skill, not its references.
+In the conversation that confirmed the plan, such as after a compaction or when the user says to go on, do not quote or ask again: call `get_site_research` with `site`, `plan_id` and `detail` `overview`, then go on from your notes. If the id is lost, `get_account_credits` `active_plans` lists it (cloud version). Reread method files and [references/worker-brief.md](references/worker-brief.md) before recording: compaction restores this skill, not its references.
 
 In any other conversation the plan is not yours to work on, even when a reply shows its id. Call `plan_teardown`: it takes over all that was found, and the user chooses.
 

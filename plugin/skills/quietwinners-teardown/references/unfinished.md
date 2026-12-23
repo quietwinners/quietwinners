@@ -24,10 +24,11 @@ Three options, the recommended one first:
 | another scope than `unfinished` has | what they asked for / finish the unfinished one / not now | let it finish there / what they asked for, here / not now |
 | to start over | start over / finish it instead / not now | let it finish there / start over here / not now |
 
-- **Finish it**, **move it here**: the price and minutes of a quote without `mode`, `focus` and `start_over`. For moving, add that the other conversation stops and that what its agents have not saved yet is lost.
+- **Finish it**, **move it here**: the price and minutes of a quote without `mode`, `focus` and `start_over`.
 - **Start over**: the price and minutes in `unfinished.start_over`. Every question is looked up again; the old answers stay on file as older versions.
 - **What they asked for**: its own quote. It uses what the unfinished one found and ends it.
 - **Let it finish there**: nothing is started or paid for here.
+- Whatever starts here while the other conversation is still at work says so in the option itself: "stops the other conversation; what it has not saved yet is lost".
 
 Every option that costs something carries its price. When you lack one, call `plan_teardown` once more for it: quoting is free.
 
