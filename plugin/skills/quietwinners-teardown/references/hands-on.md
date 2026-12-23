@@ -19,12 +19,19 @@ This unit covers two `@deep`-only browser tests: `hands_on.core_flow` and `hands
      - Sign in yourself in the browser tab and let me know when ready so I can continue testing the logged-in core flow (never ask for credentials in chat; resume in the same browser session once signed in).
      - Skip signing in and record only what is visible while logged out.
   6. Note exact signup friction, free limits, and the exact click where a paywall or upgrade modal shows up; these notes also support `pricing.free_boundary`, `product.core`, and `conversion.path`.
-  7. **Screens the server cannot reach** (input turning into output, the result, a paywall that popped up, the workspace after sign-in): when the plan has a `mode` and your client can save images and run commands, save a few while you test and send them with `prepare_evidence_upload`. It costs no credits, and the images appear only in the user's own private report. Cite the returned `evidence_id` values in the finding, next to the written steps, so the writer finds them with that chapter.
+  7. **Save the screens that show how it works**: the server cannot reach them, and most are gone once you move on. Save each of these when it comes up:
+     - the first screen of the core action, ready for input;
+     - the screen with the result;
+     - a paywall, upgrade box or sign-in wall that interrupts the flow.
+
+     Good: a label maker's empty recipe form, the finished label, and the upgrade box behind "Download print PDF". Bad: only its template gallery, because that was open when the test ended.
+     - **Nothing to save** when the plan has no `mode`, when your client cannot save images or run commands, or when the core action is out of reach: it takes payment, an account the user chose not to use, or a device or data you do not have. The written steps are enough then. Look for no substitute screen, and do not bring up missing images, not even to explain them.
+     - **Send them** with `prepare_evidence_upload`: it costs no credits, and the images appear only in the user's own private report. Put the returned `evidence_id` values in the finding's `evidence`, next to the written steps: a writer who reads by chapter sees only what findings cite.
+     - **Tell a browser subagent beforehand** which screens to save and to give you the file paths: by the time it reports, the pages are gone. Sending them is yours.
      - After sign-in, capture only the core feature area: no email addresses, billing details, card numbers, API keys, personal settings, or other people's data. Tell the user which signed-in screens you are sending before you send them.
-     - A browser subagent saves the files and tells you where they are; sending them is yours.
      - If saving or sending is blocked or declined, go on with the written steps; never hold up the teardown for an image.
      - A self-hosted server captures nothing by itself, so send the homepage and pricing page there too.
-  8. Submit the walkthrough via `record_findings` with `kind: "observation"`, `url` (`http://` or `https://`, entry or final public URL), `steps` (up to 12 concise steps, max 300 chars each), and `logged_in`. The cloud version captures the home and pricing pages itself for a `full` teardown; when the key result or the paywall is on another public page, set `screenshot: true` on one or two such pages (each new capture costs credits).
+  8. Submit the walkthrough via `record_findings` with `kind: "observation"`, `url` (`http://` or `https://`, entry or final public URL), `steps` (up to 12 concise steps, max 300 chars each), and `logged_in`. The cloud version captures the home and pricing pages itself for a `full` teardown; when the key result or the paywall is on another public page and you sent no image of it, set `screenshot: true` on one or two such pages (each new capture costs credits).
 - **Required sources**: `browser_test`.
 - **Status**:
   - `supported` (`claim_type: "verified"`): the core flow ran to completion and produced (or clearly failed to produce due to product behavior) a first usable result.

@@ -1,12 +1,12 @@
 # Writing method
 
-A teardown report helps a founder, builder, or operator judge whether a site's demand is real, how it grew and earns money, and whether it is worth building something similar. Saved reports live privately in Quiet Winners **My reports**. Read this file in full before planning figures or drafting prose.
+A teardown report helps a founder, builder, or operator judge whether a site's demand is real, how it grew and earns money, and whether it is worth building something similar.
 
 ## Contents
 
 - Report structure: one-page conclusion, cover lines and score basis, key moments, modes, chapters
 - Writing rules: 14 of them
-- Lengths: hard and soft limits by language
+- Lengths: hard limits and chapter targets by language
 - Figures and how prose uses them
 - Citing evidence
 - Language notes
@@ -72,6 +72,15 @@ Use standard `key` values and English titles (or natural equivalents in `languag
 | `playbook` | `chapter-playbook` | Lessons and opportunities | Worth copying, and under what conditions? What failed or is fragile? Entry angles, checks, and winning pick? | `acquisition`, `deps`, `team.unfair_edge`, `directions`, `direction_verdict` |
 | `build` | `chapter-build` | Build a first version | What this version builds and how it differs? Starter prompt, build steps, launch blockers, and first users? | `product`, `hands_on`, `build`, `build_time` |
 
+### What the first four chapters explain
+
+Facts in a row leave the thinking to the reader. Besides answering its questions, each chapter explains the mechanism, compares it with rivals or with what people used before, and says what follows for someone entering this field. Word it as your reading of the cited facts; where the evidence shows only timing, say so (Rule 13).
+
+- `overview`: what made this possible (a skill, an audience, the timing), which of these its rivals lack, and what a newcomer would need instead.
+- `demand`: why people come back, and what makes them pay at that moment; how the free limit and the price compare with the alternatives; how much of this demand a new product could win.
+- `growth`: how one visit leads to the next, why that worked here and not for rivals, and which part works without the name or the audience.
+- `entry`: why someone picks one option over another, what each rival gave up to win on its point, and where that leaves room.
+
 ### Fixed section order for `playbook` and `build`
 
 The labels below define section order, not literal heading text. Write every section `heading` so a reader scanning the page gets the point (Rule 8):
@@ -113,7 +122,7 @@ Each rule gives the point, why it matters, and a fresh Bad/Good example using re
 
 ### 5. Cut defensive filler
 
-- Rule: Cut sentences written only to sound careful: pre-empting unlikely misreadings, repeating verification status after stating it once, calling estimates "for reference only", ending sections with "remains to be seen", or standalone lines saying only that data is missing. Mention a gap only when it changes the section's conclusion, in one brief clause: "no public X found" (searched and absent) or "X is currently unknown" (unverified).
+- Rule: Cut sentences written only to sound careful: pre-empting unlikely misreadings, repeating verification status after stating it once, calling estimates "for reference only", ending sections with "remains to be seen", or standalone lines saying only that data is missing. Mention a gap only when it changes the section's conclusion, in one brief clause: "no public X found" (searched and absent) or "X is currently unknown" (unverified). A sentence that explains, compares or draws a consequence is not filler.
 - Why: Hedging buries the point and slows down clear reading.
 - Bad: "It is worth noting that these earnings are only an estimate for reference purposes; exact bank records are unavailable, so actual revenue may vary and remains to be seen [e21]."
 - Good: "Estimated revenue is $11,000-$17,000/month based on visits and plan prices, though paid conversion is unknown [e21]."
@@ -183,10 +192,10 @@ Each rule gives the point, why it matters, and a fresh Bad/Good example using re
 
 ## Lengths
 
-### Hard limits and soft limits
+### Hard limits and chapter targets
 
 1. Hard limits (listed in `errors`): `one_pager` combined (excl. `[e...]`), `subtitle`, and `heading` block save.
-2. Soft limits (`SOFT_LIMIT_EXCEEDED`): chapter overages warn without blocking, and fail past 5x.
+2. A chapter target is about what a full chapter runs to: one that answers its questions and explains the answers usually lands between 60% and 100% of it. Going over warns (`SOFT_LIMIT_EXCEEDED`; past 5x fails), and under half brings a reminder (`CHAPTER_SHORT`). When a chapter comes out well short, go back to its questions and the findings you have not used. If the research holds no more, leave it short and say so when you report back; never pad.
 
 ### Limits by language
 
@@ -204,20 +213,13 @@ Use the column for the draft's `language`. The first three rows are hard limits,
 | `playbook` | 1690 | 1960 | 1940 | 1230 | 4820 | 3720 |
 | `build` (incl. starter prompt) | 2400 | 2780 | 2760 | 1750 | 6840 | 5280 |
 
-When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose repeating numbers already in a figure; (2) defensive filler (Rule 5); (3) background that does not change the conclusion.
+When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose that recites a figure's numbers; (2) defensive filler (Rule 5); (3) background that does not change the conclusion. Keep the analysis.
 
 ## Figures and how prose uses them
 
-### Workflow: check gaps, settle figures, then write prose
-
-1. Call `get_site_research` (`site`, `plan_id`, `views`, `detail: "gaps"`) to check `coverage.missing` (`not_found` is not a gap). Return fillable missing questions to the main agent before drafting and re-dispatch with the same `idempotency_key`; note unfillable gaps briefly per Rules 3 and 5.
-2. Fetch findings view by view (`detail: "findings"`), then, except on `quick`, the evidence once (`detail: "evidence"`, `limit: 100`), paginating until there is no `next_cursor`.
-3. Plan figures upfront and check them with `save_teardown_report` (`figures` only; poll `get_task_result` if `pending`). Lock figures from `figures[].shows`.
-4. Add `one_pager`, `cover_lines`, `timeline` (when `overview` is in scope), `chapters`, and `score_basis` around `shows` to the same draft (`draft_id`), sending only what is new or changed, until `ok` and `complete` are `true`. Then save with only `plan_id`, `idempotency_key`, and the last `draft_id` (saving completes the plan; unaccepted plans return `PLAN_CLOSED`).
-
 ### Choosing the right figure
 
-- Draw each dataset once in the chapter where it matters most; link `[fig:id]` inline elsewhere instead of redrawing.
+- Draw each dataset once, in the chapter where it matters most, and link to it from the others.
 - Prefer chart over table, and table over prose list, for trends, shares, or comparisons; skip figures for one or two numbers.
 - Place a `data_block` only for a block listed in `available_blocks` (its `summary` says what it draws). When `product-panel` is listed, put it in `overview`.
 - Wherever the evidence has people's own words on what users think, what they would pay, or how the founder tells it, draw them as `quotes`, as many as are worth reading. Slogans and price text do not count.
@@ -235,7 +237,7 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose repeating numbers alre
 | Conflicting or two-sided evidence | `bull_bear` with `relation`, 2 `columns` (left = first side of `relation`), row `result` | Tangling both sides in one paragraph |
 | People's own words (reviews, posts, interviews) | `quotes` with evidence IDs in `refs` | Scattering unattributed excerpts |
 | Computed metrics (visits * conversion * price, annualization) | `calc` (2-4 single-number `rows`, 1-3 `ops` left to right, named `result`) | Computing silently in prose |
-| Hands-on product flow (input, output, paywall) | `probe_log`, one step per row with `result` (`match`, `mismatch`, `untested`); omit sign-up/login | Screenshot walls |
+| Hands-on product flow (input, output, paywall) | `probe_log`, one step per row with `result` (`match`, `mismatch`, `untested`); omit sign-up/login. Its key moments can also have a `screenshot` each | Screenshots in place of the steps, or in a row with no text between |
 | Build roadmap | `build_plan`, one step per row with `step` (`work`, `wait`, `gate`) and its `time` (the person's own, never a coding assistant's hours); `not_in_first` for what the first version leaves out | Hours in `text` cells |
 | Screenshots or media saved as evidence (`has_media`) | `screenshot` or `media` with their evidence IDs in `refs` | Files that were never uploaded |
 | Search, page clusters, ads, or product panels | `data_block` (`seo-panel`, `cluster-panel`, `ads-panel`, `product-panel`) | Retyping panel data into a `table` |
@@ -252,14 +254,22 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose repeating numbers alre
 
 ### Pairing prose with figures
 
-- Place each figure once right after its first mention as a standalone `[fig:id]` paragraph in its `figures[].chapter` (inline `[fig:id]` links only; missing, duplicate, or wrong-chapter placement errors).
-- Use prose for what figures cannot show (*why*, *what it means*, *what changes the conclusion*) instead of repeating chart numbers.
+A figure is a step in the argument: the text leads into it and goes on from it.
+
+1. The paragraph before it says what it shows, with a key number or two, and links it inline with `[fig:id]`.
+2. The figure follows, placed once as a standalone `[fig:id]` paragraph in its `figures[].chapter` (missing, duplicate, or wrong-chapter placement errors).
+3. The text after it says why it is so and what it means for the conclusion, without reciting the rest of its numbers.
+
+- Bad: "Visits were 4,000 in March, 9,000 in April, 21,000 in May and 48,000 in June, see [fig:visits]." `[fig:visits]` (next topic)
+- Good: "Visits have more than doubled every month since March, to 48,000 in June ([fig:visits]) [e6]." `[fig:visits]` "The climb began when the site added a page for each ingredient, which bakers find through search [e12]. A newcomer needs no known name to copy that, only the ingredient data."
+
+Link a figure the same way wherever it comes up again. Readers see a link as a number ("Fig. 4") that the page assigns in reading order, so never write figure numbers yourself.
 
 ## Citing evidence
 
 - Syntax: `[e12]` or `[e12, e15]`, never `[e12][e15]`. Cite every factual sentence in chapters and the five `one_pager` fields (none in `headline`; skip transitions and common knowledge per Rule 2).
 - The server checks structure, evidence IDs, figure placement, and lengths, and refuses a score without its `score_basis` or a starter prompt outside a code block. It cannot check the numbers in your prose: verify those against site research yourself.
-- No facts outside site research; saved reports cannot be edited in place (save a copy with a fresh `idempotency_key`, or start a new plan for new findings).
+- No facts outside site research.
 - Quotes: put verbatim original-language quotes in `quotes` figures or quote cells (`table`/`bull_bear`/`probe_log`); paraphrase into `language` with citations in prose.
 
 ## Language notes

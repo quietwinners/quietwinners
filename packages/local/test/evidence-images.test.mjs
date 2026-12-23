@@ -183,8 +183,22 @@ describe("screenshots uploaded to a self-hosted server", () => {
         assert.equal(listed.title, "Label preview after pasting a recipe");
 
         await answerOpenQuestions(runtime, planId);
+        const reminders = ({ value }) =>
+          value.warnings
+            .filter(({ code }) => /^(CHAPTER_SHORT|FIGURE_NOT_LINKED|SCREENSHOT_NOT_USED)$/.test(code))
+            .map(({ code, problem }) => [code, problem.match(/`preview`|`overview`|e\d+ \(.*?\)/)?.[0]]);
+        const left = ["SCREENSHOT_NOT_USED", `${unused.evidence_id} (Not in the report)`];
+        const planned = await call("save_teardown_report", {
+          plan_id: planId,
+          idempotency_key: draft.idempotency_key,
+          figures: draft.figures,
+        });
+        assert.deepEqual(reminders(planned), [left]);
         const checked = await call("save_teardown_report", draft);
         assert.deepEqual(checked.value?.errors, [], JSON.stringify(checked));
+        // A short chapter, a figure nothing leads into and an image left out: the save below goes through all the same
+        assert.deepEqual(reminders(checked), [["CHAPTER_SHORT", "`overview`"], ["FIGURE_NOT_LINKED", "`preview`"], left]);
+        assert.equal(checked.value.ok, true);
         const saved = await call("save_teardown_report", {
           plan_id: planId,
           idempotency_key: draft.idempotency_key,

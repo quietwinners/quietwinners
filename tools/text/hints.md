@@ -102,15 +102,15 @@ Fix every item in `errors` and review `warnings`: call `save_teardown_report` wi
 
 ## SAVE_AFTER_CHECK
 
-The draft is checked but not saved yet. Call `save_teardown_report` with only `plan_id`, `idempotency_key`, and `draft_id` to save it to My reports.
+The draft is checked but not saved yet. Look through `warnings`, then call `save_teardown_report` with only `plan_id`, `idempotency_key`, and `draft_id` to save it to My reports.
 
 ## SHARE_LINK
 
-Give the user the returned `url` as a link in your reply. A report is saved in their My reports. A playbook is saved in their My playbooks: put the link on its title and do not repeat its content.
+Give the user the returned `url` as a link. A report is in their My reports: next, offer the moves worth saving, as the teardown skill says. A playbook is in their My playbooks: put the link on its title and do not repeat its content.
 
 ### Local
 
-Share the returned `url` with the user. It opens while the local viewer runs on this machine: it already does when this server was started with `quietwinners serve --mcp`; otherwise run `quietwinners serve` with the same data folder.
+Share the returned `url`. It opens while the local viewer runs, as it does if this server was started with `quietwinners serve --mcp`; otherwise run `quietwinners serve` with the same data folder. After a report, offer moves worth saving.
 
 ## OPEN_CONFIRM_PAGE
 

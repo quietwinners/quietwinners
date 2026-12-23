@@ -1,7 +1,7 @@
 // Teardown data collection for the self-hosted server: free public sources answer what they can,
 // every other question goes through the same provider routing as query_site_data. A Quiet Winners
-// data key is only ever asked with max_credits 0 here: it returns data that costs nothing (already
-// paid, or free) or a quote, and teardown collection never spends Quiet Winners credits.
+// data key is only ever asked with max_credits 0 here: it returns free data or a quote, and teardown
+// collection never spends Quiet Winners credits.
 import {
   APP_REVIEWS_QUESTION,
   askedFor,

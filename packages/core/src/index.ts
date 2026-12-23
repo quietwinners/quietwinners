@@ -8,6 +8,7 @@ export * from "./contract.js";
 export * from "./coverage.js";
 export * from "./draft.js";
 export * from "./draftChanges.js";
+export * from "./draftReminders.js";
 export * from "./evidenceDetail.js";
 export * from "./evidenceVisibility.js";
 export * from "./figureValues.js";
