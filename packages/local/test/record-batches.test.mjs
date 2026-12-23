@@ -81,6 +81,7 @@ describe("a batch of evidence and findings", () => {
       gone: ["https://no-such-host.example/plans", "The starter plan is free."],
       thread: ["https://www.reddit.com/r/startups/comments/1abc2de/acme/", "It kept losing my list."],
       video: ["https://www.youtube.com/watch?v=DXXhDS9tc00", "It costs ten dollars a week."],
+      smile: ["https://acme.example/reviews", "A nice \u{1f600} caf\u00e9 tool."],
     };
     fetched.length = 0;
     const evidence = Object.entries(quotes).map(([ref, [url, text]]) => ({ ref, kind: "quote", url, quote: text }));
@@ -105,6 +106,8 @@ describe("a batch of evidence and findings", () => {
     for (const [item, detail] of [
       [{ quote: undefined }, /needs its text/],
       [{ quote: " \n " }, /needs its text/],
+      [{ quote: "caf\u0000e9 con leche" }, /broken character/],
+      [{ quote: "a nice \ud83d tool" }, /broken character/],
       [{ url: "http://localhost:3000/pricing" }, /public web page/],
       [{ url: "http://192.168.1.4/pricing" }, /public web page/],
       [{ url: "ftp://acme.example/pricing" }, /^url /],

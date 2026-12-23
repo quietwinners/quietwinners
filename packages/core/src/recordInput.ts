@@ -3,6 +3,7 @@
 import { mcpToolDefinition, type McpToolName } from "./contract.js";
 import { normalizeHost } from "./host.js";
 import { type McpFieldProblem, summarizeFieldProblems, validateSchema } from "./schema.js";
+import { storable } from "./text.js";
 
 type RecordList = "evidence" | "findings";
 
@@ -116,8 +117,10 @@ export function malformedDetail({ problems }: MalformedEvidence): string {
     .join("; ");
 }
 
-/** Why a quote cannot be recorded, or null: it has no words, or its address is no public web page. */
+/** Why a quote cannot be recorded, or null: it has no words or a broken character, or its address is no public web page. */
 export function quoteProblem({ url, quote }: { url: string; quote?: unknown }): string | null {
   if (typeof quote !== "string" || !quote.trim()) return "a quote needs its text in quote";
+  if (storable(quote) !== quote)
+    return "quote has a broken character in it, a null character or half of a pair; send the text again without it";
   return normalizeHost(url) ? null : "a quote needs the address of a public web page in url";
 }
