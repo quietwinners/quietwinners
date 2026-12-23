@@ -631,25 +631,25 @@ interface ClientEffort {
 }
 
 const LEAN_CLIENT: ClientEffort = {
-  cardTurns: 20,
+  cardTurns: 12,
   quickCardTurns: 8,
-  cardStart: 17_000,
-  perTurn: 8_900,
-  uneven: 1,
-  rest: 14_900_000,
+  cardStart: 16_000,
+  perTurn: 9_600,
+  uneven: 1.15,
+  rest: 14_600_000,
   handsOn: 0,
 };
 const HEAVY_CLIENT: ClientEffort = {
-  cardTurns: 29,
-  quickCardTurns: 12,
-  cardStart: 28_000,
-  perTurn: 6_700,
+  cardTurns: 27,
+  quickCardTurns: 13,
+  cardStart: 22_000,
+  perTurn: 6_600,
   uneven: 1.1,
-  rest: 27_200_000,
-  handsOn: 1_500_000,
+  rest: 22_000_000,
+  handsOn: 2_000_000,
 };
 // What the main agent and the writer spend on a narrower plan, as a share of a full run.
-const REST_SHARE: Readonly<Record<string, number>> = { full: 1, "find-a-direction": 0.6, quick: 0.17 };
+const REST_SHARE: Readonly<Record<string, number>> = { full: 1, "find-a-direction": 0.6, quick: 0.16 };
 const FOCUS_REST_SHARE = 0.13;
 // One agent that works every card itself reads the brief once, not on every card, and is compacted when
 // its window fills up.
