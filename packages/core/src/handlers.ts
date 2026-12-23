@@ -1700,6 +1700,14 @@ async function handleRecordFindings(
     });
   }
 
+  // In the order of the call, posts last
+  const places = new Map([
+    ...evidenceInputs.map((e, i): [string, number] => [String(e.ref), evidenceAt[i]!]),
+    ...malformed.evidence.map(({ ref, index }): [string, number] => [ref, index]),
+  ]);
+  const placeOf = (e: Record<string, unknown>) => places.get(String(e.ref)) ?? Number.MAX_SAFE_INTEGER;
+  evidenceOut.sort((a, b) => placeOf(a) - placeOf(b));
+
   // What a finding cites by a ref that names no evidence, or two pieces of it, is not for the server to guess
   const refHelp = unusableRefHelp(intake.unusableRefs, (ref) => refToStored.get(ref)?.no);
 

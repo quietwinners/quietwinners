@@ -163,8 +163,12 @@ describe("a batch of evidence and findings", () => {
     const ids = first.evidence.map(({ evidence_id: id }) => id);
     assert.equal(ids.every(Boolean), true);
     assert.deepEqual(first.findings[0].problems.map(({ path, problem }) => `${path}: ${problem}`), [
-      `findings[0].evidence: no evidence in this call has the ref q1, q2. 3 pieces of evidence came without a ref, saved as ${ids[0]} to ${ids[2]} in the order sent: cite those ids`,
+      `findings[0].evidence: no evidence in this call has the ref q1, q2. 3 pieces of evidence came without a ref: \`evidence\` has the ids they are saved under, in the order sent (${ids.join(", ")}); cite those`,
     ]);
+    // Listed in the order of the call, whichever of them was there already
+    const more = await send([bare("Zero."), bare("Two."), bare("Nine."), bare("One.")], ["q1"]);
+    assert.deepEqual([more.evidence[1].evidence_id, more.evidence[3].evidence_id], [ids[1], ids[0]]);
+    assert.match(more.findings[0].problems[0].problem, /4 pieces of evidence came without a ref: `evidence` has the ids they are saved under, in the order sent; cite those$/);
     // A ref two items share, or one that reads like an id of the server's, is not for the server to resolve
     const second = await send([quote("q1", "Four."), quote("q1", "Five."), { ...quote("x", "Six."), ref: "e1" }], ["q1", "e1"]);
     const [four, five, six] = second.evidence.map(({ evidence_id: id }) => id);

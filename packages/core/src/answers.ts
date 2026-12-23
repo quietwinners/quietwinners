@@ -95,12 +95,14 @@ export function unusableRefHelp(
     else if (same.length === 1) sent.set(name, `the evidence sent with the ref ${name} is saved as ${ids[0]}: cite that id`);
     else sent.set(name, `${same.length} pieces of evidence were sent with the ref ${name}, saved as ${ids.join(", ")}: cite the one you mean by its id`);
   }
-  const nameless = idsOf(unusable.filter((item) => item.sent === null));
-  const inARow = nameless.length > 2 && nameless.every((id, i) => Number(id.slice(1)) === Number(nameless[0]!.slice(1)) + i);
-  const ids = inARow ? `${nameless[0]} to ${nameless.at(-1)}` : nameless.join(", ");
+  const nameless = unusable.filter((item) => item.sent === null);
+  const ids = idsOf(nameless);
+  const listed = ids.length > 3 ? "" : ` (${ids.join(", ")})`;
   return {
     sent,
-    unnamed: nameless.length ? `${plural(nameless.length, "piece")} of evidence came without a ref, saved as ${ids} in the order sent: cite those ids` : null,
+    unnamed: ids.length
+      ? `${plural(nameless.length, "piece")} of evidence came without a ref: \`evidence\` has the ids they are saved under, in the order sent${listed}; cite those`
+      : null,
   };
 }
 
