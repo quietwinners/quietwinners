@@ -548,7 +548,7 @@ describe("the answer", () => {
 
     const none = pageHistoryAnswer("acme.example", [page("home", PAGE, [], [])], { observedOn: "2026-12-23" });
     assert.equal(none.status, "not_found");
-    assert.match(none.statement, /has no copy of https:\/\/acme\.example\//);
+    assert.match(none.statement, /^No copy of https:\/\/acme\.example\/ .*was found in the web archive\./);
     assert.equal(none.evidence.length, 1);
 
     const unreadable = pageHistoryAnswer("acme.example", [page("home", PAGE, ["2026-01-01"], [], { unread: 1 })], {

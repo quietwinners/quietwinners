@@ -458,7 +458,7 @@ const messages: Readonly<Record<ReportMessage, string>> = {
   "The latest {count} running ads started {span}": "在投广告里最近的 {count} 条起投于 {span}",
   "The quote is in the full report.": "原文在完整报告里",
   "The storyline": "主线",
-  "The website doesn't link to an app on the App Store or Google Play.": "官网没有链接 App Store 或 Google Play 上的应用",
+  "No App Store or Google Play link was found on the website's homepage.": "官网首页上没找到 App Store 或 Google Play 的应用链接",
   "This file can't play here. Download it below.": "这个文件无法在这里播放，可以在下面下载",
   "This file has been removed": "此文件已移除",
   "This image has been removed": "此图片已移除",

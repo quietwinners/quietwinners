@@ -1094,7 +1094,7 @@ export function pageHistoryAnswer(
   }
   const missing = pages.filter((page) => !page.captures.length).map((page) => page.url);
   const gaps = [
-    ...(missing.length ? [`The web archive has no copy of ${missing.join(" or ")}.`] : []),
+    ...(missing.length ? [`No copy of ${missing.join(" or ")} was found in the web archive.`] : []),
     ...untracked.map((page) => `${pageLabel(page, site)} not checked: ${page.error}.`),
   ];
   if (!records.length) {

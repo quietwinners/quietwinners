@@ -459,7 +459,7 @@ const messages = {
   "The latest {count} running ads started {span}": "{count, plural, one {The latest # running ad started {span}} other {The latest # running ads started {span}}}",
   "The quote is in the full report.": "The quote is in the full report.",
   "The storyline": "The storyline",
-  "The website doesn't link to an app on the App Store or Google Play.": "The website doesn't link to an app on the App Store or Google Play.",
+  "No App Store or Google Play link was found on the website's homepage.": "No App Store or Google Play link was found on the website's homepage.",
   "This file can't play here. Download it below.": "This file can't play here. Download it below.",
   "This file has been removed": "This file has been removed",
   "This image has been removed": "This image has been removed",
