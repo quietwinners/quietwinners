@@ -81,6 +81,7 @@ import {
   waitingReminder,
 } from "./draftParts.js";
 import { draftReminders, sentScreenshots } from "./draftReminders.js";
+import { checkReply, namedPaths } from "./draftReply.js";
 import { evidenceDetail } from "./evidenceDetail.js";
 import { hasSignIn, signInFields } from "./evidenceVisibility.js";
 import {
@@ -2825,7 +2826,7 @@ function changedDraft(
   const { draft: changed, changed: any, problems: unfit } = applyDraftChanges(base.draft, args as DraftChanges, missingFigures(base.warnings));
   if (!any) throw new McpToolError("INVALID_ARGUMENTS", { fields: unfit });
   const draft = { ...changed, idempotency_key: String(args.idempotency_key) };
-  const problems = draftShapeProblems(draft);
+  const problems = namedPaths(draft, draftShapeProblems(draft));
   if (problems.length) throw new McpToolError("INVALID_ARGUMENTS", { fields: problems });
   return { draft, unfit };
 }
@@ -2961,7 +2962,7 @@ async function handleSaveTeardownReport(
   const notServed = await serverFailures(ports, reg, plan, coverage);
 
   const warnings: DraftProblem[] = [
-    ...lengthCheck.soft,
+    ...namedPaths(draft, lengthCheck.soft),
     ...readerWarnings(draft, answers),
   ];
   const saveable = isCompleteDraft(draft, plan.mode);
@@ -3006,10 +3007,12 @@ async function handleSaveTeardownReport(
       ok,
       complete,
       draft_id: draftId,
-      errors,
-      warnings,
-      figures: resolved.shown,
-      ...(draft.one_pager || draft.chapters?.length ? { lengths: lengthCheck.lengths } : {}),
+      ...checkReply(draft, sent as Pick<Draft, "figures">, {
+        errors,
+        warnings,
+        lengths: lengthCheck.lengths,
+        shown: resolved.shown,
+      }),
     };
     if (!saving) {
       await ports.siteResearch.saveTask({

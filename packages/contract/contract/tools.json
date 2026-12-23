@@ -1,6 +1,6 @@
 {
-  "interface_version": "6.6.1",
-  "registry_version": "6.6.1",
+  "interface_version": "6.7.0",
+  "registry_version": "6.7.0",
   "mcp_spec": "2026-07-28",
   "min_skill_version": "0.1.0",
   "versions_meta": "com.quietwinners/versions",
@@ -6161,7 +6161,7 @@
               "additionalProperties": false
             },
             "chapters": {
-              "description": "Ordered list of report chapters. Optional for `quick` teardowns (which may save `one_pager` only). With `draft_id`, send only the chapters to add or replace.",
+              "description": "Ordered list of report chapters. Optional for `quick` teardowns (which may save `one_pager` only). With `draft_id`, send only the chapters to add or replace, together or one at a time.",
               "type": "array",
               "maxItems": 12,
               "items": {
@@ -6228,7 +6228,7 @@
               }
             },
             "figures": {
-              "description": "Structured charts, tables, quote cards, media, and data blocks placed in chapters. Check `figures` alone first so the server resolves numbers before you write prose. With `draft_id`, send only the figures to add or replace.",
+              "description": "Structured charts, tables, quote cards, media, and data blocks placed in chapters. Check `figures` alone first so the server resolves numbers before you write prose. With `draft_id`, send only the figures to add or replace. The reply lists the figures of this call, each with the values the server looked up (`shows`). What you wrote or quoted is not sent back, so a figure of words alone comes back as its `id`.",
               "type": "array",
               "maxItems": 40,
               "items": {
@@ -6240,7 +6240,7 @@
                     "pattern": "^[a-z][a-z0-9-]{0,39}$"
                   },
                   "chapter": {
-                    "description": "Chapter `key` where this figure belongs; must match one of `chapters[].key` when chapters are supplied.",
+                    "description": "Chapter `key` where this figure belongs. That chapter can come in a later call; until it does, a reminder names it.",
                     "type": "string",
                     "pattern": "^[a-z][a-z0-9-]{0,39}$"
                   },
@@ -6288,7 +6288,7 @@
                     "maxLength": 200
                   },
                   "columns": {
-                    "description": "Column headers for multi-column figures (`table`, `change`, `bull_bear`, `probe_log`). `change` and `bull_bear` take exactly two columns: `change` puts before first and after second; `bull_bear` matches the first side of `relation` on the left. Omit for other kinds.",
+                    "description": "Column headers for multi-column figures (`table`, `change`, `bull_bear`, `probe_log`): one for each cell of a row, none for the row label. Rows labelled by rival with a price cell and a platform cell take `[\"Price\", \"Platform\"]`, not `[\"Rival\", \"Price\", \"Platform\"]`. `change` and `bull_bear` take exactly two columns: `change` puts before first and after second; `bull_bear` matches the first side of `relation` on the left. Omit for other kinds.",
                     "type": "array",
                     "maxItems": 8,
                     "items": {
@@ -6768,9 +6768,6 @@
                       "id": {
                         "type": "string"
                       },
-                      "title": {
-                        "type": "string"
-                      },
                       "shows": {
                         "type": "array",
                         "items": {
@@ -6794,9 +6791,7 @@
                       }
                     },
                     "required": [
-                      "id",
-                      "title",
-                      "shows"
+                      "id"
                     ]
                   }
                 },

@@ -79,7 +79,7 @@ One sentence on the biggest dependency or risk.
 
 ### chapters
 
-Ordered list of report chapters. Optional for `quick` teardowns (which may save `one_pager` only). With `draft_id`, send only the chapters to add or replace.
+Ordered list of report chapters. Optional for `quick` teardowns (which may save `one_pager` only). With `draft_id`, send only the chapters to add or replace, together or one at a time.
 
 ### chapters[].key
 
@@ -111,7 +111,7 @@ Optional one-sentence takeaway adding a point the body does not already sum up.
 
 ### figures
 
-Structured charts, tables, quote cards, media, and data blocks placed in chapters. Check `figures` alone first so the server resolves numbers before you write prose. With `draft_id`, send only the figures to add or replace.
+Structured charts, tables, quote cards, media, and data blocks placed in chapters. Check `figures` alone first so the server resolves numbers before you write prose. With `draft_id`, send only the figures to add or replace. The reply lists the figures of this call, each with the values the server looked up (`shows`). What you wrote or quoted is not sent back, so a figure of words alone comes back as its `id`.
 
 ### figures[].id
 
@@ -119,7 +119,7 @@ Lowercase slug unique within the report; placed once on a standalone `[fig:figur
 
 ### figures[].chapter
 
-Chapter `key` where this figure belongs; must match one of `chapters[].key` when chapters are supplied.
+Chapter `key` where this figure belongs. That chapter can come in a later call; until it does, a reminder names it.
 
 ### figures[].kind
 
@@ -139,7 +139,7 @@ Optional one-sentence takeaway when `title` cannot carry the full point.
 
 ### figures[].columns
 
-Column headers for multi-column figures (`table`, `change`, `bull_bear`, `probe_log`). `change` and `bull_bear` take exactly two columns: `change` puts before first and after second; `bull_bear` matches the first side of `relation` on the left. Omit for other kinds.
+Column headers for multi-column figures (`table`, `change`, `bull_bear`, `probe_log`): one for each cell of a row, none for the row label. Rows labelled by rival with a price cell and a platform cell take `["Price", "Platform"]`, not `["Rival", "Price", "Platform"]`. `change` and `bull_bear` take exactly two columns: `change` puts before first and after second; `bull_bear` matches the first side of `relation` on the left. Omit for other kinds.
 
 ### figures[].rows
 

@@ -112,12 +112,22 @@ interface TableBody {
 function tableBody(job: FinishJob): TableBody | null {
   const { figure } = job;
   const heads = figure.columns ?? [];
+  const draftRows = figure.rows ?? [];
   const rows: string[][] = [];
   const rowSources: string[][] = [];
   const origins: RowOrigin[] = [];
   const started = job.problems.length;
-  (figure.rows ?? []).forEach((row, r) => {
-    if (row.cells.length !== heads.length)
+  const oneHeadTooMany =
+    draftRows.length > 0 && draftRows.every(({ cells }) => cells.length === heads.length - 1);
+  if (oneHeadTooMany)
+    refuse(
+      job,
+      "FIGURE_CONTRACT",
+      pathOf(job, "columns"),
+      "one header too many: each cell of a row takes a header, and the row label takes none. Leave out the header written for the labels, or add the cell that every row lacks",
+    );
+  draftRows.forEach((row, r) => {
+    if (row.cells.length !== heads.length && !oneHeadTooMany)
       return refuse(
         job,
         "FIGURE_CONTRACT",

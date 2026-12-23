@@ -76,7 +76,7 @@ test("a reference shows a finding, the latest answer to a question, or a quote",
     // The reader's own newest finding answers a question before an official one
     [[1000, "e1"], [40_000, "e2"], ["Pro is $19", "e3"], null],
   );
-  assert.equal(shown[0].shows.length, 4);
+  assert.deepEqual(shown[0].shows.map(({ label, source }) => [label, source]), [["Row \u00b7 Column 0", "e1"], ["Row \u00b7 Column 1", "e2"]]);
 
   const missing = [{ ref: "f:gone" }, { ref: "e9" }, { ref: "b:pricing.plans" }];
   const failed = await resolveDraftFigures(context(findings), [table("t", missing)], [], noBlocks);

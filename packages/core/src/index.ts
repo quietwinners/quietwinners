@@ -10,6 +10,7 @@ export * from "./draft.js";
 export * from "./draftChanges.js";
 export * from "./draftParts.js";
 export * from "./draftReminders.js";
+export * from "./draftReply.js";
 export * from "./evidenceDetail.js";
 export * from "./evidenceVisibility.js";
 export * from "./figureValues.js";

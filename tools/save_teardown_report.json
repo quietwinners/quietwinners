@@ -242,7 +242,6 @@
               "type": "object",
               "properties": {
                 "id": { "type": "string" },
-                "title": { "type": "string" },
                 "shows": {
                   "type": "array",
                   "items": {
@@ -252,7 +251,7 @@
                   }
                 }
               },
-              "required": ["id", "title", "shows"]
+              "required": ["id"]
             }
           },
           "lengths": {
