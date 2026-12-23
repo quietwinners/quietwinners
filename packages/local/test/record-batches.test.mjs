@@ -175,7 +175,7 @@ describe("a batch of evidence and findings", () => {
     const [four, five, six] = second.evidence.map(({ evidence_id: id }) => id);
     assert.deepEqual(second.findings[0].problems.map(({ problem }) => problem), [
       `2 pieces of evidence were sent with the ref q1, saved as ${four}, ${five}: cite the one you mean by its id`,
-      `e1 is the id of evidence saved earlier, and the ref of evidence in this call, now saved as ${six}: cite the one you mean by its id`,
+      `e1 reads as a permanent id, and the evidence sent with it is saved as ${six}: cite that id`,
     ]);
     const third = await send([], [ids[0], six]);
     assert.equal(third.findings[0].result, "accepted", JSON.stringify(third.findings));
@@ -222,7 +222,7 @@ describe("a batch of evidence and findings", () => {
     // Sent again as it was, it is still not whole
     const repeated = await deep([null, ...items.slice(1)]);
     assert.deepEqual([repeated.findings[0].result, repeated.warnings.length], ["accepted", 2]);
-    for (const { summary } of [brief, repeated]) assert.match(summary, /send each again in a call of its own, without evidence or other findings\.$/);
+    for (const { summary } of [brief, repeated]) assert.match(summary, /send each again in a call of its own, with saved evidence cited by its id\.$/);
     // Neither is one that lost all of them
     const none = await deep([]);
     assert.deepEqual([none.findings[0].result, none.warnings.map(({ code }) => code)], ["accepted", ["SAVED_AS_QUICK"]]);
@@ -287,15 +287,29 @@ describe("a batch of evidence and findings", () => {
       const reply = await send(lost, { leads: [null] });
       const [{ result, problems, method_ref: method }] = reply.findings;
       assert.deepEqual([result, method], ["rejected", undefined], JSON.stringify(lost));
-      assert.match(problems[0].problem, /missing .*\. The list arrived without its content: send this finding again in a call of its own$/);
-      assert.match(reply.summary, /without evidence or other findings, then `wrap_up` by itself\.$/);
+      assert.match(problems[0].problem, /missing .*\. The list arrived without its content: send this finding again in a call of its own, with saved evidence cited by its id$/);
+      assert.match(reply.summary, /with saved evidence cited by its id, then `wrap_up` by itself\.$/);
     }
     // One left out by the writer was not lost, and its method says what it asks for
     const short = await send(items.slice(1));
     assert.doesNotMatch(JSON.stringify([short.summary, short.findings]), /without its content|lost the content/);
     assert.ok(short.findings[0].method_ref);
-    const whole = await send(items);
+    // Sent alone as it is told to, with the ids the reply gave, it is taken; a ref of another call leads nowhere
+    const lost = await send([null, null]);
+    const alone = (evidence) => call("record_findings", { plan_id: planId, card: q.unit, findings: [{ ...answer(items.map((item) => ({ ...item, evidence }))), evidence }] });
+    assert.match((await alone(["q1"])).findings[0].problems[0].problem, /no evidence with this ref in this call; cite evidence saved by an earlier call by its id, such as e12/);
+    const whole = await alone([lost.evidence[0].evidence_id]);
     assert.equal(whole.findings[0].result, "accepted", JSON.stringify(whole.findings));
+  });
+
+  it("does not blame the list of sub-items when it was the answer that lost its content", async () => {
+    const q = runtime.registry.questions.get("rivals.list");
+    const sub_items = q.subItems.slice(1).map((id) => ({ id, answer: "Seen on the page.", evidence: ["q1"] }));
+    const reply = await record(q.id, [quote("q1")], [price("f-rivals", { question: q.id, level: "deep", value: [null], sub_items })]);
+    const told = reply.findings[0].problems.find(({ path }) => path === "findings[0].sub_items").problem;
+    assert.equal(told, `a deep answer needs every sub-item; missing ${q.subItems[0]}`);
+    assert.ok(reply.findings[0].method_ref);
+    assert.match(reply.summary, /lost the content of their lists/);
   });
 
   it("takes an answer as it is however often its question came back, and says so", async () => {
@@ -340,7 +354,7 @@ describe("a batch of evidence and findings", () => {
     const saved = await record(question, [quote("q1")], [hiring(again)]);
     const [{ result, version }] = saved.findings;
     assert.deepEqual([result, saved.warnings.map(({ code, path }) => [code, path])], ["accepted", [["REPEATEDLY_REJECTED", "findings[0]"]]]);
-    assert.match(saved.warnings[0].problem, new RegExp(`^accepted after 3 rejections\\..*\\\`base_version\\\` ${version}$`));
+    assert.match(saved.warnings[0].problem, new RegExp(`^accepted after 3 rejections in a row\\..*\\\`base_version\\\` ${version}$`));
     const stored = (await runtime.siteResearch.getFindings("acme.example")).find((f) => f.question === question && f.state === "valid");
     assert.deepEqual([stored.status, stored.version], ["refuted", version]);
     // With an answer in, the count starts over

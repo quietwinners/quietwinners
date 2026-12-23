@@ -118,9 +118,10 @@ test("a finding whose lists came in without their content is told from one that 
   // Nothing in the list, or a bare value where an object was
   for (const sub_items of [[], [null], [null, sub], [-1], [""], ["plans"], ["@{id=plans; answer=One plan.}"], "System.Object[]"]) {
     const intake = lost(deep(sub_items));
-    assert.deepEqual([intake.lost.findings, intake.partial], [[0], [0]], JSON.stringify(sub_items));
+    assert.deepEqual([intake.lost.findings, intake.lost.subItems, intake.partial], [[0], [0], [0]], JSON.stringify(sub_items));
   }
-  assert.deepEqual(lost(finding(0), finding(1, { value: [null] }), finding(2, { value: [7] })).lost.findings, [1, 2]);
+  // What the answer lost says nothing about its sub-items
+  assert.deepEqual(lost(finding(0), finding(1, { value: [null] }), finding(2, { value: [7] })).lost, { findings: [1, 2], subItems: [], wrapUp: false });
   // A finding sent back for a field of its own can have lost its lists as well
   assert.deepEqual(lost(finding(0), deep([], { status: undefined })).lost.findings, [1]);
   // Whole lists, one without a sub-item, one written out as text, and mistakes of the writer
@@ -134,7 +135,7 @@ test("a finding whose lists came in without their content is told from one that 
     { value: "Pro is $19" },
     { claim_type: undefined },
   ]) {
-    assert.deepEqual(lost(finding(0, over)).lost, { findings: [], wrapUp: false }, JSON.stringify(over));
+    assert.deepEqual(lost(finding(0, over)).lost, { findings: [], subItems: [], wrapUp: false }, JSON.stringify(over));
   }
 
   const wrapUp = (wrap_up) => check(call({ findings: [finding(0)], wrap_up })).args.intake.lost.wrapUp;
@@ -144,7 +145,7 @@ test("a finding whose lists came in without their content is told from one that 
 });
 
 test("what is not said of a call was in order", () => {
-  const whole = { leftOut: [], overLimit: [], at: { evidence: [0, 1], findings: [0] }, unusableRefs: [], partial: [], lost: { findings: [], wrapUp: false } };
+  const whole = { leftOut: [], overLimit: [], at: { evidence: [0, 1], findings: [0] }, unusableRefs: [], partial: [], lost: { findings: [], subItems: [], wrapUp: false } };
   assert.deepEqual(recordIntake({}, 2, 1), whole);
   // A call that was checked by another version before it had to wait for its turn
   const { lost: _lost, ...before } = { ...whole, at: { evidence: [0, 2], findings: [3] }, partial: [3] };
@@ -154,7 +155,7 @@ test("what is not said of a call was in order", () => {
 test("the summary says to send one finding at a time once lists were lost, and only then", () => {
   const counts = { evidence: { saved: 20, rejected: 0 }, findings: { saved: 0, rejected: 4 } };
   const said = (lost) => /(?:Some findings|`wrap_up`) lost .*$/.exec(recordSummary({ ...counts, lost }))?.[0] ?? null;
-  const findings = "Some findings lost the content of their lists on the way: send each again in a call of its own, without evidence or other findings";
+  const findings = "Some findings lost the content of their lists on the way: send each again in a call of its own, with saved evidence cited by its id";
   assert.equal(said(undefined), null);
   assert.equal(said({ findings: false, wrapUp: false }), null);
   assert.equal(said({ findings: true, wrapUp: false }), `${findings}.`);
@@ -163,12 +164,8 @@ test("the summary says to send one finding at a time once lists were lost, and o
 });
 
 test("a ref is taken for the evidence sent with it as long as it can mean no other", () => {
-  const help = (unusable, saved, before = []) => {
-    const { taken, sent } = unusableRefHelp(
-      unusable.map(([ref, name]) => ({ ref, sent: name })),
-      (ref) => saved[ref],
-      (ref) => before.includes(ref),
-    );
+  const help = (unusable, saved) => {
+    const { taken, sent } = unusableRefHelp(unusable.map(([ref, name]) => ({ ref, sent: name })), (ref) => saved[ref]);
     return { taken: Object.fromEntries(taken), sent: Object.fromEntries(sent) };
   };
   assert.deepEqual(help([["n1", "ev1"], ["n2", "ev2"]], { n1: "e85", n2: "e57" }), { taken: { ev1: "n1", ev2: "n2" }, sent: {} });
@@ -179,10 +176,11 @@ test("a ref is taken for the evidence sent with it as long as it can mean no oth
   assert.match(help([["n1", "q1"], ["n2", "q1"]], { n1: "e85", n2: "e86" }).sent.q1, /^2 pieces of evidence .* saved as e85, e86: cite the one you mean/);
   assert.deepEqual(help([["n1", "q1"], ["n2", "q1"]], { n1: "e85" }).taken, {});
   assert.match(help([["n1", "q1"], ["n2", "q1"]], {}).sent.q1, /came back; send it again with a ref of its own/);
-  // A name that is already the id of other evidence could mean either
-  assert.deepEqual(help([["n1", "e90"]], { n1: "e85" }, ["e84"]), { taken: { e90: "n1" }, sent: {} });
-  assert.match(help([["n1", "e5"]], { n1: "e85" }, ["e5"]).sent.e5, /e5 is the id of evidence saved earlier.*now saved as e85: cite the one you mean/);
-  assert.deepEqual(help([["n1", "e5"]], { n1: "e5" }, ["e5"]).taken, { e5: "n1" });
+  // One in the form of a permanent id is or will be other evidence's, unless it is the right one
+  assert.deepEqual(help([["n1", "e5"]], { n1: "e5" }), { taken: { e5: "n1" }, sent: {} });
+  assert.deepEqual(help([["n1", "e90"]], { n1: "e85" }), { taken: {}, sent: { e90: "e90 reads as a permanent id, and the evidence sent with it is saved as e85: cite that id" } });
+  assert.match(help([["n1", "e90"]], {}).sent.e90, /came back; send it again with a ref of its own, such as q1$/);
+  assert.match(help([["n1", "e5"], ["n2", "e5"]], { n1: "e5", n2: "e6" }).sent.e5, /^2 pieces of evidence .* saved as e5, e6/);
 });
 
 test("a ref that reads like an id is told about once, and shown as it was sent", () => {
@@ -271,7 +269,7 @@ test("only research that falls short sends the reader back to the method", () =>
     [judge("pricing.plans", { claim_type: undefined }), null],
     [judge("pricing.plans", { value: [{ plan: 7 }] }), null],
     // A list that lost its sub-items on the way was researched all the same
-    [judge("pricing.plans", { level: "deep", sub_items: [] }, { lost: true }), null],
+    [judge("pricing.plans", { level: "deep", sub_items: [] }, { lostSubItems: true }), null],
     // Method: a source type was not checked, a sub-item is missing
     [judge("pricing.plans", { status: "not_found", value: undefined, claim_type: undefined, evidence: undefined, search_scope: { source_types: ["reviews"] } }), "references/pricing.md#pricing.plans"],
     [judge("pricing.plans", { status: "not_found", value: undefined, claim_type: undefined, evidence: undefined }), "references/pricing.md#pricing.plans"],

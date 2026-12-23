@@ -259,7 +259,7 @@ describe("posts cited by their own number", () => {
     assert.doesNotMatch(JSON.stringify(first.problems), /can stay as they are/);
     // From the third time on, the reply also says how to go on
     assert.deepEqual(results.map(({ warnings }) => warnings?.map(({ code }) => code)), [undefined, undefined, ["REPEATEDLY_REJECTED"], ["REPEATEDLY_REJECTED"]]);
-    assert.match(results[3].warnings[0].problem, /has been rejected 4 times in this plan.*`wrap_up\.unfinished`$/);
+    assert.match(results[3].warnings[0].problem, /has been rejected 4 times in a row.*unless `problems` asks for another `status`.*`wrap_up\.unfinished`$/);
   });
 
   it("gives searches that run at the same time numbers of their own", async () => {
@@ -365,6 +365,8 @@ describe("posts cited by their own number", () => {
       [{ cursor: "nonsense" }, /not a cursor this server returned/],
       [{ cursor: `${listed}.d-social-mentions-000000000000` }, /a lookup this plan has not made/],
       [{ question: "traffic.rivals", items: [{ rival_site: "rival.example" }], cursor }, /a lookup this plan has not made for this question/],
+      [{ question: "traffic.rivals", cursor: "nonsense" }, /not a cursor this server returned/],
+      [{ question: "traffic.rivals", cursor: listed }, /not a cursor this server returned/],
       [{ refs: ["s1-1"], cursor }, /not a list of `refs`: send it without them/],
       [{ items: [search], cursor: listed }, /send it without `items`/],
     ]) {

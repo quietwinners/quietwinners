@@ -1855,11 +1855,7 @@ async function handleRecordFindings(
   evidenceOut.sort((a, b) => placeOf(a) - placeOf(b));
 
   // A ref that names no evidence, or more than one piece of it, is not for the server to guess
-  const refHelp = unusableRefHelp(
-    intake.unusableRefs,
-    (ref) => refToStored.get(ref)?.no,
-    (ref) => existingEvidence.some((e) => e.no === ref),
-  );
+  const refHelp = unusableRefHelp(intake.unusableRefs, (ref) => refToStored.get(ref)?.no);
 
   const candidateFinding = currentFindings.find((f) => f.question === "directions.candidates");
   const candidateIds =
@@ -1995,7 +1991,7 @@ async function handleRecordFindings(
           unnamedEvidence: refHelp.unnamed,
           candidateIds,
           postsSearched,
-          lost: intake.lost.findings.includes(index),
+          lostSubItems: intake.lost.subItems.includes(index),
           unreadSources: unreadSourceTypes(reg, q, LEVEL_RANK[finding.level], outcomes),
         });
       // Rejections since the answer that stands, each question and parameter by itself
@@ -2349,7 +2345,8 @@ export function querySelectionProblems(
   }
   const names = given.items !== undefined || given.refs !== undefined || readLookupCursor(given.cursor) !== null;
   if (!names && !hasTextRecords(question)) {
-    return [{ path: "items", problem: "required" }];
+    // Nothing of such a question is listed as a whole, so a cursor that names no lookup is a broken one
+    return [given.cursor === undefined ? { path: "items", problem: "required" } : UNKNOWN_CURSOR];
   }
   return [];
 }

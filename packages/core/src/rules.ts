@@ -4,7 +4,7 @@ import { isPostRef } from "./posts.js";
 import type { QuestionInfo } from "./registry.js";
 import { LEVEL_RANK } from "./registry.js";
 import type { McpFieldProblem } from "./schema.js";
-import { answerFormatProblems } from "./takeWhatFits.js";
+import { answerFormatProblems, SEND_ALONE } from "./takeWhatFits.js";
 
 export type FindingStatus = "supported" | "uncertain" | "refuted" | "not_found" | "not_applicable";
 export type ClaimType = "verified" | "self_reported" | "estimated";
@@ -59,8 +59,8 @@ export interface RuleContext {
   unreadSources?: ReadonlyMap<string, UnreadSource>;
   /** Whether posts about the site were looked for in this site's research; true when they cannot be. */
   postsSearched: boolean;
-  /** Whether lists inside this finding came in without what was in them. */
-  lost?: boolean;
+  /** Whether the sub-items of this finding were lost on the way, some of them or all. */
+  lostSubItems?: boolean;
 }
 
 export type FindingVerdict =
@@ -167,10 +167,10 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
     const missing = q.subItems.filter((id) => !seen.has(id));
     if (missing.length) {
       // Lost on the way, there is nothing to look up again
-      method ||= !ctx.lost;
+      method ||= !ctx.lostSubItems;
       add(
         ".sub_items",
-        `a deep answer needs every sub-item; missing ${missing.join(", ")}${ctx.lost ? ". The list arrived without its content: send this finding again in a call of its own" : ""}`,
+        `a deep answer needs every sub-item; missing ${missing.join(", ")}${ctx.lostSubItems ? `. The list arrived without its content: send this finding again ${SEND_ALONE}` : ""}`,
       );
     }
   }
@@ -239,7 +239,7 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
         else if (isPostRef(ref)) {
           add(`${path}[${j}]`, "no post has this ref in your queries for this site; cite a ref that query_data_source gave");
         } else if (ctx.unnamedEvidence) nameless.add(ref);
-        else add(`${path}[${j}]`, "no evidence with this ref in this call");
+        else add(`${path}[${j}]`, "no evidence with this ref in this call; cite evidence saved by an earlier call by its id, such as e12");
       } else if ("rejected" in found) {
         // The evidence is what needs fixing, so it is named once however often the finding cites it
         if (rejectedEvidence.has(ref)) return;

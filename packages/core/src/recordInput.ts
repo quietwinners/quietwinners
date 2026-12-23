@@ -43,8 +43,11 @@ export interface RecordIntake extends CallIntake {
   unusableRefs: UnusableRef[];
   /** Findings, by their place in the call, that lost sub-items on the way. */
   partial: number[];
-  /** What came in with bare values where the entries of its lists belong; a call of its own gets it through. */
-  lost: { findings: number[]; wrapUp: boolean };
+  /**
+   * What came in with bare values where the entries of its lists belong; a call of its own gets it
+   * through. `subItems` are those of `findings` whose sub-items were among what was lost.
+   */
+  lost: { findings: number[]; subItems: number[]; wrapUp: boolean };
 }
 
 /** A row reads by the place of its cells; a figure without its rows, or a quote without its words, is nothing. */
@@ -119,7 +122,7 @@ function takeRecordCall(args: Fields): Checked {
     at: { evidence: [], findings: [] },
     unusableRefs: [],
     partial: [],
-    lost: { findings: [], wrapUp: lostWrapUp(args.wrap_up) },
+    lost: { findings: [], subItems: [], wrapUp: lostWrapUp(args.wrap_up) },
   };
   const malformed: MalformedItems = { evidence: [], findings: [] };
   const kept: { evidence: unknown[]; findings: Fields[] } = { evidence: [], findings: [] };
@@ -176,7 +179,10 @@ function takeRecordCall(args: Fields): Checked {
     }
     usedIds.add(finding_id);
     const lost = lostSubItems(item);
-    if (lost) intake.lost.findings.push(index);
+    if (lost) {
+      intake.lost.findings.push(index);
+      intake.lost.subItems.push(index);
+    }
     const taken = take("findings", { ...item, finding_id }, index, (problems) =>
       malformed.findings.push({ index, finding_id, question, problems }),
     );
@@ -279,7 +285,7 @@ export function recordIntake(args: Fields, evidence: number, findings: number): 
     at: { evidence: places(evidence), findings: places(findings) },
     unusableRefs: [],
     partial: [],
-    lost: { findings: [], wrapUp: false },
+    lost: { findings: [], subItems: [], wrapUp: false },
     ...(args.intake as Partial<RecordIntake> | undefined),
   };
 }
