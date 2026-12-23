@@ -1823,9 +1823,12 @@
   color: var(--rq-accent);
 }
 
-.rq-table-more:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+/* Touch screens would keep it after a tap */
+@media (hover: hover) {
+  .rq-table-more:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 .rq-table-more svg {
