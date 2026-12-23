@@ -887,20 +887,17 @@ function LedgerRow({ no, page }: { no: number; page: readonly string[] }) {
     .at(-1);
   const shared = pageVisibility(sourcesOf(page, sources));
   const visibility = listedVisibility(shared, locale);
-  // A reader's own agent leaves a trail: every excerpt, who found it, and the id the agent cites it by
+  // A reader's own agent leaves a trail: every excerpt, where it was seen, and who found it
   const trail = page.flatMap((id) => {
     const item = sources.get(id) as Source;
     const line = evidence(item.evidence_ref);
-    return line?.collected === undefined
-      ? []
-      : [
-          {
-            ref: item.evidence_ref,
-            by: foundBy(line, locale),
-            excerpt: sourceExcerpt(item, line),
-            seen: shared ? "" : listedVisibility(item.visibility, locale),
-          },
-        ];
+    if (line?.collected === undefined) return [];
+    const excerpt = sourceExcerpt(item, line);
+    const notes = [
+      shared ? "" : listedVisibility(item.visibility, locale),
+      foundBy(line, locale),
+    ].filter(Boolean);
+    return excerpt || notes.length > 0 ? [{ ref: item.evidence_ref, excerpt, notes }] : [];
   });
   return (
     <li className="rq-src-row" id={`source-${no}`}>
@@ -925,14 +922,16 @@ function LedgerRow({ no, page }: { no: number; page: readonly string[] }) {
       </span>
       {trail.length > 0 && (
         <ul className="rq-src-trail">
-          {trail.map(({ ref, by, excerpt, seen }) => (
-            <li key={ref}>
+          {trail.map(({ ref, excerpt, notes }) => (
+            <li key={ref} data-evidence={ref}>
               {excerpt && <Excerpt excerpt={excerpt} />}
-              <p className="rq-src-meta">
-                {seen && <span>{seen}</span>}
-                {by && <span>{by}</span>}
-                <span>{ref}</span>
-              </p>
+              {notes.length > 0 && (
+                <p className="rq-src-meta">
+                  {notes.map((note) => (
+                    <span key={note}>{note}</span>
+                  ))}
+                </p>
+              )}
             </li>
           ))}
         </ul>
