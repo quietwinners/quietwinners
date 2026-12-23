@@ -449,10 +449,11 @@ const IGNORED_SOCIAL_HANDLES = new Set([
   "terms",
 ]);
 
+/** One account per platform. The homepage does not say how many followers they have, so no count is given. */
 function extractSocialAccounts(
   links: readonly string[],
   jsonLd: readonly Record<string, unknown>[],
-): Array<{ platform: string; url: string; followers: number }> {
+): Array<{ platform: string; url: string }> {
   const candidates = new Set<string>(links);
   for (const item of jsonLd) {
     const sameAs = item.sameAs;
@@ -464,7 +465,7 @@ function extractSocialAccounts(
     }
   }
 
-  const byPlatform = new Map<string, { platform: string; url: string; followers: number }>();
+  const byPlatform = new Map<string, { platform: string; url: string }>();
   for (const rawUrl of candidates) {
     const clean = rawUrl.split("?")[0]!.split("#")[0]!;
     for (const { platform, pattern } of SOCIAL_PATTERNS) {
@@ -472,7 +473,7 @@ function extractSocialAccounts(
       if (!m?.[1]) continue;
       if (IGNORED_SOCIAL_HANDLES.has(m[1].toLowerCase())) continue;
       if (!byPlatform.has(platform)) {
-        byPlatform.set(platform, { platform, url: clean, followers: 0 });
+        byPlatform.set(platform, { platform, url: clean });
       }
     }
   }
