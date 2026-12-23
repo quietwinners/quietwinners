@@ -131,8 +131,12 @@
   text-transform: uppercase;
 }
 
+/* When there are many, they wrap between two pills instead of running out of their column, onto lines
+   of about the same length */
 .rq-fact-head .rq-cite-run {
   font-size: 13px;
+  white-space: normal;
+  text-wrap: balance;
 }
 
 .rq-fact-main {

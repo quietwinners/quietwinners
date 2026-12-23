@@ -181,7 +181,9 @@ describe("page changes on a self-hosted server", () => {
     );
     assert.equal(item.evidence.length, 2);
     assert.equal(item.evidence[1].url, "https://web.archive.org/web/20260405120000/https://acme.example/plans");
-    assert.equal(item.evidence[1].line.observed_at, "2026-04-05");
+    // The day it was looked up, which the report writes as "Retrieved", not the day of the copy
+    assert.equal(item.evidence[1].line.observed_at, item.asOf);
+    assert.match(item.evidence[1].line.steps[0], /2026-04-05/);
     assert.ok(asked.length <= 6, `${asked.length} requests`);
   });
 

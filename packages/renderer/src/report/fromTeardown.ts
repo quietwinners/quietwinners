@@ -5,13 +5,12 @@
 
 import { codeBlocks } from "@quietwinners/core/markdown";
 
-import { archivedPage } from "./coverModel.js";
 import { blockDrawable, isDataBlockId } from "./lib/blocks.js";
 import { reportText } from "./lib/copy.js";
 import { fieldsOf, listOf } from "./lib/fields.js";
 import { type Lang, uiLocaleOf } from "./lib/langs.js";
 import { type Panels, panelsOf } from "./lib/panels.js";
-import { figurePointers, ledgerNumbering, PRODUCT_STORES_ID } from "./lib/refs.js";
+import { figurePointers, ledgerNumbering, PRODUCT_STORES_ID, sourcePageKey } from "./lib/refs.js";
 import type { Ledger } from "./model.js";
 import type {
   Chapter,
@@ -195,15 +194,9 @@ export function teardownReport(input: TeardownInput): TeardownReport {
     ...(input.gaps ? { gaps: input.gaps } : {}),
   };
   const lines = new Map(input.evidence.map((line) => [line.id, evidenceOf(line)]));
-  const titles = new Map(
-    input.evidence.flatMap((line, i) => {
-      const title = titleOf(line, sources[i] as Source, input.site);
-      return title ? [[line.id, title] as const] : [];
-    }),
-  );
   return {
     report,
-    ledger: { ...ledgerNumbering(report), titles },
+    ledger: { ...ledgerNumbering(report), titles: titlesOf(input.evidence, sources) },
     evidence: (evidenceRef) => lines.get(evidenceRef),
   };
 }
@@ -446,20 +439,28 @@ function sourceOf(line: TeardownEvidence): Source {
     name: line.source_name || (desk ? "" : (hostOf(line.url) ?? "")),
     url: desk ? null : pageUrl(line.url),
     fetched_at: line.observed_at ?? "",
+    published_at: line.published_at,
   };
 }
 
 /**
- * Title of the page a source is on. Pages without one are listed by their path, which only means
- * something on the site itself and in archived copies; elsewhere the name of the source stands in.
+ * Titles of pages by source id. What an agent calls its own test or a screenshot is no title of the
+ * page, so it only counts where no quote from that page has one.
  */
-function titleOf(line: TeardownEvidence, source: Source, site: string): string | null {
-  if (source.visibility === "desk") return null;
-  if (line.title) return line.title;
-  const host = hostOf(source.url);
-  if (!source.url || archivedPage(source.url) || !host) return null;
-  const own = site.replace(/^www\./, "");
-  return host === own || host.endsWith(`.${own}`) ? null : source.name;
+function titlesOf(
+  lines: readonly TeardownEvidence[],
+  sources: readonly Source[],
+): Map<string, string> {
+  const titled = lines.flatMap(({ id, kind, title }, i) => {
+    const source = sources[i] as Source;
+    return title && source.visibility !== "desk"
+      ? [{ id, title, quoted: kind === "quote", page: sourcePageKey(source) }]
+      : [];
+  });
+  const quoted = new Set(titled.filter((line) => line.quoted).map(({ page }) => page));
+  return new Map(
+    titled.filter((line) => line.quoted || !quoted.has(line.page)).map(({ id, title }) => [id, title]),
+  );
 }
 
 function evidenceOf(line: TeardownEvidence): ReportEvidence {

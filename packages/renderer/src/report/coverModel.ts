@@ -506,25 +506,52 @@ export function footLine(
     : parts.map(({ mark, text }) => `${mark} ${text}`).join(t("footnote.join"));
 }
 
+// Width in ems of a Chinese character, at the least
+const WIDE_EM = 1.02;
+
+// Rounded up to hundredths, but without the floating-point error first: 0.4 + 0.65 + 0.65 adds up to
+// 1.7000000000000002, which must not become 1.71
+const roundEm = (em: number) => Math.ceil(Math.round(em * 1e6) / 1e4) / 100;
+
 /**
  * Estimated width of a key fact in ems. The widest value of a row sets the type size of all of
  * them, and it would wrap if its width were underestimated. So the factors are a little above what
- * the semibold tabular figures measure: digits and $ 0.64, slash 0.35, M 0.88, m 0.87, mark 0.38.
- * These are from Chinese pages, where letter spacing is not tightened.
+ * the semibold tabular figures measure: digits and $ 0.64, slash 0.35, M 0.88, m 0.87, mark 0.38,
+ * and Chinese 1.01 to 1.02, as Apple's font spaces it wider the smaller it is. These are from Chinese
+ * pages, where letter spacing is not tightened.
  */
 export function factEm(value: string, marked: boolean): number {
   let em = marked ? 0.4 : 0;
   for (const char of value) {
-    if (textWidth(char) === 2) em += 1;
+    if (textWidth(char) === 2) em += WIDE_EM;
     else if (char === "/") em += 0.4;
     else if (/[\s.,:;'|!]/.test(char)) em += 0.3;
     else if (/[Mm]/.test(char)) em += 0.9;
     else if (/[A-Z]/.test(char)) em += 0.8;
     else em += 0.65;
   }
-  // Rounded up to hundredths, but without the floating-point error first: 0.4 + 0.65 + 0.65 adds up
-  // to 1.7000000000000002, which must not become 1.71
-  return Math.ceil(Math.round(em * 1e6) / 1e4) / 100;
+  return roundEm(em);
+}
+
+// Widths of the letters in a host name, a little above what each measures in the semibold face at 15
+// to 21px; the face is set wider there than at large sizes
+const HOST_WIDTHS: readonly (readonly [RegExp, number])[] = [
+  [/[ijl]/, 0.27],
+  [/[ft.]/, 0.36],
+  [/[r-]/, 0.47],
+  [/[acekvxyzs]/, 0.59],
+  [/[bdghnopqu]/, 0.63],
+  [/[0-9]/, 0.67],
+  [/w/, 0.84],
+  [/m/, 0.9],
+];
+
+/** Estimated width of a host name in ems, which sets its type size in the rail. */
+export function hostEm(host: string): number {
+  let em = 0;
+  for (const char of host)
+    em += HOST_WIDTHS.find(([re]) => re.test(char))?.[1] ?? WIDE_EM;
+  return roundEm(em);
 }
 
 /**
@@ -690,6 +717,34 @@ export function zhTitleRuns(
       glued = next;
   }
   return { runs: glued.split(SCRIPT_TURN_RE), longest: longestOf(glued) };
+}
+
+// Particles, which lean on the word before them
+const PARTICLES = new Set("\u7684\u4e86\u7740\u904e\u8fc7\u5730\u5f97\u5417\u55ce\u5462\u5427");
+
+/**
+ * Cuts Chinese text into words, for a `<wbr>` between them under `word-break: keep-all`. Punctuation,
+ * particles, and a unit after a no-break space stay with the word before, and opening brackets with
+ * the one after. So do single characters next to each other: they are mostly a word the dictionary
+ * does not have. Every browser has a dictionary of its own, so this must not run while hydrating.
+ */
+export function zhWords(text: string): string[] {
+  if (typeof Intl.Segmenter === "undefined") return [text];
+  const segments = new Intl.Segmenter("zh", { granularity: "word" }).segment(text);
+  const words: string[] = [];
+  let joins = true;
+  let alone = false;
+  for (const { segment, isWordLike } of segments) {
+    const opens = /^[\p{Ps}\p{Pi}]/u.test(segment);
+    const single = [...segment].length === 1 && isWordLike === true;
+    const leans = !opens && (!isWordLike || PARTICLES.has(segment) || (single && alone));
+    if (words.length && (joins || leans)) words[words.length - 1] += segment;
+    else words.push(segment);
+    joins = opens || segment.endsWith(NBSP);
+    // What comes after a particle or punctuation starts anew
+    alone = single && !PARTICLES.has(segment);
+  }
+  return words;
 }
 
 export interface CoverTitle {

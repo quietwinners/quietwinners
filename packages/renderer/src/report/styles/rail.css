@@ -69,12 +69,18 @@
   text-align: center;
 }
 
-/* One line; the title attribute has the full name when it is cut off */
+.rq-ident > div {
+  container-type: inline-size;
+}
+
+/* One line. A name too long for --ident-size gets smaller, down to 15px, so that it fits beside the
+   arrow (28px and a gap of 2px); --host-em is its width in ems, as estimated by hostEm
+   (coverModel.ts). A longer one is cut off, and the title attribute has all of it. */
 .rq-ident-name {
   display: block;
   overflow: hidden;
   font-family: var(--rq-head);
-  font-size: 21px;
+  font-size: clamp(15px, (100cqi - 30px) / var(--host-em, 0.01), var(--ident-size, 21px));
   font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;

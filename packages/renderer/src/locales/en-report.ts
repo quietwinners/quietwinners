@@ -437,7 +437,7 @@ const messages = {
   "Show {count} more rows": "{count, plural, one {Show # more row} other {Show # more rows}}",
   "Show {count} more sources": "{count, plural, one {Show # more source} other {Show # more sources}}",
   "Source {n}": "Source {n}",
-  "source.archived": "{label}, {date}",
+  "source.dated": "{label}, {date}",
   Sources: "Sources",
   "Sources for this section": "Sources for this section",
   "Stars in {count} reviews": "{count, plural, one {Stars in # review} other {Stars in # reviews}}",

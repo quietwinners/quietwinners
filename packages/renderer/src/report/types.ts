@@ -689,6 +689,8 @@ export interface Source {
   name: string;
   url: string | null;
   fetched_at: string;
+  /** When a post or review was written, where that comes with the source. */
+  published_at?: string | null;
   /** A line about this source in the report's language. */
   summary?: string;
 }

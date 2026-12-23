@@ -130,9 +130,9 @@ test("on a page quoted from outside and tested after signing in, each excerpt sa
   });
   // The order they are cited in makes no difference
   assert.deepEqual(popover(both, { ids: ["e2", "e1"] }).head, ["Acme"]);
-  // A number that stands for some of them only speaks for those
+  // A number that stands for some of them says where those were seen, under the name of the page
   assert.deepEqual(popover(both, { ids: ["e1", "e3"] }).head, ["Public page", "Acme"]);
-  assert.deepEqual(popover(both, { ids: ["e2"] }).head, ["Signed-in screen"]);
+  assert.deepEqual(popover(both, { ids: ["e2"] }).head, ["Signed-in screen", "Acme"]);
   // Next to a test nobody described, only the quote is known to be public
   assert.deepEqual(popover([quote("e1"), tested("e2", { visibility: null })]), {
     head: ["Acme"],
@@ -140,7 +140,7 @@ test("on a page quoted from outside and tested after signing in, each excerpt sa
   });
 });
 
-test("a page elsewhere without a title goes by its name once, and by the title another quote from it has", () => {
+test("a page elsewhere without a title goes by its address, and by the title another quote from it has", () => {
   const page = { url: "https://forum.example/thread/1", source_name: "forum.example" };
   const untitled = quote("e1", { ...page, title: null });
   const titled = quote("e2", { ...page, title: "Which label tool do you use?" });
@@ -150,7 +150,7 @@ test("a page elsewhere without a title goes by its name once, and by the title a
       .split('<li class="rq-src-row"')
       .slice(1)
       .map((row) => /<span class="rq-src-title">(.*?)<\/span>/s.exec(row)[1].replace(/<svg.*?<\/svg>|<[^>]+>/gs, ""));
-  assert.deepEqual(labels([untitled]).map((label) => label.endsWith("forum.example")), [true]);
+  assert.deepEqual(labels([untitled]).map((label) => label.endsWith("forum.example/thread/1")), [true]);
   for (const both of [[untitled, titled], [titled, untitled]]) {
     assert.deepEqual(popover(both).head, ["Public page", titled.title]);
     assert.deepEqual(labels(both).map((label) => label.endsWith(titled.title)), [true]);

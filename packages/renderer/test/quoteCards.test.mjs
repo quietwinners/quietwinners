@@ -232,6 +232,21 @@ test("the title of a review is on the card once, also when the quote starts with
   assert.equal(part.context, "Saves me hours");
 });
 
+test("so is the title of a post or an article, when the quote has it as its first line", () => {
+  for (const url of ["https://www.reddit.com/r/SaaS/comments/1/x/", "https://news.ycombinator.com/item?id=1", "https://blog.example/post"]) {
+    const post = { url, title: "Is it too much" };
+    const [whole, part, longer] = cards([
+      { ...post, author: "Dana", quote: "Is it too much\n\nI print labels every morning." },
+      { ...post, url: `${url}2`, author: "Kim", quote: "I print labels every morning." },
+      { ...post, url: `${url}3`, author: "Lee", quote: "Is it too much to ask for one that prints?" },
+    ]);
+    assert.equal(whole.context, null, url);
+    assert.equal(part.context, "Is it too much", url);
+    // The same words in the middle of a sentence are not the title
+    assert.equal(longer.context, "Is it too much", url);
+  }
+});
+
 test("a video without a known channel is nobody's, and is not named after the site", () => {
   const [card] = cards([{ url: VIDEO }]);
   assert.deepEqual(

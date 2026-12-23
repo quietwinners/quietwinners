@@ -436,7 +436,7 @@ const messages: Readonly<Record<ReportMessage, string>> = {
   "Show {count} more rows": "残り{count, number}行を表示",
   "Show {count} more sources": "残り{count, number}件の出典を表示",
   "Source {n}": "出典{n}",
-  "source.archived": "{label}（{date}）",
+  "source.dated": "{label}（{date}）",
   Sources: "出典",
   "Sources for this section": "このセクションの出典",
   "Stars in {count} reviews": "レビュー{count, number}件の星評価",

@@ -31,7 +31,6 @@ import { BlockContext, sameBlock, useBlock, useCiteScope } from "./CiteScope.js"
 import { reportText } from "./lib/copy.js";
 import { FigureIcon } from "./Marks.js";
 import {
-  archivedPage,
   citedInNode,
   citeGroups,
   citeGroupsInOrder,
@@ -47,7 +46,8 @@ import {
   linkCitations,
   type MarkdownNode,
   type MarkupNode,
-  pagePath,
+  type PageName,
+  pageName,
   pageVisibility,
   parseCiteHref,
   quoteLink,
@@ -55,6 +55,7 @@ import {
   settleImages,
   type SourceExcerpt,
   sourceExcerpt,
+  WORD_JOINER,
 } from "./model.js";
 import { PopoverButton } from "./Popover.js";
 import { type ReportEvidence, useChartEnv, useReport } from "./ReportContext.js";
@@ -279,20 +280,35 @@ export const sourcesOf = (ids: readonly string[], sources: ReadonlyMap<string, S
 export const listedVisibility = (visibility: Source["visibility"], locale: ReportLocale): string =>
   visibility === "public" ? "" : visibilityName(visibility, locale);
 
+/** Names the page behind a source number, the same wherever that number comes up. */
+export function usePageName(no: number | undefined): PageName {
+  const { domain, locale, pages, runDate, titles } = useReport();
+  return pageName(pages.get(no ?? 0) ?? [], titles, { domain, runDate, locale });
+}
+
+/** Name of a page where it has one line, and ends in an ellipsis unless it has an end to keep. */
+export function LineName({ label, tail }: PageName) {
+  if (!tail) return label;
+  return (
+    <>
+      <span className="rq-src-start">{label.slice(0, -tail.length)}</span>
+      <span>{tail}</span>
+    </>
+  );
+}
+
 /** Popover of a source number, which stands for one page: name, title, and excerpts. */
 export function SourceCard({ ids }: { ids: readonly string[] }) {
-  const { evidence, locale, numbers, sources, titles } = useReport();
+  const { locale, numbers, sources } = useReport();
   const page = sourcesOf(ids, sources);
   const [head] = page;
+  const no = numbers.get(head?.id ?? "");
+  const title = usePageName(no).title ?? "";
   if (!head) return null;
-  const title =
-    pageTitle(ids, sources, titles) ??
-    ids.map((id) => evidence(sources.get(id)?.evidence_ref ?? "")?.title).find(Boolean) ??
-    "";
   return (
     <>
       <div className="rq-pop-head">
-        <span className="rq-pop-n">{numbers.get(head.id)}</span>
+        <span className="rq-pop-n">{no}</span>
         <span>{head.name}</span>
       </div>
       <div className="rq-pop-meta">
@@ -389,40 +405,6 @@ export function Cites({ refs }: { refs: readonly string[] }) {
   );
 }
 
-/** Title of a page, from any of its sources. The name that stands in for a missing one comes last. */
-function pageTitle(
-  ids: readonly string[],
-  sources: ReadonlyMap<string, Source>,
-  titles: ReadonlyMap<string, string>,
-): string | undefined {
-  const known = ids.map((id) => titles.get(id)).filter(Boolean);
-  return known.find((title) => title !== sources.get(ids[0] as string)?.name) ?? known[0];
-}
-
-/**
- * Title of a page in a list of sources. A page without one goes by its path, an archived copy by
- * its original address, and a source without an address by its name. Archived copies add their
- * date.
- */
-export function pageLabel(
-  ids: readonly string[],
-  sources: ReadonlyMap<string, Source>,
-  titles: ReadonlyMap<string, string>,
-  locale: ReportLocale,
-): string {
-  const t = reportText(locale);
-  const source = sources.get(ids[0] as string) as Source;
-  const title = pageTitle(ids, sources, titles);
-  const archived = source.url ? archivedPage(source.url) : null;
-  const path = source.url ? pagePath(source.url) : null;
-  const label =
-    title ??
-    (archived ? displayUrl(archived.url) : path === "" ? t("Home page") : (path ?? source.name));
-  return archived
-    ? t("source.archived", { label, date: formatDate(archived.date, locale) })
-    : label;
-}
-
 /**
  * What an expanded source adds: its first excerpts, the link to the page, and a button for the
  * popover with all of them. The button only shows if some excerpts are left out, or are cut short,
@@ -501,17 +483,18 @@ function SourceRow({
   hidden?: boolean;
   rest?: boolean;
 }) {
-  const { locale, sources, titles, hrefFor } = useReport();
+  const { locale, sources, hrefFor } = useReport();
   const scope = useCiteScope();
   const wide = useMedia(EXPAND_MEDIA[variant]);
   const source = sources.get(page[0] as string) as Source;
-  const label = pageLabel(page, sources, titles, locale);
+  const name = usePageName(no);
+  const { label } = name;
   const row = { no, ids: page, block };
   const mine = (item: { no: number; block: string | null } | null | undefined) =>
     item?.no === no && sameBlock(block, item.block);
   const expanded = wide && mine(scope?.expanded) ? scope?.expanded : null;
   const meta = [
-    source.name === label ? "" : source.name,
+    label.startsWith(source.name) ? "" : source.name,
     listedVisibility(pageVisibility(sourcesOf(page, sources)), locale),
   ].filter(Boolean);
   const head = (
@@ -520,7 +503,7 @@ function SourceRow({
       <SiteIcon source={source} />
       <span className="rq-src-label">
         <span className="rq-src-title" title={label}>
-          {label}
+          {expanded ? label : <LineName {...name} />}
         </span>
         {expanded && meta.length > 0 && (
           <span className="rq-src-meta">
@@ -953,7 +936,8 @@ type MarkdownProps<Tag extends "a" | "table" | "p" | "li" | "pre"> = ComponentPr
 /**
  * Pointer to a figure in the text: its icon and number. `href` is an anchor on this page, `to` a
  * figure in another chapter. The outer element keeps the size of the text, which makes its
- * background as tall as the line; the label inside is smaller.
+ * background as tall as the line; the label inside is smaller. A word joiner at its start goes in
+ * front of the icon, as a line may break before an icon whatever comes before the link.
  */
 function FigureRef({
   href,
@@ -970,10 +954,12 @@ function FigureRef({
   const target = href ?? to ?? "";
   const id = target.slice(target.indexOf("#fig-") + "#fig-".length);
   const mark = <FigureIcon icon={figureIconKey(figures.get(id), figureById(report, id))} />;
+  const joined = typeof children === "string" && children.startsWith(WORD_JOINER);
   const label = (
     <span className="rq-figref-in">
+      {joined && WORD_JOINER}
       {mark}
-      {children}
+      {joined ? children.slice(WORD_JOINER.length) : children}
     </span>
   );
   return to ? (
