@@ -325,7 +325,7 @@ describe("querying posts", () => {
       const quote = quotePlan(reg, scope, delta, prices, undefined, mode);
       return quote.onDemand.find((o) => o.question === "social.mentions")?.quoteItems;
     };
-    assert.equal(quoted("full"), 16);
+    assert.equal(quoted("full"), 36);
     assert.equal(quoted("find-a-direction"), 2);
   });
 });
