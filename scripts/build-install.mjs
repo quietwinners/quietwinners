@@ -2,7 +2,7 @@
 // and takes the server address, plugin name and repository from the files the plugin itself uses.
 // Commands and settings in hosts.json write {{name}} for these values:
 //   server_name, server_url  from tools/index.json
-//   plugin, version, repo_url  from .claude-plugin/plugin.json (repo is the owner/name part of repo_url)
+//   plugin, version, repo_url  from plugin/.claude-plugin/plugin.json (repo is the owner/name part of repo_url)
 //   marketplace  from .claude-plugin/marketplace.json
 //   server_config_base64  the server's {"url": ...} config, base64-encoded for one-click install links
 // Usage: node scripts/build-install.mjs [--check]
@@ -20,10 +20,10 @@ const problems = [];
 const fail = (message) => problems.push(message);
 
 const index = json('tools/index.json');
-const plugin = json('.claude-plugin/plugin.json');
+const plugin = json('plugin/.claude-plugin/plugin.json');
 const market = json('.claude-plugin/marketplace.json');
 const repoMatch = /^https:\/\/github\.com\/([^/]+\/[^/]+?)(?:\.git)?\/?$/.exec(plugin.repository ?? '');
-if (!repoMatch) fail('.claude-plugin/plugin.json: repository must be a GitHub URL');
+if (!repoMatch) fail('plugin/.claude-plugin/plugin.json: repository must be a GitHub URL');
 const VALUES = {
   server_name: index.server?.name,
   server_url: index.server?.url,

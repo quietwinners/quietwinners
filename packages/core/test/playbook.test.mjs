@@ -1905,12 +1905,13 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.ok(badCross.issues.some((i) => i.code === "INVALID_FIELD" && i.path === "content.how_to.steps[0].examples[0].style"));
     assert.ok(badCross.issues.some((i) => i.code === "INVALID_FIELD" && i.path === "content.how_to.steps[0].examples[1]"));
 
-    // 4. Both JSON examples in skills/quietwinners-playbook/references/playbook-rubric.md validate with 0 errors and 0 warnings.
+    // 4. Both JSON examples in plugin/skills/quietwinners-playbook/references/playbook-rubric.md validate with 0 errors and 0 warnings.
     const rubricPath = join(
       dirname(fileURLToPath(import.meta.url)),
       "..",
       "..",
       "..",
+      "plugin",
       "skills",
       "quietwinners-playbook",
       "references",

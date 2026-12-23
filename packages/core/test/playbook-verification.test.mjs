@@ -776,23 +776,23 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     assert.match(q5.prompt, /price increases vs\. decreases/i);
 
     const skillMd = readFileSync(
-      resolve(REPO_ROOT, "skills/quietwinners-playbook/SKILL.md"),
+      resolve(REPO_ROOT, "plugin/skills/quietwinners-playbook/SKILL.md"),
       "utf8",
     );
     const rubricMd = readFileSync(
-      resolve(REPO_ROOT, "skills/quietwinners-playbook/references/playbook-rubric.md"),
+      resolve(REPO_ROOT, "plugin/skills/quietwinners-playbook/references/playbook-rubric.md"),
       "utf8",
     );
     const reviewerBriefMd = readFileSync(
-      resolve(REPO_ROOT, "skills/quietwinners-playbook/references/reviewer-brief.md"),
+      resolve(REPO_ROOT, "plugin/skills/quietwinners-playbook/references/reviewer-brief.md"),
       "utf8",
     );
     const batchMd = readFileSync(
-      resolve(REPO_ROOT, "skills/quietwinners-playbook/references/batch-intake.md"),
+      resolve(REPO_ROOT, "plugin/skills/quietwinners-playbook/references/batch-intake.md"),
       "utf8",
     );
     const reviewerAgentMd = readFileSync(
-      resolve(REPO_ROOT, "agents/playbook-reviewer.md"),
+      resolve(REPO_ROOT, "plugin/agents/playbook-reviewer.md"),
       "utf8",
     );
 
@@ -877,10 +877,10 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
       "tools/text/update_my_playbook.md",
       "tools/text/verify_my_playbook.md",
       "docs/tools.md",
-      "skills/quietwinners-playbook/SKILL.md",
-      "skills/quietwinners-playbook/references/reviewer-brief.md",
-      "skills/quietwinners-playbook/references/editing-playbooks.md",
-      "skills/quietwinners-playbook/references/batch-intake.md",
+      "plugin/skills/quietwinners-playbook/SKILL.md",
+      "plugin/skills/quietwinners-playbook/references/reviewer-brief.md",
+      "plugin/skills/quietwinners-playbook/references/editing-playbooks.md",
+      "plugin/skills/quietwinners-playbook/references/batch-intake.md",
     ];
     const disallowedReplyPhrases = new RegExp(
       [
@@ -902,7 +902,7 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
         disallowedReplyPhrases,
         `${relPath} must keep reply guidance result-focused and plain when asked`,
       );
-      assert.equal(plainAnswer.test(content), relPath.startsWith("skills/"), `${relPath}: the plain answer when the user asks`);
+      assert.equal(plainAnswer.test(content), relPath.startsWith("plugin/skills/"), `${relPath}: the plain answer when the user asks`);
     }
   });
 });

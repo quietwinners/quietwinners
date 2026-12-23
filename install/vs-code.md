@@ -29,7 +29,7 @@ Get the skills from this repository and copy them into ~/.copilot/skills:
 ```bash
 git clone https://github.com/quietwinners/quietwinners quietwinners-repo
 mkdir -p ~/.copilot/skills
-cp -R quietwinners-repo/skills/* ~/.copilot/skills/
+cp -R quietwinners-repo/plugin/skills/* ~/.copilot/skills/
 ```
 
 ## Sign in
@@ -42,7 +42,7 @@ Pull the latest skills and copy them again:
 
 ```bash
 git -C quietwinners-repo pull
-cp -R quietwinners-repo/skills/* ~/.copilot/skills/
+cp -R quietwinners-repo/plugin/skills/* ~/.copilot/skills/
 ```
 
 ## Remove

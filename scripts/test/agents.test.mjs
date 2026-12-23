@@ -13,15 +13,15 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 // GIT_DIR, GIT_INDEX_FILE and friends; child processes get them removed so nothing they run can act
 // on the repository being committed.
 const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
-const AGENT = 'agents/playbook-reviewer.md';
-const BRIEF = 'skills/quietwinners-playbook/references/reviewer-brief.md';
+const AGENT = 'plugin/agents/playbook-reviewer.md';
+const BRIEF = 'plugin/skills/quietwinners-playbook/references/reviewer-brief.md';
 const made = [];
 after(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
 
 function copy() {
   const dir = mkdtempSync(join(tmpdir(), 'agents-test-'));
   made.push(dir);
-  for (const part of ['scripts', 'skills', 'agents', 'package.json']) cpSync(join(ROOT, part), join(dir, part), { recursive: true });
+  for (const part of ['scripts', 'plugin', 'package.json']) cpSync(join(ROOT, part), join(dir, part), { recursive: true });
   return dir;
 }
 const run = (dir, ...args) => {

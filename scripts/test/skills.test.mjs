@@ -16,7 +16,7 @@ const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.st
 const made = [];
 after(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
 
-const PARTS = ['tools', 'scripts', 'registry', 'contract', 'docs', 'package.json', 'skills', 'agents', 'commands', '.claude-plugin', '.cursor-plugin', '.mcp.json', '.claude/CLAUDE.md'];
+const PARTS = ['tools', 'scripts', 'registry', 'contract', 'docs', 'package.json', 'LICENSE', 'plugin', '.claude-plugin', '.cursor-plugin', '.claude/CLAUDE.md'];
 function copy() {
   const dir = mkdtempSync(join(tmpdir(), 'skills-test-'));
   made.push(dir);
@@ -35,8 +35,9 @@ const editJson = (dir, path, fn) => {
   fn(data);
   write(dir, path, `${JSON.stringify(data, null, 2)}\n`);
 };
-const TEARDOWN = 'skills/quietwinners-teardown';
-const RUBRIC = 'skills/quietwinners-playbook/references/playbook-rubric.md';
+const TEARDOWN = 'plugin/skills/quietwinners-teardown';
+const RUBRIC = 'plugin/skills/quietwinners-playbook/references/playbook-rubric.md';
+const MANIFESTS = ['plugin/.claude-plugin/plugin.json', 'plugin/.cursor-plugin/plugin.json', '.cursor-plugin/plugin.json'];
 const PREFIX = 'mcp__plugin_quietwinners_quietwinners__';
 const SERVER_PREFIX = 'mcp__quietwinners__';
 
@@ -47,43 +48,52 @@ test('the repository as committed passes', () => {
 });
 
 for (const [name, mutate, pattern] of [
-  ['a missing skill', (d) => rmSync(join(d, 'skills', 'quietwinners-board'), { recursive: true }), /quietwinners-board: missing/],
-  ['a missing playbook skill', (d) => rmSync(join(d, 'skills', 'quietwinners-playbook'), { recursive: true }), /quietwinners-playbook: missing/],
+  ['a missing skill', (d) => rmSync(join(d, 'plugin', 'skills', 'quietwinners-board'), { recursive: true }), /quietwinners-board: missing/],
+  ['a missing playbook skill', (d) => rmSync(join(d, 'plugin', 'skills', 'quietwinners-playbook'), { recursive: true }), /quietwinners-playbook: missing/],
   ['a skill whose name does not match its folder', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace('name: quietwinners-teardown', 'name: teardown')), /front matter name must be "quietwinners-teardown"/],
   ['a description over 400 characters', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace(/^description: .*$/m, `description: ${'x'.repeat(401)}`)), /over the limit of 400/],
   ['a main file over 5,000 tokens', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => `${s}\n${'word '.repeat(4000)}\n`), /over the limit of 5000/],
-  ['a link to a file that does not exist', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => `${s}\nSee [notes](references/notes.md).\n`), /links to skills\/quietwinners-teardown\/references\/notes\.md, which does not exist/],
-  ['a reference file SKILL.md does not link to', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace('[usage](references/usage.md)', 'usage')), /references\/usage\.md: not linked from skills\/quietwinners-teardown\/SKILL\.md/],
-  ['a reference file SKILL.md only names in code', (d) => edit(d, 'skills/quietwinners-board/SKILL.md', (s) => s.replace('[references/projects.md](references/projects.md)', '`[projects](references/projects.md)`')), /quietwinners-board\/references\/projects\.md: not linked from/],
+  ['a link to a file that does not exist', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => `${s}\nSee [notes](references/notes.md).\n`), /links to plugin\/skills\/quietwinners-teardown\/references\/notes\.md, which does not exist/],
+  ['a reference file SKILL.md does not link to', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace('[usage](references/usage.md)', 'usage')), /references\/usage\.md: not linked from plugin\/skills\/quietwinners-teardown\/SKILL\.md/],
+  ['a reference file SKILL.md only names in code', (d) => edit(d, 'plugin/skills/quietwinners-board/SKILL.md', (s) => s.replace('[references/projects.md](references/projects.md)', '`[projects](references/projects.md)`')), /quietwinners-board\/references\/projects\.md: not linked from/],
   ['a long reference file without contents', (d) => edit(d, `${TEARDOWN}/references/writing.md`, (s) => s.replace(/^## Contents\n[\s\S]*?(?=^## )/m, '')), /writing\.md: \d+ lines without a "## Contents" list/],
   ['contents below another section', (d) => edit(d, RUBRIC, (s) => s.replace('## Contents\n', '## Before you start\n\nText.\n\n## Contents\n')), /playbook-rubric\.md: \d+ lines without a "## Contents" list above its other sections/],
   ['contents that leave out a section', (d) => edit(d, `${TEARDOWN}/references/judgment.md`, (s) => `${s}\n## One more rule\n\nText.\n`), /judgment\.md: its contents leave out "One more rule"/],
   ['contents that name a section by an old heading', (d) => edit(d, RUBRIC, (s) => s.replace('## 5. Evidence and sources', '## 5. Sources')), /its contents list "5\. Evidence and sources" where the section is "5\. Sources"/],
   ['contents in another order than the sections', (d) => edit(d, `${TEARDOWN}/references/judgment.md`, (s) => s.replace('- scores.demand\n- scores.growth\n', '- scores.growth\n- scores.demand\n')), /its contents list "scores\.growth" where the section is "scores\.demand"/],
   ['contents with an entry for no section', (d) => edit(d, `${TEARDOWN}/references/writing.md`, (s) => s.replace('- Language notes\n', '- Language notes\n- Appendix\n')), /its contents list "Appendix", which is not a section/],
-  ['a CLAUDE.md at the root of the plugin', (d) => write(d, 'CLAUDE.md', '@AGENTS.md\n'), /CLAUDE\.md: keep it in \.claude\//],
+  ['a file people would install for nothing', (d) => write(d, 'plugin/CLAUDE.md', '@../AGENTS.md\n'), /plugin\/CLAUDE\.md: not a part of the plugin/],
+  ['packages the plugin would install', (d) => cpSync(join(d, 'package.json'), join(d, 'plugin', 'package.json')), /plugin\/package\.json: not a part of the plugin/],
+  ['a skill outside the folder people install', (d) => cpSync(join(d, TEARDOWN), join(d, 'skills', 'quietwinners-teardown'), { recursive: true }), /^skills: belongs in plugin\//m],
+  ['a subagent outside the folder people install', (d) => cpSync(join(d, 'plugin/agents/writer.md'), join(d, 'agents/writer.md')), /^agents: belongs in plugin\//m],
+  ['a manifest outside the folder people install', (d) => cpSync(join(d, MANIFESTS[0]), join(d, '.claude-plugin/plugin.json')), /^\.claude-plugin\/plugin\.json: belongs in plugin\//m],
+  ['a plugin without a README', (d) => rmSync(join(d, 'plugin/README.md')), /plugin\/README\.md: missing/],
+  ['a plugin with another license', (d) => write(d, 'plugin/LICENSE', 'All rights reserved.\n'), /plugin\/LICENSE: must be a copy of LICENSE/],
   ['rules that do not reach Claude Code', (d) => write(d, '.claude/CLAUDE.md', 'See AGENTS.md.\n'), /\.claude\/CLAUDE\.md: must import the rules/],
   ['a missing pointer to the rules', (d) => rmSync(join(d, '.claude'), { recursive: true }), /\.claude\/CLAUDE\.md: must import the rules/],
-  ['a tool that does not exist', (d) => edit(d, 'skills/quietwinners-board/SKILL.md', (s) => `${s}\nCall \`get_site_data\`.\n`), /"get_site_data" is not a tool/],
-  ['a research agent with a tool its brief forbids (plugin prefix)', (d) => edit(d, 'agents/researcher.md', (s) => s.replace('tools: Read,', `tools: Read, ${PREFIX}save_teardown_report,`)), /forbids save_teardown_report, but the agent's tools include it/],
-  ['a research agent with a tool its brief forbids (standalone prefix)', (d) => edit(d, 'agents/researcher.md', (s) => s.replace('tools: Read,', `tools: Read, ${SERVER_PREFIX}save_teardown_report,`)), /forbids save_teardown_report, but the agent's tools include it/],
-  ['a research agent missing a plugin-prefixed tool its brief allows', (d) => edit(d, 'agents/researcher.md', (s) => s.replace(`, ${PREFIX}record_findings`, '')), /allows record_findings, but the agent's tools leave out mcp__plugin_quietwinners_quietwinners__record_findings/],
-  ['a research agent missing a standalone-prefixed tool its brief allows', (d) => edit(d, 'agents/researcher.md', (s) => s.replace(`, ${SERVER_PREFIX}record_findings`, '')), /allows record_findings, but the agent's tools leave out mcp__quietwinners__record_findings/],
-  ['a playbook-reviewer agent with a tool its brief forbids', (d) => edit(d, 'agents/playbook-reviewer.md', (s) => s.replace(`${PREFIX}verify_my_playbook`, `${PREFIX}verify_my_playbook, ${PREFIX}save_my_playbook`)), /forbids save_my_playbook, but the agent's tools include it/],
-  ['a playbook-reviewer agent missing verify_my_playbook', (d) => edit(d, 'agents/playbook-reviewer.md', (s) => s.replace(`, ${SERVER_PREFIX}verify_my_playbook`, '')), /allows verify_my_playbook, but the agent's tools leave out mcp__quietwinners__verify_my_playbook/],
-  ['an agent tool with an unknown MCP prefix', (d) => edit(d, 'agents/writer.md', (s) => s.replace(`${PREFIX}save_teardown_report`, 'mcp__other__save_teardown_report')), /"mcp__other__save_teardown_report" is not a known tool/],
-  ['a missing command', (d) => rmSync(join(d, 'commands', 'qw-site.md')), /commands\/qw-site\.md: missing/],
-  ['a missing playbook command', (d) => rmSync(join(d, 'commands', 'qw-playbook.md')), /commands\/qw-playbook\.md: missing/],
-  ['an MCP address that differs from the contract', (d) => editJson(d, '.mcp.json', (m) => { m.mcpServers.quietwinners.url = 'https://example.com/mcp'; }), /\.mcp\.json: url must be/],
-  ['a marketplace entry that does not point at this repository', (d) => editJson(d, '.claude-plugin/marketplace.json', (m) => { m.plugins[0].source = './plugin'; }), /the plugin source must be "\.\/"/],
-  ['a plugin without a privacy policy link', (d) => editJson(d, '.claude-plugin/plugin.json', (m) => { delete m.privacyPolicyUrl; }), /missing "privacyPolicyUrl"/],
+  ['a tool that does not exist', (d) => edit(d, 'plugin/skills/quietwinners-board/SKILL.md', (s) => `${s}\nCall \`get_site_data\`.\n`), /"get_site_data" is not a tool/],
+  ['a research agent with a tool its brief forbids (plugin prefix)', (d) => edit(d, 'plugin/agents/researcher.md', (s) => s.replace('tools: Read,', `tools: Read, ${PREFIX}save_teardown_report,`)), /forbids save_teardown_report, but the agent's tools include it/],
+  ['a research agent with a tool its brief forbids (standalone prefix)', (d) => edit(d, 'plugin/agents/researcher.md', (s) => s.replace('tools: Read,', `tools: Read, ${SERVER_PREFIX}save_teardown_report,`)), /forbids save_teardown_report, but the agent's tools include it/],
+  ['a research agent missing a plugin-prefixed tool its brief allows', (d) => edit(d, 'plugin/agents/researcher.md', (s) => s.replace(`, ${PREFIX}record_findings`, '')), /allows record_findings, but the agent's tools leave out mcp__plugin_quietwinners_quietwinners__record_findings/],
+  ['a research agent missing a standalone-prefixed tool its brief allows', (d) => edit(d, 'plugin/agents/researcher.md', (s) => s.replace(`, ${SERVER_PREFIX}record_findings`, '')), /allows record_findings, but the agent's tools leave out mcp__quietwinners__record_findings/],
+  ['a playbook-reviewer agent with a tool its brief forbids', (d) => edit(d, 'plugin/agents/playbook-reviewer.md', (s) => s.replace(`${PREFIX}verify_my_playbook`, `${PREFIX}verify_my_playbook, ${PREFIX}save_my_playbook`)), /forbids save_my_playbook, but the agent's tools include it/],
+  ['a playbook-reviewer agent missing verify_my_playbook', (d) => edit(d, 'plugin/agents/playbook-reviewer.md', (s) => s.replace(`, ${SERVER_PREFIX}verify_my_playbook`, '')), /allows verify_my_playbook, but the agent's tools leave out mcp__quietwinners__verify_my_playbook/],
+  ['an agent tool with an unknown MCP prefix', (d) => edit(d, 'plugin/agents/writer.md', (s) => s.replace(`${PREFIX}save_teardown_report`, 'mcp__other__save_teardown_report')), /"mcp__other__save_teardown_report" is not a known tool/],
+  ['a missing command', (d) => rmSync(join(d, 'plugin', 'commands', 'qw-site.md')), /plugin\/commands\/qw-site\.md: missing/],
+  ['a missing playbook command', (d) => rmSync(join(d, 'plugin', 'commands', 'qw-playbook.md')), /plugin\/commands\/qw-playbook\.md: missing/],
+  ['an MCP address that differs from the contract', (d) => editJson(d, 'plugin/.mcp.json', (m) => { m.mcpServers.quietwinners.url = 'https://example.com/mcp'; }), /plugin\/\.mcp\.json: url must be/],
+  ['a marketplace that points at the whole repository', (d) => editJson(d, '.claude-plugin/marketplace.json', (m) => { m.plugins[0].source = './'; }), /the plugin source must be "\.\/plugin"/],
+  ['a Cursor marketplace that points at the whole repository', (d) => editJson(d, '.cursor-plugin/marketplace.json', (m) => { m.plugins[0].source = './'; }), /the plugin source must be "plugin"/],
+  ['a plugin without a privacy policy link', (d) => editJson(d, 'plugin/.claude-plugin/plugin.json', (m) => { delete m.privacyPolicyUrl; }), /missing "privacyPolicyUrl"/],
   ['a marketplace without a description', (d) => editJson(d, '.claude-plugin/marketplace.json', (m) => { delete m.description; }), /needs "name", "owner\.name" and "description"/],
-  ['a Cursor manifest with an author url', (d) => editJson(d, '.cursor-plugin/plugin.json', (m) => { m.author.url = 'https://example.com'; }), /author takes only name and email, not "url"/],
-  ['a Cursor manifest with a key Cursor does not accept', (d) => editJson(d, '.cursor-plugin/plugin.json', (m) => { m.privacyPolicyUrl = 'https://example.com/privacy'; }), /Cursor does not accept the key "privacyPolicyUrl"/],
-  ['a Cursor MCP address that differs from the contract', (d) => editJson(d, '.cursor-plugin/plugin.json', (m) => { m.mcpServers.quietwinners.url = 'https://example.com/mcp'; }), /the quietwinners url must be/],
+  ['a Cursor manifest with an author url', (d) => editJson(d, 'plugin/.cursor-plugin/plugin.json', (m) => { m.author.url = 'https://example.com'; }), /author takes only name and email, not "url"/],
+  ['a Cursor manifest with a key Cursor does not accept', (d) => editJson(d, 'plugin/.cursor-plugin/plugin.json', (m) => { m.privacyPolicyUrl = 'https://example.com/privacy'; }), /Cursor does not accept the key "privacyPolicyUrl"/],
+  ['a Cursor MCP address that differs from the contract', (d) => editJson(d, 'plugin/.cursor-plugin/plugin.json', (m) => { m.mcpServers.quietwinners.url = 'https://example.com/mcp'; }), /the quietwinners url must be/],
   ['a missing Cursor marketplace', (d) => rmSync(join(d, '.cursor-plugin', 'marketplace.json')), /\.cursor-plugin\/marketplace\.json: missing/],
   ['a Cursor marketplace with its description at the top level', (d) => editJson(d, '.cursor-plugin/marketplace.json', (m) => { m.description = m.metadata.description; delete m.metadata; }), /Cursor does not accept the key "description"/],
-  ['plugin versions that differ', (d) => editJson(d, '.cursor-plugin/plugin.json', (m) => { m.version = '9.9.9'; }), /version differs from \.claude-plugin\/plugin\.json/],
+  ['a Cursor manifest for clones that lags behind', (d) => editJson(d, 'plugin/.cursor-plugin/plugin.json', (m) => { m.description = 'New.'; }), /^\.cursor-plugin\/plugin\.json: must say what plugin\/\.cursor-plugin\/plugin\.json says/m],
+  ['a Cursor manifest for clones that looks for the skills at the root', (d) => editJson(d, '.cursor-plugin/plugin.json', (m) => { delete m.skills; }), /^\.cursor-plugin\/plugin\.json: must say what/m],
+  ['plugin versions that differ', (d) => editJson(d, 'plugin/.cursor-plugin/plugin.json', (m) => { m.version = '9.9.9'; }), /version differs from plugin\/\.claude-plugin\/plugin\.json/],
 ]) {
   test(`the check rejects ${name}`, () => {
     const dir = copy();
@@ -96,7 +106,7 @@ for (const [name, mutate, pattern] of [
 
 test('parameter names that look like tool names are allowed', () => {
   const dir = copy();
-  edit(dir, 'skills/quietwinners-board/SKILL.md', (s) => `${s}\nKeep \`plan_id\` and \`plan_token\` apart, and set \`search_scope\`.\n`);
+  edit(dir, 'plugin/skills/quietwinners-board/SKILL.md', (s) => `${s}\nKeep \`plan_id\` and \`plan_token\` apart, and set \`search_scope\`.\n`);
   const r = check(dir);
   assert.equal(r.status, 0, r.out);
 });
@@ -175,7 +185,7 @@ test('a long file passes with its sections in its contents, and code that looks 
 test('--strict fails while placeholders are left, and passes once they are filled', () => {
   const dir = copy();
   // Leave one placeholder whatever the state of the repository, so the first half tests something.
-  edit(dir, 'commands/qw-site.md', (s) => `${s}\nTODO: one more line.\n`);
+  edit(dir, 'plugin/commands/qw-site.md', (s) => `${s}\nTODO: one more line.\n`);
   const before = check(dir, '--strict');
   assert.equal(before.status, 1);
   assert.match(before.out, /placeholder\(s\) left/);
@@ -189,10 +199,10 @@ test('--strict fails while placeholders are left, and passes once they are fille
   }
   for (const [path, lines] of files) write(dir, `${TEARDOWN}/${path}`, lines.join('\n'));
   const fill = (s) => s.replace(/\bTODO\b[^\n]*/g, 'Written.');
-  for (const path of [`${TEARDOWN}/SKILL.md`, 'skills/quietwinners-board/SKILL.md', 'skills/quietwinners-board/references/projects.md', 'skills/quietwinners-playbook/SKILL.md', 'skills/quietwinners-playbook/references/playbook-rubric.md', `${TEARDOWN}/references/worker-brief.md`, `${TEARDOWN}/references/writer-brief.md`, `${TEARDOWN}/references/writing.md`, 'agents/researcher.md', 'agents/writer.md', 'commands/qw-board.md', 'commands/qw-playbook.md', 'commands/qw-site.md', 'commands/qw-teardown.md']) {
+  for (const path of [`${TEARDOWN}/SKILL.md`, 'plugin/skills/quietwinners-board/SKILL.md', 'plugin/skills/quietwinners-board/references/projects.md', 'plugin/skills/quietwinners-playbook/SKILL.md', 'plugin/skills/quietwinners-playbook/references/playbook-rubric.md', `${TEARDOWN}/references/worker-brief.md`, `${TEARDOWN}/references/writer-brief.md`, `${TEARDOWN}/references/writing.md`, 'plugin/agents/researcher.md', 'plugin/agents/writer.md', 'plugin/commands/qw-board.md', 'plugin/commands/qw-playbook.md', 'plugin/commands/qw-site.md', 'plugin/commands/qw-teardown.md']) {
     edit(dir, path, fill);
   }
-  for (const path of ['.claude-plugin/plugin.json', '.cursor-plugin/plugin.json']) editJson(dir, path, (m) => { m.description = 'Written.'; });
+  for (const path of MANIFESTS) editJson(dir, path, (m) => { m.description = 'Written.'; });
   editJson(dir, '.claude-plugin/marketplace.json', (m) => { m.description = 'Written.'; m.plugins[0].description = 'Written.'; });
   const r = check(dir, '--strict');
   assert.equal(r.status, 0, r.out);
@@ -205,23 +215,23 @@ test('a released plugin version cannot carry other skills, and the versions agre
     const r = spawnSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8', env: ENV });
     assert.equal(r.status, 0, r.stderr);
   };
-  const { version } = JSON.parse(read(dir, '.claude-plugin/plugin.json'));
+  const { version } = JSON.parse(read(dir, 'plugin/.claude-plugin/plugin.json'));
   git('init', '--quiet');
   git('add', '-A');
   git('commit', '--quiet', '-m', 'one', '--no-verify');
-  edit(dir, 'commands/qw-site.md', (s) => `${s}\nSay hello.\n`);
+  edit(dir, 'plugin/commands/qw-site.md', (s) => `${s}\nSay hello.\n`);
   assert.equal(check(dir).status, 0, 'a version that is not out yet may change');
-  git('checkout', '--quiet', '--', 'commands');
+  git('checkout', '--quiet', '--', 'plugin/commands');
   git('tag', `plugin-v${version}`);
   assert.equal(check(dir).status, 0);
-  edit(dir, 'commands/qw-site.md', (s) => `${s}\nSay hello.\n`);
+  edit(dir, 'plugin/commands/qw-site.md', (s) => `${s}\nSay hello.\n`);
   const refused = check(dir);
   assert.equal(refused.status, 1);
-  assert.match(refused.out, /1 file\(s\) changed since plugin-v[\d.]+ \(commands\/qw-site\.md\); raise the version/);
+  assert.match(refused.out, /1 file\(s\) changed since plugin-v[\d.]+ \(plugin\/commands\/qw-site\.md\); raise the version/);
   const next = version.replace(/\d+$/, (n) => String(Number(n) + 1));
-  for (const path of ['.claude-plugin/plugin.json', '.cursor-plugin/plugin.json']) editJson(dir, path, (m) => { m.version = next; });
+  for (const path of MANIFESTS) editJson(dir, path, (m) => { m.version = next; });
   assert.match(check(dir).out, new RegExp(`skill_version must be the plugin version ${next}`));
-  edit(dir, 'skills/quietwinners-teardown/SKILL.md', (s) => s.replace(`\`skill_version\` \`${version}\``, `\`skill_version\` \`${next}\``));
+  edit(dir, `${TEARDOWN}/SKILL.md`, (s) => s.replace(`\`skill_version\` \`${version}\``, `\`skill_version\` \`${next}\``));
   const bumped = check(dir);
   assert.ok(!/raise the version|skill_version must be/.test(bumped.out), bumped.out);
   editJson(dir, 'tools/index.json', (i) => { i.min_skill_version = '99.0.0'; });

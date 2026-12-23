@@ -19,7 +19,7 @@ after(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
 function copy() {
   const dir = mkdtempSync(join(tmpdir(), 'evals-test-'));
   made.push(dir);
-  for (const part of ['scripts', 'evals', 'contract', 'skills', '.claude-plugin', 'package.json']) cpSync(join(ROOT, part), join(dir, part), { recursive: true });
+  for (const part of ['scripts', 'evals', 'contract', 'plugin', 'package.json']) cpSync(join(ROOT, part), join(dir, part), { recursive: true });
   return dir;
 }
 const run = (dir, ...args) => {

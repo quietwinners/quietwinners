@@ -17,6 +17,9 @@
     "growth",
     "website-research"
   ],
+  "skills": "./plugin/skills/",
+  "agents": "./plugin/agents/",
+  "commands": "./plugin/commands/",
   "mcpServers": {
     "quietwinners": {
       "type": "http",

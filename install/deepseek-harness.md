@@ -27,7 +27,7 @@ Copy them into ~/.agents/skills for all projects, or into .agents/skills in one 
 
 ```bash
 mkdir -p ~/.agents/skills
-cp -R quietwinners-repo/skills/* ~/.agents/skills/
+cp -R quietwinners-repo/plugin/skills/* ~/.agents/skills/
 ```
 
 ## Sign in
@@ -40,7 +40,7 @@ Pull the latest skills and copy them again:
 
 ```bash
 git -C quietwinners-repo pull
-cp -R quietwinners-repo/skills/* ~/.agents/skills/
+cp -R quietwinners-repo/plugin/skills/* ~/.agents/skills/
 ```
 
 ## Remove
