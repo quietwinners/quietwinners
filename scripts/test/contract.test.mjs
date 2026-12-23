@@ -245,8 +245,8 @@ test('contract 2.3.0 keeps backlinks and exact rankings out of teardown plans an
 
 test('contract 2.4.0 returns spent_credits on save_teardown_report and removes planned learn-growth and build-one presets', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '6.6.0');
-  assert.equal(contract.registry_version, '6.6.0');
+  assert.equal(contract.interface_version, '6.6.1');
+  assert.equal(contract.registry_version, '6.6.1');
   assert.equal(contract.tools.length, 23);
 
   const tools = builtTools();
@@ -289,8 +289,8 @@ test('contract 2.6.0 slims get_my_projects and save_my_project to basic project 
 
 test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verify_my_playbook and pending_verification, quotes/my_notes/dedup mode, drops removed fields and inference ratio checks, and keeps save_my_playbook compact', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '6.6.0');
-  assert.equal(contract.registry_version, '6.6.0');
+  assert.equal(contract.interface_version, '6.6.1');
+  assert.equal(contract.registry_version, '6.6.1');
   assert.equal(contract.tools.length, 23);
 
   const tools = builtTools();
@@ -311,7 +311,7 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
   assert.deepEqual(withLocal, ['confirm_teardown_plan', 'get_my_playbooks', 'get_my_projects', 'get_playbook', 'get_site_research', 'get_task_result', 'plan_teardown', 'prepare_evidence_upload', 'query_data_source', 'query_site_data', 'record_findings', 'run_site_judgment', 'save_my_playbook', 'save_my_project', 'search_playbooks', 'update_my_playbook', 'verify_my_playbook']);
   for (const name of withLocal) assert.ok(!cloudOnlyNames.includes(name), `${name} is not offered on a self-hosted server`);
   const localHints = contract.hints.filter((h) => h.local_message);
-  assert.deepEqual(localHints.map((h) => h.code).sort(), ['CONFIRM_FREE_PLAN', 'QUERY_SUGGESTED_SOURCE', 'READ_PLAYBOOK', 'REPLAN', 'RUN_JUDGMENT', 'SHARE_LINK']);
+  assert.deepEqual(localHints.map((h) => h.code).sort(), ['ASK_ABOUT_UNFINISHED', 'CONFIRM_FREE_PLAN', 'QUERY_SUGGESTED_SOURCE', 'READ_PLAYBOOK', 'REPLAN', 'RUN_JUDGMENT', 'SHARE_LINK']);
   for (const text of [...contract.tools.map((t) => t.contract.local_description ?? ''), ...localHints.map((h) => h.local_message)]) {
     for (const cloudOnly of cloudOnlyNames) assert.ok(!text.includes(`\`${cloudOnly}\``), `local wording names ${cloudOnly}: ${text.slice(0, 60)}`);
   }
@@ -857,8 +857,8 @@ for (const [runner, run] of [
 
 test('contract 3.3.0 adds v2_mcp overview fields on get_teardown_report and aligns teardown pricing, coming-soon, and API tokens wording', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '6.6.0');
-  assert.equal(contract.registry_version, '6.6.0');
+  assert.equal(contract.interface_version, '6.6.1');
+  assert.equal(contract.registry_version, '6.6.1');
 
   const tools = builtTools();
   const reportOut = tools.get_teardown_report.outputSchema;
@@ -883,8 +883,8 @@ test('contract 3.3.0 adds v2_mcp overview fields on get_teardown_report and alig
 
 test('contract 3.4.0 adds official report comparison metadata, wall-clock duration bounds, and chapter section_count', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '6.6.0');
-  assert.equal(contract.registry_version, '6.6.0');
+  assert.equal(contract.interface_version, '6.6.1');
+  assert.equal(contract.registry_version, '6.6.1');
 
   const tools = builtTools();
   const planOut = tools.plan_teardown.outputSchema;
@@ -917,8 +917,8 @@ test('contract 3.4.0 adds official report comparison metadata, wall-clock durati
 
 test('contract 3.6.0 adds optional timeline on save_teardown_report', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '6.6.0');
-  assert.equal(contract.registry_version, '6.6.0');
+  assert.equal(contract.interface_version, '6.6.1');
+  assert.equal(contract.registry_version, '6.6.1');
 
   const tools = builtTools();
   const saveIn = tools.save_teardown_report.inputSchema;
@@ -932,8 +932,8 @@ test('contract 3.6.0 adds optional timeline on save_teardown_report', () => {
 
 test('contract 5.2.0 puts task_id on finished data calls, so their results can be read again', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '6.6.0');
-  assert.equal(contract.registry_version, '6.6.0');
+  assert.equal(contract.interface_version, '6.6.1');
+  assert.equal(contract.registry_version, '6.6.1');
 
   const finished = (schema) => (schema.oneOf ?? []).filter((shape) => shape.properties.status.const !== 'pending');
   const withTask = contract.tools
@@ -951,6 +951,27 @@ test('contract 5.2.0 puts task_id on finished data calls, so their results can b
   }
   assert.match(tools.get_task_result.description, /reread a finished `query_data_source` or `query_site_data` reply/);
   assert.match(contract.errors.find((e) => e.code === 'TASK_NOT_FOUND').message, /24 hours ago.*charged again/);
+});
+
+// Some clients cut or cover the text before a question with options to click, so what the user
+// decides on has to be in the question.
+test('before credits are spent, the next step puts the amounts in the question the agent asks', () => {
+  const contract = json(join(ROOT, 'contract', 'tools.json'));
+  const hint = (code) => contract.hints.find((h) => h.code === code);
+  for (const [code, amounts] of [
+    ['CONFIRM_AFTER_USER_AGREES', ['`quote.credits`', '`quote.max_credits`', '`quote.balance_credits`', 'minutes']],
+    ['BUY_AFTER_USER_AGREES', ['`price_credits`', '`balance_credits`']],
+    ['RAISE_CAP_AFTER_USER_AGREES', ['spent', 'its cap', 'the proposed one']],
+    ['ASK_ABOUT_UNFINISHED', ['where it stands', 'price', 'balance']],
+  ]) {
+    const { message } = hint(code);
+    assert.match(message, /in the question/i, code);
+    for (const amount of amounts) assert.ok(message.includes(amount), `${code} leaves out ${amount}`);
+  }
+  // A self-hosted server has neither a price nor a balance.
+  assert.match(hint('ASK_ABOUT_UNFINISHED').local_message, /no price or balance/);
+  // A quote that went up comes back without its new cap: quoting again gives every amount to ask with.
+  assert.match(contract.errors.find((e) => e.code === 'QUOTE_CHANGED').message, /call `plan_teardown` again/);
 });
 
 test('the copy scripts ignore git variables a hook exports', () => {

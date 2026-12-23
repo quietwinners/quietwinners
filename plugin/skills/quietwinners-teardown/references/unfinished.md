@@ -1,6 +1,6 @@
 # When a teardown of this site is not finished
 
-Read this when `plan_teardown` returns `unfinished`, before you ask, and when `confirm_teardown_plan` answers `TEARDOWN_ELSEWHERE`. It changes what you say and offer in the **Ask** step of the skill, not how you ask: with an interactive choice tool, call it with the options below, and never list or number them in the message. They also replace the options for an official report; name such a report in one sentence at most.
+Read this when `plan_teardown` returns `unfinished`, before you ask, and when `confirm_teardown_plan` answers `TEARDOWN_ELSEWHERE`. It changes what you say and offer in the **Ask** step of the skill, not how you ask: with an interactive choice tool, call it with the question and options below, and never list or number the options in the message. They also replace the options for an official report; name such a report in one sentence at most.
 
 A site has one teardown at a time. Confirming a new quote ends the unfinished one: its answers and evidence are kept and used, what it had not collected is not charged, and whoever still works on it is told to stop. So ask every time, even at 0 credits.
 
@@ -16,7 +16,15 @@ A site has one teardown at a time. Confirming a new quote ends the unfinished on
 
 Your quote is for the scope of your call. When the call had no `mode` and no `focus`, that is the scope of the unfinished teardown, and the price is what finishing it still costs. It is a full teardown only when `scope.mode` says `full`.
 
-One or two sentences first: what was started and when ("a quick check, about two hours ago"), how many of its questions are answered and what it has cost. When it is still running, also that another conversation has it and how many minutes ago it was last active. When it is less than a full teardown and the user named no scope, add that they can have the full one instead; for that, call `plan_teardown` again with `mode` `full` and ask with its price. Then the price, balance and time of the Ask step. Write it as plain sentences: what each option is and costs goes into the tool, not into a list in the message. Say times the way people do, and call it the teardown: no ids, no field names.
+The message is one or two plain sentences: what was started and when ("a quick check, about two hours ago"), how many of its questions are answered, what it has cost, and how much of their own AI your quote uses. When it is less than a full teardown and the user named no scope, add that they can have the full one instead; for that, call `plan_teardown` again with `mode` `full` and ask with its price. What each option is and costs goes into the tool, not into a list in the message.
+
+The question says how it stands first, then the price with its cap, the balance and the minutes of your quote:
+
+- Stopped partway: "The teardown of example.com stopped partway. Finishing it costs 45 credits, at most 68, and takes 20–40 minutes. You have 640 credits. What would you like?"
+- Still running: "Another conversation is working on the teardown of example.com, last active 2 minutes ago. Moving it here costs 45 credits, at most 68, and takes 20–40 minutes. You have 640 credits. What would you like?"
+- When your quote is 0 credits, say that finishing costs nothing more, leave out the cap and keep the minutes.
+
+Say times the way people do, and call it the teardown: no ids, no field names.
 
 Three options, the recommended one first:
 

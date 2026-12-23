@@ -66,7 +66,7 @@
     {
       "hint": "BUY_AFTER_USER_AGREES",
       "tool": "buy_teardown_report",
-      "message": "Share the exact `price_credits` and `balance_credits` in plain words, and call `buy_teardown_report` with `confirm_code` only after the user agrees."
+      "message": "In the question you ask the user, not in the text before it, give the exact `price_credits` and `balance_credits` in plain words. Call `buy_teardown_report` with `confirm_code` only after they agree."
     }
   ]
 }

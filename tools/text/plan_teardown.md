@@ -14,7 +14,7 @@ Returns `scope`, `cards_preview`, `auto_fetched_on_confirm`, `agent_triggered_so
 
 `unfinished` is set when an earlier teardown of this site stopped partway or is running in another conversation: how far it got, its spend, when last active, what starting over costs. Confirming ends it, so the user chooses first.
 
-Confirm once the user has seen price, cap, balance and time, and agreed; only a 0-credit quote with nothing `unfinished` needs no yes. When `official_report.exists`, say so first: it may already answer the question.
+Put price, cap, balance and time in the question itself; confirm after a yes. A 0-credit quote with nothing `unfinished` needs none. When `official_report.exists`, say so first: it may already answer the question.
 
 Examples:
 ```json

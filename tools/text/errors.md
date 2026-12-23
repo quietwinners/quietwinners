@@ -66,7 +66,7 @@ This quote expired. Get a new one from the tool that gave it, such as `plan_tear
 
 ## QUOTE_CHANGED
 
-The price went up before confirmation, so nothing was charged. Share the new price with the user, and once they agree, confirm with the new `plan_token`, or send `max_credits` set to the new price.
+The price went up before confirmation, so nothing was charged. For a teardown, call `plan_teardown` again and ask the user with the new quote. Otherwise ask with the new price in the question, then send `max_credits` set to it.
 
 ## MAX_CREDITS_OUT_OF_RANGE
 
