@@ -45,6 +45,18 @@ const checkItem: ItemCheck = (list, item) => {
   return validateSchema(schema, item, schema, "", { showValue: true });
 };
 
+/** The texts of an item that not every database can store, by where they are in it. */
+function brokenTexts(value: unknown, path = ""): McpFieldProblem[] {
+  if (typeof value === "string")
+    return storable(value) === value
+      ? []
+      : [{ path, problem: "has a null character or half of a character pair in it; send the text again without it", code: "format" }];
+  if (!value || typeof value !== "object") return [];
+  return Object.entries(value).flatMap(([key, inner]) =>
+    brokenTexts(inner, Array.isArray(value) ? `${path}[${key}]` : path ? `${path}.${key}` : key),
+  );
+}
+
 /**
  * Splits the arguments of record_findings into the items to record and the ones to send back. Every
  * item is checked on its own: a summary of the whole call lists the same mistake once and stops
@@ -61,7 +73,7 @@ function setAsideMalformed(
     if (!Array.isArray(items)) continue;
     const kept: unknown[] = [];
     for (const [index, item] of items.entries()) {
-      const problems = check(list, item);
+      const problems = [...check(list, item), ...brokenTexts(item)];
       if (!problems.length) {
         kept.push(item);
         continue;
@@ -117,10 +129,8 @@ export function malformedDetail({ problems }: MalformedEvidence): string {
     .join("; ");
 }
 
-/** Why a quote cannot be recorded, or null: it has no words or a broken character, or its address is no public web page. */
+/** Why a quote cannot be recorded, or null: it has no words, or its address is no public web page. */
 export function quoteProblem({ url, quote }: { url: string; quote?: unknown }): string | null {
   if (typeof quote !== "string" || !quote.trim()) return "a quote needs its text in quote";
-  if (storable(quote) !== quote)
-    return "quote has a broken character in it, a null character or half of a pair; send the text again without it";
   return normalizeHost(url) ? null : "a quote needs the address of a public web page in url";
 }

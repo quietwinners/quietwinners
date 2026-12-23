@@ -53,6 +53,15 @@ test("every item with the same mistake is set aside, not only the ones a summary
   assert.deepEqual(checked.args.malformed.findings.map(({ index }) => index), range(12, (i) => 2 * i + 1));
 });
 
+test("an item with a character that cannot be stored is set aside with the place it is in", () => {
+  const broken = { value: [{ plan: "Caf\u0000e9", price: 19, currency: "USD", period: "month" }], sub_items: [{ id: "plans", answer: "One \ud83d plan.", evidence: ["q1"] }] };
+  const checked = check(call({ findings: [finding(0), finding(1, broken), finding(2, { statement: "Pro \u{1f600} is \u20ac19." })] }));
+  assert.deepEqual(checked.args.findings.map((f) => f.finding_id), ["f0", "f2"]);
+  const [{ problems }] = checked.args.malformed.findings;
+  assert.deepEqual(problems.map(({ path }) => path), ["findings[1].value[0].plan", "findings[1].sub_items[0].answer"]);
+  for (const { problem, code } of problems) assert.deepEqual([/null character or half of a character pair/.test(problem), code], [true, "format"]);
+});
+
 test("the call is refused as a whole when the mistake is not inside an item, or the item cannot be named", () => {
   const { plan_id: _, ...noPlan } = call({ findings: [finding(0), finding(1, LONG)] });
   const outer = check(noPlan);

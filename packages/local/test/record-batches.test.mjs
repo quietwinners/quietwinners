@@ -106,8 +106,9 @@ describe("a batch of evidence and findings", () => {
     for (const [item, detail] of [
       [{ quote: undefined }, /needs its text/],
       [{ quote: " \n " }, /needs its text/],
-      [{ quote: "caf\u0000e9 con leche" }, /broken character/],
-      [{ quote: "a nice \ud83d tool" }, /broken character/],
+      [{ quote: "caf\u0000e9 con leche" }, /^quote has a null character/],
+      [{ source_name: "Caf\u0000e9 News" }, /^source_name has a null character/],
+      [{ kind: "observation", quote: undefined, steps: ["Opened it", "Saw a \ud83d"] }, /^steps\[1\] has a null character or half of a character pair/],
       [{ url: "http://localhost:3000/pricing" }, /public web page/],
       [{ url: "http://192.168.1.4/pricing" }, /public web page/],
       [{ url: "ftp://acme.example/pricing" }, /^url /],
