@@ -292,7 +292,7 @@ Unique citation id (R1, R2, ...).
 
 ### content.sources[].title
 
-Original title of the source.
+Title of the source as it stands there. Leave it out when there is none, and never make one up from the URL.
 
 ### content.sources[].author
 

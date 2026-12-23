@@ -2463,6 +2463,12 @@
   color: var(--qw-ink-muted, #646975);
 }
 
+/* An address has no spaces to break at */
+.qw-ui .qw-pb-source-meta span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* Shared inline citation pills, block-aligned right-margin cards, popovers, and CSS highlight */
 
 .qw-ui .qw-cite-pill {

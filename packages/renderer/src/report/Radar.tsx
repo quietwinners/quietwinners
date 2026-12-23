@@ -19,9 +19,10 @@ import {
   SENTINEL_COPY,
 } from "./vocab.js";
 
-// Distance of the labels from the outer ring, then their font size and line height. The view box is
-// fitted around the estimated width of the labels, so that none is cut off at any size.
-const LABEL_GAP = 14;
+// Distance of the labels from the outer ring, a tenth of its diameter, then their font size and line
+// height. The view box is fitted around the estimated width of the labels, so that none is cut off
+// at any size.
+const LABEL_GAP = 0.1;
 const FONT = 13;
 const LINE = 16;
 // Radius of the dots. Hollow ones are drawn smaller by half of their 1.5 stroke, which makes both
@@ -98,7 +99,7 @@ export function RadarChart({
   // angle of its axis decides on the alignment. The box around all labels becomes the view box.
   let [minX, maxX, minY, maxY] = [-R, R, -R, R];
   const labels = scores.map(({ key, sentinel }, i) => {
-    const [x, y] = polar(R + LABEL_GAP, ang(i));
+    const [x, y] = polar(R + size * LABEL_GAP, ang(i));
     const cos = Math.cos((ang(i) * Math.PI) / 180);
     const sin = Math.sin((ang(i) * Math.PI) / 180);
     const anchor: "start" | "end" | "middle" = cos > 0.3 ? "start" : cos < -0.3 ? "end" : "middle";
