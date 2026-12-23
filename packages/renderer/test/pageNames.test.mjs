@@ -189,20 +189,32 @@ test("records and copies in an archive say what they are", () => {
   assert.equal(nameOf({ url: null, source_name: "Domain registry record" }), "Domain registry record");
 });
 
-test("the page of an app goes by the app, and a list of reviews by what it lists", () => {
-  const APP = "https://apps.apple.com/gb/app/acme-labels/id6822042986";
-  const review = (id, title, url = APP) => line(id, { url, title, published_at: "2026-12-14", source_name: "App Store" });
-  const app = report([review("e1", "BIG FAN"), review("e2", "Great"), line("e3", { url: APP, title: "Acme Labels - App Store" })]);
-  assert.deepEqual(app.beside(["e1"]), ["Acme Labels - App Store"]);
-  const LIST = "https://apps.apple.com/us/app/id6822042986?see-all=reviews";
-  const list = report([review("e1", "Ad slop", LIST), review("e2", "So fun", LIST)]);
+test("the page of an app goes by the app, and one with nothing but reviews by what it lists", () => {
+  const APPLE = "https://apps.apple.com/gb/app";
+  const review = (id, title, url) => line(id, { url, title, published_at: "2026-12-14", source_name: "App Store" });
+  const named = (url, ...more) => report([review("e1", "Good app", url), review("e2", "Cargo fan", url), ...more]);
+  // By the name in the address, also when the store dates the page itself
+  for (const [url, title] of [
+    [`${APPLE}/acme-labels/id1`, "Acme Labels - App Store"],
+    [`${APPLE}/pok%C3%A9mon-go/id1`, "Pok\u00e9mon GO on the App Store"],
+    [`${APPLE}/%E6%AF%8F%E6%97%A5%E9%AB%98%E5%B0%94%E5%A4%AB/id1`, "\u6bcf\u65e5\u9ad8\u5c14\u592b - App Store"],
+    [`${APPLE}/go/id1`, "Go: the game"],
+  ])
+    assert.deepEqual(named(url, review("e3", title, url)).beside(["e1"]), [title], url);
+  // Without one, by what is not a review
+  for (const url of [`${APPLE}/id1`, "https://play.google.com/store/apps/details?id=com.acme"]) {
+    assert.deepEqual(named(url, line("e3", { url, title: "Acme Labels" })).beside(["e1"]), ["Acme Labels"], url);
+    const [address] = named(url, tested("e3", { url })).ledger();
+    assert.ok(url.includes(address), address);
+  }
+  const LIST = `${APPLE}/id1?see-all=reviews`;
+  const list = named(LIST);
   assert.deepEqual([list.beside(["e2"]), list.ledger()], [["App store reviews"], ["App store reviews"]]);
-  // One review is that review
-  assert.equal(nameOf({ url: LIST, title: "Ad slop", published_at: "2026-12-14" }), "Ad slop");
+  assert.equal(nameOf({ url: `${APPLE}/acme-labels/id1`, title: "Faulty", published_at: "2026-12-14" }), "App store reviews");
+  for (const { code, ui_locale: locale } of REPORT_LANGUAGES)
+    assert.deepEqual(report([review("e1", "Ad slop", LIST)], code).ledger(), [reportText(locale)("question.store.reviews")]);
   // The names of two pages of the same kind elsewhere are nothing special
   assert.deepEqual(report([review("e1", "First", HOME), review("e2", "Second", HOME)]).ledger(), ["First"]);
-  for (const { code, ui_locale: locale } of REPORT_LANGUAGES)
-    assert.deepEqual(report([review("e1", "Ad slop", LIST), review("e2", "So fun", LIST)], code).ledger(), [reportText(locale)("question.store.reviews")]);
 });
 
 test("the list of all sources writes an address once, and links it", () => {

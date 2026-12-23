@@ -132,6 +132,7 @@ function cards(lines, language = "en") {
     text: line.quote ?? `Quote ${i + 1}`,
     source: [`e${i + 1}`],
     ...(line.author ? { speaker: line.author } : {}),
+    ...(line.post ? { post: line.post } : {}),
   }));
   configureReportUi({ siteIconUrl: icons });
   const html = renderToStaticMarkup(
@@ -178,6 +179,9 @@ test("a page without a title goes by its name once, and takes the title of anoth
   assert.deepEqual([site.name, site.context], ["blog.example", null]);
   assert.deepEqual([named.name, named.context], ["News Example", null]);
   assert.deepEqual([thread.name, thread.context], ["r/SaaS", null]);
+  // Some pages have nothing but the name of their site for a title
+  const [bare] = cards([{ url: "https://blog.example/", source_name: "blog.example", title: "blog.example" }]);
+  assert.deepEqual([bare.name, bare.context], ["blog.example", null]);
   const together = cards([
     { url: "https://blog.example/post", source_name: "blog.example" },
     { url: "https://blog.example/post", source_name: "blog.example", title: "Our first year" },
@@ -226,26 +230,32 @@ test("reviews name the store, their author, and the app or the title they have",
 
 test("the title of a review is on the card once, also when the quote starts with it", () => {
   const review = { url: APP, author: "Dana", title: "Saves me hours", source_name: "apps.apple.com" };
-  const [whole, part] = cards([
+  const [whole, runsOn, part] = cards([
     { ...review, quote: "Saves me hours\n\nI print labels every morning." },
+    { ...review, author: "Lee", quote: "Saves me hours every morning." },
     { ...review, author: "Kim", quote: "I print labels every morning." },
   ]);
   assert.equal(whole.context, null);
+  assert.equal(runsOn.context, null);
   assert.equal(part.context, "Saves me hours");
 });
 
-test("so is the title of a post or an article, when the quote has it as its first line", () => {
-  for (const url of ["https://www.reddit.com/r/SaaS/comments/1/x/", "https://news.ycombinator.com/item?id=1", "https://blog.example/post"]) {
-    const post = { url, title: "Is it too much" };
-    const [whole, part, longer] = cards([
-      { ...post, author: "Dana", quote: "Is it too much\n\nI print labels every morning." },
-      { ...post, url: `${url}2`, author: "Kim", quote: "I print labels every morning." },
-      { ...post, url: `${url}3`, author: "Lee", quote: "Is it too much to ask for one that prints?" },
-    ]);
-    assert.equal(whole.context, null, url);
-    assert.equal(part.context, "Is it too much", url);
-    // The same words in the middle of a sentence are not the title
-    assert.equal(longer.context, "Is it too much", url);
+test("so is the title of a post or an article that the quote has in front", () => {
+  const title = "Is it too much";
+  const told = [title, `${title}\n\nI print labels.`, `${title} \u2014 I print labels.`, `${title}? I print labels.`];
+  // The same words at the start of a sentence are not the title
+  const kept = ["I print labels.", `${title} to ask for one that prints?`];
+  const expected = [...told.map(() => null), ...kept.map(() => title)];
+  for (const [url, platform] of [
+    ["https://www.reddit.com/r/SaaS/comments/1/x/", "reddit"],
+    ["https://news.ycombinator.com/item?id=1", "hacker_news"],
+    ["https://blog.example/post", "web"],
+  ]) {
+    const lines = [...told, ...kept].map((quote, i) => ({ url: `${url}${i}`, author: `User ${i}`, quote }));
+    const contexts = (more) => cards(lines.map((line) => ({ ...line, ...more }))).map(({ context }) => context);
+    assert.deepEqual(contexts({ title }), expected, url);
+    // What is known about the post itself has its title too
+    assert.deepEqual(contexts({ post: { platform, title } }), expected, url);
   }
 });
 

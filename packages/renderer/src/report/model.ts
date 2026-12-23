@@ -289,12 +289,14 @@ const BARE_URL_STOP =
 // Both passes stop at these, so an address followed by one of them, or by nothing, needs no help
 const URL_ASCII_END = /[ \t\r\n]/;
 const BARE_URL_HINT = /www\.|https?:\/\//i;
-// An asterisk after a slash or before a host may be a wildcard, see isWildcard
-const WILDCARD_HINT = /\/\*|\*\./;
+// An asterisk after a slash or hyphen, or before a host, may be a wildcard, see isWildcard
+const WILDCARD_HINT = /[/-]\*|\*\./;
 const WILDCARD_HOST = /^\*\.(?:[a-z0-9-]+\.)+[a-z]{2}/i;
 // The part of an address in front of a wildcard; no address is longer than what is looked at
 const ADDRESS_START = /[^\s<>()[\]"'`|\u2000-\u206f\u2e80-\u9fff\uac00-\ud7af\uff00-\uffef]*$/;
 const ADDRESS_MAX = 300;
+// Spaces a line starts with, and the marker of a list item behind them
+const LINE_START_RE = /^( *)((?:[-+*]|\d{1,9}[.)]) +)?/;
 // What has to come before `www.` in either pass; before `http(s)://` anything but a letter will do
 const WWW_BEFORE = /[\s\p{P}\p{S}]/u;
 // What GFM cuts off the end of an address: punctuation, and entities such as `&amp;`
@@ -392,16 +394,17 @@ function inlineLinkEnd(text: string, open: number): number {
 }
 
 /**
- * Whether the asterisk at `index` is a wildcard in an address: a whole part of a path, as in
- * `/courses/*`, or the start of a host, as in `*.example.com`. Asterisks around an address, or
- * around a word after a slash ("free/*paid*"), are markup.
+ * Whether the asterisk at `index` is a wildcard in an address: a part of a path or a word in it, as
+ * in `/courses/*` or `/best-*`, or the start of a host, as in `*.example.com`. Asterisks around an
+ * address, or around a word after a slash ("free/*paid*"), are markup.
  */
 function isWildcard(text: string, index: number): boolean {
   const next = text[index + 1] ?? "";
   if (text[index - 1] === "*" || next === "*") return false;
   if (WILDCARD_HOST.test(text.slice(index, index + ADDRESS_MAX))) return true;
   const before = ADDRESS_START.exec(text.slice(Math.max(0, index - ADDRESS_MAX), index))?.[0] ?? "";
-  if (!before.endsWith("/") || before.startsWith("*") || /\w/.test(next)) return false;
+  const inPath = before.endsWith("/") || (before.endsWith("-") && before.includes("/"));
+  if (!inPath || before.startsWith("*") || /\w/.test(next)) return false;
   // Chinese and Japanese follow without a space. Only behind a real address is that no markup.
   return !/\p{L}/u.test(next) || /^\/\w|\./.test(before);
 }
@@ -475,6 +478,8 @@ export function linkBareUrls(markdown: string): string {
   let out = "";
   let prose = "";
   let fence: CodeFence | null = null;
+  // Column where the text of the last list item starts, or 0 outside of lists
+  let item = 0;
   for (const line of markdown.split(/(?<=\n)/)) {
     const bare = line.replace(/\r?\n$/, "");
     if (fence) {
@@ -483,12 +488,17 @@ export function linkBareUrls(markdown: string): string {
       continue;
     }
     const opening = openingFence(bare);
-    if (opening || !bare.trim()) {
+    const [, indent = "", marker] = LINE_START_RE.exec(bare.replace(/\t/g, "    ")) ?? [];
+    // Four columns further in is code, unless the line goes on with a paragraph
+    const code = !prose && indent.length >= item + 4;
+    if (opening || code || !bare.trim()) {
       out += linkProseUrls(prose) + line;
       prose = "";
       fence = opening;
       continue;
     }
+    if (marker) item = indent.length + marker.length;
+    else if (!prose && indent.length < item) item = 0;
     prose += line;
   }
   return out + linkProseUrls(prose);
@@ -2812,28 +2822,27 @@ function mostCommon(values: readonly string[]): string | null {
   return [...counts].find(([, count]) => count === most)?.[0] ?? null;
 }
 
+// Words with hyphens between them, as addresses in a store write names, and around them
+const hyphenated = (text: string) => `-${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-")}-`;
+
 /**
- * Title of a page from those its sources give. In a store that can be the title of a review, so when
- * they differ, the ones with the name of the app come first; it is in the address. Where all of them
- * are of reviews, which have a date, the page goes by what it lists.
+ * Title of a page from those its sources give. In a store that can be the title of a review. So the
+ * ones with the name of the app come first there, which most addresses have, and then those without
+ * a date, which every review has. A page with nothing but reviews goes by what it lists.
  */
 function pageTitle(
   page: readonly Source[],
   titles: ReadonlyMap<string, string>,
   locale: ReportLocale,
 ): string | null {
-  const given = page.flatMap(({ id }) => titles.get(id) ?? []);
+  const titlesOf = (sources: readonly Source[]) => sources.flatMap(({ id }) => titles.get(id) ?? []);
   const url = page[0]?.url;
-  if (storeOfUrl(url) && new Set(given).size !== 1) {
-    const app = /\/app\/([^/]+)\/id\d/.exec(url ?? "")?.[1];
-    const named = given.filter(
-      (title) => app && title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").includes(app),
-    );
-    if (named.length) return mostCommon(named);
-    if (page.every((source) => source.published_at))
-      return reportText(locale)("question.store.reviews");
-  }
-  return mostCommon(given);
+  if (!url || !storeOfUrl(url)) return mostCommon(titlesOf(page));
+  const app = /\/app\/([^/]+)\/id\d/.exec(pageAddress(url))?.[1];
+  const named = titlesOf(page).filter((title) => app && hyphenated(title).includes(hyphenated(app)));
+  if (named.length) return mostCommon(named);
+  const undated = page.filter((source) => !source.published_at);
+  return undated.length ? mostCommon(titlesOf(undated)) : reportText(locale)("question.store.reviews");
 }
 
 /** What a page is called. */

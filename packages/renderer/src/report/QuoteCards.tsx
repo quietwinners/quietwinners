@@ -255,6 +255,17 @@ function XPostFooter({
 }
 
 /**
+ * Whether a quote has the title of its post in front already, so that the card need not repeat it.
+ * Words that go on behind the title are a sentence that starts alike, except for videos, apps, and
+ * reviews, whose own words often start that way.
+ */
+function quotesTitle(text: string, { platform, context }: QuoteAuthor): boolean {
+  if (context === null || !text.startsWith(context)) return false;
+  if (platform === "youtube" || platform === "app_store") return true;
+  return !/^ *[\p{L}\p{N}]/u.test(text.slice(context.length));
+}
+
+/**
  * Quotes as cards that look like the place they come from: posts, forum threads, store reviews, or
  * passages of an article. Neighboring quotes from the same author, post, or article share a card;
  * when they come from several links, each keeps its own date, numbers, and link.
@@ -271,15 +282,10 @@ export function QuoteCards({ figure }: { figure: Extract<Figure, { type: "quotes
     const source = sources.get(id);
     const url = source && source.visibility !== "desk" ? safeHttpUrl(source.url) : null;
     const title = titles.get(id);
-    const read = quoteAuthor(url, item.speaker, title);
-    // A title that says nothing new is left out: the name of the site, the first line of a post quoted
-    // from its title on, and for videos, apps, and reviews the words of theirs a quote starts with
-    const within = read.platform === "youtube" || read.platform === "app_store";
-    const idle =
-      title === source?.name ||
-      (read.context !== null && item.text.startsWith(within ? read.context : `${read.context}\n`));
-    const guessed = idle ? { ...read, context: null } : read;
-    const author = item.post ? postAuthor(item.post, guessed) : guessed;
+    // The name of the site stands in for a missing title, and says nothing new
+    const read = quoteAuthor(url, item.speaker, title === source?.name ? undefined : title);
+    const known = item.post ? postAuthor(item.post, read) : read;
+    const author = quotesTitle(item.text, known) ? { ...known, context: null } : known;
     // One card per page on websites and on X, per author everywhere else, and per video of a channel
     const { platform } = author;
     const page =

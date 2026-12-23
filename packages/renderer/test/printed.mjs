@@ -32,12 +32,12 @@ const EVIDENCE = [1, 2].map((n) => ({
 }));
 
 /** A figure as printed in a report. */
-export function printed(figure, { flat = false } = {}) {
+export function printed(figure, { flat = false, language = "en" } = {}) {
   const { report, ledger, evidence } = savedTeardownReport(
     {
       id: "td-1",
       site: "acme-tools.example",
-      language: "en",
+      language,
       created_at: "2026-11-20T08:00:00.000Z",
       coverage: { questionsTotal: 1, questionsAnswered: 1, handsOn: "included", missing: [], expired: [] },
       one_pager: { headline: "Labels for home bakers." },
@@ -48,7 +48,7 @@ export function printed(figure, { flat = false } = {}) {
       data_blocks: {},
       evidence: EVIDENCE,
     },
-    "en",
+    language,
   );
   return renderToStaticMarkup(
     createElement(
@@ -57,7 +57,7 @@ export function printed(figure, { flat = false } = {}) {
         report,
         ledger,
         evidence,
-        locale: "en",
+        locale: language,
         page: "growth",
         access: { state: "full" },
         mediaUrl: () => "",

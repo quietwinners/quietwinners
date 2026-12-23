@@ -97,7 +97,7 @@ function providerEvidence(
   host: string,
   provider: { id: string; displayName: string },
   summary: string,
-  asOf: string,
+  observedOn: string,
 ): NewEvidenceInput {
   const url = `https://${host}`;
   return {
@@ -109,7 +109,7 @@ function providerEvidence(
       url,
       source_name: provider.displayName,
       steps: [summary],
-      observed_at: asOf,
+      observed_at: observedOn,
       visibility: "public",
     },
   };
@@ -390,10 +390,10 @@ export class RoutedDataFetcher implements DataFetcherPort {
     host: string,
     result: ProviderQuestionResult,
     provider: { id: string; displayName: string },
-    fallbackAsOf: string,
+    observedOn: string,
   ): CollectedSourceItem {
-    const asOf =
-      result.asOf && /^\d{4}-\d{2}-\d{2}$/.test(result.asOf) ? result.asOf : fallbackAsOf;
+    // The day the data is from, which its evidence must not give as the day it was looked up
+    const asOf = result.asOf && /^\d{4}-\d{2}-\d{2}$/.test(result.asOf) ? result.asOf : observedOn;
     const summary =
       result.summary?.trim() ||
       `${provider.displayName} returned ${result.status} for ${result.question}.`;
@@ -405,7 +405,7 @@ export class RoutedDataFetcher implements DataFetcherPort {
         asOf,
       };
     }
-    const evidence = [providerEvidence(host, provider, summary, asOf)];
+    const evidence = [providerEvidence(host, provider, summary, observedOn)];
     if (result.status === "not_found" || result.status === "not_applicable") {
       return { question: result.question, status: result.status, statement: summary, asOf, evidence };
     }
@@ -525,7 +525,7 @@ export class RoutedDataFetcher implements DataFetcherPort {
     params: CanonicalParams,
     outcome: ProviderFetchOutcome,
     provider: { id: string; displayName: string },
-    fallbackAsOf: string,
+    observedOn: string,
   ): OnDemandQueryResult {
     if (outcome.status !== "done") {
       return {
@@ -549,8 +549,6 @@ export class RoutedDataFetcher implements DataFetcherPort {
         records: [],
       };
     }
-    const asOf =
-      result.asOf && /^\d{4}-\d{2}-\d{2}$/.test(result.asOf) ? result.asOf : fallbackAsOf;
     const summary =
       result.summary?.trim() || `${provider.displayName} returned ${result.status} for ${question}.`;
     const records = Array.isArray(result.records)
@@ -574,7 +572,7 @@ export class RoutedDataFetcher implements DataFetcherPort {
       records,
       ...(result.value !== undefined ? { value: result.value } : {}),
       ...(result.status === "ok" || result.status === "cached" ? { claimType: "estimated" as const } : {}),
-      evidence: [providerEvidence(host, provider, summary, asOf)],
+      evidence: [providerEvidence(host, provider, summary, observedOn)],
       chargedUnits: 0,
     };
   }

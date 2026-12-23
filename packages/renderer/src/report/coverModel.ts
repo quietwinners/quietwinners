@@ -719,14 +719,19 @@ export function zhTitleRuns(
   return { runs: glued.split(SCRIPT_TURN_RE), longest: longestOf(glued) };
 }
 
+// Letters, digits, and signs of Latin text
+const LATIN_START_RE = /^[!-~\p{Sc}]/u;
+const LATIN_END_RE = /[!-~\p{Sc}]$/u;
+
 // Particles, which lean on the word before them
 const PARTICLES = new Set("\u7684\u4e86\u7740\u904e\u8fc7\u5730\u5f97\u5417\u55ce\u5462\u5427");
 
 /**
  * Cuts Chinese text into words, for a `<wbr>` between them under `word-break: keep-all`. Punctuation,
  * particles, and a unit after a no-break space stay with the word before, and opening brackets with
- * the one after. So do single characters next to each other: they are mostly a word the dictionary
- * does not have. Every browser has a dictionary of its own, so this must not run while hydrating.
+ * the one after. Latin letters, digits, and signs only part at a space, as in "$49" or "K-12". Single
+ * characters stay together: they are mostly a word the dictionary does not have. Every browser has a
+ * dictionary of its own, so this must not run while hydrating.
  */
 export function zhWords(text: string): string[] {
   if (typeof Intl.Segmenter === "undefined") return [text];
@@ -735,10 +740,11 @@ export function zhWords(text: string): string[] {
   let joins = true;
   let alone = false;
   for (const { segment, isWordLike } of segments) {
-    const opens = /^[\p{Ps}\p{Pi}]/u.test(segment);
+    const opens = /^[\p{Ps}\p{Pi}\p{Sc}]/u.test(segment);
     const single = [...segment].length === 1 && isWordLike === true;
     const leans = !opens && (!isWordLike || PARTICLES.has(segment) || (single && alone));
-    if (words.length && (joins || leans)) words[words.length - 1] += segment;
+    const latin = LATIN_END_RE.test(words.at(-1) ?? "") && LATIN_START_RE.test(segment);
+    if (words.length && (joins || leans || latin)) words[words.length - 1] += segment;
     else words.push(segment);
     joins = opens || segment.endsWith(NBSP);
     // What comes after a particle or punctuation starts anew

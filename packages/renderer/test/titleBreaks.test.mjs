@@ -6,6 +6,7 @@ import test from "node:test";
 import { factEm, hostEm, zhWords } from "../dist/report/coverModel.js";
 import { figureTitle, WORD_JOINER } from "../dist/report/model.js";
 import { exportTeardownHtml } from "../dist/ssr.js";
+import { printed } from "./printed.mjs";
 
 // "What each of them gave up for its selling point", 14 characters without punctuation
 const LONG = "\u6bcf\u5bb6\u90fd\u4e3a\u81ea\u5df1\u7684\u5356\u70b9\u653e\u5f03\u4e86\u4ec0\u4e48";
@@ -59,6 +60,15 @@ test("words keep their punctuation, their particles and their units, and unknown
   assert.ok(cut("\u6da8\u5230 3\u00a0\u500d").at(-1).endsWith("3\u00a0\u500d"));
   // "rivals' products", which dictionaries of browsers do not have as one word
   assert.ok(cut("\u9886\u5148\u540c\u7c7b\u7ade\u54c1").some((word) => word.includes("\u7ade\u54c1")));
+  // "Prices from $49 to $199", "R$97 a month", "K-12 math": numbers stay with their signs and letters
+  for (const [text, ...whole] of [
+    ["\u4ef7\u683c\u4ece $49 \u5230\u20ac199", "$49", "\u20ac199"],
+    ["R$97 \u6708\u8d39", "R$97"],
+    ["\u9002\u5408 K-12 \u6570\u5b66", "K-12"],
+  ])
+    for (const part of whole) assert.ok(cut(text).some((word) => word.includes(part)), `${part}: ${cut(text).join("|")}`);
+  // Lines may still end before a price
+  assert.ok(cut("\u6708\u4ef7$49").length > 1);
   assert.deepEqual(cut(""), []);
 });
 
@@ -68,6 +78,15 @@ test("a file without scripts has titles cut into words from the start", () => {
     const title = /<h3 class="rq-fig-title" data-keep="">(.*?)<\/h3>/s.exec(html)?.[1] ?? "";
     assert.ok(title.split("<wbr/>").length > 2, `${language}: ${title}`);
     assert.ok(title.replace(/<[^>]+>/g, "").includes(LONG), language);
+  }
+});
+
+test("a page a browser takes over has none until then, as its dictionary may cut them elsewhere", () => {
+  const figure = { type: "table", fig_id: "plans", title: LONG, columns: ["Plan"], rows: [["Pro"]], row_sources: [[]] };
+  for (const language of ["zh-Hans", "zh-Hant"]) {
+    const title = /<h3 class="rq-fig-title"[^>]*>.*?<\/h3>/s.exec(printed(figure, { language }))[0];
+    assert.ok(title.includes(LONG), `${language}: ${title}`);
+    assert.doesNotMatch(title, /<wbr|data-keep/);
   }
 });
 

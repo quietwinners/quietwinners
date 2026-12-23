@@ -4,9 +4,9 @@ import test from "node:test";
 
 import { exportTeardownHtml } from "../dist/ssr.js";
 
-/** The body of a section as printed, with `_` where italics start and end and `**` for bold. */
-function printed(body) {
-  const html = exportTeardownHtml(
+/** A report whose only section has this body, as HTML. */
+const page = (body) =>
+  exportTeardownHtml(
     {
       id: "td-1",
       site: "acme-tools.example",
@@ -23,7 +23,10 @@ function printed(body) {
     },
     { language: "en" },
   );
-  const text = /<p[^>]*>(Start\..*? End\.)<\/p>/s.exec(html)[1];
+
+/** The body of a section as printed, with `_` where italics start and end and `**` for bold. */
+function printed(body) {
+  const text = /<p[^>]*>(Start\..*? End\.)<\/p>/s.exec(page(body))[1];
   return {
     text: text
       .replace(/<\/?em>/g, "_")
@@ -43,6 +46,8 @@ test("two paths with a wildcard keep their asterisks, and the words between them
   same("/courses/*\u7b49\u9875\u3001/guides/*\uff0c");
   same("/*, /en/*/pricing, /a/*/b/* and guides/*.");
   same("*.acme.example\u3001*.acme-tools.example\uff0c");
+  same("/blog-*, /docs-*,");
+  same("/best-*, /*-vs-*, /*-review\uff0c/*-card-*\uff0c");
 });
 
 test("so do full addresses, which still are links", () => {
@@ -65,6 +70,8 @@ test("asterisks that are markup still are, around addresses and right after a sl
     "*/courses/* and */guides/* only": "_/courses/_ and _/guides/_ only",
     "**/courses/** and **see /guides/**, both": "**/courses/** and **see /guides/**, both",
     "free/*paid* and he/*she*": "free/_paid_ and he/_she_",
+    "non-*trivial* and A/B-*test*": "non-_trivial_ and A/B-_test_",
+    "*the prefix un-*, then": "_the prefix un-_, then",
     "/plans/*Pro* and acme.example/*2026*": "/plans/_Pro_ and acme.example/_2026_",
     "\u4ed6/*\u5979*": "\u4ed6/_\u5979_",
     "*see https://acme.example/a/b*, then": "_see https://acme.example/a/b_, then",
@@ -72,4 +79,12 @@ test("asterisks that are markup still are, around addresses and right after a sl
     "`/courses/*` and `/guides/*`": "`/courses/*` and `/guides/*`",
   };
   for (const [body, text] of Object.entries(cases)) assert.equal(printed(body).text, text, body);
+});
+
+test("code set off by four columns stays as it is, in a list too, where a paragraph can start there", () => {
+  const html = page(
+    "\n\n    GET /courses/*\n\tGET /guides/*,\n\n- a\n\n      GET /blog/*, /docs/*\n\n1. b\n\n    See /tags/*, /team/*, too\n\n",
+  );
+  for (const line of ["GET /courses/*", "GET /guides/*,", "GET /blog/*, /docs/*", "See /tags/*, /team/*, too"])
+    assert.ok(html.includes(`>${line}<`), line);
 });

@@ -200,10 +200,10 @@
   font-size: 19px;
 }
 
-/* Chinese titles only break at spaces, punctuation, and where Chinese meets Latin, as on the
-   overview (.rq-title in cover.css). figureTitle (model.ts) allows it when the longest piece fits
-   beside the figure number on the narrowest first line, about 300px; a longer one would leave the
-   number alone there. */
+/* Chinese titles only break at spaces, punctuation, where Chinese meets Latin, as on the overview
+   (.rq-title in cover.css), and at the ends of words. figureTitle (model.ts) allows it when the
+   longest piece fits beside the figure number on the narrowest first line, about 300px; a longer one
+   would leave the number alone there. */
 .rq-fig-title:lang(zh)[data-keep] {
   word-break: keep-all;
 }

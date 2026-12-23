@@ -368,6 +368,37 @@ describe("Quiet Winners data credits", () => {
     }
   });
 
+  it("dates evidence by the day it was looked up, not the day its data is from", async () => {
+    // All data of this provider is from 2026-12-01
+    const fake = fakeProviders({ quietwinners: qwPriced(0) });
+    const { runtime, cleanup } = makeRuntime({
+      fetchImpl: fake.fetchImpl,
+      providers: { version: 1, byok: { quietwinners: { enabled: true, apiKey: DATA_KEY_VALUE } } },
+    });
+    const evidence = async () =>
+      (await runtime.siteResearch.getEvidence("example.com")).filter(({ source }) => source === "data_service");
+    const call = async (tool, args) => {
+      const before = (await evidence()).length;
+      const out = await runtime.dispatch(tool, args);
+      assert.equal(out.type, "ok", JSON.stringify(out));
+      return (await evidence()).length - before;
+    };
+    try {
+      await teardown(runtime);
+      const collected = (await evidence()).length;
+      assert.ok(collected > 0, "collected with the plan");
+      const { id: plan_id } = await runtime.siteResearch.findOpenPlan("example.com");
+      const items = [{ rival_site: "rival.example" }];
+      assert.equal(await call("query_data_source", { plan_id, question: "traffic.rivals", items }), 1);
+      const direct = { site: "example.com", questions: ["ads.libraries"], max_credits: 0 };
+      assert.equal(await call("query_site_data", direct), 1);
+      const today = new Date().toISOString().slice(0, 10);
+      assert.deepEqual([...new Set((await evidence()).map(({ line }) => line.observed_at))], [today]);
+    } finally {
+      cleanup();
+    }
+  });
+
   it("follows a per-question override to Quiet Winners data even when a third-party key exists", async () => {
     const fake = fakeProviders({ similarweb: swVisitsOk, quietwinners: qwPriced(3) });
     const { runtime, cleanup } = makeRuntime({
