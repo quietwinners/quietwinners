@@ -462,7 +462,7 @@
       "type": "object",
       "properties": {
         "ref": { "type": "string" },
-        "title": { "type": "string" },
+        "title": { "type": ["string", "null"] },
         "author": { "type": ["string", "null"] },
         "publisher": { "type": ["string", "null"] },
         "url": { "type": ["string", "null"] },
@@ -474,7 +474,7 @@
         "verified_at": { "type": ["string", "null"] },
         "note": { "type": ["string", "null"] }
       },
-      "required": ["ref", "title", "evidence_level", "origin"],
+      "required": ["ref", "evidence_level", "origin"],
       "additionalProperties": false
     },
     "playbook_step_note": {
@@ -932,7 +932,7 @@
             "type": "object",
             "properties": {
               "ref": { "type": "string" },
-              "title": { "type": "string" },
+              "title": { "type": ["string", "null"] },
               "author": { "type": "string" },
               "publisher": { "type": "string" },
               "locator": { "type": ["string", "null"] },
