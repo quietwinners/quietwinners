@@ -134,7 +134,7 @@ You hit the limit (`max_pending`) of pending hosted teardown orders; wait for an
 
 ## TASK_NOT_FOUND
 
-No task with this `task_id` was found, or it started more than 24 hours ago. Check `get_site_research` for the current state, or run the tool again.
+No task with this `task_id` was found, or it started more than 24 hours ago. Check `get_site_research` for what it found, or run the tool again; paid data is charged again.
 
 ## PLAYBOOK_NOT_FOUND
 

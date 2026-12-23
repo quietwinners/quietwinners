@@ -47,6 +47,7 @@
   "output": {
     "type": "object",
     "properties": {
+      "task_id": { "$ref": "#/$defs/task_id" },
       "plan_id": { "$ref": "#/$defs/plan_id" },
       "question": { "$ref": "#/$defs/question_id" },
       "results": {
