@@ -1212,15 +1212,6 @@ export class SqliteSiteResearchStore
     }
   }
 
-  async countQuestionRejections(planId: string, question: string): Promise<number> {
-    const row = this.db
-      .prepare(
-        "SELECT COUNT(*) AS cnt FROM findings WHERE plan_id = ? AND question = ? AND state = 'rejected'",
-      )
-      .get(planId, question) as { cnt: number };
-    return Number(row.cnt);
-  }
-
   async findOpenPlan(host: string): Promise<StoredPlan | null> {
     const row = this.db.prepare(OPEN_PLAN_SQL).get(host) as Record<string, unknown> | undefined;
     return row ? rowToPlan(row) : null;

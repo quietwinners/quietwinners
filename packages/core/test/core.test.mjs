@@ -121,10 +121,10 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 107 questions, blocks, watch metadata, and 23 tools", () => {
     assert.equal(reg.questions.size, 107);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "6.9.0");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "7.1.0");
     assert.equal(MCP_CONTRACT.tools.length, 23);
     assert.equal(MCP_TOOL_NAMES.length, 23);
-    assert.equal(MCP_ERROR_CODES.length, 47);
+    assert.equal(MCP_ERROR_CODES.length, 46);
     assert.equal(reg.questions.get("traffic.visits")?.watchMaxFrequency, "monthly");
     assert.equal(reg.questions.get("pricing.plans")?.watchDetect, "host_ai_only");
     assert.equal(reg.questions.get("pricing.plans")?.watchPricingBasis, "not_watchable");
@@ -297,7 +297,6 @@ describe("validation, rules, judgments, and drafts", () => {
       },
       {
         index: 0,
-        rejectionLimitReached: false,
         evidence: (ref) => (ref === "e1" ? { found: true, kind: "quote" } : { found: false }),
         candidateIds: null,
       },
@@ -318,7 +317,6 @@ describe("validation, rules, judgments, and drafts", () => {
       },
       {
         index: 0,
-        rejectionLimitReached: false,
         evidence: () => ({ found: true, kind: "quote" }),
         candidateIds: null,
       },

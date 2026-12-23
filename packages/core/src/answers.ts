@@ -8,6 +8,7 @@ import { POSTS_QUESTION, SITE_MENTIONS_QUESTION } from "./posts.js";
 import { type Level, LEVEL_RANK, type LevelName, type QuestionInfo, type Registry } from "./registry.js";
 import type { FindingInput } from "./rules.js";
 import type { McpFieldProblem } from "./schema.js";
+import { SEND_ALONE } from "./takeWhatFits.js";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -78,33 +79,90 @@ export function briefAnswer(
 export const briefAnswerReminder = (index: number) => ({
   code: "SAVED_AS_QUICK",
   path: `findings[${index}].level`,
-  problem:
-    "saved as a quick answer, because its sub-items did not all arrive; send the finding again with every one of them to make it a deep one",
+  problem: `saved as a quick answer, because its sub-items did not all arrive; send the finding again with every one of them, ${SEND_ALONE}, to make it a deep one`,
 });
 
-/** How to cite evidence of a call that has no ref of its own: by the ids it is saved under. */
+/** After how many rejections of one question a reply says how to go on. It never stops an answer. */
+export const MANY_REJECTIONS = 3;
+
+/**
+ * Said once a question has come back several times in a row. Nothing but the named mistakes stands in its
+ * way, and an answer that was watered down to get it through is worse than none.
+ */
+export function rejectionsReminder(index: number, times: number, savedAs: number | null) {
+  return {
+    code: "REPEATEDLY_REJECTED",
+    path: `findings[${index}]`,
+    problem:
+      savedAs === null
+        ? `this question has been rejected ${times} times in a row. Fix what \`problems\` names and keep the conclusion the evidence supports, unless \`problems\` asks for another \`status\`. If you cannot fix it, move on and say what is missing in \`wrap_up.unfinished\``
+        : `accepted after ${times} rejections in a row. If its status or wording no longer matches the evidence, send the answer that does, with \`base_version\` ${savedAs}`,
+  };
+}
+
+/** The form of a permanent evidence id. */
+const EVIDENCE_ID = /^e[1-9]\d*$/;
+
+/** How the findings of a call can cite its evidence that has no usable ref of its own. */
+export interface RefHelp {
+  /** Refs that can only mean one piece of evidence all the same, with the name the server gave it. */
+  taken: Map<string, string>;
+  /** What to cite instead of a ref that could mean more than one. */
+  sent: Map<string, string>;
+  /** The same for evidence that came without a ref. */
+  unnamed: string | null;
+}
+
+/**
+ * What a ref that breaks the pattern, or that was used twice, stands for. With one piece of evidence it
+ * can mean, it is taken as that one; with more, whoever sent it has to choose. One in the form of a
+ * permanent id is or will be the id of other evidence, so it only passes where it is the right id: taken
+ * once, it would be cited again in the next call and lead to that other evidence without a word.
+ */
 export function unusableRefHelp(
   unusable: readonly { ref: string; sent: string | null }[],
   savedAs: (ref: string) => string | undefined,
-): { sent: Map<string, string>; unnamed: string | null } {
+): RefHelp {
+  const taken = new Map<string, string>();
   const sent = new Map<string, string>();
-  const idsOf = (items: readonly { ref: string }[]) => items.flatMap(({ ref }) => savedAs(ref) ?? []);
+  const idsOf = (items: readonly { ref: string }[]) => [...new Set(items.flatMap(({ ref }) => savedAs(ref) ?? []))];
   for (const name of new Set(unusable.flatMap((item) => item.sent ?? []))) {
     const same = unusable.filter((item) => item.sent === name);
     const ids = idsOf(same);
-    if (!ids.length) sent.set(name, `the evidence sent with the ref ${name} came back; send it again with a ref of its own`);
-    else if (same.length === 1) sent.set(name, `the evidence sent with the ref ${name} is saved as ${ids[0]}: cite that id`);
-    else sent.set(name, `${same.length} pieces of evidence were sent with the ref ${name}, saved as ${ids.join(", ")}: cite the one you mean by its id`);
+    const alike = new Set(same.map(({ ref }) => savedAs(ref) ?? ref)).size === 1;
+    if (alike && (!EVIDENCE_ID.test(name) || ids[0] === name)) {
+      taken.set(name, same[0]!.ref);
+    } else if (!ids.length) {
+      sent.set(name, `the evidence sent with the ref ${name} came back; send it again with a ref of its own, such as q1`);
+    } else if (ids.length === 1 && alike) {
+      sent.set(name, `${name} reads as a permanent id, and the evidence sent with it is saved as ${ids[0]}: cite that id`);
+    } else {
+      sent.set(name, `${same.length} pieces of evidence were sent with the ref ${name}, saved as ${ids.join(", ")}: cite the one you mean by its id`);
+    }
   }
   const nameless = unusable.filter((item) => item.sent === null);
   const ids = idsOf(nameless);
   const listed = ids.length > 3 ? "" : ` (${ids.join(", ")})`;
   return {
+    taken,
     sent,
     unnamed: ids.length
       ? `${plural(nameless.length, "piece")} of evidence came without a ref: \`evidence\` has the ids they are saved under, in the order sent${listed}; cite those`
       : null,
   };
+}
+
+/** Says that refs reading like permanent ids were taken all the same. */
+export function takenRefReminders(taken: ReadonlyMap<string, string>): Array<McpFieldProblem & { code: string }> {
+  const name = [...taken.keys()].find((ref) => ref.startsWith("e"));
+  if (!name) return [];
+  return [
+    {
+      code: "REF_LIKE_AN_ID",
+      path: "evidence",
+      problem: `refs that start with e, such as \`${name}\`, look like permanent ids. Here they were matched to the evidence sent with them; from now on, cite the ids in \`evidence\`, and start new refs with another letter, such as q1`,
+    },
+  ];
 }
 
 /**
@@ -212,6 +270,8 @@ function counted(evidence: number, findings: number): string {
 export function recordSummary(input: {
   /** Parts of the call that could not be used, the items that came back aside. */
   leftOut?: number;
+  /** What has to be sent again, and alone, because lists inside it came in without what was in them. */
+  lost?: { findings: boolean; wrapUp: boolean };
   evidence: { saved: number; rejected: number };
   findings: { saved: number; rejected: number };
   leads?: number;
@@ -235,6 +295,13 @@ export function recordSummary(input: {
     parts.push(input.leads ? `Wrap-up stored with ${plural(input.leads, "lead")}.` : "Wrap-up stored.");
   }
   if (input.settled) parts.push(`${plural(input.settled, "lead")} settled.`);
+  if (input.lost?.findings) {
+    parts.push(
+      `Some findings lost the content of their lists on the way: send each again ${SEND_ALONE}${input.lost.wrapUp ? ", then `wrap_up` by itself" : ""}.`,
+    );
+  } else if (input.lost?.wrapUp) {
+    parts.push("`wrap_up` lost the content of its lists on the way: send it again by itself.");
+  }
   return parts.join(" ");
 }
 
@@ -277,6 +344,6 @@ export function unchangedProblem(
   const first = before[0]?.path;
   return {
     path: `findings[${index}]`,
-    problem: `identical to the version rejected before; first do what is said below${first ? ` about \`${first}\`` : ""}`,
+    problem: `identical to the version rejected before; first do what is said below${first ? ` about \`${first}\`` : ""}. If you cannot, move on and say what is missing in \`wrap_up.unfinished\``,
   };
 }

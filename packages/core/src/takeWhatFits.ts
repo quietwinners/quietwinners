@@ -8,6 +8,9 @@ import { storable } from "./text.js";
 /** Said of a list or an object that came in as null or a bare number: what was in it is gone. */
 export const CONTENT_LOST = "its content did not arrive";
 
+/** How to send a finding again that lost something on the way. A ref ends with its call, so evidence goes by its id. */
+export const SEND_ALONE = "in a call of its own, with saved evidence cited by its id";
+
 /** How far past its limit a text or a list is still taken, as a multiple of that limit. */
 export const LIMIT_STRETCH = 3;
 

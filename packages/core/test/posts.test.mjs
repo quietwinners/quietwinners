@@ -316,19 +316,25 @@ describe("answering what users say", () => {
   const check = (finding, context = {}) =>
     checkFinding(question, finding, {
       index: 0,
-      rejectionLimitReached: false,
       evidence: () => ({ found: false }),
       candidateIds: null,
       postsSearched: true,
       ...context,
     });
 
-  it("asks for a search first, but not once the question was turned down as often as allowed", () => {
+  it("takes an answer before anyone searched for posts, and says to search for them", () => {
     const unsearched = check(answer(), { postsSearched: false });
-    assert.equal(unsearched.accepted, false);
-    assert.match(unsearched.problems[0].problem, /search what users post first/);
-    assert.equal(check(answer(), { postsSearched: false, rejectionLimitReached: true }).accepted, true);
-    assert.equal(check(answer()).accepted, true);
+    assert.equal(unsearched.accepted, true);
+    assert.deepEqual(unsearched.reminders.map(({ code, path }) => [code, path]), [["POSTS_NOT_SEARCHED", "findings[0]"]]);
+    assert.match(unsearched.reminders[0].problem, /Search `social\.mentions` with `query_data_source`/);
+    // Nothing to say once they were searched, for a quick answer, or where the question does not apply
+    assert.deepEqual(check(answer()), { accepted: true });
+    const quick = answer({ level: "quick", sub_items: undefined });
+    assert.deepEqual(check(quick, { postsSearched: false }), { accepted: true });
+    const none = answer({ status: "not_applicable", reason: "The product is not out yet." });
+    assert.deepEqual(check(none, { postsSearched: false }), { accepted: true });
+    // The reminder never saves an answer that has something wrong with it
+    assert.equal(check(answer({ search_scope: undefined }), { postsSearched: false }).accepted, false);
   });
 
   it("says a post number nobody gave is wrong in the finding, and counts it", () => {

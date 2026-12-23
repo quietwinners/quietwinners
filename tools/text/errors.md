@@ -100,10 +100,6 @@ That question or judgment is outside this plan's scope; check `get_site_research
 
 This question already has an answer, shown in `current`. If yours is better, resend it with the `version` given there as `base_version` to replace that answer; otherwise drop yours.
 
-## QUESTION_REJECTION_LIMIT
-
-This question hit the rejection limit for this plan; record it as `uncertain` (with `derivation`) or `not_found` (with `search_scope`).
-
 ## SOURCE_UNAVAILABLE
 
 This data source is unavailable just now, and nothing was charged. Wait a minute and send the same call again, or go on with the other sources.

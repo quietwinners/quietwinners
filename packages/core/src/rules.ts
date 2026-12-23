@@ -4,7 +4,7 @@ import { isPostRef } from "./posts.js";
 import type { QuestionInfo } from "./registry.js";
 import { LEVEL_RANK } from "./registry.js";
 import type { McpFieldProblem } from "./schema.js";
-import { answerFormatProblems } from "./takeWhatFits.js";
+import { answerFormatProblems, SEND_ALONE } from "./takeWhatFits.js";
 
 export type FindingStatus = "supported" | "uncertain" | "refuted" | "not_found" | "not_applicable";
 export type ClaimType = "verified" | "self_reported" | "estimated";
@@ -41,11 +41,7 @@ export interface FindingInput {
   event_date?: string;
 }
 
-export type FindingReasonCode =
-  | "INVALID_ARGUMENTS"
-  | "QUESTION_NOT_IN_PLAN"
-  | "ALREADY_ANSWERED"
-  | "QUESTION_REJECTION_LIMIT";
+export type FindingReasonCode = "INVALID_ARGUMENTS" | "QUESTION_NOT_IN_PLAN" | "ALREADY_ANSWERED";
 
 export type EvidenceLookup =
   | { found: true; kind: "quote" | "observation" }
@@ -55,7 +51,6 @@ export type EvidenceLookup =
 
 export interface RuleContext {
   index: number;
-  rejectionLimitReached: boolean;
   evidence(ref: string): EvidenceLookup;
   /** Under which ids the evidence is saved that came without a ref. */
   unnamedEvidence?: string | null;
@@ -64,21 +59,23 @@ export interface RuleContext {
   unreadSources?: ReadonlyMap<string, UnreadSource>;
   /** Whether posts about the site were looked for in this site's research; true when they cannot be. */
   postsSearched: boolean;
+  /** Whether the sub-items of this finding were lost on the way, some of them or all. */
+  lostSubItems?: boolean;
 }
 
 export type FindingVerdict =
-  | { accepted: true }
+  /** `reminders` say what would make the answer better. It is saved either way. */
+  | { accepted: true; reminders?: Array<McpFieldProblem & { code: string }> }
   | {
       accepted: false;
       reasonCode: FindingReasonCode;
       problems: McpFieldProblem[];
       /** Section of the method file to read again; null when the research itself was done right. */
       methodRef: string | null;
-      /** Whether it counts towards the rejection limit. A finding that only fell with its evidence does not. */
+      /** Whether something is wrong with the finding itself. One that only fell with its evidence has nothing to fix. */
       counted: boolean;
     };
 
-export const REJECTION_LIMIT = 3;
 /** Problems listed for one finding; the rest are counted. */
 export const FINDING_PROBLEMS_LISTED = 20;
 const RESERVED_PREFIXES = ["board-", "d-", "official-"] as const;
@@ -127,21 +124,6 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
   if (q.param && !f.param) add(".param", `required: record one finding per ${q.param}`);
   if (!q.param && f.param !== undefined) add(".param", "this question has no parameter");
 
-  if (ctx.rejectionLimitReached && f.status !== "uncertain" && f.status !== "not_found") {
-    return {
-      accepted: false,
-      reasonCode: "QUESTION_REJECTION_LIMIT",
-      problems: [
-        {
-          path: `${at}.status`,
-          problem: `this question was rejected ${REJECTION_LIMIT} times in this plan; record it as uncertain (with derivation) or not_found (with search_scope)`,
-        },
-      ],
-      methodRef: null,
-      counted: true,
-    };
-  }
-
   const hasValue = f.value !== undefined;
   const hasEvidence = (f.evidence?.length ?? 0) > 0;
   if (f.status === "not_found" || f.status === "not_applicable") {
@@ -184,8 +166,12 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
     });
     const missing = q.subItems.filter((id) => !seen.has(id));
     if (missing.length) {
-      method = true;
-      add(".sub_items", `a deep answer needs every sub-item; missing ${missing.join(", ")}`);
+      // Lost on the way, there is nothing to look up again
+      method ||= !ctx.lostSubItems;
+      add(
+        ".sub_items",
+        `a deep answer needs every sub-item; missing ${missing.join(", ")}${ctx.lostSubItems ? `. The list arrived without its content: send this finding again ${SEND_ALONE}` : ""}`,
+      );
     }
   }
 
@@ -242,21 +228,6 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
     }
   }
 
-  if (
-    USER_VOICE_QUESTIONS.has(q.id) &&
-    f.level === "deep" &&
-    f.status !== "not_applicable" &&
-    !ctx.postsSearched &&
-    // Past the limit only `uncertain` and `not_found` are left, and they have to get through
-    !ctx.rejectionLimitReached
-  ) {
-    method = true;
-    add(
-      ".evidence",
-      "search what users post first: call query_data_source with social.mentions (reddit, x and youtube, several wordings), then answer from those posts",
-    );
-  }
-
   // Refs the evidence that came without any may have been meant for
   const nameless = new Set<string>();
   const checkRefs = (refs: readonly string[] | undefined, path: string) => {
@@ -268,7 +239,7 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
         else if (isPostRef(ref)) {
           add(`${path}[${j}]`, "no post has this ref in your queries for this site; cite a ref that query_data_source gave");
         } else if (ctx.unnamedEvidence) nameless.add(ref);
-        else add(`${path}[${j}]`, "no evidence with this ref in this call");
+        else add(`${path}[${j}]`, "no evidence with this ref in this call; cite evidence saved by an earlier call by its id, such as e12");
       } else if ("rejected" in found) {
         // The evidence is what needs fixing, so it is named once however often the finding cites it
         if (rejectedEvidence.has(ref)) return;
@@ -320,7 +291,22 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
     }
   }
 
-  if (!problems.length) return { accepted: true };
+  if (!problems.length) {
+    const unread =
+      USER_VOICE_QUESTIONS.has(q.id) && f.level === "deep" && f.status !== "not_applicable" && !ctx.postsSearched;
+    if (!unread) return { accepted: true };
+    return {
+      accepted: true,
+      reminders: [
+        {
+          code: "POSTS_NOT_SEARCHED",
+          path: at,
+          problem:
+            "saved, but nobody has searched for what users post yet. Search `social.mentions` with `query_data_source` (reddit, x and youtube, several wordings); if the posts change the answer, send it again with its `version` as `base_version`",
+        },
+      ],
+    };
+  }
   return {
     accepted: false,
     reasonCode: "INVALID_ARGUMENTS",
