@@ -433,6 +433,7 @@ const messages: Readonly<Record<ReportMessage, string>> = {
   "Show store details": "Mostrar detalles de la tienda",
   "Show the full image": "Mostrar imagen completa",
   "Show {count} more in this group": "Mostrar {count} más en este grupo",
+  "Show {count} more rows": "{count, plural, one {Mostrar # fila más} other {Mostrar # filas más}}",
   "Show {count} more sources": "{count, plural, one {Mostrar # fuente más} other {Mostrar # fuentes más}}",
   "Source {n}": "Fuente {n}",
   "source.archived": "{label}, {date}",

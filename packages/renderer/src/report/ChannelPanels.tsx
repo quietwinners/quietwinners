@@ -17,6 +17,7 @@ import {
   barsWidth,
   barValueReserve,
   brandSpans,
+  cardNamesWidth,
   CLUSTER_BLOCK_ID,
   type ClusterSlice,
   clusterSlices,
@@ -45,7 +46,7 @@ import { ItemCites, Panel } from "./Panel.js";
 import { RemovedMedia } from "./RemovedMedia.js";
 import { useChartEnv } from "./ReportContext.js";
 import { wholeFoot } from "./StatusMark.js";
-import { TableScroll } from "./TableScroll.js";
+import { foldedRows, TableScroll } from "./TableScroll.js";
 import type { AdCreative, AdsNetwork, ClusterCard, SeoPanel, SeoTerm } from "./types.js";
 import { QUALIFIER_COPY, type ReportLocale } from "./vocab.js";
 import { YouTubeVideo } from "./YouTubeVideo.js";
@@ -59,7 +60,11 @@ export interface DataRow {
   sub?: boolean;
 }
 
-/** A table in the table view of a data block. The columns in `numeric` are aligned to the right. */
+/**
+ * A table in the table view of a data block. The columns in `numeric` are aligned to the right. On
+ * phones rows become cards, but not with two columns or when at least half of the columns after the
+ * first are numbers, as for the tables of figures.
+ */
 export function DataTable({
   caption,
   columns,
@@ -72,14 +77,25 @@ export function DataTable({
   numeric?: readonly number[];
 }) {
   if (!rows.length) return null;
+  const wide = columns.length > 2;
+  const cards = wide && numeric.length * 2 < columns.length - 1;
+  const rest = foldedRows(cards ? rows : []);
   return (
     <section className="rq-block-table">
       {caption && <h4>{caption}</h4>}
-      <TableScroll cards>
+      <TableScroll
+        phone={cards ? "cards" : wide ? "numbers" : undefined}
+        namesWidth={cards ? cardNamesWidth(columns) : undefined}
+        folded={rest.size}
+      >
         <thead>
           <tr>
             {columns.map((column, i) => (
-              <th key={i} data-num={numeric.includes(i) || undefined}>
+              <th
+                key={i}
+                data-num={numeric.includes(i) || undefined}
+                data-compared={numeric.includes(i) || undefined}
+              >
                 {column}
               </th>
             ))}
@@ -87,9 +103,19 @@ export function DataTable({
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.key} data-sub={row.sub || undefined}>
+            <tr
+              key={row.key}
+              data-sub={row.sub || undefined}
+              data-rest={rest.has(row) || undefined}
+            >
               {row.cells.map((cell, i) => (
-                <td key={i} data-num={numeric.includes(i) || undefined} data-label={columns[i]}>
+                <td
+                  key={i}
+                  data-num={numeric.includes(i) || undefined}
+                  data-compared={numeric.includes(i) || undefined}
+                  data-label={columns[i]}
+                  data-empty={cell === "" || undefined}
+                >
                   {cell}
                 </td>
               ))}

@@ -1,39 +1,92 @@
-import type { ReactNode } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
+import { type CSSProperties, type ReactNode, useId, useState } from "react";
+import { flushSync } from "react-dom";
 
+import { holdPage, shiftPage } from "./anchor.js";
+import { reportText } from "./lib/copy.js";
+import { useChartEnv } from "./ReportContext.js";
 import { SmoothScrollContainer } from "./ui.js";
+
+// Rows that show on phones before the rest is folded away
+const PHONE_ROWS = 6;
+
+/**
+ * Rows to fold away on phones: those after the first few, but at least two, as a button in place of
+ * a single row saves nothing. A row that `stays` is never folded.
+ */
+export function foldedRows<Row>(
+  rows: readonly Row[],
+  stays: (row: Row) => boolean = () => false,
+): ReadonlySet<Row> {
+  const rest = rows.slice(PHONE_ROWS).filter((row) => !stays(row));
+  return new Set(rest.length > 1 ? rest : []);
+}
 
 /**
  * Table in a box of its own that scrolls sideways, so that a wide one widens neither the figure nor
  * the page. Text columns wrap before it comes to that (`w-fit`), and the wheel keeps scrolling the
- * page.
+ * page. `nowrapFirst` keeps a first column of short names on one line.
  *
- * With `cards`, each row is a card at phone width: the same markup restyled, with column names from
- * the `data-label` of the cells. `nowrapFirst` keeps a first column of short names on one line.
+ * `phone` changes its form at phone width, where the same markup is restyled (figures.css). In
+ * `cards` each row is a card titled by its first cell. The other cells stand beside their column
+ * names, from `data-label` and `namesWidth` px wide, and those marked `data-empty` are left out.
+ * Among `numbers` the first column stays put while the others scroll. `folded` counts the rows
+ * marked `data-rest`, which phones only show once a button below is pressed.
  */
 export function TableScroll({
   children,
-  cards,
+  phone,
+  namesWidth,
+  folded = 0,
   nowrapFirst,
 }: {
   children: ReactNode;
-  cards?: boolean;
+  phone?: "cards" | "numbers";
+  namesWidth?: number;
+  folded?: number;
   nowrapFirst?: boolean;
 }) {
+  const { locale, flat } = useChartEnv();
+  const t = reportText(locale);
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const foldable = folded > 0 && !flat;
   return (
-    <SmoothScrollContainer
-      direction="horizontal"
-      edgeFade
-      className="rq-table-scroll"
-      contentClassName="w-fit"
-      lenisOptions={{ gestureOrientation: "horizontal" }}
-    >
-      <table
-        className="rq-table"
-        data-cards={cards || undefined}
-        data-nowrap-first={nowrapFirst || undefined}
+    <>
+      <SmoothScrollContainer
+        id={id}
+        direction="horizontal"
+        edgeFade
+        className="rq-table-scroll"
+        contentClassName="w-fit"
+        lenisOptions={{ gestureOrientation: "horizontal" }}
+        style={namesWidth ? ({ "--rq-names": `${namesWidth}px` } as CSSProperties) : undefined}
+        data-phone={phone}
+        data-folded={foldable && !open ? "" : undefined}
       >
-        {children}
-      </table>
-    </SmoothScrollContainer>
+        <table className="rq-table" data-nowrap-first={nowrapFirst || undefined}>
+          {children}
+        </table>
+      </SmoothScrollContainer>
+      {foldable && (
+        <button
+          type="button"
+          className="rq-table-more"
+          aria-expanded={open}
+          aria-controls={id}
+          onPointerDown={holdPage}
+          onClick={({ currentTarget: button }) => {
+            // Folding takes rows from above the button, which stays where it is on screen
+            const { top } = button.getBoundingClientRect();
+            holdPage();
+            flushSync(() => setOpen(!open));
+            if (open) shiftPage(button.getBoundingClientRect().top - top);
+          }}
+        >
+          {open ? t("Show fewer") : t("Show {count} more rows", { count: folded })}
+          {open ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+        </button>
+      )}
+    </>
   );
 }

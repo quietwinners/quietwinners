@@ -1,4 +1,4 @@
-import { Component, type ReactNode } from "react";
+import { Component, type CSSProperties, type ReactNode } from "react";
 
 import { BuildPlanBody } from "./BuildPlan.js";
 import { CalcRows } from "./Calc.js";
@@ -22,6 +22,7 @@ import {
   barsShared,
   barsWidth,
   barValueReserve,
+  cardNamesWidth,
   changeWidth,
   citeGroups,
   citePx,
@@ -39,7 +40,10 @@ import {
   joinAmount,
   kpiRounding,
   kpiRows,
+  mostlyNumbers,
+  numberColumns,
   numberListWidth,
+  numberTableWidths,
   numericColumn,
   PRODUCT_BLOCK_ID,
   SEO_BLOCK_ID,
@@ -63,7 +67,7 @@ import { useChartEnv, useReport } from "./ReportContext.js";
 import { figureFoot, FootMark } from "./StatusMark.js";
 import { ProductFigures } from "./StoreCards.js";
 import { CheckMark, GroupedRows, StepsList } from "./TableForms.js";
-import { TableScroll } from "./TableScroll.js";
+import { foldedRows, TableScroll } from "./TableScroll.js";
 import { TallImage } from "./TallImage.js";
 import { TableTimeline } from "./Timeline.js";
 import { TrafficPanel } from "./Traffic.js";
@@ -78,6 +82,7 @@ import type {
   Table,
   VerdictLevel,
 } from "./types.js";
+import { useMedia } from "./useMedia.js";
 import { QUALIFIER_COPY, type ReportLocale, VERDICT_COPY } from "./vocab.js";
 
 /**
@@ -220,9 +225,18 @@ function VerdictMark({ level }: { level: VerdictLevel }) {
   );
 }
 
+// Up to this width of the screen rows can be cards. The container queries in figures.css decide it
+// from the width of the figure.
+const CARDS_MEDIA = "(max-width: 599.98px)";
+
 /**
  * Plain table. With verdicts, their column moves up to second place and the rows are sorted from
  * best to worst; a verdict is written above the text of its cell.
+ *
+ * On phones it stays a table when it has two columns, which fit side by side, or mostly numbers,
+ * which are there to be compared down a column. In other tables every row becomes a card. Rows
+ * after the first few are folded away, except in tables of numbers, whose rows are low, and except
+ * for the highlighted row.
  */
 function TableBody({ figure }: { figure: Table }) {
   const levels = figure.verdict_column !== undefined ? figure.verdict_levels : undefined;
@@ -238,12 +252,32 @@ function TableBody({ figure }: { figure: Table }) {
       col !== verdictColumn &&
       numericColumn(figure.rows.map((row) => stripCitations(row[col] ?? ""))),
   );
+  const numbers = mostlyNumbers(figure) ? numberColumns(figure) : null;
+  const citeText = useCiteText(useLiftedCites());
+  const widths =
+    numbers &&
+    numberTableWidths(figure, numbers, (r, col) =>
+      col === shown.at(-1) ? citePx(citeText(figure.row_sources[r]), 14) : 0,
+    );
+  const cards = !numbers && columns.length > 2;
+  const rest = foldedRows(numbers ? [] : order, (r) => r === figure.highlight_row);
+  const narrow = useMedia(CARDS_MEDIA);
   return (
-    <TableScroll cards nowrapFirst={shortFirstColumn(figure.rows.map((row) => row[0] ?? ""))}>
+    <TableScroll
+      phone={numbers ? "numbers" : cards ? "cards" : undefined}
+      namesWidth={cards ? cardNamesWidth(figure.columns) : undefined}
+      folded={rest.size}
+      nowrapFirst={shortFirstColumn(figure.rows.map((row) => row[0] ?? ""))}
+    >
       <thead>
         <tr>
           {shown.map((col) => (
-            <th key={col} data-num={numeric[col] || undefined}>
+            <th
+              key={col}
+              style={widths ? ({ "--rq-col": `${widths[col]}px` } as CSSProperties) : undefined}
+              data-num={numeric[col] || undefined}
+              data-compared={numbers?.includes(col) || undefined}
+            >
               {figure.columns[col]}
             </th>
           ))}
@@ -253,9 +287,18 @@ function TableBody({ figure }: { figure: Table }) {
         {order.map((r) => {
           const row = figure.rows[r] ?? [];
           const level = levels?.[r];
-          const last = shown.at(-1);
+          const cites = figure.row_sources[r] ?? [];
+          const empty = (col: number) =>
+            emptyCell(row[col] ?? "") && (level === undefined || col !== verdictColumn);
+          // Cards leave out empty cells, so there the sources go after the last one that is filled
+          const filled = narrow && cards ? shown.findLast((col) => !empty(col)) : undefined;
+          const last = filled ?? shown.at(-1);
           return (
-            <tr key={r} data-hl={r === figure.highlight_row || undefined}>
+            <tr
+              key={r}
+              data-hl={r === figure.highlight_row || undefined}
+              data-rest={rest.has(r) || undefined}
+            >
               {shown.map((col) => {
                 const cell = row[col] ?? "";
                 const verdict = level !== undefined && col === verdictColumn;
@@ -263,8 +306,10 @@ function TableBody({ figure }: { figure: Table }) {
                   <td
                     key={col}
                     data-num={numeric[col] || undefined}
+                    data-compared={numbers?.includes(col) || undefined}
                     data-verdict={verdict || undefined}
                     data-label={figure.columns[col]}
+                    data-empty={(empty(col) && !(col === last && cites.length > 0)) || undefined}
                   >
                     {verdict && <VerdictMark level={level} />}
                     {verdict ? (
@@ -276,7 +321,7 @@ function TableBody({ figure }: { figure: Table }) {
                     ) : (
                       <RichText markdown={cell} inline />
                     )}
-                    {col === last && <ItemCites refs={figure.row_sources[r] ?? []} />}
+                    {col === last && <ItemCites refs={cites} />}
                   </td>
                 );
               })}

@@ -434,6 +434,7 @@ const messages = {
   "Show store details": "Show store details",
   "Show the full image": "Show the full image",
   "Show {count} more in this group": "Show {count} more in this group",
+  "Show {count} more rows": "{count, plural, one {Show # more row} other {Show # more rows}}",
   "Show {count} more sources": "{count, plural, one {Show # more source} other {Show # more sources}}",
   "Source {n}": "Source {n}",
   "source.archived": "{label}, {date}",

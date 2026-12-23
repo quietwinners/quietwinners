@@ -1810,75 +1810,220 @@
   height: 15px;
 }
 
-/* On phones every row of a table becomes a card, titled by its first cell, with data-label in front
-   of the others. The outer query measures the text column (566px leaves 520px inside a figure): a
-   narrow figure on a wide screen stays a table. */
+/* Shows the rows a table folds away on phones (TableScroll.tsx) */
+.rq-table-more {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  margin: 4px auto -4px;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--rq-accent);
+}
+
+.rq-table-more:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.rq-table-more svg {
+  width: 16px;
+  height: 16px;
+}
+
+@media (pointer: coarse) {
+  .rq-table-more {
+    min-height: var(--control-touch-target);
+  }
+}
+
+/* Tables on phones. The outer query measures the text column (566px leaves 520px inside a figure):
+   a narrow figure on a wide screen keeps its table as it is. */
 @container rq-fig (max-width: 566px) {
   @container (max-width: 520px) {
-    .rq-table-scroll :has(> .rq-table[data-cards]) {
+    .rq-table-more {
+      display: flex;
+    }
+
+    .rq-table-scroll[data-folded] tr[data-rest] {
+      display: none;
+    }
+
+    /* Every row is a card titled by its first cell, with the names of the other columns on the left
+       (--rq-names, from TableScroll.tsx) and their cells beside them */
+    .rq-table-scroll[data-phone="cards"] {
+      overflow: hidden;
+      mask-image: none;
+    }
+
+    .rq-table-scroll[data-phone="cards"] > * {
       width: 100%;
     }
 
-    .rq-table[data-cards],
-    .rq-table[data-cards] tbody,
-    .rq-table[data-cards] tr,
-    .rq-table[data-cards] td {
+    .rq-table-scroll[data-phone="cards"] .rq-table,
+    .rq-table-scroll[data-phone="cards"] :is(tbody, tr) {
       display: block;
       width: 100%;
     }
 
-    .rq-table[data-cards] thead {
+    .rq-table-scroll[data-phone="cards"] thead {
       display: none;
     }
 
-    .rq-table[data-cards] tr {
+    .rq-table-scroll[data-phone="cards"] tr {
       padding: 12px 0;
       border-bottom: 1px solid var(--rq-rule);
     }
 
-    .rq-table[data-cards] tr:first-child {
-      padding-top: 2px;
+    .rq-table-scroll[data-phone="cards"] tr:first-child {
+      padding-top: 0;
     }
 
-    .rq-table[data-cards] tr:last-child {
+    .rq-table-scroll[data-phone="cards"] tr:last-child {
       border-bottom: 0;
     }
 
-    .rq-table[data-cards] td,
-    .rq-table[data-cards] td[data-num] {
+    /* The name floats, so that a long one makes room for its second line */
+    .rq-table-scroll[data-phone="cards"] td {
+      display: flow-root;
       min-width: 0;
-      padding: 0;
+      margin-top: 4px;
+      padding: 0 0 0 calc(var(--rq-names) + 12px);
       border: 0;
+      line-height: 1.5;
       text-align: left;
       white-space: normal;
+      overflow-wrap: anywhere;
     }
 
-    .rq-table[data-cards] td:first-child {
+    .rq-table-scroll[data-phone="cards"] td::before {
+      content: attr(data-label);
+      float: left;
+      width: var(--rq-names);
+      margin-left: calc(-1 * (var(--rq-names) + 12px));
+      overflow-wrap: normal;
+      text-wrap: balance;
+      font-size: 12.5px;
+      font-weight: 500;
+      line-height: 21px;
+      color: var(--rq-ink-3);
+    }
+
+    .rq-table-scroll[data-phone="cards"] td[data-empty] {
+      display: none;
+    }
+
+    .rq-table-scroll[data-phone="cards"] td:first-child {
+      margin-top: 0;
+      padding: 0;
       font-size: 15px;
-      font-weight: 600;
-      white-space: normal;
     }
 
-    .rq-table[data-cards] tr[data-hl] {
-      padding-inline: 10px;
+    .rq-table-scroll[data-phone="cards"] td:first-child::before {
+      content: none;
+    }
+
+    /* A number on its own is no title, so the name of its column goes in front */
+    .rq-table-scroll[data-phone="cards"] td:first-child[data-num]::before {
+      content: attr(data-label) " ";
+      float: none;
+      margin: 0;
+      font: inherit;
+      color: inherit;
+    }
+
+    .rq-table-scroll[data-phone="cards"] tr[data-hl] {
+      padding: 10px;
       background: var(--rq-data-soft);
       box-shadow: inset 3px 0 0 var(--rq-data);
     }
 
-    .rq-table[data-cards] tr[data-hl] td,
-    .rq-table[data-cards] tr[data-hl] td:first-child {
-      padding-left: 0;
+    .rq-table-scroll[data-phone="cards"] tr[data-hl] td {
       background: none;
       box-shadow: none;
     }
 
-    .rq-table[data-cards] td:not(:first-child)::before {
-      content: attr(data-label);
-      display: block;
-      margin-top: 8px;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--rq-ink-3);
+    /* Columns stay columns, and those after the first scroll below it. Collapsed lines would scroll
+       away from a cell that stays put, so every cell draws its own, on the right and below. */
+    .rq-table-scroll[data-phone="numbers"] .rq-table {
+      border-collapse: separate;
+      border-spacing: 0;
+      border: 0 solid var(--rq-rule);
+      border-width: 1px 0 0 1px;
+    }
+
+    .rq-table-scroll[data-phone="numbers"] :is(th, td) {
+      min-width: 0;
+      padding: 7px 10px;
+      border-width: 0 1px 1px 0;
+      line-height: 1.5;
+    }
+
+    /* Least width of a column (--rq-col, from Figures.tsx), or that of text columns without one */
+    .rq-table-scroll[data-phone="numbers"] th {
+      min-width: var(--rq-col, 8em);
+      vertical-align: bottom;
+      white-space: normal;
+    }
+
+    .rq-table-scroll[data-phone="numbers"] th[data-compared] {
+      min-width: var(--rq-col, 0);
+    }
+
+    .rq-table-scroll[data-phone="numbers"] th:is(:lang(zh), :lang(ja), :lang(ko)) {
+      word-break: keep-all;
+    }
+
+    .rq-table-scroll[data-phone="numbers"] [data-compared] {
+      text-align: right;
+    }
+
+    .rq-table-scroll[data-phone="numbers"] td[data-compared] {
+      white-space: nowrap;
+    }
+
+    /* Long addresses break anywhere, or they would widen their column */
+    .rq-table-scroll[data-phone="numbers"] td:not([data-compared]) {
+      overflow-wrap: anywhere;
+    }
+
+    .rq-table-scroll[data-phone="numbers"] tr > :first-child {
+      --rq-cell: var(--rq-fig-bg);
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      background: var(--rq-cell);
+    }
+
+    .rq-table-scroll[data-phone="numbers"] th:first-child {
+      --rq-cell: var(--rq-panel);
+    }
+
+    .rq-table-scroll[data-phone="numbers"] tr[data-hl] > :first-child {
+      --rq-cell: var(--rq-data-soft);
+    }
+
+    /* The right edge fades out as elsewhere. On the left the fade starts beside the column that
+       stays. */
+    .rq-table-scroll[data-phone="numbers"][data-edge-fade="left"] {
+      mask-image: none;
+    }
+
+    .rq-table-scroll[data-phone="numbers"][data-edge-fade="both"] {
+      mask-image: linear-gradient(to right, black calc(100% - 48px), transparent);
+    }
+
+    .rq-table-scroll[data-phone="numbers"]:is([data-edge-fade="left"], [data-edge-fade="both"])
+      tr
+      > :first-child::after {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 calc(100% + 1px);
+      width: 24px;
+      background: linear-gradient(to right, var(--rq-cell), transparent);
+      pointer-events: none;
     }
   }
 }

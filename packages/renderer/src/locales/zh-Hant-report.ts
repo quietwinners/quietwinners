@@ -433,6 +433,7 @@ const messages: Readonly<Record<ReportMessage, string>> = {
   "Show store details": "展開商店詳情",
   "Show the full image": "展開全圖",
   "Show {count} more in this group": "展開本組其餘 {count} 筆",
+  "Show {count} more rows": "展開其餘 {count} 列",
   "Show {count} more sources": "展開其餘 {count} 筆出處",
   "Source {n}": "出處 {n}",
   "source.archived": "{label}，{date}",

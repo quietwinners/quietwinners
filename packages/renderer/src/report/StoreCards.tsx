@@ -876,7 +876,10 @@ function StoreTable({ apps }: { apps: readonly StoreApp[] }) {
     return [
       {
         key,
-        cells: [label, ...values.map((lines, i) => <CellLines key={i} lines={lines} />)],
+        cells: [
+          label,
+          ...values.map((lines, i) => (lines.length ? <CellLines key={i} lines={lines} /> : "")),
+        ],
       },
     ];
   });

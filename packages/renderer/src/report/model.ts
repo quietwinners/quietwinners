@@ -1834,6 +1834,88 @@ export function shortFirstColumn(cells: readonly string[]): boolean {
   );
 }
 
+// Widest cell in a column of numbers (CJK characters count 2): one line in a narrow column
+const NUMBER_CELL_MAX = 16;
+
+/**
+ * Columns after the first whose cells are numbers to compare: every filled one is short and has a
+ * digit, like "$8", "#12", "30 hours", or a date. Columns have no type in the data, so how their
+ * cells are written has to tell. `numericColumn` is stricter and only for alignment.
+ */
+export function numberColumns({
+  columns,
+  rows,
+  verdict_column: verdict,
+}: Pick<Table, "columns" | "rows" | "verdict_column">): number[] {
+  return columns.flatMap((_, col) => {
+    if (col === 0 || col === verdict) return [];
+    const filled = rows
+      .map((row) => stripCitations(row[col] ?? "").trim())
+      .filter((cell) => !emptyCell(cell));
+    const numbers = filled.every((cell) => /\d/.test(cell) && textWidth(cell) <= NUMBER_CELL_MAX);
+    return filled.length > 0 && numbers ? [col] : [];
+  });
+}
+
+/**
+ * Whether a table is mostly numbers: at least two columns of them, and at least half of those after
+ * the first. Verdicts count as neither.
+ */
+export function mostlyNumbers(
+  figure: Pick<Table, "columns" | "rows" | "verdict_column">,
+): boolean {
+  const others = figure.columns.length - (figure.verdict_column === undefined ? 1 : 2);
+  const numbers = numberColumns(figure).length;
+  return numbers >= 2 && numbers * 2 >= others;
+}
+
+/**
+ * Estimated width (px) of a text that should stay on one line in a table on phones. Medium weight,
+ * and Chinese at small sizes, run up to 3% wider than the average that textPx counts with.
+ */
+function phoneCellPx(text: string, size: number): number {
+  return Math.ceil(textPx(text, size) * 1.04);
+}
+
+// Widest column of names in a card, about 30% of the width of a phone
+const CARD_NAMES_MAX = 108;
+
+/**
+ * Width (px) of the column names beside the cells when rows are cards: that of the longest,
+ * estimated, up to a limit from which they wrap.
+ */
+export function cardNamesWidth(columns: readonly string[]): number {
+  const widest = Math.max(0, ...columns.slice(1).map((name) => phoneCellPx(name, 12.5)));
+  return Math.min(CARD_NAMES_MAX, widest);
+}
+
+// Widest cells among numbers on phones, before text wraps: 9em for the first column, 15em for the
+// others, and 5.5em for the name above a column of numbers, each with 21px of padding and line
+const NAME_CELL_MAX = 126;
+const TEXT_CELL_MAX = 210;
+const NUMBER_HEAD_MAX = 69;
+const CELL_FRAME = 21;
+
+/**
+ * Least widths (px) of the columns when a table of numbers scrolls sideways on phones. Without them
+ * text would wrap after every word, and rows would be too high to compare. `cites` is the room that
+ * source numbers take after the text of a cell.
+ */
+export function numberTableWidths(
+  { columns, rows }: Pick<Table, "columns" | "rows">,
+  numbers: readonly number[],
+  cites: (row: number, col: number) => number = () => 0,
+): number[] {
+  return columns.map((name, col) => {
+    if (numbers.includes(col))
+      return Math.min(NUMBER_HEAD_MAX, phoneCellPx(name, 12.5)) + CELL_FRAME;
+    const widest = Math.max(
+      ...rows.map((row, r) => phoneCellPx(stripCitations(row[col] ?? ""), 14) + cites(r, col)),
+    );
+    return Math.min(col === 0 ? NAME_CELL_MAX : TEXT_CELL_MAX, widest) + CELL_FRAME;
+  });
+}
+
 /**
  * The unit a whole figure shares, in words: "visits/month", "USD per 1M characters". Languages that
  * are not written in Latin letters name the currency instead of giving its code. Undefined for
