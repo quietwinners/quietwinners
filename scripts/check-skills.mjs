@@ -9,15 +9,17 @@
 // - each subagent's tool list matches its brief: the tools the brief allows are there and the
 //   tools it forbids are not;
 // - the plugin manifests agree with each other and point at the server in tools/index.json;
-// - the rules for contributors reach Claude Code through .claude/CLAUDE.md: the root is also the root
-//   of the plugin, where strict plugin validation rejects a CLAUDE.md.
+// - the plugin is whole in plugin/, the one folder of this repository people install: the marketplaces
+//   point there, and none of its parts is left outside;
+// - the rules for contributors reach Claude Code through .claude/CLAUDE.md.
 // Wording that is still a TODO placeholder is reported, not failed, unless --strict is given.
 // Every unit's method file must exist and give each of its questions a section.
 // Usage: node scripts/check-skills.mjs [--strict] [--missing]
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { TOOL_VERBS } from './lib/contract.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,9 +36,9 @@ const REFERENCE_TARGETS = {
   'playbook-rubric.md': 7000,
 };
 const PLUGIN = 'quietwinners';
-const SKILLS_DIR = 'skills';
-const TEARDOWN = 'skills/quietwinners-teardown';
-const PLAYBOOK = 'skills/quietwinners-playbook';
+const SKILLS_DIR = 'plugin/skills';
+const TEARDOWN = 'plugin/skills/quietwinners-teardown';
+const PLAYBOOK = 'plugin/skills/quietwinners-playbook';
 const COMMANDS = ['qw-board', 'qw-playbook', 'qw-site', 'qw-teardown'];
 const AGENT_BRIEFS = {
   researcher: `${TEARDOWN}/references/worker-brief.md`,
@@ -215,11 +217,11 @@ for (const name of skillDirs) {
 // The teardown skill tells the agent which skill_version to send, so it must match the plugin version.
 {
   const file = `${TEARDOWN}/SKILL.md`;
-  const version = exists('.claude-plugin/plugin.json') ? JSON.parse(read('.claude-plugin/plugin.json')).version : undefined;
+  const version = exists('plugin/.claude-plugin/plugin.json') ? JSON.parse(read('plugin/.claude-plugin/plugin.json')).version : undefined;
   if (exists(file) && version) {
     const text = read(file);
     const named = [...text.matchAll(/`(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)`/g)].map((m) => m[1]);
-    if (!named.includes(version)) fail(`${file}: must state the skill version ${version}, the version in .claude-plugin/plugin.json`);
+    if (!named.includes(version)) fail(`${file}: must state the skill version ${version}, the version in plugin/.claude-plugin/plugin.json`);
     for (const v of new Set(named)) if (v !== version) fail(`${file}: mentions version ${v}, but the plugin version is ${version}`);
   }
 }
@@ -286,7 +288,7 @@ for (const [file, ids] of questionsByFile) {
 // ---------------------------------------------------------------- agents and commands
 
 for (const [name, brief] of Object.entries(AGENT_BRIEFS)) {
-  const file = `agents/${name}.md`;
+  const file = `plugin/agents/${name}.md`;
   if (!exists(file)) {
     fail(`${file}: missing`);
     continue;
@@ -329,7 +331,7 @@ for (const [name, brief] of Object.entries(AGENT_BRIEFS)) {
   }
 }
 for (const name of COMMANDS) {
-  const file = `commands/${name}.md`;
+  const file = `plugin/commands/${name}.md`;
   if (!exists(file)) {
     fail(`${file}: missing`);
     continue;
@@ -355,18 +357,18 @@ function json(file) {
     return null;
   }
 }
-const plugin = json('.claude-plugin/plugin.json');
+const plugin = json('plugin/.claude-plugin/plugin.json');
 const market = json('.claude-plugin/marketplace.json');
-const cursor = json('.cursor-plugin/plugin.json');
+const cursor = json('plugin/.cursor-plugin/plugin.json');
 const cursorMarket = json('.cursor-plugin/marketplace.json');
-const mcpConfig = json('.mcp.json');
+const mcpConfig = json('plugin/.mcp.json');
 const SEMVER = /^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$/;
 if (plugin) {
-  if (plugin.name !== PLUGIN) fail(`.claude-plugin/plugin.json: name must be "${PLUGIN}"`);
-  if (!SEMVER.test(plugin.version ?? '')) fail('.claude-plugin/plugin.json: version must be a semantic version');
-  for (const k of ['description', 'author', 'license', 'privacyPolicyUrl']) if (!plugin[k]) fail(`.claude-plugin/plugin.json: missing "${k}"`);
-  if (plugin.privacyPolicyUrl && !/^https:\/\//.test(plugin.privacyPolicyUrl)) fail('.claude-plugin/plugin.json: privacyPolicyUrl must be an https URL');
-  if (/^TODO\b/.test(plugin.description ?? '')) placeholders.set('.claude-plugin/plugin.json', 1);
+  if (plugin.name !== PLUGIN) fail(`plugin/.claude-plugin/plugin.json: name must be "${PLUGIN}"`);
+  if (!SEMVER.test(plugin.version ?? '')) fail('plugin/.claude-plugin/plugin.json: version must be a semantic version');
+  for (const k of ['description', 'author', 'license', 'privacyPolicyUrl']) if (!plugin[k]) fail(`plugin/.claude-plugin/plugin.json: missing "${k}"`);
+  if (plugin.privacyPolicyUrl && !/^https:\/\//.test(plugin.privacyPolicyUrl)) fail('plugin/.claude-plugin/plugin.json: privacyPolicyUrl must be an https URL');
+  if (/^TODO\b/.test(plugin.description ?? '')) placeholders.set('plugin/.claude-plugin/plugin.json', 1);
 }
 // Claude Code keeps the copy of a plugin it has until the version changes, so once a version is out
 // (tagged plugin-vX.Y.Z), what the plugin installs may only change together with that number.
@@ -375,13 +377,13 @@ if (plugin && exists('.git')) {
   const git = (...args) => spawnSync('git', ['-C', ROOT, ...args], { encoding: 'utf8', env });
   const tag = `plugin-v${plugin.version}`;
   if (git('rev-parse', '--quiet', '--verify', `refs/tags/${tag}`).status === 0) {
-    const changed = git('diff', '--name-only', tag, '--', 'skills', 'commands', 'agents').stdout.split('\n').filter(Boolean);
-    if (changed.length) fail(`.claude-plugin/plugin.json: ${changed.length} file(s) changed since ${tag} (${changed[0]}); raise the version, or installed plugins never get them`);
+    const changed = git('diff', '--name-only', tag, '--', 'plugin').stdout.split('\n').filter(Boolean);
+    if (changed.length) fail(`plugin/.claude-plugin/plugin.json: ${changed.length} file(s) changed since ${tag} (${changed[0]}); raise the version, or installed plugins never get them`);
   }
 }
 // The skill tells the server its version, and the server says which one it still works with.
 if (plugin) {
-  const teardown = 'skills/quietwinners-teardown/SKILL.md';
+  const teardown = `${TEARDOWN}/SKILL.md`;
   if (exists(teardown) && !read(teardown).includes(`\`skill_version\` \`${plugin.version}\``)) fail(`${teardown}: skill_version must be the plugin version ${plugin.version}`);
   const [need, have] = [index.min_skill_version, plugin.version].map((v) => String(v).split('-')[0].split('.').map(Number));
   const at = need.findIndex((part, i) => part !== have[i]);
@@ -394,29 +396,29 @@ if (market) {
   const entry = (market.plugins ?? []).find((p) => p.name === PLUGIN);
   if (!entry) fail(`.claude-plugin/marketplace.json: no plugin entry named "${PLUGIN}"`);
   else {
-    if (entry.source !== './') fail('.claude-plugin/marketplace.json: the plugin source must be "./" (this repository is the plugin)');
+    if (entry.source !== './plugin') fail('.claude-plugin/marketplace.json: the plugin source must be "./plugin"');
     if (entry.version && plugin && entry.version !== plugin.version) fail('.claude-plugin/marketplace.json: version differs from plugin.json');
   }
 }
 // Cursor's manifest schemas allow no other keys, so an unknown key or an author url breaks the install.
 const CURSOR_PLUGIN_KEYS = new Set(['name', 'displayName', 'description', 'version', 'author', 'homepage', 'repository', 'license', 'keywords', 'logo', 'publisher', 'category', 'tags', 'minClientVersions', 'rules', 'agents', 'skills', 'commands', 'hooks', 'mcpServers', 'variables']);
 if (cursor) {
-  if (cursor.name !== PLUGIN) fail(`.cursor-plugin/plugin.json: name must be "${PLUGIN}"`);
-  if (plugin && cursor.version !== plugin.version) fail('.cursor-plugin/plugin.json: version differs from .claude-plugin/plugin.json');
-  if (/^TODO\b/.test(cursor.description ?? '')) placeholders.set('.cursor-plugin/plugin.json', 1);
-  for (const k of Object.keys(cursor)) if (!CURSOR_PLUGIN_KEYS.has(k)) fail(`.cursor-plugin/plugin.json: Cursor does not accept the key "${k}"`);
-  for (const k of Object.keys(cursor.author ?? {})) if (!['name', 'email'].includes(k)) fail(`.cursor-plugin/plugin.json: author takes only name and email, not "${k}"`);
+  if (cursor.name !== PLUGIN) fail(`plugin/.cursor-plugin/plugin.json: name must be "${PLUGIN}"`);
+  if (plugin && cursor.version !== plugin.version) fail('plugin/.cursor-plugin/plugin.json: version differs from plugin/.claude-plugin/plugin.json');
+  if (/^TODO\b/.test(cursor.description ?? '')) placeholders.set('plugin/.cursor-plugin/plugin.json', 1);
+  for (const k of Object.keys(cursor)) if (!CURSOR_PLUGIN_KEYS.has(k)) fail(`plugin/.cursor-plugin/plugin.json: Cursor does not accept the key "${k}"`);
+  for (const k of Object.keys(cursor.author ?? {})) if (!['name', 'email'].includes(k)) fail(`plugin/.cursor-plugin/plugin.json: author takes only name and email, not "${k}"`);
   // Cursor looks for mcp.json, not .mcp.json, so the server is written into the manifest itself.
   const server = cursor.mcpServers?.[SERVER];
-  if (!server) fail(`.cursor-plugin/plugin.json: mcpServers must name the "${SERVER}" server`);
-  else if (server.url !== index.server?.url) fail(`.cursor-plugin/plugin.json: the ${SERVER} url must be ${index.server?.url} (tools/index.json)`);
+  if (!server) fail(`plugin/.cursor-plugin/plugin.json: mcpServers must name the "${SERVER}" server`);
+  else if (server.url !== index.server?.url) fail(`plugin/.cursor-plugin/plugin.json: the ${SERVER} url must be ${index.server?.url} (tools/index.json)`);
 }
 if (mcpConfig) {
   const server = mcpConfig.mcpServers?.[SERVER];
-  if (!server) fail(`.mcp.json: no server named "${SERVER}"`);
+  if (!server) fail(`plugin/.mcp.json: no server named "${SERVER}"`);
   else {
-    if (server.type !== 'http') fail('.mcp.json: the server type must be "http"');
-    if (server.url !== index.server?.url) fail(`.mcp.json: url must be ${index.server?.url} (tools/index.json)`);
+    if (server.type !== 'http') fail('plugin/.mcp.json: the server type must be "http"');
+    if (server.url !== index.server?.url) fail(`plugin/.mcp.json: url must be ${index.server?.url} (tools/index.json)`);
   }
 }
 if (cursorMarket) {
@@ -424,10 +426,30 @@ if (cursorMarket) {
   if (!cursorMarket.name || !cursorMarket.owner?.name || !cursorMarket.metadata?.description) fail('.cursor-plugin/marketplace.json: needs "name", "owner.name" and "metadata.description"');
   const entry = (cursorMarket.plugins ?? []).find((p) => p.name === PLUGIN);
   if (!entry) fail(`.cursor-plugin/marketplace.json: no plugin entry named "${PLUGIN}"`);
-  else if (entry.source !== './') fail('.cursor-plugin/marketplace.json: the plugin source must be "./" (this repository is the plugin)');
+  else if (entry.source !== 'plugin') fail('.cursor-plugin/marketplace.json: the plugin source must be "plugin"');
+}
+// In Cursor people clone the whole repository into the folder for local plugins, and Cursor reads the
+// manifest at the root of the clone. So the one of the plugin is there too, plus where its parts are.
+const cloned = json('.cursor-plugin/plugin.json');
+const PARTS_FROM_ROOT = { skills: './plugin/skills/', agents: './plugin/agents/', commands: './plugin/commands/' };
+if (cursor && cloned && !isDeepStrictEqual(cloned, { ...cursor, ...PARTS_FROM_ROOT })) {
+  fail(`.cursor-plugin/plugin.json: must say what plugin/.cursor-plugin/plugin.json says, plus ${JSON.stringify(PARTS_FROM_ROOT)}`);
 }
 if (!/^https:\/\//.test(index.server?.url ?? '')) fail('tools/index.json: server.url must be an https URL');
-if (exists('CLAUDE.md')) fail('CLAUDE.md: keep it in .claude/; at the root of the plugin, claude plugin validate --strict rejects it');
+
+// ---------------------------------------------------------------- the folder of the plugin
+
+// Installing the plugin copies all of plugin/ and nothing else. What is missing there reaches nobody, and
+// what does not belong there reaches everybody: with a lockfile in it, Claude Code would install packages.
+const PLUGIN_PARTS = ['.claude-plugin', '.cursor-plugin', '.mcp.json', 'LICENSE', 'README.md', 'agents', 'commands', 'skills'];
+for (const name of ['README.md', 'LICENSE']) if (!exists(`plugin/${name}`)) fail(`plugin/${name}: missing`);
+for (const name of exists('plugin') ? readdirSync(join(ROOT, 'plugin')) : []) {
+  if (!PLUGIN_PARTS.includes(name) && name !== '.DS_Store') fail(`plugin/${name}: not a part of the plugin, so it stays out of the folder people install`);
+}
+for (const part of ['skills', 'agents', 'commands', '.mcp.json', '.claude-plugin/plugin.json']) {
+  if (exists(part) && (statSync(join(ROOT, part)).isFile() || walk(part).length)) fail(`${part}: belongs in plugin/, the one folder people install`);
+}
+if (exists('plugin/LICENSE') && read('plugin/LICENSE') !== read('LICENSE')) fail('plugin/LICENSE: must be a copy of LICENSE');
 if (!exists('.claude/CLAUDE.md') || !/^@\.\.\/AGENTS\.md$/m.test(read('.claude/CLAUDE.md'))) fail('.claude/CLAUDE.md: must import the rules with the line @../AGENTS.md');
 
 // ---------------------------------------------------------------- report

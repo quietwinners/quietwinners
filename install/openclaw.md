@@ -52,7 +52,7 @@ Instead of npx skills, clone this repository and copy the skills into ~/.opencla
 ```bash
 git clone https://github.com/quietwinners/quietwinners quietwinners-repo
 mkdir -p ~/.openclaw/skills
-cp -R quietwinners-repo/skills/* ~/.openclaw/skills/
+cp -R quietwinners-repo/plugin/skills/* ~/.openclaw/skills/
 ```
 
 ## Sign in

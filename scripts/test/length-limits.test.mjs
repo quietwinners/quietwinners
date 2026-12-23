@@ -17,7 +17,7 @@ test('the wording covers every language with limits of its own', () => {
 });
 
 test('the writing method quotes the limits the server applies', () => {
-  const section = read('skills/quietwinners-teardown/references/writing.md').split('### Limits by language')[1].split('\n## ')[0];
+  const section = read('plugin/skills/quietwinners-teardown/references/writing.md').split('### Limits by language')[1].split('\n## ')[0];
   const [header, , ...body] = section.split('\n').filter((line) => line.startsWith('|'))
     .map((line) => line.split('|').slice(1, -1).map((cell) => cell.trim()));
   Object.entries(LANGUAGES).forEach(([name, language], i) => {

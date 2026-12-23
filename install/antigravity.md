@@ -27,7 +27,7 @@ Copy them into ~/.gemini/config/skills for all workspaces, or into .agents/skill
 
 ```bash
 mkdir -p ~/.gemini/config/skills
-cp -R quietwinners-repo/skills/* ~/.gemini/config/skills/
+cp -R quietwinners-repo/plugin/skills/* ~/.gemini/config/skills/
 ```
 
 ### Other ways to install
@@ -54,7 +54,7 @@ Pull the latest skills and copy them again:
 
 ```bash
 git -C quietwinners-repo pull
-cp -R quietwinners-repo/skills/* ~/.gemini/config/skills/
+cp -R quietwinners-repo/plugin/skills/* ~/.gemini/config/skills/
 ```
 
 ## Remove

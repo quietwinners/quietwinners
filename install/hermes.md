@@ -22,7 +22,7 @@ Get the skills from this repository and copy them into ~/.hermes/skills:
 ```bash
 git clone https://github.com/quietwinners/quietwinners quietwinners-repo
 mkdir -p ~/.hermes/skills
-cp -R quietwinners-repo/skills/* ~/.hermes/skills/
+cp -R quietwinners-repo/plugin/skills/* ~/.hermes/skills/
 ```
 
 ### Other ways to install
@@ -63,7 +63,7 @@ Pull the latest skills and copy them again:
 
 ```bash
 git -C quietwinners-repo pull
-cp -R quietwinners-repo/skills/* ~/.hermes/skills/
+cp -R quietwinners-repo/plugin/skills/* ~/.hermes/skills/
 ```
 
 ## Remove

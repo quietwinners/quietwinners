@@ -1,0 +1,26 @@
+{
+  "name": "quietwinners",
+  "displayName": "Quiet Winners",
+  "version": "0.1.0",
+  "description": "Research how fast-growing websites grow, make money, and can be built with the Quiet Winners MCP server. Includes three skills (teardown, leaderboard, and playbook), three subagents (researcher, writer, and playbook-reviewer), and four commands.",
+  "author": {
+    "name": "Quiet Winners"
+  },
+  "homepage": "https://quietwinners.com",
+  "repository": "https://github.com/quietwinners/quietwinners",
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "teardown",
+    "leaderboard",
+    "playbook",
+    "growth",
+    "website-research"
+  ],
+  "mcpServers": {
+    "quietwinners": {
+      "type": "http",
+      "url": "https://mcp.quietwinners.com/mcp"
+    }
+  }
+}

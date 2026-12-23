@@ -531,7 +531,7 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
   assert.equal(contentProps.tags.type, 'array');
   assert.equal(contentProps.tags.maxItems, 3);
   const rubric = readFileSync(
-    join(ROOT, 'skills', 'quietwinners-playbook', 'references', 'playbook-rubric.md'),
+    join(ROOT, 'plugin', 'skills', 'quietwinners-playbook', 'references', 'playbook-rubric.md'),
     'utf8',
   );
   for (const [field, cutoff] of [

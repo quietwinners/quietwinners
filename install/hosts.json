@@ -84,7 +84,7 @@
           "more": true,
           "lang": "bash",
           "code": [
-            "claude --plugin-dir /path/to/{{plugin}}"
+            "claude --plugin-dir /path/to/{{plugin}}/plugin"
           ]
         },
         {
@@ -153,7 +153,7 @@
       ],
       "self_hosted": [
         {
-          "text": "Install the skills for all projects, then add the self-hosted server for your user. Keep the server name {{server_name}} so the subagents' tool allowlist matches if you copy them from agents/.",
+          "text": "Install the skills for all projects, then add the self-hosted server for your user. Keep the server name {{server_name}} so the subagents' tool allowlist matches if you copy them from plugin/agents/.",
           "lang": "bash",
           "code": [
             "npx skills add {{repo}} -g -a claude-code",
@@ -501,7 +501,7 @@
           "code": [
             "git clone {{repo_url}} quietwinners-repo",
             "mkdir -p ~/.openclaw/skills",
-            "cp -R quietwinners-repo/skills/* ~/.openclaw/skills/"
+            "cp -R quietwinners-repo/plugin/skills/* ~/.openclaw/skills/"
           ]
         }
       ],
@@ -591,7 +591,7 @@
           "code": [
             "git clone {{repo_url}} quietwinners-repo",
             "mkdir -p ~/.hermes/skills",
-            "cp -R quietwinners-repo/skills/* ~/.hermes/skills/"
+            "cp -R quietwinners-repo/plugin/skills/* ~/.hermes/skills/"
           ]
         },
         {
@@ -637,7 +637,7 @@
           "lang": "bash",
           "code": [
             "git -C quietwinners-repo pull",
-            "cp -R quietwinners-repo/skills/* ~/.hermes/skills/"
+            "cp -R quietwinners-repo/plugin/skills/* ~/.hermes/skills/"
           ]
         }
       ],
@@ -728,7 +728,7 @@
           "lang": "bash",
           "code": [
             "mkdir -p ~/.gemini/config/skills",
-            "cp -R quietwinners-repo/skills/* ~/.gemini/config/skills/"
+            "cp -R quietwinners-repo/plugin/skills/* ~/.gemini/config/skills/"
           ]
         }
       ],
@@ -743,7 +743,7 @@
           "lang": "bash",
           "code": [
             "git -C quietwinners-repo pull",
-            "cp -R quietwinners-repo/skills/* ~/.gemini/config/skills/"
+            "cp -R quietwinners-repo/plugin/skills/* ~/.gemini/config/skills/"
           ]
         }
       ],
@@ -825,7 +825,7 @@
           "lang": "bash",
           "code": [
             "mkdir -p ~/.agents/skills",
-            "cp -R quietwinners-repo/skills/* ~/.agents/skills/"
+            "cp -R quietwinners-repo/plugin/skills/* ~/.agents/skills/"
           ]
         }
       ],
@@ -840,7 +840,7 @@
           "lang": "bash",
           "code": [
             "git -C quietwinners-repo pull",
-            "cp -R quietwinners-repo/skills/* ~/.agents/skills/"
+            "cp -R quietwinners-repo/plugin/skills/* ~/.agents/skills/"
           ]
         }
       ],
@@ -1064,7 +1064,7 @@
           "code": [
             "git clone {{repo_url}} quietwinners-repo",
             "mkdir -p ~/.copilot/skills",
-            "cp -R quietwinners-repo/skills/* ~/.copilot/skills/"
+            "cp -R quietwinners-repo/plugin/skills/* ~/.copilot/skills/"
           ]
         }
       ],
@@ -1079,7 +1079,7 @@
           "lang": "bash",
           "code": [
             "git -C quietwinners-repo pull",
-            "cp -R quietwinners-repo/skills/* ~/.copilot/skills/"
+            "cp -R quietwinners-repo/plugin/skills/* ~/.copilot/skills/"
           ]
         }
       ],

@@ -24,7 +24,7 @@ const contract = JSON.parse(read('contract/tools.json'));
 const tools = new Map(contract.tools.map((tool) => [tool.definition.name, tool]));
 const messages = new Map(contract.errors.map((error) => [error.code, error]));
 const server = contract.server.name;
-const prefix = `mcp__plugin_${JSON.parse(read('.claude-plugin/plugin.json')).name}_${server}__`;
+const prefix = `mcp__plugin_${JSON.parse(read('plugin/.claude-plugin/plugin.json')).name}_${server}__`;
 
 // "key: value" lines between two "---" lines, then the body.
 function parts(text) {
@@ -69,7 +69,7 @@ for (const dir of ['evals', ...cases.map((name) => `evals/${name}`)].map((base) 
 
 // ---------------------------------------------------------------- cases
 
-const covered = new Map(list('skills').map((skill) => [skill, 0]));
+const covered = new Map(list('plugin/skills').map((skill) => [skill, 0]));
 for (const name of cases) {
   if (!parts(read(`evals/${name}/prompt.md`)).body) fail(`evals/${name}/prompt.md: no prompt`);
   const graders = list(`evals/${name}/graders`);

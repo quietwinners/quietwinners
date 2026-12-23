@@ -1,7 +1,7 @@
 // Tests for scripts/build-install.mjs. Each test copies what the script reads to a temporary
 // directory, changes one thing and runs the check there. Run with: node --test scripts/test/*.test.mjs
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -19,7 +19,7 @@ after(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
 function copy() {
   const dir = mkdtempSync(join(tmpdir(), 'install-test-'));
   made.push(dir);
-  for (const part of ['install', 'scripts', 'tools', '.claude-plugin']) cpSync(join(ROOT, part), join(dir, part), { recursive: true });
+  for (const part of ['install', 'scripts', 'tools', '.claude-plugin', 'plugin']) cpSync(join(ROOT, part), join(dir, part), { recursive: true });
   return dir;
 }
 const run = (dir, ...args) => {
@@ -83,6 +83,19 @@ test('a guide that no host produces fails the check', () => {
   const r = run(dir, '--check');
   assert.equal(r.status, 1);
   assert.match(r.out, /install\/old-agent\.md: no host in install\/hosts\.json produces it/);
+});
+
+test('the folders the guides take from a clone are in the repository', () => {
+  const guides = readdirSync(join(ROOT, 'install')).filter((name) => name.endsWith('.md')).map((name) => readFileSync(join(ROOT, 'install', name), 'utf8')).join('\n');
+  const copied = new Set([...guides.matchAll(/^cp -R quietwinners-repo\/(\S+)\/\* /gm)].map((m) => m[1]));
+  assert.ok(copied.size, 'no guide copies the skills');
+  for (const path of copied) {
+    const skills = readdirSync(join(ROOT, path), { withFileTypes: true }).filter((entry) => entry.isDirectory());
+    assert.ok(skills.length, path);
+    for (const { name } of skills) assert.ok(existsSync(join(ROOT, path, name, 'SKILL.md')), `${path}/${name}`);
+  }
+  const loaded = /^claude --plugin-dir \/path\/to\/quietwinners\/(\S+)$/m.exec(guides)?.[1];
+  assert.ok(loaded && existsSync(join(ROOT, loaded, '.claude-plugin', 'plugin.json')), `--plugin-dir ${loaded}`);
 });
 
 test('a guide leaves scheduled prompts out until servers list the tool they call', () => {
