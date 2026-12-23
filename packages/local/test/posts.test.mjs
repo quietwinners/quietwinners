@@ -202,6 +202,20 @@ describe("posts cited by their own number", () => {
     }
   });
 
+  it("says how many posts of a search were here already", async () => {
+    const ask = async (...items) => (await call("query_data_source", { plan_id: planId, question: "social.mentions", items })).results;
+    const words = (query) => ({ ...search, query });
+    const [again, fresh, twice] = await ask(words("other words"), words("only once"), words("only onc2"));
+    assert.equal(again.seen_before, "All 30 posts were here already, from earlier searches for this site. Search from another angle, or stop.");
+    assert.equal(fresh.seen_before, undefined);
+    // The search before it in the same call brought this one
+    assert.match(twice.seen_before, /^The one post found was here already/);
+    // A thread is read for its comments, wherever its address came from
+    const [thread] = await ask({ url: `${POST}?again=1` });
+    assert.equal(thread.records.length, 2);
+    assert.equal(thread.seen_before, undefined);
+  });
+
   it("gives searches that come back together numbers of their own, and one page between them", async () => {
     const search = (query) => ({ query, platform: "hacker_news", since: "2026-01-01" });
     const replies = await Promise.all(
@@ -240,6 +254,17 @@ describe("posts cited by their own number", () => {
     assert.equal(new Set(both.evidence.map((e) => e.evidence_id)).size, 1);
     assert.equal((await runtime.siteResearch.getEvidence("acme.example")).length, before + 2);
     version = both.findings[0].version;
+  });
+
+  it("marks a long post it quotes as cut, and shows the mark wherever the quote is read", async () => {
+    const out = await call("record_findings", voices("v8", ["s1-1"], {}, { base_version: version }));
+    version = out.findings[0].version;
+    const no = out.evidence[0].evidence_id;
+    const { line } = (await runtime.siteResearch.getEvidence("acme.example")).find((e) => e.no === no);
+    assert.equal(line.quote_cut, true);
+    assert.ok(line.quote.length > 900 && line.quote.length <= 1_000 && !line.quote.includes("\u2026"), line.quote.slice(-20));
+    const listed = (await call("get_site_research", { site: "acme.example", plan_id: planId, detail: "evidence" })).evidence.find((e) => e.id === no);
+    assert.equal(listed.quote, `${line.quote}\u2026`);
   });
 
   it("says in the finding that nobody gave out the number it cites, and counts it like any mistake", async () => {

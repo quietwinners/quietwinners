@@ -65,7 +65,7 @@ export function readerProblems<F extends AnswerFinding>(
         at(
           "SCORE_BASIS_MISSING",
           `score_basis.${key}`,
-          `readers would see the ${key} score without knowing why; say in one or two sentences what it rests on, with evidence IDs`,
+          "readers would see this score without knowing why; say in one or two sentences what it rests on, with evidence IDs",
         );
   }
   draft.timeline?.forEach((item, i) => {

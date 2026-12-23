@@ -48,7 +48,7 @@ Use `get_teardown_report` (read-only, no credits):
 2. When `access.purchased` is `false`, chapter prose is left out, even on an open leaderboard row. Quote `price_credits` and `balance_credits` in plain words, wait for a clear yes, then call `buy_teardown_report` with `site` and `confirm_code`. The code lasts 10 minutes.
 3. Read chapters one at a time via `chapter` (`overview`, `demand`, `growth`, `entry`, `playbook`, or `build`). While `chapter.next_cursor` is present, pass it as `cursor` for the next part. Chapters are large, so read only the ones the question needs. Quotes past ~800 characters are cut (`quote_truncated`, `quote_length`); open the evidence `url` for the full text.
 
-A report bought on the web or here before comes back `already_owned` at zero cost. On `REPORT_NOT_FOUND`, offer a teardown with `quietwinners-teardown`.
+A report bought on the web or here before comes back `already_owned` at zero cost. On `REPORT_NOT_FOUND`, say that this account has no report to read on the site, not that none exists, and offer a teardown with `quietwinners-teardown`.
 
 ## Playbooks and the user's own projects
 

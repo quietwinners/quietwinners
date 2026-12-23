@@ -215,7 +215,18 @@
                 "type": "object",
                 "properties": {
                   "question": { "$ref": "#/$defs/question_id" },
-                  "summary": { "type": "string" }
+                  "summary": { "type": "string" },
+                  "searched": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "query": { "type": "string" },
+                        "about_site": { "type": "object", "additionalProperties": { "type": "string" } }
+                      },
+                      "required": ["query", "about_site"]
+                    }
+                  }
                 },
                 "required": ["question", "summary"]
               },

@@ -27,7 +27,7 @@ Stable key (8-64 characters) for this report. Checks do not use it up. Reuse the
 
 ### draft_id
 
-Id of a draft from an earlier reply. With changes it is corrected and checked again; with only `plan_id` and `idempotency_key` it is saved. Leave it out for a first draft.
+Id of a draft from an earlier reply. With changes it is corrected and checked again; with only `plan_id` and `idempotency_key` it is saved. Leave it out for a first draft. To go on with a draft another agent began, read it first: `get_task_result` with this id as `task_id` lists all its figures and chapters.
 
 ### edits
 
@@ -79,7 +79,7 @@ One sentence on the biggest dependency or risk.
 
 ### chapters
 
-Ordered list of report chapters. Optional for `quick` teardowns (which may save `one_pager` only). With `draft_id`, send only the chapters to add or replace.
+Ordered list of report chapters. Optional for `quick` teardowns (which may save `one_pager` only). With `draft_id`, send only the chapters to add or replace, together or one at a time.
 
 ### chapters[].key
 
@@ -111,7 +111,7 @@ Optional one-sentence takeaway adding a point the body does not already sum up.
 
 ### figures
 
-Structured charts, tables, quote cards, media, and data blocks placed in chapters. Check `figures` alone first so the server resolves numbers before you write prose. With `draft_id`, send only the figures to add or replace.
+Structured charts, tables, quote cards, media, and data blocks placed in chapters. Check `figures` alone first so the server resolves numbers before you write prose. With `draft_id`, send only the figures to add or replace. The reply lists the figures of this call, and any other whose values changed since the last check, with the values the server looked up (`shows`). What you wrote or quoted is not sent back: a figure of words alone comes back as its `id`, and so does a `data_block`, which is filled in when the report is saved.
 
 ### figures[].id
 
@@ -119,7 +119,7 @@ Lowercase slug unique within the report; placed once on a standalone `[fig:figur
 
 ### figures[].chapter
 
-Chapter `key` where this figure belongs; must match one of `chapters[].key` when chapters are supplied.
+Chapter `key` where this figure belongs. That chapter can come in a later call; until it does, a reminder names it.
 
 ### figures[].kind
 
@@ -139,7 +139,7 @@ Optional one-sentence takeaway when `title` cannot carry the full point.
 
 ### figures[].columns
 
-Column headers for multi-column figures (`table`, `change`, `bull_bear`, `probe_log`). `change` and `bull_bear` take exactly two columns: `change` puts before first and after second; `bull_bear` matches the first side of `relation` on the left. Omit for other kinds.
+Column headers for multi-column figures (`table`, `change`, `bull_bear`, `probe_log`): one for each cell of a row, none for the row label. Rows labelled by rival with a price cell and a platform cell take `["Price", "Platform"]`, not `["Rival", "Price", "Platform"]`. `change` and `bull_bear` take exactly two columns: `change` puts before first and after second; `bull_bear` matches the first side of `relation` on the left. Omit for other kinds.
 
 ### figures[].rows
 
@@ -151,7 +151,7 @@ Short label for the row (such as a metric, channel, step, or rival).
 
 ### figures[].rows[].cells
 
-Ordered cells for this row; each cell sets exactly one of `ref` (finding, data question, or quote evidence), `text` (non-numeric label; disallowed in numeric figures `kpis`, `bars`, `line`, `share`, `change`, or `calc`), or `value` (positive constant, allowed only in `calc` rows). A `build_plan` row takes one `text` cell, which says more about the step or gives the condition of a `gate`, and `ref` cells for its sources.
+Ordered cells for this row; each cell sets exactly one of `ref` (finding, data question, or quote evidence), `text` (non-numeric label; disallowed in numeric figures `kpis`, `bars`, `line`, `share`, `change`, or `calc`), or `value` (positive constant, allowed only in `calc` rows). A `build_plan` row takes one `text` cell, which says more about the step or gives the condition of a `gate`, and `ref` cells for its sources, which may be lists.
 
 ### figures[].rows[].cells[].ref
 

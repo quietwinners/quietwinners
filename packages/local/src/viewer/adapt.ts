@@ -8,6 +8,7 @@ import {
   type StoredFinding,
   type StoredPlan,
   type StoredTeardown,
+  shownQuote,
 } from "@quietwinners/core";
 import type {
   DashboardData,
@@ -162,7 +163,7 @@ export function toSiteResearchData(params: {
 
   const mappedEvidence: SiteResearchEvidence[] = params.evidence.map((e) => {
     const line = e.line ?? {};
-    const quote = typeof line.quote === "string" ? line.quote : null;
+    const quote = shownQuote(line);
     const steps = Array.isArray(line.steps) ? line.steps.map(String).join(" ") : null;
     return {
       id: e.no,

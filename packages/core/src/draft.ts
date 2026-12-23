@@ -414,7 +414,7 @@ export function textProblems(draft: Draft, known: ReadonlySet<string>): DraftPro
         problems.push({
           code: "FIGURE_NOT_PLACED",
           path,
-          problem: `place [fig:${figure.id}] once, in a paragraph of its own, in the "${figure.chapter}" chapter`,
+          problem: "not placed yet; put its [fig:id] once, in a paragraph of its own, in the chapter the figure belongs to",
         });
       } else if (spots.length > 1) {
         problems.push({

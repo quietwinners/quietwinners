@@ -81,6 +81,7 @@ import {
   waitingReminder,
 } from "./draftParts.js";
 import { draftReminders, sentScreenshots } from "./draftReminders.js";
+import { checkResult, namedPaths, replyToCall } from "./draftReply.js";
 import { evidenceDetail } from "./evidenceDetail.js";
 import { hasSignIn, signInFields } from "./evidenceVisibility.js";
 import {
@@ -89,6 +90,7 @@ import {
   latestFindings,
   type RefContext,
   resolveDraftFigures,
+  type ShownFigure,
 } from "./figureValues.js";
 import { checkAnalyzableHost, normalizeHost, type NormalizedSite } from "./host.js";
 import {
@@ -153,6 +155,7 @@ import {
   mentionsNotCovered,
   postPage,
   postsByRef,
+  seenBefore,
   SITE_MENTIONS_QUESTION,
   textQuestions,
 } from "./posts.js";
@@ -2326,6 +2329,10 @@ export function shownPosts(
   };
 }
 
+/** What the page that ends with the posts about the site says of the others. */
+const untiedNote = (count: number): string =>
+  `${count === 1 ? "1 of the posts has nothing that ties it to this site: `next_cursor` lists it." : `${count} of the posts have nothing that ties them to this site: \`next_cursor\` lists those.`} Look there for rivals and the need behind the product, not for what people say about this site.`;
+
 /**
  * The result item for texts a site's queries already brought: the ones with these numbers, or all of
  * them, which for many posts is their index alone.
@@ -2333,7 +2340,8 @@ export function shownPosts(
 export function readPosts(
   posts: readonly PostRecord[],
   refs: readonly string[] | null,
-  page: { from: number; limit?: number },
+  /** Without `from`, the first page. */
+  page: { from?: number; limit?: number },
   /** The question asked; with `about`, what its own answer says, when its texts came from one lookup. */
   asked: { question: string; about?: string | null },
 ): Record<string, unknown> {
@@ -2360,12 +2368,17 @@ export function readPosts(
   }
   const shown = refs ? postPage(records, page) : listPosts(records, page);
   const indexOnly = shown.index !== undefined && !shown.records.length;
+  const summary = [
+    about ?? `${shown.total} texts fetched earlier for this site.`,
+    ...(indexOnly ? ["Pick the ones your questions need from `index` and read them by `refs`."] : []),
+    ...(shown.untied ? [untiedNote(shown.untied)] : []),
+  ].join(" ");
   return {
     item: refs ? { refs: [...refs] } : {},
     status: "ok",
     charged_credits: 0,
     evidence_id: null,
-    summary: `${about ?? `${shown.total} texts fetched earlier for this site.`}${indexOnly ? " Pick the ones your questions need from `index` and read them by `refs`." : ""}`,
+    summary,
     ...(shown.index ? { index: shown.index } : {}),
     records: shown.records,
     ...(shown.notShown.length ? { not_shown: shown.notShown } : {}),
@@ -2399,11 +2412,11 @@ async function handleQueryDataSource(
       problem: "paging works only with a single item",
     });
   }
-  const offset = typeof args.cursor === "string" ? decodeCursor(args.cursor) : 0;
+  const offset = typeof args.cursor === "string" ? decodeCursor(args.cursor) : undefined;
   if (offset === null) {
     paramProblems.push({ path: "cursor", problem: "not a cursor this server returned" });
   }
-  if (paramProblems.length) {
+  if (offset === null || paramProblems.length) {
     throw new McpToolError("INVALID_ARGUMENTS", { fields: paramProblems });
   }
 
@@ -2418,7 +2431,7 @@ async function handleQueryDataSource(
       status: "done",
       plan_id: plan.id,
       question,
-      results: [readPosts(posts, refs, { from: offset ?? 0, limit: args.limit as number | undefined }, { question, about })],
+      results: [readPosts(posts, refs, { from: offset, limit: args.limit as number | undefined }, { question, about })],
       charged_credits: 0,
       plan: { spent_credits: credits(plan.spentUnits), max_credits: credits(plan.maxUnits), items_used: 0 },
     });
@@ -2447,9 +2460,10 @@ async function handleQueryDataSource(
   const now = ports.clock.now();
   // What this plan already asked is answered from its finding: later pages carry the same records
   // and post numbers, and nothing is fetched or charged twice
-  const storedFindings = (await ports.siteResearch.getFindings(plan.host)).filter(
-    (f) => f.state === "valid" && f.question === question,
-  );
+  const held = await ports.siteResearch.getFindings(plan.host);
+  const storedFindings = held.filter((f) => f.state === "valid" && f.question === question);
+  // The addresses of every post here so far, to say how many of them a search brings again
+  const known = new Set(question === POSTS_QUESTION ? storedPosts(held).map((post) => String(post.url)) : []);
   const answered = new Map(
     storedFindings
       .filter((f) => f.planId === plan.id && Array.isArray(f.extra?.records))
@@ -2577,6 +2591,8 @@ async function handleQueryDataSource(
         await ports.billing.charge(plan.id, item.chargedUnits, `q:${plan.id}:${question}:${paramsSha}`);
       }
     }
+    const again = posts && item.params.query ? seenBefore(records as PostRecord[], known) : null;
+    if (posts) for (const record of records as PostRecord[]) known.add(String(record.url));
     const resultStatus =
       item.status === "cached"
         ? "cached"
@@ -2591,6 +2607,7 @@ async function handleQueryDataSource(
       charged_credits: credits(item.chargedUnits ?? 0),
       evidence_id: evidenceId,
       summary: item.summary,
+      ...(again ? { seen_before: again } : {}),
       ...paged(records, item.params, resultStatus === "ok" || resultStatus === "cached"),
       error_code: item.errorCode,
     });
@@ -2808,7 +2825,7 @@ async function checkedDraft(
   ports: CorePorts,
   plan: StoredPlan,
   draftId: string,
-): Promise<{ draft: Draft; warnings: DraftProblem[] }> {
+): Promise<{ draft: Draft; warnings: DraftProblem[]; figures: ShownFigure[] }> {
   const task = await ports.siteResearch.getTask(draftId);
   const result = task?.tool === "save_teardown_report" ? task.result : undefined;
   const draft = result?.draft as Draft | undefined;
@@ -2818,7 +2835,11 @@ async function checkedDraft(
       fields: [{ path: "draft_id", problem: UNKNOWN_DRAFT_ID }],
     });
   }
-  return { draft, warnings: (result?.warnings as DraftProblem[] | undefined) ?? [] };
+  return {
+    draft,
+    warnings: (result?.warnings as DraftProblem[] | undefined) ?? [],
+    figures: (result?.figures as ShownFigure[] | undefined) ?? [],
+  };
 }
 
 /** The stored draft with the changes a call sends, checked for shape as if it had been sent whole. */
@@ -2829,7 +2850,7 @@ function changedDraft(
   const { draft: changed, changed: any, problems: unfit } = applyDraftChanges(base.draft, args as DraftChanges, missingFigures(base.warnings));
   if (!any) throw new McpToolError("INVALID_ARGUMENTS", { fields: unfit });
   const draft = { ...changed, idempotency_key: String(args.idempotency_key) };
-  const problems = draftShapeProblems(draft);
+  const problems = namedPaths(draft, draftShapeProblems(draft));
   if (problems.length) throw new McpToolError("INVALID_ARGUMENTS", { fields: problems });
   return { draft, unfit };
 }
@@ -2965,7 +2986,7 @@ async function handleSaveTeardownReport(
   const notServed = await serverFailures(ports, reg, plan, coverage);
 
   const warnings: DraftProblem[] = [
-    ...lengthCheck.soft,
+    ...namedPaths(draft, lengthCheck.soft),
     ...readerWarnings(draft, answers),
   ];
   const saveable = isCompleteDraft(draft, plan.mode);
@@ -3010,10 +3031,7 @@ async function handleSaveTeardownReport(
       ok,
       complete,
       draft_id: draftId,
-      errors,
-      warnings,
-      figures: resolved.shown,
-      ...(draft.one_pager || draft.chapters?.length ? { lengths: lengthCheck.lengths } : {}),
+      ...checkResult(draft, { errors, warnings, lengths: lengthCheck.lengths, shown: resolved.shown }),
     };
     if (!saving) {
       await ports.siteResearch.saveTask({
@@ -3035,7 +3053,7 @@ async function handleSaveTeardownReport(
         }),
       );
     }
-    return okOutcome(checked, { notices, ...(next.length ? { next } : {}) });
+    return okOutcome(replyToCall(checked, sent, base?.figures), { notices, ...(next.length ? { next } : {}) });
   }
 
   const teardownId = randomUUID();
@@ -3148,7 +3166,7 @@ async function handleGetTaskResult(
     );
   }
   if (task.status === "failed") return taskFailedOutcome(task);
-  // A checked draft is kept with its check; the reply gives the check alone
+  // A checked draft is kept with its check; the reply gives the check alone, with every figure of the draft
   const { draft: _draft, ...checked } = task.result ?? {};
   const result = task.tool === "save_teardown_report" ? checked : (task.result ?? {});
   return okOutcome({

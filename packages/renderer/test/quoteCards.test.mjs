@@ -165,6 +165,7 @@ function cards(lines, language = "en") {
       icon: /src="\/icons\/([^"]+)"/.exec(card)?.[1] ?? null,
       initials: text(/rq-qcard-av"[^>]*>(.*?)<\/span>/s.exec(card)?.[1]),
       quotes: card.split('rq-qcard-text"').length - 1,
+      said: text(/rq-qcard-text">(.*?)<\/p>/s.exec(card)?.[1]),
     }));
 }
 
@@ -189,7 +190,7 @@ test("a video has its channel or commenter on the card, the title of the video, 
     { url: `${VIDEO}&t=200s`, author: "Meal Lab", title: "I tried Acme for a month", source_name: "youtube.com" },
     { url: "https://youtu.be/EB_QAZbmRt4?lc=UgxA", author: "@viewer-1", title: "Another - YouTube", source_name: "youtube.com" },
   ]);
-  assert.deepEqual(channel, {
+  assert.deepEqual({ ...channel, said: undefined }, {
     platform: "youtube",
     name: "Meal Lab",
     under: "YouTube",
@@ -197,6 +198,7 @@ test("a video has its channel or commenter on the card, the title of the video, 
     icon: "www.youtube.com",
     initials: "ML",
     quotes: 1,
+    said: undefined,
   });
   assert.deepEqual(
     [commenter.name, commenter.under, commenter.context, commenter.icon],
@@ -268,6 +270,15 @@ test("cards of other sites are drawn as before", () => {
       ["web", "blog.example", "Lucy Hall", "A title", "blog.example"],
     ],
   );
+});
+
+test("a quote that stops early says so on the card, and its link still finds the words before", () => {
+  const words = "I used to love this until every second round started with an ad, and now I";
+  for (const url of ["https://x.com/acme/status/1", "https://www.reddit.com/r/SaaS/comments/1/x/", "https://blog.example/post"]) {
+    const [card] = cards([{ url, quote: `${words}\u2026` }]);
+    assert.match(card.said, /and now I\u2026/, url);
+    assert.equal(quoteLink(url, [`${words}\u2026`]), quoteLink(url, [words]));
+  }
 });
 
 test("the link to a quote without spaces starts and ends at whole characters", () => {

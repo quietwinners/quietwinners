@@ -188,7 +188,14 @@ describe("posts about the site in a plan", () => {
     const { card } = await call("get_site_research", { site: HOST, plan_id: planId, detail: "card", card: "pricing" });
     assert.deepEqual(card.baseline.posts.question, QUESTION);
     assert.match(card.baseline.posts.summary, /gives the site's address or app/);
+    assert.deepEqual(card.baseline.posts.searched, [{ query: HOST, about_site: { hacker_news: "1 of 2" } }]);
     assert.deepEqual(card.baseline.names.search_as, [HOST]);
+  });
+
+  it("count as here already when a card's own search brings them again", async () => {
+    const items = [{ query: "acme outage", platform: "hacker_news", since: "2026-01-01" }];
+    const [again] = (await call("query_data_source", { plan_id: planId, question: "social.mentions", items })).results;
+    assert.match(again.seen_before, /^All 2 posts were here already/);
   });
 
   it("are kept for the next plan of the site", async () => {

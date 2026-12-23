@@ -3,7 +3,7 @@
 import type { PlanNotes, ResearchFinding } from "./cards.js";
 import { SITE_MENTIONS_QUESTION } from "./posts.js";
 import type { Registry } from "./registry.js";
-import { searchedTerms } from "./siteMentions.js";
+import { searchedTerms, searchesMade } from "./siteMentions.js";
 import { clip } from "./text.js";
 
 /** Kinds of page worth a link of their own. */
@@ -146,13 +146,17 @@ export function buildBaseline(reg: Registry, input: BaselineInput): Record<strin
       return [text];
     });
   };
-  const posts = input.findings.find((f) => f.question === SITE_MENTIONS_QUESTION && f.status === "supported");
+  // Searches that found nothing were made all the same
+  const posts = input.findings.find(
+    (f) => f.question === SITE_MENTIONS_QUESTION && (f.status === "supported" || f.status === "not_found"),
+  );
   // A name that also means other things is not one to search for by itself
   const searched = searchedTerms(posts?.value);
   const searchable = (name: string | null) =>
     !name || !searched.length || searched.some((t) => t.query.toLowerCase() === name.toLowerCase());
   const notThere = input.findings.filter(
     (f) =>
+      f !== posts &&
       reg.questions.get(f.question)?.kind === "data" &&
       (f.status === "not_found" || f.status === "not_applicable"),
   );
@@ -178,7 +182,15 @@ export function buildBaseline(reg: Registry, input: BaselineInput): Record<strin
       }),
     ),
     excerpts: fitExcerpts(visit?.excerpts ?? []),
-    ...(posts ? { posts: { question: posts.question, summary: posts.statement } } : {}),
+    ...(posts
+      ? {
+          posts: {
+            question: posts.question,
+            summary: posts.statement,
+            ...(searched.length ? { searched: searchesMade(posts.value) } : {}),
+          },
+        }
+      : {}),
     not_there: notThere.map((f) => ({
       question: f.question,
       note: f.status === "not_applicable" ? `${f.statement} ${NOT_PROOF}` : f.statement,
