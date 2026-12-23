@@ -78,10 +78,6 @@
   font-size: 13.5px;
 }
 
-.rq-mobile-radar {
-  display: none;
-}
-
 /* ---- Key facts (FactCard.tsx): numbers in a row, facts in words, a footnote ---- */
 
 .rq-facts {

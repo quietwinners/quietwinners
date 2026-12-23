@@ -102,9 +102,9 @@
 
 /* ---- Order of the overview (Cover.tsx) ---- */
 
-/* The radar and the contents are on the page twice, once for each order, and one copy is hidden.
-   That way Tab and screen readers follow the order that is seen. */
-[data-at="narrow"]:is(.rq-mobile-radar, .rq-cover-toc) {
+/* The contents are on the page twice, once for each order, and one copy is hidden. That way Tab and
+   screen readers follow the order that is seen. */
+.rq-cover-map {
   display: none;
 }
 
@@ -114,24 +114,78 @@
 }
 
 @media (max-width: 1023.98px) {
-  [data-at="narrow"]:is(.rq-mobile-radar, .rq-cover-toc) {
+  .rq-cover-map {
     display: block;
+    margin-top: 48px;
   }
 
-  [data-at="wide"]:is(.rq-mobile-radar, .rq-cover-toc) {
+  .rq-cover-map .rq-h2 {
+    margin-top: 0;
+  }
+
+  .rq-cover-toc[data-wide] {
     display: none;
   }
 
-  .rq-mobile-radar[data-at="narrow"] {
-    margin-top: 28px;
-  }
-
-  .rq-cover-toc[data-at="narrow"] .rq-h2 {
-    margin-top: 48px;
+  /* As wide as the drawing itself, so that the labels keep their size. Longer names scale it down a
+     little. */
+  .rq-mobile-radar .rq-radar {
+    max-width: 240px;
+    margin-inline: auto;
   }
 
   .rq-next[data-start] {
     display: grid;
+  }
+}
+
+/* On tablets the radar stands beside the contents, level with their heading, and takes up no height
+   of its own. Scores move below the questions, as on phones, each on one line. */
+@media (min-width: 720px) and (max-width: 1023.98px) {
+  .rq-cover-map[data-radar] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 264px;
+    column-gap: 40px;
+    align-items: start;
+  }
+
+  .rq-cover-map[data-radar] > .rq-cover-toc {
+    grid-area: 1 / 1;
+  }
+
+  .rq-cover-map[data-radar] > .rq-mobile-radar {
+    grid-area: 1 / 2;
+  }
+
+  .rq-cover-map[data-radar] .rq-chapter-row {
+    grid-template-columns: 38px minmax(0, 1fr);
+  }
+
+  .rq-cover-map[data-radar] .rq-chapter-no {
+    font-size: 28px;
+  }
+
+  .rq-cover-map[data-radar] .rq-chapter-q {
+    grid-row: 2;
+  }
+
+  .rq-cover-map[data-radar] .rq-chapter-score {
+    grid-area: 3 / 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+    margin-top: 4px;
+  }
+}
+
+@media (max-width: 719.98px) {
+  .rq-cover-map[data-radar] {
+    margin-top: 28px;
+  }
+
+  .rq-mobile-radar + .rq-cover-toc {
+    margin-top: 48px;
   }
 }
 
