@@ -4,7 +4,7 @@ A teardown report helps a founder, builder, or operator judge whether a site's d
 
 ## Contents
 
-- Report structure: one-page conclusion, cover lines and score basis, key moments, modes, chapters
+- Report structure: one-page conclusion, cover lines and score basis, key moments, chapters
 - Writing rules: 14 of them
 - Lengths: hard limits and chapter targets by language
 - Figures and how prose uses them
@@ -15,9 +15,9 @@ A teardown report helps a founder, builder, or operator judge whether a site's d
 
 ### One-page conclusion (`one_pager`)
 
-Required to save. `headline` plus all five fields combined must stay within the hard limit in Limits by language (**200 words** in English). Bracketed evidence IDs (`[e12]`, `[e12, e15]`) do not count toward the limit.
+Required to save. `headline` and the five fields together must stay within the hard limit in Limits by language (**200 words** in English), evidence IDs not counted.
 
-Keep `headline` under 20 words and each field to one sentence of about 30 words (30 and 65 characters in Chinese, 50 and 80 characters in Japanese, 15 and 22 words in Korean; see Limits by language for Spanish and Portuguese):
+Keep `headline` under 20 words and each field to one sentence of about 30 words (30 and 65 characters in Chinese, 50 and 80 in Japanese, 15 and 22 words in Korean):
 
 | Field | What it covers | Source questions |
 |---|---|---|
@@ -27,7 +27,7 @@ Keep `headline` under 20 words and each field to one sentence of about 30 words 
 | `time_to_build` | Effort to ship a paid first version: how long a coding assistant works and how long the person does, never added up | `build_time.estimate` |
 | `main_risk` | Single biggest dependency or risk | `top_dependency.fact` |
 
-- Cite `[e12]` or `[e12, e15]` on every factual sentence in the five fields; leave IDs out of `headline` and `[fig:...]` out of `one_pager`.
+- Cite every factual sentence in the five fields; leave IDs out of `headline` and `[fig:...]` out of `one_pager`.
 - Key numbers already sit beside `one_pager` on the web, so focus on *why* it grew, *which* channels worked, and *how firm* revenue is instead of reciting raw figures.
 - State revenue basis (verified, self-reported, or estimated) once, in `one_pager.revenue`.
 
@@ -45,31 +45,25 @@ The report opens with key facts and, in `full`, the scorecard. Findings hold res
 
 - Cover lines: a few plain words (about 8, or 14 characters in Chinese and 25 in Japanese), not a sentence, no evidence IDs. Skip a line whose question has no answer.
   - Bad: "seo-led: programmatic tool pages (~76% organic)". Good: "Free converter pages that rank on Google".
-- Score basis: one or two sentences with the facts behind the score, cited with `[e12]`. Leave out the score, rubric wording, and question names.
+- Score basis: one or two cited sentences with the facts behind the score. Leave out rubric wording and question names, and never repeat a score, here or in prose.
   - Bad: "Tier 4 on `usage.evidence`; persistence unverified [e20]." Good: "Bakeries pay for it and praise it on forums, but nothing public shows how many renew [e20, e28]."
 
 ### Key moments (`timeline`)
 
-In `full` teardowns and whenever `overview` is written, pass 3-12 chronological milestones in `timeline` to draw the color-coded vertical **Key moments** timeline at the top of `overview` (or the first chapter): `date` (`YYYY`, `YYYY-MM`, or `YYYY-MM-DD`; omit only when unknown and set `timing_note` with no IDs/figures), `kind` (`identity` domain/ownership, `product` launch/pivot/pricing, `deal` funding/M&A, `growth` traffic/viral/channel, `public` press/legal/outage), one-sentence `event` in `language` (no `[fig:...]`), and `refs` (`["e4"]`). Skip repeating the same milestones in an `overview` table.
-
-### What each mode submits
-
-- `quick`: `one_pager` and `cover_lines` only.
-- `find-a-direction`: `one_pager`, `cover_lines`, and deeply researched chapters (`demand`, `growth`, `entry`, `playbook`, `build`, plus `focus` chapters; add `timeline` if `overview` is included).
-- `full`: `one_pager`, `cover_lines`, `timeline`, all six chapters, and `include_scorecard: true` with `score_basis` (never repeat scorecard numbers in prose).
+In `full` teardowns and whenever `overview` is written, pass 3-12 milestones in `timeline`, in order, each with a `date`, a `kind`, one sentence in `language` as its `event`, and `refs`. The page draws them at the top of `overview`, so do not repeat them in a table there.
 
 ### The six chapters
 
-Use standard `key` values and English titles (or natural equivalents in `language`). Each chapter takes `key`, `title`, optional `subtitle`, and ordered `sections[]`. Each section takes a short `heading`, `body` (paragraphs, bullet lists, and bold emphasis only; no Markdown headings or tables inside `body`), and optional one-sentence `takeaway`. Text readers copy whole, such as the starter prompt, goes in a fenced code block.
+Use the standard `key` values, with the English `title` below or its equivalent in `language`. The page prints its own chapter names, and yours only as a headline when `subtitle` is missing, so point readers to "the next chapter" or to what a chapter covers, never to a title in quotes. Each chapter takes `key`, `title`, optional `subtitle`, and ordered `sections[]`. Each section takes a short `heading`, a `body` (paragraphs, bullet lists and bold only; no headings or tables), and an optional one-sentence `takeaway`.
 
-| `key` | View id | Title | Questions answered | Site research units / questions |
-|---|---|---|---|---|
-| `overview` | `chapter-overview` | Product and team | Launch, early reaction, pivot or inherited domain? Who built it, what edge they had, and can they keep shipping? | `origin`, `team` |
-| `demand` | `chapter-demand` | Users and revenue | Who uses it and what it replaces? Real usage, user feedback, retention? Pricing, free limits, and revenue proof? | `audience`, `usage`, `pricing`, `revenue_claims`, `revenue` |
-| `growth` | `chapter-growth` | Growth | Traffic scale, trend, and sources? Which tactics still pull visits? Conversion path and time to traction? | `traffic`, `acquisition`, `conversion`, `engine`, `traction` |
-| `entry` | `chapter-entry` | Market and competition | How the category formed and why now? Trade-offs across 3-5 real alternatives? Why users switch or stay? | `category`, `rivals`, `traffic.rivals` |
-| `playbook` | `chapter-playbook` | Lessons and opportunities | Worth copying, and under what conditions? What failed or is fragile? Entry angles, checks, and winning pick? | `acquisition`, `deps`, `team.unfair_edge`, `directions`, `direction_verdict` |
-| `build` | `chapter-build` | Build a first version | What this version builds and how it differs? Starter prompt, build steps, launch blockers, and first users? | `product`, `hands_on`, `build`, `build_time` |
+| `key` | Title | Questions answered | Site research units / questions |
+|---|---|---|---|
+| `overview` | Product and team | Launch, early reaction, pivot or inherited domain? Who built it, what edge they had, and can they keep shipping? | `origin`, `team` |
+| `demand` | Users and revenue | Who uses it and what it replaces? Real usage, user feedback, retention? Pricing, free limits, and revenue proof? | `audience`, `usage`, `pricing`, `revenue_claims`, `revenue` |
+| `growth` | Growth | Traffic scale, trend, and sources? Which tactics still pull visits? Conversion path and time to traction? | `traffic`, `acquisition`, `conversion`, `engine`, `traction` |
+| `entry` | Market and competition | How the category formed and why now? Trade-offs across 3-5 real alternatives? Why users switch or stay? | `category`, `rivals`, `traffic.rivals` |
+| `playbook` | Lessons and opportunities | Worth copying, and under what conditions? What failed or is fragile? Entry angles, checks, and winning pick? | `acquisition`, `deps`, `team.unfair_edge`, `directions`, `direction_verdict` |
+| `build` | Build a first version | What this version builds and how it differs? Starter prompt, build steps, launch blockers, and first users? | `product`, `hands_on`, `build`, `build_time` |
 
 ### What the first four chapters explain
 
@@ -89,7 +83,7 @@ The labels below define section order, not literal heading text. Write every sec
 
 ## Writing rules
 
-Each rule gives the point, why it matters, and a fresh Bad/Good example using reserved domains (`example.com`, `rival.example`). Judge edge cases by the reason, not by rigid word matching.
+Judge edge cases by the reason a rule gives, not by rigid word matching.
 
 ### 1. Explain the site for a first-time reader
 
@@ -107,11 +101,12 @@ Each rule gives the point, why it matters, and a fresh Bad/Good example using re
 
 ### 3. Write only for the reader
 
-- Rule: Keep every sentence on the business or what the reader can act on. Leave out research-process notes ("blocked us", "could not log in", "not checked"), internal scoring rules, field names from a data source, and sampling mechanics ("in our crawl", "sample of 30", "top 30 results"). Put qualifiers directly on the number in plain words: "self-reported", "estimated", "no public data", or "at least 30".
+- Rule: Keep every sentence, and every cell of a figure, on the business or what the reader can act on. Leave out research-process notes ("blocked us", "could not log in", "not checked"), what an earlier reading got wrong, internal scoring rules, field names from a data source, and sampling mechanics ("in our crawl", "sample of 30", "top 30 results"). Put qualifiers directly on the number in plain words: "self-reported", "estimated", "no public data", or "at least 30".
 - Why: Readers want to understand the site, not read an investigator's work log.
 - Bad: "We were stopped by a signup wall before seeing export pricing, and our sample of the top 30 forum threads detected 17 refund complaints [e19]."
 - Good: "Export pricing appears only after account creation [e18]. Public forum threads mention at least 17 refund complaints [e19]."
 - Bad: "The app is free (`hasInAppPurchases` is false) [e9]." Good: "The app is free and sells nothing inside it [e9]."
+- Bad: "It has nine templates, correcting an earlier count of seven [e29]." Good: "It has nine templates [e29]."
 
 ### 4. Headline: real contrast only, revenue no firmer than its evidence
 
@@ -199,7 +194,7 @@ Each rule gives the point, why it matters, and a fresh Bad/Good example using re
 
 ### Limits by language
 
-Use the column for the draft's `language`. The first three rows are hard limits, the rest chapter targets; `lengths` in the reply to a check is authoritative.
+Use the column for the draft's `language`; `lengths` in the reply to a check is authoritative.
 
 | | English, others (words) | Spanish (words) | Portuguese (words) | Korean (words) | Japanese (chars) | Chinese (chars) |
 |---|---:|---:|---:|---:|---:|---:|
@@ -231,9 +226,9 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose that recites a figure'
 | Rankings or size comparisons (keywords, rivals, estimates) | `bars`, largest to smallest | Prose lists; mixing definitions |
 | Before/after or two-point shifts (price changes, snapshots) | `change` with 2 `columns` ("before" first, "after" second) | Putting "50% -> 90%" in a KPI card |
 | Small set of core metrics | `kpis` | Burying metrics in prose |
-| Multi-field details | `table` | Forcing multi-column rows into a chart |
-| Secondary chronological milestones (beyond `overview` `timeline`) | `table` with dates (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`, `Mon YYYY`, `Q1 2026`) in column 1 (`row.label`) — draws as a vertical timeline | Event names in `row.label` and dates in column 2 (falls back to a table) |
-| Evaluated tactics or channels | `table` with row `verdict` (`strong`, `partial`, `weak`, `none`, `stopped`, `not_tried`), sorted by effectiveness | Leaving verdicts only in prose |
+| Multi-field details | `table` | Multi-column rows in a chart |
+| Milestones beyond the `timeline` | `table` with the date as `row.label`, written `2026`, `2026-03` or `2026-03-14` in every language: the page words it and draws a timeline | Event names as labels, with the dates in a column |
+| Evaluated tactics or channels | `table` with row `verdict` (`strong`, `partial`, `weak`, `none`, `stopped`, `not_tried`) and the result in its last column | Leaving verdicts only in prose |
 | Conflicting or two-sided evidence | `bull_bear` with `relation`, 2 `columns` (left = first side of `relation`), row `result` | Tangling both sides in one paragraph |
 | People's own words (reviews, posts, interviews) | `quotes` with evidence IDs in `refs` | Scattering unattributed excerpts |
 | Computed metrics (visits * conversion * price, annualization) | `calc` (2-4 single-number `rows`, 1-3 `ops` left to right, named `result`) | Computing silently in prose |
@@ -242,10 +237,15 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose that recites a figure'
 | Screenshots or media saved as evidence (`has_media`) | `screenshot` or `media` with their evidence IDs in `refs` | Files that were never uploaded |
 | Search, page clusters, ads, or product panels | `data_block` (`seo-panel`, `cluster-panel`, `ads-panel`, `product-panel`) | Retyping panel data into a `table` |
 
-### Numbers by reference only
+### What goes in a cell
 
-- Numbers come from a `ref` to a finding (`f:finding_id`) or a data question (`b:<question id>[.<field>]`), never typed into `text`. `e12` is for quotes and images. The tool's parameter descriptions give the cell rules of each kind.
-- The server adds verification badges automatically; keep "estimated" and "self-reported" out of figure titles, labels, and `text` cells. Use `calc` for derived numbers rather than requesting new findings mid-draft; if `calc` cannot express one, omit it and note the gap.
+- **Number figures** (`kpis`, `bars`, `line`, `share`, `change`, `calc`) take every number from a `ref`: a finding (`f:finding_id`) or a data question (`b:<question id>[.<field>]`). The server marks the estimated and self-reported ones itself, so keep those words out of titles and labels. Outside `share`, a number without a unit in `shows` has none on the page: say what it counts, and per what, in the `takeaway` ("Google searches a month") or, in `kpis`, the row label. Use `calc` for derived numbers instead of asking for new findings; if it cannot express one, omit it and note the gap.
+- **Tables** (`table`, `bull_bear`, `probe_log`) are read like prose. Write row names (dates aside), column names and cells in `language`, the cells as `text`. That goes for prices and counts too: keep the value exact, add its unit and thousands separators, and cite it in the paragraph before the figure. Mark estimated and self-reported ones in the column name or the cell.
+  - Bad: the quotes "Signups 2140" and "$12/mo billed yearly" in a report that is not in English. Good: 2,140 sign-ups, and $12 a month paid yearly, said in the report's language.
+- **One point per cell**, up to 200 characters, clear to someone who sees only the table.
+  - Bad: "fast labels · no team/Android" under "Strengths and gaps". Good: "A label in under a minute" under "Good at", and "No team accounts, no Android app" under "Missing".
+- **A quote** (`e12`) prints as it stands, in its own language. Use one only where the wording is the point, such as a promise beside what happened.
+- **`verdict`** says how something the site did turned out. It is drawn above the text of the last column, so put the result there and anything still unproven in an earlier column. Ideas for a newcomer take none, since "Stopped" beside one reads as if someone had tried it and given up.
 
 ### Figure text
 
@@ -268,13 +268,11 @@ Link a figure the same way wherever it comes up again. Readers see a link as a n
 ## Citing evidence
 
 - Syntax: `[e12]` or `[e12, e15]`, never `[e12][e15]`. Cite every factual sentence in chapters and the five `one_pager` fields (skip transitions and common knowledge per Rule 2).
-- The server checks structure, evidence IDs, figure placement, and lengths, and refuses a score without its `score_basis` or a starter prompt outside a code block. It cannot check the numbers in your prose: verify those against site research yourself.
-- Quotes: put verbatim original-language quotes in `quotes` figures or quote cells (`table`/`bull_bear`/`probe_log`); paraphrase into `language` with citations in prose.
+- The server checks structure, evidence IDs, figure placement, and lengths, and refuses a score without its `score_basis` or a starter prompt outside a code block. It cannot check the numbers in your prose and `text` cells: verify those against site research yourself.
+- In prose, paraphrase quotes into `language`.
 
 ## Language notes
 
-- Choosing `language`: pass a BCP 47 tag matching the user's language (`en`, `zh-Hans`, `zh-Hant`, `ja`, `ko`, `es`, `pt-BR`, etc.).
 - English drafts: use standard money shorthand (`$53K/month`, `$1.2M/year`).
 - Chinese drafts: keep subtitles and headings within 14 characters using natural Chinese wording — no coined compounds, stiff four-character idioms, or translated clause patterns. Use standard ten-thousand and hundred-million units and full-width Chinese sentence punctuation.
-- Japanese, Korean, Spanish, Portuguese, and other languages: follow each language's own heading, register, and punctuation habits.
-- All languages: replace research shorthand from findings with everyday wording, and keep proper nouns (product, platform, and personal names) in their original spelling.
+- All languages: follow the language's own register and punctuation, replace research shorthand from findings with everyday wording, and keep search terms and proper nouns (products, platforms, people) in their original spelling.

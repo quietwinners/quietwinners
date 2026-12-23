@@ -1,5 +1,5 @@
 {
-  "interface_version": "7.0.0",
+  "interface_version": "7.0.1",
   "mcp_spec": "2026-07-28",
   "min_skill_version": "0.1.0",
   "versions_meta": "com.quietwinners/versions",

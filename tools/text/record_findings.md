@@ -60,7 +60,7 @@ Full URL of the page where the `quote` appears or the `observation` took place.
 
 ### evidence[].steps
 
-Ordered steps taken and screen outcomes seen during a browser test. Required for `observation`; omit for `quote`.
+Ordered list of what you did and what the page showed, one step per item. Required for `observation`; omit for `quote`. Readers see the steps word for word in the report's list of sources: write them in the report's language, for someone who was not there. Leave out who did the check or passed it on, tool names, window sizes, ids, and status codes (say "the page is gone" instead). Good: `["Opened the pricing page signed out.", "It lists three plans, the cheapest at $9 a month."]`. Bad: `["Main agent's browser check, 1280x800, passed on as notes.", "GET /pricing (HTTP 200), compared with e15."]`.
 
 ### evidence[].screenshot
 
@@ -76,7 +76,7 @@ Name readers know the source by (such as Trustpilot or The Guardian). Omit when 
 
 ### evidence[].title
 
-Title of the page, video or post, as it stands there. Readers see it in the list of sources: give it when you know it, leave it out when there is none, and never make one up.
+Title of the page, video or post, as it stands there, for an `observation` too. Readers see it in the list of sources: give it when you know it, leave it out when there is none, and never make one up, such as "Pricing page check".
 
 ### evidence[].author
 
