@@ -458,7 +458,7 @@ const messages: Readonly<Record<ReportMessage, string>> = {
   "The latest {count} running ads started {span}": "최근 집행 중인 광고 {count}건 시작 기간: {span}",
   "The quote is in the full report.": "인용 원문은 전체 리포트에서 확인할 수 있어요.",
   "The storyline": "핵심 흐름",
-  "The website doesn't link to an app on the App Store or Google Play.": "이 웹사이트에는 App Store 또는 Google Play 앱 링크가 없어요.",
+  "No App Store or Google Play link was found on the website's homepage.": "웹사이트 메인 페이지에서 App Store 또는 Google Play 앱 링크를 찾지 못했어요.",
   "This file can't play here. Download it below.": "이 파일은 여기서 재생할 수 없어요. 아래에서 다운로드해 주세요.",
   "This file has been removed": "이 파일은 삭제됐어요",
   "This image has been removed": "이 이미지는 삭제됐어요",

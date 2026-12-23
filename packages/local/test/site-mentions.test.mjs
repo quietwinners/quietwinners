@@ -223,7 +223,7 @@ describe("a plan whose searches found no posts", () => {
     const { isError, body } = await readWith({ status: "not_found", errorCode: null, summary: "Nothing.", records: [] });
     assert.equal(isError, false, JSON.stringify(body));
     assert.deepEqual([body.results[0].records, body.results[0].total_records], [[], 0]);
-    assert.match(body.results[0].summary, /^No posts since 2025-12-23 for acme\.example on Hacker News\. Not searched: Reddit/);
+    assert.match(body.results[0].summary, /^No posts were found since 2025-12-23 for acme\.example on Hacker News\. Not searched: Reddit/);
   });
 
   it("points to the search the agent can make when none got through", async () => {

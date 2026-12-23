@@ -169,7 +169,7 @@ export function appReviewsAnswer(
       evidence: read.map((app) => ({
         url: app.url,
         source: STORES[app.store].site,
-        text: `Looked for written reviews on ${STORES[app.store].name} on ${day}: none.`,
+        text: `Looked for written reviews on ${STORES[app.store].name} on ${day}: none found.`,
       })),
       records: [],
     };

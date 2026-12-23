@@ -115,7 +115,7 @@ describe("the answer to store.reviews", () => {
 
     const none = appReviewsAnswer([{ store: "app_store", url: APP, reviews: [] }], at);
     assert.deepEqual([none.status, none.value, none.records], ["not_found", [], []]);
-    assert.equal(none.evidence[0].text, "Looked for written reviews on the US App Store on 2026-12-23: none.");
+    assert.equal(none.evidence[0].text, "Looked for written reviews on the US App Store on 2026-12-23: none found.");
 
     const unread = appReviewsAnswer([{ store: "google_play", url: PLAY, reviews: null, unread: "are not read by this server" }], at);
     assert.deepEqual([unread.status, unread.statement, unread.evidence], ["unread", "Reviews on Google Play (US) are not read by this server.", []]);

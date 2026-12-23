@@ -456,7 +456,7 @@ function statementOf(
   if (answered.length) {
     const terms = andList([...new Set(answered.map(({ search }) => termText(search)))]);
     const where = `since ${input.since} for ${terms} on ${platformList(answered)}`;
-    if (!ranked.length) parts.push(`No posts ${where}.`);
+    if (!ranked.length) parts.push(`No posts were found ${where}.`);
     else {
       const about = ranked.filter((match) => match.sure === "sure");
       const byName = about.filter((match) => match.byName).length;

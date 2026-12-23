@@ -82,7 +82,7 @@ describe("searches for posts about the site", () => {
       assert.equal(asked.filter((line) => line.startsWith(`${platform} `)).length, 2, platform);
     }
     assert.equal(found.status, "not_found");
-    assert.match(found.statement, /^No posts since 2025-12-23 for quimble\.example and the name Quimble on Reddit, X, YouTube, TikTok and Hacker News\./);
+    assert.match(found.statement, /^No posts were found since 2025-12-23 for quimble\.example and the name Quimble on Reddit, X, YouTube, TikTok and Hacker News\./);
     assert.match(found.statement, /A web search for Quimble opens on this site/);
   });
 

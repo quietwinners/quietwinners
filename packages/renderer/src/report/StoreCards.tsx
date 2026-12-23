@@ -682,7 +682,7 @@ function ProductLook({
         ))}
         {noLinks && (
           <p className="rq-product-note">
-            {t("The website doesn't link to an app on the App Store or Google Play.")}
+            {t("No App Store or Google Play link was found on the website's homepage.")}
           </p>
         )}
       </div>
