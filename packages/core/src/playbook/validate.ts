@@ -2075,12 +2075,9 @@ export function validatePlaybookContent(
       const isPrivateFirstPartyOrSynthesis =
         isPrivateScope && (originRaw === "first_party_internal" || originRaw === "synthesis");
 
-      const title = typeof rawSrc.title === "string" ? rawSrc.title.trim() : "";
+      const title = cleanOptionalString(rawSrc.title, `${p}.title`, issues);
       let author = typeof rawSrc.author === "string" ? rawSrc.author.trim() : "";
       let publisher = typeof rawSrc.publisher === "string" ? rawSrc.publisher.trim() : "";
-      if (!title) {
-        issues.push({ severity: "error", code: "REQUIRED_FIELD", path: `${p}.title`, message: "Source title is required." });
-      }
       if (!author) {
         if (isPrivateFirstPartyOrSynthesis && isMissingOrBlank(rawSrc.author)) {
           author = "Owner";
@@ -2242,7 +2239,7 @@ export function validatePlaybookContent(
 
       sources.push({
         ref: ref || `R${idx + 1}`,
-        title,
+        ...(title ? { title } : {}),
         author,
         publisher,
         url,
