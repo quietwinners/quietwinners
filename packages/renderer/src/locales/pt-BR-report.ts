@@ -663,6 +663,7 @@ const messages: Readonly<Record<ReportMessage, string>> = {
   "question.store.reviews": "Avaliações nas lojas de apps",
   "question.social.company_accounts": "Perfis sociais da empresa",
   "question.social.founder_accounts": "Perfis sociais dos fundadores",
+  "question.social.company_posts": "Publicações das contas oficiais",
   "question.social.site_mentions": "Publicações sobre o site",
   "question.social.mentions": "Menções em redes sociais",
   "question.team_data.headcount": "Tamanho da equipe",

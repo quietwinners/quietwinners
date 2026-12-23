@@ -11,6 +11,14 @@ export const POSTS_QUESTION = "social.mentions";
 /** The data question that holds the posts about the site itself, searched once a plan is confirmed. */
 export const SITE_MENTIONS_QUESTION = "social.site_mentions";
 
+/** The data question for the site's own accounts, and the one that holds what they posted. */
+export const COMPANY_ACCOUNTS_QUESTION = "social.company_accounts";
+export const COMPANY_POSTS_QUESTION = "social.company_posts";
+
+/** Posts the server collects by itself once a plan is confirmed: an agent reads them and sends no items. */
+const COLLECTED_POSTS: ReadonlySet<string> = new Set([SITE_MENTIONS_QUESTION, COMPANY_POSTS_QUESTION]);
+export const isCollectedPosts = (question: string): boolean => COLLECTED_POSTS.has(question);
+
 /**
  * Data questions whose records are texts people wrote. Each record of theirs has a short number, comes
  * back whole, can be read again by its number and is cited by it. A record holds `kind`, `platform`,
@@ -20,6 +28,7 @@ export const SITE_MENTIONS_QUESTION = "social.site_mentions";
 const TEXT_QUESTIONS: ReadonlySet<string> = new Set([
   POSTS_QUESTION,
   SITE_MENTIONS_QUESTION,
+  COMPANY_POSTS_QUESTION,
   APP_REVIEWS_QUESTION,
   "reviews_data.ratings",
 ]);
@@ -467,6 +476,7 @@ const SITE_NAMES: Readonly<Record<string, string>> = {
   hacker_news: "news.ycombinator.com",
   youtube: "youtube.com",
   tiktok: "tiktok.com",
+  instagram: "instagram.com",
   app_store: "apps.apple.com",
   google_play: "play.google.com",
   trustpilot: "trustpilot.com",

@@ -119,7 +119,11 @@ const isName = (name: string, host: string): boolean =>
   bareHost(name) !== bareHost(host);
 
 /** The name to search by: the one the site gives itself, else the one in its address. */
-export function siteNameOf(visit: SiteVisit | null, host: string, domain: string): string | null {
+export function siteNameOf(
+  visit: Pick<SiteVisit, "brand" | "search_as"> | null,
+  host: string,
+  domain: string,
+): string | null {
   const given = [visit?.brand, ...(visit?.search_as ?? [])]
     .map((name) => withoutTagline(name ?? ""))
     .find((name) => isName(name, host));

@@ -198,7 +198,7 @@ test('contract 1.4.0 defines query_site_data, force_refresh_questions, and watch
 
   // Registry watch metadata across all questions
   const reg = json(join(ROOT, 'registry', 'registry.json'));
-  assert.equal(Object.keys(reg.questions).length, 106);
+  assert.equal(Object.keys(reg.questions).length, 107);
   for (const qid of ['pricing.plans', 'pricing.free_boundary', 'pricing.visibility', 'pricing.terms', 'pricing.vs_rivals']) {
     assert.equal(reg.questions[qid].watch_detect, 'host_ai_only', qid);
     assert.equal(reg.questions[qid].watch_pricing_basis, 'not_watchable', qid);

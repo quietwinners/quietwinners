@@ -664,6 +664,7 @@ const messages = {
   "question.store.reviews": "App store reviews",
   "question.social.company_accounts": "Company social profiles",
   "question.social.founder_accounts": "Founder social profiles",
+  "question.social.company_posts": "Posts by the site's accounts",
   "question.social.site_mentions": "Posts about the site",
   "question.social.mentions": "Social mentions",
   "question.team_data.headcount": "Team size",

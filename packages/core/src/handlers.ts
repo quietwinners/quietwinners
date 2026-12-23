@@ -139,8 +139,10 @@ import {
 } from "./planner.js";
 import { isOpenPlanStatus, nextPlanStatus } from "./planStatus.js";
 import {
+  COMPANY_POSTS_QUESTION,
   POSTS_PAGE_CHARS,
   hasTextRecords,
+  isCollectedPosts,
   isPostRef,
   listedValue,
   listPosts,
@@ -2341,7 +2343,9 @@ export function readPosts(
     const problem =
       question === SITE_MENTIONS_QUESTION
         ? `no posts are in: the searches are still running or failed (\`auto_data\` in \`get_site_research\` says which). Search with \`${POSTS_QUESTION}\` instead`
-        : "nothing was fetched for this question yet; send items to look up";
+        : question === COMPANY_POSTS_QUESTION
+          ? `no posts are in: this plan does not collect them, or reading the accounts is still running or failed (\`auto_data\` in \`get_site_research\` says which). Read an account by its \`url\` with \`${POSTS_QUESTION}\` instead`
+          : "nothing was fetched for this question yet; send items to look up";
     throw new McpToolError("INVALID_ARGUMENTS", { fields: [{ path: "items", problem }] });
   }
   // Everything there is: a post that several searches found counts once, with all the comments read on it
@@ -2409,7 +2413,7 @@ async function handleQueryDataSource(
     // numbers it is what the question has now
     const own = findings.filter((f) => f.state === "valid" && f.question === question);
     const posts = storedPosts(refs ? findings : own);
-    const about = !refs && question === SITE_MENTIONS_QUESTION ? own[0]?.statement : null;
+    const about = !refs && isCollectedPosts(question) ? own[0]?.statement : null;
     return okOutcome({
       status: "done",
       plan_id: plan.id,

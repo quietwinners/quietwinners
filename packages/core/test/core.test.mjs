@@ -118,8 +118,8 @@ describe("registry & closure snapshots", () => {
     }
   });
 
-  test("defaultRegistry loads all 106 questions, blocks, watch metadata, and 23 tools", () => {
-    assert.equal(reg.questions.size, 106);
+  test("defaultRegistry loads all 107 questions, blocks, watch metadata, and 23 tools", () => {
+    assert.equal(reg.questions.size, 107);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
     assert.equal(MCP_CONTRACT.interfaceVersion, "6.6.1");
     assert.equal(MCP_CONTRACT.tools.length, 23);

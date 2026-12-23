@@ -716,7 +716,14 @@
         "item": {
           "platform": "text",
           "url": "url",
-          "followers": "integer"
+          "followers": "integer",
+          "matched_by": {
+            "enum": [
+              "homepage",
+              "website",
+              "unsure"
+            ]
+          }
         }
       },
       "watch_detect": "auto_data",
@@ -782,6 +789,35 @@
       "watch_max_frequency": null,
       "watch_pricing_basis": "not_watchable"
     },
+    "social.company_posts": {
+      "title": "What the site's own accounts posted, with views and likes",
+      "answer": "list",
+      "fetch_mode": "auto_on_confirm",
+      "plan_only": true,
+      "max_items": 4,
+      "texts": true,
+      "format": {
+        "item": {
+          "platform": {
+            "enum": [
+              "x",
+              "tiktok",
+              "youtube",
+              "instagram"
+            ]
+          },
+          "url": "url",
+          "posts": "integer",
+          "from": "date",
+          "to": "date",
+          "most_views": "integer"
+        }
+      },
+      "watch_detect": "not_watchable",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
+    },
     "social.mentions": {
       "title": "Mentions and quotes",
       "answer": "list",
@@ -807,7 +843,8 @@
               "x",
               "youtube",
               "tiktok",
-              "hacker_news"
+              "hacker_news",
+              "instagram"
             ]
           },
           "url": "url",
@@ -3060,6 +3097,12 @@
       ]
     },
     {
+      "when": "social.company_posts@quick",
+      "needs": [
+        "social.company_accounts@quick"
+      ]
+    },
+    {
       "when": "traction.time@quick",
       "needs": [
         "timeline_data.registered@quick",
@@ -3454,13 +3497,15 @@
     {
       "when": "acquisition.content@deep",
       "uses": [
-        "social.company_accounts@quick"
+        "social.company_accounts@quick",
+        "social.company_posts@quick"
       ]
     },
     {
       "when": "acquisition.failed@deep",
       "uses": [
-        "social.company_accounts@quick"
+        "social.company_accounts@quick",
+        "social.company_posts@quick"
       ]
     },
     {
@@ -3958,7 +4003,8 @@
         "build_time.estimate@deep",
         "direction_verdict.verdict@deep",
         "scores.*@deep",
-        "traction.time@quick"
+        "traction.time@quick",
+        "social.company_posts@quick"
       ],
       "include": [
         "one-pager",

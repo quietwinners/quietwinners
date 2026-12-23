@@ -501,6 +501,14 @@
           },
           "followers": {
             "type": "integer"
+          },
+          "matched_by": {
+            "type": "string",
+            "enum": [
+              "homepage",
+              "website",
+              "unsure"
+            ]
           }
         },
         "minProperties": 1,
@@ -578,6 +586,43 @@
       },
       "maxItems": 50
     },
+    "social.company_posts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "x",
+              "tiktok",
+              "youtube",
+              "instagram"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "pattern": "^https?://\\S+$",
+            "maxLength": 2048
+          },
+          "posts": {
+            "type": "integer"
+          },
+          "from": {
+            "$ref": "#/$defs/date"
+          },
+          "to": {
+            "$ref": "#/$defs/date"
+          },
+          "most_views": {
+            "type": "integer"
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
     "social.mentions": {
       "type": "array",
       "items": {
@@ -590,7 +635,8 @@
               "x",
               "youtube",
               "tiktok",
-              "hacker_news"
+              "hacker_news",
+              "instagram"
             ]
           },
           "url": {
