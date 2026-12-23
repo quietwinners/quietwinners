@@ -488,24 +488,75 @@
     inset: -7px 0;
   }
 
+  /* The date stands beside the icon, and the event below both, as wide as the card. A line down the
+     list would run through the text, so there is none. */
   .rq-timeline-list {
-    --rq-node: 24px;
-    grid-template-columns: fit-content(6.5em) var(--rq-node) minmax(0, 1fr);
-    column-gap: 10px;
+    --rq-node: 20px;
+    --rq-row: 7px;
+    grid-template-columns: var(--rq-node) minmax(0, 1fr);
+    column-gap: 8px;
+  }
+
+  .rq-timeline-rail {
+    grid-area: 1 / 1;
+  }
+
+  .rq-timeline-rail::before {
+    display: none;
   }
 
   .rq-timeline-node svg {
-    width: 13px;
-    height: 13px;
+    width: 12px;
+    height: 12px;
   }
 
   .rq-timeline-date {
-    padding-top: calc(var(--rq-row) + 4px);
-    font-size: 12.5px;
+    grid-area: 1 / 2;
+    padding-top: calc(var(--rq-row) + 1px);
+    font-size: 13px;
+    text-align: left;
+  }
+
+  .rq-timeline-body {
+    grid-column: 1 / -1;
+    padding-top: 2px;
   }
 
   .rq-timeline-event {
-    padding-top: 1px;
+    padding-top: 0;
+  }
+
+  /* Without a date the event starts beside the icon */
+  .rq-timeline-item[data-undated] .rq-timeline-body {
+    grid-row: 1;
+    padding-top: calc(var(--rq-row) - 2px);
+  }
+
+  .rq-timeline-item[data-undated] .rq-timeline-event {
+    text-indent: calc(var(--rq-node) + 8px);
+  }
+
+  /* Years, and the research date with a dashed line beside it, take the whole row */
+  .rq-timeline-year .rq-timeline-date,
+  .rq-timeline-asof > span:last-child {
+    grid-area: 1 / 1 / auto / -1;
+  }
+
+  .rq-timeline-year .rq-timeline-rail,
+  .rq-timeline-asof .rq-timeline-rail {
+    display: none;
+  }
+
+  .rq-timeline-asof > span:last-child {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .rq-timeline-asof > span:last-child::after {
+    content: "";
+    flex: 1;
+    border-top: 1px dashed var(--rq-rule-strong);
   }
 }
 

@@ -2610,6 +2610,14 @@
   .rq-tls[data-variant="narrow"] {
     display: block;
   }
+
+  .rq-tl .rq-timeline-list {
+    --rq-node: 16px;
+  }
+
+  .rq-tl .rq-timeline-date {
+    padding-top: calc(var(--rq-row) - 1px);
+  }
 }
 
 /* A table whose rows are steps, as a numbered list (StepsList in TableForms.tsx) */

@@ -109,6 +109,16 @@ test("the filter starts on all kinds, and the one picked is the only one in colo
   for (const i of EVENTS.keys()) assert.ok(picked.includes(`Event ${i}`), `event ${i}`);
 });
 
+test("an event with nothing to write for its date is marked, as a year alone is in its heading", () => {
+  const moments = [
+    { date: "2024", timingNote: "Between July and September", kind: "product", body: "A" },
+    { date: "2024-08", timingNote: null, kind: "product", body: "B" },
+    { date: null, timingNote: "Before the launch", kind: "product", body: "C" },
+  ];
+  const items = render({ moments }).split('class="rq-timeline-item"').slice(1);
+  assert.deepEqual(items.map((item) => /^[^>]*data-undated/.test(item)), [true, false, false]);
+});
+
 test("without a choice to make, the kinds are only named", () => {
   assert.deepEqual(buttons(render({})), []);
   assert.match(render({}), /class="rq-timeline-legend"/);
