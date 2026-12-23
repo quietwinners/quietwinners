@@ -2343,7 +2343,22 @@ const ISO_IN_TEXT_RE = /(?<!\d)(?:19|20)\d{2}-\d{2}(?:-\d{2})?(?!\d)/g;
 export function timelineDate(cell: string, locale: ReportLocale): string {
   return stripCitations(cell)
     .trim()
-    .replace(ISO_IN_TEXT_RE, (iso) => formatDate(iso, locale));
+    .replace(ISO_IN_TEXT_RE, (iso) => wrappingDate(formatDate(iso, locale)));
+}
+
+// Number and unit in one piece where no space is written between them
+const glueUnits = (text: string) =>
+  text.replace(/(?<=\d)(?=\p{L})|(?<=\p{L})(?=\d)/gu, WORD_JOINER);
+
+/**
+ * A written date for a cell that can be narrower than it. Dates come in one piece, which such a cell
+ * would cut just anywhere, so this one has a place to wrap: between the year and the rest.
+ */
+export function wrappingDate(date: string): string {
+  // Chinese, Japanese, and Korean start with the year, and Japanese has no space after it
+  const [, year, space, rest] = /^(\d{4}\u00a0?[\u5e74\ub144])(\u00a0?)(.+)$/u.exec(date) ?? [];
+  if (year && rest) return `${glueUnits(year)}${space ? " " : "\u200b"}${glueUnits(rest)}`;
+  return date.replace(/\u00a0(?=(?:de\u00a0)?\d{4}$)/u, " ");
 }
 
 // A cell with a single number, which may have a sign, a currency symbol, or a unit such as % or K

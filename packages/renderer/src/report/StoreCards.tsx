@@ -53,6 +53,7 @@ import {
   storeInstalls,
   storePrice,
   storesTitle,
+  wrappingDate,
 } from "./model.js";
 import { ItemCites, Panel } from "./Panel.js";
 import { RemovedMedia } from "./RemovedMedia.js";
@@ -438,8 +439,8 @@ function AppStoreCard({ app, compact = false }: { app: StoreApp; compact?: boole
     cells.push({
       key: "released",
       label: t("Released"),
-      // Dates do not wrap elsewhere, but in some languages this one is wider than its cell
-      value: dateText(app.released).replace(/\u00a0(?=\d)/g, " "),
+      // In some languages wider than its cell
+      value: wrappingDate(dateText(app.released)),
       small: true,
       sub: app.versions_count ? t("{count} versions", { count: app.versions_count }) : undefined,
     });
