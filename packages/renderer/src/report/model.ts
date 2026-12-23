@@ -2449,6 +2449,17 @@ export function labelWidth(text: string): number {
   return [...text].reduce((sum, ch) => sum + (/[\u2e80-\uffff]/u.test(ch) ? 12.5 : 6.8), 0);
 }
 
+/** A label that fits into `width`, in the units of `labelWidth`: a longer one ends in an ellipsis. */
+export function fitLabel(text: string, width: number): string {
+  if (labelWidth(text) <= width) return text;
+  let cut = "";
+  for (const ch of text) {
+    if (labelWidth(`${cut}${ch}…`) > width) break;
+    cut += ch;
+  }
+  return `${cut.trimEnd()}…`;
+}
+
 /** The date of a reading, without its year when the research is from the same year. */
 export function asOfDate(value: string, runDate: string, locale: ReportLocale): string {
   const short = value.slice(0, 4) === runDate.slice(0, 4) ? shortDate(value, locale) : "";
