@@ -865,6 +865,112 @@
       ]
     },
     {
+      "id": "kimi-code",
+      "name": "Kimi Code",
+      "tier": 2,
+      "summary": "Add the Quiet Winners MCP server to Kimi Code and install the three skills. The CLI and the desktop app share one configuration.",
+      "gets": [
+        "tools",
+        "skills"
+      ],
+      "requirements": [
+        "Node.js 22.20 or later, for npx skills."
+      ],
+      "install": [
+        {
+          "text": "Add the MCP server to ~/.kimi-code/mcp.json for all projects, or to .kimi-code/mcp.json at the root of one project:",
+          "lang": "json",
+          "code": [
+            "{",
+            "  \"mcpServers\": {",
+            "    \"{{server_name}}\": {",
+            "      \"url\": \"{{server_url}}\"",
+            "    }",
+            "  }",
+            "}"
+          ]
+        },
+        {
+          "text": "Install the skills for all projects:",
+          "lang": "bash",
+          "code": [
+            "npx skills add {{repo}} -g -a kimi-code-cli"
+          ]
+        },
+        {
+          "text": "On a machine without a browser, use a personal access token from the Quiet Winners API tokens page (set a daily credit limit on that token). Save it in an environment variable and name that variable in mcp.json:",
+          "more": true,
+          "lang": "json",
+          "code": [
+            "{",
+            "  \"mcpServers\": {",
+            "    \"{{server_name}}\": {",
+            "      \"url\": \"{{server_url}}\",",
+            "      \"bearerTokenEnvVar\": \"QUIETWINNERS_MCP_TOKEN\"",
+            "    }",
+            "  }",
+            "}"
+          ]
+        }
+      ],
+      "sign_in": [
+        {
+          "text": "Start a new Kimi Code session, run this and sign in in your browser:",
+          "lang": "text",
+          "code": [
+            "/mcp-config login {{server_name}}"
+          ]
+        }
+      ],
+      "update": [
+        {
+          "text": "Update the skills:",
+          "lang": "bash",
+          "code": [
+            "npx skills update -g"
+          ]
+        }
+      ],
+      "remove": [
+        {
+          "text": "Delete the {{server_name}} entry from ~/.kimi-code/mcp.json, then remove the skills:",
+          "lang": "bash",
+          "code": [
+            "npx skills remove --global {{repo}}"
+          ]
+        }
+      ],
+      "self_hosted": [
+        {
+          "text": "Install the skills as above, then add the self-hosted server to ~/.kimi-code/mcp.json:",
+          "lang": "json",
+          "code": [
+            "{",
+            "  \"mcpServers\": {",
+            "    \"{{server_name}}\": {",
+            "      \"command\": \"node\",",
+            "      \"args\": [\"/path/to/quietwinners/packages/local/dist/cli.js\", \"mcp\"]",
+            "    }",
+            "  }",
+            "}"
+          ]
+        }
+      ],
+      "notes": [
+        "Run /mcp in a session to check that the server is connected."
+      ],
+      "docs": [
+        {
+          "title": "MCP in Kimi Code",
+          "url": "https://www.kimi.com/code/docs/en/kimi-code-cli/customization/mcp.html"
+        },
+        {
+          "title": "Skills in Kimi Code",
+          "url": "https://www.kimi.com/code/docs/en/kimi-code-cli/customization/skills.html"
+        }
+      ]
+    },
+    {
       "id": "opencode",
       "name": "OpenCode",
       "tier": 2,
@@ -1124,6 +1230,84 @@
       ]
     },
     {
+      "id": "manus",
+      "name": "Manus",
+      "tier": 2,
+      "summary": "Add the Quiet Winners MCP server to Manus as a custom connector and import the three skills from GitHub.",
+      "gets": [
+        "tools",
+        "skills"
+      ],
+      "install": [
+        {
+          "text": "Open Connectors, choose Create, then Add MCP by URL. Give it a name, paste {{server_url}} as the server URL, and save."
+        },
+        {
+          "text": "Open Skills, choose Add, then Import from GitHub. Import the teardown skill from this folder:",
+          "lang": "text",
+          "code": [
+            "{{repo_url}}/tree/main/plugin/skills/quietwinners-teardown"
+          ]
+        },
+        {
+          "text": "Import the leaderboard skill the same way:",
+          "lang": "text",
+          "code": [
+            "{{repo_url}}/tree/main/plugin/skills/quietwinners-board"
+          ]
+        },
+        {
+          "text": "Import the playbook skill the same way:",
+          "lang": "text",
+          "code": [
+            "{{repo_url}}/tree/main/plugin/skills/quietwinners-playbook"
+          ]
+        },
+        {
+          "text": "If you cannot sign in from Manus, use a personal access token from the Quiet Winners API tokens page (set a daily credit limit on that token). Add it as a custom header in the connector's settings:",
+          "more": true,
+          "lang": "text",
+          "code": [
+            "header name: Authorization",
+            "header value: Bearer YOUR_TOKEN"
+          ]
+        }
+      ],
+      "sign_in": [
+        {
+          "text": "Turn the connector on for your task. When Manus first uses it, choose Log in and sign in to Quiet Winners in your browser."
+        }
+      ],
+      "update": [
+        {
+          "text": "To get the latest skills, remove the three on the Skills page and import them again."
+        }
+      ],
+      "remove": [
+        {
+          "text": "Disconnect Quiet Winners under Connectors, then remove the three skills on the Skills page."
+        }
+      ],
+      "self_hosted": "Manus connects from the cloud, so it cannot reach a self-hosted server on your machine. Use an agent that can start a local MCP server.",
+      "notes": [
+        "Tasks in Manus use its own credits, which are separate from your Quiet Winners credits."
+      ],
+      "docs": [
+        {
+          "title": "Connectors in Manus",
+          "url": "https://manus.im/docs/integrations/connectors"
+        },
+        {
+          "title": "Custom MCP servers",
+          "url": "https://manus.im/docs/integrations/custom-mcp"
+        },
+        {
+          "title": "Skills in Manus",
+          "url": "https://manus.im/docs/features/skills"
+        }
+      ]
+    },
+    {
       "id": "other-agents",
       "name": "Other agents",
       "tier": 2,
@@ -1297,6 +1481,55 @@
         {
           "title": "Remote MCP tools",
           "url": "https://docs.grok.com/developers/tools/remote-mcp"
+        }
+      ]
+    },
+    {
+      "id": "muse",
+      "name": "Muse",
+      "tier": 3,
+      "summary": "Ask Muse to connect to the Quiet Winners MCP server so you can use the tools: the leaderboard, reports and traffic lookups. Teardowns need an agent that loads skills.",
+      "gets": [
+        "tools"
+      ],
+      "install": [
+        {
+          "text": "Create a personal access token on the Quiet Winners API tokens page and set a daily credit limit on it."
+        },
+        {
+          "text": "Muse has no settings page for MCP servers: it builds a custom connector when you ask for one in a chat. Send it this message:",
+          "lang": "text",
+          "code": [
+            "Create a Custom Connector for a remote MCP server.",
+            "Name: Quiet Winners",
+            "URL: {{server_url}}",
+            "Transport: Streamable HTTP",
+            "Auth: bearer token in the Authorization header",
+            "Ask for the token in your secure credentials prompt, not here.",
+            "Save the connector for future chats, then list its tools."
+          ]
+        }
+      ],
+      "sign_in": [
+        {
+          "text": "When Muse asks for the token, enter it in the secure prompt. Do not paste it into the chat."
+        }
+      ],
+      "update": [
+        {
+          "text": "Before the token expires, create a new one on the Quiet Winners API tokens page and ask Muse to replace the old one."
+        }
+      ],
+      "remove": [
+        {
+          "text": "Disconnect Quiet Winners in Settings under Connectors, or ask Muse to remove it. Then revoke the token on the Quiet Winners API tokens page."
+        }
+      ],
+      "self_hosted": "Muse connects from the cloud, so it cannot reach a self-hosted server on your machine. Use an agent that can start a local MCP server.",
+      "docs": [
+        {
+          "title": "Connectors in Muse",
+          "url": "https://www.meta.com/help/superintelligence/1687253048996149/"
         }
       ]
     }
