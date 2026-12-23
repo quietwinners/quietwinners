@@ -83,6 +83,7 @@ import {
   JUDGMENT_RUNS_LIMIT,
   JUDGMENT_UNITS,
   judgmentInputs,
+  judgmentReads,
   judgmentsReadyToRun,
   type JudgmentUnit,
   missingInputs,
@@ -2477,8 +2478,7 @@ async function handleRunSiteJudgment(
     (await ports.siteResearch.getFindings(plan.host)).filter((f) => f.state === "valid"),
   );
   const coverage = coverageOf(reg, findings, now);
-  const reqInputs = judgmentInputs(reg, judgment, level);
-  const missing = missingInputs(reg, reqInputs, coverage);
+  const missing = missingInputs(reg, judgmentInputs(reg, judgment, level), coverage);
   // A runner that only records unjudged findings does not read the inputs, so missing ones do not block it.
   if (missing.length && !ports.judgmentRunner.unjudgedOnly) {
     throw new McpToolError(
@@ -2488,8 +2488,9 @@ async function handleRunSiteJudgment(
     );
   }
 
+  const reads = judgmentReads(reg, judgment, level);
   const relevantInputs = findings.filter(
-    (f) => reqInputs.has(f.question) && findingIsFresh(reg, f, now),
+    (f) => reads.has(f.question) && findingIsFresh(reg, f, now),
   );
   const inputsSha = inputsShaOf(
     relevantInputs.map((f) => ({ layer: f.layer, finding_id: f.findingId, version: f.version })),

@@ -1,6 +1,6 @@
 {
-  "interface_version": "5.3.0",
-  "registry_version": "5.3.0",
+  "interface_version": "5.4.0",
+  "registry_version": "5.4.0",
   "mcp_spec": "2026-07-28",
   "min_skill_version": "0.1.0",
   "versions_meta": "com.quietwinners/versions",
@@ -4071,7 +4071,7 @@
       "definition": {
         "name": "run_site_judgment",
         "title": "Run revenue or engine judgment",
-        "description": "Have the Quiet Winners server estimate a site's revenue (`revenue`) or judge its growth engine (`engine`) inside a confirmed teardown plan, at `quick` (initial) or `deep` (final) depth. Spends credits and requires an active `plan_id`. For the main agent.\n\nRuns ONLY `revenue` and `engine`. Judge `top_dependency`, `build_time`, `direction_verdict`, and `scores` yourself following the judgment methods and save them with `record_findings`.\n\nCall once the plan's `judgments` list includes the judgment and every prerequisite finding is saved (`JUDGMENT_INPUTS_MISSING` lists missing questions at zero charge).\n\nPrices appear in `plan_teardown`'s `judgments` quote; a fresh leaderboard `engine` `quick` judgment reuses free (`reused` true), while `revenue` is never reused from the leaderboard. Identical retries return cached results at zero charge. If every question in the judgment is `not_applicable` (such as a confirmed free site), it charges nothing and skips the per-plan run cap (`JUDGMENT_RUN_LIMIT_REACHED`). Slow calls return `pending` with `task_id` for `get_task_result`.",
+        "description": "Have the Quiet Winners server estimate a site's revenue (`revenue`) or judge its growth engine (`engine`) inside a confirmed teardown plan, at `quick` (initial) or `deep` (final) depth. Spends credits and requires an active `plan_id`. For the main agent.\n\nRuns ONLY `revenue` and `engine`. Judge `top_dependency`, `build_time`, `direction_verdict`, and `scores` yourself following the judgment methods and save them with `record_findings`.\n\nCall once the plan's `judgments` list includes the judgment and every prerequisite finding is saved (`JUDGMENT_INPUTS_MISSING` lists missing questions at zero charge). `revenue` also reads `usage.evidence` for how many people use the site, so save that first when the plan asks for it.\n\nPrices appear in `plan_teardown`'s `judgments` quote; a fresh leaderboard `engine` `quick` judgment reuses free (`reused` true), while `revenue` is never reused from the leaderboard. Identical retries return cached results at zero charge. If every question in the judgment is `not_applicable` (such as a confirmed free site), it charges nothing and skips the per-plan run cap (`JUDGMENT_RUN_LIMIT_REACHED`). Slow calls return `pending` with `task_id` for `get_task_result`.",
         "inputSchema": {
           "type": "object",
           "properties": {

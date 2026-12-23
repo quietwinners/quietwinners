@@ -24,13 +24,17 @@ import {
   hostEffortMinutes,
   hostEffortTokens,
   isLongWithoutSubagents,
+  judgmentInputs,
   judgmentInputSignatures,
+  judgmentReads,
+  judgmentsReadyToRun,
   looseEndWarnings,
   mergeRequirements,
   normalizeScope,
   notesFor,
   openLeads,
   openQuestionsReminder,
+  optionalJudgmentInputs,
   outdatedJudgments,
   pickCard,
   planCards,
@@ -333,6 +337,45 @@ describe("judgments and their inputs", () => {
     assert.equal(readyJudgments(reg, { required, coverage, settledData: new Set() }).includes("build_time.estimate@deep"), false);
     assert.ok(readyJudgments(reg, { required, coverage, settledData: new Set(["stack.fingerprint"]) }).includes("build_time.estimate@deep"));
     assert.deepEqual(readyJudgments(reg, { required, coverage: coverageOf(reg, [], NOW), settledData: new Set() }), []);
+  });
+
+  test("revenue takes the usage answer when there is one, and no plan gains a question for it", () => {
+    assert.equal(judgmentInputs(reg, "revenue", 2).has("usage.evidence"), false);
+    assert.deepEqual([...optionalJudgmentInputs(reg, "revenue", 1)], [["usage.evidence", 1]]);
+    assert.deepEqual([...optionalJudgmentInputs(reg, "revenue", 2)], [["usage.evidence", 2]]);
+    assert.equal(judgmentReads(reg, "revenue", 2).get("usage.evidence"), 2);
+    assert.deepEqual([...judgmentReads(reg, "engine", 2)], [...judgmentInputs(reg, "engine", 2)]);
+    for (const input of [{ mode: "quick" }, { focus: ["how-much-it-makes"] }]) {
+      const { levels } = planned(input);
+      assert.ok(levels.has("revenue.estimate"));
+      assert.equal(levels.has("usage.evidence"), false);
+    }
+  });
+
+  test("revenue waits for a usage answer the plan still owes, and for no other optional one", () => {
+    const asked = { "revenue.estimate": "deep", "revenue.fact": "deep" };
+    const needed = answersTo([...judgmentInputs(reg, "revenue", 2).keys()]);
+    const ready = (required, more = [], inputsRequired = true) =>
+      judgmentsReadyToRun(reg, required, coverageOf(reg, [...needed, ...more], NOW), null, inputsRequired).map((j) => j.unit);
+    const withUsage = { ...asked, "usage.evidence": "deep" };
+    assert.deepEqual(ready(asked), ["revenue"]);
+    assert.deepEqual(ready(withUsage), []);
+    assert.deepEqual(ready(withUsage, [finding("usage.evidence", { level: "quick" })]), []);
+    assert.deepEqual(ready(withUsage, [finding("usage.evidence")]), ["revenue"]);
+    assert.deepEqual(ready(withUsage, [finding("usage.evidence", { status: "not_found" })]), ["revenue"]);
+    // A server that records its judgments as unjudged reads nothing, so it waits for nothing
+    assert.deepEqual(ready(withUsage, [], false), ["revenue"]);
+  });
+
+  test("a revenue estimate is outdated once the usage answer it read is replaced", () => {
+    const inputs = [...answersTo(["traffic.visits", "pricing.plans", "revenue_claims.lines"]), finding("usage.evidence")];
+    const estimate = finding("revenue.estimate", { param: "one_time/web" });
+    estimate.extra = { input_versions: judgmentInputSignatures(reg, estimate, inputs, NOW) };
+    assert.deepEqual(outdatedJudgments(reg, [...inputs, estimate], NOW), []);
+    const replaced = inputs.map((f) => (f.question === "usage.evidence" ? { ...f, version: 2 } : f));
+    assert.deepEqual(outdatedJudgments(reg, [...replaced, estimate], NOW), [
+      { question: "revenue.estimate", param: "one_time/web", changed: ["usage.evidence"] },
+    ]);
   });
 });
 

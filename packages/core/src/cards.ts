@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 
 import { type CoverageFinding, findingIsFresh, type SiteResearchCoverage } from "./coverage.js";
-import { JUDGMENT_UNITS, judgmentInputs, judgmentsReadyToRun, type JudgmentUnit } from "./judgments.js";
+import { JUDGMENT_UNITS, judgmentReads, judgmentsReadyToRun, type JudgmentUnit } from "./judgments.js";
 import { McpToolError } from "./outcome.js";
 import { agentPrerequisites, type Card, JUDGMENTS_CARD } from "./planner.js";
 import {
@@ -326,11 +326,14 @@ export function cardProgress(
 
 // ---- Judgments ----
 
-/** The answers a judgment reads: its prerequisites, whether the server or the agent judges it. */
+/**
+ * The answers a judgment reads: its prerequisites, whether the server or the agent judges it, plus what
+ * a server judgment takes when site research has it.
+ */
 function inputsOf(reg: Registry, question: string, level: Level): string[] {
   const q = reg.questions.get(question);
   if (!q) return [];
-  if (q.kind === "judgment") return [...judgmentInputs(reg, q.unit as JudgmentUnit, level).keys()];
+  if (q.kind === "judgment") return [...judgmentReads(reg, q.unit as JudgmentUnit, level).keys()];
   return reg.rules
     .filter((r) => r.question === question && r.at <= level)
     .flatMap((r) => r.targets.map(([target]) => target));

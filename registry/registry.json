@@ -1,5 +1,5 @@
 {
-  "version": "5.3.0",
+  "version": "5.4.0",
   "levels": {
     "quick": "quick: from our data plus at most a page or two; answers the main question only",
     "deep": "deep: every sub-item answered, each with evidence checked on the original page"
@@ -3363,6 +3363,18 @@
       "uses": [
         "store.pricing@quick",
         "timeline_data.page_changes@quick"
+      ]
+    },
+    {
+      "when": "revenue.estimate@quick",
+      "uses": [
+        "usage.evidence@quick"
+      ]
+    },
+    {
+      "when": "revenue.estimate@deep",
+      "uses": [
+        "usage.evidence@deep"
       ]
     },
     {
