@@ -76,7 +76,7 @@ List what you would save, best first, in the user's language, the way you would 
 Never fabricate sites or spend credits without approval.
 
 - **No named site**: an unnamed case still counts. Set `subject` to a plain description the source supports (such as "An online store, reported by the author"), omit `site`, and quote the source. A missing name never blocks `active`. Never invent a name.
-- **Site not in graph**: call free `lookup_site_traffic` on 1-3 hosts (`pending` -> wait >= `retry_after_seconds` -> `get_task_result`; note `redirect_target` / `DOMAIN_REDIRECTS`; stop on `SITE_RESTRICTED`; share `resets_at` on `DAILY_FREE_LIMIT_REACHED` / `FREE_POOL_PAUSED`). Quote costs and get approval before paid `query_site_data` or `quietwinners-teardown` (`plan_teardown` + `confirm_teardown_plan`).
+- **Site not in graph**: call free `lookup_site_traffic` on 1-3 sites (`pending` -> wait >= `retry_after_seconds` -> `get_task_result`; note `redirect_target` / `DOMAIN_REDIRECTS`; stop on `SITE_RESTRICTED`; share `resets_at` on `DAILY_FREE_LIMIT_REACHED` / `FREE_POOL_PAUSED`). Quote costs and get approval before paid `query_site_data` or `quietwinners-teardown` (`plan_teardown` + `confirm_teardown_plan`).
 - **Site in graph**: inspect free `search_leaderboard`, `get_site_research`, or an owned `get_teardown_report`; never expose `LOCKED_ROWS_HIDDEN`, and quote `price_credits` + `balance_credits` before `buy_teardown_report`. Record verified sites in `proof`.
 
 ### Step 6: Write it, separate `my_notes`, and read it back

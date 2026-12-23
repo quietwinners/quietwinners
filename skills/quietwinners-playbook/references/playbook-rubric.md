@@ -1,8 +1,18 @@
 # Playbook rubric
 
-What to save, which type it is, and how to write it so a busy builder gets it in one read. Section 4 is what readers see on the page; read it before drafting any field.
+Section 4 is what readers see on the page; read it before drafting any field.
 
 A playbook holds one reusable move for the reader's own product. Never save a brand case study, and never audit one product's numbers in a `claim_check`. What happened on a named site goes in `proof`.
+
+## Contents
+
+1. Is it worth saving?
+2. Tactic or claim check?
+3. Tags and conditions
+4. How to write it
+5. Evidence and sources
+6. Examples
+7. Read it back before you save it
 
 ## 1. Is it worth saving?
 
@@ -51,7 +61,6 @@ Extract every independent tactic the source supports; never pad.
    - *Example*: if a checkout study separately tests guest checkout, removing optional form fields, and showing total cost before checkout, save three playbooks, each with its own test numbers, linked in `related`.
 3. Save as `active` only when both the method and observed results are clear; put passing mentions or unmeasured ideas in `draft`, fold them into a parent tactic, or skip them.
 4. Check existing playbooks first and route matches to `update_my_playbook`.
-5. List every candidate for the user before saving (SKILL.md step 4).
 
 ## 3. Tags and conditions
 
@@ -153,7 +162,7 @@ Write like a teammate, not a marketing deck:
 | `L4` | One author's claim | `author_claim` |
 | `L5` | Synthesis or deduction | `synthesis` |
 
-Grade the core conclusion, not the best source on the page. Keep pure `L5` tactics in `draft`. A `claim_check` backed only by one `L4` or `L5` source stays in `draft` — active `claim_check` entries at `L4`/`L5` require at least two sources (or `L1`-`L3` evidence).
+Grade the core conclusion, not the best source on the page. Keep pure `L5` tactics in `draft`. A `claim_check` with only `L4` or `L5` sources stays in `draft` until it has two of them.
 
 Each source needs a unique `ref`, `title`, `author`, `publisher`, `url` (or `null` with `locator`), `published_at` (or `null` with `date_note`), and `verified_at`. The page lists title, author, and date, so copy the real title (or the first line of a post that has none); never make one up from the URL.
 

@@ -2,7 +2,14 @@
 
 A teardown report helps a founder, builder, or operator judge whether a site's demand is real, how it grew and earns money, and whether it is worth building something similar. Saved reports live privately in Quiet Winners **My reports**. Read this file in full before planning figures or drafting prose.
 
-**Contents**: report structure (one-page conclusion, cover lines and score basis, key moments, modes, chapters) · 14 writing rules · lengths · figures · citing evidence · language notes.
+## Contents
+
+- Report structure: one-page conclusion, cover lines and score basis, key moments, modes, chapters
+- Writing rules: 14 of them
+- Lengths: hard and soft limits by language
+- Figures and how prose uses them
+- Citing evidence
+- Language notes
 
 ## Report structure
 

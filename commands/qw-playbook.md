@@ -1,5 +1,5 @@
 ---
-description: Turn a growth article, teardown, official playbook, or experiment outcome into a standalone, reusable private playbook, or audit your playbook library.
+description: Turn a growth article, teardown, official playbook, or experiment outcome into a standalone, reusable private playbook, or audit the playbook library.
 argument-hint: <url-or-text | quick <note> | batch <file-or-links> | site <domain> | fork <playbook_id> | evolve <id> | audit>
 disable-model-invocation: true
 ---

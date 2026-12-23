@@ -2,11 +2,15 @@
 // Checks the skills and the plugin files:
 // - each skill has SKILL.md with a name and a description, within its length limits;
 // - every file a skill or reference links to exists;
+// - every reference file is linked from its SKILL.md itself, and one over 100 lines opens with a
+//   table of contents that names its sections;
 // - every unit in the registry has its method file, with a section for each of its questions;
 // - tool names mentioned in skills, briefs, agents and commands exist;
 // - each subagent's tool list matches its brief: the tools the brief allows are there and the
 //   tools it forbids are not;
-// - the plugin manifests agree with each other and point at the server in tools/index.json.
+// - the plugin manifests agree with each other and point at the server in tools/index.json;
+// - the rules for contributors reach Claude Code through .claude/CLAUDE.md: the root is also the root
+//   of the plugin, where strict plugin validation rejects a CLAUDE.md.
 // Wording that is still a TODO placeholder is reported, not failed, unless --strict is given.
 // Every unit's method file must exist and give each of its questions a section.
 // Usage: node scripts/check-skills.mjs [--strict] [--missing]
@@ -20,7 +24,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const STRICT = process.argv.includes('--strict');
 const LIST_MISSING = process.argv.includes('--missing');
 
-const LIMITS = { skillTokens: 5000, skillTokensWarn: 4500, description: 400 };
+const LIMITS = { skillTokens: 5000, skillTokensWarn: 4500, description: 400, linesWithoutContents: 100 };
 // Reference files have soft targets: going over only warns. Every research subagent reads the files
 // it is given in full, so growth costs the user's quota on every teardown.
 const REFERENCE_TARGETS = {
@@ -132,15 +136,35 @@ const methodFiles = new Set(
 );
 
 // Links in Markdown files: [text](relative/path.md). External links, anchors and inline code are skipped.
+function linkedFiles(file, text) {
+  return [...text.replace(/`[^`\n]*`/g, '').matchAll(/\]\(([^)\s]+)\)/g)]
+    .map((m) => m[1].split('#')[0])
+    .filter((target) => target && !/^[a-z]+:/i.test(target))
+    .map((target) => normalize(join(dirname(file), target)));
+}
 function checkLinks(file, text) {
-  for (const m of text.replace(/`[^`\n]*`/g, '').matchAll(/\]\(([^)\s]+)\)/g)) {
-    const target = m[1].split('#')[0];
-    if (!target || /^[a-z]+:/i.test(target)) continue;
-    const path = normalize(join(dirname(file), target));
+  for (const path of linkedFiles(file, text)) {
     if (exists(path)) continue;
     // A missing method file is reported once, with the others, below.
     if (!methodFiles.has(path)) fail(`${file}: links to ${path}, which does not exist`);
   }
+}
+
+// A long file is often read from the top only, so it opens with "## Contents": a list that names the
+// other second-level headings, in order. An entry may say more after a colon.
+function checkContents(file, text) {
+  const lines = text.split('\n').length - 1;
+  const [first, ...sections] = text.replace(/^```[\s\S]*?^```/gm, '').split(/^## /m).slice(1);
+  if (!first?.startsWith('Contents\n')) {
+    if (lines > LIMITS.linesWithoutContents) fail(`${file}: ${lines} lines without a "## Contents" list above its other sections (needed over ${LIMITS.linesWithoutContents})`);
+    return;
+  }
+  const headings = sections.map((section) => section.split('\n')[0].trim());
+  const entries = first.split('\n').slice(1).filter((line) => /^(- |\d+\. )/.test(line)).map((line) => line.replace(/^- /, '').trim());
+  const wrong = headings.findIndex((heading, i) => entries[i] !== heading && !entries[i]?.startsWith(`${heading}: `));
+  if (wrong !== -1 && entries[wrong]) fail(`${file}: its contents list "${entries[wrong]}" where the section is "${headings[wrong]}"`);
+  else if (wrong !== -1) fail(`${file}: its contents leave out "${headings[wrong]}"`);
+  else if (entries.length > headings.length) fail(`${file}: its contents list "${entries[headings.length]}", which is not a section`);
 }
 
 // Tool names in backticks must exist.
@@ -228,10 +252,15 @@ if (missingFiles.size) {
 }
 for (const [file, ids] of missingSections) fail(`${file}: no section for ${ids.join(', ')}`);
 for (const skill of skillDirs) {
+  const main = `${SKILLS_DIR}/${skill}/SKILL.md`;
+  const linked = new Set(exists(main) ? linkedFiles(main, read(main)) : []);
   for (const file of walk(`${SKILLS_DIR}/${skill}/references`)) {
+    const text = read(file);
+    if (!linked.has(file)) fail(`${file}: not linked from ${main}; an agent may read only part of a file it reaches through another one`);
+    checkContents(file, text);
     const name = file.slice(`${SKILLS_DIR}/${skill}/references/`.length);
     const target = REFERENCE_TARGETS[name] ?? REFERENCE_TARGETS.default;
-    const t = tokens(read(file));
+    const t = tokens(text);
     if (t > target) warn(`${file}: about ${t} tokens, over the target of ${target}; trim it before adding more`);
   }
 }
@@ -398,6 +427,8 @@ if (cursorMarket) {
   else if (entry.source !== './') fail('.cursor-plugin/marketplace.json: the plugin source must be "./" (this repository is the plugin)');
 }
 if (!/^https:\/\//.test(index.server?.url ?? '')) fail('tools/index.json: server.url must be an https URL');
+if (exists('CLAUDE.md')) fail('CLAUDE.md: keep it in .claude/; at the root of the plugin, claude plugin validate --strict rejects it');
+if (!exists('.claude/CLAUDE.md') || !/^@\.\.\/AGENTS\.md$/m.test(read('.claude/CLAUDE.md'))) fail('.claude/CLAUDE.md: must import the rules with the line @../AGENTS.md');
 
 // ---------------------------------------------------------------- report
 

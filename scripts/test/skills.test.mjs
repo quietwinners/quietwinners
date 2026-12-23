@@ -16,7 +16,7 @@ const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.st
 const made = [];
 after(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
 
-const PARTS = ['tools', 'scripts', 'registry', 'contract', 'docs', 'package.json', 'skills', 'agents', 'commands', '.claude-plugin', '.cursor-plugin', '.mcp.json'];
+const PARTS = ['tools', 'scripts', 'registry', 'contract', 'docs', 'package.json', 'skills', 'agents', 'commands', '.claude-plugin', '.cursor-plugin', '.mcp.json', '.claude/CLAUDE.md'];
 function copy() {
   const dir = mkdtempSync(join(tmpdir(), 'skills-test-'));
   made.push(dir);
@@ -36,6 +36,7 @@ const editJson = (dir, path, fn) => {
   write(dir, path, `${JSON.stringify(data, null, 2)}\n`);
 };
 const TEARDOWN = 'skills/quietwinners-teardown';
+const RUBRIC = 'skills/quietwinners-playbook/references/playbook-rubric.md';
 const PREFIX = 'mcp__plugin_quietwinners_quietwinners__';
 const SERVER_PREFIX = 'mcp__quietwinners__';
 
@@ -52,6 +53,17 @@ for (const [name, mutate, pattern] of [
   ['a description over 400 characters', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace(/^description: .*$/m, `description: ${'x'.repeat(401)}`)), /over the limit of 400/],
   ['a main file over 5,000 tokens', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => `${s}\n${'word '.repeat(4000)}\n`), /over the limit of 5000/],
   ['a link to a file that does not exist', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => `${s}\nSee [notes](references/notes.md).\n`), /links to skills\/quietwinners-teardown\/references\/notes\.md, which does not exist/],
+  ['a reference file SKILL.md does not link to', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace('[usage](references/usage.md)', 'usage')), /references\/usage\.md: not linked from skills\/quietwinners-teardown\/SKILL\.md/],
+  ['a reference file SKILL.md only names in code', (d) => edit(d, 'skills/quietwinners-board/SKILL.md', (s) => s.replace('[references/projects.md](references/projects.md)', '`[projects](references/projects.md)`')), /quietwinners-board\/references\/projects\.md: not linked from/],
+  ['a long reference file without contents', (d) => edit(d, `${TEARDOWN}/references/writing.md`, (s) => s.replace(/^## Contents\n[\s\S]*?(?=^## )/m, '')), /writing\.md: \d+ lines without a "## Contents" list/],
+  ['contents below another section', (d) => edit(d, RUBRIC, (s) => s.replace('## Contents\n', '## Before you start\n\nText.\n\n## Contents\n')), /playbook-rubric\.md: \d+ lines without a "## Contents" list above its other sections/],
+  ['contents that leave out a section', (d) => edit(d, `${TEARDOWN}/references/judgment.md`, (s) => `${s}\n## One more rule\n\nText.\n`), /judgment\.md: its contents leave out "One more rule"/],
+  ['contents that name a section by an old heading', (d) => edit(d, RUBRIC, (s) => s.replace('## 5. Evidence and sources', '## 5. Sources')), /its contents list "5\. Evidence and sources" where the section is "5\. Sources"/],
+  ['contents in another order than the sections', (d) => edit(d, `${TEARDOWN}/references/judgment.md`, (s) => s.replace('- scores.demand\n- scores.growth\n', '- scores.growth\n- scores.demand\n')), /its contents list "scores\.growth" where the section is "scores\.demand"/],
+  ['contents with an entry for no section', (d) => edit(d, `${TEARDOWN}/references/writing.md`, (s) => s.replace('- Language notes\n', '- Language notes\n- Appendix\n')), /its contents list "Appendix", which is not a section/],
+  ['a CLAUDE.md at the root of the plugin', (d) => write(d, 'CLAUDE.md', '@AGENTS.md\n'), /CLAUDE\.md: keep it in \.claude\//],
+  ['rules that do not reach Claude Code', (d) => write(d, '.claude/CLAUDE.md', 'See AGENTS.md.\n'), /\.claude\/CLAUDE\.md: must import the rules/],
+  ['a missing pointer to the rules', (d) => rmSync(join(d, '.claude'), { recursive: true }), /\.claude\/CLAUDE\.md: must import the rules/],
   ['a tool that does not exist', (d) => edit(d, 'skills/quietwinners-board/SKILL.md', (s) => `${s}\nCall \`get_site_data\`.\n`), /"get_site_data" is not a tool/],
   ['a research agent with a tool its brief forbids (plugin prefix)', (d) => edit(d, 'agents/researcher.md', (s) => s.replace('tools: Read,', `tools: Read, ${PREFIX}save_teardown_report,`)), /forbids save_teardown_report, but the agent's tools include it/],
   ['a research agent with a tool its brief forbids (standalone prefix)', (d) => edit(d, 'agents/researcher.md', (s) => s.replace('tools: Read,', `tools: Read, ${SERVER_PREFIX}save_teardown_report,`)), /forbids save_teardown_report, but the agent's tools include it/],
@@ -147,6 +159,17 @@ test('shared rules may have second-level headings of their own', () => {
   const r = check(dir);
   assert.equal(r.status, 0, r.out);
   assert.doesNotMatch(r.out, /pricing\.md/);
+});
+
+test('a long file passes with its sections in its contents, and code that looks like a heading is not a section', () => {
+  const dir = copy();
+  const ids = ['plans', 'free_boundary', 'visibility', 'terms', 'vs_rivals'].map((q) => `pricing.${q}`);
+  const body = (contents) => ['# Pricing', '', ...contents, '```', '## not a heading', '```', '', ...ids.map((id) => `## ${id}\n\n${'Text.\n'.repeat(25)}`)].join('\n');
+  write(dir, `${TEARDOWN}/references/pricing.md`, body([]));
+  assert.match(check(dir).out, /pricing\.md: 1\d\d lines without a "## Contents" list/);
+  write(dir, `${TEARDOWN}/references/pricing.md`, body(['## Contents', '', ...ids.map((id, i) => (i ? `- ${id}` : `- ${id}: what each plan costs`)), '']));
+  const r = check(dir);
+  assert.equal(r.status, 0, r.out);
 });
 
 test('--strict fails while placeholders are left, and passes once they are filled', () => {
