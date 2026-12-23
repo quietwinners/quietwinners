@@ -8,7 +8,7 @@ Fetch structured data questions for one site
 
 Fetch chosen data about one website from Quiet Winners' paid sources, without a teardown plan. Spends credits: every call needs `max_credits`, so get the price first and ask the user.
 
-To get the price, call with `max_credits` 0. Nothing is charged: `QUOTE_CHANGED` gives the price as `new_credits`, while free data comes back at once. Share the price, and once the user agrees repeat the call with `max_credits` set to it. If the price rises past `max_credits`, nothing is charged and you get the new one. Each call that returns paid data is charged: to see its results again for free, use `get_task_result` or `get_site_research`.
+To get the price, call with `max_credits` 0. Nothing is charged: `QUOTE_CHANGED` gives the price as `new_credits`, while free data comes back at once. Share the price, and once the user agrees repeat the call with `max_credits` set to it. If the price rises past `max_credits`, nothing is charged and you get the new one. Each call that returns paid data is charged. Rereading is free: within 24 hours pass the reply's `task_id` to `get_task_result` for the same results, or read the findings in `get_site_research`.
 
 Use it for a few data questions about one `site` (such as `search.overview`, `ads.libraries` or `reviews_data.ratings`), for data teardown plans skip (`search.backlinks`, and exact keyword rankings with `search.rankings`), or to fill a comparison table. For monthly visits and the registration date alone, call `lookup_site_traffic` instead: it is free. Requires a membership or past credit purchase (`MEMBERSHIP_REQUIRED` otherwise). For full research and reports, use `plan_teardown`.
 

@@ -27,6 +27,7 @@
   "output": {
     "type": "object",
     "properties": {
+      "task_id": { "$ref": "#/$defs/task_id" },
       "site": { "$ref": "#/$defs/site" },
       "provider": { "type": "string" },
       "results": {
