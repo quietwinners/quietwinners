@@ -1,0 +1,4 @@
+{
+  "storage": "hosted",
+  "projects": []
+}

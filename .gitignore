@@ -2,6 +2,7 @@ node_modules/
 dist/
 web-dist/
 *.tsbuildinfo
+evals/results/
 .DS_Store
 CLAUDE.local.md
 AGENTS.local.md

@@ -5,7 +5,7 @@
 - Unit and question ids use snake_case (`revenue_claims.points`). Capability, preset and view ids use hyphenated words (`who-built-it`).
 - Run `npm run check` after every change. It must pass.
 - Tool structure (names, parameters, results, annotations, codes) lives in `tools/*.json`. All tool wording lives in `tools/text/*.md`. A wording change edits only `tools/text/`; a structure change leaves existing wording alone and adds headings with `npm run scaffold-text`.
-- After changing anything in `tools/` or `registry/`, run `npm run build` and commit the regenerated files in `contract/` and `docs/tools.md` with it. Do not edit generated files by hand.
+- After changing anything in `tools/` or `registry/`, run `npm run build` and commit the regenerated files in `contract/`, `docs/tools.md` and `evals/mocks/` with it. Do not edit generated files by hand.
 - Tool names, parameter names, codes and enum values are a public interface, additive-only starting from the first public release: add new ones instead of renaming or removing existing ones.
 - Each unit in the registry names its method file (`method`, relative to `skills/quietwinners-teardown/`). Give every question of the unit a `## <question id>` section there.
 - Keep each `SKILL.md` under 5,000 tokens; move detail into `references/`. Link every reference file from `SKILL.md` itself, and open one that runs over 100 lines with a `## Contents` list of its sections.
