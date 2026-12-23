@@ -8,6 +8,7 @@ import { type CoverageFinding, findingIsFresh } from "./coverage.js";
 import type { DraftFigure, DraftProblem } from "./draft.js";
 import type { ClaimType } from "./rules.js";
 import type { Registry } from "./registry.js";
+import { clip } from "./text.js";
 
 const EVIDENCE_ID_RE = /^e[1-9]\d*$/;
 const DATA_REF_RE = /^b:([a-z][a-z_]*\.[a-z][a-z_]*)(?:\.([a-z][a-z_]*))?$/;
@@ -154,7 +155,7 @@ export function displayValue(value: unknown): string | null {
   }
   if (typeof fields.value === "number" || typeof fields.value === "string")
     return String(fields.value);
-  return JSON.stringify(value).slice(0, 200);
+  return clip(JSON.stringify(value), 200);
 }
 
 interface AnswerShape {
@@ -269,7 +270,7 @@ export function resolveRef<F extends CitedFinding>(
       ok: true,
       resolved: {
         ref,
-        display: finding.statement.slice(0, STATEMENT_LIMIT),
+        display: clip(finding.statement, STATEMENT_LIMIT),
         value: null,
         claim_type: finding.claimType,
         source: sourceOf(finding),

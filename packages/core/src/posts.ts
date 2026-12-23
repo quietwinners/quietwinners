@@ -3,7 +3,7 @@
 // becomes. Records stay with the query that returned them; only the ones a finding cites are stored
 // as evidence.
 import { APP_REVIEWS_QUESTION } from "./appReviews.js";
-import { clip, storable } from "./text.js";
+import { clip, shorten, storable } from "./text.js";
 
 /** The data question that searches communities for posts. */
 export const POSTS_QUESTION = "social.mentions";
@@ -148,7 +148,7 @@ function indexLine(record: PostRecord, read: number): string {
   return [
     text(record.ref),
     [text(record.platform), text(record.community)].filter(Boolean).join(" "),
-    title.length > INDEX_TITLE_CHARS ? `${title.slice(0, INDEX_TITLE_CHARS - 1)}…` : title,
+    shorten(title, INDEX_TITLE_CHARS),
     [...heat, ...(read ? [`${read} read`] : [])].join(", "),
     // A platform that only says "3 weeks ago" gives a rougher date than its own words
     text(record.posted) || text(record.date),
@@ -443,7 +443,7 @@ export function postExcerpt(record: PostRecord): string {
   // A text that came already cut ends in an ellipsis the post does not have
   const body = whole.endsWith("…") ? whole.slice(0, -1).trimEnd() : whole;
   if (body.length <= POST_PREVIEW_CHARS) return body;
-  const cut = body.slice(0, POST_PREVIEW_CHARS);
+  const cut = clip(body, POST_PREVIEW_CHARS);
   const lastBreak = Math.max(cut.lastIndexOf(" "), cut.lastIndexOf("\n"));
   return (lastBreak > 0 ? cut.slice(0, lastBreak) : cut).trimEnd();
 }

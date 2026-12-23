@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import "../dist/report/lib/allLocales.js";
 import { teardownReport } from "../dist/report/fromTeardown.js";
-import { quoteAuthor, storeOfUrl } from "../dist/report/model.js";
+import { quoteAuthor, quoteLink, storeOfUrl } from "../dist/report/model.js";
 import { QuoteCards } from "../dist/report/QuoteCards.js";
 import { ReportProvider } from "../dist/report/ReportContext.js";
 import { configureReportUi } from "../dist/report/ui.js";
@@ -268,4 +268,20 @@ test("cards of other sites are drawn as before", () => {
       ["web", "blog.example", "Lucy Hall", "A title", "blog.example"],
     ],
   );
+});
+
+test("the link to a quote without spaces starts and ends at whole characters", () => {
+  const LAUGH = "\u{1F923}";
+  const linkOf = (quote) => quoteLink("https://acme.example/post", [quote]);
+  const terms = (quote) => linkOf(quote).split("#:~:text=")[1].split(",").map(decodeURIComponent);
+  // The 24th character from either end is one half of an emoji: a cut inside it makes no address
+  const quote = `${"a".repeat(23)}${LAUGH}${"b".repeat(60)}${LAUGH}${"c".repeat(23)}`;
+  assert.deepEqual(terms(quote), [`${"a".repeat(23)}${LAUGH}`, `${LAUGH}${"c".repeat(23)}`]);
+  assert.deepEqual(terms(LAUGH.repeat(60)), [LAUGH.repeat(24), LAUGH.repeat(24)]);
+  // Over two lines, by the start of the first and the end of the last
+  assert.deepEqual(terms(`${"a".repeat(23)}${LAUGH}bbbb\n${"c".repeat(23)}${LAUGH}dddd`), [
+    `${"a".repeat(23)}${LAUGH}`,
+    `${"c".repeat(19)}${LAUGH}dddd`,
+  ]);
+  assert.deepEqual(terms("d".repeat(90)), ["d".repeat(24), "d".repeat(24)]);
 });
