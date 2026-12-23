@@ -6,13 +6,15 @@ Plan and quote a site teardown
 
 ## Description
 
-Plan a Quiet Winners teardown of a website: the questions to answer, the research cards to hand out, the data collected automatically, and the price in credits. Read-only: nothing is spent or reserved until `confirm_teardown_plan`. For the main agent.
+Plan and price a Quiet Winners teardown of a website: questions to answer, research cards to hand out and data collected automatically. Read-only: nothing is spent until `confirm_teardown_plan`. For the main agent.
 
-Use when the user asks to tear down a site, see how it grew or makes money, or decide whether to build one. Default `mode` is `full` unless they ask for entry angles (`find-a-direction`), a fast check (`quick`), or `focus`. Use `lookup_site_traffic` for traffic/age or `get_teardown_report` for an official report.
+Use when the user asks to tear down a site, see how it grew or makes money, or decide whether to build one, also when a teardown of it was started before: what is known is reused and only the rest priced. Default `mode` is `full`, or the scope of what is `unfinished`; set it only for entry angles (`find-a-direction`), a fast check (`quick`), or `focus`. For traffic or age alone use `lookup_site_traffic`.
 
-Returns `scope`, `cards_preview`, `auto_fetched_on_confirm`, `agent_triggered_sources`, `usage_charges` (`site_screenshots`, `evidence_screenshots`), `judgments`, `quote` (`credits`, the cap `max_credits`, `balance_credits`), `host_effort` (rough `tokens_low`-`tokens_high` the user's AI reads, mostly cached, and `minutes_low`-`minutes_high`; follow-ups add to both), optional `full_mode_comparison`, and `plan_token`, valid for 30 minutes. `official_report` says whether Quiet Winners already has its own report on this site (`exists`), whether the user owns it (`purchased`), its `price_credits`, and how fresh its data is (`freshness`).
+Returns `scope`, `cards_preview`, `auto_fetched_on_confirm`, `agent_triggered_sources`, `usage_charges` (`site_screenshots`, `evidence_screenshots`), `judgments`, `quote` (`credits`, the cap `max_credits`, `balance_credits`), `host_effort` (`tokens_low`-`tokens_high`, mostly cached, `minutes_low`-`minutes_high`), `full_mode_comparison`, and `plan_token`, valid 30 minutes. A source with `max_items` is quoted at its most; unused credits come back. `official_report` is Quiet Winners' own report on this site: `exists`, `purchased`, `price_credits`, `freshness`.
 
-Confirm only once the user has seen the price, the cap, their balance and how long it takes, and has agreed. A quote of 0 credits can be confirmed right away. When `official_report.exists`, tell the user before anything is spent: it may already answer the question.
+`unfinished` is set when an earlier teardown of this site stopped partway or is running in another conversation: how far it got, what it spent, when it was last active, what starting over costs. Confirming ends it, so the user chooses first.
+
+Confirm once the user has seen price, cap, balance and time, and agreed; only a 0-credit quote with nothing `unfinished` needs no yes. When `official_report.exists`, say so first: it may already answer the question.
 
 Examples:
 ```json
@@ -25,11 +27,11 @@ Examples:
 
 Plan a Quiet Winners teardown of a website on this self-hosted server: the questions to answer, the research cards to hand out, and the data collected automatically. Read-only: creates no plan. For the main agent. A self-hosted server spends no Quiet Winners credits, so `quote.credits` is always 0 and balance fields do not apply.
 
-Use this when the user asks to tear down a site, see how it grew or makes money, or decide whether to build something similar.
+Use this when the user asks to tear down a site, see how it grew or makes money, or decide whether to build something similar, also when a teardown of it was started before: what is known is reused. Default `mode` is `full`, or the scope of what is `unfinished`; set it only when they ask for one.
 
 Returns `scope` (questions vs. reused local findings and `hands_on` status), `cards_preview` (provisional; the final `cards` come from `confirm_teardown_plan`), `auto_fetched_on_confirm` (free public sources plus configured user keys; do not query manually), `agent_triggered_sources`, `judgments`, `quote`, `host_effort` (rough `tokens_low`-`tokens_high` the user's AI reads, mostly cached, and `minutes_low`-`minutes_high`; follow-ups add to both), and a `plan_token` valid for 30 minutes. `official_report` is always empty and `on_board` always false here.
 
-Call `confirm_teardown_plan` with `plan_token` right away: nothing needs approval. An automatic source with no covering key fails after confirming and names the keys that supply it.
+`unfinished` is set when an earlier teardown of this site is not finished: how far it got and how long ago it was last active. It stopped partway, or another conversation is running it. Confirming here ends it, so ask the user first. Otherwise call `confirm_teardown_plan` with `plan_token` right away: nothing needs approval. An automatic source with no covering key fails after confirming and names the keys that supply it.
 
 Examples:
 ```json
@@ -42,7 +44,7 @@ Examples:
 
 ### mode
 
-Teardown preset: `full` (default; all units at `deep`, six chapters, and scorecard), `find-a-direction` (one-page summary plus deep work on voices, acquisition, revenue claims, rivals, entry angles, and build cost), or `quick` (one-page summary with `quick` answers only, lowest cost). Passing only `focus` scopes strictly to those angles without `one_pager` or automatic screenshots. Never combine `quick` with `focus`.
+Teardown preset: `full` (default; all units at `deep`, six chapters, and scorecard), `find-a-direction` (one-page summary plus deep work on voices, acquisition, revenue claims, rivals, entry angles, and build cost), or `quick` (one-page summary with `quick` answers only, lowest cost). Passing only `focus` scopes strictly to those angles without `one_pager` or automatic screenshots. Never combine `quick` with `focus`. Left out for a site with an `unfinished` teardown, the scope is that one's.
 
 ### focus
 
@@ -51,6 +53,10 @@ Shortcuts for targeted questions: `who-built-it`, `how-much-it-makes`, `how-it-g
 ### force_refresh_questions
 
 Optional list of question ids to fetch fresh instead of reusing recent findings. Bypasses reuse and bills at current prices; free questions cannot be force-refreshed.
+
+### start_over
+
+True when the user wants nothing reused: every question in scope is looked up again at the full price, and earlier answers stay on file as older versions. Leave it out otherwise.
 
 ### max_credits
 
@@ -81,3 +87,7 @@ Ignored on a self-hosted server: its plans never spend credits, so the cap stays
 ### force_refresh_questions
 
 Optional list of question ids to fetch fresh instead of reusing recent findings. Any question can be refreshed at zero cost.
+
+### start_over
+
+True when the user wants nothing reused: every question in scope is looked up again, and earlier answers stay on file as older versions. Leave it out otherwise.

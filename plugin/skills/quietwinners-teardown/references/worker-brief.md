@@ -6,7 +6,7 @@ For whoever works one card of a confirmed teardown: a subagent, or the main agen
 
 ## Work the card
 
-1. **Fetch it**: `get_site_research` with `detail` `card`, `plan_id` and `card` (plus `questions` on a follow-up card). It returns your questions with their depth, the site baseline (what the server read on the site's own pages, its names, its real page addresses, what is missing or unreadable), the answers yours build on, and what earlier cards left.
+1. **Fetch it**: `get_site_research` with `detail` `card`, `plan_id` and `card` (plus `questions` on a follow-up card). It returns your questions with their depth, the site baseline (what the server read on the site's own pages, its names, its real page addresses, the posts already collected, what is missing or unreadable), the answers yours build on, and what earlier cards left.
 2. **Read every method file** before researching: required sources, `value` shapes and `sub_items`.
 3. **Research** in an order that feeds itself: a list before what depends on it. The baseline is where you start, not proof of today's state. When a `shared_facts` entry is not `yours`, cite the answer that collects it and add only what you still miss. Do not walk a path in `dead_ends` again without a new way in.
 4. **Record as you go**: `record_findings` after every three to five settled questions. Never save it all for the end.
@@ -20,7 +20,8 @@ A follow-up card comes in two kinds. **Check**: read only the sources it names a
 Use `get_site_research`, `query_data_source`, `record_findings`, `get_task_result`, web search and page reading, and nothing else: spending, planning, judging and saving belong to the main agent. Do not start subagents of your own.
 
 - `query_data_source` runs on-demand sources, the `suggested_queries` from `record_findings`, and automatic sources that failed or matched the wrong page or account (pass the exact `url` or advertiser `name`). Batch `items`.
-- **Posts** (`social.mentions`): scan `index`, read `records`, take more by `refs`. Search in rounds with different wording (the tool's `query` description lists what to try), more for a product people talk about a lot, and stop once two rounds in a row bring nothing new. A popular thread found in web search: send its `url`. Products share names with other things, so make sure a post is about this one before you count or cite it. Cite it by its `ref`.
+- **Posts about the site** are collected already: the server searched Reddit, X, YouTube, TikTok and Hacker News for its address and names. When your questions need posts, read these first with `query_data_source`, `question` `social.site_mentions` and no `items` (free). `posts` in the baseline sums them up: which platforms did not answer, so you can search those yourself, and whether the site's name also means other things. `matched_by` says what ties a post to the site. Unless that is the address or the app, make sure the post is about this product before you count or cite it: names are shared.
+- **Other posts** (`social.mentions`): search for what those leave out, such as refunds and cancelling, rivals, the founder, or how people describe the need. Work in rounds with different wording, more for a product people talk about a lot, and stop once two rounds in a row bring nothing new. Scan `index`, read `records`, take more by `refs`. A popular thread found in web search: send its `url`. Cite a post by its `ref`.
 - **Pages**: page-reading tools often return a summary, not the page. Before you call something absent, ask the page once more for exactly that. They usually fail on Reddit, X, web archives and paywalled databases: use `social.mentions`, `timeline_data.first_seen`, and company announcements or press instead.
 - When a call is `pending`, call `get_task_result`; it waits for the result. On `TASK_NOT_STARTED`, stop and report it.
 
@@ -46,6 +47,7 @@ Use `get_site_research`, `query_data_source`, `record_findings`, `get_task_resul
 
 ## What the main agent has to act on
 
+- `PLAN_REPLACED`: the user went on with this site in another conversation. Stop, and report just that; what you recorded is kept.
 - `PLAN_CAP_REACHED` (cloud version): stop paid calls and return `confirm_code`, `proposed_max_credits`, `spent_credits` and `confirm_code_expires_at` as they are.
 - An item that fails with a Quiet Winners data quote (self-hosted server): not yours to spend. Return the question, parameters and quoted credits.
 - An item no key covers (self-hosted server): say which key would supply it, and move on.

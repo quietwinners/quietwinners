@@ -1,5 +1,5 @@
 {
-  "registry_version": "5.4.0",
+  "registry_version": "6.2.0",
   "presets": {
     "quick": {
       "offered": true,
@@ -78,7 +78,9 @@
         "search.clusters": "quick",
         "search.overview": "quick",
         "social.mentions": "quick",
+        "social.site_mentions": "quick",
         "stack.fingerprint": "quick",
+        "store.metrics": "quick",
         "store.reviews": "quick",
         "timeline_data.first_seen": "quick",
         "timeline_data.registered": "quick",
@@ -96,7 +98,6 @@
       "context": {
         "audience.payer": "quick",
         "peers.similar": "quick",
-        "store.metrics": "quick",
         "store.pricing": "quick",
         "timeline_data.page_changes": "quick"
       }
@@ -131,6 +132,8 @@
         "reviews_data.ratings": "quick",
         "social.founder_accounts": "quick",
         "social.mentions": "quick",
+        "social.site_mentions": "quick",
+        "store.metrics": "quick",
         "store.reviews": "quick",
         "team_data.distribution": "quick",
         "team_data.headcount": "quick",
@@ -155,7 +158,6 @@
       },
       "context": {
         "product.cadence": "quick",
-        "store.metrics": "quick",
         "store.pricing": "quick",
         "store.versions": "quick",
         "timeline_data.page_changes": "quick"
@@ -238,7 +240,9 @@
         "search.overview": "quick",
         "social.founder_accounts": "quick",
         "social.mentions": "quick",
+        "social.site_mentions": "quick",
         "stack.fingerprint": "quick",
+        "store.metrics": "quick",
         "store.reviews": "quick",
         "team_data.distribution": "quick",
         "team_data.headcount": "quick",
@@ -265,7 +269,6 @@
       },
       "context": {
         "peers.similar": "quick",
-        "store.metrics": "quick",
         "store.pricing": "quick",
         "store.versions": "quick",
         "timeline_data.page_changes": "quick"
@@ -346,6 +349,8 @@
         "demand_terms.volume": "quick",
         "reviews_data.ratings": "quick",
         "social.mentions": "quick",
+        "social.site_mentions": "quick",
+        "store.metrics": "quick",
         "store.reviews": "quick",
         "usage.evidence": "deep",
         "usage.persistence": "deep",
@@ -370,6 +375,8 @@
         "rivals.tradeoffs": "deep",
         "rivals.why_switch": "deep",
         "social.mentions": "quick",
+        "social.site_mentions": "quick",
+        "store.metrics": "quick",
         "traffic.rivals": "quick",
         "usage.evidence": "quick"
       }
@@ -507,6 +514,8 @@
         "reviews_data.ratings": "quick",
         "rivals.list": "quick",
         "social.mentions": "quick",
+        "social.site_mentions": "quick",
+        "store.metrics": "quick",
         "store.reviews": "quick",
         "traffic.visits": "quick",
         "usage.evidence": "deep",
@@ -561,6 +570,8 @@
         "rivals.tradeoffs": "deep",
         "rivals.why_switch": "deep",
         "social.mentions": "quick",
+        "social.site_mentions": "quick",
+        "store.metrics": "quick",
         "traffic.rivals": "quick"
       }
     },
@@ -687,7 +698,9 @@
         "search.overview": "quick",
         "social.founder_accounts": "quick",
         "social.mentions": "quick",
+        "social.site_mentions": "quick",
         "stack.fingerprint": "quick",
+        "store.metrics": "quick",
         "store.reviews": "quick",
         "team_data.distribution": "quick",
         "team_data.headcount": "quick",
@@ -788,6 +801,7 @@
         "social.company_accounts": "quick",
         "social.founder_accounts": "quick",
         "social.mentions": "quick",
+        "social.site_mentions": "quick",
         "stack.fingerprint": "quick",
         "store.metrics": "quick",
         "store.pricing": "quick",

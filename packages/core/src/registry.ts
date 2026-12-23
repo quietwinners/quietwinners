@@ -56,6 +56,8 @@ export interface RawQuestion {
   plan_only?: boolean;
   quote_items?: number;
   quote_items_by_mode?: Record<string, number>;
+  max_items?: number;
+  texts?: boolean;
   when?: string;
   param?: string;
   param_count?: { min: number; max?: number };
@@ -143,6 +145,8 @@ export interface QuestionInfo {
   quoteItems: number | null;
   /** Items to quote for one teardown mode, where it differs from `quoteItems`. */
   quoteItemsByMode: Readonly<Record<string, number>>;
+  /** Most lookups an automatic source makes, when that depends on the site: its quote covers all of them. */
+  maxItems: number | null;
   when: string | null;
   paramMin: number | null;
   param: string | null;
@@ -208,6 +212,7 @@ export function readRegistry(raw: RawRegistry): Registry {
       planOnly: q.plan_only === true,
       quoteItems: q.quote_items ?? null,
       quoteItemsByMode: q.quote_items_by_mode ?? {},
+      maxItems: q.max_items ?? null,
       when: q.when ?? null,
       paramMin: q.param ? (q.param_count?.min ?? 1) : null,
       param: q.param ?? null,

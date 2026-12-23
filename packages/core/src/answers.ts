@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 
 import type { ResearchFinding } from "./cards.js";
 import { findingIsFresh } from "./coverage.js";
+import { POSTS_QUESTION, SITE_MENTIONS_QUESTION } from "./posts.js";
 import { type Level, LEVEL_RANK, type LevelName, type QuestionInfo, type Registry } from "./registry.js";
 import type { FindingInput } from "./rules.js";
 import type { McpFieldProblem } from "./schema.js";
@@ -106,7 +107,7 @@ export interface UnreadSource {
 
 // Posts on Reddit, X and TikTok only reach the agent through a query, but it can open other communities.
 // Review sites and app stores are pages it can open itself, so a failed query decides nothing there.
-const COMMUNITY_DATA = "social.mentions";
+const COMMUNITY_DATA: readonly string[] = [POSTS_QUESTION, SITE_MENTIONS_QUESTION];
 const OPEN_PAGES_DATA: ReadonlySet<string> = new Set([
   "reviews_data.ratings",
   "store.metrics",
@@ -131,9 +132,14 @@ export function unreadSourceTypes(
     for (const [target] of rule.targets) {
       if (outcomes.get(target) !== "failed" || reg.questions.get(target)?.kind !== "data") continue;
       if (OPEN_PAGES_DATA.has(target)) continue;
-      const type = target === COMMUNITY_DATA ? "community" : "our_data";
+      const posts = COMMUNITY_DATA.includes(target);
+      // Posts that came by one of the two were read
+      if (posts && COMMUNITY_DATA.some((id) => outcomes.get(id) === "answered")) continue;
+      const type = posts ? "community" : "our_data";
+      // Of the two, the one the agent asked for itself says more to it
+      const data = posts && outcomes.has(POSTS_QUESTION) ? POSTS_QUESTION : target;
       if (q.sources.includes(type) && !out.has(type)) {
-        out.set(type, { data: target, serverOnly: type === "our_data" });
+        out.set(type, { data, serverOnly: type === "our_data" });
       }
     }
   }

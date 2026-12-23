@@ -11,6 +11,7 @@ import {
   mergeRequirements,
   presetContextPolicy,
   presetRequirement,
+  type QuestionInfo,
   type Registry,
   type Requirement,
   sortedIds,
@@ -23,6 +24,7 @@ export interface ScopeInput {
   mode?: string;
   focus?: readonly string[];
   forceRefreshQuestions?: readonly string[];
+  startOver?: boolean;
 }
 
 export interface HostCaps {
@@ -34,6 +36,8 @@ export interface PlanScope {
   mode: string | null;
   focus: string[];
   forceRefreshQuestions?: string[];
+  /** Look up every question again and count nothing an earlier plan found. */
+  startOver?: true;
 }
 
 export interface FieldProblem {
@@ -117,6 +121,7 @@ export function normalizeScope(
       mode,
       focus,
       ...(forceRefreshQuestions.length ? { forceRefreshQuestions } : {}),
+      ...(input.startOver ? { startOver: true } : {}),
     },
   };
 }
@@ -209,6 +214,8 @@ export interface AutoSourceQuote {
   units: number;
   reused: boolean;
   background: boolean;
+  /** Most lookups it makes, when that depends on the site: `units` covers all of them, and unused ones come back. */
+  maxItems?: number;
 }
 
 export interface OnDemandQuote {
@@ -277,6 +284,8 @@ export function quotePlan(
   prices: PriceList,
   strategy?: PricingStrategy,
   mode: string | null = null,
+  /** Items earlier plans already asked each on-demand source for, as far as their answers still count. */
+  asked: ReadonlyMap<string, number> = new Map(),
 ): PlanQuote {
   const quoteAuto = (id: string) =>
     strategy?.quoteAutoUnits
@@ -286,6 +295,15 @@ export function quotePlan(
     strategy?.quoteOnDemandItemUnits
       ? strategy.quoteOnDemandItemUnits(reg, prices, id)
       : dataQuestionUnits(reg, prices, id);
+  // An on-demand source is asked item by item while the research goes on, so having one answer from it
+  // does not mean it is done with: what it still costs shrinks with the research that is left.
+  const research = [...scope.required.keys()].filter((id) => reg.questions.get(id)!.kind === "research");
+  const researchLeft = research.filter((id) => delta.required.has(id)).length / Math.max(1, research.length);
+  const itemsLeft = (q: QuestionInfo) => {
+    const all = (mode !== null ? q.quoteItemsByMode[mode] : undefined) ?? q.quoteItems ?? 1;
+    if (delta.required.has(q.id)) return all;
+    return Math.max(0, Math.min(all - (asked.get(q.id) ?? 0), Math.ceil(all * researchLeft)));
+  };
   const auto: AutoSourceQuote[] = [];
   const onDemand: OnDemandQuote[] = [];
   const judgmentUnits = new Map<string, { all: Level[]; open: Level[] }>();
@@ -298,15 +316,19 @@ export function quotePlan(
         units: open ? quoteAuto(id) : 0,
         reused: !open,
         background: false,
+        ...(q.maxItems !== null ? { maxItems: q.maxItems } : {}),
       });
-    } else if (q.kind === "data" && q.fetchMode === "on_demand" && open) {
-      onDemand.push({
-        question: id,
-        needs: [...q.requiresParams],
-        after: prerequisitesOf(reg, id),
-        quoteItems: (mode !== null ? q.quoteItemsByMode[mode] : undefined) ?? q.quoteItems ?? 1,
-        unitsPerItem: quoteOnDemandItem(id),
-      });
+    } else if (q.kind === "data" && q.fetchMode === "on_demand") {
+      const quoteItems = itemsLeft(q);
+      if (quoteItems) {
+        onDemand.push({
+          question: id,
+          needs: [...q.requiresParams],
+          after: prerequisitesOf(reg, id),
+          quoteItems,
+          unitsPerItem: quoteOnDemandItem(id),
+        });
+      }
     } else if (q.kind === "judgment") {
       const entry = judgmentUnits.get(q.unit) ?? { all: [], open: [] };
       entry.all.push(scope.required.get(id)!);
@@ -343,6 +365,20 @@ export function quotePlan(
     onDemandUnits,
     judgmentUnits: judgmentTotal,
     totalUnits: autoUnits + onDemandUnits + judgmentTotal,
+  };
+}
+
+/** An automatic source as `plan_teardown` quotes it; `credits` turns ledger units into credits. */
+export function presentAutoSource(
+  source: AutoSourceQuote,
+  credits: (units: number) => number,
+): Record<string, unknown> {
+  const { question, units, reused, maxItems } = source;
+  return {
+    question,
+    credits: credits(units),
+    reused,
+    ...(maxItems && !reused ? { max_items: maxItems, credits_per_item: credits(units / maxItems) } : {}),
   };
 }
 

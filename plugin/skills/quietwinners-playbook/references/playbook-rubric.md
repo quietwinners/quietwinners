@@ -164,7 +164,7 @@ Write like a teammate, not a marketing deck:
 
 Grade the core conclusion, not the best source on the page. Keep pure `L5` tactics in `draft`. A `claim_check` with only `L4` or `L5` sources stays in `draft` until it has two of them.
 
-Each source needs a unique `ref`, `title`, `author`, `publisher`, `url` (or `null` with `locator`), `published_at` (or `null` with `date_note`), and `verified_at`. The page lists title, author, and date, so copy the real title (or the first line of a post that has none); never make one up from the URL.
+Each source needs a unique `ref`, `author`, `publisher`, `url` (or `null` with `locator`), `published_at` (or `null` with `date_note`), and `verified_at`. Readers see its `title`: copy it from the page (or the first line of a post that has none), leave it out when you cannot, and never make one up from the URL.
 
 **Primary sources.** Cite where the evidence first appeared. An AI summary, a chat export, or notes about someone else's article point to that article: open it and cite it, never the summary. A published retelling (a digest, roundup, curated test library, or news write-up) points to an original: open it and take the numbers, quotes, and the author's own conclusions from there. Where the two differ, the original wins. If the original cannot be opened, cite the retelling at no higher than `L4` and name what it retells in `sources[].note`. The user's own results stay first-party sources in `my_notes.runs`.
 

@@ -342,7 +342,7 @@ Unique unused citation id.
 
 ### patch.append_sources[].title
 
-Source title.
+Source title, copied from the page. Leave it out when there is none.
 
 ### patch.append_sources[].author
 

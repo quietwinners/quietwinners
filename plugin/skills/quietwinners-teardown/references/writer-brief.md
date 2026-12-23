@@ -56,7 +56,7 @@ Draft `one_pager`, `cover_lines`, `timeline` (when `overview` is in scope), and 
 1. Add the chapters and the rest to the draft with its latest `draft_id`. Never send again what is already in it: fix errors by sending only the changed figure or chapter, `edits` for single sentences (`find` copied exactly, occurring once), and `remove_figures`. Each reply has a new `draft_id`.
 2. Go on until `ok` and `complete` are both `true`. Review every warning: `SELF_REPORTED_ONLY` means a line rests on the site's own word, so say who claims it; report `JUDGMENT_OUTDATED` to the main agent instead of writing around it. `QUESTIONS_UNANSWERED`, `CHAPTER_SHORT`, `FIGURE_NOT_LINKED` and `SCREENSHOT_NOT_USED` are reminders: fix what they are right about, and save as it is where they do not apply. Open questions are the same choice as in Step 1: hand back the IDs the report needs, and save without the others.
 3. Save by calling with only `plan_id`, `{idempotency_key}` as `idempotency_key`, and the last `draft_id`. The report is saved when `status` is `saved`; if the reply is `checked` with `errors`, research changed meanwhile: correct the draft and save again.
-4. On `RATE_LIMITED`, wait `retry_after_seconds` and retry with the same key; reuse it on timeouts too.
+4. On `RATE_LIMITED`, wait `retry_after_seconds` and retry with the same key; reuse it on timeouts too. On `PLAN_REPLACED`, stop and report just that: the user went on with this site in another conversation, which writes the report.
 
 ## Hands-on results
 

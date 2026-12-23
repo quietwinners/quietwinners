@@ -179,11 +179,11 @@ async function stopChild(child, timeoutMs = 5_000) {
 }
 
 describe("SQLite schema migrations and local comparison diffs", () => {
-  it("migrates a v1 database to the latest schema (v6) without data loss, creates no local watch tables, and adds remote_tasks.max_credits, playbook_notes, playbook_verifications, and teardowns.timeline_json", async () => {
+  it("migrates a v1 database to the latest schema (v7) without data loss, creates no local watch tables, and adds remote_tasks.max_credits, playbook_notes, playbook_verifications, and teardowns.timeline_json", async () => {
     const tmpDir = mkdtempSync(join(tmpdir(), "qw-sqlite-v3-"));
     const dbPath = join(tmpDir, "quietwinners.db");
     try {
-      assert.equal(LATEST_SCHEMA_VERSION, 6);
+      assert.equal(LATEST_SCHEMA_VERSION, 7);
       assert.deepEqual(
         SQLITE_MIGRATIONS.map((m) => [m.version, m.name]),
         [
@@ -193,6 +193,7 @@ describe("SQLite schema migrations and local comparison diffs", () => {
           [4, "playbook_notes"],
           [5, "playbook_verifications"],
           [6, "teardown_timeline"],
+          [7, "plan_last_active"],
         ],
       );
 
@@ -220,6 +221,15 @@ describe("SQLite schema migrations and local comparison diffs", () => {
           )`,
         )
         .run();
+      v1Db
+        .prepare(
+          `INSERT INTO plans VALUES (
+            'plan_v1', 'v1.example', 'jti_v1', 'active', 'full', '[]', '[]', '{"browser":false,"subagents":false}',
+            NULL, '1.0.0', 'local', 0, 0, 0, 0, '{"required":{},"background":{},"not_tested":{},"cards":[],"notes":[]}',
+            NULL, NULL, NULL, '2026-12-10T08:00:00.000Z', NULL
+          )`,
+        )
+        .run();
       assert.equal(getSqliteUserVersion(v1Db), 1);
       assert.equal(
         v1Db
@@ -236,6 +246,9 @@ describe("SQLite schema migrations and local comparison diffs", () => {
         assert.equal(store.getSchemaVersion(), LATEST_SCHEMA_VERSION);
         assert.equal(store.getOrCreateSecret("billing_hmac_secret"), "v1-secret-preserved");
         assert.equal((await store.getProjectById("proj_v1keep"))?.name, "V1 Project");
+        const keptPlan = await store.findOpenPlan("v1.example");
+        assert.equal(keptPlan?.id, "plan_v1");
+        assert.equal(keptPlan?.lastActiveAt, "2026-12-10T08:00:00.000Z", "Plans from before v7 were last active when they were made");
         const keptTask = store.getRemoteTask("task_v1_keep");
         assert.equal(keptTask?.host, "v1.example");
         assert.equal(keptTask?.status, "pending");

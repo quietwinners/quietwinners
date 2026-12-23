@@ -208,6 +208,14 @@
                   "required": ["page", "url", "text"]
                 }
               },
+              "posts": {
+                "type": "object",
+                "properties": {
+                  "question": { "$ref": "#/$defs/question_id" },
+                  "summary": { "type": "string" }
+                },
+                "required": ["question", "summary"]
+              },
               "not_there": {
                 "type": "array",
                 "items": {
@@ -283,7 +291,7 @@
     },
     "required": ["site", "plan", "coverage", "next_cursor"]
   },
-  "errors": ["INVALID_ARGUMENTS", "PLAN_NOT_FOUND", "RATE_LIMITED", "INTERNAL_ERROR"],
+  "errors": ["INVALID_ARGUMENTS", "PLAN_NOT_FOUND", "PLAN_REPLACED", "RATE_LIMITED", "INTERNAL_ERROR"],
   "notices": [],
   "hints": ["DISPATCH_CARDS", "RECORD_MISSING_QUESTIONS", "RUN_JUDGMENT", "WRITE_FIGURES_FIRST", "COMPLETE_PLAN", "CHECK_TASK", "REPLAN", "INSPECT_OPERATOR_PROFILE"]
 }

@@ -118,13 +118,13 @@ describe("registry & closure snapshots", () => {
     }
   });
 
-  test("defaultRegistry loads all 105 questions, blocks, watch metadata, and 23 tools", () => {
-    assert.equal(reg.questions.size, 105);
+  test("defaultRegistry loads all 106 questions, blocks, watch metadata, and 23 tools", () => {
+    assert.equal(reg.questions.size, 106);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "5.4.0");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "6.2.0");
     assert.equal(MCP_CONTRACT.tools.length, 23);
     assert.equal(MCP_TOOL_NAMES.length, 23);
-    assert.equal(MCP_ERROR_CODES.length, 46);
+    assert.equal(MCP_ERROR_CODES.length, 47);
     assert.equal(reg.questions.get("traffic.visits")?.watchMaxFrequency, "monthly");
     assert.equal(reg.questions.get("pricing.plans")?.watchDetect, "host_ai_only");
     assert.equal(reg.questions.get("pricing.plans")?.watchPricingBasis, "not_watchable");
@@ -1899,6 +1899,7 @@ describe("contract 1.7.0 structured private playbooks", () => {
           findJudgmentCache: async (_plan, _judgment, _level, sha) => void (seen.sha = sha),
           countJudgmentRuns: async () => ({ succeeded: 0, failed: 0 }),
           recordJudgmentRun: async () => undefined,
+          touchPlan: async () => undefined,
         },
         dataFetcher: { precheck: dummy, collectAuto: dummy, queryOnDemand: dummy },
         judgmentRunner: {
@@ -2005,6 +2006,7 @@ describe("contract 1.7.0 structured private playbooks", () => {
         getEvidence: async () => [],
         getPanels: async () => ({}),
         findPlanById: async (id) => (id === storedPlan.id ? storedPlan : null),
+        touchPlan: async () => {},
         findOpenPlan: async () =>
           ["collecting", "active", "awaiting_budget"].includes(storedPlan.status)
             ? storedPlan
@@ -2368,6 +2370,7 @@ describe("operator clues, watch estimates and the tools a self-hosted server off
     const dispatch = createToolDispatcher({
       siteResearch: {
         findPlanById: async (id) => (id === plan.id ? plan : null),
+        touchPlan: async () => {},
         findTeardownByIdempotency: async (pid, key) =>
           savedRecord && savedRecord.planId === pid && savedRecord.idempotencyKey === key ? savedRecord : null,
         getFindings: async () => [

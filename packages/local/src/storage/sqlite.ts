@@ -531,6 +531,12 @@ const TEARDOWN_TIMELINE_V6_SQL = `
 ALTER TABLE teardowns ADD COLUMN timeline_json TEXT NOT NULL DEFAULT '[]';
 `;
 
+const PLAN_LAST_ACTIVE_V7_SQL = `
+-- The last call from the agent working on a plan.
+ALTER TABLE plans ADD COLUMN last_active_at TEXT;
+UPDATE plans SET last_active_at = created_at;
+`;
+
 export const SQLITE_MIGRATIONS: readonly SqliteMigration[] = [
   {
     version: 1,
@@ -561,6 +567,11 @@ export const SQLITE_MIGRATIONS: readonly SqliteMigration[] = [
     version: 6,
     name: "teardown_timeline",
     sql: TEARDOWN_TIMELINE_V6_SQL,
+  },
+  {
+    version: 7,
+    name: "plan_last_active",
+    sql: PLAN_LAST_ACTIVE_V7_SQL,
   },
 ];
 
@@ -782,6 +793,7 @@ function rowToPlan(row: Record<string, unknown>): StoredPlan {
     confirmResponse: parseJson<Record<string, unknown> | null>(row.confirm_response_json, null),
     collectionFinishedAt:
       row.collection_finished_at === null ? null : String(row.collection_finished_at),
+    lastActiveAt: String(row.last_active_at),
     createdAt: String(row.created_at),
     closedAt: row.closed_at === null ? null : String(row.closed_at),
   };
@@ -904,6 +916,12 @@ function rowToProjectLog(row: Record<string, unknown>): StoredProjectLog {
     createdAt: String(row.created_at),
   };
 }
+
+/** The open plan of a site; `createPlan` keeps it the only one. */
+const OPEN_PLAN_SQL = `
+SELECT * FROM plans
+WHERE host = ? AND status IN ('collecting', 'active', 'awaiting_budget')
+ORDER BY created_at DESC LIMIT 1`;
 
 export class SqliteSiteResearchStore
   implements SiteResearchPort, ProjectStorePort, RemoteTaskStore
@@ -1190,13 +1208,7 @@ export class SqliteSiteResearchStore
   }
 
   async findOpenPlan(host: string): Promise<StoredPlan | null> {
-    const row = this.db
-      .prepare(
-        `SELECT * FROM plans
-         WHERE host = ? AND status IN ('collecting', 'active', 'awaiting_budget')
-         ORDER BY created_at DESC LIMIT 1`,
-      )
-      .get(host) as Record<string, unknown> | undefined;
+    const row = this.db.prepare(OPEN_PLAN_SQL).get(host) as Record<string, unknown> | undefined;
     return row ? rowToPlan(row) : null;
   }
 
@@ -1214,15 +1226,35 @@ export class SqliteSiteResearchStore
     return row ? rowToPlan(row) : null;
   }
 
-  async createPlan(plan: StoredPlan): Promise<StoredPlan> {
+  async createPlan(plan: StoredPlan, { replaces }: { replaces: string | null }): Promise<boolean> {
+    // Several agents may each run a server on this file, so looking and storing is one transaction
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const open = this.db.prepare(OPEN_PLAN_SQL).get(plan.host) as { id: string } | undefined;
+      const free = (open?.id ?? null) === replaces;
+      if (free && open) {
+        this.db
+          .prepare("UPDATE plans SET status = 'replaced', reserved_units = spent_units, closed_at = ? WHERE id = ?")
+          .run(plan.createdAt, open.id);
+      }
+      if (free) this.insertPlan(plan);
+      this.db.exec("COMMIT");
+      return free;
+    } catch (error) {
+      safeRollback(this.db);
+      throw error;
+    }
+  }
+
+  private insertPlan(plan: StoredPlan): void {
     this.db
       .prepare(
         `INSERT INTO plans (
           id, host, token_jti, status, mode, focus_json, units_json, host_caps_json,
           skill_version, registry_version, prices_version, quote_units, reserved_units,
           max_units, spent_units, scope_json, task_id, confirm_response_json,
-          collection_finished_at, created_at, closed_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          collection_finished_at, created_at, closed_at, last_active_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         plan.id,
@@ -1246,8 +1278,12 @@ export class SqliteSiteResearchStore
         plan.collectionFinishedAt,
         plan.createdAt,
         plan.closedAt,
+        plan.lastActiveAt,
       );
-    return plan;
+  }
+
+  async touchPlan(planId: string, at: string): Promise<void> {
+    this.db.prepare("UPDATE plans SET last_active_at = ? WHERE id = ? AND closed_at IS NULL").run(at, planId);
   }
 
   async updatePlan(planId: string, patch: Partial<StoredPlan>): Promise<StoredPlan> {
@@ -1257,7 +1293,7 @@ export class SqliteSiteResearchStore
     this.db
       .prepare(
         `UPDATE plans SET
-          status = ?,
+          status = CASE status WHEN 'replaced' THEN status ELSE ? END,
           mode = ?,
           focus_json = ?,
           units_json = ?,
@@ -1271,7 +1307,7 @@ export class SqliteSiteResearchStore
           task_id = ?,
           confirm_response_json = ?,
           collection_finished_at = ?,
-          closed_at = ?
+          closed_at = CASE status WHEN 'replaced' THEN closed_at ELSE ? END
          WHERE id = ?`,
       )
       .run(
@@ -1392,6 +1428,13 @@ export class SqliteSiteResearchStore
     const row = this.db
       .prepare("SELECT * FROM teardowns WHERE plan_id = ? AND idempotency_key = ?")
       .get(planId, key) as Record<string, unknown> | undefined;
+    return row ? rowToTeardown(row) : null;
+  }
+
+  async findTeardownByPlan(planId: string): Promise<StoredTeardown | null> {
+    const row = this.db
+      .prepare("SELECT * FROM teardowns WHERE plan_id = ? ORDER BY created_at DESC LIMIT 1")
+      .get(planId) as Record<string, unknown> | undefined;
     return row ? rowToTeardown(row) : null;
   }
 

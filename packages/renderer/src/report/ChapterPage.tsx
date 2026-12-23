@@ -1,4 +1,5 @@
 import { ArrowRight, Lightbulb } from "lucide-react";
+import { useState } from "react";
 import { ChapterHead, SectionTitle } from "./ChapterHead.js";
 import { Cites, MarginBlock, RichText, SectionMain, SourceList } from "./Citations.js";
 import { CiteScope } from "./CiteScope.js";
@@ -7,6 +8,7 @@ import { KeyMoments } from "./KeyMoments.js";
 import { reportText } from "./lib/copy.js";
 import { asUiLocale } from "./lib/langs.js";
 import { ScoreStars } from "./Marks.js";
+import type { MomentKind } from "./momentModel.js";
 import {
   blockCitations,
   citedIds,
@@ -87,19 +89,23 @@ function SectionView({
 
 /**
  * The key moments, placed before the first section so that the story comes before its details. They
- * have margin sources of their own.
+ * have margin sources of their own, which follow the kind of event a reader picks.
  */
 function Moments() {
-  const { report, locale, numbers } = useReport();
+  const { report, locale, numbers, flat } = useReport();
   const t = reportText(locale);
+  const [picked, setPicked] = useState<MomentKind | null>(null);
+  // Another version of the report may have no such events
+  const kind = report.timeline.some((event) => event.kind === picked) ? picked : null;
+  const timeline = report.timeline.filter((event) => kind === null || event.kind === kind);
   return (
     <CiteScope className="rq-sec rq-moments" id="key-moments" aria-label={t("Key moments")}>
       <SectionMain>
-        <MarginBlock ids={blockCitations(report, { timeline: report.timeline })}>
-          <KeyMoments />
+        <MarginBlock ids={blockCitations(report, { timeline })}>
+          <KeyMoments kind={kind} onKind={flat ? undefined : setPicked} />
         </MarginBlock>
       </SectionMain>
-      <SideNotes ids={timelineCitations(report, numbers)} />
+      <SideNotes ids={timelineCitations(report, numbers, timeline)} />
     </CiteScope>
   );
 }

@@ -5,12 +5,18 @@
 import {
   APP_REVIEWS_QUESTION,
   askedFor,
+  collectSiteMentions,
   hasTextRecords,
   type KeyPlaces,
   missingKeyReason,
+  type NameCheck,
   PAGE_HISTORY_QUESTION,
+  POSTS_QUESTION,
   providerAnswers,
   routeProviderFetch,
+  SITE_MENTIONS_QUESTION,
+  siteMentionsSince,
+  siteSubjectOf,
   type CanonicalParams,
   type CollectedSourceItem,
   type DataFetcherPort,
@@ -40,6 +46,9 @@ const FREE_COLLECTOR_QUESTIONS: ReadonlySet<string> = new Set([
  * first; without one, the free note is kept.
  */
 const FREE_FALLBACK_QUESTIONS: ReadonlySet<string> = new Set(["peers.similar"]);
+
+/** Questions the free Hacker News search answers in part, whatever keys there are. */
+const POSTS_QUESTIONS: ReadonlySet<string> = new Set([POSTS_QUESTION, SITE_MENTIONS_QUESTION]);
 
 const ITEM_ERROR_CODES = new Set<string>([
   "INVALID_ARGUMENTS",
@@ -193,7 +202,7 @@ export class RoutedDataFetcher implements DataFetcherPort {
 
   /**
    * The questions a new plan could collect or query now: free collectors, a configured provider
-   * (or an override that points to one), and the free Hacker News search for `social.mentions`.
+   * (or an override that points to one), and the free Hacker News search behind both posts questions.
    */
   async availableQuestions(questions: readonly string[]): Promise<ReadonlySet<string>> {
     const resolved = await this.providersOrError();
@@ -201,11 +210,11 @@ export class RoutedDataFetcher implements DataFetcherPort {
     for (const question of questions) {
       const free = FREE_COLLECTOR_QUESTIONS.has(question) || FREE_FALLBACK_QUESTIONS.has(question);
       if (typeof resolved === "string") {
-        if (free || question === "social.mentions") out.add(question);
+        if (free || POSTS_QUESTIONS.has(question)) out.add(question);
         continue;
       }
       const override = overrideFor(resolved.config, question);
-      if (question === "social.mentions" && (!override || override === "free_public")) {
+      if (POSTS_QUESTIONS.has(question) && (!override || override === "free_public")) {
         out.add(question);
         continue;
       }
@@ -219,6 +228,54 @@ export class RoutedDataFetcher implements DataFetcherPort {
     return out;
   }
 
+  /** The posts about the site itself, searched once here so that no card has to: each platform its keys reach. */
+  private async searchForSite(
+    site: NormalizedSite,
+    collected: readonly CollectedSourceItem[],
+  ): Promise<CollectedSourceItem> {
+    const of = (question: string) => collected.find((item) => item.question === question);
+    const found = await collectSiteMentions(
+      siteSubjectOf(site, of("admission.identity")?.visit ?? null),
+      {
+        apps: Promise.resolve(of("store.metrics")?.apps ?? []),
+        search: async (searches) => {
+          const items = searches.map(({ platform, query, since }) => ({ platform, query, since }));
+          const results = await this.queryOnDemand(site, POSTS_QUESTION, items, "");
+          return results.map(({ status, records, summary }) =>
+            status === "ok" || status === "cached"
+              ? { status: "ok", records }
+              : status === "not_found"
+                ? { status, records: [] }
+                : { status: "failed", records: [], reason: summary },
+          );
+        },
+        checkName: (name) => this.checkName(site, name),
+      },
+      { since: siteMentionsSince(this.nowFn()), inTurn: true },
+    );
+    const answer = { question: SITE_MENTIONS_QUESTION, statement: found.statement, asOf: today(this.nowFn) };
+    if (found.status === "failed") return { ...answer, status: "failed", error: found.statement };
+    const note = found.missing ? { note: found.missing } : {};
+    return found.status === "ok"
+      ? { ...answer, status: "ok", value: found.value, claimType: "verified", records: found.records, ...note }
+      : { ...answer, status: "not_found", ...note };
+  }
+
+  /** Whether the site ranks first for its name. A provider without data for so rare a word cannot say. */
+  private async checkName(site: NormalizedSite, name: string): Promise<NameCheck> {
+    const keyword = name.toLowerCase();
+    const [answer] = await this.queryOnDemand(
+      site,
+      "search.rankings",
+      [{ keyword, country: "US", language: "en" }],
+      "",
+    );
+    const ranks = Array.isArray(answer?.value) ? (answer.value as Array<{ keyword?: unknown; position?: unknown } | null>) : [];
+    const position = ranks.find((rank) => String(rank?.keyword ?? "").toLowerCase() === keyword)?.position;
+    // Without the other results there is no telling what a lower rank means
+    return { isSite: position === 1 ? true : null, first: null };
+  }
+
   async collectAuto(
     site: NormalizedSite,
     questions: readonly string[],
@@ -229,7 +286,9 @@ export class RoutedDataFetcher implements DataFetcherPort {
     const items: CollectedSourceItem[] = [];
     const asOf = today(this.nowFn);
 
+    const searchesPosts = questions.includes(SITE_MENTIONS_QUESTION);
     for (const question of questions) {
+      if (question === SITE_MENTIONS_QUESTION) continue;
       if (typeof resolved === "string") {
         if (FREE_COLLECTOR_QUESTIONS.has(question) || FREE_FALLBACK_QUESTIONS.has(question)) {
           freeQuestions.push(question);
@@ -252,8 +311,9 @@ export class RoutedDataFetcher implements DataFetcherPort {
     }
 
     // Free sources run first: an unreachable site stops the plan before any key is used. Reading old
-    // copies of pages can take over a minute, so the sources that use a key do not wait for it.
-    const slow: string[] = groups.size ? freeQuestions.filter((question) => question === PAGE_HISTORY_QUESTION) : [];
+    // copies of pages can take over a minute, so nothing else waits for it.
+    const slow: string[] =
+      groups.size || searchesPosts ? freeQuestions.filter((question) => question === PAGE_HISTORY_QUESTION) : [];
     const first = freeQuestions.filter((question) => !slow.includes(question));
     if (first.length > 0) {
       const freeBatch = await this.free.collectAuto(site, first);
@@ -262,36 +322,41 @@ export class RoutedDataFetcher implements DataFetcherPort {
         return { items, admissionRejected: freeBatch.admissionRejected };
       }
     }
-    if (typeof resolved === "string" || groups.size === 0) return { items };
-
-    const byId = new Map(resolved.providers.map((p) => [p.id, p]));
-    const history = slow.length
-      ? this.free.collectAuto(site, slow).catch((error: unknown) => ({
-          items: slow.map((question): CollectedSourceItem => ({
-            question,
-            status: "failed",
-            error: error instanceof Error ? error.message : String(error),
-            asOf,
-          })),
-        }))
+    const failedItem = (question: string) => (error: unknown): CollectedSourceItem => ({
+      question,
+      status: "failed",
+      error: error instanceof Error ? error.message : String(error),
+      asOf,
+    });
+    const posts = searchesPosts
+      ? this.searchForSite(site, [...items]).catch(failedItem(SITE_MENTIONS_QUESTION))
       : null;
-    const groupItems = await Promise.all(
-      [...groups.values()].map(async (groupQuestions) => {
-        const outcome = await routeProviderFetch(
-          { host: site.host, questions: groupQuestions, maxCredits: 0 },
-          resolved.providers,
-          resolved.config,
-          this.keyPlaces(),
-        );
-        const provider = byId.get(outcome.providerId) ?? {
-          id: String(outcome.providerId),
-          displayName: String(outcome.providerId),
-        };
-        return this.toCollectedItems(site.host, groupQuestions, outcome, provider, asOf);
-      }),
-    );
-    for (const list of groupItems) items.push(...list);
+    const history = slow.length
+      ? this.free
+          .collectAuto(site, slow)
+          .catch((error: unknown) => ({ items: slow.map((question) => failedItem(question)(error)) }))
+      : null;
+    if (typeof resolved !== "string") {
+      const byId = new Map(resolved.providers.map((p) => [p.id, p]));
+      const groupItems = await Promise.all(
+        [...groups.values()].map(async (groupQuestions) => {
+          const outcome = await routeProviderFetch(
+            { host: site.host, questions: groupQuestions, maxCredits: 0 },
+            resolved.providers,
+            resolved.config,
+            this.keyPlaces(),
+          );
+          const provider = byId.get(outcome.providerId) ?? {
+            id: String(outcome.providerId),
+            displayName: String(outcome.providerId),
+          };
+          return this.toCollectedItems(site.host, groupQuestions, outcome, provider, asOf);
+        }),
+      );
+      for (const list of groupItems) items.push(...list);
+    }
     if (history) items.push(...(await history).items);
+    if (posts) items.push(await posts);
     return { items };
   }
 
@@ -368,7 +433,7 @@ export class RoutedDataFetcher implements DataFetcherPort {
     const freeAnswers = (params: CanonicalParams) => {
       if (question === PAGE_HISTORY_QUESTION || question === APP_REVIEWS_QUESTION)
         return !override || override === "free_public";
-      if (question !== "social.mentions") return false;
+      if (question !== POSTS_QUESTION) return false;
       if (override) return override === "free_public";
       // The thread behind a link takes a provider that can open it; the free search only finds posts
       if (params.url !== undefined) return false;

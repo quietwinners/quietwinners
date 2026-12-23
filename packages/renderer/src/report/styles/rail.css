@@ -140,8 +140,7 @@
   border-radius: 999px;
 }
 
-/* Frame of the radar (radar.css). The rail shows it from 1280px on; below that the overview has a
-   larger one. */
+/* Frame of the radar (radar.css), in the rail and, on screens without one, on the overview */
 .rq-radar-panel {
   padding: 12px 4px 8px;
   background: var(--rq-card);
@@ -185,8 +184,13 @@
 
 /* No shadow in the rail: a raised card would draw the eye away from the text */
 .rq-rail .rq-radar-panel {
-  display: none;
   box-shadow: none;
+}
+
+/* The rail is just wide enough for the English line when its letters are set closer */
+.rq-rail .rq-radar-title {
+  padding-inline: 8px;
+  letter-spacing: 0.02em;
 }
 
 /* Chapters, as links or buttons */
@@ -334,10 +338,4 @@ a.rq-railnav-sub-item:active {
   position: relative;
   display: inline-flex;
   flex: none;
-}
-
-@media (min-width: 1280px) {
-  .rq-rail .rq-radar-panel {
-    display: block;
-  }
 }

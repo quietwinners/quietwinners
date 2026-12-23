@@ -1,5 +1,5 @@
 {
-  "version": "5.4.0",
+  "version": "6.2.0",
   "levels": {
     "quick": "quick: from our data plus at most a page or two; answers the main question only",
     "deep": "deep: every sub-item answered, each with evidence checked on the original page"
@@ -681,6 +681,7 @@
       "cost": "paid-data",
       "when": "has-app",
       "fetch_mode": "auto_on_confirm",
+      "texts": true,
       "override_params": [
         "url"
       ],
@@ -745,6 +746,42 @@
       "watch_max_frequency": "weekly",
       "watch_pricing_basis": "by_price_list"
     },
+    "social.site_mentions": {
+      "title": "Posts that mention the site, searched by its address, its name and its app's names",
+      "answer": "list",
+      "fetch_mode": "auto_on_confirm",
+      "plan_only": true,
+      "max_items": 21,
+      "texts": true,
+      "format": {
+        "item": {
+          "platform": {
+            "enum": [
+              "reddit",
+              "x",
+              "youtube",
+              "tiktok",
+              "hacker_news"
+            ]
+          },
+          "by": {
+            "enum": [
+              "address",
+              "name",
+              "app_name",
+              "seller"
+            ]
+          },
+          "query": "text",
+          "posts": "integer",
+          "about_site": "integer"
+        }
+      },
+      "watch_detect": "not_watchable",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
+    },
     "social.mentions": {
       "title": "Mentions and quotes",
       "answer": "list",
@@ -757,9 +794,10 @@
       "alternate_params": [
         "url"
       ],
+      "texts": true,
       "quote_items": 2,
       "quote_items_by_mode": {
-        "full": 36
+        "full": 16
       },
       "format": {
         "item": {
@@ -841,6 +879,7 @@
       "title": "Third-party review ratings and counts",
       "answer": "list",
       "fetch_mode": "auto_on_confirm",
+      "texts": true,
       "override_params": [
         "url"
       ],
@@ -3015,6 +3054,12 @@
       ]
     },
     {
+      "when": "social.site_mentions@quick",
+      "needs": [
+        "store.metrics@quick"
+      ]
+    },
+    {
       "when": "traction.time@quick",
       "needs": [
         "timeline_data.registered@quick",
@@ -3185,6 +3230,7 @@
     {
       "when": "usage.voices@deep",
       "needs": [
+        "social.site_mentions@quick",
         "social.mentions@quick",
         "reviews_data.ratings@quick",
         "store.reviews@quick"
@@ -3290,6 +3336,7 @@
       "when": "rivals.why_switch@deep",
       "needs": [
         "rivals.list@deep",
+        "social.site_mentions@quick",
         "social.mentions@quick"
       ]
     },
@@ -3347,6 +3394,7 @@
       "uses": [
         "store.metrics@quick",
         "reviews_data.ratings@quick",
+        "social.site_mentions@quick",
         "social.mentions@quick"
       ]
     },
@@ -3355,6 +3403,7 @@
       "uses": [
         "store.metrics@quick",
         "reviews_data.ratings@quick",
+        "social.site_mentions@quick",
         "social.mentions@quick"
       ]
     },
