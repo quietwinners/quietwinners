@@ -1,6 +1,6 @@
 {
-  "interface_version": "6.5.0",
-  "registry_version": "6.5.0",
+  "interface_version": "6.6.0",
+  "registry_version": "6.6.0",
   "mcp_spec": "2026-07-28",
   "min_skill_version": "0.1.0",
   "versions_meta": "com.quietwinners/versions",
@@ -3337,7 +3337,7 @@
                           "pattern": "^[a-z][a-z0-9_]*$"
                         },
                         "status": {
-                          "description": "Sub-item outcome: `found` (default; directly backed by evidence), `inferred` (reasoned from cited evidence; requires finding `derivation`), or `not_found` (absent after required checks; requires finding `search_scope` and may omit `evidence`).",
+                          "description": "Sub-item outcome: `found` (default; directly backed by evidence), `inferred` (reasoned from cited evidence; requires finding `derivation`), or `not_found` (nothing turned up in the required checks; requires finding `search_scope` and may omit `evidence`).",
                           "type": "string",
                           "enum": [
                             "found",

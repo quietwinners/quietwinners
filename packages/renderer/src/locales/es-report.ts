@@ -459,7 +459,7 @@ const messages: Readonly<Record<ReportMessage, string>> = {
   "The latest {count} running ads started {span}": "{count, plural, one {El último anuncio activo comenzó {span}} other {Los últimos # anuncios activos comenzaron {span}}}",
   "The quote is in the full report.": "La cita está en el informe completo.",
   "The storyline": "La historia",
-  "The website doesn't link to an app on the App Store or Google Play.": "El sitio web no enlaza a ninguna app en el App Store ni en Google Play.",
+  "No App Store or Google Play link was found on the website's homepage.": "No se encontró ningún enlace a una app en el App Store ni en Google Play en la página de inicio del sitio.",
   "This file can't play here. Download it below.": "Este archivo no se puede reproducir aquí. Descárgalo abajo.",
   "This file has been removed": "Este archivo se eliminó",
   "This image has been removed": "Esta imagen se eliminó",

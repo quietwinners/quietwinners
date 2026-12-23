@@ -459,7 +459,7 @@ const messages: Readonly<Record<ReportMessage, string>> = {
   "The latest {count} running ads started {span}": "配信中の直近{count, number}件が{span}に配信開始",
   "The quote is in the full report.": "引用原文は完全版レポートに含まれています。",
   "The storyline": "全体の流れ",
-  "The website doesn't link to an app on the App Store or Google Play.": "公式サイトにはApp StoreやGoogle Playのアプリリンクがありません。",
+  "No App Store or Google Play link was found on the website's homepage.": "公式サイトのトップページに、App StoreやGoogle Playのアプリリンクは見つかりませんでした。",
   "This file can't play here. Download it below.": "このファイルはここでは再生できません。下からダウンロードしてください。",
   "This file has been removed": "このファイルは削除されました",
   "This image has been removed": "この画像は削除されました",

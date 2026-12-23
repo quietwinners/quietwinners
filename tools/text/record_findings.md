@@ -156,7 +156,7 @@ Registry sub-item id (snake_case) defined for this question.
 
 ### findings[].sub_items[].status
 
-Sub-item outcome: `found` (default; directly backed by evidence), `inferred` (reasoned from cited evidence; requires finding `derivation`), or `not_found` (absent after required checks; requires finding `search_scope` and may omit `evidence`).
+Sub-item outcome: `found` (default; directly backed by evidence), `inferred` (reasoned from cited evidence; requires finding `derivation`), or `not_found` (nothing turned up in the required checks; requires finding `search_scope` and may omit `evidence`).
 
 ### findings[].sub_items[].answer
 

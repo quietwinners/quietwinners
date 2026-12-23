@@ -30,7 +30,7 @@ Use `get_site_research`, `query_data_source`, `record_findings`, `get_task_resul
 ## Found, not found, not read
 
 - **`found`** (default for a sub-item): backed by evidence you checked on the original page. **`inferred`**: reasoned from cited evidence, with `derivation` on the finding.
-- **`not_found`**: every source type the question requires was read at least once, and nothing was there. List them all in `search_scope.source_types`, with `queries`. A 404 on a guessed address proves nothing; follow the site's real links.
+- **`not_found`**: every source type the question requires was read at least once, and nothing turned up. Word it as not found, never as there being none. List them all in `search_scope.source_types`, with `queries`. A 404 on a guessed address proves nothing; follow the site's real links.
 - **Not read** is not `not_found`: a 403, timeout, sign-in wall or failed query says nothing about the site. Put that source type in `search_scope.failed_source_types`; when the question requires it, answer `uncertain` and say in `derivation` what could not be read.
 - **`exhausted`** `true` in `search_scope`: every sensible source was read and the answer is still thin.
 - **`not_applicable`** needs a `reason`. **`refuted`** needs a complete official record or first-hand documents against the claim. A backed "no" is `supported`; a list confirmed empty is `supported` with `value` `[]`.
