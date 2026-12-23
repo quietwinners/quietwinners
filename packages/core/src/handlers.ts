@@ -118,6 +118,7 @@ import {
   planCards,
   planDelta,
   type PlanScope,
+  presentAutoSource,
   presentCard,
   type PriceList,
   proposedCapUnits,
@@ -138,6 +139,7 @@ import {
   mentionsNotCovered,
   postPage,
   postsByRef,
+  SITE_MENTIONS_QUESTION,
   textQuestions,
 } from "./posts.js";
 import {
@@ -569,11 +571,7 @@ async function handlePlanTeardown(
         runner: c.runner,
         step: c.step,
       })),
-      auto_fetched_on_confirm: quote.auto.map((a) => ({
-        question: a.question,
-        credits: credits(a.units),
-        reused: a.reused,
-      })),
+      auto_fetched_on_confirm: quote.auto.map((a) => presentAutoSource(a, credits)),
       agent_triggered_sources: quote.onDemand.map((o) => ({
         question: o.question,
         needs: o.needs,
@@ -1135,6 +1133,7 @@ async function executeConfirmPlan(
         await ports.siteResearch.updatePlanSource(planId, src.question, {
           status: item.status,
           asOf: asOfToday,
+          ...(item.note ? { error: item.note } : {}),
         });
         const charged = item.status === "ok" || item.status === "not_found" ? src.priceUnits : 0;
         spent += charged;
@@ -1144,6 +1143,7 @@ async function executeConfirmPlan(
           collectedEntry(src.question, item.status === "not_applicable" ? "not_applicable" : "ok", {
             units: charged,
             evidenceId: evRows[0]?.no ?? null,
+            note: item.note,
           }),
         );
       }
@@ -1331,8 +1331,8 @@ async function handleGetSiteResearch(
                 question: s.question,
                 status,
                 as_of: s.asOf,
-                // The reason a source has no data, such as which provider key would supply it.
-                ...(status === "failed" && s.error ? { note: s.error } : {}),
+                // Why a source has no data, or lacks part of it, such as which provider key would supply it.
+                ...(s.error && status !== "pending" ? { note: s.error } : {}),
               };
             }),
           available_blocks: [...(await drawableBlocks(ports, reg, site.host))].map(
@@ -1833,6 +1833,7 @@ async function handleRecordFindings(
   const postsSearched =
     plan.spentUnits + searchUnits > plan.maxUnits ||
     outcomes.has(POSTS_QUESTION) ||
+    outcomes.get(SITE_MENTIONS_QUESTION) === "answered" ||
     !planQuestions.has(POSTS_QUESTION) ||
     !(await answerableData(ports, reg, [POSTS_QUESTION]))(POSTS_QUESTION);
 
@@ -2295,11 +2296,17 @@ export function readPosts(
   posts: readonly PostRecord[],
   refs: readonly string[] | null,
   page: { from: number; limit?: number },
+  /** The question asked; with `about`, what its own answer says, when its texts came from one lookup. */
+  asked: { question: string; about?: string | null },
 ): Record<string, unknown> {
-  if (!refs && !posts.length) {
-    throw new McpToolError("INVALID_ARGUMENTS", {
-      fields: [{ path: "items", problem: "nothing was fetched for this question yet; send items to look up" }],
-    });
+  const { question, about } = asked;
+  // An answer that found nothing is still an answer
+  if (!refs && !posts.length && !about) {
+    const problem =
+      question === SITE_MENTIONS_QUESTION
+        ? `no posts are in: the searches are still running or failed (\`auto_data\` in \`get_site_research\` says which). Search with \`${POSTS_QUESTION}\` instead`
+        : "nothing was fetched for this question yet; send items to look up";
+    throw new McpToolError("INVALID_ARGUMENTS", { fields: [{ path: "items", problem }] });
   }
   // Everything there is: a post that several searches found counts once, with all the comments read on it
   const { records, unknown } = postsByRef(posts, refs);
@@ -2318,7 +2325,7 @@ export function readPosts(
     status: "ok",
     charged_credits: 0,
     evidence_id: null,
-    summary: `${shown.total} texts fetched earlier for this site.${indexOnly ? " Pick the ones your questions need from `index` and read them by `refs`." : ""}`,
+    summary: `${about ?? `${shown.total} texts fetched earlier for this site.`}${indexOnly ? " Pick the ones your questions need from `index` and read them by `refs`." : ""}`,
     ...(shown.index ? { index: shown.index } : {}),
     records: shown.records,
     ...(shown.notShown.length ? { not_shown: shown.notShown } : {}),
@@ -2364,12 +2371,14 @@ async function handleQueryDataSource(
     const findings = await ports.siteResearch.getFindings(plan.host);
     // A number names a text whichever query brought it, one asked again since included; without
     // numbers it is what the question has now
-    const posts = storedPosts(refs ? findings : findings.filter((f) => f.state === "valid" && f.question === question));
+    const own = findings.filter((f) => f.state === "valid" && f.question === question);
+    const posts = storedPosts(refs ? findings : own);
+    const about = !refs && question === SITE_MENTIONS_QUESTION ? own[0]?.statement : null;
     return okOutcome({
       status: "done",
       plan_id: plan.id,
       question,
-      results: [readPosts(posts, refs, { from: offset ?? 0, limit: args.limit as number | undefined })],
+      results: [readPosts(posts, refs, { from: offset ?? 0, limit: args.limit as number | undefined }, { question, about })],
       charged_credits: 0,
       plan: { spent_credits: credits(plan.spentUnits), max_credits: credits(plan.maxUnits), items_used: 0 },
     });

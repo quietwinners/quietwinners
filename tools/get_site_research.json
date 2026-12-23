@@ -211,6 +211,14 @@
                   "required": ["page", "url", "text"]
                 }
               },
+              "posts": {
+                "type": "object",
+                "properties": {
+                  "question": { "$ref": "#/$defs/question_id" },
+                  "summary": { "type": "string" }
+                },
+                "required": ["question", "summary"]
+              },
               "not_there": {
                 "type": "array",
                 "items": {

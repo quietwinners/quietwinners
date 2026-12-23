@@ -186,8 +186,14 @@ for (const [id, q] of Object.entries(reg.questions)) {
     if (q.plan_only !== undefined && (q.plan_only !== true || q.fetch_mode !== 'auto_on_confirm')) {
       fail(`question ${id}: plan_only is true or left out, and needs fetch_mode auto_on_confirm`);
     }
+    // How many lookups it makes depends on the site: the quote covers this many, and unused ones come back.
+    if (q.max_items !== undefined && (q.fetch_mode !== 'auto_on_confirm' || !Number.isInteger(q.max_items) || q.max_items < 1)) {
+      fail(`question ${id}: "max_items" is a positive integer, and needs fetch_mode auto_on_confirm`);
+    }
+    // Its records are texts people wrote: query_data_source reads them again without items.
+    if (q.texts !== undefined && q.texts !== true) fail(`question ${id}: "texts" is true or left out`);
   } else {
-    for (const k of ['fetch_mode', 'override_params', 'plan_only', ...ON_DEMAND_ONLY]) {
+    for (const k of ['fetch_mode', 'override_params', 'plan_only', 'max_items', 'texts', ...ON_DEMAND_ONLY]) {
       if (k in q) fail(`question ${id}: "${k}" is only for data questions`);
     }
   }
@@ -687,7 +693,7 @@ out('|---|---|---|---|---|');
 for (const q of [...Q.values()].filter((x) => x.fetch)) {
   const src = reg.questions[q.id];
   out(
-    `| \`${q.id}\` | ${src.fetch_mode} | ${[src.requires_params, src.alternate_params].filter(Boolean).map((params) => params.join(', ')).join('; or ')} | ${[src.quote_items, ...Object.entries(src.quote_items_by_mode ?? {}).map(([mode, items]) => `${items} in ${mode}`)].filter((x) => x !== undefined).join(', ')} | ${(src.override_params ?? []).join(', ')} |`,
+    `| \`${q.id}\` | ${src.fetch_mode} | ${[src.requires_params, src.alternate_params].filter(Boolean).map((params) => params.join(', ')).join('; or ')} | ${[src.quote_items, ...Object.entries(src.quote_items_by_mode ?? {}).map(([mode, items]) => `${items} in ${mode}`), src.max_items && `at most ${src.max_items}`].filter((x) => x !== undefined).join(', ')} | ${(src.override_params ?? []).join(', ')} |`,
   );
 }
 out();

@@ -7,7 +7,7 @@ This unit covers five questions defining the real user base, job to be done, pri
 ## audience.job
 
 - **What to answer**: The situation and trigger that send people to the product, and the job they want finished (`@quick` and `@deep`). `value` is `text`. Deep `sub_items`: `trigger` (what prompts use), `job` (the task users want done).
-- **How to research**: Read `social.mentions` and `reviews_data.ratings` via `get_site_research` (`detail: "findings"`) first, then inspect homepage/use-case pages alongside community posts and reviews showing when and why users opened the product. Stop at `@quick` with the core job and trigger; separate `trigger` and `job` with user-backed quotes at `@deep`.
+- **How to research**: Read the posts in `social.site_mentions` and the reviews in `reviews_data.ratings` first (`query_data_source`, no `items`), then inspect homepage/use-case pages alongside community posts and reviews showing when and why users opened the product. Stop at `@quick` with the core job and trigger; separate `trigger` and `job` with user-backed quotes at `@deep`.
 - **Required sources**: `own_site`, `community`, `review_sites`.
 - **Status**: `supported` (`claim_type: "verified"`) when real user reports back the trigger and job (or site use cases line up cleanly with user feedback); `uncertain` (`claim_type: "self_reported"`, with `derivation`) when only landing-page copy exists with no independent user voice; `not_found` (`search_scope`) if neither clarifies the job.
 - **Pitfalls**: **When landing-page claims and real users disagree on the scenario, trust real users** and note the gap (expanded in `audience.claimed_vs_actual` at `@deep`). Skip generic jobs ("work faster"); name the concrete task ("print FDA-ready allergen labels right before packing weekend bakery boxes").
@@ -17,7 +17,7 @@ This unit covers five questions defining the real user base, job to be done, pri
 ## audience.replaced
 
 - **What to answer**: What users used or did before switching to this product (`@quick` and `@deep`). `value` is a `list` of `{ name, kind }`, where `kind` is `manual_work`, `older_tool`, `rival`, or `not_done`. Deep `sub_items`: `before`.
-- **How to research**: Check `social.mentions` via `get_site_research` (`detail: "findings"`), reviews, and "switched from" or "before using X" community threads; treat the site's own comparison copy only as a lead to check against users.
+- **How to research**: Check the posts in `social.site_mentions`, reviews, and "switched from" or "before using X" community threads; treat the site's own comparison copy only as a lead to check against users.
 - **Required sources**: `community`, `review_sites`, `own_site`.
 - **Status**: `supported` (`claim_type: "verified"`) when user posts or reviews name prior habits/tools; `uncertain` (`derivation`) when inferred only from the site's marketing; `not_found` (`search_scope`) when no prior workflow appears.
 - **Pitfalls**: Separate `manual_work` (hand-calculating spreadsheets/Word templates), `older_tool` (legacy desktop software), `rival` (direct modern competitor), and `not_done` (task previously skipped).

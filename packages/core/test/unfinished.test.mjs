@@ -214,20 +214,20 @@ test("what an on-demand source still costs shrinks with the research that is lef
     return Object.fromEntries(quote.onDemand.map((o) => [o.question, o.quoteItems]));
   };
   const fresh = items([]);
-  assert.equal(fresh["social.mentions"], 36);
+  assert.equal(fresh["social.mentions"], 16);
   assert.equal(fresh["traffic.rivals"], 5);
   // Never asked: the whole amount, however little research is left
-  assert.equal(items(research)["social.mentions"], 36);
+  assert.equal(items(research)["social.mentions"], 16);
 
   const half = research.slice(0, research.length / 2);
-  // Asked nine times and half the research left: no more than half of it, and never what was asked before
-  assert.equal(items([...half, "social.mentions"], { "social.mentions": 9 })["social.mentions"], 18);
-  assert.equal(items([...half, "social.mentions"], { "social.mentions": 30 })["social.mentions"], 6);
-  assert.equal(items([...half, "social.mentions"], { "social.mentions": 50 })["social.mentions"], undefined);
+  // Asked four times and half the research left: no more than half of it, and never what was asked before
+  assert.equal(items([...half, "social.mentions"], { "social.mentions": 4 })["social.mentions"], 8);
+  assert.equal(items([...half, "social.mentions"], { "social.mentions": 13 })["social.mentions"], 3);
+  assert.equal(items([...half, "social.mentions"], { "social.mentions": 20 })["social.mentions"], undefined);
   // All but one question answered: one more item
-  assert.equal(items([...research.slice(1), "social.mentions"], { "social.mentions": 9 })["social.mentions"], 1);
+  assert.equal(items([...research.slice(1), "social.mentions"], { "social.mentions": 4 })["social.mentions"], 1);
   // All research done: nothing more is asked
-  assert.equal(items([...research, "social.mentions"], { "social.mentions": 9 })["social.mentions"], undefined);
+  assert.equal(items([...research, "social.mentions"], { "social.mentions": 4 })["social.mentions"], undefined);
 
   // What was asked is read off the answers: one per item while they are fresh, and an answer to the
   // whole question leaves nothing to ask

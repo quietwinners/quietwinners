@@ -662,6 +662,7 @@ const messages: Readonly<Record<ReportMessage, string>> = {
   "question.store.reviews": "App 商店評論",
   "question.social.company_accounts": "品牌官方社群",
   "question.social.founder_accounts": "創辦人社群",
+  "question.social.site_mentions": "提到本站的貼文",
   "question.social.mentions": "社群提及",
   "question.team_data.headcount": "團隊規模",
   "question.team_data.distribution": "團隊職能",

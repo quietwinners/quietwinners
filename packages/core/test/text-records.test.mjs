@@ -155,7 +155,7 @@ describe("reviews", () => {
 
 describe("asking for people's words", () => {
   it("knows which questions return them", () => {
-    assert.deepEqual(textQuestions(), ["social.mentions", "store.reviews", "reviews_data.ratings"]);
+    assert.deepEqual(textQuestions(), ["social.mentions", "social.site_mentions", "store.reviews", "reviews_data.ratings"]);
     assert.ok(!hasTextRecords("traffic.rivals"));
   });
 
