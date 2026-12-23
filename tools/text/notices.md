@@ -20,9 +20,9 @@ An official teardown report exists for this site; use `official_report` to compa
 
 You already own the official Quiet Winners teardown report for this site; read it first with `get_teardown_report` (this quote is unchanged).
 
-## ACTIVE_PLAN_EXISTS
+## UNFINISHED_TEARDOWN
 
-You already have an active teardown plan for this site; pick it up with `get_site_research` instead of confirming a new plan.
+An earlier teardown of this site is not finished (`unfinished`): it stopped partway, or another conversation is running it now. What it found is kept and used unless the user starts over. Confirming here ends it.
 
 ## HANDS_ON_SKIPPED
 
@@ -46,7 +46,7 @@ Part of this request failed or was unavailable at no charge; the rest returned n
 
 ## PARTS_LEFT_OUT
 
-Some parts of this call arrived empty or misshapen and were left out; the rest was taken. `warnings` lists them first: send them again. A list that arrives empty twice gets through in a call of its own, written as JSON text.
+Parts that arrived empty or misshapen were left out; the rest was taken. Send again what `warnings` lists first, or name a figure in `remove_figures` to drop it. A list that arrives empty twice gets through on its own, written as JSON text.
 
 ## POSTS_NOT_RECORDED
 

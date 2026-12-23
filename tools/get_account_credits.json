@@ -102,5 +102,5 @@
   },
   "errors": ["INVALID_ARGUMENTS", "RATE_LIMITED", "INTERNAL_ERROR"],
   "notices": [],
-  "hints": ["RESUME_ACTIVE_PLAN"]
+  "hints": []
 }

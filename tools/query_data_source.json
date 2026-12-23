@@ -72,6 +72,7 @@
         }
       },
       "charged_credits": { "$ref": "#/$defs/credits" },
+      "billed_batches": { "type": "integer", "minimum": 0 },
       "plan": {
         "type": "object",
         "properties": {
@@ -90,6 +91,7 @@
     "PAT_DAILY_LIMIT_REACHED",
     "PLAN_NOT_FOUND",
     "PLAN_CLOSED",
+    "PLAN_REPLACED",
     "QUESTION_NOT_IN_PLAN",
     "SOURCE_ITEM_LIMIT_REACHED",
     "PLAN_CAP_REACHED",

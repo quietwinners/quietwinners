@@ -72,9 +72,9 @@ The price went up before confirmation, so nothing was charged. Share the new pri
 
 `max_credits` is outside the allowed range (`min_credits` to `max_credits`). Send the call with a cap inside that range.
 
-## PLAN_ALREADY_ACTIVE
+## TEARDOWN_ELSEWHERE
 
-You already have an active teardown plan for this site; resume it via `get_site_research` with the returned `plan_id`, or cancel it first.
+Since this quote, another conversation started or finished a teardown of this site (`state`), so nothing was confirmed or charged. `running`: call `plan_teardown` again and ask the user. `finished`: tell the user, with `url` if given.
 
 ## PLAN_NOT_FOUND
 
@@ -83,6 +83,10 @@ No teardown plan with this `plan_id` exists on your account; call `get_account_c
 ## PLAN_CLOSED
 
 This teardown plan is closed (`plan_status`) and cannot accept this call. When `plan_status` is `not_accepted`, no report can be saved; otherwise call `plan_teardown` to start a new plan reusing fresh findings.
+
+## PLAN_REPLACED
+
+The user went on with this site in another conversation, which ended this plan. What it recorded is kept; this call did nothing and cost nothing. Stop here: do not send it again or plan the site again. Tell the user in one plain sentence.
 
 ## PLAN_CAP_REACHED
 

@@ -33,6 +33,7 @@
         "maxItems": 30,
         "uniqueItems": true
       },
+      "since": { "type": "string" },
       "cursor": { "$ref": "#/$defs/cursor" },
       "limit": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 }
     },
@@ -144,6 +145,8 @@
               "required": ["question", "status"]
             }
           },
+          "unchanged": { "type": "integer", "minimum": 0 },
+          "mark": { "type": "string" },
           "ready_cards": { "type": "array", "items": { "$ref": "#/$defs/card_name" } },
           "cards_out": { "type": "array", "items": { "$ref": "#/$defs/card_name" } },
           "waiting_cards": {
@@ -207,6 +210,14 @@
                   },
                   "required": ["page", "url", "text"]
                 }
+              },
+              "posts": {
+                "type": "object",
+                "properties": {
+                  "question": { "$ref": "#/$defs/question_id" },
+                  "summary": { "type": "string" }
+                },
+                "required": ["question", "summary"]
               },
               "not_there": {
                 "type": "array",
@@ -283,7 +294,7 @@
     },
     "required": ["site", "plan", "coverage", "next_cursor"]
   },
-  "errors": ["INVALID_ARGUMENTS", "PLAN_NOT_FOUND", "RATE_LIMITED", "INTERNAL_ERROR"],
+  "errors": ["INVALID_ARGUMENTS", "PLAN_NOT_FOUND", "PLAN_REPLACED", "RATE_LIMITED", "INTERNAL_ERROR"],
   "notices": [],
-  "hints": ["DISPATCH_CARDS", "RECORD_MISSING_QUESTIONS", "RUN_JUDGMENT", "WRITE_FIGURES_FIRST", "COMPLETE_PLAN", "CHECK_TASK", "REPLAN", "INSPECT_OPERATOR_PROFILE"]
+  "hints": ["DISPATCH_CARDS", "READ_WHAT_CHANGED", "READ_CARD_EVIDENCE", "RECORD_MISSING_QUESTIONS", "RUN_JUDGMENT", "WRITE_FIGURES_FIRST", "COMPLETE_PLAN", "CHECK_TASK", "REPLAN", "INSPECT_OPERATOR_PROFILE"]
 }

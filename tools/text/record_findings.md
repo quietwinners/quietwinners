@@ -10,7 +10,7 @@ Save evidence and findings in your private Quiet Winners site research. For whoe
 
 Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back with a `reason_code`, and smaller parts that arrived broken are listed in `warnings`; the rest is saved: resend only those. Your own judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) go here too. Each question holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
 
-Returns a `summary`, `warnings`, the `evidence_id` of each evidence item, findings (`accepted`, or `rejected` with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), plan-wide `progress` and spend, `suggested_queries`, and `charged_credits`.
+Returns a `summary`, `warnings`, the `evidence_id` of each evidence item, findings (`accepted`, or `rejected` with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), `progress` (the plan's counts and spend; `missing` lists what your `card` still owes), `suggested_queries`, and `charged_credits`.
 
 Examples:
 ```json
@@ -24,7 +24,7 @@ Save evidence and findings in this self-hosted server's Quiet Winners site resea
 
 Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back with a `reason_code`, and smaller parts that arrived broken are listed in `warnings`; the rest is saved: resend only those. Your own judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) go here too. Each question holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
 
-Returns a `summary`, `warnings`, the `evidence_id` of each evidence item, findings (`accepted`, or `rejected` with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), plan-wide `progress`, and `suggested_queries`.
+Returns a `summary`, `warnings`, the `evidence_id` of each evidence item, findings (`accepted`, or `rejected` with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), `progress` (the plan's counts; `missing` lists what your `card` still owes), and `suggested_queries`.
 
 Examples:
 ```json
@@ -104,7 +104,7 @@ How that person is tied to the site, or what you checked.
 
 ### findings
 
-Batch of question answers to save (up to 25 per call); save as you go, every three to five answers. Omit when registering `evidence` alone first.
+Question answers to save (up to 25 per call). Send each one as soon as it is settled: the first shows whether the format is right, and nothing is lost if you are cut off. Omit when registering `evidence` alone first.
 
 ### findings[].finding_id
 

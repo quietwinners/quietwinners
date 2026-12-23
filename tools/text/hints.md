@@ -20,9 +20,9 @@ Call `get_teardown_report` when the user wants to read, preview, or unlock this 
 
 Suggest installing the Quiet Winners skill with `npx skills add quietwinners/quietwinners` so teardowns use the full research methods.
 
-## RESUME_ACTIVE_PLAN
+## ASK_ABOUT_UNFINISHED
 
-Call `get_site_research` with the active `plan_id` to check remaining gaps and pick up the existing plan.
+Unless the user just chose this, tell them where the `unfinished` teardown stands and ask before you confirm, even at 0 credits: finish it here, start over (`start_over`), or leave it to the other conversation if it was active minutes ago.
 
 ## CONFIRM_AFTER_USER_AGREES
 
@@ -43,6 +43,14 @@ Read the target site's homepage and pricing page while automatic data collects, 
 ## DISPATCH_CARDS
 
 Hand out every card nothing holds back at the same time: one research subagent per card with `runner` `subagent`, the rest yourself. Each card starts from `get_site_research` with `detail` `card` and its card name.
+
+## READ_WHAT_CHANGED
+
+When the next card returns, read the overview with these `args`: it lists only the answers recorded since this one. Leave `since` out to read all of it again, as after compaction.
+
+## READ_CARD_EVIDENCE
+
+Read this once before you research: the quotes behind the answers in `inputs`, to cite by number. With these `args` it leaves out what the card has no use for; follow `next_cursor` if there is one.
 
 ## CHECK_TASK
 
@@ -66,7 +74,7 @@ Send each file with `curl -sS -X PUT -H "Content-Type: <content_type>" --data-bi
 
 ## RECORD_MISSING_QUESTIONS
 
-Call `record_findings` to answer and save the plan's remaining questions, or yours when you work one card.
+Call `record_findings` to answer and save the questions still listed as `missing`.
 
 ## READ_METHOD_SECTION
 

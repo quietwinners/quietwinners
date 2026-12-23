@@ -104,12 +104,14 @@ test("a sentence shown in the overview or in a figure is cut at whole characters
       background: {},
       findings: [finding("pricing.plans", { statement })],
       evidenceOf: (f) => f.evidence,
+      recordedAt: () => 0,
       coverage: coverageOf(reg, [], now),
       sources: [],
       notes: foldNotes([]),
       planId: "p1",
       collecting: false,
       only: null,
+      since: null,
       now,
     }).answers[0].statement;
   assert.equal(row(emojiAt(319)), `${"a".repeat(318)}\u2026`);

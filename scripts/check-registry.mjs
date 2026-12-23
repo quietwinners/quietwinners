@@ -186,8 +186,14 @@ for (const [id, q] of Object.entries(reg.questions)) {
     if (q.plan_only !== undefined && (q.plan_only !== true || q.fetch_mode !== 'auto_on_confirm')) {
       fail(`question ${id}: plan_only is true or left out, and needs fetch_mode auto_on_confirm`);
     }
+    // How many lookups it makes depends on the site: the quote covers this many, and unused ones come back.
+    if (q.max_items !== undefined && (q.fetch_mode !== 'auto_on_confirm' || !Number.isInteger(q.max_items) || q.max_items < 1)) {
+      fail(`question ${id}: "max_items" is a positive integer, and needs fetch_mode auto_on_confirm`);
+    }
+    // Its records are texts people wrote: query_data_source reads them again without items.
+    if (q.texts !== undefined && q.texts !== true) fail(`question ${id}: "texts" is true or left out`);
   } else {
-    for (const k of ['fetch_mode', 'override_params', 'plan_only', ...ON_DEMAND_ONLY]) {
+    for (const k of ['fetch_mode', 'override_params', 'plan_only', 'max_items', 'texts', ...ON_DEMAND_ONLY]) {
       if (k in q) fail(`question ${id}: "${k}" is only for data questions`);
     }
   }
@@ -350,6 +356,31 @@ for (const [id, fact] of Object.entries(reg.shared_facts ?? {})) {
     if (!q) fail(`${where}: unknown question "${user}" in used_by`);
     else if (!AGENT_KINDS.has(q.kind)) fail(`${where}: ${user} is not a question the agent answers`);
     else if (q.unit === owner?.unit) fail(`${where}: ${user} is in the same unit as ${owner.id}; its card reads it anyway`);
+  }
+}
+
+// Answers worth reading before a question: of other units, and not ones its rules bring along already.
+for (const [id, targets] of Object.entries(reg.read_first ?? {})) {
+  const where = `read_first.${id}`;
+  const q = Q.get(id);
+  if (!q) fail(`${where}: unknown question`);
+  else if (!AGENT_KINDS.has(q.kind)) fail(`${where}: not a question the agent answers`);
+  if (!Array.isArray(targets) || !targets.length) {
+    fail(`${where}: must be a non-empty list of questions`);
+    continue;
+  }
+  if (new Set(targets).size !== targets.length) fail(`${where}: names a question twice`);
+  const known = new Set([
+    ...[...(reg.rules ?? []), ...(reg.context ?? [])]
+      .filter((r) => r.when?.split('@')[0] === id)
+      .flatMap((r) => [...requirement(r.needs ?? r.uses, where).keys()]),
+    ...Object.values(reg.shared_facts ?? {}).filter((f) => f.used_by?.includes(id)).map((f) => f.collected_by),
+  ]);
+  for (const target of targets) {
+    const t = Q.get(target);
+    if (!t) fail(`${where}: unknown question "${target}"`);
+    else if (t.unit === q?.unit) fail(`${where}: ${target} is in the same unit; its card reads it anyway`);
+    else if (known.has(target)) fail(`${where}: ${target} comes with its rules already`);
   }
 }
 
@@ -662,7 +693,7 @@ out('|---|---|---|---|---|');
 for (const q of [...Q.values()].filter((x) => x.fetch)) {
   const src = reg.questions[q.id];
   out(
-    `| \`${q.id}\` | ${src.fetch_mode} | ${[src.requires_params, src.alternate_params].filter(Boolean).map((params) => params.join(', ')).join('; or ')} | ${[src.quote_items, ...Object.entries(src.quote_items_by_mode ?? {}).map(([mode, items]) => `${items} in ${mode}`)].filter((x) => x !== undefined).join(', ')} | ${(src.override_params ?? []).join(', ')} |`,
+    `| \`${q.id}\` | ${src.fetch_mode} | ${[src.requires_params, src.alternate_params].filter(Boolean).map((params) => params.join(', ')).join('; or ')} | ${[src.quote_items, ...Object.entries(src.quote_items_by_mode ?? {}).map(([mode, items]) => `${items} in ${mode}`), src.max_items && `at most ${src.max_items}`].filter((x) => x !== undefined).join(', ')} | ${(src.override_params ?? []).join(', ')} |`,
   );
 }
 out();
@@ -675,6 +706,14 @@ out('|---|---|---|');
 for (const fact of Object.values(reg.shared_facts ?? {})) {
   out(`| ${fact.title} | \`${fact.collected_by}\` | ${fact.used_by.map((id) => `\`${id}\``).join(', ')} |`);
 }
+out();
+out('## Answers worth reading first');
+out();
+out('Whoever works the question on the left starts from these answers too, when they are in. A plan never adds them, and no card waits for them.');
+out();
+out('| question | reads |');
+out('|---|---|');
+for (const [id, targets] of Object.entries(reg.read_first ?? {})) out(`| \`${id}\` | ${targets.map((t) => `\`${t}\``).join(', ')} |`);
 out();
 out('## Containment');
 out();

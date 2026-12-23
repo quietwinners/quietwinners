@@ -7,6 +7,7 @@ import {
   MCP_CONTRACT,
   MCP_TOOL_NAMES,
   type McpErrorCode,
+  mcpErrorEntry,
   mcpToolDefinition,
   type McpToolName,
   mcpToolTerms,
@@ -29,11 +30,13 @@ import { buildBaseline, type SiteVisit } from "./baseline.js";
 import {
   cardOpenedEntry,
   asCardInput,
+  cardEvidenceArgs,
   cardInputs,
   foldNotes,
   isAgentQuestion,
   judgmentInputSignatures,
   notesFor,
+  openForCard,
   pickCard,
   type PlanNoteEntry,
   planRefs,
@@ -49,6 +52,7 @@ import {
   outlivedDirections,
   candidateDirections,
   coverageOf,
+  itemsAnswered,
   findingIsFresh,
   requirementGaps,
   type SiteResearchCoverage,
@@ -94,6 +98,7 @@ import {
   JUDGMENT_RUNS_LIMIT,
   JUDGMENT_UNITS,
   judgmentInputs,
+  judgmentReads,
   judgmentsReadyToRun,
   type JudgmentUnit,
   missingInputs,
@@ -111,19 +116,23 @@ import {
   okOutcome,
   taskFailedOutcome,
 } from "./outcome.js";
-import { buildOverview } from "./overview.js";
+import { buildOverview, nextOverviewArgs, readMark } from "./overview.js";
 import { type CanonicalParams, canonicalParams, checkQueryItems, stableParamsJson } from "./params.js";
 import {
   agentQuestionCount,
   capRangeUnits,
   confirmPlanProblems,
+  type HostCaps,
   hostEffortMinutes,
   hostEffortTokens,
   isLongWithoutSubagents,
   normalizeScope,
   planCards,
   planDelta,
+  type PlanScope,
+  presentAutoSource,
   presentCard,
+  type PriceList,
   proposedCapUnits,
   quotePlan,
   scopeRequirement,
@@ -134,6 +143,7 @@ import {
   hasTextRecords,
   isPostRef,
   listedValue,
+  listPosts,
   postAnswer,
   postEvidenceLine,
   type PostRecord,
@@ -141,6 +151,7 @@ import {
   mentionsNotCovered,
   postPage,
   postsByRef,
+  SITE_MENTIONS_QUESTION,
   textQuestions,
 } from "./posts.js";
 import {
@@ -240,6 +251,14 @@ import {
 import { readerProblems, readerWarnings } from "./readerChecks.js";
 import { looseEndWarnings, openQuestionsReminder, selfReportedWarnings } from "./researchChecks.js";
 import { validateToolArguments, withoutEmptyFields } from "./schema.js";
+import {
+  askedScope,
+  changedSinceQuote,
+  notesTakenOver,
+  planEnded,
+  presentUnfinished,
+  questionsToLookUpAgain,
+} from "./unfinished.js";
 import {
   AGENT_KINDS,
   closeRequirement,
@@ -443,23 +462,28 @@ async function handlePlanTeardown(
 ): Promise<McpToolOutcome> {
   const site = requireSite(args.site);
   const hostCaps = args.host_capabilities as { browser: boolean; subagents: boolean };
-  const scoped = normalizeScope(reg, {
-    mode: args.mode as string | undefined,
-    focus: args.focus as string[] | undefined,
-    forceRefreshQuestions: args.force_refresh_questions as string[] | undefined,
-  });
+  const open = await ports.siteResearch.findOpenPlan(site.host);
+  const scoped = askedScope(
+    reg,
+    {
+      mode: args.mode as string | undefined,
+      focus: args.focus as string[] | undefined,
+      forceRefreshQuestions: args.force_refresh_questions as string[] | undefined,
+      startOver: args.start_over === true,
+    },
+    open,
+  );
   if (!scoped.ok) throw new McpToolError("INVALID_ARGUMENTS", { fields: scoped.problems });
   if (ports.siteResearch.isSiteRestricted && (await ports.siteResearch.isSiteRestricted(site.host))) {
     throw new McpToolError("SITE_RESTRICTED");
   }
 
   const now = ports.clock.now();
-  const [findings, onBoard, prices, balance, open, official] = await Promise.all([
+  const [findings, onBoard, prices, balance, official] = await Promise.all([
     ports.siteResearch.getFindings(site.host),
     ports.siteResearch.isOnBoard ? ports.siteResearch.isOnBoard(site.host) : Promise.resolve(false),
     ports.billing.priceList(reg),
     ports.billing.balanceUnits(),
-    ports.siteResearch.findOpenPlan(site.host),
     ports.siteResearch.officialReportInfo
       ? ports.siteResearch.officialReportInfo(site.host)
       : Promise.resolve({ exists: false, purchased: false, published_at: null, price_credits: null }),
@@ -471,13 +495,8 @@ async function handlePlanTeardown(
     if (pre.verdict === "restricted") throw new McpToolError("SITE_RESTRICTED");
   }
 
-  const coverage = coverageOf(reg, findings, now);
-  const scopeReq = scopeRequirement(reg, scoped.scope, hostCaps);
-  const delta = planDelta(reg, scopeReq, (q) => coverage.level(q), {
-    forceRefreshQuestions: scoped.scope.forceRefreshQuestions,
-  });
-  const quote = quotePlan(reg, scopeReq, delta, prices, undefined, scoped.scope.mode);
-  const cards = planCards(reg, delta, hostCaps);
+  const work = planWork(reg, { scope: scoped.scope, hostCaps, findings, open, prices, now });
+  const { scopeReq, delta, quote, cards } = work;
 
   const range = capRangeUnits(quote);
   let maxUnits = range.max;
@@ -497,6 +516,7 @@ async function handlePlanTeardown(
     {
       host: site.host,
       scope: scoped.scope,
+      replaces: open?.id ?? null,
       hostCaps,
       skillVersion: skill,
       quoteUnits: quote.totalUnits,
@@ -525,10 +545,7 @@ async function handlePlanTeardown(
   if (official.purchased) notices.push(notice("OFFICIAL_REPORT_PURCHASED", "official_report"));
   else if (official.exists) notices.push(notice("OFFICIAL_REPORT_AVAILABLE", "official_report"));
   if (official.exists) next.push(nextStep("READ_OFFICIAL_REPORT", { site: site.host }));
-  if (open) {
-    notices.push(notice("ACTIVE_PLAN_EXISTS"));
-    next.push(nextStep("RESUME_ACTIVE_PLAN", { site: site.host, plan_id: open.id }));
-  }
+  if (open) notices.push(notice("UNFINISHED_TEARDOWN", "unfinished"));
   if (scopeReq.handsOn === "skipped_no_browser") {
     notices.push(notice("HANDS_ON_SKIPPED", "scope.hands_on"));
   }
@@ -538,9 +555,13 @@ async function handlePlanTeardown(
   if (isLongWithoutSubagents(cards, hostCaps)) {
     notices.push(notice("LONG_RUN_WITHOUT_SUBAGENTS", "host_effort"));
   }
-  next.push(
-    nextStep(quote.totalUnits === 0 ? "CONFIRM_FREE_PLAN" : "CONFIRM_AFTER_USER_AGREES", { action: "confirm" }),
-  );
+  // Confirming ends the unfinished teardown, so that one is asked about whatever this one costs
+  const confirmStep = open
+    ? "ASK_ABOUT_UNFINISHED"
+    : quote.totalUnits === 0
+      ? "CONFIRM_FREE_PLAN"
+      : "CONFIRM_AFTER_USER_AGREES";
+  next.push(nextStep(confirmStep, { action: "confirm" }));
 
   return okOutcome(
     {
@@ -562,11 +583,7 @@ async function handlePlanTeardown(
         runner: c.runner,
         step: c.step,
       })),
-      auto_fetched_on_confirm: quote.auto.map((a) => ({
-        question: a.question,
-        credits: credits(a.units),
-        reused: a.reused,
-      })),
+      auto_fetched_on_confirm: quote.auto.map((a) => presentAutoSource(a, credits)),
       agent_triggered_sources: quote.onDemand.map((o) => ({
         question: o.question,
         needs: o.needs,
@@ -596,6 +613,7 @@ async function handlePlanTeardown(
         minutes_low: effortTime.low,
         minutes_high: effortTime.high,
       },
+      ...(open ? { unfinished: unfinishedTeardown(reg, open, work, { findings, now }) } : {}),
       official_report: official,
       plan_token: token,
       plan_token_expires_at: expiresAt.toISOString(),
@@ -604,6 +622,86 @@ async function handlePlanTeardown(
     { notices, next },
   );
 }
+
+/**
+ * What a plan for this scope has to do and what it costs, with what is known about the site by now.
+ * A quote and the plan made from it both come from here.
+ */
+function planWork(
+  reg: Registry,
+  input: {
+    scope: PlanScope;
+    hostCaps: HostCaps;
+    findings: readonly StoredFinding[];
+    /** The site's open plan, which the new one takes over from. */
+    open: StoredPlan | null;
+    prices: PriceList;
+    now: Date;
+  },
+) {
+  const { scope, hostCaps, open, prices, now } = input;
+  const findings = input.findings.filter((f) => f.state === "valid");
+  const coverage = coverageOf(reg, findings, now);
+  const scopeReq = scopeRequirement(reg, scope, hostCaps);
+  const unfinished = open && { id: open.id, lookUpAgain: open.scope.force_refresh_questions };
+  const lookUpAgain = questionsToLookUpAgain(reg, scope, scopeReq, unfinished, findings);
+  const asked = itemsAnswered(reg, unfinished ? countedFindings(findings, unfinished) : findings, now);
+  const quoteFor = (again: readonly string[]) => {
+    const delta = planDelta(reg, scopeReq, (q) => coverage.level(q), { forceRefreshQuestions: again });
+    return {
+      delta,
+      quote: quotePlan(reg, scopeReq, delta, prices, undefined, scope.mode, asked),
+      cards: planCards(reg, delta, hostCaps),
+    };
+  };
+  return { scope, scopeReq, lookUpAgain, quoteFor, ...quoteFor(lookUpAgain) };
+}
+
+/** The unfinished teardown as a quote for the same site describes it. */
+function unfinishedTeardown(
+  reg: Registry,
+  open: StoredPlan,
+  work: ReturnType<typeof planWork>,
+  { findings, now }: { findings: readonly StoredFinding[]; now: Date },
+): Record<string, unknown> {
+  const { scope, scopeReq } = work;
+  const everything = work.quoteFor([...scopeReq.required.keys(), ...scopeReq.background.keys()]);
+  return presentUnfinished(
+    {
+      mode: open.mode,
+      focus: open.focus,
+      required: open.scope.required,
+      startedAt: new Date(open.createdAt),
+      lastActiveAt: new Date(open.lastActiveAt),
+    },
+    {
+      coverage: coverageOf(reg, planFindings(open, findings.filter((f) => f.state === "valid")), now),
+      spentCredits: credits(open.spentUnits),
+      startOver: {
+        credits: credits(everything.quote.totalUnits),
+        maxCredits: credits(capRangeUnits(everything.quote).max),
+        minutes: hostEffortMinutes({ cards: everything.cards, mode: scope.mode }),
+      },
+      now,
+    },
+  );
+}
+
+/** Why a quote cannot be confirmed any more, with the link to the report when there is one. */
+async function teardownElsewhere(
+  ports: CorePorts,
+  state: "running" | "finished",
+  finished: StoredPlan | null,
+): Promise<McpToolError> {
+  const saved = state === "finished" && finished ? await ports.siteResearch.findTeardownByPlan(finished.id) : null;
+  return new McpToolError("TEARDOWN_ELSEWHERE", {
+    state,
+    ...(saved ? { url: teardownUrl(ports, saved.id, saved.host) } : {}),
+  });
+}
+
+const teardownUrl = (ports: CorePorts, id: string, host: string): string =>
+  ports.siteResearch.teardownUrl?.(id, host) ?? `http://127.0.0.1:3478/teardowns/${id}`;
 
 const IN_FLIGHT_CONFIRMS = new WeakMap<CorePorts, Map<string, Promise<McpToolOutcome>>>();
 
@@ -617,12 +715,7 @@ function getInFlightConfirms(ports: CorePorts): Map<string, Promise<McpToolOutco
 }
 
 function outcomeFromExistingPlan(existing: StoredPlan): McpToolOutcome | null {
-  if (!isOpenPlanStatus(existing.status)) {
-    throw new McpToolError("PLAN_CLOSED", {
-      plan_id: existing.id,
-      plan_status: existing.status,
-    });
-  }
+  if (!isOpenPlanStatus(existing.status)) throw planEnded(existing);
   if (existing.confirmResponse) {
     return okOutcome(existing.confirmResponse, { notices: [notice("CACHED_RESULT")] });
   }
@@ -657,9 +750,7 @@ async function handleConfirmTeardownPlan(
         { notices: [notice("CACHED_RESULT")] },
       );
     }
-    if (!isOpenPlanStatus(plan.status)) {
-      throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
-    }
+    if (!isOpenPlanStatus(plan.status)) throw planEnded(plan);
     if (
       plan.status === "collecting" ||
       (plan.status === "awaiting_budget" && plan.collectionFinishedAt === null)
@@ -675,9 +766,7 @@ async function handleConfirmTeardownPlan(
       });
     }
     const nextState = nextPlanStatus(plan.status, { type: "complete" });
-    if (!nextState.ok) {
-      throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
-    }
+    if (!nextState.ok) throw planEnded(plan);
     const released = Math.max(0, plan.reservedUnits - plan.spentUnits);
     if (released > 0) await ports.billing.release(plan.id, released);
     await ports.siteResearch.updatePlan(plan.id, {
@@ -698,9 +787,7 @@ async function handleConfirmTeardownPlan(
     const plan = await ports.siteResearch.findPlanById(planId);
     if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
     const nextState = nextPlanStatus(plan.status, { type: "cancel" });
-    if (!nextState.ok) {
-      throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
-    }
+    if (!nextState.ok) throw planEnded(plan);
     const released = Math.max(0, plan.reservedUnits - plan.spentUnits);
     if (released > 0) await ports.billing.release(plan.id, released);
     await ports.siteResearch.updatePlan(plan.id, {
@@ -721,9 +808,7 @@ async function handleConfirmTeardownPlan(
     const code = String(args.confirm_code ?? "");
     const plan = await ports.siteResearch.findPlanById(planId);
     if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
-    if (!isOpenPlanStatus(plan.status)) {
-      throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
-    }
+    if (!isOpenPlanStatus(plan.status)) throw planEnded(plan);
     const verified = await ports.billing.verifyCapCode(plan.id, code, now);
     if (!verified.ok) throw new McpToolError("CONFIRM_CODE_INVALID");
     const nextState = nextPlanStatus(plan.status, {
@@ -787,33 +872,37 @@ async function executeConfirmPlan(
     throw new McpToolError("SITE_RESTRICTED");
   }
 
-  const existingOpen = await ports.siteResearch.findOpenPlan(payload.host);
-  if (existingOpen) {
-    throw new McpToolError("PLAN_ALREADY_ACTIVE", {
-      plan_id: existingOpen.id,
-      site: payload.host,
-    });
-  }
-
   const scoped = normalizeScope(reg, {
     mode: payload.scope.mode ?? undefined,
     focus: payload.scope.focus,
     forceRefreshQuestions: payload.scope.forceRefreshQuestions,
+    startOver: payload.scope.startOver,
   });
   if (!scoped.ok) throw new McpToolError("INVALID_ARGUMENTS", { fields: scoped.problems });
+
+  // Data the open plan is bringing in right now is here soon: wait for it, so nothing is fetched twice
+  const collecting = await ports.siteResearch.findOpenPlan(payload.host);
+  if (collecting) await getInFlightConfirms(ports).get(collecting.tokenJti)?.catch(() => undefined);
+  const [named, open] = await Promise.all([
+    payload.replaces ? ports.siteResearch.findPlanById(payload.replaces) : null,
+    ports.siteResearch.findOpenPlan(payload.host),
+  ]);
+  const changed = changedSinceQuote(scoped.scope, named, open);
+  if (changed) throw await teardownElsewhere(ports, changed, named);
 
   const [findings, prices, balance] = await Promise.all([
     ports.siteResearch.getFindings(payload.host),
     ports.billing.priceList(reg),
     ports.billing.balanceUnits(),
   ]);
-  const coverage = coverageOf(reg, findings, now);
-  const scopeReq = scopeRequirement(reg, scoped.scope, payload.hostCaps);
-  const delta = planDelta(reg, scopeReq, (q) => coverage.level(q), {
-    forceRefreshQuestions: scoped.scope.forceRefreshQuestions,
+  const { scopeReq, delta, quote, cards, lookUpAgain } = planWork(reg, {
+    scope: scoped.scope,
+    hostCaps: payload.hostCaps,
+    findings,
+    open,
+    prices,
+    now,
   });
-  const quote = quotePlan(reg, scopeReq, delta, prices, undefined, scoped.scope.mode);
-  const cards = planCards(reg, delta, payload.hostCaps);
 
   if (quote.totalUnits > payload.quoteUnits) {
     const freshRange = capRangeUnits(quote);
@@ -822,6 +911,7 @@ async function executeConfirmPlan(
       {
         host: payload.host,
         scope: scoped.scope,
+        replaces: open?.id ?? null,
         hostCaps: payload.hostCaps,
         quoteUnits: quote.totalUnits,
         reserveUnits: quote.autoUnits,
@@ -905,19 +995,19 @@ async function executeConfirmPlan(
       background: levelsRecord(scopeReq.background),
       not_tested: levelsRecord(scopeReq.notTested),
       cards,
-      ...(payload.scope.forceRefreshQuestions?.length
-        ? { force_refresh_questions: [...payload.scope.forceRefreshQuestions] }
-        : {}),
-      notes: [],
+      ...(lookUpAgain.length ? { force_refresh_questions: lookUpAgain } : {}),
+      notes: open && !scoped.scope.startOver ? notesTakenOver(open.scope.notes) : [],
     },
     taskId,
     confirmResponse: responseValue,
     collectionFinishedAt: null,
+    lastActiveAt: now.toISOString(),
     createdAt: now.toISOString(),
     closedAt: null,
   };
+  let created: boolean;
   try {
-    await ports.siteResearch.createPlan(plan);
+    created = await ports.siteResearch.createPlan(plan, { replaces: open?.id ?? null });
   } catch (err) {
     // Handle cross-process races where another caller persisted the same token_jti first.
     const raced = await ports.siteResearch.findPlanByJti(payload.jti);
@@ -928,6 +1018,16 @@ async function executeConfirmPlan(
     }
     throw err;
   }
+  if (!created) {
+    if (quote.autoUnits > 0) await ports.billing.release(planId, quote.autoUnits);
+    const [then, now] = await Promise.all([
+      named && ports.siteResearch.findPlanById(named.id),
+      ports.siteResearch.findOpenPlan(payload.host),
+    ]);
+    throw await teardownElsewhere(ports, changedSinceQuote(scoped.scope, then, now) ?? "running", then);
+  }
+  const unspent = open ? Math.max(0, open.reservedUnits - open.spentUnits) : 0;
+  if (unspent > 0) await ports.billing.release(open!.id, unspent);
 
   const planSources: StoredPlanSource[] = quote.auto.map((a) => ({
     planId,
@@ -951,6 +1051,20 @@ async function executeConfirmPlan(
   }
   try {
     const batch = await ports.dataFetcher.collectAuto(site, toCollect);
+    const current = await ports.siteResearch.findPlanById(planId);
+    if (current?.status === "replaced") {
+      // The user went on in another conversation meanwhile. The plan made there fetches its own data,
+      // so what came back here is dropped rather than recorded a second time.
+      const ended = planEnded(current);
+      await ports.siteResearch.saveTask({
+        id: taskId,
+        tool: "confirm_teardown_plan",
+        status: "failed",
+        error: { code: ended.code, retryable: false, message: mcpErrorEntry(ended.code).message, data: ended.data },
+        createdAt: now.toISOString(),
+      });
+      return ended.toOutcome();
+    }
     if (batch.admissionRejected) {
       if (quote.autoUnits > 0) await ports.billing.release(planId, quote.autoUnits);
       await ports.siteResearch.updatePlan(planId, {
@@ -1031,6 +1145,7 @@ async function executeConfirmPlan(
         await ports.siteResearch.updatePlanSource(planId, src.question, {
           status: item.status,
           asOf: asOfToday,
+          ...(item.note ? { error: item.note } : {}),
         });
         const charged = item.status === "ok" || item.status === "not_found" ? src.priceUnits : 0;
         spent += charged;
@@ -1040,6 +1155,7 @@ async function executeConfirmPlan(
           collectedEntry(src.question, item.status === "not_applicable" ? "not_applicable" : "ok", {
             units: charged,
             evidenceId: evRows[0]?.no ?? null,
+            note: item.note,
           }),
         );
       }
@@ -1157,6 +1273,7 @@ async function handleGetSiteResearch(
     if (!plan || plan.host !== site.host) {
       throw new McpToolError("PLAN_NOT_FOUND", { plan_id: args.plan_id.slice(0, 64) });
     }
+    if (plan.status === "replaced") throw planEnded(plan);
   } else {
     plan = await ports.siteResearch.findOpenPlan(site.host);
   }
@@ -1226,8 +1343,8 @@ async function handleGetSiteResearch(
                 question: s.question,
                 status,
                 as_of: s.asOf,
-                // The reason a source has no data, such as which provider key would supply it.
-                ...(status === "failed" && s.error ? { note: s.error } : {}),
+                // Why a source has no data, or lacks part of it, such as which provider key would supply it.
+                ...(s.error && status !== "pending" ? { note: s.error } : {}),
               };
             }),
           available_blocks: [...(await drawableBlocks(ports, reg, site.host))].map(
@@ -1288,20 +1405,29 @@ async function handleGetSiteResearch(
       now,
     };
     if (args.detail === "overview") {
-      value.overview = planOverview(ports, reg, board, only);
+      value.overview = planOverview(ports, reg, board, { only, since: readMark(args.since) });
     } else {
-      value.card = await cardPack(ports, reg, board, args, only);
+      const card = await cardPack(ports, reg, board, args, only);
+      value.card = card;
+      if (!args.plan_id) return okOutcome(value);
       if (isOpenPlanStatus(plan.status)) await noteCardOpened(ports, reg, plan, args.card, only);
       // A card's own next step is its research; the plan's next steps belong to the main agent.
-      return okOutcome(value);
+      const evidence = cardEvidenceArgs(reg, card, { site: site.host, planId: plan.id });
+      return okOutcome(value, evidence ? { next: [nextStep("READ_CARD_EVIDENCE", evidence)] } : {});
     }
   }
 
   const next: McpNextStep[] = [];
-  const readyCards = (value.overview as { ready_cards?: string[] } | undefined)?.ready_cards ?? [];
-  if (plan && isOpenPlanStatus(plan.status) && readyCards.length) {
-    // The overview names the cards; these are the arguments every one of them starts with
-    next.push(nextStep("DISPATCH_CARDS", { site: site.host, plan_id: plan.id }));
+  // Found by the site alone, the plan may be another conversation's: it is shown, not handed on
+  if (!args.plan_id) return okOutcome(value);
+  const overview = value.overview as Record<string, unknown> | undefined;
+  if (plan && isOpenPlanStatus(plan.status) && overview) {
+    if ((overview.ready_cards as string[]).length) {
+      // The overview names the cards; these are the arguments every one of them starts with
+      next.push(nextStep("DISPATCH_CARDS", { site: site.host, plan_id: plan.id }));
+    }
+    const later = nextOverviewArgs(overview, { site: site.host, planId: plan.id });
+    if (later) next.push(nextStep("READ_WHAT_CHANGED", later));
   }
   if (plan) {
     if (plan.status === "collecting" && plan.taskId) {
@@ -1397,15 +1523,17 @@ function planOverview(
   ports: CorePorts,
   reg: Registry,
   board: PlanBoard,
-  only: ReadonlySet<string> | null,
+  shown: { only: ReadonlySet<string> | null; since: number | null },
 ): Record<string, unknown> {
   const { plan } = board;
   return buildOverview(reg, {
+    ...shown,
     cards: plan.scope.cards,
     required: plan.scope.required,
     background: plan.scope.background,
     findings: board.findings,
     evidenceOf: (f) => f.evidenceNos,
+    recordedAt: (f) => Date.parse(f.recordedAt),
     coverage: board.coverage,
     sources: [
       // Asked for on demand and not returned; an automatic source of the same question says more
@@ -1419,7 +1547,6 @@ function planOverview(
     notes: board.notes,
     planId: plan.id,
     collecting: plan.status === "collecting",
-    only,
     serverReadsInputs: !ports.judgmentRunner.unjudgedOnly,
     now: board.now,
   });
@@ -1574,9 +1701,7 @@ async function handleRecordFindings(
 
   const plan = await ports.siteResearch.findPlanById(planId);
   if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
-  if (!isOpenPlanStatus(plan.status)) {
-    throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
-  }
+  if (!isOpenPlanStatus(plan.status)) throw planEnded(plan);
 
   const unknownLeads = settleProblems(foldNotes(plan.scope.notes), settle);
   if (unknownLeads.length) {
@@ -1723,6 +1848,7 @@ async function handleRecordFindings(
   const postsSearched =
     plan.spentUnits + searchUnits > plan.maxUnits ||
     outcomes.has(POSTS_QUESTION) ||
+    outcomes.get(SITE_MENTIONS_QUESTION) === "answered" ||
     !planQuestions.has(POSTS_QUESTION) ||
     !(await answerableData(ports, reg, [POSTS_QUESTION]))(POSTS_QUESTION);
 
@@ -1998,11 +2124,13 @@ async function handleRecordFindings(
   const cov = coverageOf(reg, planFindings(plan, updatedFindings), now);
   const required = requirementFrom(plan.scope.required);
   const { answered, missing } = requirementGaps(required, cov, await serverFailures(ports, reg, plan, cov));
+  const own = openForCard(missing, plan.scope.cards, foldNotes(plan.scope.notes), card);
 
   const next: McpNextStep[] = [];
-  if (missing.size) {
+  if (own.size) {
     next.push(nextStep("RECORD_MISSING_QUESTIONS", { plan_id: plan.id }));
-  } else {
+  } else if (!missing.size) {
+    // While other cards are at work, a card with all its questions answered is simply done
     next.push(nextStep("CHECK_SITE_RESEARCH", { site: plan.host, plan_id: plan.id }));
   }
   const rejectedEvidence = evidenceOut.filter((e) => e.evidence_id === null).length;
@@ -2032,7 +2160,7 @@ async function handleRecordFindings(
       progress: {
         done: answered,
         total: required.size,
-        missing: refsWithLevel(missing),
+        missing: refsWithLevel(own),
         spent_credits: credits(plan.spentUnits),
         max_credits: credits(plan.maxUnits),
       },
@@ -2196,16 +2324,25 @@ export function shownPosts(
   };
 }
 
-/** The result item for texts a site's queries already brought: the ones with these numbers, or all of them. */
+/**
+ * The result item for texts a site's queries already brought: the ones with these numbers, or all of
+ * them, which for many posts is their index alone.
+ */
 export function readPosts(
   posts: readonly PostRecord[],
   refs: readonly string[] | null,
   page: { from: number; limit?: number },
+  /** The question asked; with `about`, what its own answer says, when its texts came from one lookup. */
+  asked: { question: string; about?: string | null },
 ): Record<string, unknown> {
-  if (!refs && !posts.length) {
-    throw new McpToolError("INVALID_ARGUMENTS", {
-      fields: [{ path: "items", problem: "nothing was fetched for this question yet; send items to look up" }],
-    });
+  const { question, about } = asked;
+  // An answer that found nothing is still an answer
+  if (!refs && !posts.length && !about) {
+    const problem =
+      question === SITE_MENTIONS_QUESTION
+        ? `no posts are in: the searches are still running or failed (\`auto_data\` in \`get_site_research\` says which). Search with \`${POSTS_QUESTION}\` instead`
+        : "nothing was fetched for this question yet; send items to look up";
+    throw new McpToolError("INVALID_ARGUMENTS", { fields: [{ path: "items", problem }] });
   }
   // Everything there is: a post that several searches found counts once, with all the comments read on it
   const { records, unknown } = postsByRef(posts, refs);
@@ -2217,13 +2354,14 @@ export function readPosts(
       })),
     });
   }
-  const shown = postPage(records, { ...page, index: !refs });
+  const shown = refs ? postPage(records, page) : listPosts(records, page);
+  const indexOnly = shown.index !== undefined && !shown.records.length;
   return {
     item: refs ? { refs: [...refs] } : {},
     status: "ok",
     charged_credits: 0,
     evidence_id: null,
-    summary: `${shown.total} texts fetched earlier for this site.`,
+    summary: `${about ?? `${shown.total} texts fetched earlier for this site.`}${indexOnly ? " Pick the ones your questions need from `index` and read them by `refs`." : ""}`,
     ...(shown.index ? { index: shown.index } : {}),
     records: shown.records,
     ...(shown.notShown.length ? { not_shown: shown.notShown } : {}),
@@ -2247,9 +2385,7 @@ async function handleQueryDataSource(
 
   const plan = await ports.siteResearch.findPlanById(planId);
   if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
-  if (!isOpenPlanStatus(plan.status)) {
-    throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
-  }
+  if (!isOpenPlanStatus(plan.status)) throw planEnded(plan);
 
   const paramProblems = args.items === undefined ? [] : [...checkQueryItems(reg, question, rawItems)];
   const paging = args.cursor !== undefined || args.limit !== undefined;
@@ -2271,12 +2407,14 @@ async function handleQueryDataSource(
     const findings = await ports.siteResearch.getFindings(plan.host);
     // A number names a text whichever query brought it, one asked again since included; without
     // numbers it is what the question has now
-    const posts = storedPosts(refs ? findings : findings.filter((f) => f.state === "valid" && f.question === question));
+    const own = findings.filter((f) => f.state === "valid" && f.question === question);
+    const posts = storedPosts(refs ? findings : own);
+    const about = !refs && question === SITE_MENTIONS_QUESTION ? own[0]?.statement : null;
     return okOutcome({
       status: "done",
       plan_id: plan.id,
       question,
-      results: [readPosts(posts, refs, { from: offset ?? 0, limit: args.limit as number | undefined })],
+      results: [readPosts(posts, refs, { from: offset ?? 0, limit: args.limit as number | undefined }, { question, about })],
       charged_credits: 0,
       plan: { spent_credits: credits(plan.spentUnits), max_credits: credits(plan.maxUnits), items_used: 0 },
     });
@@ -2496,9 +2634,7 @@ async function handleRunSiteJudgment(
 
   const plan = await ports.siteResearch.findPlanById(planId);
   if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
-  if (!isOpenPlanStatus(plan.status)) {
-    throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
-  }
+  if (!isOpenPlanStatus(plan.status)) throw planEnded(plan);
 
   const maxLevel = planJudgmentLevel(reg, plan.scope.required, judgment);
   if (!maxLevel || level > maxLevel) {
@@ -2512,8 +2648,7 @@ async function handleRunSiteJudgment(
     (await ports.siteResearch.getFindings(plan.host)).filter((f) => f.state === "valid"),
   );
   const coverage = coverageOf(reg, findings, now);
-  const reqInputs = judgmentInputs(reg, judgment, level);
-  const missing = missingInputs(reg, reqInputs, coverage);
+  const missing = missingInputs(reg, judgmentInputs(reg, judgment, level), coverage);
   // A runner that only records unjudged findings does not read the inputs, so missing ones do not block it.
   if (missing.length && !ports.judgmentRunner.unjudgedOnly) {
     throw new McpToolError(
@@ -2523,8 +2658,9 @@ async function handleRunSiteJudgment(
     );
   }
 
+  const reads = judgmentReads(reg, judgment, level);
   const relevantInputs = findings.filter(
-    (f) => reqInputs.has(f.question) && findingIsFresh(reg, f, now),
+    (f) => reads.has(f.question) && findingIsFresh(reg, f, now),
   );
   const inputsSha = inputsShaOf(
     relevantInputs.map((f) => ({ layer: f.layer, finding_id: f.findingId, version: f.version })),
@@ -2643,9 +2779,7 @@ async function handlePrepareEvidenceUpload(
   const planId = String(args.plan_id ?? "");
   const plan = await ports.siteResearch.findPlanById(planId);
   if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
-  if (!isOpenPlanStatus(plan.status)) {
-    throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
-  }
+  if (!isOpenPlanStatus(plan.status)) throw planEnded(plan);
   const uploads = ports.evidenceUploads;
   if (!uploads) {
     throw new McpToolError(
@@ -2760,9 +2894,7 @@ async function handleSaveTeardownReport(
         status: "saved",
         plan_id: plan.id,
         teardown_id: existing.id,
-        url: ports.siteResearch.teardownUrl
-          ? ports.siteResearch.teardownUrl(existing.id, plan.host)
-          : `http://127.0.0.1:3478/teardowns/${existing.id}`,
+        url: teardownUrl(ports, existing.id, plan.host),
         created_at: existing.createdAt,
         replayed: true,
         spent_credits: credits(plan.spentUnits),
@@ -2771,9 +2903,8 @@ async function handleSaveTeardownReport(
     );
   }
 
-  if (plan.status === "not_accepted") {
-    throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
-  }
+  // Nothing to save, or being torn down in another conversation by now
+  if (plan.status === "not_accepted" || plan.status === "replaced") throw planEnded(plan);
   if (saving && (plan.status === "collecting" || (plan.status === "awaiting_budget" && !plan.collectionFinishedAt))) {
     throw new McpToolError("INVALID_ARGUMENTS", {
       fields: [{ path: "plan_id", problem: "cannot save while automatic data collection is still running" }],
@@ -2967,9 +3098,7 @@ async function handleSaveTeardownReport(
     }
   }
 
-  const url = ports.siteResearch.teardownUrl
-    ? ports.siteResearch.teardownUrl(saved.id, plan.host)
-    : `http://127.0.0.1:3478/teardowns/${saved.id}`;
+  const url = teardownUrl(ports, saved.id, plan.host);
   return okOutcome(
     {
       status: "saved",
@@ -6732,6 +6861,10 @@ export function createToolDispatcher(ports: CorePorts) {
   ): Promise<McpToolOutcome> {
     if (CLOUD_ONLY_TOOL_NAMES.has(name)) {
       throw cloudOnlyToolError(name);
+    }
+    // A quote tells a teardown that is being worked on from one that was left by its last call
+    if (typeof args.plan_id === "string") {
+      await ports.siteResearch.touchPlan(args.plan_id, ports.clock.now().toISOString());
     }
 
     switch (name) {

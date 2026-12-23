@@ -273,6 +273,8 @@ export function settlePiles(
   main: HTMLElement | null,
   onRows?: (rows: RestingRows) => void,
 ): void {
+  // Rows on their way to a new height: this was settled for where they end up (glideRows.ts)
+  if (main?.querySelector("[data-moving]")) return;
   const groups = marginGroups(main);
   if (!main || !groups.length) {
     onRows?.(new Map());

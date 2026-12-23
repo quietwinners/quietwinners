@@ -2,11 +2,12 @@ import { NextChapter, PendingBody } from "./ChapterPage.js";
 import { CoverSources, RichText } from "./Citations.js";
 import { CiteScope } from "./CiteScope.js";
 import { CoverContents } from "./CoverContents.js";
-import { CoverHead, CoverRadar } from "./CoverHead.js";
+import { CoverHead } from "./CoverHead.js";
 import { FactStrip } from "./FactStrip.js";
 import type { ReportMessage } from "./lib/copy.js";
 import { reportText } from "./lib/copy.js";
 import { briefCitations } from "./model.js";
+import { hasRadar, Radar, RadarHead } from "./Radar.js";
 import { useReport } from "./ReportContext.js";
 import type { OnePager, ReportDocument } from "./types.js";
 
@@ -81,26 +82,45 @@ function CoverText() {
 }
 
 /**
+ * The radar and the contents of screens up to 1023px, which have no rail. Tablets show them side by
+ * side, phones one below the other (mobile.css).
+ */
+function CoverMap() {
+  const { report } = useReport();
+  const radar = hasRadar(report);
+  return (
+    <div className="rq-cover-map" data-radar={radar || undefined}>
+      {radar && (
+        <div className="rq-mobile-radar rq-radar-panel">
+          <RadarHead />
+          <Radar size={104} />
+        </div>
+      )}
+      <div className="rq-cover-toc">
+        <CoverContents />
+      </div>
+    </div>
+  );
+}
+
+/**
  * The overview. Narrow screens (up to 1023px) put the numbers first, so there the radar and the
- * contents come before the text. Both are rendered in both places, and `data-at` hides one copy
- * (mobile.css): moving them with styles would leave focus and screen readers in the other order.
- * While access is pending the text is a skeleton: a host may have no more than the numbers by then.
+ * contents come before the text; wide ones have the radar in the rail. The contents are rendered in
+ * both places, and one copy is hidden (mobile.css): moving them with styles would leave focus and
+ * screen readers in the other order. While access is pending the text is a skeleton: a host may
+ * have no more than the numbers by then.
  */
 export function Cover() {
   const { access, slots } = useReport();
-  const contents = (at: "wide" | "narrow") => (
-    <div className="rq-cover-toc" data-at={at}>
-      <CoverContents />
-    </div>
-  );
   return (
     <>
       <CoverHead />
       <FactStrip />
-      <CoverRadar at="narrow" />
-      {contents("narrow")}
+      <CoverMap />
       {access.state === "pending" ? <PendingBody /> : <CoverText />}
-      {contents("wide")}
+      <div className="rq-cover-toc" data-wide="">
+        <CoverContents />
+      </div>
       {slots.overviewEnd}
       {access.state === "locked" ? slots.lockedOverview : <NextChapter />}
     </>

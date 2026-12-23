@@ -2,6 +2,7 @@
 // without reading the findings in full.
 import { cardProgress, openLeads, outdatedJudgments, type PlanNotes, presentLead, readyJudgments, type ResearchFinding } from "./cards.js";
 import { findingIsFresh, type SiteResearchCoverage } from "./coverage.js";
+import { McpToolError } from "./outcome.js";
 import type { Card } from "./planner.js";
 import { type Level, LEVEL_NAME, LEVEL_RANK, type LevelName, type Registry, sortedIds } from "./registry.js";
 import { shorten } from "./text.js";
@@ -49,6 +50,20 @@ export interface OverviewSource {
   note?: string | null;
 }
 
+/** A mark says where an overview left off: the moment its newest answer was recorded, in base 36. */
+const MARK_RE = /^[0-9a-z]{1,11}$/;
+
+/** Reads the mark of an earlier overview; null when the call has none. */
+export function readMark(mark: unknown): number | null {
+  if (typeof mark !== "string") return null;
+  if (!MARK_RE.test(mark)) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [{ path: "since", problem: "not the `mark` of an overview; leave it out to read the whole overview" }],
+    });
+  }
+  return Number.parseInt(mark, 36);
+}
+
 export interface OverviewInput<F extends ResearchFinding> {
   cards: readonly Pick<Card, "card" | "questions">[];
   required: Readonly<Record<string, LevelName>>;
@@ -65,6 +80,10 @@ export interface OverviewInput<F extends ResearchFinding> {
   collecting: boolean;
   /** Only these questions; null for the whole plan. The lists at the end always cover the plan. */
   only: ReadonlySet<string> | null;
+  /** When a finding was written, in milliseconds; 0 for one that is worked out anew on every read. */
+  recordedAt(finding: F): number;
+  /** List only what was recorded after this moment, see `readMark`; null for every answer. */
+  since: number | null;
   serverReadsInputs?: boolean;
   now: Date;
 }
@@ -113,7 +132,11 @@ function foldedRow<F extends ResearchFinding>(input: OverviewInput<F>, list: rea
   };
 }
 
-/** Builds the overview of a plan in the shape `get_site_research` returns it. */
+/**
+ * Builds the overview of a plan in the shape `get_site_research` returns it. With `since` it lists the
+ * answers recorded after that moment and counts the others: the main agent compares answers each time
+ * a card returns, and most of them have not changed since the last time.
+ */
 export function buildOverview<F extends ResearchFinding>(
   reg: Registry,
   input: OverviewInput<F>,
@@ -132,19 +155,31 @@ export function buildOverview<F extends ResearchFinding>(
   const shown = sortedIds(reg, new Set([...levels.keys(), ...byQuestion.keys()])).filter(
     (id) => !input.only || input.only.has(id),
   );
+  const isNew = (f: F) => input.since === null || input.recordedAt(f) > input.since;
+  let unchanged = 0;
   const answers = shown.flatMap((id): Array<Record<string, unknown>> => {
     const q = reg.questions.get(id)!;
     const list = [...(byQuestion.get(id) ?? [])].sort(
       (a, b) =>
         (a.layer === b.layer ? 0 : a.layer === "official" ? 1 : -1) || (a.param ?? "").localeCompare(b.param ?? ""),
     );
-    if (list.length > 1 && q.kind === "data") return [foldedRow(input, list)];
-    if (list.length) return list.map((f) => answerRow(reg, input, f));
+    const added = list.filter(isNew);
+    if (list.length > 1 && q.kind === "data") {
+      if (added.length) return [foldedRow(input, list)];
+      unchanged += 1;
+      return [];
+    }
+    if (list.length) {
+      unchanged += list.length - added.length;
+      return added.map((f) => answerRow(reg, input, f));
+    }
     // Background questions are extras; leaving one out is not a gap.
     if (!Object.hasOwn(input.required, id)) return [];
     const source = sources.get(id);
     // Looked up, with or without data, but no answer was kept: the question is open again
     const status = source && !["ok", "empty"].includes(source.status) ? source.status : "missing";
+    // Open questions are in the plan's coverage; what a source failed to bring is said every time
+    if (input.since !== null && status === "missing") return [];
     return [
       {
         question: `${id}@${LEVEL_NAME[levels.get(id)!]}`,
@@ -167,6 +202,9 @@ export function buildOverview<F extends ResearchFinding>(
   });
   return {
     answers,
+    ...(input.since === null ? {} : { unchanged }),
+    // An overview of some questions only says nothing about new answers to the others
+    ...(input.only ? {} : { mark: Math.max(0, ...input.findings.map((f) => input.recordedAt(f))).toString(36) }),
     ready_cards: input.collecting ? [] : progress.ready,
     cards_out: progress.out,
     waiting_cards: progress.waiting.map((w) => ({ card: w.card, waiting_on: w.waitingOn })),
@@ -183,4 +221,19 @@ export function buildOverview<F extends ResearchFinding>(
     })),
     open_leads: openLeads(input.notes).map(presentLead),
   };
+}
+
+/**
+ * The arguments that read only what is recorded after `overview`, for the next time a card returns.
+ * Null when no more answers are expected, or when it covered some questions only.
+ */
+export function nextOverviewArgs(
+  overview: Readonly<Record<string, unknown>>,
+  plan: { site: string; planId: string },
+): Record<string, unknown> | null {
+  const open = ["ready_cards", "cards_out", "waiting_cards", "ready_judgments"].some(
+    (key) => (overview[key] as readonly unknown[]).length > 0,
+  );
+  if (!open || overview.mark === undefined) return null;
+  return { site: plan.site, plan_id: plan.planId, detail: "overview", since: overview.mark };
 }

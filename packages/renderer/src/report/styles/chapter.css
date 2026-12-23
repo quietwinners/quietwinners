@@ -157,14 +157,17 @@
   font-weight: 600;
 }
 
-/* Key moments (KeyMoments.tsx): date, line, event. A node has the icon and the color of its kind of
-   event. Events after the research date are dashed and come below an "as of" row. */
+/* Key moments (KeyMoments.tsx): date, line, event, in the frame of a figure. A node has the icon and
+   the color of its kind of event. Events after the research date are dashed and come below an
+   "as of" row. */
 .rq-timeline {
+  --rq-timeline-pad: 24px;
   margin-top: 32px;
-  padding: 20px 24px 14px;
+  padding: 20px var(--rq-timeline-pad) 16px;
   background: var(--rq-card);
   border: 1px solid var(--rq-rule);
-  border-radius: var(--card-radius);
+  border-radius: var(--rq-fig-radius);
+  box-shadow: var(--rq-shadow);
   container-type: inline-size;
 }
 
@@ -173,34 +176,134 @@
   margin-top: 0;
 }
 
+/* The kinds of events stand right of the title, or in a row of their own below it */
 .rq-timeline-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 6px 16px;
-  margin-bottom: 4px;
+  gap: 10px 20px;
+  margin-bottom: 10px;
 }
 
+/* As large as the titles of figures */
+.rq-timeline-title {
+  font-family: var(--rq-head);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.012em;
+}
+
+.rq-timeline-title:lang(zh) {
+  font-size: 19px;
+  letter-spacing: 0;
+}
+
+/* Kinds that are only named, where readers cannot pick one */
 .rq-timeline-legend {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 14px;
   list-style: none;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--rq-ink-2);
 }
 
 .rq-timeline-legend li {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 
 .rq-timeline-legend svg {
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
   color: var(--kind);
+}
+
+/* The space around the buttons is for their focus rings, which a scroll area would cut off */
+.rq-timeline-kinds {
+  max-width: calc(100% + 8px);
+  margin: -4px;
+  padding: 4px;
+}
+
+/* Buttons are laid out as words, so that two rows come out about equally long */
+.rq-timeline-filter {
+  margin: -2px;
+  line-height: 0;
+  text-wrap: balance;
+}
+
+.rq-timeline-filter button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  margin: 2px;
+  padding: 0 11px 0 9px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: top;
+  color: var(--rq-ink-2);
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.rq-timeline-filter button:first-child {
+  padding: 0 12px;
+}
+
+/* An icon has its color while the events of its kind are shown */
+.rq-timeline-filter svg {
+  width: 14px;
+  height: 14px;
+  color: var(--rq-ink-3);
+  transition: color 140ms ease;
+}
+
+.rq-timeline-filter button[data-on] svg {
+  color: var(--kind);
+}
+
+/* A touch leaves its button hovered, which would look like a second choice */
+@media (hover: hover) {
+  .rq-timeline-filter button:hover {
+    background: var(--rq-panel);
+    color: var(--rq-ink);
+  }
+
+  .rq-timeline-filter button:hover svg {
+    color: var(--kind);
+  }
+}
+
+/* The background is that of the nodes */
+.rq-timeline-filter button[aria-pressed="true"] {
+  background: var(--rq-panel-2);
+  color: var(--rq-ink);
+}
+
+.rq-timeline-filter button[aria-pressed="true"]:not(:first-child) {
+  background: color-mix(in srgb, var(--kind) 14%, var(--rq-card));
+}
+
+.rq-timeline-filter button:focus-visible {
+  outline: 2px solid var(--rq-accent);
+  outline-offset: 1px;
+  border-radius: 999px;
+}
+
+/* Forced colors remove the backgrounds, so an outline marks the current kind */
+@media (forced-colors: active) {
+  .rq-timeline-filter button[aria-pressed="true"]:not(:focus-visible) {
+    outline: 1px solid CanvasText;
+  }
 }
 
 /* Tables drawn as a timeline use this list too (figures.css). The date column is as wide as the
@@ -222,8 +325,27 @@
   align-items: start;
 }
 
+/* Rows of the kinds left out have no height. They stay in the grid, so that the date column keeps
+   its width. While rows glide (glideRows.ts), each is cut off at its height. */
+.rq-timeline-list > li[data-off] {
+  height: 0;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.rq-timeline-list[data-moving] > li,
+.rq-timeline-list > li[data-off] {
+  overflow-y: clip;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rq-timeline-filter :is(button, svg) {
+    transition: none;
+  }
+}
+
 /* Each row draws its own piece of the line. It starts at the center of the first node and ends at
-   the center of the last; a year before the first event has none. */
+   the center of the last; rows above the first event have none. */
 .rq-timeline-rail {
   position: relative;
   align-self: stretch;
@@ -342,6 +464,30 @@
 }
 
 @container (max-width: 520px) {
+  /* One row that scrolls sideways, from edge to edge of the card. Buttons take presses a little
+     above and below, too. */
+  .rq-timeline-kinds {
+    max-width: none;
+    margin: -7px calc(-1 * var(--rq-timeline-pad));
+    padding: 7px 0;
+  }
+
+  .rq-timeline-filter {
+    width: max-content;
+    padding-inline: var(--rq-timeline-pad);
+    white-space: nowrap;
+  }
+
+  .rq-timeline-filter button {
+    position: relative;
+  }
+
+  .rq-timeline-filter button::after {
+    content: "";
+    position: absolute;
+    inset: -7px 0;
+  }
+
   .rq-timeline-list {
     --rq-node: 24px;
     grid-template-columns: fit-content(6.5em) var(--rq-node) minmax(0, 1fr);

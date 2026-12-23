@@ -77,7 +77,7 @@ test("a full report read view by view shows every finding, and few of them twice
   assert.equal(findings.length, 118);
   const { perView, unread } = readAll(["one-pager", ...CHAPTERS, "scorecard"], "full");
   // 300 when each view also listed the research behind its judgments, 102 of them in the scorecard
-  assert.equal(perView.reduce((sum, count) => sum + count, 0), 179);
+  assert.equal(perView.reduce((sum, count) => sum + count, 0), 180);
   assert.equal(perView.at(-1), 5);
   assert.deepEqual(unread, []);
 });

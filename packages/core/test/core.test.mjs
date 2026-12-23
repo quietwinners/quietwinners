@@ -118,13 +118,13 @@ describe("registry & closure snapshots", () => {
     }
   });
 
-  test("defaultRegistry loads all 105 questions, blocks, watch metadata, and 23 tools", () => {
-    assert.equal(reg.questions.size, 105);
+  test("defaultRegistry loads all 106 questions, blocks, watch metadata, and 23 tools", () => {
+    assert.equal(reg.questions.size, 106);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "5.4.0");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "6.4.0");
     assert.equal(MCP_CONTRACT.tools.length, 23);
     assert.equal(MCP_TOOL_NAMES.length, 23);
-    assert.equal(MCP_ERROR_CODES.length, 46);
+    assert.equal(MCP_ERROR_CODES.length, 47);
     assert.equal(reg.questions.get("traffic.visits")?.watchMaxFrequency, "monthly");
     assert.equal(reg.questions.get("pricing.plans")?.watchDetect, "host_ai_only");
     assert.equal(reg.questions.get("pricing.plans")?.watchPricingBasis, "not_watchable");
@@ -1856,6 +1856,73 @@ describe("contract 1.7.0 structured private playbooks", () => {
     );
   });
 
+  test("run_site_judgment sends the usage answer with the prerequisites, and runs without one", async () => {
+    const plan = {
+      id: "plan-judge-1",
+      host: "judged.example",
+      status: "active",
+      spentUnits: 0,
+      scope: { required: { "revenue.estimate": "deep", "revenue.fact": "deep", "usage.evidence": "deep" } },
+    };
+    const recorded = (question) => ({
+      layer: "private",
+      findingId: `f-${question}`,
+      version: 1,
+      question,
+      param: null,
+      level: reg.questions.get(question).max === 2 ? "deep" : "quick",
+      status: "supported",
+      state: "valid",
+      claimType: "verified",
+      value: "ok",
+      statement: `Answered ${question}`,
+      subItems: null,
+      extra: null,
+      evidenceNos: [],
+      source: "host",
+      planId: plan.id,
+      asOf: "2026-12-15",
+    });
+    const needed = [...judgmentInputs(reg, "revenue", 2).keys()];
+    const dummy = async () => {
+      throw new Error("unused port");
+    };
+    const judge = async (questions) => {
+      const seen = {};
+      const dispatch = createToolDispatcher({
+        registry: reg,
+        siteResearch: {
+          findPlanById: async () => plan,
+          getFindings: async () => questions.map(recorded),
+          getEvidence: async () => [],
+          getPanels: async () => ({}),
+          findJudgmentCache: async (_plan, _judgment, _level, sha) => void (seen.sha = sha),
+          countJudgmentRuns: async () => ({ succeeded: 0, failed: 0 }),
+          recordJudgmentRun: async () => undefined,
+          touchPlan: async () => undefined,
+        },
+        dataFetcher: { precheck: dummy, collectAuto: dummy, queryOnDemand: dummy },
+        judgmentRunner: {
+          runJudgment: async ({ inputs }) => {
+            seen.inputs = inputs.map((f) => f.question);
+            return { status: "ok", findings: [] };
+          },
+        },
+        billing: { charge: dummy },
+        clock: { now: () => new Date("2026-12-15T09:00:00.000Z") },
+      });
+      const outcome = await dispatch("run_site_judgment", { plan_id: plan.id, judgment: "revenue", level: "deep" });
+      assert.equal(outcome.type, "ok");
+      return seen;
+    };
+    const without = await judge(needed);
+    const withUsage = await judge([...needed, "usage.evidence", "usage.voices"]);
+    assert.deepEqual(without.inputs, needed);
+    assert.deepEqual(withUsage.inputs, [...needed, "usage.evidence"]);
+    assert.notEqual(withUsage.sha, without.sha);
+    await assert.rejects(judge(["usage.evidence"]), (err) => err.code === "JUDGMENT_INPUTS_MISSING" && !err.data.missing.some((m) => m.startsWith("usage.")));
+  });
+
   test("focus-only plan emits COMPLETE_PLAN when ready, rejects save_teardown_report, and closes via complete", async () => {
     const nowIso = "2026-12-15T01:00:00.000Z";
     const asOf = "2026-12-15";
@@ -1939,6 +2006,7 @@ describe("contract 1.7.0 structured private playbooks", () => {
         getEvidence: async () => [],
         getPanels: async () => ({}),
         findPlanById: async (id) => (id === storedPlan.id ? storedPlan : null),
+        touchPlan: async () => {},
         findOpenPlan: async () =>
           ["collecting", "active", "awaiting_budget"].includes(storedPlan.status)
             ? storedPlan
@@ -2302,6 +2370,7 @@ describe("operator clues, watch estimates and the tools a self-hosted server off
     const dispatch = createToolDispatcher({
       siteResearch: {
         findPlanById: async (id) => (id === plan.id ? plan : null),
+        touchPlan: async () => {},
         findTeardownByIdempotency: async (pid, key) =>
           savedRecord && savedRecord.planId === pid && savedRecord.idempotencyKey === key ? savedRecord : null,
         getFindings: async () => [

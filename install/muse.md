@@ -10,9 +10,21 @@ Ask Muse to connect to the Quiet Winners MCP server so you can use the tools: th
 
 ## Install
 
-Create a personal access token on the Quiet Winners API tokens page and set a daily credit limit on it.
-
 Muse has no settings page for MCP servers: it builds a custom connector when you ask for one in a chat. Send it this message:
+
+```text
+Create a Custom Connector for a remote MCP server.
+Name: Quiet Winners
+URL: https://mcp.quietwinners.com/mcp
+Transport: Streamable HTTP
+Auth: OAuth with dynamic client registration, no API key
+Use your built-in connector feature and send me the sign-in link.
+Save the connector for future chats, then list its tools.
+```
+
+### Other ways to install
+
+If the sign-in does not finish, use a personal access token from the Quiet Winners API tokens page (set a daily credit limit on that token). Send this message instead, and enter the token only in the secure prompt Muse opens:
 
 ```text
 Create a Custom Connector for a remote MCP server.
@@ -26,15 +38,15 @@ Save the connector for future chats, then list its tools.
 
 ## Sign in
 
-When Muse asks for the token, enter it in the secure prompt. Do not paste it into the chat.
+Open the sign-in link Muse sends and sign in to Quiet Winners in your browser.
 
 ## Update
 
-Before the token expires, create a new one on the Quiet Winners API tokens page and ask Muse to replace the old one.
+When Quiet Winners adds or changes tools, start a new chat in Muse. If you connected with a token, create a new one before it expires and ask Muse to replace the old one.
 
 ## Remove
 
-Disconnect Quiet Winners in Settings under Connectors, or ask Muse to remove it. Then revoke the token on the Quiet Winners API tokens page.
+Disconnect Quiet Winners in Settings under Connectors, or ask Muse to remove it. If you connected with a token, also revoke it on the Quiet Winners API tokens page.
 
 ## Check that it works
 

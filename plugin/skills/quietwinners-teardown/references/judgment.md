@@ -19,7 +19,7 @@ This file defines the four host-run judgments evaluated after research finishes:
 
 ## Shared judgment rules
 
-- **Read only from site research**: once research has settled, read `get_site_research` with `detail` `overview`: every answer, its basis and its weak spots side by side. Open a finding in full (`detail` `findings` with `questions`) only where the line does not settle the point. Weigh every required input instead of picking one, and add no web claims of your own.
+- **Read only from site research**: once research has settled, go by the overview: every answer, its basis and its weak spots. You read it as the cards came back; read it whole again (`get_site_research` with `detail` `overview`, without `since`) only when those answers are no longer in your context. Open a finding in full (`detail` `findings` with `questions`) only where the line does not settle the point. Weigh every required input instead of picking one, and add no web claims of your own.
 - **Weak inputs**: contradicting answers are settled before you judge on them. An input marked `source_failed`, `self_reported_only` or `exhausted` counts for less; say so in `derivation`, and when it was the deciding one, do not judge around it.
 - **Judge again when an input changes**: `outdated_judgments` in the overview lists judgments made on answers that were replaced since. Send the new one with its `base_version`.
 - **Where scores appear**: saved reports draw the scorecard from site research (`include_scorecard`); never copy scores into prose.

@@ -56,6 +56,8 @@ export interface RawQuestion {
   plan_only?: boolean;
   quote_items?: number;
   quote_items_by_mode?: Record<string, number>;
+  max_items?: number;
+  texts?: boolean;
   when?: string;
   param?: string;
   param_count?: { min: number; max?: number };
@@ -115,6 +117,8 @@ export interface RawRegistry {
   root: string[];
   rules: RawRule[];
   context: RawRule[];
+  /** Per question, answers of other units worth reading first. A plan never adds them and no card waits for them. */
+  read_first?: Record<string, string[]>;
   presets: Record<string, RawPreset>;
   views: Record<string, RawView>;
   capabilities: Record<string, RawCapability>;
@@ -143,6 +147,8 @@ export interface QuestionInfo {
   quoteItems: number | null;
   /** Items to quote for one teardown mode, where it differs from `quoteItems`. */
   quoteItemsByMode: Readonly<Record<string, number>>;
+  /** Most lookups an automatic source makes, when that depends on the site: its quote covers all of them. */
+  maxItems: number | null;
   when: string | null;
   paramMin: number | null;
   param: string | null;
@@ -176,6 +182,8 @@ export interface Registry {
   questions: ReadonlyMap<string, QuestionInfo>;
   rules: readonly Rule[];
   contextRules: readonly Rule[];
+  /** Answers of other units a question is worked out from faster, for whoever works it to read when they are in. */
+  readFirst: ReadonlyMap<string, readonly string[]>;
   sharedFacts: readonly SharedFact[];
   root: Requirement;
 }
@@ -208,6 +216,7 @@ export function readRegistry(raw: RawRegistry): Registry {
       planOnly: q.plan_only === true,
       quoteItems: q.quote_items ?? null,
       quoteItemsByMode: q.quote_items_by_mode ?? {},
+      maxItems: q.max_items ?? null,
       when: q.when ?? null,
       paramMin: q.param ? (q.param_count?.min ?? 1) : null,
       param: q.param ?? null,
@@ -231,7 +240,8 @@ export function readRegistry(raw: RawRegistry): Registry {
       usedBy: fact.used_by,
     }),
   );
-  return { ...partial, rules, contextRules, sharedFacts, root: requirementOf(partial, raw.root) };
+  const readFirst = new Map(Object.entries(raw.read_first ?? {}));
+  return { ...partial, rules, contextRules, readFirst, sharedFacts, root: requirementOf(partial, raw.root) };
 }
 
 type RegistryCore = Pick<Registry, "raw" | "questions">;
