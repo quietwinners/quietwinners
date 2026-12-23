@@ -193,7 +193,9 @@ describe("one card from start to follow-up", () => {
       assert.equal(first.value.summary, "Saved 1 evidence item and 1 finding.");
       assert.equal(first.value.findings[0].version, 1);
       assert.equal(first.value.progress.total > 60, true);
-      assert.ok(first.value.progress.missing.includes("origin.launch@deep"));
+      // What the other cards still owe is not this one's business
+      assert.ok(first.value.progress.missing.includes("product.core@deep"));
+      assert.ok(first.value.progress.missing.every((ref) => ref.startsWith("product.")), first.value.progress.missing.join());
       const no = first.value.evidence[0].evidence_id;
 
       // Another card answers the same question under an id of its own.

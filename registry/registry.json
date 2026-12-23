@@ -882,7 +882,7 @@
         "country",
         "language"
       ],
-      "quote_items": 10,
+      "quote_items": 1,
       "format": {
         "item": {
           "keyword": "text",

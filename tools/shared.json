@@ -2543,6 +2543,13 @@
         },
         "credits_per_item": {
           "$ref": "#/$defs/credits"
+        },
+        "batch_by": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
         }
       },
       "required": [

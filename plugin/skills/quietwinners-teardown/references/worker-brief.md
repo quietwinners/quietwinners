@@ -6,10 +6,12 @@ For whoever works one card of a confirmed teardown: a subagent, or the main agen
 
 ## Work the card
 
-1. **Fetch it**: `get_site_research` with `detail` `card`, `plan_id` and `card` (plus `questions` on a follow-up card). It returns your questions with their depth, the site baseline (what the server read on the site's own pages, its names, its real page addresses, what is missing or unreadable), the answers yours build on, and what earlier cards left.
-2. **Read every method file** before researching: required sources, `value` shapes and `sub_items`.
+1. **Fetch it**: `get_site_research` with `detail` `card`, `plan_id` and `card` (plus `questions` on a follow-up card). It returns your questions with their depth, the site baseline (what the server read on the site's own pages, its names, its real page addresses, what is missing or unreadable), the answers yours build on (`inputs`), and what earlier cards left. If its `next` has `READ_CARD_EVIDENCE`, make that one call as well: it lists the quotes behind those answers.
+   - You need nothing else from site research to start. Leave the `overview` to the main agent, and do not read `findings` or `evidence` without `questions`: that returns what every card found, tens of thousands of characters that stay in your context to the end, most of them about other questions.
+   - If you miss an answer later, ask for just that one: `detail` `findings` with `questions` `["pricing.terms"]`, or `evidence` for the quotes behind it.
+2. **Read every method file** before researching: required sources, `value` shapes and `sub_items`. The answers it tells you to read in site research are mostly in your `inputs` already.
 3. **Research** in an order that feeds itself: a list before what depends on it. The baseline is where you start, not proof of today's state. When a `shared_facts` entry is not `yours`, cite the answer that collects it and add only what you still miss. Do not walk a path in `dead_ends` again without a new way in.
-4. **Record as you go**: `record_findings` after every three to five settled questions. Never save it all for the end.
+4. **Record each question as soon as it is settled.** The first one also shows whether your format is right: a mistake then costs you one answer to send again, at the end it costs the whole card. `progress.missing` lists what your card still owes.
 5. **Hand in a `wrap_up`** with the last call: `unfinished` (what is missing and how to get it), `leads` (outside your questions but worth following, with source and reason), `dead_ends` (what you tried, where, and how it ended).
 6. **Reply with one line**: which questions are answered. Everything else is saved already. Add only what the main agent has to act on (below).
 
@@ -21,7 +23,7 @@ Use `get_site_research`, `query_data_source`, `record_findings`, `get_task_resul
 
 - `query_data_source` runs on-demand sources, the `suggested_queries` from `record_findings`, and automatic sources that failed or matched the wrong page or account (pass the exact `url` or advertiser `name`). Batch `items`.
 - **Posts** (`social.mentions`): scan `index`, read `records`, take more by `refs`. Search in rounds with different wording (the tool's `query` description lists what to try), more for a product people talk about a lot, and stop once two rounds in a row bring nothing new. A popular thread found in web search: send its `url`. Products share names with other things, so make sure a post is about this one before you count or cite it. Cite it by its `ref`.
-- **Pages**: page-reading tools often return a summary, not the page. Before you call something absent, ask the page once more for exactly that. They usually fail on Reddit, X, web archives and paywalled databases: use `social.mentions`, `timeline_data.first_seen`, and company announcements or press instead.
+- **Pages**: page-reading tools often return a summary, not the page. Before you call something absent, ask the page once more for exactly that. They usually fail on Reddit, X, web archives and paywalled databases: use `social.mentions`, `timeline_data.first_seen`, and company announcements or press instead. Where your client fetches pages with a command, print only the lines you are after (`curl -sL <url> | grep -i -C2 refund`), never a whole page or script file.
 - When a call is `pending`, call `get_task_result`; it waits for the result. On `TASK_NOT_STARTED`, stop and report it.
 
 ## Found, not found, not read

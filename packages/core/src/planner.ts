@@ -217,6 +217,8 @@ export interface OnDemandQuote {
   after: string[];
   quoteItems: number;
   unitsPerItem: number;
+  /** Items that say the same in these parameters are looked up and billed together, at the price of one. */
+  batchBy?: readonly string[];
 }
 
 export interface JudgmentQuote {
@@ -247,6 +249,8 @@ export interface PricingStrategy {
   quoteAutoUnits?(reg: Registry, prices: PriceList, question: string): number;
   /** Overrides the per-item unit price quoted for an on-demand data question. */
   quoteOnDemandItemUnits?(reg: Registry, prices: PriceList, question: string): number;
+  /** The parameters by which items of an on-demand question are billed together, for one that is. */
+  batchBy?(prices: PriceList, question: string): readonly string[] | undefined;
   /** Optional post-processing pass over auto-fetched source quotes before totals are summed. */
   adjustAutoQuotes?(reg: Registry, prices: PriceList, quotes: AutoSourceQuote[]): void;
 }
@@ -300,12 +304,14 @@ export function quotePlan(
         background: false,
       });
     } else if (q.kind === "data" && q.fetchMode === "on_demand" && open) {
+      const batchBy = strategy?.batchBy?.(prices, id);
       onDemand.push({
         question: id,
         needs: [...q.requiresParams],
         after: prerequisitesOf(reg, id),
         quoteItems: (mode !== null ? q.quoteItemsByMode[mode] : undefined) ?? q.quoteItems ?? 1,
         unitsPerItem: quoteOnDemandItem(id),
+        ...(batchBy?.length ? { batchBy } : {}),
       });
     } else if (q.kind === "judgment") {
       const entry = judgmentUnits.get(q.unit) ?? { all: [], open: [] };

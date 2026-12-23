@@ -74,7 +74,7 @@ Send each file with `curl -sS -X PUT -H "Content-Type: <content_type>" --data-bi
 
 ## RECORD_MISSING_QUESTIONS
 
-Call `record_findings` to answer and save the plan's remaining questions, or yours when you work one card.
+Call `record_findings` to answer and save the questions still listed as `missing`.
 
 ## READ_METHOD_SECTION
 

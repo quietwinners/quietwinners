@@ -3,7 +3,17 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { foldNotes, numberPosts, openForCard, postsAtFirst } from "../dist/index.js";
+import {
+  defaultRegistry,
+  foldNotes,
+  numberPosts,
+  openForCard,
+  planDelta,
+  postsAtFirst,
+  quotePlan,
+  scopeRequirement,
+  zeroPriceList,
+} from "../dist/index.js";
 
 const post = (id, text) => ({
   platform: "reddit",
@@ -72,4 +82,16 @@ describe("what a card's own recording still names as open", () => {
     assert.deepEqual(names(null), [false, [...open.keys()]]);
     assert.deepEqual(names("price check"), [false, [...open.keys()]]);
   });
+});
+
+test("a lookup that takes many keywords at one price is quoted as one, and says what makes another", () => {
+  const reg = defaultRegistry();
+  const free = zeroPriceList(reg);
+  const prices = { ...free, data: { ...free.data, "demand_terms.volume": 30 } };
+  const scope = scopeRequirement(reg, { mode: "full", focus: [] }, { browser: true, subagents: true });
+  const quote = (strategy) =>
+    quotePlan(reg, scope, planDelta(reg, scope, () => 0), prices, strategy, "full").onDemand.find((o) => o.question === "demand_terms.volume");
+  const batched = quote({ batchBy: (_prices, id) => (id === "demand_terms.volume" ? ["country", "language"] : undefined) });
+  assert.deepEqual([batched.quoteItems, batched.unitsPerItem, batched.batchBy], [1, 30, ["country", "language"]]);
+  assert.equal("batchBy" in quote(undefined), false);
 });

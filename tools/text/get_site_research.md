@@ -20,7 +20,6 @@ Narrow any of them with `views`, `units` or `questions`. Quotes and page excerpt
 Examples:
 ```json
 {"site":"example.com","plan_id":"plan_123","detail":"overview"}
-{"site":"example.com","plan_id":"plan_123","detail":"overview","since":"mfk3a9x2"}
 {"site":"example.com","plan_id":"plan_123","detail":"card","card":"pricing"}
 {"site":"example.com","plan_id":"plan_123","detail":"card","card":"pricing-recheck","questions":["pricing.terms"]}
 ```
@@ -41,7 +40,6 @@ Narrow any of them with `views`, `units` or `questions`. Quotes and page excerpt
 Examples:
 ```json
 {"site":"example.com","plan_id":"plan_123","detail":"overview"}
-{"site":"example.com","plan_id":"plan_123","detail":"overview","since":"mfk3a9x2"}
 {"site":"example.com","plan_id":"plan_123","detail":"card","card":"pricing"}
 ```
 
@@ -69,7 +67,7 @@ Optional registry unit ids (such as `traffic`, `pricing`, `rivals`) limiting the
 
 ### questions
 
-Optional question ids (such as `pricing.terms`) limiting the answer to those questions. Use it to reread one answer in full, or to give a follow-up card its questions.
+Optional question ids (such as `pricing.terms`) limiting the answer to those questions. Use it to read another card's answer in full, to list the `evidence` behind it, or to give a follow-up card its questions.
 
 ### since
 

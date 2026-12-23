@@ -214,3 +214,89 @@ describe("the evidence a card starts from", () => {
     }
   });
 });
+
+describe("the reply to what a card records", () => {
+  it("names the questions the card still owes, counts the plan's, and stops prompting once it is done", async () => {
+    const { runtime, call } = open("progress");
+    try {
+      const planId = await confirmed(call);
+      const save = (card, ...questions) =>
+        call("record_findings", {
+          plan_id: planId,
+          ...(card ? { card } : {}),
+          evidence,
+          findings: questions.map((question) => ({
+            finding_id: question.replace(".", "-"),
+            question,
+            level: "deep",
+            status: "uncertain",
+            claim_type: "estimated",
+            derivation: "One source.",
+            statement: "Seen once.",
+            evidence: ["q1"],
+            sub_items: runtime.registry.questions.get(question).subItems.map((id) => ({ id, answer: "Seen.", evidence: ["q1"] })),
+          })),
+        });
+      const hints = (out) => (out.next ?? []).map((n) => n.hint);
+      const plan = await runtime.siteResearch.findPlanById(planId);
+      const own = plan.scope.cards.find((c) => c.card === "category").questions;
+      const ids = own.map((ref) => ref.split("@")[0]);
+
+      const first = await save("category", ids[0]);
+      assert.equal(first.value.findings[0].result, "accepted", JSON.stringify(first.value.findings[0]));
+      assert.deepEqual(first.value.progress.missing.sort(), own.slice(1).sort());
+      assert.deepEqual(hints(first), ["RECORD_MISSING_QUESTIONS"]);
+      assert.ok(first.value.progress.total - first.value.progress.done > own.length);
+
+      const last = await save("category", ...ids.slice(1));
+      assert.deepEqual(last.value.progress.missing, []);
+      assert.ok(last.value.progress.done < last.value.progress.total);
+      assert.deepEqual(hints(last), []);
+
+      // The main agent, which records without a card, sees everything that is open
+      const [other] = plan.scope.cards.find((c) => c.card === "origin").questions;
+      const main = await save(null, other.split("@")[0]);
+      assert.ok(main.value.progress.missing.some((ref) => ref.startsWith("pricing.")));
+      assert.deepEqual(hints(main), ["RECORD_MISSING_QUESTIONS"]);
+    } finally {
+      runtime.close();
+    }
+  });
+});
+
+describe("the posts a site's searches brought", () => {
+  it("come as their index, to read the few that matter by number", async () => {
+    const { runtime, call } = open("posts");
+    try {
+      const planId = await confirmed(call);
+      const records = Array.from({ length: 30 }, (_, i) => ({
+        platform: "reddit",
+        kind: "post",
+        title: `Label question ${i}`,
+        text: `Label question ${i} ${"and more words ".repeat(40)}`,
+        url: `https://www.reddit.com/r/baking/comments/abc${i}/label/`,
+        date: "2026-12-01",
+      }));
+      await runtime.siteResearch.writeFinding(SITE, {
+        ...stored(planId, "social.mentions", "30 posts."),
+        level: "quick",
+        source: "data_service",
+        value: [],
+        extra: { records },
+      });
+      const read = async (args) => (await call("query_data_source", { plan_id: planId, question: "social.mentions", ...args })).value.results[0];
+      const all = await read({});
+      assert.equal(all.index.length, 30);
+      assert.deepEqual([all.records, all.not_shown, all.next_cursor, all.total_records], [[], undefined, null, 30]);
+      assert.match(all.summary, /by `refs`/);
+
+      const [ref] = all.index[4].split(" | ");
+      const one = await read({ refs: [ref] });
+      assert.equal(one.index, undefined);
+      assert.match(one.records[0].text, /^Label question 4 and more words/);
+      assert.doesNotMatch(one.summary, /`refs`/);
+    } finally {
+      runtime.close();
+    }
+  });
+});

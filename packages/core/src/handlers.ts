@@ -32,6 +32,7 @@ import {
   isAgentQuestion,
   judgmentInputSignatures,
   notesFor,
+  openForCard,
   pickCard,
   type PlanNoteEntry,
   planRefs,
@@ -130,6 +131,7 @@ import {
   POSTS_QUESTION,
   mentionsNotCovered,
   postPage,
+  postsAtFirst,
   postsByRef,
   textQuestions,
 } from "./posts.js";
@@ -1977,11 +1979,13 @@ async function handleRecordFindings(
   const cov = coverageOf(reg, planFindings(plan, updatedFindings), now);
   const required = requirementFrom(plan.scope.required);
   const { answered, missing } = requirementGaps(required, cov, await serverFailures(ports, reg, plan, cov));
+  const own = openForCard(missing, plan.scope.cards, foldNotes(plan.scope.notes), card);
 
   const next: McpNextStep[] = [];
-  if (missing.size) {
+  if (own.open.size) {
     next.push(nextStep("RECORD_MISSING_QUESTIONS", { plan_id: plan.id }));
-  } else {
+  } else if (!own.known) {
+    // For the main agent. A card with all its questions answered is done; the plan is not its business.
     next.push(nextStep("CHECK_SITE_RESEARCH", { site: plan.host, plan_id: plan.id }));
   }
   const rejectedEvidence = evidenceOut.filter((e) => e.evidence_id === null).length;
@@ -2005,7 +2009,7 @@ async function handleRecordFindings(
       progress: {
         done: answered,
         total: required.size,
-        missing: refsWithLevel(missing),
+        missing: refsWithLevel(own.open),
         spent_credits: credits(plan.spentUnits),
         max_credits: credits(plan.maxUnits),
       },
@@ -2169,7 +2173,10 @@ export function shownPosts(
   };
 }
 
-/** The result item for texts a site's queries already brought: the ones with these numbers, or all of them. */
+/**
+ * The result item for texts a site's queries already brought: the ones with these numbers, or all of
+ * them, which for many posts is their index alone.
+ */
 export function readPosts(
   posts: readonly PostRecord[],
   refs: readonly string[] | null,
@@ -2190,13 +2197,15 @@ export function readPosts(
       })),
     });
   }
-  const shown = postPage(records, { ...page, index: !refs });
+  const all = !refs && page.from === 0;
+  const shown = all ? postsAtFirst(records, page.limit) : postPage(records, { ...page, index: !refs });
+  const indexOnly = shown.index !== undefined && !shown.records.length;
   return {
     item: refs ? { refs: [...refs] } : {},
     status: "ok",
     charged_credits: 0,
     evidence_id: null,
-    summary: `${shown.total} texts fetched earlier for this site.`,
+    summary: `${shown.total} texts fetched earlier for this site.${indexOnly ? " Pick the ones your questions need from `index` and read them by `refs`." : ""}`,
     ...(shown.index ? { index: shown.index } : {}),
     records: shown.records,
     ...(shown.notShown.length ? { not_shown: shown.notShown } : {}),

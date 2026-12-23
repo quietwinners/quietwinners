@@ -133,7 +133,7 @@ Counts are after adding every prerequisite. "Agent" questions are answered by th
 | `stack.fingerprint` | auto_on_confirm |  |  |  |
 | `reviews_data.ratings` | auto_on_confirm |  |  | url |
 | `peers.similar` | auto_on_confirm |  |  |  |
-| `demand_terms.volume` | on_demand | keyword, country, language | 10 |  |
+| `demand_terms.volume` | on_demand | keyword, country, language | 1 |  |
 | `traction.time` | derived |  |  |  |
 
 ## Facts several units need
