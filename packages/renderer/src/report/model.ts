@@ -2819,11 +2819,16 @@ export interface SourceExcerpt {
 
 /**
  * Text to list for a source: its original text, or its summary until that has arrived. Observations
- * are raw research notes, so only their summary is listed, and nothing when there is none.
+ * are raw research notes, so only their summary is listed, and nothing when there is none. An image
+ * sent by a reader's own agent has no text but a caption, in place of the title of a page; it is
+ * listed unless the `heading` above says it already.
  */
 export function sourceExcerpt(
   source: Pick<Source, "summary">,
-  line: Pick<ReportEvidence, "kind" | "quote" | "quote_lang" | "verbatim" | "collected"> | undefined,
+  line:
+    | Pick<ReportEvidence, "kind" | "quote" | "quote_lang" | "verbatim" | "title" | "collected">
+    | undefined,
+  heading = "",
 ): SourceExcerpt | null {
   const summary = source.summary?.trim() ?? "";
   const written: SourceExcerpt | null = summary
@@ -2832,8 +2837,11 @@ export function sourceExcerpt(
   // What a reader's own agent noted down while trying the product is the reader's to see
   if (line?.kind === "observation" && line.collected === undefined) return written;
   const quote = line?.quote?.trim() ?? "";
-  if (!quote) return written;
-  return { kind: line?.verbatim ? "quote" : "text", text: quote, lang: line?.quote_lang ?? null };
+  if (quote)
+    return { kind: line?.verbatim ? "quote" : "text", text: quote, lang: line?.quote_lang ?? null };
+  const image = line?.kind === "observation" && line.collected === false;
+  const caption = image ? (line.title?.trim() ?? "") : "";
+  return caption && caption !== heading ? { kind: "text", text: caption, lang: null } : written;
 }
 
 /**

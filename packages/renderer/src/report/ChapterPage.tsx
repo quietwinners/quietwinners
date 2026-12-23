@@ -156,7 +156,7 @@ function SideNotes({ ids }: { ids: readonly string[] }) {
       <p className="rq-notes-h" aria-hidden="true">
         {t("Sources")}
       </p>
-      <SourceList ids={ids} variant="notes" />
+      <SourceList ids={ids} />
     </aside>
   );
 }

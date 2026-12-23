@@ -1,11 +1,11 @@
 import { Fragment } from "react";
 
 import { PendingBody } from "./ChapterPage.js";
-import { SourceList } from "./Citations.js";
 import { reportText } from "./lib/copy.js";
 import { uiLocaleOf } from "./lib/langs.js";
 import { formatDate } from "./model.js";
 import { useReport } from "./ReportContext.js";
+import { SourceLedger } from "./SourceLedger.js";
 import type { ReportGaps } from "./types.js";
 import { Link } from "./ui.js";
 import { pageCopy } from "./vocab.js";
@@ -57,7 +57,7 @@ export function Appendix() {
           slots.lockedBody?.("appendix", 0)
         ) : (
           <>
-            <SourceList ids={report.sources.map((source) => source.id)} variant="ledger" />
+            <SourceLedger />
             {report.gaps && <Gaps gaps={report.gaps} />}
             {revisions.length > 0 && (
               <>

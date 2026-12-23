@@ -107,7 +107,7 @@ export function SectionMain({ children }: { children: ReactNode }) {
  * Text of one source: a quote in quotation marks, anything else as it is. `inline` writes it with
  * spans only, for margin sources, which can sit inside a paragraph.
  */
-function Excerpt({ excerpt, inline = false }: { excerpt: SourceExcerpt; inline?: boolean }) {
+export function Excerpt({ excerpt, inline = false }: { excerpt: SourceExcerpt; inline?: boolean }) {
   const Text = inline ? "span" : "p";
   const Quote = inline ? "span" : "blockquote";
   if (excerpt.kind === "quote")
@@ -127,7 +127,7 @@ function Excerpt({ excerpt, inline = false }: { excerpt: SourceExcerpt; inline?:
  * Who found a source, in a report a reader's own agent wrote: a test of that agent, or data the
  * service gathered. A quote needs no such note, and other reports have none.
  */
-function foundBy(line: ReportEvidence | undefined, locale: ReportLocale): string {
+export function foundBy(line: ReportEvidence | undefined, locale: ReportLocale): string {
   const t = reportText(locale);
   if (line?.collected) return t("Collected by Quiet Winners");
   return line?.collected === false && line.kind === "observation" ? t("Tested by your AI") : "";
@@ -171,9 +171,10 @@ function SourceItem({ excerpt, notes }: { excerpt: SourceExcerpt | null; notes: 
 /**
  * What there is to show for `ids`, sources that are all on one page. Evidence that has not arrived
  * yet is requested. `link` opens the page with the quoted words marked, `url` is its plain address.
- * `excerpts` are the sources with text; `listed` adds observations that only have notes.
+ * `excerpts` are the sources with text; `listed` adds observations that only have notes. `heading`
+ * is the title above them.
  */
-function useSourceLines(ids: readonly string[]) {
+function useSourceLines(ids: readonly string[], heading: string) {
   const { access, evidence, loadEvidence, sources } = useReport();
   const items = ids.flatMap((id) => {
     const source = sources.get(id);
@@ -190,7 +191,7 @@ function useSourceLines(ids: readonly string[]) {
   }, [missing, loadEvidence]);
   const lines = items.map(({ id, source }) => {
     const line = evidence(source.evidence_ref);
-    return { id, source, line, excerpt: sourceExcerpt(source, line) };
+    return { id, source, line, excerpt: sourceExcerpt(source, line, heading) };
   });
   const link = head ? safeHttpUrl(head.source.url ?? lines[0]?.line?.url) : null;
   return {
@@ -209,13 +210,26 @@ const verbatimQuotes = (lines: readonly { line: ReportEvidence | undefined }[]) 
     line?.kind === "quote" && line.verbatim && line.quote ? [line.quote] : [],
   );
 
-/** Excerpts with their notes, then the link to the page and the day it was retrieved. */
-function SourceDetails({ ids }: { ids: readonly string[] }) {
+/**
+ * Excerpts with their notes, below the title of their page (`heading`), then the link to the page
+ * and the day it was retrieved. `inRow` is for the list of all sources, where the address already
+ * stands in the row above.
+ */
+export function SourceDetails({
+  ids,
+  heading,
+  inRow = false,
+}: {
+  ids: readonly string[];
+  heading: string;
+  inRow?: boolean;
+}) {
   const { locale, sources } = useReport();
   const t = reportText(locale);
-  const { head, link, url, listed, locked } = useSourceLines(ids);
+  const { head, link, url, listed, locked } = useSourceLines(ids, heading);
   if (!head) return null;
   const shared = pageVisibility(sourcesOf(ids, sources));
+  const kind = inRow ? listedVisibility(shared, locale) : "";
   const fetched =
     ids
       .map((id) => sources.get(id)?.fetched_at ?? "")
@@ -231,10 +245,11 @@ function SourceDetails({ ids }: { ids: readonly string[] }) {
     });
   return (
     <>
+      {kind && <p className="rq-src-kind">{kind}</p>}
       {shown.length > 0 ? (
         <ul className="rq-pop-items">
-          {shown.map(({ id, excerpt, notes }) => (
-            <li key={id}>
+          {shown.map(({ id, source, excerpt, notes }) => (
+            <li key={id} data-evidence={inRow ? source.evidence_ref : undefined}>
               <SourceItem excerpt={excerpt} notes={notes} />
             </li>
           ))}
@@ -245,7 +260,7 @@ function SourceDetails({ ids }: { ids: readonly string[] }) {
       <div className="rq-pop-foot">
         {link && url ? (
           <a className="rq-pop-link" href={link} target="_blank" rel="noopener noreferrer">
-            {displayUrl(url)}
+            {inRow ? t("Open the original") : displayUrl(url)}
             <ArrowUpRight aria-hidden="true" />
           </a>
         ) : (
@@ -257,11 +272,11 @@ function SourceDetails({ ids }: { ids: readonly string[] }) {
   );
 }
 
-const sourcesOf = (ids: readonly string[], sources: ReadonlyMap<string, Source>): Source[] =>
+export const sourcesOf = (ids: readonly string[], sources: ReadonlyMap<string, Source>): Source[] =>
   ids.flatMap((id) => sources.get(id) ?? []);
 
 /** What lists say a source is. A public page goes without saying, as most of them are. */
-const listedVisibility = (visibility: Source["visibility"], locale: ReportLocale): string =>
+export const listedVisibility = (visibility: Source["visibility"], locale: ReportLocale): string =>
   visibility === "public" ? "" : visibilityName(visibility, locale);
 
 /** Popover of a source number, which stands for one page: name, title, and excerpts. */
@@ -287,7 +302,7 @@ export function SourceCard({ ids }: { ids: readonly string[] }) {
             <span key={item}>{item}</span>
           ))}
       </div>
-      <SourceDetails ids={ids} />
+      <SourceDetails ids={ids} heading={title} />
     </>
   );
 }
@@ -344,7 +359,7 @@ export function Cite({
 }
 
 /** The number in front of a source in the list of all sources; opens the same popover. */
-function SourceNumber({ ids, className }: { ids: readonly string[]; className: string }) {
+export function SourceNumber({ ids, className }: { ids: readonly string[]; className: string }) {
   const { locale, numbers } = useReport();
   const t = reportText(locale);
   const n = ids.map((id) => numbers.get(id)).find((no) => no !== undefined);
@@ -389,7 +404,7 @@ function pageTitle(
  * its original address, and a source without an address by its name. Archived copies add their
  * date.
  */
-function pageLabel(
+export function pageLabel(
   ids: readonly string[],
   sources: ReadonlyMap<string, Source>,
   titles: ReadonlyMap<string, string>,
@@ -414,10 +429,10 @@ function pageLabel(
  * which useRowFit marks with `data-clipped`. Spans only, as margin sources can sit inside a
  * paragraph.
  */
-function RowDetail({ ids }: { ids: readonly string[] }) {
+function RowDetail({ ids, heading }: { ids: readonly string[]; heading: string }) {
   const { locale } = useReport();
   const t = reportText(locale);
-  const { head, link, excerpts, locked } = useSourceLines(ids);
+  const { head, link, excerpts, locked } = useSourceLines(ids, heading);
   if (!head) return null;
   const listed = excerpts.slice(0, ROW_EXCERPTS);
   const more = listed.length < excerpts.length;
@@ -557,7 +572,7 @@ function SourceRow({
           {head}
         </PopoverButton>
       )}
-      {expanded && <RowDetail ids={expanded.ids} />}
+      {expanded && <RowDetail ids={expanded.ids} heading={label} />}
     </Item>
   );
 }
@@ -884,106 +899,30 @@ export function MarginBlock({ ids, children }: { ids: readonly string[]; childre
   );
 }
 
-/** A page in the list of all sources: title, address, number of excerpts, and date. */
-function LedgerRow({ no, page }: { no: number; page: readonly string[] }) {
-  const { evidence, locale, sources, titles } = useReport();
-  const t = reportText(locale);
-  const source = sources.get(page[0] as string) as Source;
-  const label = pageLabel(page, sources, titles, locale);
-  const url = safeHttpUrl(source.url);
-  const fetched = page
-    .map((id) => sources.get(id)?.fetched_at ?? "")
-    .sort()
-    .at(-1);
-  const shared = pageVisibility(sourcesOf(page, sources));
-  const visibility = listedVisibility(shared, locale);
-  // A reader's own agent leaves a trail: every excerpt, where it was seen, and who found it
-  const trail = page.flatMap((id) => {
-    const item = sources.get(id) as Source;
-    const line = evidence(item.evidence_ref);
-    if (line?.collected === undefined) return [];
-    const excerpt = sourceExcerpt(item, line);
-    const notes = [
-      shared ? "" : listedVisibility(item.visibility, locale),
-      foundBy(line, locale),
-    ].filter(Boolean);
-    return excerpt || notes.length > 0 ? [{ ref: item.evidence_ref, excerpt, notes }] : [];
-  });
-  return (
-    <li className="rq-src-row" id={`source-${no}`}>
-      <SourceNumber ids={page} className="rq-src-n" />
-      <span className="rq-src-label">
-        <span className="rq-src-title">
-          <SiteIcon source={source} />
-          {label}
-        </span>
-        <span className="rq-src-meta">
-          {url ? (
-            <a className="rq-ledger-link" href={url} target="_blank" rel="noopener noreferrer">
-              {displayUrl(url)}
-            </a>
-          ) : (
-            <span>{source.name}</span>
-          )}
-          {visibility && <span>{visibility}</span>}
-          {page.length > 1 && <span>{t("{count} excerpts", { count: page.length })}</span>}
-          {fetched && <span>{t("Retrieved {date}", { date: formatDate(fetched, locale) })}</span>}
-        </span>
-      </span>
-      {trail.length > 0 && (
-        <ul className="rq-src-trail">
-          {trail.map(({ ref, excerpt, notes }) => (
-            <li key={ref} data-evidence={ref}>
-              {excerpt && <Excerpt excerpt={excerpt} />}
-              {notes.length > 0 && (
-                <p className="rq-src-meta">
-                  {notes.map((note) => (
-                    <span key={note}>{note}</span>
-                  ))}
-                </p>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </li>
-  );
-}
-
 /**
- * Sources sorted by number, one entry per page: `notes` at the end of a section, `ledger` on the
- * page with all sources. A section can cite dozens, so long `notes` lists fold on tablets. Phones
- * do not show them (mobile.css), as the numbers in the text open a sheet there.
+ * Sources at the end of a section, sorted by number, one entry per page. A section can cite dozens,
+ * so long lists fold on tablets. Phones do not show them (mobile.css), as the numbers in the text
+ * open a sheet there.
  */
-export function SourceList({
-  ids,
-  variant,
-}: {
-  ids: readonly string[];
-  variant: "notes" | "ledger";
-}) {
+export function SourceList({ ids }: { ids: readonly string[] }) {
   const { numbers, sources, flat } = useReport();
   const [unfolded, setUnfolded] = useUnfolded(ids);
   const pages = citeGroups(
     ids.filter((id) => sources.has(id)),
     numbers,
   );
-  const fold = variant === "notes" && !flat && foldsNarrow(pages.length);
+  const fold = !flat && foldsNarrow(pages.length);
   return (
-    <ol className={`rq-src rq-src-${variant}`}>
-      {pages.map(({ no, ids: page }, index) =>
-        variant === "ledger" ? (
-          <LedgerRow key={no} no={no} page={page} />
-        ) : (
-          <SourceRow
-            key={no}
-            no={no}
-            page={page}
-            variant={variant}
-            rest={fold && !unfolded && index >= NARROW_ROWS}
-          />
-        ),
-      )}
+    <ol className="rq-src rq-src-notes">
+      {pages.map(({ no, ids: page }, index) => (
+        <SourceRow
+          key={no}
+          no={no}
+          page={page}
+          variant="notes"
+          rest={fold && !unfolded && index >= NARROW_ROWS}
+        />
+      ))}
       {fold &&
         (unfolded ? (
           <FoldRow
