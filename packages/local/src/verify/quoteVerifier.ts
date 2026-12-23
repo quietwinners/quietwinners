@@ -1,8 +1,8 @@
 // SSRF-safe local quote verifier and linear-time structured HTML-to-text extractor.
 import {
-  findQuote,
   offeredPassage,
   quotablePage,
+  quoteOnPage,
   type QuoteVerifierPort,
   type QuoteVerifyRequest,
   type QuoteVerifyResult,
@@ -437,11 +437,13 @@ export class LocalQuoteVerifier implements QuoteVerifierPort {
                 };
                 continue;
               }
-              if (findQuote(page.text, req.quote, { preparedHaystack: page.haystack })) {
+              const found = quoteOnPage(page, req.quote);
+              if (found) {
                 results[index] = {
                   ref: req.ref,
                   status: "verified",
                   ...(title ? { title } : {}),
+                  ...(found.wording ? { wording: found.wording } : {}),
                 };
               } else {
                 const closest = offeredPassage(page, req.quote);

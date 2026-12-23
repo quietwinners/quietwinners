@@ -1,6 +1,7 @@
 // Locates a quote on a page, and when the wording differs, finds the passage it was most likely
 // copied from, so the caller can offer the exact page text instead of asking for another retype.
 import { findQuote } from "./match.js";
+import type { UnspacedText } from "./spacing.js";
 import { type NormOffsetsResult, normWithOffsets, sourceWithOffsets } from "./textnorm.js";
 
 interface Token {
@@ -16,6 +17,8 @@ export interface QuotablePage {
   readonly haystack: NormOffsetsResult;
   /** Built on first use: only quotes that fail the exact match need it. */
   words?: { readonly tokens: readonly Token[]; readonly positions: ReadonlyMap<string, readonly number[]> };
+  /** Built on first use as well: the text without its spacing, once without Markdown markers and once as it is. */
+  unspaced?: ReadonlyArray<UnspacedText & { readonly pageIndex: (at: number) => number }>;
 }
 
 export interface LocatedQuote {

@@ -146,6 +146,7 @@
             "ref": { "type": "string" },
             "evidence_id": { "anyOf": [{ "$ref": "#/$defs/evidence_id" }, { "type": "null" }] },
             "check": { "type": "string", "enum": ["verified", "host_quoted_unverified", "observation", "rejected"] },
+            "quote": { "type": "string" },
             "reason_code": { "anyOf": [{ "type": "string", "x-contract": "item_errors" }, { "type": "null" }] },
             "detail": { "type": "string" },
             "closest": {

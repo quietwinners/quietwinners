@@ -152,12 +152,18 @@ function markLineBlockMarkers(text: string, removed: Uint8Array): void {
   }
 }
 
+/** A text without its Markdown markers, and the UTF-16 index each remaining unit had in it. */
+export interface UnmarkedText {
+  readonly text: string;
+  readonly indices: readonly number[];
+}
+
 /**
- * Strips paired Markdown inline decorations (`**`, `__`, `` ` ``), Markdown link URLs, and
- * line-leading Markdown block markers (`#`, `- `, `* `, `+ `, `• `, `> `) before typography
- * normalization, keeping exact UTF-16 offsets back into the original page text.
+ * Drops paired Markdown inline decorations (`**`, `__`, `` ` ``), Markdown link URLs, and
+ * line-leading Markdown block markers (`#`, `- `, `* `, `+ `, `• `, `> `). Every other character
+ * stays as it is.
  */
-export function sourceWithOffsets(text: string): NormOffsetsResult {
+export function withoutMarkdown(text: string): UnmarkedText {
   const removed = new Uint8Array(text.length);
 
   markLineBlockMarkers(text, removed);
@@ -191,10 +197,18 @@ export function sourceWithOffsets(text: string): NormOffsetsResult {
       keptChars.push(text[i]!);
     }
   }
+  return { text: keptChars.join(""), indices: keptIndices };
+}
 
-  const normalized = normWithOffsets(keptChars.join(""));
-  const mappedStart = normalized.offsets.map((idx) => keptIndices[idx]!);
-  const mappedEnd = normalized.endOffsets.map((endIdx) => keptIndices[endIdx - 1]! + 1);
+/**
+ * Strips Markdown markers before typography normalization, keeping exact UTF-16 offsets back into
+ * the original page text.
+ */
+export function sourceWithOffsets(text: string): NormOffsetsResult {
+  const { text: unmarked, indices } = withoutMarkdown(text);
+  const normalized = normWithOffsets(unmarked);
+  const mappedStart = normalized.offsets.map((idx) => indices[idx]!);
+  const mappedEnd = normalized.endOffsets.map((endIdx) => indices[endIdx - 1]! + 1);
   return {
     text: normalized.text,
     offsets: mappedStart,
