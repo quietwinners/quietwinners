@@ -1,5 +1,5 @@
 // record_findings on a self-hosted server: quotes are kept as they come, one item that does not fit
-// does not send back the batch, and only a question's own mistakes count towards its rejection limit.
+// does not send back the batch, and no answer is refused for how often its question came back before.
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -169,15 +169,38 @@ describe("a batch of evidence and findings", () => {
     const more = await send([bare("Zero."), bare("Two."), bare("Nine."), bare("One.")], ["q1"]);
     assert.deepEqual([more.evidence[1].evidence_id, more.evidence[3].evidence_id], [ids[1], ids[0]]);
     assert.match(more.findings[0].problems[0].problem, /4 pieces of evidence came without a ref: `evidence` has the ids they are saved under, in the order sent; cite those$/);
-    // A ref two items share, or one that reads like an id of the server's, is not for the server to resolve
+    // A ref two items share, or one that is already the id of other evidence, is not for the server to resolve
     const second = await send([quote("q1", "Four."), quote("q1", "Five."), { ...quote("x", "Six."), ref: "e1" }], ["q1", "e1"]);
+    assert.deepEqual(second.evidence.map(({ ref }) => ref), ["q1", "q1", "e1"]);
     const [four, five, six] = second.evidence.map(({ evidence_id: id }) => id);
     assert.deepEqual(second.findings[0].problems.map(({ problem }) => problem), [
       `2 pieces of evidence were sent with the ref q1, saved as ${four}, ${five}: cite the one you mean by its id`,
-      `the evidence sent with the ref e1 is saved as ${six}: cite that id`,
+      `e1 reads as a permanent id, and the evidence sent with it is saved as ${six}: cite that id`,
     ]);
     const third = await send([], [ids[0], six]);
     assert.equal(third.findings[0].result, "accepted", JSON.stringify(third.findings));
+  });
+
+  it("takes a ref that starts with e for the evidence sent with it, and says what to cite from now on", async () => {
+    const question = "category.history";
+    const answer = (evidence, over = {}) =>
+      price("f-history", { question, level: "deep", value: undefined, status: "uncertain", derivation: "Two pages differ.", statement: "Labels came first.", evidence, sub_items: runtime.registry.questions.get(question).subItems.map((id) => ({ id, answer: "Seen on the page.", evidence })), ...over });
+    const quotes = ["ev1", "ev2"].map((ref) => quote(ref, `History ${ref}.`));
+    const reply = await record(question, quotes, [answer(["ev1", "ev2"])]);
+    assert.equal(reply.findings[0].result, "accepted", JSON.stringify(reply.findings));
+    assert.deepEqual(reply.evidence.map(({ ref }) => ref), ["ev1", "ev2"]);
+    assert.deepEqual(reply.warnings.map(({ code, path }) => [code, path]), [["REF_LIKE_AN_ID", "evidence"]]);
+    // What is stored cites the permanent ids
+    const ids = reply.evidence.map(({ evidence_id: id }) => id);
+    const stored = (await runtime.siteResearch.getFindings("acme.example")).find((f) => f.question === question && f.state === "valid");
+    assert.deepEqual([stored.evidenceNos, stored.subItems.map(({ evidence }) => evidence)], [ids, stored.subItems.map(() => ids)]);
+    // Sent again after a lost reply it is the same answer, by whatever refs
+    const again = await record(question, quotes, [answer(["ev1", "ev2"])]);
+    assert.deepEqual([again.findings[0].version, again.notices.map(({ code }) => code)], [reply.findings[0].version, ["CACHED_RESULT"]]);
+    // Evidence that comes back is named by the ref it was sent with
+    const bad = await record(question, [quote("ev3", "x".repeat(1501))], [answer(["ev3"], { base_version: reply.findings[0].version })]);
+    assert.deepEqual([bad.evidence[0].ref, bad.evidence[0].reason_code], ["ev3", "INVALID_ARGUMENTS"]);
+    assert.match(bad.findings[0].problems[0].problem, /^ev3 was rejected .*quote has 1501 characters/);
   });
 
   it("keeps a deep answer that lost its sub-items as a quick one, until all of it is there", async () => {
@@ -199,6 +222,10 @@ describe("a batch of evidence and findings", () => {
     // Sent again as it was, it is still not whole
     const repeated = await deep([null, ...items.slice(1)]);
     assert.deepEqual([repeated.findings[0].result, repeated.warnings.length], ["accepted", 2]);
+    for (const { summary } of [brief, repeated]) assert.match(summary, /send each again in a call of its own, with saved evidence cited by its id\.$/);
+    // Neither is one that lost all of them
+    const none = await deep([]);
+    assert.deepEqual([none.findings[0].result, none.warnings.map(({ code }) => code)], ["accepted", ["SAVED_AS_QUICK"]]);
     // An answer that never had them all is turned down, and the whole one takes the quick one's place
     assert.equal((await deep(items.slice(1), "It asks for a phone number.")).findings[0].result, "rejected");
     const whole = await deep(items);
@@ -249,7 +276,43 @@ describe("a batch of evidence and findings", () => {
     assert.equal((await record("pricing.plans", [], [])).failed.code, "INVALID_ARGUMENTS");
   });
 
-  it("does not count what broke a limit, or fell with its evidence, towards the rejection limit", async () => {
+  it("says to send one finding at a time when the lists inside them were lost on the way", async () => {
+    // A question that is only ever answered in full, so that nothing of the answer can be saved
+    const q = [...runtime.registry.questions.values()].find((item) => item.kind === "research" && !item.levels.includes(1) && item.subItems.length > 1 && !item.param);
+    const items = q.subItems.map((id) => ({ id, answer: "Seen on the page.", evidence: ["q1"] }));
+    let tries = 0;
+    const answer = (sub_items) => price("f-lost", { question: q.id, level: "deep", value: undefined, status: "uncertain", derivation: "One visit.", statement: `It asks for an email, said ${(tries += 1)} times.`, sub_items });
+    const send = (sub_items, wrap_up) => call("record_findings", { plan_id: planId, card: q.unit, evidence: [quote("q1")], findings: [answer(sub_items)], ...(wrap_up ? { wrap_up } : {}) });
+    for (const lost of [[], [null, null], ["@{id=a}"]]) {
+      const reply = await send(lost, { leads: [null] });
+      const [{ result, problems, method_ref: method }] = reply.findings;
+      assert.deepEqual([result, method], ["rejected", undefined], JSON.stringify(lost));
+      assert.match(problems[0].problem, /missing .*\. The list arrived without its content: send this finding again in a call of its own, with saved evidence cited by its id$/);
+      assert.match(reply.summary, /with saved evidence cited by its id, then `wrap_up` by itself\.$/);
+    }
+    // One left out by the writer was not lost, and its method says what it asks for
+    const short = await send(items.slice(1));
+    assert.doesNotMatch(JSON.stringify([short.summary, short.findings]), /without its content|lost the content/);
+    assert.ok(short.findings[0].method_ref);
+    // Sent alone as it is told to, with the ids the reply gave, it is taken; a ref of another call leads nowhere
+    const lost = await send([null, null]);
+    const alone = (evidence) => call("record_findings", { plan_id: planId, card: q.unit, findings: [{ ...answer(items.map((item) => ({ ...item, evidence }))), evidence }] });
+    assert.match((await alone(["q1"])).findings[0].problems[0].problem, /no evidence with this ref in this call; cite evidence saved by an earlier call by its id, such as e12/);
+    const whole = await alone([lost.evidence[0].evidence_id]);
+    assert.equal(whole.findings[0].result, "accepted", JSON.stringify(whole.findings));
+  });
+
+  it("does not blame the list of sub-items when it was the answer that lost its content", async () => {
+    const q = runtime.registry.questions.get("rivals.list");
+    const sub_items = q.subItems.slice(1).map((id) => ({ id, answer: "Seen on the page.", evidence: ["q1"] }));
+    const reply = await record(q.id, [quote("q1")], [price("f-rivals", { question: q.id, level: "deep", value: [null], sub_items })]);
+    const told = reply.findings[0].problems.find(({ path }) => path === "findings[0].sub_items").problem;
+    assert.equal(told, `a deep answer needs every sub-item; missing ${q.subItems[0]}`);
+    assert.ok(reply.findings[0].method_ref);
+    assert.match(reply.summary, /lost the content of their lists/);
+  });
+
+  it("takes an answer as it is however often its question came back, and says so", async () => {
     const question = "team.hiring";
     const hiring = (over = {}) => ({
       ...price("h1", { value: undefined, status: "uncertain", derivation: "Two open roles.", statement: "Acme may be hiring.", ...over }),
@@ -267,17 +330,52 @@ describe("a batch of evidence and findings", () => {
       const fell = await record(question, [quote("q1", "x".repeat(1501 + i))], [hiring(deep)]);
       assert.match(fell.findings[0].problems[0].problem, /q1 was rejected/);
     }
-    // A supported answer is what the limit would refuse
-    const supported = { status: "refuted", derivation: undefined };
-    const accepted = await record(question, [quote("q1")], [hiring({ ...deep, ...supported })]);
-    assert.equal(accepted.findings[0].result, "accepted", JSON.stringify(accepted.findings));
+    // Neither was a mistake of the finding, so nothing is said about how often it came back
+    const settled = { status: "refuted", derivation: undefined };
+    const accepted = await record(question, [quote("q1")], [hiring({ ...deep, ...settled })]);
+    assert.deepEqual([accepted.findings[0].result, accepted.warnings], ["accepted", undefined], JSON.stringify(accepted.findings));
 
-    // Mistakes of its own still count
-    const again = { ...deep, ...supported, finding_id: "h2", base_version: accepted.findings[0].version };
+    const again = { ...deep, ...settled, finding_id: "h2", base_version: accepted.findings[0].version };
+    const codes = [];
     for (let i = 0; i < 3; i += 1) {
-      await record(question, [quote("q1")], [hiring({ ...again, claim_type: undefined, statement: `Try ${i}.` })]);
+      const { findings, warnings } = await record(question, [quote("q1")], [hiring({ ...again, claim_type: undefined, statement: `Try ${i}.` })]);
+      codes.push([findings[0].reason_code, warnings?.map(({ code }) => code)]);
     }
-    const refused = await record(question, [quote("q1")], [hiring(again)]);
-    assert.equal(refused.findings[0].reason_code, "QUESTION_REJECTION_LIMIT");
+    assert.deepEqual(codes, [["INVALID_ARGUMENTS", undefined], ["INVALID_ARGUMENTS", undefined], ["INVALID_ARGUMENTS", ["REPEATEDLY_REJECTED"]]]);
+    // The same words once more are no further try
+    const same = await record(question, [quote("q1")], [hiring({ ...again, claim_type: undefined, statement: "Try 2." })]);
+    assert.match(same.findings[0].problems[0].problem, /^identical to the version rejected before.*`wrap_up\.unfinished`$/);
+    assert.equal(same.warnings, undefined);
+
+    // Nor is one that only fell with its evidence
+    const fell = await record(question, [quote("q1", "x".repeat(1501))], [hiring({ ...again, statement: "Try 3." })]);
+    assert.deepEqual([fell.findings[0].result, fell.warnings], ["rejected", undefined]);
+
+    const saved = await record(question, [quote("q1")], [hiring(again)]);
+    const [{ result, version }] = saved.findings;
+    assert.deepEqual([result, saved.warnings.map(({ code, path }) => [code, path])], ["accepted", [["REPEATEDLY_REJECTED", "findings[0]"]]]);
+    assert.match(saved.warnings[0].problem, new RegExp(`^accepted after 3 rejections in a row\\..*\\\`base_version\\\` ${version}$`));
+    const stored = (await runtime.siteResearch.getFindings("acme.example")).find((f) => f.question === question && f.state === "valid");
+    assert.deepEqual([stored.status, stored.version], ["refuted", version]);
+    // With an answer in, the count starts over
+    const next = await record(question, [quote("q1")], [hiring({ ...again, base_version: version, statement: "Acme is not hiring." })]);
+    assert.deepEqual([next.findings[0].result, next.warnings], ["accepted", undefined]);
+  });
+
+  it("counts each direction by itself", async () => {
+    const directions = ["ad-free", "android", "league", "putting"];
+    const list = price("d-list", { finding_id: "dirs", question: "directions.candidates", level: "deep", claim_type: "estimated", derivation: "From the reviews.", value: directions.map((id) => ({ id, name: id, for_whom: "Golfers", gap: "Nobody does it" })), statement: "Four directions." });
+    const q = runtime.registry.questions.get("directions.candidates");
+    const candidates = await record("directions", [quote("q1")], [{ ...list, sub_items: q.subItems.map((id) => ({ id, answer: "Seen.", evidence: ["q1"] })) }].map((f) => ({ ...f, value: f.value })));
+    assert.equal(candidates.findings[0].result, "accepted", JSON.stringify(candidates.findings));
+    const parts = runtime.registry.questions.get("directions.check").subItems;
+    const check = (param, sub_items) => price(`dc-${param}`, { question: "directions.check", param, level: "deep", claim_type: "estimated", derivation: "From three pages.", value: "Nobody does it.", statement: `${param} is open.`, sub_items });
+    const lost = await record("directions.check", [quote("q1")], directions.map((id) => check(id, [])));
+    assert.deepEqual(lost.findings.map(({ reason_code: code }) => code), Array(4).fill("INVALID_ARGUMENTS"));
+    assert.equal(lost.warnings, undefined);
+    const whole = await record("directions.check", [quote("q1")], directions.map((id) => check(id, parts.map((part) => ({ id: part, answer: "Seen.", evidence: ["q1"] })))));
+    assert.deepEqual(whole.findings.map(({ result }) => result), Array(4).fill("accepted"), JSON.stringify(whole.findings));
+    const stored = (await runtime.siteResearch.getFindings("acme.example")).filter((f) => f.question === "directions.check" && f.state === "valid");
+    assert.deepEqual(stored.map(({ status }) => status), Array(4).fill("supported"));
   });
 });

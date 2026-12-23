@@ -15,9 +15,9 @@ A teardown report helps a founder, builder, or operator judge whether a site's d
 
 ### One-page conclusion (`one_pager`)
 
-Required to save. Because `one_pager` appears on the web, in MCP responses, and in email, `headline` plus all five fields combined must stay within the hard limit in Limits by language (**200 words** in English). Bracketed evidence IDs (`[e12]`, `[e12, e15]`) do not count toward the limit.
+Required to save. `headline` plus all five fields combined must stay within the hard limit in Limits by language (**200 words** in English). Bracketed evidence IDs (`[e12]`, `[e12, e15]`) do not count toward the limit.
 
-Keep `headline` under 20 words and each field to one sentence of about 30 words (30 and 65 characters in Chinese, 50 and 80 characters in Japanese, 15 and 22 words in Korean; see Limits by language for Spanish and Portuguese). Check `one_pager` alone with `save_teardown_report` before drafting chapters:
+Keep `headline` under 20 words and each field to one sentence of about 30 words (30 and 65 characters in Chinese, 50 and 80 characters in Japanese, 15 and 22 words in Korean; see Limits by language for Spanish and Portuguese):
 
 | Field | What it covers | Source questions |
 |---|---|---|
@@ -57,7 +57,6 @@ In `full` teardowns and whenever `overview` is written, pass 3-12 chronological 
 - `quick`: `one_pager` and `cover_lines` only.
 - `find-a-direction`: `one_pager`, `cover_lines`, and deeply researched chapters (`demand`, `growth`, `entry`, `playbook`, `build`, plus `focus` chapters; add `timeline` if `overview` is included).
 - `full`: `one_pager`, `cover_lines`, `timeline`, all six chapters, and `include_scorecard: true` with `score_basis` (never repeat scorecard numbers in prose).
-- `focus`-only plans (no `mode`) do not save a report; close with `confirm_teardown_plan` (`action: "complete"`).
 
 ### The six chapters
 
@@ -108,17 +107,18 @@ Each rule gives the point, why it matters, and a fresh Bad/Good example using re
 
 ### 3. Write only for the reader
 
-- Rule: Keep every sentence on the business or what the reader can act on. Leave out research-process notes ("blocked us", "could not log in", "not checked"), internal scoring rules, and sampling mechanics ("in our crawl", "sample of 30", "top 30 results"). Put qualifiers directly on the number in plain words: "self-reported", "estimated", "no public data", or "at least 30".
+- Rule: Keep every sentence on the business or what the reader can act on. Leave out research-process notes ("blocked us", "could not log in", "not checked"), internal scoring rules, field names from a data source, and sampling mechanics ("in our crawl", "sample of 30", "top 30 results"). Put qualifiers directly on the number in plain words: "self-reported", "estimated", "no public data", or "at least 30".
 - Why: Readers want to understand the site, not read an investigator's work log.
 - Bad: "We were stopped by a signup wall before seeing export pricing, and our sample of the top 30 forum threads detected 17 refund complaints [e19]."
 - Good: "Export pricing appears only after account creation [e18]. Public forum threads mention at least 17 refund complaints [e19]."
+- Bad: "The app is free (`hasInAppPurchases` is false) [e9]." Good: "The app is free and sells nothing inside it [e9]."
 
-### 4. Headline: real contrast only, include revenue when known
+### 4. Headline: real contrast only, revenue no firmer than its evidence
 
-- Rule: Pair two facts that surprise together (often modest traffic beside steady revenue); otherwise state plainly what the site does and earns. Include revenue when known. When it is an estimate that clashes with another number about the site, such as how many users the owner claims, lead with a fact that holds either way and give both numbers in the body. Leave qualifiers ("about", "estimated", "self-reported") out of `headline` and state them once below. Never invent numbers, confuse funding with revenue, pass monthly as annual, round up, attach unverified negative labels, or promise earnings.
-- Why: A headline earns the next sentence; hype and hedge-heavy lines get skipped. It has no room to explain a doubt, so a number there reads as settled.
-- Bad: "A hidden-gem self-reported ~$9K/mo passive-income machine anyone can clone effortlessly."
-- Good: "example.com generates custom funeral programs from family photos and earns $9,000 a month on 14,000 visits."
+- Rule: Pair two facts that surprise together (often modest traffic beside steady revenue); otherwise state plainly what the site does and earns. Revenue the owner states or a record shows goes in plainly, its basis given once below. Revenue worked out from visits or users is an estimate: in a `headline`, `subtitle` or `heading`, either write "estimated" with the whole range or lead with a fact that holds. If the estimate clashes with another number about the site, such as the owner's user count, keep it out of the title and give both numbers in the body. Never invent numbers, confuse funding with revenue, pass monthly as annual, round up, attach unverified negative labels, or promise earnings.
+- Why: A headline earns the next sentence; hype gets skipped. It has no room to explain a doubt, so a bare number there reads as settled.
+- Bad: "A hidden-gem ~$9K/mo passive-income machine anyone can clone effortlessly." Or "Nearly $6,000 a month from one invoice template", when that is the middle of an estimated $2,000-$10,000.
+- Good: "example.com turns family photos into funeral programs and earns $9,000 a month on 14,000 visits." (the owner's own figure) Or "One invoice template, an estimated $2,000-$10,000 a month", or "One invoice template draws 300,000 visits a month".
 
 ### 5. Cut defensive filler
 
@@ -173,7 +173,7 @@ Each rule gives the point, why it matters, and a fresh Bad/Good example using re
 
 - Rule: On the first prose mention of an estimated number, note in one sentence that it is an estimate and how it was calculated. Do not repeat the caveat later in the chapter.
 - Why: Leaving the label off treats guesses as facts; repeating it clutters every paragraph (Rule 5).
-- Bad: "Revenue is $18,000/month [e20]." (Or repeating "estimated revenue" four times in three lines.)
+- Bad: "Revenue is $18,000/month [e20]."
 - Good: "Revenue is estimated at $14,000-$22,000/month from monthly visits, the $24 Pro plan, and typical self-serve conversion [e20]. Even the bottom of that range funds a solo maintainer."
 
 ### 13. State causes only when the evidence shows them
@@ -269,12 +269,11 @@ Link a figure the same way wherever it comes up again. Readers see a link as a n
 
 - Syntax: `[e12]` or `[e12, e15]`, never `[e12][e15]`. Cite every factual sentence in chapters and the five `one_pager` fields (skip transitions and common knowledge per Rule 2).
 - The server checks structure, evidence IDs, figure placement, and lengths, and refuses a score without its `score_basis` or a starter prompt outside a code block. It cannot check the numbers in your prose: verify those against site research yourself.
-- No facts outside site research.
 - Quotes: put verbatim original-language quotes in `quotes` figures or quote cells (`table`/`bull_bear`/`probe_log`); paraphrase into `language` with citations in prose.
 
 ## Language notes
 
-- Choosing `language`: pass a BCP 47 tag matching the user's language (`en`, `zh-Hans`, `zh-Hant`, `ja`, `ko`, `es`, `pt-BR`, etc.). The web UI and renderer support those seven languages directly; other languages follow Rules 9 and 10.
+- Choosing `language`: pass a BCP 47 tag matching the user's language (`en`, `zh-Hans`, `zh-Hant`, `ja`, `ko`, `es`, `pt-BR`, etc.).
 - English drafts: use standard money shorthand (`$53K/month`, `$1.2M/year`).
 - Chinese drafts: keep subtitles and headings within 14 characters using natural Chinese wording — no coined compounds, stiff four-character idioms, or translated clause patterns. Use standard ten-thousand and hundred-million units and full-width Chinese sentence punctuation.
 - Japanese, Korean, Spanish, Portuguese, and other languages: follow each language's own heading, register, and punctuation habits.

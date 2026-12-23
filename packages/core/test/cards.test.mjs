@@ -192,6 +192,16 @@ describe("what a teardown costs the user's AI", () => {
   };
   const ALONE = { browser: true, subagents: false };
 
+  test("no mode and no single question is given a range too wide to plan by", () => {
+    const scopes = [...["quick", "find-a-direction", "full"].map((mode) => ({ mode })), ...Object.keys(reg.raw.capabilities).map((id) => ({ focus: [id] }))];
+    for (const input of scopes) {
+      for (const host of [FULL_HOST, ALONE, { browser: false, subagents: true }]) {
+        const { low, high } = effort(input, host);
+        assert.ok(low > 0 && high < low * 3, `${JSON.stringify(input)}: ${low} to ${high}`);
+      }
+    }
+  });
+
   test("a card costs the same whether it has two questions or eight, and less when they need main answers only", () => {
     const card = (count, level = "deep") => ({
       card: "pricing",
@@ -778,7 +788,6 @@ describe("not found is not the same as not read", () => {
   const check = (input, unreadSources = new Map()) =>
     checkFinding(voices, input, {
       index: 0,
-      rejectionLimitReached: false,
       evidence: () => ({ found: false }),
       candidateIds: null,
       postsSearched: true,
@@ -827,7 +836,7 @@ describe("not found is not the same as not read", () => {
     const paid = reg.questions.get("acquisition.paid_read");
     const none = { ...base, question: "acquisition.paid_read", statement: "No ads." };
     const down = new Map([["our_data", { data: "ads.libraries", serverOnly: true }]]);
-    const ctx = { index: 0, rejectionLimitReached: false, evidence: () => ({ found: false }), candidateIds: null, postsSearched: true, unreadSources: down };
+    const ctx = { index: 0, evidence: () => ({ found: false }), candidateIds: null, postsSearched: true, unreadSources: down };
     const paths = (scope) => {
       const verdict = checkFinding(paid, { ...none, search_scope: scope }, ctx);
       return verdict.accepted ? [] : verdict.problems.map((p) => p.path.replace("findings[0].", ""));

@@ -43,6 +43,11 @@ export interface RecordIntake extends CallIntake {
   unusableRefs: UnusableRef[];
   /** Findings, by their place in the call, that lost sub-items on the way. */
   partial: number[];
+  /**
+   * What came in with bare values where the entries of its lists belong; a call of its own gets it
+   * through. `subItems` are those of `findings` whose sub-items were among what was lost.
+   */
+  lost: { findings: number[]; subItems: number[]; wrapUp: boolean };
 }
 
 /** A row reads by the place of its cells; a figure without its rows, or a quote without its words, is nothing. */
@@ -66,6 +71,24 @@ type Checked = { ok: true; args: Fields } | { ok: false; problems: McpFieldProbl
 const inputSchema = (tool: McpToolName) => mcpToolDefinition(tool).inputSchema as Fields & { properties: Fields };
 const isObject = (value: unknown): value is Fields => typeof value === "object" && value !== null && !Array.isArray(value);
 const fits = (schema: unknown, value: unknown) => !validateSchema(schema as Fields, value).length;
+
+/** Whether a list of objects came in without some of them: bare values stand where they were. */
+function lostEntries(list: unknown): boolean {
+  const given = parsedText(list, ["array"]);
+  if (given === undefined || given === null) return false;
+  return !Array.isArray(given) || given.some((entry) => !isObject(parsedText(entry, ["object"])));
+}
+
+/** The same for the sub-items of a finding. A deep answer always has some, so an empty list lost them too. */
+function lostSubItems({ level, sub_items: list }: Fields): boolean {
+  return lostEntries(list) || (level === "deep" && Array.isArray(list) && !list.length);
+}
+
+function lostWrapUp(value: unknown): boolean {
+  const given = parsedText(value, ["object"]);
+  if (given === undefined || given === null) return false;
+  return !isObject(given) || Object.values(given).some(lostEntries);
+}
 
 /** A call with nothing usable in it, and a way to get a list through that came in empty. */
 function refused(problems: readonly McpFieldProblem[]): Checked {
@@ -99,6 +122,7 @@ function takeRecordCall(args: Fields): Checked {
     at: { evidence: [], findings: [] },
     unusableRefs: [],
     partial: [],
+    lost: { findings: [], subItems: [], wrapUp: lostWrapUp(args.wrap_up) },
   };
   const malformed: MalformedItems = { evidence: [], findings: [] };
   const kept: { evidence: unknown[]; findings: Fields[] } = { evidence: [], findings: [] };
@@ -154,6 +178,11 @@ function takeRecordCall(args: Fields): Checked {
       for (let n = 2; usedIds.has(finding_id); n += 1) finding_id = `${base}-${n}`;
     }
     usedIds.add(finding_id);
+    const lost = lostSubItems(item);
+    if (lost) {
+      intake.lost.findings.push(index);
+      intake.lost.subItems.push(index);
+    }
     const taken = take("findings", { ...item, finding_id }, index, (problems) =>
       malformed.findings.push({ index, finding_id, question, problems }),
     );
@@ -162,6 +191,8 @@ function takeRecordCall(args: Fields): Checked {
     const answer = ANSWERS_SCHEMA.$defs[question];
     if (answer && finding.value !== undefined) {
       const value = takeWhatFits(answer, finding.value, ANSWERS_SCHEMA as unknown as Fields, `findings[${index}].value`);
+      const said = value.ok ? value.leftOut : value.problems;
+      if (!lost && said.some(({ problem }) => problem.includes(CONTENT_LOST))) intake.lost.findings.push(index);
       // An answer of the wrong shape stays as it is: the check of the finding says what it should be
       if (value.ok) {
         finding.value = value.value;
@@ -169,7 +200,7 @@ function takeRecordCall(args: Fields): Checked {
         intake.overLimit.push(...value.overLimit);
       }
     }
-    if (taken.leftOut.some(({ path }) => path.startsWith(`findings[${index}].sub_items`))) intake.partial.push(index);
+    if (lost || taken.leftOut.some(({ path }) => path.startsWith(`findings[${index}].sub_items`))) intake.partial.push(index);
     kept.findings.push(finding);
   });
 
@@ -245,18 +276,23 @@ export function checkToolCall<T extends McpToolName>(
   return problems ? { ok: false, problems } : { ok: true, args };
 }
 
-/** What a call came with when it was not checked first, as from the server's own code. */
+/** What a call came with. Whatever is not said of it, as when the server's own code made it, was in order. */
 export function recordIntake(args: Fields, evidence: number, findings: number): RecordIntake {
   const places = (count: number) => Array.from({ length: count }, (_, i) => i);
-  return (
-    (args.intake as RecordIntake | undefined) ?? {
-      leftOut: [],
-      overLimit: [],
-      at: { evidence: places(evidence), findings: places(findings) },
-      unusableRefs: [],
-      partial: [],
-    }
-  );
+  return {
+    leftOut: [],
+    overLimit: [],
+    at: { evidence: places(evidence), findings: places(findings) },
+    unusableRefs: [],
+    partial: [],
+    lost: { findings: [], subItems: [], wrapUp: false },
+    ...(args.intake as Partial<RecordIntake> | undefined),
+  };
+}
+
+/** The ref a piece of evidence was sent with, which the server may have swapped for a name of its own. */
+export function sentRefOf({ unusableRefs }: Pick<RecordIntake, "unusableRefs">, ref: string): string {
+  return unusableRefs.find((item) => item.ref === ref)?.sent ?? ref;
 }
 
 /** What is wrong with a piece of evidence, as the one line its result has room for. */

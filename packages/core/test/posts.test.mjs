@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  canonicalParams,
   checkFinding,
   checkQueryItems,
   defaultRegistry,
+  evidenceInfo,
   isPostRef,
   lastPostQueryNo,
   numberPosts,
@@ -16,6 +18,8 @@ import {
   postsByRef,
   quotePlan,
   scopeRequirement,
+  seenBefore,
+  shownQuote,
   withOwnNumbers,
 } from "../dist/index.js";
 
@@ -76,19 +80,17 @@ describe("numbers of posts", () => {
     assert.deepEqual(withOwnNumbers([{ ...thread, ref: "s1-9", author: "b", text: " No. " }], replies).map((r) => r.ref), ["s6-2"]);
   });
 
-  it("keeps a long post whole and quotes a citation of it short", () => {
+  it("cuts the text of a post at a word, and never inside an emoji", () => {
     const [long] = numberPosts([{ url: POST, text: `${"word ".repeat(3000)}` }], 1);
     assert.equal(long.text.length, 10_000);
-    const excerpt = postExcerpt(long);
-    assert.ok(excerpt.length <= 300 && excerpt.endsWith("word"), excerpt.slice(-20));
-    assert.ok(long.text.startsWith(excerpt));
-  });
-
-  it("quotes a post without spaces up to the last emoji that fits whole", () => {
-    const quoteOf = (text) => postExcerpt(numberPosts([{ url: POST, text }], 1)[0]);
-    assert.equal(quoteOf(`${"a".repeat(299)}\u{1F923}${"z".repeat(40)}`), "a".repeat(299));
-    assert.equal(quoteOf(`x${"\u{1F923}".repeat(200)}`), `x${"\u{1F923}".repeat(149)}`);
-    assert.equal(quoteOf("\u{1F923}".repeat(150)), "\u{1F923}".repeat(150));
+    const start = postExcerpt(long, 300);
+    assert.ok(start.text.length <= 300 && start.text.endsWith("word"), start.text.slice(-20));
+    assert.ok(long.text.startsWith(start.text));
+    assert.equal(start.cut, true);
+    const startOf = (text) => postExcerpt(numberPosts([{ url: POST, text }], 1)[0], 300);
+    assert.deepEqual(startOf(`${"a".repeat(299)}\u{1F923}${"z".repeat(40)}`), { text: "a".repeat(299), cut: true });
+    assert.deepEqual(startOf(`x${"\u{1F923}".repeat(200)}`), { text: `x${"\u{1F923}".repeat(149)}`, cut: true });
+    assert.deepEqual(startOf("\u{1F923}".repeat(150)), { text: "\u{1F923}".repeat(150), cut: false });
   });
 });
 
@@ -239,6 +241,50 @@ describe("quotes from posts", () => {
     }
   });
 
+  /** The quote and its mark, as a finding that cites this record stores them. */
+  const cite = (record) => {
+    const { quote, quote_cut } = postEvidenceLine(numberPosts([{ url: POST, ...record }], 1)[0], { observedOn: "2026-12-23" });
+    return { quote, quote_cut };
+  };
+  const under = { on: { url: POST }, url: `${POST}p49gp3m/` };
+  const sentences = (n) => Array.from({ length: n }, (_, i) => `Sentence number ${i + 1} of the text.`).join(" ");
+
+  it("quotes comments, reviews and short posts whole, so the words a finding rests on are in there", () => {
+    const long = sentences(60);
+    assert.ok(long.length > 1_900);
+    for (const record of [
+      { ...under, kind: "comment", platform: "reddit" },
+      { ...under, kind: "comment", platform: "hacker_news" },
+      { kind: "review", platform: "app_store", url: "https://apps.apple.com/us/app/id1477376905" },
+    ])
+      assert.deepEqual(cite({ ...record, text: long }), { quote: long, quote_cut: undefined }, record.kind);
+    const short = sentences(29);
+    assert.ok(short.length > 900 && short.length <= 1_000);
+    assert.deepEqual(cite({ kind: "post", platform: "reddit", text: short }), { quote: short, quote_cut: undefined });
+  });
+
+  it("marks a long post as cut, and leaves the quote itself in the words of the post", () => {
+    const long = sentences(60);
+    for (const record of [{ kind: "post", platform: "reddit" }, { ...under, kind: "transcript", platform: "youtube" }]) {
+      const { quote, quote_cut } = cite({ ...record, text: long });
+      assert.equal(quote_cut, true, record.kind);
+      assert.ok(quote.length > 900 && quote.length <= 1_000, String(quote.length));
+      assert.ok(long.startsWith(`${quote} `), quote.slice(-30));
+    }
+    // A text that reached the server already cut, and what a web search showed of a page, wherever it ends
+    const part = { quote: "Is Acme worth it? Two weeks in, I", quote_cut: true };
+    assert.deepEqual(cite({ platform: "reddit", text: `${part.quote}\u2026` }), part);
+    assert.deepEqual(cite({ platform: "reddit", text: part.quote, search_excerpt: true }), part);
+  });
+
+  it("shows a cut quote with an ellipsis wherever a report or an agent reads it", () => {
+    const line = { kind: "quote", quote: "I used to love it, but", url: POST };
+    assert.equal(shownQuote({ ...line, quote_cut: true }), "I used to love it, but\u2026");
+    assert.equal(evidenceInfo({ ...line, quote_cut: true }).quote, "I used to love it, but\u2026");
+    assert.equal(evidenceInfo(line).quote, line.quote);
+    assert.equal(shownQuote({ kind: "observation", steps: ["Opened it"] }), null);
+  });
+
   it("turns a cited record into an evidence line", () => {
     assert.deepEqual(postEvidenceLine(posts[1], { observedOn: "2026-12-23" }), {
       kind: "quote",
@@ -270,19 +316,25 @@ describe("answering what users say", () => {
   const check = (finding, context = {}) =>
     checkFinding(question, finding, {
       index: 0,
-      rejectionLimitReached: false,
       evidence: () => ({ found: false }),
       candidateIds: null,
       postsSearched: true,
       ...context,
     });
 
-  it("asks for a search first, but not once the question was turned down as often as allowed", () => {
+  it("takes an answer before anyone searched for posts, and says to search for them", () => {
     const unsearched = check(answer(), { postsSearched: false });
-    assert.equal(unsearched.accepted, false);
-    assert.match(unsearched.problems[0].problem, /search what users post first/);
-    assert.equal(check(answer(), { postsSearched: false, rejectionLimitReached: true }).accepted, true);
-    assert.equal(check(answer()).accepted, true);
+    assert.equal(unsearched.accepted, true);
+    assert.deepEqual(unsearched.reminders.map(({ code, path }) => [code, path]), [["POSTS_NOT_SEARCHED", "findings[0]"]]);
+    assert.match(unsearched.reminders[0].problem, /Search `social\.mentions` with `query_data_source`/);
+    // Nothing to say once they were searched, for a quick answer, or where the question does not apply
+    assert.deepEqual(check(answer()), { accepted: true });
+    const quick = answer({ level: "quick", sub_items: undefined });
+    assert.deepEqual(check(quick, { postsSearched: false }), { accepted: true });
+    const none = answer({ status: "not_applicable", reason: "The product is not out yet." });
+    assert.deepEqual(check(none, { postsSearched: false }), { accepted: true });
+    // The reminder never saves an answer that has something wrong with it
+    assert.equal(check(answer({ search_scope: undefined }), { postsSearched: false }).accepted, false);
   });
 
   it("says a post number nobody gave is wrong in the finding, and counts it", () => {
@@ -296,6 +348,28 @@ describe("answering what users say", () => {
 describe("querying posts", () => {
   const reg = defaultRegistry();
   const problems = (item) => checkQueryItems(reg, "social.mentions", [item]).map((p) => p.path);
+
+  it("sends a search in the case it was written in: OR in small letters is just a word on X", () => {
+    const sent = (item) => canonicalParams(item, { normalizeHost: (host) => host }).params;
+    assert.equal(sent({ query: '  "Acme Labels"  (refund OR cancel)\n' }).query, '"Acme Labels" (refund OR cancel)');
+    // What is looked up by name is the same in any case
+    assert.deepEqual(sent({ keyword: "Label  Maker", name: "Acme Inc" }), { keyword: "label maker", name: "acme inc" });
+  });
+
+  it("says how many posts of a search were here before it", () => {
+    const x = (id, more) => ({ platform: "x", kind: "post", text: "acme", url: `https://x.com/fan/status/${id}`, ...more });
+    const reply = { platform: "reddit", kind: "comment", text: "Yes.", url: `${POST}c1/`, on: { url: POST } };
+    const onHackerNews = { platform: "hacker_news", kind: "comment", text: "Yes.", url: "https://news.ycombinator.com/item?id=7", on: { url: "https://news.ycombinator.com/item?id=6" } };
+    const known = ["https://twitter.com/i/web/status/1", "https://x.com/fan/status/2", `${POST}c1/`, POST, onHackerNews.url];
+    assert.equal(seenBefore([x(8), x(9)], known), null);
+    assert.equal(seenBefore([], known), null);
+    assert.equal(seenBefore([x(1), x(2), x(9)], known), "2 of these 3 posts were here already, from earlier searches for this site.");
+    assert.equal(seenBefore([x(1), x(2)], known), "All 2 posts were here already, from earlier searches for this site. Search from another angle, or stop.");
+    assert.match(seenBefore([x(2)], known), /^The one post found was here already/);
+    // Comments that came along with a post are not results of the search; on Hacker News they are
+    assert.equal(seenBefore([x(9), reply], known), null);
+    assert.match(seenBefore([x(9), onHackerNews], known), /^1 of these 2 posts was here already/);
+  });
 
   it("takes a search or a single post link, not a mix", () => {
     assert.deepEqual(problems({ query: "acme", platform: "reddit", since: "2026-01-01" }), []);
@@ -319,7 +393,7 @@ describe("querying posts", () => {
       const quote = quotePlan(reg, scope, delta, prices, undefined, mode);
       return quote.onDemand.find((o) => o.question === "social.mentions")?.quoteItems;
     };
-    assert.equal(quoted("full"), 16);
+    assert.equal(quoted("full"), 36);
     assert.equal(quoted("find-a-direction"), 2);
   });
 });

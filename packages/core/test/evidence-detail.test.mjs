@@ -33,10 +33,19 @@ test("evidence lists what a writer needs to quote and cite, and leaves out what 
   });
   assert.equal(evidenceDetail("e17", { ...post, media_sha256: [SHA] }).has_media, true);
 
-  const long = evidenceDetail("e18", { ...post, quote: `${"\u{1F40B} deep ".repeat(80)}` }).quote;
-  assert.equal([...long].length, 301);
+  const long = evidenceDetail("e18", { ...post, quote: `${"\u{1F40B} deep ".repeat(200)}` }).quote;
+  assert.equal([...long].length, 1001);
   assert.ok(long.endsWith("\u2026"));
   assert.ok(!long.includes("\uFFFD"), "characters are never cut in half");
+});
+
+test("a quote is listed as long as a cited post can be, and says when the post goes on", () => {
+  const quoteOf = (line) => evidenceDetail("e1", { kind: "quote", url: "https://x.com/fan/status/1", ...line }).quote;
+  const words = "word ".repeat(199).trim();
+  assert.equal(quoteOf({ quote: words }), words);
+  assert.equal(quoteOf({ quote: words, quote_cut: true }), `${words}\u2026`);
+  const steps = evidenceDetail("e2", { kind: "observation", steps: ["step ".repeat(90)], url: "https://acme.example/" }).quote;
+  assert.equal([...steps].length, 300);
 });
 
 test("an observation reads as its steps, and collected data only by the kind of source", () => {

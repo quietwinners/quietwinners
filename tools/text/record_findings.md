@@ -104,7 +104,7 @@ How that person is tied to the site, or what you checked.
 
 ### findings
 
-Question answers to save (up to 25 per call). Send each one as soon as it is settled: the first shows whether the format is right, and nothing is lost if you are cut off. Omit when registering `evidence` alone first.
+Question answers to save (up to 25 per call). Send each one as soon as it is settled, in the same turn as your next lookups: the first shows whether the format is right, and nothing is lost if you are cut off. Omit when registering `evidence` alone first.
 
 ### findings[].finding_id
 
@@ -180,7 +180,7 @@ Registry source type ids from the question's sources (such as community, review_
 
 ### findings[].search_scope.failed_source_types
 
-Source types you tried but could not read: an error, a timeout, a block, a login wall. While a required one is listed here, the answer is `uncertain`, not `not_found`.
+Source types you tried but could not read: an error, a timeout, a block, a login wall. While a required one is listed here, a question it leaves open is `uncertain`, not `not_found`.
 
 ### findings[].search_scope.queries
 

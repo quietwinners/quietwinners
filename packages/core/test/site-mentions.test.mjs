@@ -461,8 +461,30 @@ describe("the searches in a plan", () => {
     const by = (...terms) => terms.map(([by, query]) => ({ platform: "x", by, query, posts: 1, about_site: 1 }));
     const common = baseline(by(["address", "icon.example"], ["app_name", "Icon AI Ad Maker"], ["seller", "Icon, Inc."]));
     assert.deepEqual(common.names.search_as, ["icon.example", "Icon AI Ad Maker"]);
-    assert.deepEqual(common.posts, { question: SITE_MENTIONS_QUESTION, summary: "58 posts." });
+    assert.equal(common.posts.question, SITE_MENTIONS_QUESTION);
+    assert.equal(common.posts.summary, "58 posts.");
     assert.deepEqual(baseline(by(["address", "icon.example"], ["name", "Icon"])).names.search_as, ["Icon", "icon.example"]);
+    // What was searched, once per query, and how much of it was about the site on each platform
+    const value = [
+      { platform: "reddit", by: "address", query: "icon.example", posts: 25, about_site: 1 },
+      { platform: "x", by: "address", query: "icon.example", posts: 2, about_site: 2 },
+      { platform: "reddit", by: "name", query: "Icon", posts: 25, about_site: 0 },
+    ];
+    assert.deepEqual(baseline(value).posts.searched, [
+      { query: "icon.example", about_site: { reddit: "1 of 25", x: "2 of 2" } },
+      { query: "Icon", about_site: { reddit: "0 of 25" } },
+    ]);
+    // Searches that found nothing are told as made, once
+    const none = buildBaseline(reg, {
+      host: "icon.example",
+      visit: visitOf({ brand: "Icon" }),
+      storeIds: [],
+      failedSources: [],
+      notes: foldNotes([]),
+      findings: [{ question: SITE_MENTIONS_QUESTION, status: "not_found", statement: "No posts were found.", value: null }],
+    });
+    assert.deepEqual(none.posts, { question: SITE_MENTIONS_QUESTION, summary: "No posts were found." });
+    assert.deepEqual(none.not_there, []);
     // Without the searches the names stand as the site gives them
     const before = baseline(null);
     assert.deepEqual(before.names.search_as, ["Icon", "icon.example", "Icon Ads"]);

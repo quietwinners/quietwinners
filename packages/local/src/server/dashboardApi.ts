@@ -7,6 +7,7 @@ import {
   linkedPlaybookIds,
   normalizeHost,
   reconcileMyNotesStepIds,
+  shownQuote,
   validateProviderQuestionOverrides,
   type McpToolName,
   type McpToolOutcome,
@@ -316,7 +317,7 @@ export async function buildSiteDetailPayload(
 
   const evidenceItems: WorkspaceEvidenceRef[] = evidence.map((e) => {
     const line = e.line ?? {};
-    const quote = typeof line.quote === "string" ? line.quote : null;
+    const quote = shownQuote(line);
     const steps = Array.isArray(line.steps) ? line.steps.map(String).join(" ") : null;
     return {
       id: e.no,

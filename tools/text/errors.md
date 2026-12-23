@@ -50,7 +50,7 @@ The site did not pass admission checks after confirmation, so the plan closed an
 
 ## REPORT_NOT_FOUND
 
-No official Quiet Winners teardown report exists for this site; run your own with `plan_teardown`.
+No official Quiet Winners teardown report on this site is available to this account; run your own with `plan_teardown`.
 
 ## CONFIRM_CODE_INVALID
 
@@ -99,10 +99,6 @@ That question or judgment is outside this plan's scope; check `get_site_research
 ## ALREADY_ANSWERED
 
 This question already has an answer, shown in `current`. If yours is better, resend it with the `version` given there as `base_version` to replace that answer; otherwise drop yours.
-
-## QUESTION_REJECTION_LIMIT
-
-This question hit the rejection limit for this plan; record it as `uncertain` (with `derivation`) or `not_found` (with `search_scope`).
 
 ## SOURCE_UNAVAILABLE
 

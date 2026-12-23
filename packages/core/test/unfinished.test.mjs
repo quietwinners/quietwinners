@@ -214,16 +214,19 @@ test("what an on-demand source still costs shrinks with the research that is lef
     return Object.fromEntries(quote.onDemand.map((o) => [o.question, o.quoteItems]));
   };
   const fresh = items([]);
-  assert.equal(fresh["social.mentions"], 16);
+  const all = fresh["social.mentions"];
+  assert.equal(all, reg.questions.get("social.mentions").quoteItemsByMode.full);
   assert.equal(fresh["traffic.rivals"], 5);
   // Never asked: the whole amount, however little research is left
-  assert.equal(items(research)["social.mentions"], 16);
+  assert.equal(items(research)["social.mentions"], all);
 
   const half = research.slice(0, research.length / 2);
+  const share = Math.ceil((all * (research.length - half.length)) / research.length);
+  assert.ok(share < all - 4);
   // Asked four times and half the research left: no more than half of it, and never what was asked before
-  assert.equal(items([...half, "social.mentions"], { "social.mentions": 4 })["social.mentions"], 8);
-  assert.equal(items([...half, "social.mentions"], { "social.mentions": 13 })["social.mentions"], 3);
-  assert.equal(items([...half, "social.mentions"], { "social.mentions": 20 })["social.mentions"], undefined);
+  assert.equal(items([...half, "social.mentions"], { "social.mentions": 4 })["social.mentions"], share);
+  assert.equal(items([...half, "social.mentions"], { "social.mentions": all - 3 })["social.mentions"], 3);
+  assert.equal(items([...half, "social.mentions"], { "social.mentions": all + 4 })["social.mentions"], undefined);
   // All but one question answered: one more item
   assert.equal(items([...research.slice(1), "social.mentions"], { "social.mentions": 4 })["social.mentions"], 1);
   // All research done: nothing more is asked

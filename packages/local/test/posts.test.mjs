@@ -68,6 +68,8 @@ describe("posts cited by their own number", () => {
                   status,
                   errorCode: null,
                   summary: "Found posts.",
+                  // A search that found nothing can still have a page to show for it
+                  ...(status === "not_found" ? { evidence: [{ kind: "quote", url: "https://hn.example/none", source: "local", line: { kind: "quote", quote: "No results.", url: "https://hn.example/none" } }] } : {}),
                   // Another server numbers its posts too; those numbers mean nothing here
                   records: records(params).map((r) => (status === "cached" ? { ref: "s1-1", ...r } : r)),
                 },
@@ -132,25 +134,27 @@ describe("posts cited by their own number", () => {
   });
   const search = { query: "acme", platform: "hacker_news", since: "2026-01-01" };
 
-  it("asks for a search before a deep answer about what users say", async () => {
+  it("saves a deep answer about what users say before anyone searched, and says to search", async () => {
     const observation = {
       evidence: [{ ref: "o1", kind: "observation", url: "https://acme.example/", steps: ["Read the home page"] }],
     };
-    const before = await call("record_findings", voices("v0", ["o1"], observation));
-    assert.equal(before.findings[0].result, "rejected");
-    assert.match(JSON.stringify(before.findings[0].problems), /social\.mentions/);
+    const unread = { source_types: SCOPE.source_types.filter((t) => t !== "community"), failed_source_types: ["community"] };
+    const before = await call("record_findings", voices("v0", ["o1"], observation, { search_scope: unread }));
+    assert.equal(before.findings[0].result, "accepted", JSON.stringify(before.findings));
+    assert.deepEqual(before.warnings.map(({ code, path }) => [code, path]), [["POSTS_NOT_SEARCHED", "findings[0]"]]);
+    const replace = { base_version: before.findings[0].version };
 
-    // A source that was asked and did not answer is enough: the question must not stay blocked
+    // A source that was asked and did not answer counts as searched
     sourceDown = true;
     const down = await call("query_data_source", { plan_id: planId, question: "social.mentions", items: [{ ...search, query: "down" }] });
     assert.equal(down.results[0].status, "failed");
     sourceDown = false;
     // but what it says about posts has to say that they were not read.
-    const claimed = await call("record_findings", voices("v0", ["o1"], observation));
+    const claimed = await call("record_findings", voices("v0", ["o1"], observation, replace));
     assert.match(JSON.stringify(claimed.findings[0].problems), /social\.mentions never came back in this plan: list community here/);
-    const unread = { source_types: SCOPE.source_types.filter((t) => t !== "community"), failed_source_types: ["community"] };
-    const after = await call("record_findings", voices("v0", ["o1"], observation, { search_scope: unread }));
+    const after = await call("record_findings", voices("v0", ["o1"], observation, { ...replace, search_scope: unread }));
     assert.equal(after.findings[0].result, "accepted", JSON.stringify(after.findings));
+    assert.equal(after.warnings, undefined);
     version = after.findings[0].version;
   });
 
@@ -202,6 +206,20 @@ describe("posts cited by their own number", () => {
     }
   });
 
+  it("says how many posts of a search were here already", async () => {
+    const ask = async (...items) => (await call("query_data_source", { plan_id: planId, question: "social.mentions", items })).results;
+    const words = (query) => ({ ...search, query });
+    const [again, fresh, twice] = await ask(words("other words"), words("only once"), words("only onc2"));
+    assert.equal(again.seen_before, "All 30 posts were here already, from earlier searches for this site. Search from another angle, or stop.");
+    assert.equal(fresh.seen_before, undefined);
+    // The search before it in the same call brought this one
+    assert.match(twice.seen_before, /^The one post found was here already/);
+    // A thread is read for its comments, wherever its address came from
+    const [thread] = await ask({ url: `${POST}?again=1` });
+    assert.equal(thread.records.length, 2);
+    assert.equal(thread.seen_before, undefined);
+  });
+
   it("gives searches that come back together numbers of their own, and one page between them", async () => {
     const search = (query) => ({ query, platform: "hacker_news", since: "2026-01-01" });
     const replies = await Promise.all(
@@ -242,17 +260,31 @@ describe("posts cited by their own number", () => {
     version = both.findings[0].version;
   });
 
-  it("says in the finding that nobody gave out the number it cites, and counts it like any mistake", async () => {
+  it("marks a long post it quotes as cut, and shows the mark wherever the quote is read", async () => {
+    const out = await call("record_findings", voices("v8", ["s1-1"], {}, { base_version: version }));
+    version = out.findings[0].version;
+    const no = out.evidence[0].evidence_id;
+    const { line } = (await runtime.siteResearch.getEvidence("acme.example")).find((e) => e.no === no);
+    assert.equal(line.quote_cut, true);
+    assert.ok(line.quote.length > 900 && line.quote.length <= 1_000 && !line.quote.includes("\u2026"), line.quote.slice(-20));
+    const listed = (await call("get_site_research", { site: "acme.example", plan_id: planId, detail: "evidence" })).evidence.find((e) => e.id === no);
+    assert.equal(listed.quote, `${line.quote}\u2026`);
+  });
+
+  it("says in the finding that nobody gave out the number it cites, however often it comes back", async () => {
     const results = [];
     for (let i = 0; i < 4; i += 1) {
       results.push(await call("record_findings", voices("v3", [`s99-${i + 1}`], {}, { base_version: version })));
     }
     assert.deepEqual(results[0].evidence, []);
+    assert.deepEqual(results.map(({ findings }) => findings[0].reason_code), Array(4).fill("INVALID_ARGUMENTS"));
     const [first] = results[0].findings;
     assert.equal(first.result, "rejected");
     assert.match(first.problems[0].problem, /cite a ref that query_data_source gave/);
     assert.doesNotMatch(JSON.stringify(first.problems), /can stay as they are/);
-    assert.equal(results[3].findings[0].reason_code, "QUESTION_REJECTION_LIMIT");
+    // From the third time on, the reply also says how to go on
+    assert.deepEqual(results.map(({ warnings }) => warnings?.map(({ code }) => code)), [undefined, undefined, ["REPEATEDLY_REJECTED"], ["REPEATEDLY_REJECTED"]]);
+    assert.match(results[3].warnings[0].problem, /has been rejected 4 times in a row.*unless `problems` asks for another `status`.*`wrap_up\.unfinished`$/);
   });
 
   it("gives searches that run at the same time numbers of their own", async () => {
@@ -321,11 +353,98 @@ describe("posts cited by their own number", () => {
     assert.deepEqual(old.results?.[0].records, first, old.failed);
   });
 
-  it("rejects a cursor it never gave, and paging over several items", async () => {
-    const query = { plan_id: planId, question: "social.mentions", items: [search] };
-    const bad = await call("query_data_source", { ...query, cursor: "nonsense" });
-    assert.match(bad.failed, /INVALID_ARGUMENTS.*cursor/s);
-    const many = await call("query_data_source", { ...query, items: [search, { url: POST }], limit: 5 });
-    assert.match(many.failed, /INVALID_ARGUMENTS.*single item/s);
+  it("goes on with the search a cursor came from, whatever is sent beside it, and asks nothing again", async () => {
+    const query = { plan_id: planId, question: "social.mentions" };
+    const other = { ...search, query: "other words" };
+    const { results } = await call("query_data_source", { ...query, items: [search, other], limit: 4 });
+    // A limit holds for each search of the call
+    assert.deepEqual(results.map(({ records: r, total_records: total }) => [r.length, total]), [[4, 30], [4, 30]]);
+    assert.notEqual(results[0].next_cursor, results[1].next_cursor);
+
+    asked.length = 0;
+    for (const { item, records: first, next_cursor: cursor } of results) {
+      const alone = await call("query_data_source", { ...query, cursor, limit: 3 });
+      assert.deepEqual(alone.results.map((r) => r.item), [item]);
+      const start = Number(first[0].ref.split("-")[1]);
+      assert.deepEqual(alone.results[0].records.map(({ ref }) => Number(ref.split("-")[1]) - start), [4, 5, 6]);
+      assert.deepEqual([alone.warnings, alone.charged_credits], [undefined, 0]);
+      const beside = await call("query_data_source", { ...query, items: [item], cursor, limit: 3 });
+      assert.deepEqual([beside.results, beside.warnings], [alone.results, undefined]);
+      // The other lookups of the call are named, not made
+      for (const items of [[search, other], [{ ...search, query: "new words" }], [item, { rival_site: "not a host" }]]) {
+        const mixed = await call("query_data_source", { ...query, items, cursor, limit: 3 });
+        assert.deepEqual(mixed.results, alone.results);
+        assert.deepEqual(mixed.warnings.map(({ code, path }) => [code, path]), [["ITEMS_NOT_LOOKED_UP", "items"]]);
+        assert.match(mixed.warnings[0].problem, /The other item was not looked up/);
+      }
+    }
+    assert.deepEqual(asked, []);
+  });
+
+  it("turns down a cursor it cannot go on from, and says what would work", async () => {
+    const query = { plan_id: planId, question: "social.mentions" };
+    const { next_cursor: cursor } = (await call("query_data_source", { ...query, items: [search], limit: 4 })).results[0];
+    const listed = Buffer.from('{"o":20}').toString("base64url");
+    for (const [args, why] of [
+      [{ items: [search], cursor: "nonsense" }, /not a cursor this server returned/],
+      [{ cursor: "nonsense" }, /not a cursor this server returned/],
+      [{ cursor: `${listed}.d-social-mentions-000000000000` }, /a lookup this plan has not made/],
+      [{ question: "traffic.rivals", items: [{ rival_site: "rival.example" }], cursor }, /a lookup this plan has not made for this question/],
+      [{ question: "traffic.rivals", cursor: "nonsense" }, /not a cursor this server returned/],
+      [{ question: "traffic.rivals", cursor: listed }, /not a cursor this server returned/],
+      [{ refs: ["s1-1"], cursor }, /not a list of `refs`: send it without them/],
+      [{ items: [search], cursor: listed }, /send it without `items`/],
+    ]) {
+      const { failed } = await call("query_data_source", { ...query, ...args });
+      assert.match(failed, /INVALID_ARGUMENTS/, JSON.stringify(args));
+      assert.match(JSON.parse(failed).error.data.fields[0].problem, why, JSON.stringify(args));
+    }
+    // To a list, the cursor of a lookup is no cursor at all
+    const { failed } = await call("get_site_research", { site: "acme.example", plan_id: planId, detail: "findings", cursor });
+    assert.match(JSON.parse(failed).error.data.fields[0].problem, /not a cursor this server returned/);
+  });
+
+  it("lists searches for posts only for whoever asks for them", async () => {
+    const read = (args) => call("get_site_research", { site: "acme.example", plan_id: planId, detail: "findings", limit: 50, ...args });
+    const questions = ({ findings }) => findings.map(({ question }) => question);
+    const chapter = await read({ views: ["chapter-demand"] });
+    assert.ok(questions(chapter).includes("usage.voices"));
+    assert.equal(questions(chapter).includes("social.mentions"), false);
+    assert.equal(chapter.next_cursor, undefined);
+    const [note] = chapter.warnings;
+    const count = Number(/^(\d+) post searches/.exec(note.problem)[1]);
+    assert.deepEqual([note.code, chapter.warnings.length, count > 5], ["SEARCHES_NOT_LISTED", 1, true]);
+    // Said on the first page alone
+    const plans = { finding_id: "p1", question: "pricing.plans", level: "quick", status: "supported", claim_type: "verified", value: [], statement: "It is free.", evidence: ["q1"] };
+    const page = { ref: "q1", kind: "quote", url: "https://acme.example/pricing", quote: "Free for everyone." };
+    await call("record_findings", { plan_id: planId, card: "pricing", evidence: [page], findings: [plans] });
+    const first = await read({ views: ["chapter-demand"], limit: 1 });
+    const second = await read({ views: ["chapter-demand"], limit: 1, cursor: first.next_cursor });
+    assert.deepEqual([first.warnings.length, second.warnings, second.findings.length], [1, undefined, 1]);
+
+    const named = await read({ questions: ["social.mentions", "usage.voices"] });
+    assert.deepEqual([questions(named)[0], new Set(questions(named).slice(1)), named.findings.length], ["usage.voices", new Set(["social.mentions"]), count + 1]);
+    assert.equal(named.warnings, undefined);
+    // The posts that answers cite stay under the evidence of the view, and so does what a search left there itself
+    answeredAs = "not_found";
+    await call("query_data_source", { plan_id: planId, question: "social.mentions", items: [{ ...search, query: "nobody says this" }] });
+    answeredAs = "ok";
+    const { evidence } = await read({ views: ["chapter-demand"], detail: "evidence", limit: 100 });
+    for (const site of ["https://news.ycombinator.com/", "https://hn.example/none"]) assert.ok(evidence.some(({ url }) => url.startsWith(site)), site);
+  });
+
+  it("answers the questions that exist and names the others", async () => {
+    const read = (args) => call("get_site_research", { site: "acme.example", plan_id: planId, detail: "findings", ...args });
+    const mixed = await read({ questions: ["usage.voices", "usage.monthly", "traffic.trend"] });
+    assert.deepEqual(mixed.findings.map(({ question }) => question), ["usage.voices"]);
+    assert.deepEqual(mixed.warnings.map(({ code, path }) => [code, path]), [["UNKNOWN_QUESTION", "questions[1]"], ["UNKNOWN_QUESTION", "questions[2]"]]);
+    assert.match(mixed.warnings[0].problem, /"usage\.monthly" is not a question id; `usage` has .*usage\.voices/);
+    // A card with such a question is handed out all the same
+    const { card, warnings } = await read({ detail: "card", card: "voices-recheck", questions: ["usage.voices", "usage.monthly"] });
+    assert.deepEqual([card.questions, warnings.length], [["usage.voices@deep"], 1]);
+    // With none that exists there is nothing to give
+    const none = JSON.parse((await read({ questions: ["traffic.size", "traffic.trend"] })).failed).error;
+    assert.deepEqual([none.code, none.data.fields.map(({ path }) => path)], ["INVALID_ARGUMENTS", ["questions[0]", "questions[1]"]]);
+    assert.match(none.data.fields[0].problem, /`traffic` has traffic\.visits/);
   });
 });

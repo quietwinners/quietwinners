@@ -170,12 +170,6 @@
         "question": { "$ref": "#/$defs/question_id" }
       }
     },
-    "QUESTION_REJECTION_LIMIT": {
-      "retryable": false,
-      "data": {
-        "question": { "$ref": "#/$defs/question_id" }
-      }
-    },
     "SOURCE_UNAVAILABLE": {
       "retryable": true,
       "data": {

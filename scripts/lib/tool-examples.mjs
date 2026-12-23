@@ -57,7 +57,7 @@ function recordProblems(args) {
   return (args.findings ?? []).flatMap((finding, index) => {
     const question = reg.questions.get(finding.question);
     if (!question) return [`findings[${index}].question: "${finding.question}" is not in the registry`];
-    const verdict = checkFinding(question, finding, { index, rejectionLimitReached: false, evidence, candidateIds: null, postsSearched: true });
+    const verdict = checkFinding(question, finding, { index, evidence, candidateIds: null, postsSearched: true });
     return verdict.accepted ? [] : verdict.problems.map(field);
   });
 }
@@ -84,12 +84,10 @@ function lookupProblems(params, where, section) {
 }
 
 function queryProblems(args, section) {
-  const selection = querySelectionProblems(args.question, { items: args.items, refs: args.refs });
+  const selection = querySelectionProblems(args.question, args);
   if (selection.length || !args.items) return selection.map(field);
-  const paged = ['cursor', 'limit'].filter((name) => args[name] !== undefined && args.items.length !== 1);
   return [
     ...checkQueryItems(reg, args.question, args.items).map(field),
-    ...paged.map((name) => `${name}: paging works only with a single item`),
     ...args.items.flatMap((item, i) => lookupProblems(item, `items[${i}]`, section)),
   ];
 }

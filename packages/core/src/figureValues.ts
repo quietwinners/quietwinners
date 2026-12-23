@@ -46,11 +46,23 @@ export interface BlockData {
   refs: string[];
 }
 
-/** What a dry run shows for each cell or reference. */
+/** A value the server looked up or worked out for a cell or reference, as readers see it. */
 export interface ShownValue {
   label: string;
   value: string;
   source?: string;
+}
+
+/**
+ * What a check tells of a figure. The words, constants and quotes in it are not in `shows`: whoever wrote
+ * the draft has them already. `shows` is missing when nothing is left.
+ */
+export interface ShownFigure {
+  id: string;
+  /** Where it belongs and what it is about, for an agent that takes the draft over. */
+  chapter?: string;
+  title?: string;
+  shows?: ShownValue[];
 }
 
 /** What figures read of a finding. */
@@ -90,7 +102,22 @@ export interface RefContext<F extends CitedFinding = CitedFinding> {
 
 export type RefResult =
   | { ok: true; resolved: ResolvedValue; list?: unknown[] }
-  | { ok: false; problem: string };
+  /** `longList`: a list of several items where one value belongs. */
+  | { ok: false; problem: string; longList?: true };
+
+/** Kinds whose values all sit in cells, so that a list in `refs` has nowhere to go. */
+export const CELLS_ONLY_KINDS: ReadonlySet<string> = new Set<DraftFigure["kind"]>([
+  "change",
+  "calc",
+  "bull_bear",
+  "build_plan",
+]);
+
+/** The quote of a stored evidence line as it is shown: with an ellipsis where its source goes on. */
+export function shownQuote(line: Readonly<Record<string, unknown>>): string | null {
+  if (typeof line.quote !== "string") return null;
+  return line.quote_cut === true ? `${line.quote}\u2026` : line.quote;
+}
 
 /** The part of a stored evidence line that figures read. An observation reads as its steps. */
 export function evidenceInfo(line: Readonly<Record<string, unknown>>): EvidenceInfo {
@@ -99,7 +126,7 @@ export function evidenceInfo(line: Readonly<Record<string, unknown>>): EvidenceI
   const media = Array.isArray(line.media_sha256) ? line.media_sha256 : [];
   return {
     kind: String(line.kind ?? "quote"),
-    quote: text(line.quote) ?? (steps || null),
+    quote: shownQuote(line) ?? (steps || null),
     author: text(line.author),
     published_at: text(line.published_at),
     observed_at: text(line.observed_at),
@@ -252,7 +279,8 @@ export function resolveRef<F extends CitedFinding>(
       if (number === undefined)
         return {
           ok: false,
-          problem: `${ref} is a list; put it in the figure's refs so it expands into rows`,
+          longList: true,
+          problem: "a list takes a row per item; put it in the figure's refs, where it expands into rows",
         };
       return { ok: true, resolved: { ...resolved, value: number, display: formatNumber(number) } };
     }
@@ -308,31 +336,30 @@ function resolveFigure<F extends CitedFinding>(
   const shows: ShownValue[] = [];
   const cells = (figure.rows ?? []).map((row, r) => {
     const values = row.cells.map((cell, c): ResolvedValue | null => {
-      const label = figure.columns?.[c] ? `${row.label} \u00b7 ${figure.columns[c]}` : row.label;
-      if (cell.text !== undefined) {
-        shows.push({ label, value: cell.text });
-        return null;
-      }
       // A constant of a calculation is exact and has no source
       if (cell.value !== undefined) {
         const display = displayValue(cell.value) ?? String(cell.value);
-        shows.push({ label, value: display });
         return { ref: "", display, value: cell.value, claim_type: "verified", source: "" };
       }
-      if (!cell.ref) return null;
-      const result = resolveRef(ctx, cell.ref, true, figure.kind === "bull_bear");
+      if (cell.text !== undefined || !cell.ref) return null;
+      // What a step cites is only its source unless it is a time, so a list serves as well as one value
+      const result = resolveRef(ctx, cell.ref, figure.kind !== "build_plan", figure.kind === "bull_bear");
       if (!result.ok) {
         problems.push({
           code: "UNRESOLVED_REF",
           path: `figures[${k}].rows[${r}].cells[${c}].ref`,
-          problem: result.problem,
+          problem:
+            result.longList && CELLS_ONLY_KINDS.has(figure.kind)
+              ? `a ${figure.kind} takes one value here and this is a list; cite a finding that is one value`
+              : result.problem,
         });
         return null;
       }
       const { display, source, value } = result.resolved;
-      if (figure.kind !== "build_plan") shows.push({ label, value: display, source });
-      else if (statesTime(value)) shows.push({ label, value: timeText(value, row.step), source });
-      // Any other value a step cites is only its source: the page prints none of it
+      const label = figure.columns?.[c] ? `${row.label} \u00b7 ${figure.columns[c]}` : row.label;
+      if (figure.kind === "build_plan") {
+        if (statesTime(value)) shows.push({ label, value: timeText(value, row.step), source });
+      } else if (!EVIDENCE_ID_RE.test(cell.ref)) shows.push({ label, value: display, source });
       return result.resolved;
     });
     if (row.time) {
@@ -355,11 +382,9 @@ function resolveFigure<F extends CitedFinding>(
     const { display, source } = result.resolved;
     const rows = result.list?.map(listRow);
     if (rows) for (const row of rows) shows.push({ label: row.label, value: row.display, source });
-    else shows.push({ label: ref, value: display, source });
+    else if (!EVIDENCE_ID_RE.test(ref)) shows.push({ label: ref, value: display, source });
     return [{ ...result.resolved, ...(rows ? { rows } : {}) }];
   });
-  if (figure.not_in_first?.length)
-    shows.push({ label: "not_in_first", value: figure.not_in_first.join("; ") });
   return { figure: { ...figure, resolved: { cells, refs } }, shows };
 }
 
@@ -367,8 +392,8 @@ export interface ResolvedFigures {
   figures: ResolvedFigure[];
   /** By position, whether nothing is wrong with a figure so far, so that it can be finished. */
   sound: boolean[];
-  /** What each cell and reference shows, for a dry run. */
-  shown: Array<{ id: string; title: string; shows: ShownValue[] }>;
+  /** What a check tells of each figure. */
+  shown: ShownFigure[];
   /** Data of the blocks the figures draw, by block ID, plus `refs`: evidence IDs by block ID. */
   dataBlocks: Record<string, unknown>;
   problems: DraftProblem[];
@@ -402,12 +427,12 @@ export async function resolveDraftFigures<F extends CitedFinding>(
       if (found) {
         out.dataBlocks[draft.block] = found.data;
         blockRefs[draft.block] = found.refs;
-        shows.push({ label: draft.block, value: "data snapshot taken when the draft is saved" });
       } else {
         out.problems.push({
           code: "NO_BLOCK_DATA",
           path: `${path}.block`,
-          problem: `${draft.block} has nothing to draw for this site; leave it out (available_blocks of get_site_research lists the blocks that have)`,
+          problem:
+            "this block has nothing to draw for this site; leave it out (available_blocks of get_site_research lists the blocks that have)",
         });
       }
     }
@@ -416,7 +441,8 @@ export async function resolveDraftFigures<F extends CitedFinding>(
       out.problems.length === before &&
         !shape.some((problem) => problem.path === path || problem.path.startsWith(`${path}.`)),
     );
-    out.shown.push({ id: draft.id, title: draft.title, shows });
+    const { id, chapter, title } = draft;
+    out.shown.push({ id, chapter, title, ...(shows.length ? { shows } : {}) });
   }
   if (Object.keys(blockRefs).length) out.dataBlocks.refs = blockRefs;
   return out;

@@ -30,7 +30,7 @@ describe("only a checked draft can be saved", () => {
 
   /** Records the plans on sale, or that there are none, under one finding id. */
   let plansVersion = 0;
-  async function recordPlans(planId, found) {
+  async function recordPlans(planId, found, price = 19) {
     const reply = await call("record_findings", {
       plan_id: planId,
       card: "pricing",
@@ -46,7 +46,7 @@ describe("only a checked draft can be saved", () => {
             ? {
                 status: "supported",
                 claim_type: "verified",
-                value: [{ plan: "Starter", price: 19, currency: "USD", period: "month" }],
+                value: [{ plan: "Starter", price, currency: "USD", period: "month" }],
                 statement: "Starter is $19 a month.",
               }
             : {
@@ -180,7 +180,6 @@ describe("only a checked draft can be saved", () => {
     const third = await call("save_teardown_report", { ...head, draft_id: second.draft_id, chapters });
     assert.equal(third.ok, true, JSON.stringify(third.errors));
     assert.equal(third.complete, true);
-    assert.deepEqual(third.figures.map((f) => f.id), ["price"]);
 
     const edited = await save(third.draft_id, { edits: [{ find: "It is easy to find", replace: "People find it by name" }] });
     assert.equal(edited.status, "checked");
@@ -195,8 +194,92 @@ describe("only a checked draft can be saved", () => {
     // The result still has to be a draft the tool would accept.
     const long = await save(third.draft_id, { edits: [{ find: "Price", replace: "P".repeat(300) }] });
     assert.equal(long.failed?.code, "INVALID_ARGUMENTS");
-    assert.match(long.failed.data.fields[0].path, /chapters\[0\]\.sections\[0\]\.heading/);
+    assert.equal(long.failed.data.fields[0].path, "chapters[growth].sections[0].heading");
     assert.equal(saved().length, 0);
+  });
+
+  it("answers with the values it looked up for the figures of the call, and never repeats the draft", async () => {
+    const { one_pager, chapters: [growth], figures: [price], ...head } = complete();
+    const cells = (...texts) => texts.map((text) => ({ text }));
+    const rivals = {
+      id: "rivals",
+      chapter: "growth",
+      kind: "table",
+      title: "Every rival gives something up",
+      columns: ["Price", "Weak spot"],
+      rows: [
+        { label: "Bravo", cells: cells("Free with ads", "No phone app") },
+        { label: "Charlie", cells: cells("Paid only", "Slow support") },
+      ],
+    };
+    const voices = { id: "voices", chapter: "growth", kind: "quotes", title: "What people say", refs: [evidenceId] };
+    const first = await call("save_teardown_report", { ...head, figures: [price, rivals, voices] });
+    assert.deepEqual([first.ok, first.errors], [true, []]);
+    assert.deepEqual(first.figures, [
+      { id: "price", shows: [{ label: "Starter", value: "price: 19, currency: USD, period: month", source: evidenceId }] },
+      { id: "rivals" },
+      { id: "voices" },
+    ]);
+
+    // Later calls get nothing on figures they did not send
+    const second = await save(first.draft_id, { one_pager });
+    const placed = "Rivals charge ([fig:rivals], [fig:voices]).\n\n[fig:rivals]\n\n[fig:voices]";
+    const chapter = { ...growth, sections: [...growth.sections, { heading: "Rivals", body: placed }] };
+    const third = await save(second.draft_id, { chapters: [chapter] });
+    const fourth = await save(third.draft_id, { edits: [{ find: "Weeks", replace: "Months" }] });
+    for (const reply of [second, third, fourth]) assert.deepEqual([reply.ok, reply.figures], [true, undefined], JSON.stringify(reply.errors));
+    const fifth = await save(fourth.draft_id, { figures: [{ ...rivals, title: "Each rival gives something up" }] });
+    assert.deepEqual(fifth.figures, [{ id: "rivals" }]);
+
+    // An agent that takes the draft over reads all of it by its id
+    const { result } = await call("get_task_result", { task_id: fourth.draft_id });
+    assert.deepEqual(result.figures, [price, rivals, voices].map(({ id, chapter, title }, i) => ({ id, chapter, title, ...(first.figures[i].shows && { shows: first.figures[i].shows }) })));
+    assert.deepEqual([result.ok, result.lengths], [true, fourth.lengths]);
+
+    const written = ["gives something up", "Free with ads", "No phone app", "What people say", "Rivals charge", "easy to find", "small tool", "a month."];
+    for (const reply of [first, second, third, fourth, fifth])
+      for (const words of written) assert.equal(JSON.stringify(reply).includes(words), false, words);
+  });
+
+  it("brings back a figure whose values changed since the last check, and only once", async () => {
+    const { one_pager, chapters: [growth], figures, ...head } = complete("acme-changed");
+    const first = await call("save_teardown_report", { ...head, figures });
+    await recordPlans(direction.plan_id, true, 29);
+    const second = await save(first.draft_id, { one_pager });
+    const shows = [{ label: "Starter", value: "price: 29, currency: USD, period: month", source: evidenceId }];
+    assert.deepEqual([second.ok, second.figures], [true, [{ id: "price", shows }]]);
+    const third = await save(second.draft_id, { chapters: [growth] });
+    assert.equal(third.figures, undefined);
+    // The draft as it was checked first still tells what it showed then
+    assert.match(JSON.stringify((await call("get_task_result", { task_id: first.draft_id })).result.figures), /price: 19/);
+    await recordPlans(direction.plan_id, true);
+  });
+
+  it("says one mistake once, by the names of the figures and chapters it is in", async () => {
+    const { chapters: [growth], figures: [price], ...head } = complete("acme-alike");
+    const headed = (id, ...labels) => ({
+      id,
+      chapter: "demand",
+      kind: "table",
+      title: `Table ${id}`,
+      columns: ["Rival", "Price"],
+      rows: labels.map((label) => ({ label, cells: [{ text: "Free" }] })),
+    });
+    const first = await call("save_teardown_report", { ...head, chapters: [growth], figures: [price] });
+    // By position the new ones would be figures 1 and 2 and chapter 1, which this call does not show
+    const body = "Prices ([fig:rivals], [fig:tools]) are low [e98].\n\n[fig:rivals]\n\n[fig:tools]";
+    const demand = { key: "demand", title: "Demand", sections: [{ heading: "Prices", body }] };
+    const second = await save(first.draft_id, { chapters: [demand], figures: [headed("rivals", "Bravo", "Charlie", "Delta"), headed("tools", "Echo", "Foxtrot")] });
+    assert.deepEqual(second.errors.map(({ code, path }) => [code, path]), [
+      ["UNKNOWN_EVIDENCE", "chapters[demand].sections[0].body"],
+      ["FIGURE_CONTRACT", "figures[rivals].columns"],
+    ]);
+    assert.match(second.errors[1].problem, /the row label takes none.*\(the same in figures\[tools\]\.columns\)$/);
+    assert.deepEqual(second.lengths.map(({ path }) => path).filter((path) => !path.includes(".")), ["one_pager", "chapters[growth]", "chapters[demand]"]);
+
+    const long = { ...demand, sections: [{ heading: "Prices", body: "Prices are low. ".repeat(500) }] };
+    const third = await save(first.draft_id, { chapters: [long] });
+    assert.deepEqual(third.warnings.filter(({ code }) => code === "SOFT_LIMIT_EXCEEDED").map(({ path }) => path), ["chapters[demand]"]);
   });
 
   const named = (reply, code) => reply.warnings.filter((w) => w.code === code).map(({ path }) => path);
@@ -330,7 +413,9 @@ describe("only a checked draft can be saved", () => {
     assert.equal(stale.ok, false);
     assert.equal(stale.draft_id, id);
     assert.deepEqual(stale.next.map((n) => n.hint), ["FIX_AND_RECHECK"]);
-    assert.ok(stale.errors.some((e) => e.path.startsWith("figures[0]")), JSON.stringify(stale.errors));
+    assert.ok(stale.errors.some((e) => e.path.startsWith("figures[price]")), JSON.stringify(stale.errors));
+    // A save sends no figure
+    assert.equal(stale.figures, undefined);
     assert.equal(saved().length, 0);
 
     now += 24 * HOUR_MS - 1000;
