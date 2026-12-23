@@ -168,6 +168,22 @@ function cards(lines, language = "en") {
     }));
 }
 
+test("a page without a title goes by its name once, and takes the title of another quote from it", () => {
+  const [site, named, thread] = cards([
+    { url: "https://blog.example/post", source_name: "blog.example" },
+    { url: "https://news.example/launch", source_name: "News Example" },
+    { url: "https://www.reddit.com/r/SaaS/comments/1/x/", source_name: "reddit.com" },
+  ]);
+  assert.deepEqual([site.name, site.context], ["blog.example", null]);
+  assert.deepEqual([named.name, named.context], ["News Example", null]);
+  assert.deepEqual([thread.name, thread.context], ["r/SaaS", null]);
+  const together = cards([
+    { url: "https://blog.example/post", source_name: "blog.example" },
+    { url: "https://blog.example/post", source_name: "blog.example", title: "Our first year" },
+  ]);
+  assert.deepEqual(together.map(({ context, quotes }) => [context, quotes]), [["Our first year", 2]]);
+});
+
 test("a video has its channel or commenter on the card, the title of the video, and YouTube's icon", () => {
   const [channel, commenter] = cards([
     { url: `${VIDEO}&t=200s`, author: "Meal Lab", title: "I tried Acme for a month", source_name: "youtube.com" },

@@ -140,6 +140,23 @@ test("on a page quoted from outside and tested after signing in, each excerpt sa
   });
 });
 
+test("a page elsewhere without a title goes by its name once, and by the title another quote from it has", () => {
+  const page = { url: "https://forum.example/thread/1", source_name: "forum.example" };
+  const untitled = quote("e1", { ...page, title: null });
+  const titled = quote("e2", { ...page, title: "Which label tool do you use?" });
+  assert.deepEqual(popover([untitled]).head, ["Public page"]);
+  const labels = (evidence) =>
+    exportTeardownHtml(saved(evidence), { language: "en" })
+      .split('<li class="rq-src-row"')
+      .slice(1)
+      .map((row) => /<span class="rq-src-title">(.*?)<\/span>/s.exec(row)[1].replace(/<svg.*?<\/svg>|<[^>]+>/gs, ""));
+  assert.deepEqual(labels([untitled]).map((label) => label.endsWith("forum.example")), [true]);
+  for (const both of [[untitled, titled], [titled, untitled]]) {
+    assert.deepEqual(popover(both).head, ["Public page", titled.title]);
+    assert.deepEqual(labels(both).map((label) => label.endsWith(titled.title)), [true]);
+  }
+});
+
 test("a quote carries no word on who found it; a test and collected data do", () => {
   const notes = (line) => popover([line]).items;
   assert.deepEqual(notes(quote("e1")), [[]]);

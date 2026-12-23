@@ -271,7 +271,7 @@ export function SourceCard({ ids }: { ids: readonly string[] }) {
   const [head] = page;
   if (!head) return null;
   const title =
-    ids.map((id) => titles.get(id)).find(Boolean) ??
+    pageTitle(ids, sources, titles) ??
     ids.map((id) => evidence(sources.get(id)?.evidence_ref ?? "")?.title).find(Boolean) ??
     "";
   return (
@@ -281,9 +281,11 @@ export function SourceCard({ ids }: { ids: readonly string[] }) {
         <span>{head.name}</span>
       </div>
       <div className="rq-pop-meta">
-        {[visibilityName(pageVisibility(page), locale), title].filter(Boolean).map((item) => (
-          <span key={item}>{item}</span>
-        ))}
+        {[visibilityName(pageVisibility(page), locale), title === head.name ? "" : title]
+          .filter(Boolean)
+          .map((item) => (
+            <span key={item}>{item}</span>
+          ))}
       </div>
       <SourceDetails ids={ids} />
     </>
@@ -372,6 +374,16 @@ export function Cites({ refs }: { refs: readonly string[] }) {
   );
 }
 
+/** Title of a page, from any of its sources. The name that stands in for a missing one comes last. */
+function pageTitle(
+  ids: readonly string[],
+  sources: ReadonlyMap<string, Source>,
+  titles: ReadonlyMap<string, string>,
+): string | undefined {
+  const known = ids.map((id) => titles.get(id)).filter(Boolean);
+  return known.find((title) => title !== sources.get(ids[0] as string)?.name) ?? known[0];
+}
+
 /**
  * Title of a page in a list of sources. A page without one goes by its path, an archived copy by
  * its original address, and a source without an address by its name. Archived copies add their
@@ -385,7 +397,7 @@ function pageLabel(
 ): string {
   const t = reportText(locale);
   const source = sources.get(ids[0] as string) as Source;
-  const title = ids.map((id) => titles.get(id)).find(Boolean);
+  const title = pageTitle(ids, sources, titles);
   const archived = source.url ? archivedPage(source.url) : null;
   const path = source.url ? pagePath(source.url) : null;
   const label =
@@ -484,7 +496,7 @@ function SourceRow({
     item?.no === no && sameBlock(block, item.block);
   const expanded = wide && mine(scope?.expanded) ? scope?.expanded : null;
   const meta = [
-    source.name,
+    source.name === label ? "" : source.name,
     listedVisibility(pageVisibility(sourcesOf(page, sources)), locale),
   ].filter(Boolean);
   const head = (

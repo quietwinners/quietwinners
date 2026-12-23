@@ -272,11 +272,13 @@ export function QuoteCards({ figure }: { figure: Extract<Figure, { type: "quotes
     const url = source && source.visibility !== "desk" ? safeHttpUrl(source.url) : null;
     const title = titles.get(id);
     const read = quoteAuthor(url, item.speaker, title);
-    // Videos, apps, and reviews go without a title that says nothing new: the name of the site, which
-    // stands in for a missing one, or the words a whole description or review starts with
+    // A title that says nothing new is left out: the name of the site, which stands in for a missing
+    // one, and for videos, apps, and reviews the words a whole description or review starts with
     const idle =
-      (read.platform === "youtube" || read.platform === "app_store") &&
-      (title === source?.name || (read.context !== null && item.text.startsWith(read.context)));
+      title === source?.name ||
+      ((read.platform === "youtube" || read.platform === "app_store") &&
+        read.context !== null &&
+        item.text.startsWith(read.context));
     const guessed = idle ? { ...read, context: null } : read;
     const author = item.post ? postAuthor(item.post, guessed) : guessed;
     // One card per page on websites and on X, per author everywhere else, and per video of a channel
