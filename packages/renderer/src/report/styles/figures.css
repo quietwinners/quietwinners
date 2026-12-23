@@ -200,10 +200,10 @@
   font-size: 19px;
 }
 
-/* Chinese titles only break at spaces, punctuation, and where Chinese meets Latin, as on the
-   overview (.rq-title in cover.css). figureTitle (model.ts) allows it when the longest piece fits
-   beside the figure number on the narrowest first line, about 300px; a longer one would leave the
-   number alone there. */
+/* Chinese titles only break at spaces, punctuation, where Chinese meets Latin, as on the overview
+   (.rq-title in cover.css), and at the ends of words. figureTitle (model.ts) allows it when the
+   longest piece fits beside the figure number on the narrowest first line, about 300px; a longer one
+   would leave the number alone there. */
 .rq-fig-title:lang(zh)[data-keep] {
   word-break: keep-all;
 }
@@ -1020,7 +1020,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Columns, for a few items in a given order with short labels */
+/* Columns, for a few items in a given order with short labels. The tallest one is 140px high, and each
+   carries its value on top. As in bars, a lighter piece is the upper end of a range. */
 .rq-cols {
   display: grid;
   grid-auto-flow: column;
@@ -1033,7 +1034,7 @@
 .rq-col {
   position: relative;
   display: grid;
-  grid-template-rows: auto 140px auto;
+  grid-template-rows: 166px auto;
   align-content: start;
   gap: 6px;
   justify-items: center;
@@ -1047,26 +1048,42 @@
 }
 
 .rq-col-value {
+  margin-bottom: 6px;
   font-weight: 600;
+  line-height: 20px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .rq-col-track {
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
   width: 100%;
   height: 100%;
   border-bottom: 1px solid var(--rq-rule-strong);
 }
 
-.rq-col-fill {
-  display: block;
+.rq-col-fill,
+.rq-col-range {
+  flex: none;
   width: min(44px, 70%);
-  min-height: 2px;
+  height: calc(140px * var(--rq-p));
   border-radius: 4px 4px 0 0;
+}
+
+.rq-col-fill {
+  min-height: 2px;
   background: var(--rq-bar-color);
+}
+
+.rq-col-range + .rq-col-fill {
+  border-radius: 0;
+}
+
+.rq-col-range {
+  background: color-mix(in srgb, var(--rq-bar-color) 35%, var(--rq-fig-bg, var(--rq-card)));
 }
 
 .rq-col[data-active] {
@@ -1079,7 +1096,7 @@
   line-height: 1.35;
 }
 
-.rq-cols:has(.rq-col[data-hl]) .rq-col:not([data-hl]) .rq-col-fill {
+.rq-cols:has(.rq-col[data-hl]) .rq-col:not([data-hl]) :is(.rq-col-fill, .rq-col-range) {
   opacity: 0.4;
 }
 

@@ -6,6 +6,7 @@ import { codeBlocks, type CodeFence, openingFence } from "@quietwinners/core/mar
 
 import {
   amountText,
+  archivedPage,
   CITE_CLUSTER_RE,
   CITE_WITH_SPACE_RE,
   citeGroups,
@@ -23,6 +24,7 @@ import {
   TRAFFIC_BLOCK_ID,
   WORD_JOINER,
   zhTitleRuns,
+  zhWords,
 } from "./coverModel.js";
 import { adsDefinite, SHOWN_STORE_STATUSES } from "./lib/blocks.js";
 import { isReportMessage, type ReportMessage, reportText } from "./lib/copy.js";
@@ -90,7 +92,6 @@ import {
 // file. It is exported from here as well.
 export {
   type AmountText,
-  archivedPage,
   type CiteGroup,
   citeGroupsInOrder,
   compactNumber,
@@ -130,6 +131,7 @@ export {
 } from "./coverModel.js";
 export {
   amountText,
+  archivedPage,
   citeGroups,
   type FigureLocation,
   FOOTNOTE_MARKS,
@@ -147,6 +149,7 @@ export {
 };
 
 const FIG_MARKER_RE = /\[fig:([a-z0-9][a-z0-9-]*)\]/g;
+const OPENING_BRACKET_RE = /[(\uff08\u3010\u300c\u300e]/;
 
 /** Source ids cited in a text, in order of appearance and without repeats. */
 export function citedIds(text: string): string[] {
@@ -286,6 +289,14 @@ const BARE_URL_STOP =
 // Both passes stop at these, so an address followed by one of them, or by nothing, needs no help
 const URL_ASCII_END = /[ \t\r\n]/;
 const BARE_URL_HINT = /www\.|https?:\/\//i;
+// An asterisk after a slash or hyphen, or before a host, may be a wildcard, see isWildcard
+const WILDCARD_HINT = /[/-]\*|\*\./;
+const WILDCARD_HOST = /^\*\.(?:[a-z0-9-]+\.)+[a-z]{2}/i;
+// The part of an address in front of a wildcard; no address is longer than what is looked at
+const ADDRESS_START = /[^\s<>()[\]"'`|\u2000-\u206f\u2e80-\u9fff\uac00-\ud7af\uff00-\uffef]*$/;
+const ADDRESS_MAX = 300;
+// Spaces a line starts with, and the marker of a list item behind them
+const LINE_START_RE = /^( *)((?:[-+*]|\d{1,9}[.)]) +)?/;
 // What has to come before `www.` in either pass; before `http(s)://` anything but a letter will do
 const WWW_BEFORE = /[\s\p{P}\p{S}]/u;
 // What GFM cuts off the end of an address: punctuation, and entities such as `&amp;`
@@ -340,8 +351,10 @@ function bareUrlAt(
   else return null;
   let end = start + rest;
   while (end < text.length && !BARE_URL_STOP.test(text[end]!)) end += 1;
-  if (end >= text.length || URL_ASCII_END.test(text[end]!)) return { end, link: null };
   const url = trimUrlTrail(text.slice(start, end));
+  // GFM leaves an asterisk at the end to the text behind the link, where linkProseUrls looks at it
+  const starred = text.slice(start + url.length, end).includes("*");
+  if (!starred && (end >= text.length || URL_ASCII_END.test(text[end]!))) return { end, link: null };
   if (url.length <= rest || !urlDomainOk(url, rest)) return { end, link: null };
   const href = rest === 4 ? `http://${url}` : url;
   return {
@@ -378,6 +391,22 @@ function inlineLinkEnd(text: string, open: number): number {
     else if (ch === ")" && --parens === 0) return index + 1;
   }
   return -1;
+}
+
+/**
+ * Whether the asterisk at `index` is a wildcard in an address: a part of a path or a word in it, as
+ * in `/courses/*` or `/best-*`, or the start of a host, as in `*.example.com`. Asterisks around an
+ * address, or around a word after a slash ("free/*paid*"), are markup.
+ */
+function isWildcard(text: string, index: number): boolean {
+  const next = text[index + 1] ?? "";
+  if (text[index - 1] === "*" || next === "*") return false;
+  if (WILDCARD_HOST.test(text.slice(index, index + ADDRESS_MAX))) return true;
+  const before = ADDRESS_START.exec(text.slice(Math.max(0, index - ADDRESS_MAX), index))?.[0] ?? "";
+  const inPath = before.endsWith("/") || (before.endsWith("-") && before.includes("/"));
+  if (!inPath || before.startsWith("*") || /\w/.test(next)) return false;
+  // Chinese and Japanese follow without a space. Only behind a real address is that no markup.
+  return !/\p{L}/u.test(next) || /^\/\w|\./.test(before);
 }
 
 /**
@@ -418,6 +447,11 @@ function linkProseUrls(text: string): string {
         continue;
       }
     }
+    if (ch === "*" && isWildcard(text, index)) {
+      out += "\\*";
+      index += 1;
+      continue;
+    }
     const url = bareUrlAt(text, index);
     if (url) {
       out += url.link ? url.link.markdown : text.slice(index, url.end);
@@ -435,12 +469,17 @@ function linkProseUrls(text: string): string {
  * `[address](<url>)`, which end before the first BARE_URL_STOP character. Addresses GFM gets right,
  * code, and existing links stay as they are. Square brackets that are not a link are searched too,
  * as GFM links addresses there.
+ *
+ * Wildcards in addresses get a backslash: two of them, as in "/courses/* and /guides/*,", would
+ * otherwise set the words between them in italics and vanish.
  */
 export function linkBareUrls(markdown: string): string {
-  if (!BARE_URL_HINT.test(markdown)) return markdown;
+  if (!BARE_URL_HINT.test(markdown) && !WILDCARD_HINT.test(markdown)) return markdown;
   let out = "";
   let prose = "";
   let fence: CodeFence | null = null;
+  // Column where the text of the last list item starts, or 0 outside of lists
+  let item = 0;
   for (const line of markdown.split(/(?<=\n)/)) {
     const bare = line.replace(/\r?\n$/, "");
     if (fence) {
@@ -449,12 +488,17 @@ export function linkBareUrls(markdown: string): string {
       continue;
     }
     const opening = openingFence(bare);
-    if (opening || !bare.trim()) {
+    const [, indent = "", marker] = LINE_START_RE.exec(bare.replace(/\t/g, "    ")) ?? [];
+    // Four columns further in is code, unless the line goes on with a paragraph
+    const code = !prose && indent.length >= item + 4;
+    if (opening || code || !bare.trim()) {
       out += linkProseUrls(prose) + line;
       prose = "";
       fence = opening;
       continue;
     }
+    if (marker) item = indent.length + marker.length;
+    else if (!prose && indent.length < item) item = 0;
     prose += line;
   }
   return out + linkProseUrls(prose);
@@ -581,13 +625,17 @@ export function layoutSection(
       continue;
     }
     const after: string[] = [];
-    const text = paragraph.replace(FIG_MARKER_RE, (_, id: string) => {
-      if (local.has(id) && !placed.has(id)) {
+    const text = paragraph.replace(FIG_MARKER_RE, (_, id: string, at: number) => {
+      const isNew = local.has(id) && !placed.has(id);
+      if (isNew) {
         placed.add(id);
         after.push(id);
-        return pointer(id, "below");
       }
-      return pointer(id, "elsewhere");
+      const link = pointer(id, isNew ? "below" : "elsewhere");
+      // An opening bracket stays on the line of the number after it, see FigureRef
+      return OPENING_BRACKET_RE.test(paragraph[at - 1] ?? "")
+        ? link.replace("[", `[${WORD_JOINER}`)
+        : link;
     });
     pushText(text);
     for (const id of after) blocks.push({ kind: "figure", id });
@@ -2006,24 +2054,37 @@ export function citePx(text: string, size: number): number {
 const ZH_FIGURE_TITLE_FONT = 19;
 const ZH_FIGURE_TITLE_ROOM = 300;
 const ZH_FIGURE_CHIP = 83;
+// Punctuation at the end of a clause. An enumeration comma is not: the items it joins belong together
+const CLAUSE_END_RE = /(?<=[\uff0c\u3002\uff1b\uff1a\uff01\uff1f])/;
 
 export interface FigureTitle {
-  /** The title cut where Chinese meets Latin text; lines may break between the runs. */
+  /** The title cut where Chinese meets Latin text, or into words; lines may break between the runs. */
   runs: string[];
   /** Whether lines may only break between words (`word-break: keep-all`). */
   keep: boolean;
 }
 
 /**
- * How a Chinese figure title wraps. It breaks between words only if its longest run fits on the
- * narrowest line behind the figure number. A longer run would leave the number alone on the first
- * line, or a single character on the last, so such a title breaks anywhere.
+ * How a Chinese figure title wraps. It breaks at punctuation and between scripts if its longest run
+ * fits on the narrowest line behind the figure number; a longer run would leave the number alone on
+ * the first line. It also does if every clause fits, as only the first has the number before it.
+ * Other titles break between words, or anywhere as long as `words` is not set (see zhWords).
  */
-export function figureTitle(text: string): FigureTitle {
-  const { runs, longest } = zhTitleRuns(text, ZH_FIGURE_TITLE_FONT, "figure_title", [
-    ZH_FIGURE_TITLE_ROOM - ZH_FIGURE_CHIP,
-  ]);
-  return { runs, keep: longest + ZH_FIGURE_CHIP <= ZH_FIGURE_TITLE_ROOM };
+export function figureTitle(text: string, { words = false } = {}): FigureTitle {
+  const beside = ZH_FIGURE_TITLE_ROOM - ZH_FIGURE_CHIP;
+  const { runs, longest } = zhTitleRuns(text, ZH_FIGURE_TITLE_FONT, "figure_title", [beside]);
+  const px = (piece: string) => textPx(piece, ZH_FIGURE_TITLE_FONT);
+  const [first = "", ...clauses] = runs.join("").split(CLAUSE_END_RE);
+  const inClauses =
+    clauses.length > 0 &&
+    px(first) <= beside &&
+    clauses.every((clause) => px(clause) <= ZH_FIGURE_TITLE_ROOM);
+  if (longest <= beside || inClauses) return { runs, keep: true };
+  if (!words) return { runs, keep: false };
+  const pieces = runs.flatMap((run) => (/\p{Script=Han}/u.test(run) ? zhWords(run) : [run]));
+  return pieces.every((piece) => px(piece) <= beside)
+    ? { runs: pieces, keep: true }
+    : { runs, keep: false };
 }
 
 /**
@@ -2726,19 +2787,122 @@ export function displayUrl(url: string): string {
   return url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 }
 
-/** Path and query of an address, decoded. Empty for a home page, null when it cannot be read. */
-export function pagePath(url: string): string | null {
+/** The same with its escapes read, which other scripts than Latin are written in. */
+export function pageAddress(url: string): string {
+  const address = displayUrl(url);
   try {
-    const { pathname, search } = new URL(url);
-    const path = `${pathname}${search}`.replace(/\/$/, "");
-    try {
-      return decodeURI(path);
-    } catch {
-      return path;
-    }
+    return decodeURI(address);
   } catch {
-    return null;
+    return address;
   }
+}
+
+// Platforms whose addresses start with the account, as in tiktok.com/@name
+const ACCOUNT_SITES: Readonly<Record<string, string>> = {
+  "tiktok.com": "TikTok",
+  "youtube.com": "YouTube",
+  "threads.com": "Threads",
+  "threads.net": "Threads",
+};
+
+/** Platform and account of a page, or on Reddit the community, when its address names one. */
+function accountOf(url: string): string | null {
+  const { handle, community } = quoteAuthor(url, undefined, undefined);
+  if (handle) return `X @${handle}`;
+  if (community) return `Reddit ${community}`;
+  const [, host = "", name] = /^(?:m\.)?([^/]+)\/(@[^/?#]+)/.exec(pageAddress(url)) ?? [];
+  return ACCOUNT_SITES[host] ? `${ACCOUNT_SITES[host]} ${name}` : null;
+}
+
+/** The value that comes up most, or the first of those that do. */
+function mostCommon(values: readonly string[]): string | null {
+  const counts = new Map<string, number>();
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+  const most = Math.max(...counts.values());
+  return [...counts].find(([, count]) => count === most)?.[0] ?? null;
+}
+
+// Words with hyphens between them, as addresses in a store write names, and around them
+const hyphenated = (text: string) => `-${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-")}-`;
+
+/**
+ * Title of a page from those its sources give. In a store that can be the title of a review, which
+ * all have a date. So the ones with the name of the app come first there, which most addresses have,
+ * and those without a date before the others. A page with nothing but reviews goes by what it lists.
+ */
+function pageTitle(
+  page: readonly Source[],
+  titles: ReadonlyMap<string, string>,
+  locale: ReportLocale,
+): string | null {
+  const titlesOf = (sources: readonly Source[]) => sources.flatMap(({ id }) => titles.get(id) ?? []);
+  const url = page[0]?.url;
+  if (!url || !storeOfUrl(url)) return mostCommon(titlesOf(page));
+  const app = /\/app\/([^/]+)\/id\d/.exec(pageAddress(url))?.[1];
+  const undated = page.filter((source) => !source.published_at);
+  for (const sources of [undated, page]) {
+    const named = titlesOf(sources).filter((title) => app && hyphenated(title).includes(hyphenated(app)));
+    if (named.length) return mostCommon(named);
+  }
+  return undated.length ? mostCommon(titlesOf(undated)) : reportText(locale)("question.store.reviews");
+}
+
+/** What a page is called. */
+export interface PageName {
+  /** In lists of sources. */
+  label: string;
+  /** Beside its address and the name of its site: null when it would only repeat one of them. */
+  title: string | null;
+  /**
+   * End of the label that tells the page from others like it: the day of a post, or the last part of
+   * an address. It stays in view where the label is cut off.
+   */
+  tail?: string;
+}
+
+// A longer last part of an address says enough by its start
+const ADDRESS_TAIL_RE = /\/[^/]{1,22}$/;
+
+/**
+ * Name of a page, given all sources of the report that are on it, so that a number goes by the same
+ * name wherever it comes up: the title of the page, or else the account and the day of a post, or
+ * its address. Archived copies add their date. Records from an archive without a title and sources
+ * without an address go by the name of the source.
+ */
+export function pageName(
+  page: readonly Source[],
+  titles: ReadonlyMap<string, string>,
+  { domain, runDate, locale }: { domain: string; runDate: string; locale: ReportLocale },
+): PageName {
+  const t = reportText(locale);
+  const [source] = page;
+  if (!source) return { label: "", title: null };
+  const title = pageTitle(page, titles, locale);
+  if (!source.url) return { label: title ?? source.name, title };
+  const archived = archivedPage(source.url);
+  if (archived) {
+    const label = title ?? pageAddress(archived.url);
+    return {
+      label: t("source.dated", { label, date: formatDate(archived.date, locale) }),
+      title,
+    };
+  }
+  if (title) return { label: title, title };
+  const account = accountOf(source.url);
+  if (account) {
+    const [posted] = page.flatMap(({ published_at: date }) => date ?? []).sort();
+    const post = posted
+      ? t("source.dated", { label: account, date: asOfDate(posted, runDate, locale) })
+      : account;
+    const tail = post.startsWith(account) ? post.slice(account.length) : "";
+    return { label: post, title: post, tail };
+  }
+  const address = pageAddress(source.url);
+  if (address === domain.replace(/^www\./, "")) return { label: t("Home page"), title: null };
+  const [host] = address.split("/");
+  if (source.visibility === "archive" && source.name && source.name !== host)
+    return { label: source.name, title: null };
+  return { label: address, title: null, tail: ADDRESS_TAIL_RE.exec(address)?.[0] };
 }
 
 // Text fragments give `-`, `,`, and `&` a meaning; encodeURIComponent escapes all but the first

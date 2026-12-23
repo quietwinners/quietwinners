@@ -547,7 +547,7 @@ export function BarChart({
     figure.order,
   ).flatMap((i) => (figure.items[i] ? [figure.items[i]] : []));
   const max = Math.max(...items.map((item) => Math.abs(item.value_high ?? item.value)), 0) || 1;
-  const pct = (value: number) => `${(Math.abs(value) / max) * 100}%`;
+  const share = (value: number) => Math.abs(value) / max;
   if (
     barsAsColumns(
       items.map((item) => item.label),
@@ -565,9 +565,18 @@ export function BarChart({
             data-active={active?.index === i || undefined}
             {...bind(i, "mark")}
           >
-            <span className="rq-col-value">{barValueText(item, figure, locale, shared)}</span>
             <span className="rq-col-track">
-              <span className="rq-col-fill" style={{ height: pct(item.value) }} />
+              <span className="rq-col-value">{barValueText(item, figure, locale, shared)}</span>
+              {item.value_high !== undefined && share(item.value_high) > share(item.value) && (
+                <span
+                  className="rq-col-range"
+                  style={{ "--rq-p": share(item.value_high) - share(item.value) } as CSSProperties}
+                />
+              )}
+              <span
+                className="rq-col-fill"
+                style={{ "--rq-p": share(item.value) } as CSSProperties}
+              />
             </span>
             <span className="rq-col-label">
               {item.label}
@@ -591,8 +600,8 @@ export function BarChart({
           </>
         ),
         value: barValueText(item, figure, locale, shared),
-        share: Math.abs(item.value) / max,
-        high: item.value_high === undefined ? undefined : Math.abs(item.value_high) / max,
+        share: share(item.value),
+        high: item.value_high === undefined ? undefined : share(item.value_high),
         hl: item.highlight,
         muted: !!item.caveat,
         cites: item.source,

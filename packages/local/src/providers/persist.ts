@@ -126,7 +126,8 @@ export async function persistProviderResultsToSiteResearch(
             item.summary ??
               `Fetched ${item.question} for ${input.host} via ${input.sourceName} (${item.status}).`,
           ],
-          observed_at: asOf,
+          // The day it was looked up; the finding has the day the data is from
+          observed_at: today,
           visibility: "public",
         },
       },

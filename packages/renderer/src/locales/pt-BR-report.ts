@@ -436,7 +436,7 @@ const messages: Readonly<Record<ReportMessage, string>> = {
   "Show {count} more rows": "{count, plural, one {Mostrar mais # linha} other {Mostrar mais # linhas}}",
   "Show {count} more sources": "{count, plural, one {Mostrar mais # fonte} other {Mostrar mais # fontes}}",
   "Source {n}": "Fonte {n}",
-  "source.archived": "{label}, {date}",
+  "source.dated": "{label}, {date}",
   Sources: "Fontes",
   "Sources for this section": "Fontes desta seção",
   "Stars in {count} reviews": "{count, plural, one {Estrelas em # avaliação} other {Estrelas em # avaliações}}",

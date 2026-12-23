@@ -308,6 +308,11 @@
   .rq-stack > span {
     background: CanvasText;
   }
+
+  .rq-col-range,
+  .rq-bar-range {
+    border: 1px solid CanvasText;
+  }
 }
 
 @keyframes rq-pending-pulse {

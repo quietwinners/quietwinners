@@ -1432,8 +1432,9 @@ export class LocalDataFetcher implements DataFetcherPort {
       value: answer.value,
       statement: answer.statement,
       asOf,
-      evidence: answer.evidence.map(({ url, text, observedAt }) =>
-        makeObservation(url, "Public web archive", [text], observedAt),
+      // The day it was looked up. The day of the copy is in the text and in its address.
+      evidence: answer.evidence.map(({ url, text }) =>
+        makeObservation(url, "Public web archive", [text], asOf),
       ),
     };
   }

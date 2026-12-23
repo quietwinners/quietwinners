@@ -638,6 +638,10 @@
   scroll-margin-top: var(--rq-anchor);
 }
 
+.rq-prose .rq-prompt + * {
+  margin-top: 16px;
+}
+
 .rq-prompt-head {
   display: flex;
   flex-wrap: wrap;

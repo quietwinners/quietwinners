@@ -436,7 +436,7 @@ const messages: Readonly<Record<ReportMessage, string>> = {
   "Show {count} more rows": "{count}행 더 보기",
   "Show {count} more sources": "출처 {count}개 더 보기",
   "Source {n}": "출처 {n}",
-  "source.archived": "{label}, {date}",
+  "source.dated": "{label}, {date}",
   Sources: "출처",
   "Sources for this section": "이 섹션의 출처",
   "Stars in {count} reviews": "리뷰 {count}건의 별점 분포",

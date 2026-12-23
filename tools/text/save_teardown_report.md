@@ -10,7 +10,7 @@ Check a draft Quiet Winners teardown report, then save it to the user's private 
 
 Build it up on one draft: (1) `figures`, for refs and `shows`; (2) `one_pager`, for length; (3) the chapters; then clear `errors` with small changes and review `warnings`.
 
-Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept `f:` or `b:` `ref` only (plus positive `value` on `calc`; lists go in `refs`). Use e12 in cells only for quotes in `table`, `bull_bear`, or `probe_log`, and `text` for labels. Verify prose numbers yourself. `one_pager`, subtitles, and headings have hard length caps; chapters warn (`SOFT_LIMIT_EXCEEDED`) and fail past 5x. Reminders (open questions, short chapters, unlinked figures, unused screenshots) never stop a save.
+Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept `f:` or `b:` `ref` only (plus positive `value` on `calc`; lists go in `refs`). In `table`, `bull_bear` and `probe_log`, write `text` in the report's language, or e12 to print a quote as it stands. Verify numbers in prose and `text` yourself. `one_pager`, subtitles, and headings have hard length caps; chapters warn (`SOFT_LIMIT_EXCEEDED`) and fail past 5x. Reminders (open questions, short chapters) never stop a save.
 
 Examples:
 ```json
@@ -87,7 +87,7 @@ Lowercase chapter slug (standard keys: `overview`, `demand`, `growth`, `entry`, 
 
 ### chapters[].title
 
-Concise chapter title (hard length limit enforced).
+Concise chapter title (hard length limit enforced). For the six standard keys the page prints its own chapter name, and this title only when `subtitle` is missing, so never send readers to a chapter by it.
 
 ### chapters[].subtitle
 
@@ -139,7 +139,7 @@ Optional one-sentence takeaway when `title` cannot carry the full point.
 
 ### figures[].columns
 
-Column headers for multi-column figures (`table`, `change`, `bull_bear`, `probe_log`): one for each cell of a row, none for the row label. Rows labelled by rival with a price cell and a platform cell take `["Price", "Platform"]`, not `["Rival", "Price", "Platform"]`. `change` and `bull_bear` take exactly two columns: `change` puts before first and after second; `bull_bear` matches the first side of `relation` on the left. Omit for other kinds.
+Column headers for multi-column figures (`table`, `change`, `bull_bear`, `probe_log`), in the report's language: one for each cell of a row, none for the row label. Rows labelled by rival with a price cell and a platform cell take `["Price", "Platform"]`, not `["Rival", "Price", "Platform"]`. `change` and `bull_bear` take exactly two columns: `change` puts before first and after second; `bull_bear` matches the first side of `relation` on the left. Omit for other kinds.
 
 ### figures[].rows
 
@@ -147,19 +147,19 @@ Data rows for row-based figures (`table`, `kpis`, `bars`, `line`, `share`, `chan
 
 ### figures[].rows[].label
 
-Short label for the row (such as a metric, channel, step, or rival).
+Short label for the row (such as a metric, channel, step, or rival), in the report's language; search terms and product names stay as they are. Only where the page words dates itself, write them in digits: in a `line`, `2026-03` or `2026-03-14`; in a `table` with a date on every row, also `2026` when that is all the source gives. A `bull_bear` does not print the label, so its two cells have to say what they are about.
 
 ### figures[].rows[].cells
 
-Ordered cells for this row; each cell sets exactly one of `ref` (finding, data question, or quote evidence), `text` (non-numeric label; disallowed in numeric figures `kpis`, `bars`, `line`, `share`, `change`, or `calc`), or `value` (positive constant, allowed only in `calc` rows). A `build_plan` row takes one `text` cell, which says more about the step or gives the condition of a `gate`, and `ref` cells for its sources, which may be lists.
+Ordered cells for this row; each cell sets exactly one of `ref` (finding, data question, or quote evidence), `text` (words in the report's language; disallowed in numeric figures `kpis`, `bars`, `line`, `share`, `change`, or `calc`), or `value` (positive constant, allowed only in `calc` rows). A `build_plan` row takes one `text` cell, which says more about the step or gives the condition of a `gate`, and `ref` cells for its sources, which may be lists.
 
 ### figures[].rows[].cells[].ref
 
-Site research reference for a cell. Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept only finding ids (`f:finding_id`) or data questions (`b:<question id>` or `b:<question id>.<field>`, using registry field names); list-valued data questions go in figure-level `refs` instead. Evidence ids (such as e12) go in cells only for verbatim quotes in `table`, `bull_bear`, or `probe_log`.
+Site research reference for a cell. Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept only finding ids (`f:finding_id`) or data questions (`b:<question id>` or `b:<question id>.<field>`, using registry field names); list-valued data questions go in figure-level `refs` instead. In a `table`, `bull_bear`, or `probe_log`, an evidence id (such as e12) prints its quote and a finding prints as it was recorded, each in the language it is in: use one where that wording is the point, and `text` for prices, counts and plain facts.
 
 ### figures[].rows[].cells[].text
 
-Non-numeric text label for a cell; disallowed in numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`). Never write numbers here: use `ref` for numeric values, or `value` for a positive constant in `calc`. Omit when `ref` or `value` is set.
+What the cell says, in the report's language: one point, clear to someone who sees only this figure. Prices and counts go here too in a `table`, `bull_bear`, or `probe_log`: keep the value exactly as site research has it, with its unit and thousands separators, and cite it in the paragraph before the figure, not in the cell. Disallowed in numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`), which take numbers by `ref`. Omit when `ref` or `value` is set. Good: "No team accounts and no Android app". Bad: "no team/Android".
 
 ### figures[].rows[].cells[].value
 
@@ -167,7 +167,7 @@ Positive constant (> 0) for a `calc` row only (such as 12 for months in a year);
 
 ### figures[].rows[].verdict
 
-Optional outcome badge for a `table` row: `strong` (effective), `partial` (partially effective), `weak`, `none` (ineffective), `stopped` (discontinued), or `not_tried`.
+Optional badge for how something the site did turned out: `strong` (worked), `partial` (partly worked), `weak`, `none` (did not work), `stopped` (the site gave it up), or `not_tried` (the site never used it). For `table` rows, on every row or none. The page draws it above the text of the last column, moves that column next to the row labels and sorts the rows from best to worst, so put the result there and anything still unproven in an earlier column. Leave it out for ideas a newcomer could try: `stopped` beside one says that someone tried it and gave up.
 
 ### figures[].rows[].result
 
@@ -215,7 +215,7 @@ Display unit for the computed number: `number` for plain counts, `people` or `vi
 
 ### figures[].refs
 
-Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verbatim quotes, screenshots captured via `record_findings` or sent with `prepare_evidence_upload`, or media collected with automatic data. List-valued data questions go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. Omit when not needed.
+Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verbatim quotes, screenshots captured via `record_findings` or sent with `prepare_evidence_upload`, or media collected with automatic data. List-valued data questions go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. In a `table` or `probe_log` such rows print the data's own field names, so write them yourself as `text`. Omit when not needed.
 
 ### figures[].not_in_first
 
@@ -297,4 +297,4 @@ Evidence ids (such as e12) backing this event.
 
 ### figures[].refs
 
-Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verbatim quotes, images sent with `prepare_evidence_upload`, or media collected with automatic data. List-valued data questions go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. Omit when not needed.
+Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verbatim quotes, images sent with `prepare_evidence_upload`, or media collected with automatic data. List-valued data questions go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. In a `table` or `probe_log` such rows print the data's own field names, so write them yourself as `text`. Omit when not needed.

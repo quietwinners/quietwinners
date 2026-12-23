@@ -436,7 +436,7 @@ const messages: Readonly<Record<ReportMessage, string>> = {
   "Show {count} more rows": "展開其餘 {count} 列",
   "Show {count} more sources": "展開其餘 {count} 筆出處",
   "Source {n}": "出處 {n}",
-  "source.archived": "{label}，{date}",
+  "source.dated": "{label}，{date}",
   Sources: "出處",
   "Sources for this section": "本節出處",
   "Stars in {count} reviews": "{count} 則評論的星級",

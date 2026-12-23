@@ -3,6 +3,7 @@
 
 import { ArrowUpRight } from "lucide-react";
 import {
+  type CSSProperties,
   Fragment,
   type MouseEventHandler,
   type PointerEventHandler,
@@ -12,6 +13,7 @@ import {
   useState,
 } from "react";
 
+import { hostEm } from "./coverModel.js";
 import { LockIcon } from "./Marks.js";
 import { SiteMark } from "./SiteMark.js";
 import { SmoothScrollContainer, type SmoothScrollContainerRef } from "./ui.js";
@@ -102,7 +104,11 @@ export function EditorialIdent({
         <SiteMark domain={domain} prefix="rq-ident" size={24} />
         <div>
           <span className="rq-ident-head">
-            <span className="rq-ident-name" title={host}>
+            <span
+              className="rq-ident-name"
+              title={host}
+              style={{ "--host-em": hostEm(host) } as CSSProperties}
+            >
               {host}
             </span>
             {externalUrl && (

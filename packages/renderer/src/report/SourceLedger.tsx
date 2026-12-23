@@ -4,17 +4,18 @@ import { useEffect, useState } from "react";
 import {
   Excerpt,
   foundBy,
+  LineName,
   listedVisibility,
-  pageLabel,
   SourceDetails,
   SourceNumber,
   sourcesOf,
+  usePageName,
 } from "./Citations.js";
 import { reportText } from "./lib/copy.js";
 import {
   citeGroups,
-  displayUrl,
   formatDate,
+  pageAddress,
   pageVisibility,
   safeHttpUrl,
   sourceExcerpt,
@@ -65,13 +66,32 @@ export function SourceLedger() {
   );
 }
 
+/**
+ * What stands below the name of a page: its address or, for a page that goes by its address, the name
+ * of the site unless that starts with it.
+ */
+function placeOf(source: Source, address: string, label: string): string {
+  if (address && address !== label) return address;
+  return label.startsWith(source.name) ? "" : source.name;
+}
+
 /** A page with all there is to say about it: title, address, number of excerpts, and date. */
 function LedgerRow({ no, page }: { no: number; page: readonly string[] }) {
-  const { evidence, locale, sources, titles } = useReport();
+  const { evidence, locale, sources } = useReport();
   const t = reportText(locale);
   const source = sources.get(page[0] as string) as Source;
-  const label = pageLabel(page, sources, titles, locale);
+  const { label } = usePageName(no);
   const url = safeHttpUrl(source.url);
+  const address = url ? pageAddress(url) : "";
+  const place = placeOf(source, address, label);
+  const linked = (text: string) =>
+    url && text === address ? (
+      <a className="rq-ledger-link" href={url} target="_blank" rel="noopener noreferrer">
+        {text}
+      </a>
+    ) : (
+      <span>{text}</span>
+    );
   const fetched = page
     .map((id) => sources.get(id)?.fetched_at ?? "")
     .sort()
@@ -96,16 +116,10 @@ function LedgerRow({ no, page }: { no: number; page: readonly string[] }) {
       <span className="rq-src-label">
         <span className="rq-src-title">
           <SiteIcon source={source} />
-          {label}
+          {linked(label)}
         </span>
         <span className="rq-src-meta">
-          {url ? (
-            <a className="rq-ledger-link" href={url} target="_blank" rel="noopener noreferrer">
-              {displayUrl(url)}
-            </a>
-          ) : (
-            <span>{source.name}</span>
-          )}
+          {place && linked(place)}
           {visibility && <span>{visibility}</span>}
           {page.length > 1 && <span>{t("{count} excerpts", { count: page.length })}</span>}
           {fetched && <span>{t("Retrieved {date}", { date: formatDate(fetched, locale) })}</span>}
@@ -145,16 +159,17 @@ export function FoldedRow({
   page: readonly string[];
   pointedAt: boolean;
 }) {
-  const { evidence, locale, sources, titles } = useReport();
+  const { evidence, locale, sources } = useReport();
   const t = reportText(locale);
   const [open, setOpen] = useState(pointedAt);
   useEffect(() => {
     if (pointedAt) setOpen(true);
   }, [pointedAt]);
   const source = sources.get(page[0] as string) as Source;
-  const label = pageLabel(page, sources, titles, locale);
+  const name = usePageName(no);
+  const { label } = name;
   const url = safeHttpUrl(source.url);
-  const place = url ? displayUrl(url) : source.name;
+  const address = url ? pageAddress(url) : "";
   const arrived = page.every((id) => evidence(sources.get(id)?.evidence_ref ?? ""));
   return (
     <li className="rq-src-row" id={rowId(no)} data-folds="">
@@ -164,10 +179,10 @@ export function FoldedRow({
           <span className="rq-src-label">
             <span className="rq-src-title">
               <SiteIcon source={source} />
-              {label}
+              {open ? label : <LineName {...name} />}
             </span>
             <span className="rq-src-meta">
-              <span>{place === label ? "" : place}</span>
+              <span>{placeOf(source, address, label)}</span>
               <span>{t("{count} excerpts", { count: page.length })}</span>
             </span>
           </span>

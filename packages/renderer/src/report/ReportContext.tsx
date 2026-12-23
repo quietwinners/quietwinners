@@ -88,6 +88,8 @@ interface ReportContextValue {
   /** Number of numbered sources in the whole report. */
   ledgerTotal: number;
   sources: Map<string, Source>;
+  /** Sources by number, that is, all of the report that are on the same page. */
+  pages: ReadonlyMap<number, readonly Source[]>;
   figures: ReadonlyMap<string, FigureLocation>;
   visitsTrend: VisitsTrend | null;
   /** Research date: splits timeline tables into before and after, and decides when a year is shown. */
@@ -149,6 +151,15 @@ export function ReportProvider({
     visitsTrend?: VisitsTrend | null;
     children: ReactNode;
   }) {
+  const { numbers } = ledger;
+  const pages = useMemo(() => {
+    const byNumber = new Map<number, Source[]>();
+    for (const source of report.sources) {
+      const no = numbers.get(source.id);
+      if (no !== undefined) byNumber.set(no, [...(byNumber.get(no) ?? []), source]);
+    }
+    return byNumber;
+  }, [report, numbers]);
   const derived = useMemo(() => {
     const index = figures ?? figureIndex(report);
     const local = (): VisitsTrend | null => {
@@ -180,8 +191,9 @@ export function ReportProvider({
     hrefFor,
     evidence,
     loadEvidence,
-    numbers: ledger.numbers,
+    numbers,
     titles: ledger.titles,
+    pages,
     ledgerTotal: ledger.total,
     runDate: report.run_date,
     domain: report.domain,

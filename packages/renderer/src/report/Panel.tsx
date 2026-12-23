@@ -15,6 +15,7 @@ import {
 } from "./model.js";
 import { useChartEnv } from "./ReportContext.js";
 import type { FigureFoot } from "./StatusMark.js";
+import { useHydrated } from "./useMedia.js";
 
 // Source ids already written a level up, after the title of the figure or the heading of a group.
 // The items below leave them out.
@@ -131,7 +132,9 @@ export function Panel({
     script !== "Latn" &&
     script !== "Kore" &&
     /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(title);
-  const zhTitle = useCjkTitle ? figureTitle(title) : null;
+  // A file has nothing to hydrate
+  const words = (useHydrated() || flat) && script !== "Jpan";
+  const zhTitle = useCjkTitle ? figureTitle(title, { words }) : null;
   return (
     <div className="rq-fig-slot">
       <figure

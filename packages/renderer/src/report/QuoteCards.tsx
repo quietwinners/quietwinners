@@ -49,6 +49,8 @@ interface CardItem {
 interface Card {
   key: string;
   author: QuoteAuthor;
+  /** One of the quotes has the title in front, see quotesTitle. */
+  told: boolean;
   source: Source | undefined;
   /** Details of the post, from the first quote here that has them. */
   post: QuotePost | undefined;
@@ -255,6 +257,17 @@ function XPostFooter({
 }
 
 /**
+ * Whether a quote has the title of its post in front already, so that the card need not repeat it.
+ * Words that go on behind the title are a sentence that starts alike, except for videos, apps, and
+ * reviews, whose own words often start that way.
+ */
+function quotesTitle(text: string, { platform, context }: QuoteAuthor): boolean {
+  if (context === null || !text.startsWith(context)) return false;
+  if (platform === "youtube" || platform === "app_store") return true;
+  return !/^ *[\p{L}\p{N}]/u.test(text.slice(context.length));
+}
+
+/**
  * Quotes as cards that look like the place they come from: posts, forum threads, store reviews, or
  * passages of an article. Neighboring quotes from the same author, post, or article share a card;
  * when they come from several links, each keeps its own date, numbers, and link.
@@ -271,16 +284,10 @@ export function QuoteCards({ figure }: { figure: Extract<Figure, { type: "quotes
     const source = sources.get(id);
     const url = source && source.visibility !== "desk" ? safeHttpUrl(source.url) : null;
     const title = titles.get(id);
-    const read = quoteAuthor(url, item.speaker, title);
-    // A title that says nothing new is left out: the name of the site, which stands in for a missing
-    // one, and for videos, apps, and reviews the words a whole description or review starts with
-    const idle =
-      title === source?.name ||
-      ((read.platform === "youtube" || read.platform === "app_store") &&
-        read.context !== null &&
-        item.text.startsWith(read.context));
-    const guessed = idle ? { ...read, context: null } : read;
-    const author = item.post ? postAuthor(item.post, guessed) : guessed;
+    // The name of the site stands in for a missing title, and says nothing new
+    const read = quoteAuthor(url, item.speaker, title === source?.name ? undefined : title);
+    const author = item.post ? postAuthor(item.post, read) : read;
+    const told = quotesTitle(item.text, author);
     // One card per page on websites and on X, per author everywhere else, and per video of a channel
     const { platform } = author;
     const page =
@@ -294,13 +301,15 @@ export function QuoteCards({ figure }: { figure: Extract<Figure, { type: "quotes
       // Some sources of a page may lack its title, so it comes from the first one that has it
       if (!last.author.context && author.context)
         last.author = { ...last.author, context: author.context };
+      if (told && author.context === last.author.context) last.told = true;
       if (!last.post && item.post) last.post = item.post;
-    } else cards.push({ key, author, source, post: item.post, items: [{ item, index, url }] });
+    } else cards.push({ key, author, told, source, post: item.post, items: [{ item, index, url }] });
   });
   return (
     <div className="rq-qcards" data-many={cards.length > 2 || undefined}>
       {cards.map((card) => {
-        const { author, source, post } = card;
+        const { source, post } = card;
+        const author = card.told ? { ...card.author, context: null } : card.author;
         const { person, primary, secondary, icon } = cardHead(author, source);
         // A single store review shows its stars in the corner; several on one card keep them below
         const stars =

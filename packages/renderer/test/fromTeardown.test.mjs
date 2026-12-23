@@ -357,13 +357,12 @@ test("sources of one page share a number, and data under license has no address"
   assert.equal(ledger.numbers.get("e3"), 1);
   assert.equal(ledger.numbers.get("e4"), 1);
   assert.equal(ledger.numbers.get("e12"), 2);
-  // Pages of the site itself go by their path, others without a title by the name of the source
+  // Only what is a title is listed as one
   assert.deepEqual(
     [...ledger.titles],
     [
       ["e3", "Our first year"],
       ["e4", "Our first year"],
-      ["e12", "news.example"],
     ],
   );
   assert.equal(evidence("e3").collected, false);
