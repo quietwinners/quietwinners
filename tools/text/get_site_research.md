@@ -59,7 +59,7 @@ With `detail` `card`: the card's name from `cards` of `confirm_teardown_plan`. F
 
 ### views
 
-Optional report view ids (such as `one-pager`, `chapter-growth`, `scorecard`) limiting `coverage`, `findings`, and the `evidence` behind them to those views. Useful for drafting one chapter at a time: `findings` lists a view's own questions and the recorded data behind them, and on plans with chapters leaves other research to the chapter that covers it; `scorecard` lists scores only.
+Optional report view ids (such as `one-pager`, `chapter-growth`, `scorecard`) limiting `coverage`, `findings`, and the `evidence` behind them to those views. `findings` lists a view's own questions and the recorded data behind them, and on plans with chapters leaves other research to the chapter that covers it; `scorecard` lists scores only. To write a whole report, send all its views in one call, so each finding comes back once. Read one view at a time, and the findings they share come back every time.
 
 ### units
 
