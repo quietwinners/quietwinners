@@ -630,6 +630,7 @@ const messages: Readonly<Record<ReportMessage, string>> = {
   "Other figures": "その他の図表",
   "Not covered this time": "今回未調査の項目",
   "Items your AI didn't cover before saving.": "保存前にAIが調査を完了しなかった項目です。",
+  "Items whose data couldn't be retrieved.": "データを取得できなかった項目です。",
   "Items whose data was outdated when saved.": "保存時点でデータが古くなっていた項目です。",
   "Hands-on testing was skipped because your AI had no browser.": "AIがブラウザを使えなかったため、実際の操作検証はスキップされました。",
   "Tested by your AI": "AIによる実測検証",

@@ -3,6 +3,7 @@
 // means is for the reader. Fetching is left to the caller.
 
 import { decodeEntities } from "./htmlText.js";
+import { shorten } from "./text.js";
 
 /** The data question whose answer lists these changes. */
 export const PAGE_HISTORY_QUESTION = "timeline_data.page_changes";
@@ -181,8 +182,7 @@ const ATTRIBUTE_RE = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)
 const TAG_MAX_CHARS = 20_000;
 
 const squeeze = (value: string): string => decodeEntities(value).replace(/\s+/g, " ").trim();
-const clip = (value: string): string =>
-  value.length <= TEXT_MAX_CHARS ? value : `${value.slice(0, TEXT_MAX_CHARS - 1)}\u2026`;
+const clip = (value: string): string => shorten(value, TEXT_MAX_CHARS);
 
 function attributesOf(tag: string): Map<string, string> {
   const out = new Map<string, string>();
@@ -931,7 +931,7 @@ const PAGE_LABELS: Readonly<Record<Exclude<TrackedPageName, "other">, string>> =
 /** What to call a page: by its address when it is another page of the site, or a page of another site. */
 function pageLabel({ page, url }: { page: TrackedPageName; url: string }, site: string): string {
   const [host, own] = [bareHost(new URL(url).hostname), bareHost(site)];
-  return page !== "other" && (host === own || host.endsWith(`.${own}`)) ? PAGE_LABELS[page] : `Page ${short(url, 120)}`;
+  return page !== "other" && (host === own || host.endsWith(`.${own}`)) ? PAGE_LABELS[page] : `Page ${shorten(url, 120)}`;
 }
 
 const FIELD_LABELS: Readonly<Record<PageField | Compared, string>> = {
@@ -946,8 +946,6 @@ const FIELD_LABELS: Readonly<Record<PageField | Compared, string>> = {
 };
 
 const plural = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? "" : "s"}`;
-const short = (value: string, max: number): string =>
-  value.length <= max ? value : `${value.slice(0, max - 1)}\u2026`;
 
 /** Amounts before and after, or only the ones that came and went when there are many. */
 function pricesText(before: string, after: string): string {
@@ -957,18 +955,18 @@ function pricesText(before: string, after: string): string {
   const missingFrom = (list: string[], other: Set<number>) =>
     list.filter((amount) => !other.has(amountNumber(amount))).join(" ");
   const [came, went] = [missingFrom(has, numbers(had)), missingFrom(had, numbers(has))];
-  return [came && `gained ${short(came, 90)}`, went && `lost ${short(went, 90)}`]
+  return [came && `gained ${shorten(came, 90)}`, went && `lost ${shorten(went, 90)}`]
     .filter(Boolean)
     .join(", ");
 }
 
 function changeText({ field, before, after }: PageChange): string {
   const label = FIELD_LABELS[field];
-  if (field === "navigation_added") return `${label} ${short(after!, 90)}`;
-  if (field === "navigation_removed") return `${label} ${short(before!, 90)}`;
+  if (field === "navigation_added") return `${label} ${shorten(after!, 90)}`;
+  if (field === "navigation_removed") return `${label} ${shorten(before!, 90)}`;
   if (field === "prices")
-    return `${label} ${before === null ? `${short(after!, 160)} (none in the source before)` : pricesText(before, after!)}`;
-  const quoted = (value: string) => `"${short(value, 70)}"`;
+    return `${label} ${before === null ? `${shorten(after!, 160)} (none in the source before)` : pricesText(before, after!)}`;
+  const quoted = (value: string) => `"${shorten(value, 70)}"`;
   return before === null
     ? `${label} ${quoted(after!)} (none before)`
     : `${label} from ${quoted(before)} to ${quoted(after!)}`;
@@ -1080,7 +1078,7 @@ export function pageHistoryAnswer(
     if (!page.history.changes.length && newest)
       evidence.push({
         url: captureUrl(page.url, newest.timestamp),
-        text: short(`${pageStatement(page, label)}.`, max),
+        text: shorten(`${pageStatement(page, label)}.`, max),
         observedAt: captureDay(newest.timestamp),
       });
     for (const version of page.history.versions) {

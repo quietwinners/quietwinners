@@ -7,6 +7,7 @@ import {
   archiveReader,
   bannerAppUrl,
   type CanonicalParams,
+  clip,
   type CollectedSourceItem,
   type DataFetcherPort,
   EXCERPT_TOTAL_MAX_CHARS,
@@ -364,7 +365,7 @@ export function parseLlmsTxt(raw: string, url: string): LlmsTxtSummary | null {
   }
 
   if (!title && !summary && links.length === 0) {
-    summary = normalizeText(trimmed.slice(0, 240)) || null;
+    summary = normalizeText(clip(trimmed, 240)) || null;
   }
 
   return { url, title, summary, links };
@@ -712,7 +713,7 @@ export class LocalDataFetcher implements DataFetcherPort {
         });
         if (res.status >= 400) return null;
         const { text } = extractStructuredPageText(res.text, res.headers.get("content-type"));
-        return text ? { page, url: res.url, text: text.slice(0, EXCERPT_TOTAL_MAX_CHARS) } : null;
+        return text ? { page, url: res.url, text: clip(text, EXCERPT_TOTAL_MAX_CHARS) } : null;
       } catch {
         return null;
       }
@@ -729,7 +730,7 @@ export class LocalDataFetcher implements DataFetcherPort {
       check_only: named("legalName"),
       pages,
       excerpts: [
-        ...(homeText ? [{ page: "home", url: home.url, text: homeText.slice(0, EXCERPT_TOTAL_MAX_CHARS) }] : []),
+        ...(homeText ? [{ page: "home", url: home.url, text: clip(homeText, EXCERPT_TOTAL_MAX_CHARS) }] : []),
         ...(pricing ? [pricing] : []),
         ...(about ? [about] : []),
       ],

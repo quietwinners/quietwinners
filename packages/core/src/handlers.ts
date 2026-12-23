@@ -47,6 +47,7 @@ import {
   candidateDirections,
   coverageOf,
   findingIsFresh,
+  requirementGaps,
   type SiteResearchCoverage,
 } from "./coverage.js";
 import {
@@ -76,9 +77,11 @@ import {
 } from "./figureValues.js";
 import { checkAnalyzableHost, normalizeHost, type NormalizedSite } from "./host.js";
 import {
+  failedOnServer,
   inputsShaOf,
   JUDGMENT_FAILURES_LIMIT,
   JUDGMENT_RUNS_LIMIT,
+  JUDGMENT_UNITS,
   judgmentInputs,
   judgmentsReadyToRun,
   type JudgmentUnit,
@@ -224,7 +227,7 @@ import {
   type StoredProjectDisposition,
 } from "./projects.js";
 import { readerProblems, readerWarnings } from "./readerChecks.js";
-import { looseEndWarnings, selfReportedWarnings, unansweredProblems } from "./researchChecks.js";
+import { looseEndWarnings, openQuestionsReminder, selfReportedWarnings } from "./researchChecks.js";
 import { validateToolArguments, withoutEmptyFields } from "./schema.js";
 import {
   AGENT_KINDS,
@@ -1088,13 +1091,6 @@ async function executeConfirmPlan(
   return okOutcome(responseValue, { next });
 }
 
-/** The gaps named after their count, so the writer knows which ones to mention: ": a, b and 2 more". */
-function gapList(refs: readonly string[], shown = 8): string {
-  if (!refs.length) return "";
-  const head = refs.slice(0, shown).join(", ");
-  return refs.length > shown ? `: ${head} and ${refs.length - shown} more` : `: ${head}`;
-}
-
 /** One automatic source in the finished collection task, as the contract gives it. */
 interface CollectedSource {
   question: string;
@@ -1164,20 +1160,10 @@ async function handleGetSiteResearch(
   );
   const notTested = plan ? filteredReq(requirementFrom(plan.scope.not_tested), only) : new Map();
 
-  const splitGaps = (req: Requirement) => {
-    const miss: Requirement = new Map();
-    const exp: Requirement = new Map();
-    let done = 0;
-    for (const [id, level] of req) {
-      if (coverage.level(id) >= level) done += 1;
-      else if (coverage.staleLevel(id) >= level) exp.set(id, level);
-      else miss.set(id, level);
-    }
-    return { done, missing: miss, expired: exp };
-  };
-  const { done: answered, missing, expired } = splitGaps(target);
-  const planGaps =
-    planTarget && only ? splitGaps(planTarget) : { done: answered, missing, expired };
+  const notServed = plan ? await serverFailures(ports, reg, plan, coverage) : () => false;
+  const gaps = requirementGaps(target, coverage, notServed);
+  const { answered, missing, failed, expired } = gaps;
+  const planGaps = planTarget && only ? requirementGaps(planTarget, coverage, notServed) : gaps;
 
   const sources = plan ? await ports.siteResearch.getPlanSources(plan.id) : [];
   const shownSources = sources.filter((s) => !only || only.has(s.question));
@@ -1215,6 +1201,7 @@ async function handleGetSiteResearch(
       required: target.size,
       answered,
       missing: refsOf(reg, missing),
+      failed: refsOf(reg, failed),
       expired: refsOf(reg, expired),
       not_tested: refsOf(reg, notTested),
     },
@@ -1368,10 +1355,10 @@ async function handleGetSiteResearch(
           next.push(nextStep("WRITE_FIGURES_FIRST", { plan_id: plan.id }));
         }
       }
-    } else if (missing.size || expired.size) {
+    } else if (missing.size || failed.size || expired.size) {
       // A new plan helps only when something could answer a gap: data that no source or key can
       // supply stays missing however often the site is planned again.
-      const open = [...missing.keys(), ...expired.keys()];
+      const open = [...missing.keys(), ...failed.keys(), ...expired.keys()];
       const answerable = await answerableData(ports, reg, open);
       if (open.some((id) => reg.questions.get(id)?.kind !== "data" || answerable(id))) {
         next.push(nextStep("REPLAN", { site: site.host }));
@@ -1409,11 +1396,15 @@ function planOverview(
     findings: board.findings,
     evidenceOf: (f) => f.evidenceNos,
     coverage: board.coverage,
-    sources: board.sources.map((s) => ({
-      question: s.question,
-      status: AUTO_DATA_STATUS[s.status] ?? "failed",
-      note: s.error,
-    })),
+    sources: [
+      // Asked for on demand and not returned; an automatic source of the same question says more
+      ...[...board.notes.failedQueries].map(([question, note]) => ({ question, status: "failed" as const, note })),
+      ...board.sources.map((s) => ({
+        question: s.question,
+        status: AUTO_DATA_STATUS[s.status] ?? "failed",
+        note: s.error,
+      })),
+    ],
     notes: board.notes,
     planId: plan.id,
     collecting: plan.status === "collecting",
@@ -1500,6 +1491,27 @@ async function answerableData(
   if (!data.length || !ports.dataFetcher.availableQuestions) return () => true;
   const available = await ports.dataFetcher.availableQuestions(data);
   return (id) => reg.questions.get(id)?.kind !== "data" || available.has(id);
+}
+
+/** Which required questions of a plan the server failed to answer. */
+async function serverFailures(
+  ports: CorePorts,
+  reg: Registry,
+  plan: StoredPlan,
+  coverage: Pick<SiteResearchCoverage, "level">,
+): Promise<(question: string) => boolean> {
+  const { failedHere } = await dataOutcomes(ports, plan);
+  const answerable = await answerableData(ports, reg, Object.keys(plan.scope.required));
+  const judgments = new Set<JudgmentUnit>();
+  for (const unit of JUDGMENT_UNITS) {
+    const runs = await ports.siteResearch.countJudgmentRuns(plan.id, unit);
+    if (runs.succeeded >= JUDGMENT_RUNS_LIMIT || runs.failed >= JUDGMENT_FAILURES_LIMIT) judgments.add(unit);
+  }
+  return failedOnServer(reg, plan.scope.required, coverage, {
+    data: (question) => failedHere.has(question) || !answerable(question),
+    judgments,
+    inputsRequired: !ports.judgmentRunner.unjudgedOnly,
+  });
 }
 
 /** Why a requested screenshot was not taken on a self-hosted server. */
@@ -1690,7 +1702,7 @@ async function handleRecordFindings(
   const candidateIds =
     candidateFinding && Array.isArray(candidateFinding.value) ? candidateDirections([candidateFinding]) : null;
 
-  const outcomes = await dataOutcomes(ports, plan);
+  const { outcomes } = await dataOutcomes(ports, plan);
   // Whether posts were looked for: true once a query ran, where no source could answer one, and
   // where the plan has no credits left for one
   const searchUnits = (await ports.billing.priceList(reg)).data[POSTS_QUESTION] ?? 0;
@@ -1956,10 +1968,10 @@ async function handleRecordFindings(
   const updatedFindings = (await ports.siteResearch.getFindings(plan.host)).filter((f) => f.state === "valid");
   const cov = coverageOf(reg, planFindings(plan, updatedFindings), now);
   const required = requirementFrom(plan.scope.required);
-  const { answered, missing } = openQuestions(required, cov);
+  const { answered, missing } = requirementGaps(required, cov, await serverFailures(ports, reg, plan, cov));
 
   const next: McpNextStep[] = [];
-  if (missing.length) {
+  if (missing.size) {
     next.push(nextStep("RECORD_MISSING_QUESTIONS", { plan_id: plan.id }));
   } else {
     next.push(nextStep("CHECK_SITE_RESEARCH", { site: plan.host, plan_id: plan.id }));
@@ -1985,7 +1997,7 @@ async function handleRecordFindings(
       progress: {
         done: answered,
         total: required.size,
-        missing,
+        missing: refsWithLevel(missing),
         spent_credits: credits(plan.spentUnits),
         max_credits: credits(plan.maxUnits),
       },
@@ -2020,19 +2032,26 @@ function evidenceContext(raw: Record<string, unknown>): Record<string, unknown> 
 /** Whether an answer is data a source returned, wherever it was asked for: by the plan or bought on its own. */
 const isFetched = (f: Pick<StoredFinding, "source">) => f.source === "local" || f.source === "data_service";
 
-/** How each data question of a plan fared: answered at least once, or tried and never answered. */
-async function dataOutcomes(ports: CorePorts, plan: StoredPlan): Promise<Map<string, DataOutcome>> {
-  const out = new Map<string, DataOutcome>();
-  for (const id of foldNotes(plan.scope.notes).failedQueries.keys()) out.set(id, "failed");
+/**
+ * How each data question of a plan fared: answered at least once, or tried and never answered. An answer
+ * still on file counts, wherever it was asked for; `failedHere` holds what this plan failed to get even so.
+ */
+async function dataOutcomes(
+  ports: CorePorts,
+  plan: StoredPlan,
+): Promise<{ outcomes: Map<string, DataOutcome>; failedHere: Set<string> }> {
+  const outcomes = new Map<string, DataOutcome>();
+  for (const id of foldNotes(plan.scope.notes).failedQueries.keys()) outcomes.set(id, "failed");
   for (const s of await ports.siteResearch.getPlanSources(plan.id)) {
     const status = AUTO_DATA_STATUS[s.status];
-    if (status === "ok" || status === "empty" || status === "not_applicable") out.set(s.question, "answered");
-    else if (status === "failed") out.set(s.question, "failed");
+    if (status === "ok" || status === "empty" || status === "not_applicable") outcomes.set(s.question, "answered");
+    else if (status === "failed") outcomes.set(s.question, "failed");
   }
+  const failedHere = new Set([...outcomes].flatMap(([id, outcome]) => (outcome === "failed" ? [id] : [])));
   for (const f of await ports.siteResearch.getFindings(plan.host)) {
-    if (f.state === "valid" && isFetched(f)) out.set(f.question, "answered");
+    if (f.state === "valid" && isFetched(f)) outcomes.set(f.question, "answered");
   }
-  return out;
+  return { outcomes, failedHere };
 }
 
 /** With no direction to check, the questions asked once per direction do not apply either. */
@@ -2578,18 +2597,9 @@ async function handleRunSiteJudgment(
   });
 }
 
-/** Required questions the findings answer, and the ones they leave open, as `<question>@<level>`. */
-function openQuestions(required: Requirement, coverage: Pick<SiteResearchCoverage, "level" | "staleLevel">) {
-  const missing: string[] = [];
-  const expired: string[] = [];
-  let answered = 0;
-  for (const [id, level] of required) {
-    if (coverage.level(id) >= level) answered += 1;
-    else if (coverage.staleLevel(id) >= level) expired.push(`${id}@${LEVEL_NAME[level]}`);
-    else missing.push(`${id}@${LEVEL_NAME[level]}`);
-  }
-  return { answered, missing, expired };
-}
+/** Questions as `<question>@<level>`. */
+const refsWithLevel = (questions: Requirement): string[] =>
+  [...questions].map(([id, level]) => `${id}@${LEVEL_NAME[level]}`);
 
 async function handlePrepareEvidenceUpload(
   ports: CorePorts,
@@ -2764,10 +2774,8 @@ async function handleSaveTeardownReport(
   });
 
   const required = requirementFrom(plan.scope.required);
-  const { missing, expired } = openQuestions(
-    required,
-    coverageOf(reg, planFindings(plan, validFindings), now),
-  );
+  const coverage = coverageOf(reg, planFindings(plan, validFindings), now);
+  const notServed = await serverFailures(ports, reg, plan, coverage);
 
   const warnings: DraftProblem[] = [
     ...lengthCheck.soft,
@@ -2775,7 +2783,6 @@ async function handleSaveTeardownReport(
   ];
   const complete = isCompleteDraft(draft, plan.mode);
   if (complete || saving) {
-    errors.push(...unansweredProblems(reg, plan.scope.required, planFindings(plan, validFindings)));
     warnings.push(
       ...selfReportedWarnings(draft, validFindings, refs.numbersOf),
       ...looseEndWarnings(reg, { findings: validFindings, notes: foldNotes(plan.scope.notes), now }),
@@ -2784,18 +2791,16 @@ async function handleSaveTeardownReport(
   if (saving && !complete) {
     errors.push({ code: "DRAFT_INCOMPLETE", path: "draft_id", problem: INCOMPLETE_DRAFT });
   }
-  if (missing.length || expired.length) {
-    warnings.push({
-      code: "COVERAGE_GAPS",
-      path: "plan_id",
-      problem: `${missing.length} missing and ${expired.length} expired required question(s)${gapList([...missing, ...expired])}`,
-    });
+  const ready = complete && !errors.length;
+  if (ready) {
+    const gaps = requirementGaps(required, coverage, notServed);
+    warnings.unshift(...openQuestionsReminder(reg, required.size, gaps, notServed));
   }
   warnings.push(
     ...draftReminders(draft, {
       lengths: lengthCheck.lengths,
       screenshots: sentScreenshots(evidenceRows, plan.id),
-      ready: complete && !errors.length,
+      ready,
     }),
   );
 
@@ -2848,12 +2853,13 @@ async function handleSaveTeardownReport(
     ...shownEvidence(figures, keyFacts, scorecard),
     ...Object.values(resolved.dataBlocks.refs ?? {}).flat(),
   ]);
-  // The agent has nothing left to do about a judgment recorded as not judged, but a reader finds no
-  // answer to it in the report
-  const judged = validFindings.filter((f) => f.extra?.unjudged !== true);
-  const { answered, ...open } = openQuestions(
+  // A server that cannot judge records its judgments as not judged. That settles them for the agent, but
+  // a reader finds no answer to them in the report
+  const unjudged = new Set(validFindings.flatMap((f) => (f.extra?.unjudged === true ? [f.question] : [])));
+  const { answered, missing, failed, expired } = requirementGaps(
     required,
-    coverageOf(reg, planFindings(plan, judged), now),
+    coverageOf(reg, planFindings(plan, validFindings.filter((f) => f.extra?.unjudged !== true)), now),
+    (id) => unjudged.has(id) || notServed(id),
   );
   const createdAt = now.toISOString();
   const saved = await ports.siteResearch.saveTeardown({
@@ -2881,7 +2887,9 @@ async function handleSaveTeardownReport(
         : [...required.keys()].some((id) => id.startsWith("hands_on."))
           ? "included"
           : "not_in_scope",
-      ...open,
+      missing: refsWithLevel(missing),
+      failed: refsWithLevel(failed),
+      expired: refsWithLevel(expired),
     },
     evidenceNos: [...cited],
     versions: { registry: reg.version },

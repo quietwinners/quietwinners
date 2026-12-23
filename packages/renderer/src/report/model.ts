@@ -2670,6 +2670,15 @@ const blockText = (text: string) =>
     .replace(/^\d{1,3}[.)] /, "");
 
 /**
+ * The first characters of a text, or the last ones for a negative count. Cut at whole characters:
+ * an address cannot hold half an emoji, and encodeURIComponent throws on one.
+ */
+function edgeChars(text: string, count: number): string {
+  const chars = [...text];
+  return (count < 0 ? chars.slice(count) : chars.slice(0, count)).join("");
+}
+
+/**
  * The first or last words of a block, or all of a short one. Text without spaces, such as Chinese,
  * is cut by characters.
  */
@@ -2677,7 +2686,7 @@ function blockEdge(text: string, side: "start" | "end"): string {
   const words = text.split(" ");
   if (words.length > 4) return (side === "start" ? words.slice(0, 4) : words.slice(-4)).join(" ");
   if (words.length > 1 || text.length <= 24) return text;
-  return side === "start" ? text.slice(0, 24) : text.slice(-24);
+  return edgeChars(text, side === "start" ? 24 : -24);
 }
 
 /**
@@ -2701,7 +2710,7 @@ function textDirective(quote: string): string {
   const words = text.split(" ");
   if (words.length >= 10)
     return `${fragmentText(words.slice(0, 4).join(" "))},${fragmentText(words.slice(-4).join(" "))}`;
-  return `${fragmentText(text.slice(0, 24))},${fragmentText(text.slice(-24))}`;
+  return `${fragmentText(edgeChars(text, 24))},${fragmentText(edgeChars(text, -24))}`;
 }
 
 /**

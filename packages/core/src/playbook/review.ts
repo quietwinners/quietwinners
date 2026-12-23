@@ -9,6 +9,7 @@ import {
   type QuotablePage,
   quotablePage,
 } from "../quote/passage.js";
+import { clip, storable } from "../text.js";
 import type { EvolveAction } from "./patch.js";
 import type {
   PlaybookAppliesTo,
@@ -1043,7 +1044,7 @@ function clipCenteredExcerpt(paragraph: TextParagraph, focusOffset: number | nul
   if (maxChars <= 40) return "";
   if (paragraph.text.length <= maxChars) return paragraph.text;
   if (focusOffset === null) {
-    return `${paragraph.text.slice(0, Math.max(10, maxChars - 16)).trimEnd()} [... clipped]`;
+    return `${clip(paragraph.text, Math.max(10, maxChars - 16)).trimEnd()} [... clipped]`;
   }
   const rel = Math.max(0, Math.min(paragraph.text.length, focusOffset - paragraph.start));
   const half = Math.floor((maxChars - 32) / 2);
@@ -1051,7 +1052,7 @@ function clipCenteredExcerpt(paragraph: TextParagraph, focusOffset: number | nul
   const end = Math.min(paragraph.text.length, start + (maxChars - 32));
   const prefix = start > 0 ? "[...] " : "";
   const suffix = end < paragraph.text.length ? " [...]" : "";
-  return `${prefix}${paragraph.text.slice(start, end).trim()}${suffix}`;
+  return `${prefix}${storable(paragraph.text.slice(start, end)).trim()}${suffix}`;
 }
 
 function buildSmartDigest(
@@ -1064,7 +1065,7 @@ function buildSmartDigest(
 ): string | null {
   if (budgetChars < 180) return null;
   const paragraphs = splitParagraphsWithOffsets(fullText);
-  if (paragraphs.length === 0) return fullText.slice(0, budgetChars);
+  if (paragraphs.length === 0) return clip(fullText, budgetChars);
 
   const selected = new Map<number, string>();
   let usedChars = 0;
@@ -1130,7 +1131,7 @@ function buildSmartDigest(
   }
   const joined = parts.join("\n\n");
   if (joined.length <= budgetChars) return joined;
-  return `${joined.slice(0, Math.max(60, budgetChars - 16)).trimEnd()} [... clipped]`;
+  return `${clip(joined, Math.max(60, budgetChars - 16)).trimEnd()} [... clipped]`;
 }
 
 export interface PaginateSourcePageOptions {
@@ -1481,7 +1482,7 @@ export function buildBoundedInspectPayload(
           ? null
           : fitsFull
             ? fullText
-            : `${fullText.slice(0, Math.max(60, previewCap - 16)).trimEnd()} [... clipped]`;
+            : `${clip(fullText, Math.max(60, previewCap - 16)).trimEnd()} [... clipped]`;
       return {
         ref: meta.source.ref,
         url: meta.url,
@@ -1598,7 +1599,7 @@ export function buildBoundedInspectPayload(
     }));
     const compactProjects = input.projects.map((p) => ({
       ...p,
-      pitch: p.pitch && p.pitch.length > 100 ? `${p.pitch.slice(0, 97)}...` : p.pitch,
+      pitch: p.pitch && p.pitch.length > 100 ? `${clip(p.pitch, 97)}...` : p.pitch,
     }));
     const compactSources = metas.map((m) => ({
       ...buildSourceRow(m, 0),

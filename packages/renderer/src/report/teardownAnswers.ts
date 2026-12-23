@@ -309,12 +309,14 @@ export interface TeardownCoverage {
   handsOn: string;
   /** Question ids, each followed by `@` and the depth that was asked for. */
   missing: readonly string[];
+  /** Questions the server could not get an answer to. A teardown saved before they were told apart has none. */
+  failed?: readonly string[];
   expired: readonly string[];
 }
 
 /** Save details and gaps of a teardown, with the open questions worded in its language. */
 export function teardownCoverage(
-  { questionsTotal, questionsAnswered, handsOn, missing, expired }: TeardownCoverage,
+  { questionsTotal, questionsAnswered, handsOn, missing, failed = [], expired }: TeardownCoverage,
   savedAt: string,
   language: Lang,
 ): { saved: SavedDetails; gaps?: ReportGaps } {
@@ -329,7 +331,7 @@ export function teardownCoverage(
   ];
   const saved = { date: savedAt.slice(0, 10), answered: questionsAnswered, total: questionsTotal };
   const untested = handsOn === "skipped_no_browser";
-  return missing.length || expired.length || untested
-    ? { saved, gaps: { missing: titles(missing), expired: titles(expired), untested } }
+  return missing.length || failed.length || expired.length || untested
+    ? { saved, gaps: { missing: titles(missing), failed: titles(failed), expired: titles(expired), untested } }
     : { saved };
 }

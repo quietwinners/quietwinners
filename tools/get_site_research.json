@@ -70,6 +70,7 @@
           "required": { "type": "integer", "minimum": 0 },
           "answered": { "type": "integer", "minimum": 0 },
           "missing": { "type": "array", "items": { "$ref": "#/$defs/question_ref" } },
+          "failed": { "type": "array", "items": { "$ref": "#/$defs/question_ref" } },
           "expired": { "type": "array", "items": { "$ref": "#/$defs/question_ref" } },
           "not_tested": { "type": "array", "items": { "$ref": "#/$defs/question_ref" } }
         },

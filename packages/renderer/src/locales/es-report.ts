@@ -630,6 +630,7 @@ const messages: Readonly<Record<ReportMessage, string>> = {
   "Other figures": "Otros gráficos",
   "Not covered this time": "No cubierto esta vez",
   "Items your AI didn't cover before saving.": "Puntos que tu IA no cubrió antes de guardar.",
+  "Items whose data couldn't be retrieved.": "Puntos cuyos datos no se pudieron obtener.",
   "Items whose data was outdated when saved.": "Puntos cuyos datos estaban desactualizados al guardar.",
   "Hands-on testing was skipped because your AI had no browser.": "Se omitió la prueba práctica porque tu IA no tenía navegador.",
   "Tested by your AI": "Probado por tu IA",

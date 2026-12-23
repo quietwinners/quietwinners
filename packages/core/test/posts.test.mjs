@@ -83,6 +83,13 @@ describe("numbers of posts", () => {
     assert.ok(excerpt.length <= 300 && excerpt.endsWith("word"), excerpt.slice(-20));
     assert.ok(long.text.startsWith(excerpt));
   });
+
+  it("quotes a post without spaces up to the last emoji that fits whole", () => {
+    const quoteOf = (text) => postExcerpt(numberPosts([{ url: POST, text }], 1)[0]);
+    assert.equal(quoteOf(`${"a".repeat(299)}\u{1F923}${"z".repeat(40)}`), "a".repeat(299));
+    assert.equal(quoteOf(`x${"\u{1F923}".repeat(200)}`), `x${"\u{1F923}".repeat(149)}`);
+    assert.equal(quoteOf("\u{1F923}".repeat(150)), "\u{1F923}".repeat(150));
+  });
 });
 
 describe("a page of posts", () => {
@@ -121,6 +128,21 @@ describe("a page of posts", () => {
     assert.equal(page.index[0], "s1-1 | reddit saas | Post 1 | 41 points, 12 comments, 2 read | 2026-11-02 | 15 characters");
     assert.equal(page.next, null);
     assert.deepEqual(page.notShown, []);
+  });
+
+  it("cuts a long title in its index line without halving an emoji, and leaves other titles as they are", () => {
+    const LAUGH = "\u{1F923}";
+    const titleIn = (title) =>
+      postPage(numberPosts([thread(1, { title, text: "Body." }), thread(2)], 1), { index: true }).index[0].split(" | ")[2];
+    // The line keeps 89 characters of the title, and here the 89th is the first half of the emoji
+    assert.equal(titleIn(`${"a".repeat(88)}${LAUGH}${"z".repeat(20)}`), `${"a".repeat(88)}\u2026`);
+    assert.equal(titleIn(`${"a".repeat(87)}${LAUGH}${"z".repeat(20)}`), `${"a".repeat(87)}${LAUGH}\u2026`);
+    assert.equal(titleIn(LAUGH.repeat(60)), `${LAUGH.repeat(44)}\u2026`);
+    assert.equal(titleIn(LAUGH.repeat(45)), LAUGH.repeat(45));
+    const plain = "How we got our first hundred customers without spending a cent on ads";
+    assert.equal(titleIn(plain), plain);
+    assert.equal(titleIn("c".repeat(90)), "c".repeat(90));
+    assert.equal(titleIn("c".repeat(91)), `${"c".repeat(89)}\u2026`);
   });
 
   it("cuts pages by size without cutting a post, and never repeats or drops one", () => {

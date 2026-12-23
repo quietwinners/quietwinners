@@ -41,7 +41,7 @@ function research({ findings = [], sources = [], evidence = [], panels = {} }) {
     spentUnits: 0,
     reservedUnits: 0,
     maxUnits: 0,
-    scope: { required: { "traffic.visits": "quick" }, background: {}, not_tested: {}, assignments: [] },
+    scope: { required: { "traffic.visits": "quick" }, background: {}, not_tested: {}, cards: [], notes: [] },
     taskId: null,
     collectionFinishedAt: now,
   };

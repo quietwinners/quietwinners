@@ -198,7 +198,10 @@ export interface StoredTeardown {
     questionsAnswered: number;
     units: string[];
     handsOn: "included" | "skipped_no_browser" | "not_in_scope";
+    /** Questions left open, as `<question>@<depth>`. */
     missing: string[];
+    /** Questions the server could not get an answer to, written the same way. */
+    failed: string[];
     expired: string[];
   };
   evidenceNos: string[];
