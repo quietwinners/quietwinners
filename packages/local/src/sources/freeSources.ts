@@ -11,7 +11,9 @@ import {
   type CollectedSourceItem,
   type DataFetcherPort,
   EXCERPT_TOTAL_MAX_CHARS,
+  HACKER_NEWS_MAX,
   hackerNewsSearchUrl,
+  hasHost,
   type NewEvidenceInput,
   type NormalizedSite,
   type OnDemandQueryResult,
@@ -1315,23 +1317,18 @@ export class LocalDataFetcher implements DataFetcherPort {
         asOf,
       };
     }
-    const hnUrl = `https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(site.domain)}&tags=story&hitsPerPage=10`;
     try {
-      const res = await safeFetch(hnUrl, {
+      const res = await safeFetch(hackerNewsSearchUrl(site.domain, { limit: HACKER_NEWS_MAX }), {
         timeoutMs: 8_000,
-        maxBytes: 512 * 1024,
+        maxBytes: 8 * 1024 * 1024,
         ...this.fetchOptions,
       });
-      const data = JSON.parse(requireSuccess(res).text) as {
-        hits?: Array<{ objectID?: string; created_at?: string; title?: string; url?: string }>;
-      };
-      const mentions = (data.hits ?? [])
-        .filter((h) => h.objectID && typeof h.created_at === "string")
-        .map((h) => ({
-          platform: "hacker_news" as const,
-          date: h.created_at!.slice(0, 10),
-          url: `https://news.ycombinator.com/item?id=${h.objectID}`,
-        }))
+      const found = parseHackerNews(JSON.parse(requireSuccess(res).text));
+      if (!found) throw new Error("not a search reply");
+      // A search also brings in posts that only have similar words; a mention gives the address itself
+      const mentions = found
+        .filter(({ date, text, link }) => date && hasHost([text, link].filter(Boolean).join("\n"), site.domain))
+        .map(({ date, url }) => ({ platform: "hacker_news" as const, date: String(date), url: String(url) }))
         .sort((a, b) => a.date.localeCompare(b.date))
         .slice(0, 5);
 
@@ -1339,7 +1336,7 @@ export class LocalDataFetcher implements DataFetcherPort {
         return {
           question: "timeline_data.first_mentions",
           status: "not_found",
-          statement: `No public Hacker News stories referencing ${site.domain} were found.`,
+          statement: `No Hacker News post or comment that gives ${site.domain} was found.`,
           asOf,
         };
       }
@@ -1348,13 +1345,13 @@ export class LocalDataFetcher implements DataFetcherPort {
         question: "timeline_data.first_mentions",
         status: "ok",
         value: mentions,
-        statement: `Found ${mentions.length} Hacker News mention(s) for ${site.domain}, earliest on ${mentions[0]!.date}.`,
+        statement: `Earliest Hacker News post or comment that gives ${site.domain}: ${mentions[0]!.date}.`,
         asOf,
         evidence: [
           makeObservation(
             mentions[0]!.url,
             "Hacker News public search",
-            [`Queried public HN Algolia index for ${site.domain}; earliest story on ${mentions[0]!.date}.`],
+            [`Searched Hacker News for ${site.domain}; the earliest post or comment that gives it is from ${mentions[0]!.date}.`],
             asOf,
           ),
         ],

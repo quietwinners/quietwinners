@@ -193,9 +193,15 @@ function hasPhrase(text: string, phrase: string): boolean {
   return new RegExp(pattern, "u").test(keyOf(text));
 }
 
-/** Whether a text has this host, or a subdomain of it, and not a longer host that contains it. */
-function hasHost(text: string, host: string): boolean {
-  return new RegExp(`(?<![\\p{L}\\p{N}_-])${escaped(bareHost(host))}(?![\\p{L}\\p{N}_-]|\\.[a-z0-9])`, "u").test(keyOf(text));
+/**
+ * Whether a text has this host, or a subdomain of it, and not a longer host that contains it. Words
+ * of a script written without spaces, like Japanese, may touch it, and so may a dash or an underscore
+ * that does not lead to more of an address: "_example.com_", "example.com-like".
+ */
+export function hasHost(text: string, host: string): boolean {
+  const wanted = bareHost(host);
+  const more = `${WORD}|(?:[_-][\\p{L}\\p{N}_-]*)?\\.[a-z0-9]`;
+  return wanted !== "" && new RegExp(`(?<!${WORD}[_-]*)${escaped(wanted)}(?!${more})`, "u").test(keyOf(text));
 }
 
 /** Host names and package names: runs of words with dots and no space between them. */
