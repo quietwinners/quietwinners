@@ -70,6 +70,7 @@ import {
 import { applyDraftChanges, type DraftChanges, saveCallOf, saveCallProblems } from "./draftChanges.js";
 import {
   leftOutReminders,
+  missingFigures,
   overLimitReminders,
   stillLeftOut,
   waitingFigures,
@@ -2683,8 +2684,11 @@ async function checkedDraft(
 }
 
 /** The stored draft with the changes a call sends, checked for shape as if it had been sent whole. */
-function changedDraft(base: Draft, args: Record<string, unknown>): { draft: Draft; unfit: DraftProblem[] } {
-  const { draft: changed, changed: any, problems: unfit } = applyDraftChanges(base, args as DraftChanges);
+function changedDraft(
+  base: { draft: Draft; warnings: readonly DraftProblem[] },
+  args: Record<string, unknown>,
+): { draft: Draft; unfit: DraftProblem[] } {
+  const { draft: changed, changed: any, problems: unfit } = applyDraftChanges(base.draft, args as DraftChanges, missingFigures(base.warnings));
   if (!any) throw new McpToolError("INVALID_ARGUMENTS", { fields: unfit });
   const draft = { ...changed, idempotency_key: String(args.idempotency_key) };
   const problems = draftShapeProblems(draft);
@@ -2727,7 +2731,7 @@ async function handleSaveTeardownReport(
   const base = callKind === "check" ? null : await checkedDraft(ports, plan, String(args.draft_id));
   const { draft, unfit } =
     callKind === "change"
-      ? changedDraft(base!.draft, sent)
+      ? changedDraft(base!, sent)
       : { draft: base?.draft ?? (sent as unknown as Draft), unfit: [] };
   // What earlier checks of this draft lost and nobody has sent again, and what this call lost
   const leftOut = [

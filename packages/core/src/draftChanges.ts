@@ -111,11 +111,13 @@ function mergeBy<T>(base: readonly T[] | undefined, changed: readonly T[] | unde
 /**
  * The stored draft with the changes in it. Chapters are replaced by `key` and figures by `id`, cover
  * lines and score reasons one by one, the other parts whole; edits come last. A change that does not
- * fit is skipped and stands in `problems`; `changed` says whether any other one was made.
+ * fit is skipped and stands in `problems`; `changed` says whether any other one was made. Figures in
+ * `missing` never arrived, and removing one says that it is not coming.
  */
 export function applyDraftChanges(
   base: Draft,
   changes: DraftChanges,
+  missing: ReadonlySet<string> = new Set(),
 ): { draft: Draft; changed: boolean; problems: DraftProblem[] } {
   const problems: DraftProblem[] = [];
   const draft = structuredClone(base);
@@ -132,7 +134,7 @@ export function applyDraftChanges(
   (changes.remove_figures ?? []).forEach((id, i) => {
     const before = draft.figures?.length ?? 0;
     draft.figures = (draft.figures ?? []).filter((f) => f.id !== id);
-    if (draft.figures.length === before) {
+    if (draft.figures.length === before && !missing.has(id)) {
       problems.push({ path: `remove_figures[${i}]`, problem: `the draft has no figure "${id}"` });
     }
   });

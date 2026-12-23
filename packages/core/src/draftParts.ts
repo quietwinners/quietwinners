@@ -46,6 +46,11 @@ export function stillLeftOut(before: readonly DraftProblem[], call: Readonly<Rec
   });
 }
 
+/** The figures earlier checks say never arrived. */
+export function missingFigures(before: readonly DraftProblem[]): Set<string> {
+  return new Set(before.flatMap(({ code, path }) => (code === PART_LEFT_OUT ? (/^figures\[([a-z][a-z0-9-]*)\]/.exec(path)?.[1] ?? []) : [])));
+}
+
 /** The part of a draft a path is in: one chapter, one figure, one cover line, or a field as a whole. */
 function partOf(path: string): string {
   return /^(?:(?:chapters|figures)\[[^\]]*[a-z][^\]]*\]|(?:cover_lines|score_basis)\.[a-z_]+)/.exec(path)?.[0] ?? path.split(/[.[]/)[0]!;

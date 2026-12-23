@@ -225,9 +225,12 @@ describe("only a checked draft can be saved", () => {
     assert.deepEqual([named(whole, "PART_LEFT_OUT"), whole.notices], [[], undefined]);
     const kept = (await runtime.siteResearch.getTask(whole.draft_id)).result.draft;
     assert.deepEqual([kept.figures[1].rows, kept.cover_lines], [[row], { funding: "Self-funded", team_size: "Two people" }]);
-    // Dropping the figure settles it as well
-    const dropped = await save(later.draft_id, { remove_figures: ["price"], figures: [{ ...plans, rows: [7] }] });
-    assert.deepEqual(named(dropped, "PART_LEFT_OUT"), ["chapters[growth].sections[1]", "figures[plans].rows[0]"]);
+    // Broken again, it is told once; and giving the figure up settles it, though it never was in the draft
+    const again = await save(later.draft_id, { figures: [{ ...plans, rows: [7] }], cover_lines: { funding: "None" } });
+    assert.deepEqual(named(again, "PART_LEFT_OUT"), ["chapters[growth].sections[1]", "figures[plans].rows[0]"]);
+    const dropped = await save(again.draft_id, { remove_figures: ["plans"] });
+    assert.deepEqual(named(dropped, "PART_LEFT_OUT"), ["chapters[growth].sections[1]"]);
+    refused(await save(dropped.draft_id, { remove_figures: ["plans"] }), "remove_figures[0]");
     assert.equal(saved().length, 0);
   });
 
@@ -249,7 +252,7 @@ describe("only a checked draft can be saved", () => {
       [{ chapters: [{ key: "growth", title: "Growth", sections: [] }] }, "chapters[0].sections"],
       [{ one_pager: null }, "one_pager"],
       [{ chapters: "see above" }, "chapters"],
-      [{ draft_id: "the last one", edits: [{ find: "Weeks", replace: "Months" }] }, "draft_id"],
+      [{ draft_id: 7, edits: [{ find: "Weeks", replace: "Months" }] }, "draft_id"],
     ]) refused(await save(id, over), path);
     assert.match(refused(await save(id, { chapters: [{ key: "growth", title: "Growth", sections: [null] }] }), "chapters[0].sections[0]"), /so nothing changed.*write the list as JSON text/);
     assert.equal(saved().length, 0);

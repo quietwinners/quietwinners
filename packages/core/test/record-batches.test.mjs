@@ -118,6 +118,8 @@ test("a character no database stores is taken out of its text", () => {
   const broken = { value: [{ plan: "Caf\u0000e9", price: 19, currency: "USD", period: "month" }], statement: "One \ud83d plan, \u{1f600}." };
   const { args } = check(call({ findings: [finding(0, broken)] }));
   assert.deepEqual([args.findings[0].value[0].plan, args.findings[0].statement], ["Cafe9", "One  plan, \u{1f600}."]);
+  const lines = { plan_id: "p", idempotency_key: "key-0001", cover_lines: { funding: "No\u0000ne \ud83d" } };
+  assert.equal(checkToolCall("save_teardown_report", lines, validateToolArguments).args.cover_lines.funding, "None ");
 });
 
 test("the call is refused as a whole when its plan is missing or nothing in it can be used", () => {
