@@ -41,9 +41,8 @@ describe("posts cited by their own number", () => {
   let planId;
   const asked = [];
   let sourceDown = false;
-  // What a source answers with instead of "ok", and how a page answers a quote
+  // What a source answers with instead of "ok"
   let answeredAs = "ok";
-  let checkQuote = () => ({ status: "rejected", reasonCode: "QUOTE_NOT_FOUND", detail: "not on the page" });
 
   before(async () => {
     dir = await mkdtemp(join(tmpdir(), "qw-posts-"));
@@ -74,9 +73,6 @@ describe("posts cited by their own number", () => {
                 },
           );
         },
-      },
-      quoteVerifier: {
-        verifyQuotes: async (requests) => requests.map((r) => ({ ref: r.ref, ...checkQuote(r) })),
       },
     };
     const dispatch = createToolDispatcher(ports);
@@ -224,7 +220,7 @@ describe("posts cited by their own number", () => {
     const before = (await runtime.siteResearch.getEvidence("acme.example")).length;
     const out = await call("record_findings", voices("v1", ["s1-3"], {}, { base_version: version }));
     assert.equal(out.findings[0].result, "accepted");
-    assert.deepEqual(out.evidence.map((e) => [e.ref, e.check]), [["s1-3", "verified"]]);
+    assert.deepEqual(out.evidence.map((e) => e.ref), ["s1-3"]);
     const evidence = await runtime.siteResearch.getEvidence("acme.example");
     assert.equal(evidence.length, before + 1);
     const line = evidence.at(-1).line;
@@ -236,10 +232,10 @@ describe("posts cited by their own number", () => {
     assert.equal(again.evidence[0].evidence_id, out.evidence[0].evidence_id);
     assert.equal((await runtime.siteResearch.getEvidence("acme.example")).length, before + 1);
 
-    // The same comment quoted and cited in one call is one piece of evidence
+    // The same comment quoted at its own address and cited in one call is one piece of evidence
     const both = await call("record_findings", {
       ...voices("v4", ["s2-2", "q1"], {}, { base_version: again.findings[0].version }),
-      evidence: [{ ref: "q1", kind: "quote", url: POST, quote: "I asked for a refund twice and never got one." }],
+      evidence: [{ ref: "q1", kind: "quote", url: `${POST}p49gp3m/`, quote: "I asked for a refund twice and never got one." }],
     });
     assert.equal(new Set(both.evidence.map((e) => e.evidence_id)).size, 1);
     assert.equal((await runtime.siteResearch.getEvidence("acme.example")).length, before + 2);
@@ -286,7 +282,6 @@ describe("posts cited by their own number", () => {
     const [{ ref }] = paid.records;
     assert.notEqual(ref, "s1-1");
     const out = await call("record_findings", voices("v5", [ref]));
-    assert.equal(out.evidence[0].check, "verified");
     const stored = (await runtime.siteResearch.getEvidence("acme.example")).find((e) => e.no === out.evidence[0].evidence_id);
     assert.equal(stored.line.quote, "Words of only paid before");
   });
@@ -298,55 +293,21 @@ describe("posts cited by their own number", () => {
     assert.equal(asked.length, 1);
     assert.equal(out.results.length, 1);
     const cited = await call("record_findings", voices("v6", [out.results[0].records[0].ref]));
-    assert.equal(cited.evidence[0].check, "verified");
+    assert.ok(cited.evidence[0].evidence_id);
   });
 
-  it("checks a quote against the posts it returned, and says how to read a thread it has not", async () => {
+  it("keeps a sentence quoted from a post as it was sent, whether a query returned that post or not", async () => {
     const quote = (ref, url, text) => ({ ref, kind: "quote", url, quote: text });
-    const out = await call("record_findings", {
-      plan_id: planId,
-      card: "usage",
-      evidence: [
-        quote("q1", "https://old.reddit.com/r/startups/comments/1abc2de", "asked for a refund twice"),
-        quote("q2", "https://news.ycombinator.com/item?id=100", "the export kept failing"),
-        quote("q3", "https://www.reddit.com/r/startups/comments/9zzz9zz/other/", "never seen"),
-        quote("q4", "https://acme.example/pricing", "from $9"),
-      ],
-    });
-    assert.deepEqual(out.evidence.map((e) => [e.ref, e.check]).sort(), [
-      ["q1", "verified"],
-      ["q2", "verified"],
-      ["q3", "rejected"],
-      ["q4", "rejected"],
-    ]);
-    const unread = out.evidence.find((e) => e.ref === "q3");
-    assert.match(unread.detail, /does not say the quote is wrong.*query_data_source/);
-    assert.equal(out.evidence.find((e) => e.ref === "q4").detail, "not on the page");
-    // The comment is cited, not the thread it is under
-    const { evidence_id: id } = out.evidence.find((e) => e.ref === "q1");
-    const stored = (await runtime.siteResearch.getEvidence("acme.example")).find((e) => e.no === id);
-    assert.equal(stored.line.url, `${POST}p49gp3m/`);
-  });
-
-  it("checks Reddit like any page where no post is behind the link, and where the page does not open", async () => {
     const evidence = [
-      { ref: "q1", kind: "quote", url: "https://ads.reddit.com/pricing", quote: "Pay as you go" },
-      { ref: "q2", kind: "quote", url: "https://www.reddit.com/r/startups/comments/8yyy8yy/closed/", quote: "could not be opened" },
+      quote("q1", "https://old.reddit.com/r/startups/comments/1abc2de", "asked for a refund twice"),
+      quote("q2", "https://www.reddit.com/r/startups/comments/9zzz9zz/other/", "never seen"),
     ];
-    checkQuote = (r) =>
-      r.ref === "q1" ? { status: "rejected", reasonCode: "QUOTE_NOT_FOUND", detail: "not on the page" } : { status: "host_quoted_unverified" };
-    const send = () => call("record_findings", { plan_id: planId, card: "usage", evidence });
-    const out = await send();
-    assert.equal(out.evidence.find((e) => e.ref === "q1").detail, "not on the page");
-    const unverified = out.evidence.find((e) => e.ref === "q2");
-    assert.equal(unverified.check, "host_quoted_unverified");
-
-    // Once the page opens, the same quote counts as checked; after that it keeps its number
-    checkQuote = () => ({ status: "verified" });
-    const checked = (await send()).evidence.find((e) => e.ref === "q2");
-    assert.equal(checked.check, "verified");
-    assert.notEqual(checked.evidence_id, unverified.evidence_id);
-    assert.equal((await send()).evidence.find((e) => e.ref === "q2").evidence_id, checked.evidence_id);
+    const out = await call("record_findings", { plan_id: planId, card: "usage", evidence });
+    const stored = new Map((await runtime.siteResearch.getEvidence("acme.example")).map((e) => [e.no, e.line]));
+    assert.deepEqual(
+      out.evidence.map((e) => [e.ref, stored.get(e.evidence_id).url, stored.get(e.evidence_id).quote]),
+      evidence.map((e) => [e.ref, e.url, e.quote]),
+    );
   });
 
   it("opens a post by the number it had, after a later plan asked the same again", async () => {

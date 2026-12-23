@@ -44,17 +44,11 @@ export type FindingReasonCode =
   | "INVALID_ARGUMENTS"
   | "QUESTION_NOT_IN_PLAN"
   | "ALREADY_ANSWERED"
-  | "QUESTION_REJECTION_LIMIT"
-  | "QUOTE_NOT_FOUND"
-  | "SITE_UNREACHABLE";
+  | "QUESTION_REJECTION_LIMIT";
 
 export type EvidenceLookup =
   | { found: true; kind: "quote" | "observation" }
-  | {
-      found: true;
-      rejected: "QUOTE_NOT_FOUND" | "SITE_UNREACHABLE" | "INVALID_ARGUMENTS";
-      detail?: string;
-    }
+  | { found: true; rejected: "INVALID_ARGUMENTS"; detail?: string }
   | { found: false };
 
 export interface RuleContext {
@@ -108,7 +102,6 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
   const problems: McpFieldProblem[] = [];
   const add = (path: string, problem: string, code?: string) =>
     problems.push({ path: `${at}${path}`, problem, ...(code ? { code } : {}) });
-  const fromEvidence: { reason: "QUOTE_NOT_FOUND" | "SITE_UNREACHABLE" | null } = { reason: null };
   const rejectedEvidence = new Set<string>();
   // Set where the research is what falls short, not the way it was written down
   let method = false;
@@ -280,9 +273,6 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
           `${path}[${j}]`,
           `${ref} was rejected (${found.rejected})${found.detail ? `: ${found.detail.replace(/\.$/, "")}` : ""}. Fix that evidence and send it again with this finding; the citations here can stay as they are`,
         );
-        if (found.rejected !== "INVALID_ARGUMENTS" && !fromEvidence.reason) {
-          fromEvidence.reason = found.rejected;
-        }
       }
     });
   };
@@ -326,7 +316,7 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
   if (!problems.length) return { accepted: true };
   return {
     accepted: false,
-    reasonCode: fromEvidence.reason ?? "INVALID_ARGUMENTS",
+    reasonCode: "INVALID_ARGUMENTS",
     problems,
     methodRef: method ? methodRef(q) : null,
     counted: problems.length > rejectedEvidence.size,

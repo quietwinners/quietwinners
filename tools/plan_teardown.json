@@ -81,7 +81,7 @@
         "items": {
           "type": "object",
           "properties": {
-            "kind": { "type": "string", "enum": ["site_screenshots", "evidence_screenshots", "quote_check_fetches"] },
+            "kind": { "type": "string", "enum": ["site_screenshots", "evidence_screenshots"] },
             "credits_per_item": { "$ref": "#/$defs/credits" },
             "quote_items": { "type": "integer", "minimum": 0 },
             "credits": { "$ref": "#/$defs/credits" },

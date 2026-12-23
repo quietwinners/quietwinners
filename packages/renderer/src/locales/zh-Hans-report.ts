@@ -630,8 +630,6 @@ const messages: Readonly<Record<ReportMessage, string>> = {
   "Items your AI didn't cover before saving.": "保存时未补全的调研项",
   "Items whose data was outdated when saved.": "保存时数据已过期的调研项",
   "Hands-on testing was skipped because your AI had no browser.": "你的 AI 没有浏览器，这次跳过了上手实测",
-  "Quote checked word for word on the page": "已在原网页逐字核对原话",
-  "Quoted by your AI, not checked": "你的 AI 摘录，未核对",
   "Tested by your AI": "你的 AI 实测",
   "Collected by Quiet Winners": "Quiet Winners 采集的数据",
   Scorecard: "评分",

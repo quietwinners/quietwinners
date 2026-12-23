@@ -917,13 +917,11 @@ export interface ReportEvidence {
   lookup_status: "not_found" | "unavailable" | null;
   operator_relation: "affiliated" | "none_found" | null;
   /**
-   * How the text was checked, for reports a reader's own agent wrote. `collected` marks data the
-   * service gathered itself.
+   * Whether the service gathered it itself, for reports a reader's own agent wrote: the rest is from
+   * that agent. Left out of other reports.
    */
-  check?: EvidenceCheck;
+  collected?: boolean;
 }
-
-export type EvidenceCheck = "verified" | "host_quoted_unverified" | "observation" | "collected";
 
 export interface ReportRevision {
   id: string;

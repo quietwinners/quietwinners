@@ -100,10 +100,6 @@ This question already has an answer, shown in `current`. If yours is better, res
 
 This question hit the rejection limit for this plan; record it as `uncertain` (with `derivation`) or `not_found` (with `search_scope`).
 
-## QUOTE_NOT_FOUND
-
-The server fetched `url` but could not find the exact `quote`. If the reply's `closest` passage is the one you meant, send its text; otherwise copy the original-language text from the page again.
-
 ## SOURCE_UNAVAILABLE
 
 This data source is unavailable just now, and nothing was charged. Wait a minute and send the same call again, or go on with the other sources.

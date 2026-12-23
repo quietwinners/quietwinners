@@ -26,7 +26,6 @@ import {
   extractMeta,
   extractVisibleText,
   isPrivateOrReservedIp,
-  LocalQuoteVerifier,
   parseSitemapUrls,
   resolveDbPath,
   safeFetch,
@@ -306,26 +305,6 @@ describe("SSRF, timeout, ReDoS, and duplicate-ref safety", () => {
     const visible = extractVisibleText(html, "text/html");
     assert.ok(visible.includes("Visible paragraph quote"));
     assert.ok(!visible.includes("SCRIPT ONLY QUOTE"));
-
-    const srv = createServer((_req, res) => {
-      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-      res.end(html);
-    });
-    await new Promise((r) => srv.listen(0, "127.0.0.1", r));
-    const base = `http://127.0.0.1:${srv.address().port}`;
-    try {
-      const v = new LocalQuoteVerifier({ allowPrivateHosts: true });
-      const out = await v.verifyQuotes([
-        { ref: "vis", url: `${base}/page`, quote: "Visible paragraph quote" },
-        { ref: "hid", url: `${base}/page`, quote: "SCRIPT ONLY QUOTE" },
-      ]);
-      assert.equal(out[0].status, "verified");
-      assert.equal(out[0].title, "Accurate Title");
-      assert.equal(out[1].status, "rejected");
-      assert.equal(out[1].reasonCode, "QUOTE_NOT_FOUND");
-    } finally {
-      await new Promise((r) => srv.close(() => r()));
-    }
   });
 
   it("aborts infinite redirect response bodies immediately instead of draining them", async () => {
@@ -411,31 +390,6 @@ describe("SSRF, timeout, ReDoS, and duplicate-ref safety", () => {
     const sm = parseSitemapUrls(validXml);
     assert.deepEqual(sm.childSitemaps, ["https://acme.example/s1.xml"]);
     assert.deepEqual(sm.entries, [{ loc: "https://acme.example/a", lastmod: "2026-05-01" }]);
-  });
-
-  it("isolates quote verification results even when duplicate refs are passed directly", async () => {
-    const srv = createServer((req, res) => {
-      const delay = req.url === "/real" ? 80 : 0;
-      setTimeout(() => {
-        res.writeHead(200, { "content-type": "text/html" });
-        res.end(req.url === "/real" ? "<p>We grew to 10k users</p>" : "<p>nothing here</p>");
-      }, delay);
-    });
-    await new Promise((r) => srv.listen(0, "127.0.0.1", r));
-    const base = `http://127.0.0.1:${srv.address().port}`;
-    try {
-      const v = new LocalQuoteVerifier({ allowPrivateHosts: true });
-      const out = await v.verifyQuotes([
-        { ref: "q1", url: `${base}/real`, quote: "We grew to 10k users" },
-        { ref: "q1", url: `${base}/other`, quote: "Fabricated revenue claim" },
-      ]);
-      assert.equal(out.length, 2);
-      assert.equal(out[0].status, "verified");
-      assert.equal(out[1].status, "rejected");
-      assert.equal(out[1].reasonCode, "QUOTE_NOT_FOUND");
-    } finally {
-      await new Promise((r) => srv.close(() => r()));
-    }
   });
 });
 
@@ -558,8 +512,8 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
               plan_id: planId,
               card: pricingAssign.card,
               evidence: [
-                { ref: "dup1", kind: "quote", url: `${mockSite.baseUrl}/pricing`, quote: "Simple pricing" },
-                { ref: "dup1", kind: "quote", url: `${mockSite.baseUrl}/pricing`, quote: "Fake quote" },
+                { ref: "dup1", kind: "quote", url: "https://acmemetrics.example/pricing", quote: "Simple pricing" },
+                { ref: "dup1", kind: "quote", url: "https://acmemetrics.example/pricing", quote: "Other words" },
               ],
             },
           },
@@ -568,7 +522,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       );
       assert.equal(dupReply.body.result.isError, true);
 
-      // 3. Record findings with valid & fake quotes -> strictly matches record_findings outputSchema
+      // 3. Record findings with quotes -> strictly matches record_findings outputSchema
       const pricingQuestion = pricingAssign.questions.find((q) => q.startsWith("pricing.plans"))
         ? "pricing.plans"
         : pricingAssign.questions[0].split("@")[0];
@@ -580,21 +534,15 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
           {
             ref: "q_good",
             kind: "quote",
-            url: `${mockSite.baseUrl}/pricing`,
+            url: "https://acmemetrics.example/pricing",
             quote: "Starter tier costs $19/month for up to 100k monthly pageviews.",
             screenshot: true,
           },
           {
-            ref: "q_fake",
+            ref: "q_other",
             kind: "quote",
-            url: `${mockSite.baseUrl}/pricing`,
-            quote: "This fabricated quote definitely does not exist on the page.",
-          },
-          {
-            ref: "q_near",
-            kind: "quote",
-            url: `${mockSite.baseUrl}/pricing`,
-            quote: "Starter tier costs $29/month for up to 100k monthly pageviews.",
+            url: "https://acmemetrics.example/pricing",
+            quote: "Pro tier costs $49/month.",
           },
         ],
         findings: [
@@ -622,31 +570,12 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         ],
       });
       const goodEv = recOut.evidence.find((e) => e.ref === "q_good");
-      const fakeEv = recOut.evidence.find((e) => e.ref === "q_fake");
-      assert.equal(goodEv.check, "verified");
-      assert.equal(fakeEv.check, "rejected");
-      assert.equal(fakeEv.reason_code, "QUOTE_NOT_FOUND");
-      // A quote close to the page's text comes back with that text, and sending it is enough.
-      assert.equal("closest" in fakeEv, false);
-      const nearEv = recOut.evidence.find((e) => e.ref === "q_near");
-      assert.equal(nearEv.reason_code, "QUOTE_NOT_FOUND");
-      assert.deepEqual(nearEv.closest, {
-        text: "Starter tier costs $19/month for up to 100k monthly pageviews.",
-        differences: ['you wrote "costs $29/month", the page says "costs $19/month"'],
-      });
-      const resent = await callToolChecked("record_findings", {
-        plan_id: planId,
-        card: pricingAssign.card,
-        evidence: [
-          { ref: "q_near", kind: "quote", url: `${mockSite.baseUrl}/pricing`, quote: nearEv.closest.text },
-        ],
-      });
-      assert.equal(resent.evidence[0].check, "verified");
+      const otherEv = recOut.evidence.find((e) => e.ref === "q_other");
       // The server takes no screenshots and says so, but only where one was asked for.
       assert.equal(goodEv.screenshot, "skipped");
       assert.match(goodEv.screenshot_note, /takes no screenshots/);
-      assert.equal(fakeEv.screenshot, "none");
-      assert.equal("screenshot_note" in fakeEv, false);
+      assert.equal(otherEv.screenshot, "none");
+      assert.equal("screenshot_note" in otherEv, false);
       assert.equal(recOut.findings[0].result, "accepted");
       assert.equal(typeof recOut.progress.done, "number");
       assert.equal(typeof recOut.progress.total, "number");
@@ -850,12 +779,12 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
             quote: "Starter tier costs $19/month for up to 100k monthly pageviews.",
             quote_lang: null,
             source_name: null,
-            url: `${mockSite.baseUrl}/pricing`,
-            title: "Pricing - Acme Metrics",
+            url: "https://acmemetrics.example/pricing",
+            title: null,
             visibility: "public",
             published_at: null,
             observed_at: new Date().toISOString().slice(0, 10),
-            check: "verified",
+            collected: false,
           },
         );
         assert.equal((await fetch(`${httpSrv.url}/api/teardowns/nope`)).status, 404);

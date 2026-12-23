@@ -631,8 +631,6 @@ const messages = {
   "Items your AI didn't cover before saving.": "Items your AI didn't cover before saving.",
   "Items whose data was outdated when saved.": "Items whose data was outdated when saved.",
   "Hands-on testing was skipped because your AI had no browser.": "Hands-on testing was skipped because your AI had no browser.",
-  "Quote checked word for word on the page": "Quote checked word for word on the page",
-  "Quoted by your AI, not checked": "Quoted by your AI, not checked",
   "Tested by your AI": "Tested by your AI",
   "Collected by Quiet Winners": "Collected by Quiet Winners",
   Scorecard: "Scorecard",

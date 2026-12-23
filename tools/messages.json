@@ -169,12 +169,6 @@
         "question": { "$ref": "#/$defs/question_id" }
       }
     },
-    "QUOTE_NOT_FOUND": {
-      "retryable": false,
-      "data": {
-        "url": { "$ref": "#/$defs/url" }
-      }
-    },
     "SOURCE_UNAVAILABLE": {
       "retryable": true,
       "data": {
@@ -416,7 +410,6 @@
     "CACHED_RESULT": {},
     "PARTIAL_FAILURE": {},
     "POSTS_NOT_RECORDED": {},
-    "QUOTE_UNVERIFIED": {},
     "SOFT_LIMIT_EXCEEDED": {},
     "NUMBER_MISMATCH": {},
     "PARTIAL_ITEMS_STOPPED": {},

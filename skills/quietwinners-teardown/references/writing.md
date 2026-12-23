@@ -220,7 +220,7 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose repeating numbers alre
 - Draw each dataset once in the chapter where it matters most; link `[fig:id]` inline elsewhere instead of redrawing.
 - Prefer chart over table, and table over prose list, for trends, shares, or comparisons; skip figures for one or two numbers.
 - Place a `data_block` only for a block listed in `available_blocks` (its `summary` says what it draws). When `product-panel` is listed, put it in `overview`.
-- Wherever the evidence has people's own words on what users think, what they would pay, or how the founder tells it, draw them as `quotes`, as many as are worth reading. Slogans, price text, and lines marked `host_quoted_unverified` do not count.
+- Wherever the evidence has people's own words on what users think, what they would pay, or how the founder tells it, draw them as `quotes`, as many as are worth reading. Slogans and price text do not count.
 
 | Data shape | Use `kind` | Avoid |
 |---|---|---|

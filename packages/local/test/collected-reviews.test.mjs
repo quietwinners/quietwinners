@@ -95,17 +95,13 @@ describe("reviews collected when a plan is confirmed", () => {
     assert.deepEqual([...new Set(both.records.map((r) => r.app))], ["1477376905", "999"]);
   });
 
-  it("are quoted by number or by the page they are on, and become evidence only then", async () => {
+  it("become evidence only when they are quoted", async () => {
     const before = (await runtime.siteResearch.getEvidence("acme.example")).length;
-    const out = await call("record_findings", {
-      plan_id: planId,
-      card: "usage",
-      evidence: [{ ref: "q1", kind: "quote", url: APP, quote: "The export number 7 failed." }, { ref: "q2", kind: "quote", url: APP, quote: "It never crashes." }],
-    });
-    assert.deepEqual(out.evidence.map((e) => [e.ref, e.check]).sort(), [["q1", "verified"], ["q2", "rejected"]]);
+    const said = "The export number 7 failed.";
+    const out = await call("record_findings", { plan_id: planId, card: "usage", evidence: [{ ref: "q1", kind: "quote", url: APP, quote: said }] });
     const evidence = await runtime.siteResearch.getEvidence("acme.example");
     assert.equal(evidence.length, before + 1);
-    assert.deepEqual([evidence.at(-1).line.source_name, evidence.at(-1).line.author], ["apps.apple.com", "user7"]);
+    assert.deepEqual([evidence.at(-1).no, evidence.at(-1).url, evidence.at(-1).line.quote], [out.evidence[0].evidence_id, APP, said]);
   });
 
   it("say so when nothing was collected", async () => {

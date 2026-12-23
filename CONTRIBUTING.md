@@ -36,7 +36,7 @@ Thanks for your interest in contributing to Quiet Winners.
 - `packages/contract/`: the `@quietwinners/contract` JSON-only npm package synced from `registry/` and `contract/` by `scripts/sync-contract-pkg.mjs`.
 - `packages/core/`: `@quietwinners/core`, the pure TypeScript planner, validators, MCP protocol layer, and unified tool handlers behind pluggable ports.
 - `packages/renderer/`: `@quietwinners/renderer`, the React report page (`src/report/`), the workspace components, their styles, and the exporter that writes a report as one offline HTML file. Every place that shows a report uses this one page, so a change to it shows everywhere.
-- `packages/local/`: `quietwinners`, the local CLI, SQLite site research store (`node:sqlite`), SSRF-safe quote verifier, free public collectors, stdio MCP server, and loopback HTTP viewer.
+- `packages/local/`: `quietwinners`, the local CLI, SQLite site research store (`node:sqlite`), SSRF-safe page fetching, free public collectors, stdio MCP server, and loopback HTTP viewer.
 - `scripts/sync-contract.mjs` and `scripts/sync_contract.py`: copy the contract into another project and check that copy against this repository or a tagged release (the second needs only Python's standard library).
 - `scripts/check-registry.mjs`: validates the registry, works out everything each capability needs once its prerequisites are added, and checks which capabilities contain or overlap each other.
 - `scripts/check-tools.mjs`: validates the tool structure and wording, and reports wording that is still missing.

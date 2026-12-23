@@ -56,7 +56,6 @@ import { LocalPlaybookNotesStore } from "./storage/localPlaybookNotes.js";
 import { LocalPlaybookStore } from "./storage/localPlaybooks.js";
 import { LocalPlaybookVerificationPort } from "./storage/localPlaybookVerification.js";
 import { SqliteSiteResearchStore } from "./storage/sqlite.js";
-import { LocalQuoteVerifier } from "./verify/quoteVerifier.js";
 import {
   LocalSourcePageFetcher,
   type SourcePageFallbackFetcher,
@@ -331,7 +330,6 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
 
   const billingSecret = siteResearch.getOrCreateSecret("billing_hmac_secret");
   const billing = new LocalBillingPort(billingSecret);
-  const quoteVerifier = new LocalQuoteVerifier(effectiveFetchOptions);
   const freeFetcher = new LocalDataFetcher({
     fetchOptions: effectiveFetchOptions,
     ...options.dataFetcherOptions,
@@ -417,7 +415,6 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
   const ports: CorePorts = {
     registry,
     siteResearch,
-    quoteVerifier,
     dataFetcher,
     judgmentRunner,
     billing,

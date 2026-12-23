@@ -34,9 +34,6 @@ describe("what a report is written from", () => {
         collectAuto: async () => ({ items: [] }),
         queryOnDemand: async () => [],
       },
-      quoteVerifier: {
-        verifyQuotes: async (requests) => requests.map((r) => ({ ref: r.ref, status: "verified" })),
-      },
     });
     call = async (name, args) => {
       const reply = await handleMcpMessage(

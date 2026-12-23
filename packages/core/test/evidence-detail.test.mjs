@@ -21,7 +21,7 @@ test("evidence lists what a writer needs to quote and cite, and leaves out what 
     dimensions: ["growth"],
     media_sha256: [],
   };
-  assert.deepEqual(evidenceDetail("e16", post, "verified"), {
+  assert.deepEqual(evidenceDetail("e16", post), {
     id: "e16",
     kind: "quote",
     source_name: "Reddit",
@@ -31,9 +31,9 @@ test("evidence lists what a writer needs to quote and cite, and leaves out what 
     url: "https://www.reddit.com/r/games/comments/1/",
     published_at: "2026-12-03",
   });
-  assert.equal(evidenceDetail("e17", { ...post, media_sha256: [SHA] }, "verified").has_media, true);
+  assert.equal(evidenceDetail("e17", { ...post, media_sha256: [SHA] }).has_media, true);
 
-  const long = evidenceDetail("e18", { ...post, quote: `${"\u{1F40B} deep ".repeat(80)}` }, null).quote;
+  const long = evidenceDetail("e18", { ...post, quote: `${"\u{1F40B} deep ".repeat(80)}` }).quote;
   assert.equal([...long].length, 301);
   assert.ok(long.endsWith("\u2026"));
   assert.ok(!long.includes("\uFFFD"), "characters are never cut in half");
@@ -46,7 +46,7 @@ test("an observation reads as its steps, and collected data only by the kind of 
       steps: ["Opened the home page", "No sign-up asked for"],
       url: "https://acme.example/",
       visibility: "public",
-    }, "observation"),
+    }),
     {
       id: "e90",
       kind: "observation",
@@ -64,14 +64,7 @@ test("an observation reads as its steps, and collected data only by the kind of 
       url: "https://panel.example/export",
       visibility: "desk",
       media_sha256: [SHA],
-    }, "observation"),
+    }),
     { id: "e8", kind: "observation", source_name: "Traffic estimates" },
   );
-});
-
-test("words that were never found on their page are marked, so they are not quoted as said", () => {
-  const line = { kind: "quote", quote: "Best tool I ever paid for", visibility: "public" };
-  assert.equal(evidenceDetail("e3", line, "host_quoted_unverified").check, "host_quoted_unverified");
-  for (const check of ["verified", "observation", null])
-    assert.ok(!("check" in evidenceDetail("e3", line, check)), String(check));
 });

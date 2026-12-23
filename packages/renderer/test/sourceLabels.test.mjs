@@ -30,7 +30,7 @@ const quote = (id, extra) => ({
   visibility: "public",
   published_at: null,
   observed_at: "2026-11-20",
-  check: "verified",
+  collected: false,
   ...extra,
 });
 const tested = (id, extra) =>
@@ -39,7 +39,6 @@ const tested = (id, extra) =>
     quote: `Steps of ${id}`,
     quote_lang: null,
     title: null,
-    check: "observation",
     ...extra,
   });
 
@@ -99,7 +98,6 @@ function popover(evidence, { ids = evidence.map(({ id }) => id), language = "en"
   };
 }
 
-const CHECKED = "Quote checked word for word on the page";
 const TESTED = "Tested by your AI";
 
 test("a test behind a sign-in is not called a public page, one that is open to all still is", () => {
@@ -125,9 +123,9 @@ test("on a page quoted from outside and tested after signing in, each excerpt sa
   assert.deepEqual(popover(both), {
     head: ["Acme"],
     items: [
-      ["Public page", CHECKED],
+      ["Public page"],
       ["Signed-in screen", TESTED],
-      ["Public page", CHECKED],
+      ["Public page"],
     ],
   });
   // The order they are cited in makes no difference
@@ -138,8 +136,20 @@ test("on a page quoted from outside and tested after signing in, each excerpt sa
   // Next to a test nobody described, only the quote is known to be public
   assert.deepEqual(popover([quote("e1"), tested("e2", { visibility: null })]), {
     head: ["Acme"],
-    items: [["Public page", CHECKED], [TESTED]],
+    items: [["Public page"], [TESTED]],
   });
+});
+
+test("a quote carries no word on who found it; a test and collected data do", () => {
+  const notes = (line) => popover([line]).items;
+  assert.deepEqual(notes(quote("e1")), [[]]);
+  assert.deepEqual(notes(tested("e1")), [[TESTED]]);
+  assert.deepEqual(notes(quote("e1", { collected: true })), [["Collected by Quiet Winners"]]);
+  // Reports that are not from a reader's own agent say nothing about it
+  assert.deepEqual(notes(quote("e1", { collected: undefined })), [[]]);
+  const trail = exportTeardownHtml(saved([quote("e1"), tested("e2")]), { language: "en" }).split('<ul class="rq-src-trail">')[1];
+  assert.match(trail, /Words of e1.*?<p class="rq-src-meta"><span>e1<\/span><\/p>/s);
+  assert.match(trail, /Steps of e2.*?<span>Tested by your AI<\/span><span>e2<\/span>/s);
 });
 
 test("the list of all sources marks what is behind a sign-in, for the page or for the excerpt", () => {

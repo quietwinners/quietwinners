@@ -331,8 +331,8 @@ test("sources of one page share a number, and data under license has no address"
   const { report, ledger, evidence } = teardown({
     chapters: [chapter("growth", ["First [e3]. Then [e12, e7]. Same page [e4]. [e8] [e9]"])],
     evidence: [
-      line("e3", { url: "https://www.example.org/blog", title: "Our first year", check: "verified" }),
-      line("e4", { url: "HTTPS://www.example.org/blog", title: "Our first year", check: null }),
+      line("e3", { url: "https://www.example.org/blog", title: "Our first year", collected: false }),
+      line("e4", { url: "HTTPS://www.example.org/blog", title: "Our first year", collected: true }),
       line("e7", { visibility: "desk", source_name: "Traffic data", url: "https://example.net" }),
       line("e8", { url: "https://acme-tools.example/pricing" }),
       line("e9", { visibility: "archive", url: "https://web.archive.org/web/20250304050607/https://a.example/" }),
@@ -366,9 +366,9 @@ test("sources of one page share a number, and data under license has no address"
       ["e12", "news.example"],
     ],
   );
-  assert.equal(evidence("e3").check, "verified");
-  assert.equal(evidence("e4").check, "collected");
-  assert.equal("check" in evidence("e7"), false);
+  assert.equal(evidence("e3").collected, false);
+  assert.equal(evidence("e4").collected, true);
+  assert.equal("collected" in evidence("e7"), false);
   assert.equal(evidence("e3").verbatim, true);
   assert.equal(evidence("e12").verbatim, false);
   assert.equal(evidence("e99"), undefined);

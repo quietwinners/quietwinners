@@ -17,10 +17,10 @@ after(() => Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true
 const json = (body) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 
 /**
- * A server with these keys and a confirmed plan. `data` answers the calls to Quiet Winners data, `page`
- * says how a page answers a quote, and `waits` has a slow request polled to its end.
+ * A server with these keys and a confirmed plan. `data` answers the calls to Quiet Winners data, and
+ * `waits` has a slow request polled to its end.
  */
-async function server(keys, data, { page = () => ({ status: "rejected", reasonCode: "QUOTE_NOT_FOUND" }), waits = false } = {}) {
+async function server(keys, data, { waits = false } = {}) {
   const dir = await mkdtemp(join(tmpdir(), "qw-post-sources-"));
   dirs.push(dir);
   await writeFile(
@@ -62,7 +62,6 @@ async function server(keys, data, { page = () => ({ status: "rejected", reasonCo
       queryOnDemand: (...args) => real.queryOnDemand(...args),
       availableQuestions: (...args) => real.availableQuestions(...args),
     },
-    quoteVerifier: { verifyQuotes: async (requests) => requests.map((r) => ({ ref: r.ref, ...page(r) })) },
   };
   const teardownTools = createToolDispatcher(local);
   const direct = new Set(["query_site_data", "get_task_result"]);
@@ -125,7 +124,7 @@ describe("posts from keyed providers", () => {
     }
   });
 
-  it("marks what a web search showed of a post as not checked", async () => {
+  it("cites what a web search showed of a post, and says it is an excerpt when it is read", async () => {
     const s = await server(["tavily"]);
     const found = await s.mentions(search);
     const [post] = found.records;
@@ -133,45 +132,13 @@ describe("posts from keyed providers", () => {
     assert.match(post.text, /^I moved off Acme/);
     assert.equal(post.search_excerpt, true);
     const out = await s.record([{ ref: "q1", kind: "quote", url: POST, quote: "the export kept failing" }], ["s1-1", "q1"]);
-    assert.deepEqual(out.evidence.map((e) => e.check), ["host_quoted_unverified", "host_quoted_unverified"]);
     assert.equal(out.findings[0].result, "accepted");
-    assert.ok(out.notices.some((n) => n.code === "QUOTE_UNVERIFIED"));
+    assert.equal(out.notices, undefined);
+    assert.equal((await s.evidence(out.evidence.find((e) => e.ref === "q1").evidence_id)).line.quote, "the export kept failing");
     const { line } = await s.evidence(out.evidence.find((e) => e.ref === "s1-1").evidence_id);
     assert.match(line.quote, /^I moved off Acme/);
     assert.equal(line.verbatim, false);
     assert.match((await s.findings())[0].value[0].text, /^I moved off Acme/);
-  });
-
-  it("opens the page for a quote it knows only from an excerpt, and keeps the best answer it got", async () => {
-    let opens = true;
-    const s = await server(["tavily"], undefined, { page: () => ({ status: opens ? "verified" : "host_quoted_unverified" }) });
-    await s.mentions(search);
-    const send = async (quote) => (await s.record([{ ref: "q1", kind: "quote", url: POST, quote }], ["q1"])).evidence[0];
-    opens = false;
-    const first = await send("the export kept failing");
-    assert.equal(first.check, "host_quoted_unverified");
-    opens = true;
-    const second = await send("the export kept failing");
-    assert.equal(second.check, "verified");
-    assert.notEqual(second.evidence_id, first.evidence_id);
-    // The page is down again: what was checked before stays checked
-    opens = false;
-    const third = await s.record([{ ref: "q1", kind: "quote", url: POST, quote: "the export kept failing" }], ["q1"]);
-    assert.deepEqual([third.evidence[0].check, third.evidence[0].evidence_id], ["verified", second.evidence_id]);
-    assert.equal((third.notices ?? []).some((n) => n.code === "QUOTE_UNVERIFIED"), false);
-  });
-
-  it("counts an excerpt as checked when the same call has its words checked on the page", async () => {
-    const s = await server(["tavily"], undefined, { page: () => ({ status: "verified" }) });
-    const [post] = (await s.mentions(search)).records;
-    const out = await s.record([{ ref: "q1", kind: "quote", url: POST, quote: post.text }], [post.ref, "q1"]);
-    assert.deepEqual(out.evidence.map((e) => e.check), ["verified", "verified"]);
-    assert.equal(new Set(out.evidence.map((e) => e.evidence_id)).size, 1);
-    // Nothing is left to warn about, and what the search knew of the post stays with the checked words
-    assert.equal((out.notices ?? []).some((n) => n.code === "QUOTE_UNVERIFIED"), false);
-    const { line } = await s.evidence(out.evidence[0].evidence_id);
-    assert.deepEqual([line.title, line.source_name, line.published_at], ["Is Acme worth it? : r/startups", "reddit.com", "2026-10-02"]);
-    assert.equal(line.verbatim, undefined);
   });
 
   it("quotes the price of reading a thread, then numbers what was paid for so it can be cited", async () => {
@@ -230,14 +197,11 @@ describe("posts from keyed providers", () => {
       ],
     });
     assert.equal(voices.findings[0].result, "accepted", JSON.stringify(voices.findings[0]));
-    // The thread read in full has the words, whatever an excerpt of it was saved as before
     await s.mentions(search);
     const inFull = await s.record([{ ref: "q1", kind: "quote", url: POST, quote: "The export kept failing." }], ["q1"]);
-    assert.equal(inFull.evidence[0].check, "verified");
 
     const out = await s.record([], ["s1-1", "s1-2"], inFull.findings[0].version);
     assert.equal(out.findings[0].result, "accepted");
-    assert.deepEqual(out.evidence.map((e) => e.check), ["verified", "verified"]);
     const quotes = await Promise.all(out.evidence.map(async (e) => (await s.evidence(e.evidence_id)).line.quote));
     assert.equal(quotes[1], "I asked for a refund twice.");
     // A preview ends in an ellipsis the post does not have

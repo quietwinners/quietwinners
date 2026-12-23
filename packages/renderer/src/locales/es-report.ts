@@ -630,8 +630,6 @@ const messages: Readonly<Record<ReportMessage, string>> = {
   "Items your AI didn't cover before saving.": "Puntos que tu IA no cubrió antes de guardar.",
   "Items whose data was outdated when saved.": "Puntos cuyos datos estaban desactualizados al guardar.",
   "Hands-on testing was skipped because your AI had no browser.": "Se omitió la prueba práctica porque tu IA no tenía navegador.",
-  "Quote checked word for word on the page": "Cita verificada palabra por palabra en la página",
-  "Quoted by your AI, not checked": "Citado por tu IA, sin verificar",
   "Tested by your AI": "Probado por tu IA",
   "Collected by Quiet Winners": "Recopilado por Quiet Winners",
   Scorecard: "Puntuación",

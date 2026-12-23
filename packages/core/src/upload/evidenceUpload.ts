@@ -171,7 +171,7 @@ export function uploadedEvidenceLine(
     title: grant.caption,
     source_name: new URL(grant.url).hostname.replace(/^www\./, ""),
     url: grant.url,
-    ...signInFields(grant.logged_in, "observation"),
+    ...signInFields("observation", grant.logged_in),
     observed_at: now.toISOString().slice(0, 10),
     media_sha256: [image.sha256],
     uploaded: true,

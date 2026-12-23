@@ -48,7 +48,6 @@ import type {
   StoredPrivatePlaybookDetail,
   StoredPrivatePlaybookSummary,
 } from "./privatePlaybooks.js";
-import type { ClosestPassage } from "./quote/passage.js";
 import type { LevelName, Registry } from "./registry.js";
 import type { ClaimType, FindingStatus, SubItemInput } from "./rules.js";
 import type { SavedAnswer, SavedScore } from "./savedAnswers.js";
@@ -56,7 +55,6 @@ import type { AcceptedUploadItem, EvidenceUploadLink, StoredImage } from "./uplo
 
 export type SiteResearchLayer = "official" | "private";
 export type FindingSource = "data_service" | "site" | "judgment" | "host" | "local";
-export type EvidenceCheck = "verified" | "host_quoted_unverified" | "observation" | "rejected";
 
 export interface StoredFinding {
   id: string;
@@ -91,7 +89,6 @@ export interface StoredEvidence {
   kind: "quote" | "observation";
   line: Record<string, unknown>;
   url: string | null;
-  check: EvidenceCheck | null;
   source: FindingSource;
 }
 
@@ -99,7 +96,6 @@ export interface NewEvidenceInput {
   kind: "quote" | "observation";
   line: Record<string, unknown>;
   url: string | null;
-  check: EvidenceCheck;
   source: FindingSource;
 }
 
@@ -297,29 +293,6 @@ export interface SiteResearchPort {
   teardownUrl?(teardownId: string, host: string): string;
 }
 
-export interface QuoteVerifyRequest {
-  ref: string;
-  url: string;
-  quote: string;
-}
-
-export interface QuoteVerifyResult {
-  ref: string;
-  status: "verified" | "host_quoted_unverified" | "rejected";
-  reasonCode?: "QUOTE_NOT_FOUND" | "SITE_UNREACHABLE" | "INVALID_ARGUMENTS";
-  detail?: string;
-  /** For a quote that is not on the page, the passage it most resembles, to send instead if it is the one. */
-  closest?: ClosestPassage;
-  /** For a quote whose spacing is all that differs from the page: the page's text, which is the one to keep. */
-  wording?: string;
-  title?: string;
-}
-
-/** Port 2: Verifies quotes submitted by the host AI against live public URLs. */
-export interface QuoteVerifierPort {
-  verifyQuotes(items: readonly QuoteVerifyRequest[]): Promise<QuoteVerifyResult[]>;
-}
-
 export interface CollectedSourceItem {
   question: string;
   status: "ok" | "not_found" | "not_applicable" | "failed";
@@ -348,7 +321,7 @@ export interface OnDemandQueryResult {
   chargedUnits?: number;
 }
 
-/** Port 3: Fetches automatic and on-demand public/remote data sources. */
+/** Port 2: Fetches automatic and on-demand public/remote data sources. */
 export interface DataFetcherPort {
   precheck(site: NormalizedSite): Promise<{ verdict: "pass" | "unreachable" | "restricted" }>;
   collectAuto(
@@ -397,7 +370,7 @@ export type JudgmentRunResult =
   | { status: "unjudged"; reason: string; findings: JudgmentFindingOut[] }
   | { status: "unavailable"; reason: string };
 
-/** Port 4: Executes revenue and growth-engine judgments (or marks unjudged offline). */
+/** Port 3: Executes revenue and growth-engine judgments (or marks unjudged offline). */
 export interface JudgmentRunnerPort {
   /**
    * True when the runner never judges and only records each judgment as unjudged. Missing
@@ -419,7 +392,7 @@ export interface PlanTokenPayload {
   pricesVersion: string;
 }
 
-/** Port 5: Pricing, credit balance, reservation, charging, and signed plan/cap tokens. */
+/** Port 4: Pricing, credit balance, reservation, charging, and signed plan/cap tokens. */
 export interface BillingPort {
   priceList(reg: Registry): Promise<PriceList>;
   balanceUnits(): Promise<number>;
@@ -449,7 +422,7 @@ export interface BillingPort {
   ): Promise<{ ok: true; newMaxUnits: number } | { ok: false }>;
 }
 
-/** Port 6: Deterministic clock. */
+/** Port 5: Deterministic clock. */
 export interface ClockPort {
   now(): Date;
 }
@@ -469,7 +442,7 @@ export interface EvidenceUploadPort {
   ): Promise<EvidenceUploadLink>;
 }
 
-/** Port 7: Turns the figures of a draft into what the report page draws. */
+/** Port 6: Turns the figures of a draft into what the report page draws. */
 export interface FigurePort {
   /**
    * Finishes `figures[index]`, whose references are resolved already. When it cannot be drawn there
@@ -876,7 +849,6 @@ export interface PlaybookNotesStorePort {
 export interface CorePorts {
   registry?: Registry;
   siteResearch: SiteResearchPort;
-  quoteVerifier: QuoteVerifierPort;
   dataFetcher: DataFetcherPort;
   judgmentRunner: JudgmentRunnerPort;
   billing: BillingPort;

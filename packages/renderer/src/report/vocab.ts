@@ -7,7 +7,6 @@ import { REPORT_LANGUAGES } from "./lib/langs.js";
 import type {
   ChapterKey,
   CheckResult,
-  EvidenceCheck,
   FigureStatus,
   Qualifier,
   ReportDocument,
@@ -270,14 +269,6 @@ export const CHECK_COPY: Record<CheckResult, Bilingual> = {
   match: b("check.match"),
   mismatch: b("check.mismatch"),
   untested: b("check.untested"),
-};
-
-/** How the text of a source was checked, in reports a reader's own agent wrote. */
-export const EVIDENCE_CHECK_COPY: Record<EvidenceCheck, Bilingual> = {
-  verified: b("Quote checked word for word on the page"),
-  host_quoted_unverified: b("Quoted by your AI, not checked"),
-  observation: b("Tested by your AI"),
-  collected: b("Collected by Quiet Winners"),
 };
 
 /**

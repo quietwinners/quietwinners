@@ -180,7 +180,7 @@ describe("one card from start to follow-up", () => {
         {
           ref: "q1",
           kind: "quote",
-          url: `${site.baseUrl}/`,
+          url: "https://example.com/",
           quote: "Paste a recipe and print an FDA label.",
           source_name: "Label Maker",
           published_at: "2026-11",
@@ -224,7 +224,7 @@ describe("one card from start to follow-up", () => {
       const { planId } = await confirmed(call);
       const { value } = await call("record_findings", {
         plan_id: planId,
-        evidence: [{ ref: "q1", kind: "quote", url: `${site.baseUrl}/`, quote: "Paste a recipe and print an FDA label." }],
+        evidence: [{ ref: "q1", kind: "quote", url: "https://example.com/", quote: "Paste a recipe and print an FDA label." }],
       });
       const no = value.evidence[0].evidence_id;
       const answer = (id) => pitch({ finding_id: id, statement: `Read by card ${id}.`, evidence: [no], sub_items: pitch().sub_items.map((s) => ({ ...s, evidence: [no] })) });
@@ -242,7 +242,7 @@ describe("one card from start to follow-up", () => {
     try {
       const { planId } = await confirmed(call);
       const unsure = (question, statement) => ({ finding_id: "f1", question, level: "quick", status: "uncertain", claim_type: "estimated", derivation: "One thin source.", statement });
-      const evidence = [{ ref: "q1", kind: "quote", url: `${site.baseUrl}/`, quote: "Paste a recipe and print an FDA label." }];
+      const evidence = [{ ref: "q1", kind: "quote", url: "https://example.com/", quote: "Paste a recipe and print an FDA label." }];
       const cited = (f) => ({ ...f, evidence: ["q1"] });
       const send = (card, f) => call("record_findings", { plan_id: planId, card, evidence, findings: [cited(f)] });
       const one = await send("audience", unsure("audience.payer", "Bakeries may pay."));
@@ -271,7 +271,7 @@ describe("one card from start to follow-up", () => {
       const { call, close } = open();
       try {
         const { planId } = await confirmed(call, { mode: "find-a-direction" });
-        const evidence = [{ ref: "q1", kind: "quote", url: `${site.baseUrl}/`, quote: "Paste a recipe and print an FDA label." }];
+        const evidence = [{ ref: "q1", kind: "quote", url: "https://example.com/", quote: "Paste a recipe and print an FDA label." }];
         const base = { finding_id: "dirs", question: "directions.candidates", level: "deep", statement: "The site has shut down." };
         const finding = {
           ...base,
@@ -316,7 +316,7 @@ describe("one card from start to follow-up", () => {
     const { call, close } = open();
     try {
       const before = await confirmed(call, { mode: "quick" });
-      const evidence = [{ ref: "q1", kind: "quote", url: `${site.baseUrl}/`, quote: "Paste a recipe and print an FDA label." }];
+      const evidence = [{ ref: "q1", kind: "quote", url: "https://example.com/", quote: "Paste a recipe and print an FDA label." }];
       const answer = (statement) => ({ finding_id: "why", question: "category.why_now", level: "deep", status: "uncertain", claim_type: "estimated", derivation: "One source.", statement, evidence: ["q1"] });
       const reg = (await import("@quietwinners/core")).defaultRegistry();
       const subs = reg.questions.get("category.why_now").subItems.map((id) => ({ id, answer: "Seen.", evidence: ["q1"] }));

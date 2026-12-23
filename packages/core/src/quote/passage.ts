@@ -1,7 +1,6 @@
 // Locates a quote on a page, and when the wording differs, finds the passage it was most likely
 // copied from, so the caller can offer the exact page text instead of asking for another retype.
 import { findQuote } from "./match.js";
-import type { UnspacedText } from "./spacing.js";
 import { type NormOffsetsResult, normWithOffsets, sourceWithOffsets } from "./textnorm.js";
 
 interface Token {
@@ -17,8 +16,6 @@ export interface QuotablePage {
   readonly haystack: NormOffsetsResult;
   /** Built on first use: only quotes that fail the exact match need it. */
   words?: { readonly tokens: readonly Token[]; readonly positions: ReadonlyMap<string, readonly number[]> };
-  /** Built on first use as well: the text without its spacing, once without Markdown markers and once as it is. */
-  unspaced?: ReadonlyArray<UnspacedText & { readonly pageIndex: (at: number) => number }>;
 }
 
 export interface LocatedQuote {
@@ -296,17 +293,4 @@ export function closestPassage(page: QuotablePage, quote: string): ClosestPassag
     text: passageText(page, Math.min(...pageSteps), Math.max(...pageSteps)),
     differences,
   };
-}
-
-/** As long as a quote may be when it is sent to be recorded. */
-const MAX_QUOTE_CHARS = 500;
-
-/**
- * The passage to offer for a quote that is not on the page: its closest passage, when that text can
- * be sent back as it is and pass the same check.
- */
-export function offeredPassage(page: QuotablePage, quote: string): ClosestPassage | null {
-  const closest = closestPassage(page, quote);
-  if (!closest || [...closest.text].length > MAX_QUOTE_CHARS) return null;
-  return findQuote(page.text, closest.text, { preparedHaystack: page.haystack }) ? closest : null;
 }

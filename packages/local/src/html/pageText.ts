@@ -1,20 +1,10 @@
-// SSRF-safe local quote verifier and linear-time structured HTML-to-text extractor.
-import {
-  offeredPassage,
-  quotablePage,
-  quoteOnPage,
-  type QuoteVerifierPort,
-  type QuoteVerifyRequest,
-  type QuoteVerifyResult,
-} from "@quietwinners/core";
-
+// Linear-time HTML-to-text extraction: the title, the description and the text of a page.
 import {
   asciiLowerCode,
   findClosingTagAsciiCI,
   indexOfOpenTagAsciiCI,
   isTagBoundary,
-} from "../html/scan.js";
-import { safeFetch, SafeFetchError, type SafeFetchOptions } from "../net/safeFetch.js";
+} from "./scan.js";
 
 const NAMED_ENTITIES: Record<string, string> = {
   amp: "&",
@@ -394,126 +384,4 @@ export function normalizeText(text: string): string {
     .replace(/\u00a0/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-}
-
-export class LocalQuoteVerifier implements QuoteVerifierPort {
-  private readonly fetchOptions: SafeFetchOptions;
-
-  constructor(fetchOptions: SafeFetchOptions = {}) {
-    this.fetchOptions = fetchOptions;
-  }
-
-  async verifyQuotes(items: readonly QuoteVerifyRequest[]): Promise<QuoteVerifyResult[]> {
-    // Key results by positional index (never by ref alone) so duplicate refs cannot overwrite each other.
-    const byUrl = new Map<string, Array<{ index: number; req: QuoteVerifyRequest }>>();
-    items.forEach((req, index) => {
-      const list = byUrl.get(req.url) ?? [];
-      list.push({ index, req });
-      byUrl.set(req.url, list);
-    });
-
-    const results: Array<QuoteVerifyResult | undefined> = new Array(items.length);
-
-    await Promise.all(
-      [...byUrl.entries()].map(async ([url, group]) => {
-        try {
-          const res = await safeFetch(url, {
-            timeoutMs: 10_000,
-            maxBytes: 2 * 1024 * 1024,
-            ...this.fetchOptions,
-          });
-          if (res.status >= 200 && res.status < 300) {
-            const contentType = res.headers.get("content-type");
-            const visible = extractVisibleText(res.text, contentType).normalize("NFC");
-            const page = quotablePage(visible);
-            const title = extractHtmlTitle(res.text);
-            for (const { index, req } of group) {
-              if (!normalizeText(req.quote)) {
-                results[index] = {
-                  ref: req.ref,
-                  status: "rejected",
-                  reasonCode: "INVALID_ARGUMENTS",
-                  detail: "Quote text cannot be empty",
-                };
-                continue;
-              }
-              const found = quoteOnPage(page, req.quote);
-              if (found) {
-                results[index] = {
-                  ref: req.ref,
-                  status: "verified",
-                  ...(title ? { title } : {}),
-                  ...(found.wording ? { wording: found.wording } : {}),
-                };
-              } else {
-                const closest = offeredPassage(page, req.quote);
-                results[index] = {
-                  ref: req.ref,
-                  status: "rejected",
-                  reasonCode: "QUOTE_NOT_FOUND",
-                  detail: "Submitted quote was not found verbatim on the fetched page",
-                  ...(closest ? { closest } : {}),
-                };
-              }
-            }
-            return;
-          }
-
-          const detail = `Page returned HTTP ${res.status}; quote recorded as unverified`;
-          for (const { index, req } of group) {
-            results[index] = {
-              ref: req.ref,
-              status: "host_quoted_unverified",
-              detail,
-            };
-          }
-        } catch (error) {
-          if (error instanceof SafeFetchError) {
-            if (error.code === "INVALID_URL" || error.code === "BLOCKED_HOST") {
-              for (const { index, req } of group) {
-                results[index] = {
-                  ref: req.ref,
-                  status: "rejected",
-                  reasonCode: "INVALID_ARGUMENTS",
-                  detail: error.message,
-                };
-              }
-              return;
-            }
-            if (
-              error.code === "NETWORK_ERROR" &&
-              /ENOTFOUND|EAI_NONAME|DNS lookup failed/i.test(error.message)
-            ) {
-              for (const { index, req } of group) {
-                results[index] = {
-                  ref: req.ref,
-                  status: "rejected",
-                  reasonCode: "SITE_UNREACHABLE",
-                  detail: error.message,
-                };
-              }
-              return;
-            }
-          }
-          const detail = error instanceof Error ? error.message : String(error);
-          for (const { index, req } of group) {
-            results[index] = {
-              ref: req.ref,
-              status: "host_quoted_unverified",
-              detail,
-            };
-          }
-        }
-      }),
-    );
-
-    return items.map(
-      (item, idx) =>
-        results[idx] ?? {
-          ref: item.ref,
-          status: "host_quoted_unverified",
-          detail: "Verification did not produce a result",
-        },
-    );
-  }
 }

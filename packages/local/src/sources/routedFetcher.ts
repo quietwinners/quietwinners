@@ -94,7 +94,6 @@ function providerEvidence(
   return {
     kind: "observation",
     url,
-    check: "observation",
     source: findingSourceOf(provider.id),
     line: {
       kind: "observation",

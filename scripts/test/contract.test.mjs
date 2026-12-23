@@ -106,11 +106,8 @@ test('web addresses in answers and tool parameters start with http or https', ()
   }
 });
 
-test('tools that wait on the quote check or a judgment can say that service is briefly down', () => {
-  for (const name of ['record_findings', 'run_site_judgment']) {
-    const tool = json(join(ROOT, 'tools', `${name}.json`));
-    assert.ok(tool.errors.includes('SERVICE_UNAVAILABLE'), `${name} does not list SERVICE_UNAVAILABLE`);
-  }
+test('a tool that waits on a judgment can say that service is briefly down', () => {
+  assert.ok(json(join(ROOT, 'tools', 'run_site_judgment.json')).errors.includes('SERVICE_UNAVAILABLE'));
   assert.equal(json(join(ROOT, 'tools', 'messages.json')).errors.SERVICE_UNAVAILABLE.retryable, true);
 });
 
@@ -246,8 +243,8 @@ test('contract 2.3.0 keeps backlinks and exact rankings out of teardown plans an
 
 test('contract 2.4.0 returns spent_credits on save_teardown_report and removes planned learn-growth and build-one presets', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '4.2.0');
-  assert.equal(contract.registry_version, '4.2.0');
+  assert.equal(contract.interface_version, '5.0.0');
+  assert.equal(contract.registry_version, '5.0.0');
   assert.equal(contract.tools.length, 23);
 
   const tools = builtTools();
@@ -290,8 +287,8 @@ test('contract 2.6.0 slims get_my_projects and save_my_project to basic project 
 
 test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verify_my_playbook and pending_verification, quotes/my_notes/dedup mode, drops removed fields and inference ratio checks, and keeps save_my_playbook compact', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '4.2.0');
-  assert.equal(contract.registry_version, '4.2.0');
+  assert.equal(contract.interface_version, '5.0.0');
+  assert.equal(contract.registry_version, '5.0.0');
   assert.equal(contract.tools.length, 23);
 
   const tools = builtTools();
@@ -858,8 +855,8 @@ for (const [runner, run] of [
 
 test('contract 3.3.0 adds v2_mcp overview fields on get_teardown_report and aligns teardown pricing, coming-soon, and API tokens wording', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '4.2.0');
-  assert.equal(contract.registry_version, '4.2.0');
+  assert.equal(contract.interface_version, '5.0.0');
+  assert.equal(contract.registry_version, '5.0.0');
 
   const tools = builtTools();
   const reportOut = tools.get_teardown_report.outputSchema;
@@ -871,9 +868,9 @@ test('contract 3.3.0 adds v2_mcp overview fields on get_teardown_report and alig
   }
 
   assert.match(tools.get_teardown_report.description, /v2_mcp/);
-  assert.match(tools.plan_teardown.description, /quote_check_fetches.*zero credits/i);
+  assert.match(tools.plan_teardown.description, /`usage_charges` \(`site_screenshots`, `evidence_screenshots`\)/);
   assert.match(tools.plan_teardown.description, /`official_report`.*`price_credits`/);
-  assert.match(tools.record_findings.description, /zero credits/i);
+  assert.match(tools.record_findings.description, /Charges only new screenshots/);
   assert.match(tools.query_data_source.description, /demand_terms\.volume/);
 
   const errorText = JSON.stringify(contract.errors);
@@ -884,8 +881,8 @@ test('contract 3.3.0 adds v2_mcp overview fields on get_teardown_report and alig
 
 test('contract 3.4.0 adds official report comparison metadata, wall-clock duration bounds, and chapter section_count', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '4.2.0');
-  assert.equal(contract.registry_version, '4.2.0');
+  assert.equal(contract.interface_version, '5.0.0');
+  assert.equal(contract.registry_version, '5.0.0');
 
   const tools = builtTools();
   const planOut = tools.plan_teardown.outputSchema;
@@ -918,8 +915,8 @@ test('contract 3.4.0 adds official report comparison metadata, wall-clock durati
 
 test('contract 3.6.0 adds optional timeline on save_teardown_report', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '4.2.0');
-  assert.equal(contract.registry_version, '4.2.0');
+  assert.equal(contract.interface_version, '5.0.0');
+  assert.equal(contract.registry_version, '5.0.0');
 
   const tools = builtTools();
   const saveIn = tools.save_teardown_report.inputSchema;

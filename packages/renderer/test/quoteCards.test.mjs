@@ -113,7 +113,7 @@ function cards(lines, language = "en") {
     visibility: "public",
     published_at: null,
     observed_at: "2026-11-20",
-    check: "verified",
+    collected: false,
     ...line,
   }));
   const { report, ledger, evidence: find } = teardownReport({

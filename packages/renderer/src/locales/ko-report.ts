@@ -630,8 +630,6 @@ const messages: Readonly<Record<ReportMessage, string>> = {
   "Items your AI didn't cover before saving.": "저장 시점에 내 AI가 채우지 못한 조사 항목이에요.",
   "Items whose data was outdated when saved.": "저장 시점에 데이터가 오래되어 갱신이 필요한 항목이에요.",
   "Hands-on testing was skipped because your AI had no browser.": "내 AI에 브라우저가 없어 직접 제품 테스트 단계를 건너뛰었어요.",
-  "Quote checked word for word on the page": "원본 페이지에서 문구를 그대로 대조 확인함",
-  "Quoted by your AI, not checked": "내 AI가 인용함 (미확인)",
   "Tested by your AI": "내 AI가 직접 테스트함",
   "Collected by Quiet Winners": "Quiet Winners 수집 데이터",
   Scorecard: "평가 점수",

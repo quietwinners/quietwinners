@@ -63,7 +63,7 @@ import { TableScroll } from "./TableScroll.js";
 import type { Source } from "./types.js";
 import { Link } from "./ui.js";
 import { useMedia } from "./useMedia.js";
-import { EVIDENCE_CHECK_COPY, type ReportLocale, visibilityName } from "./vocab.js";
+import { type ReportLocale, visibilityName } from "./vocab.js";
 
 // Excerpts listed in an expanded source, each cut to three lines by sources.css. Its popover has
 // them all.
@@ -124,8 +124,18 @@ function Excerpt({ excerpt, inline = false }: { excerpt: SourceExcerpt; inline?:
 }
 
 /**
- * Small notes below an excerpt: dates, author, ties to the operator, and how the text was checked.
- * A lookup that failed (`unavailable`) is not mentioned, as readers can do nothing with that.
+ * Who found a source, in a report a reader's own agent wrote: a test of that agent, or data the
+ * service gathered. A quote needs no such note, and other reports have none.
+ */
+function foundBy(line: ReportEvidence | undefined, locale: ReportLocale): string {
+  const t = reportText(locale);
+  if (line?.collected) return t("Collected by Quiet Winners");
+  return line?.collected === false && line.kind === "observation" ? t("Tested by your AI") : "";
+}
+
+/**
+ * Small notes below an excerpt: dates, author, ties to the operator, and who found it. A lookup that
+ * failed (`unavailable`) is not mentioned, as readers can do nothing with that.
  */
 function sourceNotes(line: ReportEvidence | undefined, locale: ReportLocale): string[] {
   const t = reportText(locale);
@@ -138,7 +148,7 @@ function sourceNotes(line: ReportEvidence | undefined, locale: ReportLocale): st
     line?.lookup_status === "not_found" ? t("No record found") : "",
     line?.operator_relation === "affiliated" ? t("Affiliated with the operator") : "",
     line?.operator_relation === "none_found" ? t("No known ties to the operator") : "",
-    line?.check ? EVIDENCE_CHECK_COPY[line.check][locale] : "",
+    foundBy(line, locale),
   ].filter(Boolean);
 }
 
@@ -865,21 +875,20 @@ function LedgerRow({ no, page }: { no: number; page: readonly string[] }) {
     .at(-1);
   const shared = pageVisibility(sourcesOf(page, sources));
   const visibility = listedVisibility(shared, locale);
-  // A reader's own agent leaves a trail to check: every excerpt, how it was checked, and the id the
-  // agent cites it by
-  const checked = page.flatMap((id) => {
+  // A reader's own agent leaves a trail: every excerpt, who found it, and the id the agent cites it by
+  const trail = page.flatMap((id) => {
     const item = sources.get(id) as Source;
     const line = evidence(item.evidence_ref);
-    return line?.check
-      ? [
+    return line?.collected === undefined
+      ? []
+      : [
           {
             ref: item.evidence_ref,
-            check: line.check,
+            by: foundBy(line, locale),
             excerpt: sourceExcerpt(item, line),
             seen: shared ? "" : listedVisibility(item.visibility, locale),
           },
-        ]
-      : [];
+        ];
   });
   return (
     <li className="rq-src-row" id={`source-${no}`}>
@@ -902,14 +911,14 @@ function LedgerRow({ no, page }: { no: number; page: readonly string[] }) {
           {fetched && <span>{t("Retrieved {date}", { date: formatDate(fetched, locale) })}</span>}
         </span>
       </span>
-      {checked.length > 0 && (
+      {trail.length > 0 && (
         <ul className="rq-src-trail">
-          {checked.map(({ ref, check, excerpt, seen }) => (
+          {trail.map(({ ref, by, excerpt, seen }) => (
             <li key={ref}>
               {excerpt && <Excerpt excerpt={excerpt} />}
               <p className="rq-src-meta">
                 {seen && <span>{seen}</span>}
-                <span>{EVIDENCE_CHECK_COPY[check][locale]}</span>
+                {by && <span>{by}</span>}
                 <span>{ref}</span>
               </p>
             </li>

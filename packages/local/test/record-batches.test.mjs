@@ -1,5 +1,5 @@
-// record_findings on a self-hosted server: one item that does not fit does not send back the batch,
-// and only a question's own mistakes count towards its rejection limit.
+// record_findings on a self-hosted server: quotes are kept as they come, one item that does not fit
+// does not send back the batch, and only a question's own mistakes count towards its rejection limit.
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -13,8 +13,10 @@ import { createLocalRuntime } from "../dist/index.js";
 describe("a batch of evidence and findings", () => {
   let dir;
   let runtime;
+  let call;
+  let planId;
   let record;
-  let quoteOk = true;
+  const fetched = [];
 
   before(async () => {
     dir = await mkdtemp(join(tmpdir(), "qw-batches-"));
@@ -22,6 +24,12 @@ describe("a batch of evidence and findings", () => {
       dbPath: join(dir, "quietwinners.db"),
       env: { QUIETWINNERS_HOME: dir },
       dataFetcherOptions: { disableExternalApis: true },
+      fetchOptions: {
+        fetchImpl: async (url) => {
+          fetched.push(String(url));
+          throw new Error("no page is opened");
+        },
+      },
     });
     const dispatch = createToolDispatcher({
       ...runtime.ports,
@@ -30,16 +38,8 @@ describe("a batch of evidence and findings", () => {
         collectAuto: async () => ({ items: [] }),
         queryOnDemand: async () => [],
       },
-      quoteVerifier: {
-        verifyQuotes: async (requests) =>
-          requests.map((r) =>
-            quoteOk
-              ? { ref: r.ref, status: "verified" }
-              : { ref: r.ref, status: "rejected", reasonCode: "QUOTE_NOT_FOUND" },
-          ),
-      },
     });
-    const call = async (name, args) => {
+    call = async (name, args) => {
       const reply = await handleMcpMessage(
         JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
         dispatch,
@@ -51,8 +51,9 @@ describe("a batch of evidence and findings", () => {
     };
     const plan = await call("plan_teardown", { site: "acme.example", mode: "full", host_capabilities: { browser: false, subagents: false } });
     const confirmed = await call("confirm_teardown_plan", { action: "confirm", plan_token: plan.plan_token });
+    planId = confirmed.plan_id;
     record = (question, evidence, findings) =>
-      call("record_findings", { plan_id: confirmed.plan_id, card: question.split(".")[0], evidence, findings });
+      call("record_findings", { plan_id: planId, card: question.split(".")[0], evidence, findings });
   });
 
   after(async () => {
@@ -71,6 +72,54 @@ describe("a batch of evidence and findings", () => {
     statement: "Pro is $19 a month.",
     evidence: ["q1"],
     ...over,
+  });
+
+  it("keeps every quote as it was sent, without opening its page", async () => {
+    const quotes = {
+      page: ["https://acme.example/pricing", "Pro is $19 a month."],
+      spacing: ["https://acme.example/pricing", "2.9%  +\u00a0$0.30 per sale"],
+      gone: ["https://no-such-host.example/plans", "The starter plan is free."],
+      thread: ["https://www.reddit.com/r/startups/comments/1abc2de/acme/", "It kept losing my list."],
+      video: ["https://www.youtube.com/watch?v=DXXhDS9tc00", "It costs ten dollars a week."],
+    };
+    fetched.length = 0;
+    const evidence = Object.entries(quotes).map(([ref, [url, text]]) => ({ ref, kind: "quote", url, quote: text }));
+    const reply = await call("record_findings", { plan_id: planId, card: "pricing", evidence });
+    assert.deepEqual(reply.evidence.map(({ ref }) => ref), Object.keys(quotes));
+    // The reply has their numbers and nothing about the words
+    for (const item of reply.evidence) assert.deepEqual(Object.keys(item).sort(), ["evidence_id", "ref", "screenshot"]);
+    assert.equal(reply.notices, undefined);
+    assert.deepEqual(fetched, []);
+    const stored = new Map((await runtime.siteResearch.getEvidence("acme.example")).map((e) => [e.no, e]));
+    for (const { ref, evidence_id: no } of reply.evidence) {
+      const { url, line } = stored.get(no);
+      assert.deepEqual([url, line.quote, line.visibility], [...quotes[ref], "public"]);
+    }
+    // Sent again, they keep their numbers
+    const again = await call("record_findings", { plan_id: planId, card: "pricing", evidence });
+    assert.deepEqual(again.evidence, reply.evidence);
+  });
+
+  it("still turns down a quote without words or without the address of a public page", async () => {
+    const send = async (item) => (await call("record_findings", { plan_id: planId, card: "pricing", evidence: [{ ...quote("bad"), ...item }] })).evidence[0];
+    for (const [item, detail] of [
+      [{ quote: undefined }, /needs its text/],
+      [{ quote: " \n " }, /needs its text/],
+      [{ url: "http://localhost:3000/pricing" }, /public web page/],
+      [{ url: "http://192.168.1.4/pricing" }, /public web page/],
+      [{ url: "ftp://acme.example/pricing" }, /^url /],
+      [{ url: "acme.example/pricing" }, /^url /],
+      [{ published_at: "last spring" }, /^published_at /],
+      [{ note: "from the footer" }, /note/],
+    ]) {
+      const { evidence_id: no, reason_code: code, detail: told } = await send(item);
+      assert.deepEqual([no, code], [undefined, "INVALID_ARGUMENTS"], JSON.stringify(item));
+      assert.match(told, detail);
+    }
+    const many = Array.from({ length: 41 }, (_, i) => quote(`q${i}`));
+    assert.equal((await call("record_findings", { plan_id: planId, card: "pricing", evidence: many })).failed.code, "INVALID_ARGUMENTS");
+    const twice = await call("record_findings", { plan_id: planId, card: "pricing", evidence: [quote("q1"), quote("q1", "Other words")] });
+    assert.match(JSON.stringify(twice.failed.data), /duplicate ref/);
   });
 
   it("sends back only what does not fit, with a finding that cites it, and keeps the order of the call", async () => {
@@ -92,8 +141,8 @@ describe("a batch of evidence and findings", () => {
     ]);
     assert.match(rejected[1].problems[0].problem, /q2 was rejected \(INVALID_ARGUMENTS\): quote has 501 characters; the limit is 500/);
     const bad = reply.evidence.find((e) => e.ref === "q2");
-    assert.deepEqual([bad.check, bad.evidence_id, bad.detail], ["rejected", undefined, "quote has 501 characters; the limit is 500"]);
-    assert.equal(reply.evidence.filter((e) => e.check === "verified").length, 2);
+    assert.deepEqual([bad.evidence_id, bad.reason_code, bad.detail], [undefined, "INVALID_ARGUMENTS", "quote has 501 characters; the limit is 500"]);
+    assert.equal(reply.evidence.filter((e) => e.evidence_id).length, 2);
   });
 
   it("answers a batch in which nothing fits item by item, and refuses an empty one", async () => {
@@ -116,12 +165,10 @@ describe("a batch of evidence and findings", () => {
       const over = await record(question, [quote("q1")], [hiring({ ...deep, statement: "x".repeat(501) })]);
       assert.equal(over.findings[0].result, "rejected");
     }
-    quoteOk = false;
     for (let i = 0; i < 3; i += 1) {
-      const fell = await record(question, [quote("q1", `Never on the page ${i}`)], [hiring(deep)]);
-      assert.equal(fell.findings[0].reason_code, "QUOTE_NOT_FOUND");
+      const fell = await record(question, [quote("q1", "x".repeat(501 + i))], [hiring(deep)]);
+      assert.match(fell.findings[0].problems[0].problem, /q1 was rejected/);
     }
-    quoteOk = true;
     // A supported answer is what the limit would refuse
     const supported = { status: "refuted", derivation: undefined };
     const accepted = await record(question, [quote("q1")], [hiring({ ...deep, ...supported })]);

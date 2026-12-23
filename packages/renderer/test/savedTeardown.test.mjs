@@ -27,7 +27,7 @@ const quote = (id, extra) => ({
   visibility: "public",
   published_at: null,
   observed_at: "2026-11-20",
-  check: "verified",
+  collected: false,
   ...extra,
 });
 

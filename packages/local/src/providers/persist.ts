@@ -117,7 +117,6 @@ export async function persistProviderResultsToSiteResearch(
       {
         kind: "observation",
         url: `https://${input.host}`,
-        check: "observation",
         source: input.findingSource,
         line: {
           kind: "observation",

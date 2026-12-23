@@ -7,8 +7,8 @@ import {
   type SourcePagesFetchOutcome,
 } from "@quietwinners/core";
 
+import { detectUnreadableHtmlPage, extractStructuredPageText } from "../html/pageText.js";
 import { safeFetch, SafeFetchError, type SafeFetchOptions } from "../net/safeFetch.js";
-import { detectUnreadableHtmlPage, extractStructuredPageText } from "./quoteVerifier.js";
 
 export type SourcePageFallbackFetcher = (
   url: string,

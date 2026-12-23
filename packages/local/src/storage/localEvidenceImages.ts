@@ -103,7 +103,7 @@ export class LocalEvidenceImages implements EvidenceUploadPort, EvidenceUploadSt
     await this.write(image);
     const line = { ...uploadedEvidenceLine(grant, image, now()), images: [storedImage(image)] };
     const [evidence] = await siteResearch.storeEvidence(plan.host, [
-      { kind: "observation", line, url: grant.url, check: "observation", source: "host" },
+      { kind: "observation", line, url: grant.url, source: "host" },
     ]);
     return { evidenceId: evidence!.no };
   }

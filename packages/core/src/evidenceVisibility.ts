@@ -13,26 +13,23 @@ export type EvidenceVisibility = "public" | "signed_in" | "archive" | "desk";
  */
 export function evidenceVisibility(
   line: Readonly<Record<string, unknown>>,
-  { check, source }: { check: string | null; source: string },
+  { source }: { source: string },
 ): EvidenceVisibility | null {
-  const { visibility, logged_in: loggedIn } = line;
+  const { kind, visibility, logged_in: loggedIn } = line;
   if (visibility === "desk" || visibility === "archive") return visibility;
   // What a server read itself, it read without an account
-  if (source !== "host" || check === "verified") return "public";
+  if (source !== "host") return "public";
   if (typeof loggedIn === "boolean") return loggedIn ? "signed_in" : "public";
-  return check === "observation" ? null : "public";
+  return kind === "observation" ? null : "public";
 }
 
-/**
- * The fields of a new line that say where it was seen, from the `logged_in` an agent gave with it. A
- * quote the server found on its page is public, whatever the agent said.
- */
+/** The fields of a new line that say where it was seen, from the `logged_in` an agent gave with it. */
 export function signInFields(
+  kind: "quote" | "observation",
   loggedIn: unknown,
-  check: string,
 ): { logged_in?: boolean; visibility: EvidenceVisibility | null } {
-  const given = typeof loggedIn === "boolean" && check !== "verified" ? { logged_in: loggedIn } : {};
-  return { ...given, visibility: evidenceVisibility(given, { check, source: "host" }) };
+  const given = typeof loggedIn === "boolean" ? { logged_in: loggedIn } : {};
+  return { ...given, visibility: evidenceVisibility({ kind, ...given }, { source: "host" }) };
 }
 
 /**

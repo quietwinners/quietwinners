@@ -1,6 +1,7 @@
 // Public programmatic API for the Quiet Winners local self-hosted runtime, viewer, and MCP server.
 export * from "./billing/localBilling.js";
 export * from "./config.js";
+export * from "./html/pageText.js";
 export * from "./judgments.js";
 export * from "./net/endpoints.js";
 export * from "./net/safeFetch.js";
@@ -19,7 +20,6 @@ export * from "./storage/localPlaybookNotes.js";
 export * from "./storage/localPlaybooks.js";
 export * from "./storage/localPlaybookVerification.js";
 export * from "./storage/sqlite.js";
-export * from "./verify/quoteVerifier.js";
 export * from "./verify/sourcePageFetcher.js";
 export * from "./versionCheck.js";
 export * from "./viewer/adapt.js";

@@ -28,7 +28,6 @@ function toTeardownEvidence({
   kind,
   line,
   url,
-  check,
   source,
 }: StoredEvidence): TeardownEvidence {
   const text = (value: unknown) => (typeof value === "string" && value ? value : null);
@@ -41,11 +40,11 @@ function toTeardownEvidence({
     source_name: info.source_name ?? null,
     url: info.url,
     title: info.title ?? null,
-    visibility: evidenceVisibility(line, { check, source }),
+    visibility: evidenceVisibility({ ...line, kind }, { source }),
     published_at: info.published_at,
     observed_at: info.observed_at ?? null,
-    // Only what an agent handed in was checked; the rest this server collected itself
-    check: source === "host" && check !== "rejected" ? check : null,
+    // What an agent did not hand in, this server collected itself
+    collected: source !== "host",
   };
 }
 

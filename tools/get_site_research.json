@@ -107,7 +107,6 @@
           "properties": {
             "id": { "$ref": "#/$defs/evidence_id" },
             "kind": { "type": "string" },
-            "check": { "type": "string", "enum": ["host_quoted_unverified"] },
             "source_name": { "type": "string" },
             "quote": { "type": "string" },
             "quote_lang": { "type": "string" },

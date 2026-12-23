@@ -101,7 +101,7 @@ Founder homepage or social URL (with `social.founder_accounts` alongside `name`)
 
 ### items[].platform
 
-Platform to search with `social.mentions`: `hacker_news` is free; `reddit`, `x`, `youtube` and `tiktok` need one of your own data keys. A web search key gives only an excerpt of each post, so citing one saves it as `host_quoted_unverified`.
+Platform to search with `social.mentions`: `hacker_news` is free; `reddit`, `x`, `youtube` and `tiktok` need one of your own data keys. A web search key gives only an excerpt of each post.
 
 ### cursor
 

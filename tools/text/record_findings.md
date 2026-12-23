@@ -6,11 +6,11 @@ Record evidence and findings
 
 ## Description
 
-Save evidence and findings in your private Quiet Winners site research. For whoever works a card: a research subagent, or the main agent when it works alone. Fetches public URLs to verify quotes (zero credits up to the cap); charges only new screenshots (`usage_charges`), and past a cap skips the screenshot or saves `host_quoted_unverified`.
+Save evidence and findings in your private Quiet Winners site research. For whoever works a card: a research subagent, or the main agent when it works alone. Charges only new screenshots (`usage_charges`) and skips them past the cap.
 
-Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back `rejected` with what to fix; the rest is saved: resend only that one. Your own judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) go here too. Each question holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
+Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back with a `reason_code` and what to fix; the rest is saved: resend only that one. Your own judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) go here too. Each question holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
 
-Returns a `summary`, evidence checks (`verified`, `host_quoted_unverified`, `observation`, `rejected`), findings (`accepted`, or `rejected` with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), plan-wide `progress` and spend, `suggested_queries`, and `charged_credits`.
+Returns a `summary`, the `evidence_id` of each evidence item, findings (`accepted`, or `rejected` with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), plan-wide `progress` and spend, `suggested_queries`, and `charged_credits`.
 
 Examples:
 ```json
@@ -20,11 +20,11 @@ Examples:
 
 ## Local description
 
-Save evidence and findings in this self-hosted server's Quiet Winners site research. For whoever works a card: a research subagent, or the main agent when it works alone. Fetches public URLs to verify quotes at zero cost; slow calls return `pending` with `task_id` for `get_task_result`.
+Save evidence and findings in this self-hosted server's Quiet Winners site research. For whoever works a card: a research subagent, or the main agent when it works alone.
 
-Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back `rejected` with what to fix; the rest is saved: resend only that one. Your own judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) go here too. Each question holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
+Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back with a `reason_code` and what to fix; the rest is saved: resend only that one. Your own judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) go here too. Each question holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
 
-Returns a `summary`, evidence checks (`verified`, `host_quoted_unverified`, `observation`, `rejected`), findings (`accepted`, or `rejected` with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), plan-wide `progress`, and `suggested_queries`.
+Returns a `summary`, the `evidence_id` of each evidence item, findings (`accepted`, or `rejected` with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), plan-wide `progress`, and `suggested_queries`.
 
 Examples:
 ```json
@@ -40,7 +40,7 @@ Name of the card you are working on, from `cards` of `confirm_teardown_plan` or 
 
 ### evidence
 
-Batch of verbatim page quotes or hands-on observations to verify and save before or alongside `findings` (up to 40 per call). Omit when citing existing `evidence_id` values only.
+Batch of verbatim page quotes or hands-on observations to save before or alongside `findings` (up to 40 per call). Omit when citing existing `evidence_id` values only.
 
 ### evidence[].ref
 
@@ -48,7 +48,7 @@ Temporary id unique within this call (such as q1); must not start with lowercase
 
 ### evidence[].kind
 
-Evidence type: `quote` (verbatim web excerpt verified by server fetch) or `observation` (hands-on browser test steps, saved without server re-fetch when behind sign-in).
+Evidence type: `quote` (verbatim web excerpt) or `observation` (hands-on browser test steps).
 
 ### evidence[].url
 
@@ -56,7 +56,7 @@ Full URL of the page where the `quote` appears or the `observation` took place.
 
 ### evidence[].quote
 
-**Copy the text word for word in the source page's original language; never translate or paraphrase it.** Required for `quote`; must match text on `url` exactly, so open the page instead of copying a search snippet. Only the spacing may differ: the page's is saved, and the reply's `quote` is the text to use. A `QUOTE_NOT_FOUND` reply gives the page's `closest` passage, if any: when it is the one you meant, send its text. Keep to one short contiguous excerpt (up to 125 chars, or your fetch tool's verbatim limit if lower) without joining separate passages with ellipses. Omit for `observation`.
+**Copy the text word for word in the source page's original language; never translate or paraphrase it.** Required for `quote`. Open the page at `url` and copy from it, never from a search snippet. Keep to one short contiguous excerpt (up to 125 chars, or your fetch tool's verbatim limit if lower) without joining separate passages with ellipses. Omit for `observation`.
 
 ### evidence[].steps
 

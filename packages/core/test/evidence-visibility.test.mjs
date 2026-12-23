@@ -4,7 +4,7 @@ import test from "node:test";
 
 import { evidenceDetail, evidenceVisibility, hasSignIn, signInFields } from "../dist/index.js";
 
-const tested = { check: "observation", source: "host" };
+const tested = { source: "host" };
 
 test("a test is public or behind a sign-in as its agent says, and neither when it does not say", () => {
   for (const [loggedIn, visibility] of [
@@ -12,7 +12,7 @@ test("a test is public or behind a sign-in as its agent says, and neither when i
     [false, "public"],
     [undefined, null],
   ]) {
-    const fields = signInFields(loggedIn, "observation");
+    const fields = signInFields("observation", loggedIn);
     assert.equal(fields.visibility, visibility, String(loggedIn));
     assert.equal(fields.logged_in, loggedIn);
     assert.equal(evidenceVisibility({ kind: "observation", ...fields }, tested), visibility);
@@ -28,30 +28,25 @@ test("lines stored before agents were asked called every test public, which is n
 });
 
 test("what a server read or captured itself is public, archived, or data without a page", () => {
-  const at = (visibility, source, check) => evidenceVisibility({ visibility }, { source, check });
+  const at = (visibility, source) => evidenceVisibility({ kind: "observation", visibility }, { source });
   for (const source of ["data_service", "site", "local", "judgment"]) {
-    assert.equal(at("public", source, "observation"), "public", source);
-    assert.equal(at("archive", source, "observation"), "archive", source);
-    assert.equal(at("desk", source, "observation"), "desk", source);
+    assert.equal(at("public", source), "public", source);
+    assert.equal(at("archive", source), "archive", source);
+    assert.equal(at("desk", source), "desk", source);
   }
-  assert.equal(at("public", "host", "verified"), "public");
 });
 
-test("a quote is public once the server found it on its page, whatever the agent said", () => {
-  assert.deepEqual(signInFields(true, "verified"), { visibility: "public" });
-  // The server could not read the page: the agent's word is all there is
-  assert.deepEqual(signInFields(true, "host_quoted_unverified"), {
-    logged_in: true,
-    visibility: "signed_in",
-  });
-  assert.deepEqual(signInFields(undefined, "host_quoted_unverified"), { visibility: "public" });
-  const later = { logged_in: true, visibility: "signed_in" };
-  assert.equal(evidenceVisibility(later, { source: "host", check: "verified" }), "public");
+test("a quote is where its agent says, and on a public page when it does not say", () => {
+  assert.deepEqual(signInFields("quote", true), { logged_in: true, visibility: "signed_in" });
+  assert.deepEqual(signInFields("quote", false), { logged_in: false, visibility: "public" });
+  assert.deepEqual(signInFields("quote", undefined), { visibility: "public" });
+  assert.equal(evidenceVisibility({ kind: "quote", logged_in: true }, tested), "signed_in");
+  assert.equal(evidenceVisibility({ kind: "quote", visibility: "public" }, tested), "public");
 });
 
 test("only a yes or no counts as an answer", () => {
   for (const value of [null, "true", 1, {}])
-    assert.deepEqual(signInFields(value, "observation"), { visibility: null }, String(value));
+    assert.deepEqual(signInFields("observation", value), { visibility: null }, String(value));
 });
 
 test("a line says no more than another when that one has the same answer, or when it has none", () => {
@@ -65,7 +60,7 @@ test("a line says no more than another when that one has the same answer, or whe
 
 test("evidence behind a sign-in is listed as such for whoever writes the report", () => {
   const line = { kind: "observation", steps: ["Opened the workspace"], url: "https://acme.example/app" };
-  assert.equal(evidenceDetail("e1", { ...line, logged_in: true }, "observation").logged_in, true);
+  assert.equal(evidenceDetail("e1", { ...line, logged_in: true }).logged_in, true);
   for (const logged_in of [false, undefined])
-    assert.ok(!("logged_in" in evidenceDetail("e1", { ...line, logged_in }, "observation")));
+    assert.ok(!("logged_in" in evidenceDetail("e1", { ...line, logged_in })));
 });

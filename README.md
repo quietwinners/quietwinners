@@ -8,7 +8,7 @@ Quiet Winners connects your AI agent to growth data, structured research methods
 
 Ask a general-purpose AI to analyze a fast-growing website and it improvises. Without traffic history, search rankings, or ad libraries, it skips major angles and blends guesses with facts without showing where numbers came from.
 
-Quiet Winners splits the job. For each site you tear down, Quiet Winners maintains private **Site Research** holding verified evidence and structured findings organized by research question, visible only to your account. Your AI client searches the web, reads pages, records findings, and writes a **report** in your language from that site research; Quiet Winners supplies the question registry, research methods, hosted growth data, and server verification over MCP. Quotes are checked verbatim against the source page, data queries return traceable evidence IDs, and missing facts are recorded as `not_found` with the sources checked instead of filled in by guesswork.
+Quiet Winners splits the job. For each site you tear down, Quiet Winners maintains private **Site Research** holding evidence and structured findings organized by research question, visible only to your account. Your AI client searches the web, reads pages, records findings, and writes a **report** in your language from that site research; Quiet Winners supplies the question registry, research methods, and hosted growth data over MCP. Quotes are kept word for word with a link to their page, data queries return traceable evidence IDs, and missing facts are recorded as `not_found` with the sources checked instead of filled in by guesswork.
 
 When you come back later with deeper questions about the same site, a follow-up **teardown** updates its site research on demand: fresh findings are reused at no extra charge, and only missing or expired questions are researched again. (Leaderboard sites also include baseline official data refreshed monthly.)
 
@@ -241,7 +241,7 @@ This repository is organized as npm workspaces under `packages/`:
 - `@quietwinners/contract`: JSON-only contract package carrying `registry/registry.json`, `contract/tools.json`, `contract/snapshots.json`, `contract/answers.schema.json`, and `contract/manifest.json` with zero runtime dependencies. Its version tracks the contract version.
 - `@quietwinners/core`: Pure TypeScript teardown planner, state machine, validation rules, dual-generation MCP protocol handler, and unified tool handlers behind pluggable ports.
 - `@quietwinners/renderer`: The React report page with its charts, citations, and styles, workspace components, figure finishing for saved teardowns, and export of a report as one offline HTML file.
-- `quietwinners`: Local CLI and self-hosted MCP server (`stdio` and optional localhost Streamable HTTP), single-file SQLite site research store (`node:sqlite`), SSRF-safe live quote verifier, free public data collectors, and localhost report viewer.
+- `quietwinners`: Local CLI and self-hosted MCP server (`stdio` and optional localhost Streamable HTTP), single-file SQLite site research store (`node:sqlite`), SSRF-safe page fetching, free public data collectors, and localhost report viewer.
 
 Once published to npm, the contract package can be installed standalone:
 

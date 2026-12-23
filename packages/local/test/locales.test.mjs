@@ -90,7 +90,7 @@ describe("Local CLI export and HTTP viewer localization", () => {
           {
             ref: "q1",
             kind: "quote",
-            url: `${mockSite.baseUrl}/`,
+            url: "https://acme.example/",
             quote: "Starter plan is $19/month.",
           },
         ],

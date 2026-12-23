@@ -146,22 +146,12 @@
           "properties": {
             "ref": { "type": "string" },
             "evidence_id": { "anyOf": [{ "$ref": "#/$defs/evidence_id" }, { "type": "null" }] },
-            "check": { "type": "string", "enum": ["verified", "host_quoted_unverified", "observation", "rejected"] },
-            "quote": { "type": "string" },
             "reason_code": { "anyOf": [{ "type": "string", "x-contract": "item_errors" }, { "type": "null" }] },
             "detail": { "type": "string" },
-            "closest": {
-              "type": "object",
-              "properties": {
-                "text": { "type": "string" },
-                "differences": { "type": "array", "items": { "type": "string" } }
-              },
-              "required": ["text", "differences"]
-            },
             "screenshot": { "type": "string", "enum": ["captured", "failed", "skipped", "none"] },
             "screenshot_note": { "type": "string" }
           },
-          "required": ["ref", "evidence_id", "check"]
+          "required": ["ref", "evidence_id"]
         }
       },
       "findings": {
@@ -217,8 +207,8 @@
     },
     "required": ["plan_id", "summary", "evidence", "findings", "progress"]
   },
-  "errors": ["INVALID_ARGUMENTS", "INSUFFICIENT_SCOPE", "PAT_DAILY_LIMIT_REACHED", "PLAN_NOT_FOUND", "PLAN_CLOSED", "SERVICE_UNAVAILABLE", "RATE_LIMITED", "INTERNAL_ERROR"],
-  "item_errors": ["INVALID_ARGUMENTS", "QUESTION_NOT_IN_PLAN", "ALREADY_ANSWERED", "QUESTION_REJECTION_LIMIT", "QUOTE_NOT_FOUND", "SITE_UNREACHABLE"],
-  "notices": ["QUOTE_UNVERIFIED", "PARTIAL_FAILURE", "CACHED_RESULT"],
+  "errors": ["INVALID_ARGUMENTS", "INSUFFICIENT_SCOPE", "PAT_DAILY_LIMIT_REACHED", "PLAN_NOT_FOUND", "PLAN_CLOSED", "RATE_LIMITED", "INTERNAL_ERROR"],
+  "item_errors": ["INVALID_ARGUMENTS", "QUESTION_NOT_IN_PLAN", "ALREADY_ANSWERED", "QUESTION_REJECTION_LIMIT"],
+  "notices": ["PARTIAL_FAILURE", "CACHED_RESULT"],
   "hints": ["QUERY_SUGGESTED_SOURCE", "RECORD_MISSING_QUESTIONS", "READ_METHOD_SECTION", "CHECK_TASK", "CHECK_SITE_RESEARCH"]
 }

@@ -259,7 +259,6 @@ CREATE TABLE IF NOT EXISTS evidence (
   kind TEXT NOT NULL,
   line_json TEXT NOT NULL,
   url TEXT,
-  check_status TEXT,
   source TEXT NOT NULL,
   created_at TEXT NOT NULL,
   UNIQUE(host, no)
@@ -823,8 +822,6 @@ function rowToEvidence(row: Record<string, unknown>): StoredEvidence {
     kind: String(row.kind) as StoredEvidence["kind"],
     line: parseJson<Record<string, unknown>>(row.line_json, {}),
     url: row.url === null ? null : String(row.url),
-    check:
-      row.check_status === null ? null : (String(row.check_status) as StoredEvidence["check"]),
     source: String(row.source) as StoredEvidence["source"],
   };
 }
@@ -1030,8 +1027,8 @@ export class SqliteSiteResearchStore
         .get(host) as { next_no?: number } | undefined;
       let nextNo = counterRow?.next_no ?? 1;
       const insertStmt = this.db.prepare(
-        `INSERT INTO evidence (id, no, layer, host, kind, line_json, url, check_status, source, created_at)
-         VALUES (?, ?, 'private', ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO evidence (id, no, layer, host, kind, line_json, url, source, created_at)
+         VALUES (?, ?, 'private', ?, ?, ?, ?, ?, ?)`,
       );
       for (const item of items) {
         const id = randomUUID();
@@ -1044,7 +1041,6 @@ export class SqliteSiteResearchStore
           item.kind,
           JSON.stringify(item.line),
           item.url,
-          item.check,
           item.source,
           now,
         );
@@ -1056,7 +1052,6 @@ export class SqliteSiteResearchStore
           kind: item.kind,
           line: item.line,
           url: item.url,
-          check: item.check,
           source: item.source,
         });
       }

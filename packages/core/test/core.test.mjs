@@ -121,10 +121,10 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 105 questions, blocks, watch metadata, and 23 tools", () => {
     assert.equal(reg.questions.size, 105);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "4.2.0");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "5.0.0");
     assert.equal(MCP_CONTRACT.tools.length, 23);
     assert.equal(MCP_TOOL_NAMES.length, 23);
-    assert.equal(MCP_ERROR_CODES.length, 47);
+    assert.equal(MCP_ERROR_CODES.length, 46);
     assert.equal(reg.questions.get("traffic.visits")?.watchMaxFrequency, "monthly");
     assert.equal(reg.questions.get("pricing.plans")?.watchDetect, "host_ai_only");
     assert.equal(reg.questions.get("pricing.plans")?.watchPricingBasis, "not_watchable");
@@ -1616,7 +1616,6 @@ describe("contract 1.7.0 structured private playbooks", () => {
     const dispatch = createToolDispatcher({
       registry: reg,
       siteResearch: { getFindings: dummy },
-      quoteVerifier: { verifyQuotes: dummy },
       dataFetcher: { precheck: dummy, collectAuto: dummy, queryOnDemand: dummy },
       judgmentRunner: { runJudgment: dummy },
       billing: {
@@ -1952,7 +1951,6 @@ describe("contract 1.7.0 structured private playbooks", () => {
         findTeardownByIdempotency: async () => null,
         countJudgmentRuns: async () => judgmentRunCounts,
       },
-      quoteVerifier: { verifyQuotes: dummy },
       dataFetcher: { precheck: dummy, collectAuto: dummy, queryOnDemand: dummy },
       judgmentRunner: { runJudgment: dummy },
       billing: {
@@ -2176,7 +2174,6 @@ describe("operator clues, watch estimates and the tools a self-hosted server off
 
     const basePorts = {
       siteResearch: {},
-      quoteVerifier: {},
       dataFetcher: {},
       judgmentRunner: {},
       billing: {},
@@ -2339,7 +2336,6 @@ describe("operator clues, watch estimates and the tools a self-hosted server off
           Object.assign(plan, patch);
         },
       },
-      quoteVerifier: {},
       dataFetcher: {},
       judgmentRunner: {},
       billing: {

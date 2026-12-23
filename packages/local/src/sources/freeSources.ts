@@ -30,6 +30,13 @@ import {
 import type { ClusterCard } from "@quietwinners/renderer/report/types";
 
 import {
+  decodeHtmlEntities,
+  extractHtmlTitle,
+  extractStructuredPageText,
+  extractVisibleText,
+  normalizeText,
+} from "../html/pageText.js";
+import {
   extractFirstElementText,
   findClosingTagAsciiCI,
   indexOfOpenTagAsciiCI,
@@ -41,13 +48,6 @@ import {
   type SafeFetchOptions,
   type SafeFetchResponse,
 } from "../net/safeFetch.js";
-import {
-  decodeHtmlEntities,
-  extractHtmlTitle,
-  extractStructuredPageText,
-  extractVisibleText,
-  normalizeText,
-} from "../verify/quoteVerifier.js";
 import { appleReviews } from "./storeReviews.js";
 
 const ALT_USER_AGENT = "QuietWinnersLocalCheck/0.1 (+https://quietwinners.com)";
@@ -242,7 +242,6 @@ function makeObservation(
   return {
     kind: "observation",
     url,
-    check: "observation",
     source: "local",
     line: {
       kind: "observation",

@@ -4,7 +4,6 @@ import { describe, it } from "node:test";
 import {
   appReviewsAnswer,
   canonicalParams,
-  findPostQuote,
   hackerNewsSearchUrl,
   hasTextRecords,
   numberPosts,
@@ -15,7 +14,6 @@ import {
   postsByRef,
   querySelectionProblems,
   textQuestions,
-  unreadVideoHint,
   youtubeVideoId,
 } from "../dist/index.js";
 
@@ -82,10 +80,8 @@ describe("a video with what is said in it", () => {
     assert.deepEqual(alone, [{ ref: "s2-3", url: `${VIDEO}&t=200s`, at: "3:20", text: "It costs ten dollars a week." }]);
   });
 
-  it("finds a quote in what is said, and cites the moment it is said", () => {
-    const found = findPostQuote(read, "https://youtu.be/DXXhDS9tc00", "costs ten dollars a week");
-    assert.equal(found.record.ref, "s2-3");
-    const line = postEvidenceLine(found.record, { observedOn: "2026-12-23", quote: found.quote });
+  it("cites what is said at the moment it is said", () => {
+    const line = postEvidenceLine(read[2], { observedOn: "2026-12-23" });
     assert.deepEqual([line.url, line.source_name, line.quote_lang, line.author], [`${VIDEO}&t=200s`, "youtube.com", "en", "Meal Lab"]);
   });
 
@@ -153,9 +149,7 @@ describe("reviews", () => {
 
   it("are read by number one by one, although they share one address", () => {
     assert.deepEqual(postsByRef(reviews, ["s1-2", "s1-9", "s1-2"]).records.map((r) => r.ref), ["s1-2", "s1-9"]);
-    const found = findPostQuote(reviews, "https://apps.apple.com/us/app/meals/id1477376905", "words of review 41");
-    assert.equal(found.record.ref, "s1-42");
-    assert.equal(postEvidenceLine(found.record, { observedOn: "2026-12-23" }).source_name, "apps.apple.com");
+    assert.equal(postEvidenceLine(reviews[41], { observedOn: "2026-12-23" }).source_name, "apps.apple.com");
   });
 });
 
@@ -201,12 +195,5 @@ describe("Hacker News", () => {
     assert.deepEqual(postPage(numberPosts(found, 1)).records.map((r) => [r.ref, r.reply_to]), [["s1-1", undefined], ["s1-2", "s1-1"]]);
     assert.deepEqual(parseHackerNews({ hits: [] }), []);
     for (const reply of [null, {}, { hits: "x" }]) assert.equal(parseHackerNews(reply), null);
-  });
-});
-
-describe("a quote that is not on a video's page", () => {
-  it("says to read the video first, and nothing for other pages", () => {
-    assert.match(unreadVideoHint("https://youtu.be/DXXhDS9tc00"), /query_data_source .*cite the ref/);
-    for (const url of ["https://www.youtube.com/@acme", "https://acme.example/"]) assert.equal(unreadVideoHint(url), undefined);
   });
 });

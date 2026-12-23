@@ -117,10 +117,7 @@ import { isOpenPlanStatus, nextPlanStatus } from "./planStatus.js";
 import {
   POSTS_PAGE_CHARS,
   hasTextRecords,
-  findPostQuote,
   isPostRef,
-  isRedditPost,
-  isSearchExcerpt,
   listedValue,
   postAnswer,
   postEvidenceLine,
@@ -130,7 +127,6 @@ import {
   postPage,
   postsByRef,
   textQuestions,
-  youtubeVideoId,
 } from "./posts.js";
 import {
   alignPlaybookStepIds,
@@ -226,7 +222,6 @@ import {
   type StoredProject,
   type StoredProjectDisposition,
 } from "./projects.js";
-import type { ClosestPassage } from "./quote/passage.js";
 import { readerProblems, readerWarnings } from "./readerChecks.js";
 import { looseEndWarnings, selfReportedWarnings, unansweredProblems } from "./researchChecks.js";
 import { validateToolArguments, withoutEmptyFields } from "./schema.js";
@@ -245,7 +240,7 @@ import {
   requirementOf,
   viewRequirement,
 } from "./registry.js";
-import { type MalformedItems, malformedDetail, originalPositions } from "./recordInput.js";
+import { type MalformedItems, malformedDetail, originalPositions, quoteProblem } from "./recordInput.js";
 import {
   checkFinding,
   type EvidenceLookup,
@@ -1270,7 +1265,7 @@ async function handleGetSiteResearch(
         .sort((a, b) => Number(a.no.slice(1)) - Number(b.no.slice(1)));
       const page = pageOf(own, args, 100);
       value.evidence = page.items.map((e) =>
-        evidenceDetail(e.no, { ...e.line, kind: e.kind, url: e.url }, e.check),
+        evidenceDetail(e.no, { ...e.line, kind: e.kind, url: e.url }),
       );
       value.next_cursor = page.next;
     } else {
@@ -1509,22 +1504,6 @@ async function answerableData(
 /** Why a requested screenshot was not taken on a self-hosted server. */
 const NO_LOCAL_SCREENSHOTS = "A self-hosted server takes no screenshots; the evidence is saved as text.";
 
-const READ_THE_THREAD =
-  "Read the thread with query_data_source (question social.mentions, items [{\"url\": \"<the post's link>\"}]), then cite the ref of the post or comment.";
-
-/** For a server that never opens Reddit to check a quote: the post has to come through a query first. */
-export const UNREAD_REDDIT_QUOTE = `Reddit pages cannot be opened to check a quote. ${READ_THE_THREAD}`;
-
-/** A self-hosted server does open the page, but what Reddit gives it is often a sign-in check. */
-const REDDIT_QUOTE_NOT_SEEN = `Reddit often gives servers a sign-in check instead of the page, so this does not say the quote is wrong. ${READ_THE_THREAD} If no key on this server can read it, leave the quote out.`;
-
-/** What to do about a quote that is not on the page of a video, where only its title and description are. */
-export function unreadVideoHint(url: string): string | undefined {
-  return youtubeVideoId(url)
-    ? "Only a video's title and description are on its page. Read the video with query_data_source (question social.mentions, items [{\"url\": \"<its link>\"}]), then cite the ref of the part of the transcript, or of the comment."
-    : undefined;
-}
-
 /** The last writer per site: findings of one site are checked and written one call at a time. */
 const RECORDING = new WeakMap<CorePorts, Map<string, Promise<unknown>>>();
 
@@ -1605,21 +1584,8 @@ async function handleRecordFindings(
 
   const storedFindings = await ports.siteResearch.getFindings(plan.host);
   const currentFindings = storedFindings.filter((f) => f.state === "valid");
-  // A quote from a post the user's own queries returned is checked against that record: Reddit
-  // answers a server with a sign-in check instead of the page. A number keeps its post after the
-  // query it came from has been asked again
+  // A number keeps its post after the query it came from has been asked again
   const posts = storedPosts(storedFindings);
-  const quotedIn = (records: readonly PostRecord[]) =>
-    new Map(
-      evidenceInputs.flatMap((e) => {
-        const found =
-          e.kind === "quote" ? findPostQuote(records, String(e.url), String(e.quote)) : null;
-        return found ? [[String(e.ref), found] as const] : [];
-      }),
-    );
-  const quoted = quotedIn(posts.filter((record) => !isSearchExcerpt(record)));
-  // A search excerpt has the words but does not settle the quote: the page is opened first
-  const excerpted = quotedIn(posts.filter(isSearchExcerpt));
   // Posts cited by their number are stored as evidence here; numbers given to evidence above win
   const citedPosts = [
     ...new Set(
@@ -1630,42 +1596,19 @@ async function handleRecordFindings(
     ),
   ].filter((ref) => isPostRef(ref) && !seenRefs.has(ref));
 
-  // Verify the other quotes in batch via QuoteVerifierPort
-  const quoteRequests = evidenceInputs
-    .filter((e) => e.kind === "quote" && !quoted.has(String(e.ref)))
-    .map((e) => ({
-      ref: String(e.ref),
-      url: String(e.url),
-      quote: String(e.quote),
-    }));
-  const verifyResults = quoteRequests.length
-    ? await ports.quoteVerifier.verifyQuotes(quoteRequests)
-    : [];
-  const verifyByRef = new Map(verifyResults.map((r) => [r.ref, r]));
-
   const refToStored = new Map<string, StoredEvidence>();
-  const refRejected = new Map<
-    string,
-    { reasonCode: "QUOTE_NOT_FOUND" | "SITE_UNREACHABLE" | "INVALID_ARGUMENTS"; detail?: string }
-  >();
+  const refRejected = new Map<string, string>();
   const evidenceOut: Array<Record<string, unknown>> = [];
   const notices: McpNotice[] = [];
 
   const toStore: Array<{ refs: string[]; item: NewEvidenceInput }> = [];
-  const reject = (
-    ref: string,
-    reasonCode: "QUOTE_NOT_FOUND" | "SITE_UNREACHABLE" | "INVALID_ARGUMENTS",
-    detail?: string,
-    closest?: ClosestPassage,
-  ) => {
-    refRejected.set(ref, { reasonCode, detail });
+  const reject = (ref: string, detail: string) => {
+    refRejected.set(ref, detail);
     evidenceOut.push({
       ref,
       evidence_id: null,
-      check: "rejected",
-      reason_code: reasonCode,
-      ...(detail ? { detail } : {}),
-      ...(closest ? { closest } : {}),
+      reason_code: "INVALID_ARGUMENTS",
+      detail,
       screenshot: "none",
     });
   };
@@ -1676,12 +1619,6 @@ async function handleRecordFindings(
     screenshotAsked.has(ref)
       ? { screenshot: "skipped", screenshot_note: NO_LOCAL_SCREENSHOTS }
       : { screenshot: "none" };
-  const sentQuotes = new Map(
-    evidenceInputs.filter((e) => e.kind === "quote").map((e) => [String(e.ref), String(e.quote)]),
-  );
-  // The saved text goes back only when it is not the one that was sent
-  const savedQuote = (ref: string, { line }: Pick<NewEvidenceInput, "line">) =>
-    sentQuotes.has(ref) && line.quote !== sentQuotes.get(ref) ? { quote: line.quote } : {};
   // The same quote or observation is stored once, whichever call or ref it comes under
   const sameAs = (item: NewEvidenceInput, other: Pick<NewEvidenceInput, "kind" | "url" | "line">) =>
     other.kind === item.kind &&
@@ -1690,100 +1627,47 @@ async function handleRecordFindings(
     JSON.stringify(other.line.steps) === JSON.stringify(item.line.steps) &&
     hasSignIn(other.line, item.line.logged_in as boolean | undefined);
   const store = (ref: string, item: NewEvidenceInput) => {
-    // The one that was checked wins; a quote checked only now is worth a number of its own
-    const alike = existingEvidence.filter((e) => sameAs(item, e));
-    const same =
-      alike.find((e) => e.check !== "host_quoted_unverified") ??
-      (item.check === "verified" ? undefined : alike[0]);
+    const same = existingEvidence.find((e) => sameAs(item, e));
     if (same) {
       refToStored.set(ref, same);
-      evidenceOut.push({
-        ref,
-        evidence_id: same.no,
-        check: same.check ?? "verified",
-        ...savedQuote(ref, same),
-        ...screenshotOf(ref),
-      });
+      evidenceOut.push({ ref, evidence_id: same.no, ...screenshotOf(ref) });
       return;
     }
     const pending = toStore.find((entry) => sameAs(item, entry.item));
-    if (!pending) toStore.push({ refs: [ref], item });
-    else {
-      pending.refs.push(ref);
-      if (item.check === "verified" && pending.item.check === "host_quoted_unverified") {
-        pending.item = checkedCopy(item, pending.item);
-      }
-    }
-  };
-  const storePost = (ref: string, record: PostRecord, quote?: string) => {
-    const line = postEvidenceLine(record, { observedOn: asOfToday, ...(quote ? { quote } : {}) });
-    const check = isSearchExcerpt(record) ? "host_quoted_unverified" : "verified";
-    store(ref, { kind: "quote", url: String(line.url), check, source: "host", line });
+    if (pending) pending.refs.push(ref);
+    else toStore.push({ refs: [ref], item });
   };
   const postByRef = new Map(posts.map((record) => [String(record.ref), record]));
   for (const ref of citedPosts) {
     // A number no query gave is wrong in the finding, which says so itself
     const record = postByRef.get(ref);
-    if (record) storePost(ref, record);
+    if (!record) continue;
+    const line = postEvidenceLine(record, { observedOn: asOfToday });
+    store(ref, { kind: "quote", url: String(line.url), source: "host", line });
   }
-  for (const item of malformed.evidence) reject(item.ref, "INVALID_ARGUMENTS", malformedDetail(item));
+  for (const item of malformed.evidence) reject(item.ref, malformedDetail(item));
   for (const rawEv of evidenceInputs) {
     const ref = String(rawEv.ref);
     const kind = rawEv.kind === "observation" ? "observation" : "quote";
-    const url = typeof rawEv.url === "string" ? rawEv.url : null;
-    if (kind === "quote") {
-      const post = quoted.get(ref);
-      if (post) {
-        storePost(ref, post.record, post.quote);
-        continue;
-      }
-      const checked = verifyByRef.get(ref);
-      const excerpt = excerpted.get(ref);
-      if (excerpt && checked?.status !== "verified") {
-        storePost(ref, excerpt.record, excerpt.quote);
-        continue;
-      }
-      if (checked?.status === "rejected") {
-        const reasonCode = checked.reasonCode ?? "QUOTE_NOT_FOUND";
-        const unseen = reasonCode === "QUOTE_NOT_FOUND" && !!url && isRedditPost(url);
-        const hint = reasonCode === "QUOTE_NOT_FOUND" && url ? unreadVideoHint(url) : undefined;
-        reject(ref, reasonCode, unseen ? REDDIT_QUOTE_NOT_SEEN : (checked.detail ?? hint), checked.closest);
-        continue;
-      }
-      const checkStatus =
-        checked?.status === "host_quoted_unverified" ? "host_quoted_unverified" : "verified";
-      store(ref, {
-        kind: "quote",
-        url,
-        check: checkStatus,
-        source: "host",
-        line: {
-          kind: "quote",
-          url,
-          quote: checked?.wording ?? rawEv.quote,
-          quote_lang: rawEv.quote_lang ?? null,
-          title: checked?.title ?? null,
-          ...evidenceContext(rawEv),
-          observed_at: asOfToday,
-          ...signInFields(rawEv.logged_in, checkStatus),
-        },
-      });
-    } else {
-      store(ref, {
-        kind: "observation",
-        url,
-        check: "observation",
-        source: "host",
-        line: {
-          kind: "observation",
-          url,
-          steps: rawEv.steps ?? [],
-          ...evidenceContext(rawEv),
-          observed_at: asOfToday,
-          ...signInFields(rawEv.logged_in, "observation"),
-        },
-      });
+    const url = String(rawEv.url);
+    const problem = kind === "quote" ? quoteProblem({ url, quote: rawEv.quote }) : null;
+    if (problem) {
+      reject(ref, problem);
+      continue;
     }
+    store(ref, {
+      kind,
+      url,
+      source: "host",
+      line: {
+        kind,
+        url,
+        ...(kind === "quote" ? { quote: rawEv.quote } : { steps: rawEv.steps ?? [] }),
+        ...evidenceContext(rawEv),
+        observed_at: asOfToday,
+        ...signInFields(kind, rawEv.logged_in),
+      },
+    });
   }
 
   if (toStore.length) {
@@ -1796,18 +1680,9 @@ async function handleRecordFindings(
       evidenceByNo.set(ev.no, ev);
       for (const ref of entry.refs) {
         refToStored.set(ref, ev);
-        evidenceOut.push({
-          ref,
-          evidence_id: ev.no,
-          check: ev.check ?? "verified",
-          ...savedQuote(ref, entry.item),
-          ...screenshotOf(ref),
-        });
+        evidenceOut.push({ ref, evidence_id: ev.no, ...screenshotOf(ref) });
       }
     });
-  }
-  if (evidenceOut.some(({ check }) => check === "host_quoted_unverified")) {
-    notices.push(notice("QUOTE_UNVERIFIED"));
   }
 
   const candidateFinding = currentFindings.find((f) => f.question === "directions.candidates");
@@ -1825,8 +1700,8 @@ async function handleRecordFindings(
     !(await answerableData(ports, reg, [POSTS_QUESTION]))(POSTS_QUESTION);
 
   const lookupEvidence = (ref: string): EvidenceLookup => {
-    const rej = refRejected.get(ref);
-    if (rej) return { found: true, rejected: rej.reasonCode, detail: rej.detail };
+    const detail = refRejected.get(ref);
+    if (detail !== undefined) return { found: true, rejected: "INVALID_ARGUMENTS", detail };
     const newly = refToStored.get(ref);
     if (newly) return { found: true, kind: newly.kind };
     const existing = evidenceByNo.get(ref);
@@ -2088,7 +1963,7 @@ async function handleRecordFindings(
   } else {
     next.push(nextStep("CHECK_SITE_RESEARCH", { site: plan.host, plan_id: plan.id }));
   }
-  const rejectedEvidence = evidenceOut.filter((e) => e.check === "rejected").length;
+  const rejectedEvidence = evidenceOut.filter((e) => e.evidence_id === null).length;
   const rejectedFindings = findingsOut.filter((f) => f.result === "rejected").length;
   if (rejectedEvidence || rejectedFindings) notices.push(notice("PARTIAL_FAILURE"));
 
@@ -2125,13 +2000,6 @@ async function handleRecordFindings(
 function recordingRank(reg: Registry, question: string): number {
   const q = reg.questions.get(question);
   return q?.kind === "host-judgment" ? 1 + q.order : 0;
-}
-
-/** The words found on their page, with what an unchecked copy says about them where this one is silent. */
-function checkedCopy(checked: NewEvidenceInput, unchecked: NewEvidenceInput): NewEvidenceInput {
-  const { verbatim: _unchecked, ...known } = unchecked.line;
-  const found = Object.entries(checked.line).filter(([, value]) => value !== null && value !== "");
-  return { ...checked, line: { ...checked.line, ...known, ...Object.fromEntries(found) } };
 }
 
 /** What the caller knows about where a quote or an observation comes from, as the evidence line keeps it. */

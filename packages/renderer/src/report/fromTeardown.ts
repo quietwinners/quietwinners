@@ -18,7 +18,6 @@ import type {
   ChapterKey,
   DataBlock,
   DependencyFact,
-  EvidenceCheck,
   Figure,
   FundingFact,
   GrowthPattern,
@@ -74,10 +73,10 @@ export interface TeardownEvidence {
   published_at: string | null;
   observed_at: string | null;
   /**
-   * How the text was checked, for teardowns a reader's own agent saved. Null means the service
-   * collected it itself; left out, the page says nothing about checks.
+   * Whether the service collected it itself, for teardowns a reader's own agent saved: the rest is
+   * from that agent. Left out, the page says nothing about it.
    */
-  check?: Exclude<EvidenceCheck, "collected"> | null;
+  collected?: boolean;
 }
 
 /** Key facts of the overview. Facts left out are not shown. */
@@ -464,7 +463,6 @@ function titleOf(line: TeardownEvidence, source: Source, site: string): string |
 }
 
 function evidenceOf(line: TeardownEvidence): ReportEvidence {
-  const { check } = line;
   return {
     kind: line.kind,
     quote: line.quote,
@@ -477,6 +475,6 @@ function evidenceOf(line: TeardownEvidence): ReportEvidence {
     as_of: null,
     lookup_status: null,
     operator_relation: null,
-    ...(check === undefined ? {} : { check: check ?? "collected" }),
+    ...(line.collected === undefined ? {} : { collected: line.collected }),
   };
 }

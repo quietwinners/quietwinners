@@ -92,10 +92,7 @@ async function record(items) {
       ...item,
     })),
   });
-  return value.evidence.map(({ evidence_id: id, check }) => {
-    assert.equal(check, "observation");
-    return id;
-  });
+  return value.evidence.map(({ evidence_id: id }) => id);
 }
 
 async function upload(item) {
@@ -154,11 +151,13 @@ describe("evidence from behind a sign-in", () => {
     const cited = [ids.signedIn, ids.shot, ids.open, ids.unsaid];
     const quoted = await call("record_findings", {
       plan_id: planId,
-      evidence: [{ ref: "q", kind: "quote", url: app, quote: "Pro is $19 a month." }],
+      evidence: [
+        { ref: "q", kind: "quote", url: "https://example.com/app", quote: "Pro is $19 a month." },
+        { ref: "q_in", kind: "quote", url: "https://example.com/app", quote: "Your plan: Pro", logged_in: true },
+      ],
     });
-    ids.quote = quoted.value.evidence[0].evidence_id;
-    assert.equal(quoted.value.evidence[0].check, "verified", JSON.stringify(quoted.value));
-    const words = `It works [${[...cited, ids.quote].join(", ")}].`;
+    [ids.quote, ids.quoteIn] = quoted.value.evidence.map((e) => e.evidence_id);
+    const words = `It works [${[...cited, ids.quote, ids.quoteIn].join(", ")}].`;
     const draft = {
       plan_id: planId,
       idempotency_key: "signed-in-evidence",
@@ -186,13 +185,13 @@ describe("evidence from behind a sign-in", () => {
     const { teardown } = await (await fetch(`${server.url}/api/teardowns/${saved.value.teardown_id}`)).json();
     const seen = Object.fromEntries(teardown.evidence.map((e) => [e.id, e.visibility]));
     assert.deepEqual(
-      [seen[ids.signedIn], seen[ids.shot], seen[ids.open], seen[ids.unsaid], seen[ids.quote]],
-      ["signed_in", "signed_in", "public", null, "public"],
+      [seen[ids.signedIn], seen[ids.shot], seen[ids.open], seen[ids.unsaid], seen[ids.quote], seen[ids.quoteIn]],
+      ["signed_in", "signed_in", "public", null, "public", "signed_in"],
     );
 
     const offline = await (await fetch(`${saved.value.url}/export`)).text();
     const trail = (id) => offline.split("<li>").find((item) => item.includes(`<span>${id}</span>`));
-    for (const id of [ids.signedIn, ids.shot]) assert.match(trail(id), /<span>Signed-in screen<\/span>/, id);
+    for (const id of [ids.signedIn, ids.shot, ids.quoteIn]) assert.match(trail(id), /<span>Signed-in screen<\/span>/, id);
     for (const id of [ids.open, ids.unsaid, ids.quote]) assert.doesNotMatch(trail(id), /Signed-in screen/, id);
   });
 });

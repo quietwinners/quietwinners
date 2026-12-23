@@ -5,9 +5,7 @@ import {
   checkFinding,
   checkQueryItems,
   defaultRegistry,
-  findPostQuote,
   isPostRef,
-  isRedditPost,
   lastPostQueryNo,
   numberPosts,
   postEvidenceLine,
@@ -217,26 +215,6 @@ describe("quotes from posts", () => {
     for (const url of ["https://www.reddit.com/r/startups/", "https://x.com/fan", "https://acme.example/comments/1", "not a link"]) {
       assert.equal(postKeyOf(url), null, url);
     }
-  });
-
-  it("tells a Reddit thread from Reddit's other pages", () => {
-    assert.equal(isRedditPost(`${POST}p49gp3m/`), true);
-    assert.equal(isRedditPost("https://redd.it/1abc2de"), true);
-    for (const url of ["https://ads.reddit.com/pricing", "https://www.reddit.com/r/startups/wiki/index", "https://acme.example/r/x/comments/1/"]) {
-      assert.equal(isRedditPost(url), false, url);
-    }
-  });
-
-  it("finds a quote in the post or in a comment under it, and nowhere else", () => {
-    const inPost = findPostQuote(posts, "https://old.reddit.com/comments/1abc2de", "cancelled after two weeks");
-    assert.equal(inPost.record.ref, "s3-1");
-    // The dash and the spacing are written differently from the comment
-    const inComment = findPostQuote(posts, POST, "never answered me - three  emails");
-    assert.equal(inComment.record.ref, "s3-2");
-    assert.equal(inComment.quote, "never answered me \u2014 three emails");
-    assert.equal(findPostQuote(posts, POST, "acme just works"), null);
-    assert.equal(findPostQuote(posts, POST, "they refunded me at once"), null);
-    assert.equal(findPostQuote(posts, "https://acme.example/", "acme just works"), null);
   });
 
   it("turns a cited record into an evidence line", () => {

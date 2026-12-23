@@ -77,7 +77,7 @@ const CONTEXT = {
   index: 4,
   rejectionLimitReached: false,
   evidence: (ref) =>
-    ref.startsWith("bad") ? { found: true, rejected: "QUOTE_NOT_FOUND", detail: "closest text differs" } : { found: true, kind: "quote" },
+    ref.startsWith("bad") ? { found: true, rejected: "INVALID_ARGUMENTS", detail: "quote has 501 characters" } : { found: true, kind: "quote" },
   candidateIds: null,
   postsSearched: true,
 };
@@ -97,9 +97,9 @@ test("a finding that falls with its evidence points at the evidence once, and is
   assert.equal(verdict.accepted, false);
   assert.equal(verdict.counted, false);
   assert.equal(verdict.methodRef, null);
-  assert.equal(verdict.reasonCode, "QUOTE_NOT_FOUND");
+  assert.equal(verdict.reasonCode, "INVALID_ARGUMENTS");
   assert.deepEqual(verdict.problems.map(({ path }) => path), ["findings[4].evidence[0]", "findings[4].sub_items[1].evidence[1]"]);
-  assert.match(verdict.problems[0].problem, /bad1 was rejected.*closest text differs.*citations here can stay as they are/);
+  assert.match(verdict.problems[0].problem, /bad1 was rejected.*quote has 501 characters.*citations here can stay as they are/);
 
   // A mistake of its own next to it still counts
   const own = judge("pricing.plans", { evidence: ["bad1"], claim_type: undefined });

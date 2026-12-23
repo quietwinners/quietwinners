@@ -2689,8 +2689,8 @@ export function quoteLink(url: string, quotes: readonly string[]): string {
 }
 
 /**
- * Text listed for a source. A `quote` was checked word for word and gets quotation marks; `text` is
- * a paraphrase, or a line written for readers.
+ * Text listed for a source. A `quote` is word for word and gets quotation marks; `text` is a
+ * paraphrase, or a line written for readers.
  */
 export interface SourceExcerpt {
   kind: "quote" | "text";
@@ -2705,14 +2705,14 @@ export interface SourceExcerpt {
  */
 export function sourceExcerpt(
   source: Pick<Source, "summary">,
-  line: Pick<ReportEvidence, "kind" | "quote" | "quote_lang" | "verbatim" | "check"> | undefined,
+  line: Pick<ReportEvidence, "kind" | "quote" | "quote_lang" | "verbatim" | "collected"> | undefined,
 ): SourceExcerpt | null {
   const summary = source.summary?.trim() ?? "";
   const written: SourceExcerpt | null = summary
     ? { kind: "text", text: summary, lang: null }
     : null;
   // What a reader's own agent noted down while trying the product is the reader's to see
-  if (line?.kind === "observation" && !line.check) return written;
+  if (line?.kind === "observation" && line.collected === undefined) return written;
   const quote = line?.quote?.trim() ?? "";
   if (!quote) return written;
   return { kind: line?.verbatim ? "quote" : "text", text: quote, lang: line?.quote_lang ?? null };

@@ -1,10 +1,8 @@
 // What people wrote or said, as data sources return it: posts and comments, video transcripts and
-// reviews. The short number each one carries, how a reply shows it, where a quote from one is found,
-// and the evidence a cited one becomes. Records stay with the query that returned them; only the ones
-// a finding cites are stored as evidence.
+// reviews. The short number each one carries, how a reply shows it, and the evidence a cited one
+// becomes. Records stay with the query that returned them; only the ones a finding cites are stored
+// as evidence.
 import { APP_REVIEWS_QUESTION } from "./appReviews.js";
-import { quotablePage } from "./quote/passage.js";
-import { quoteOnPage } from "./quote/spacing.js";
 import { clip, storable } from "./text.js";
 
 /** The data question that searches communities for posts. */
@@ -423,40 +421,9 @@ export function postKeyOf(url: string): PostKey | null {
   return null;
 }
 
-/**
- * Whether a link leads to a post or comment on Reddit, which answers servers with a sign-in check
- * instead of the page. Such a thread is read with a query for its link.
- */
-export function isRedditPost(url: string): boolean {
-  return postKeyOf(url)?.site === "reddit";
-}
-
 /** Whether a record holds what a web search showed of a page: the words may be cut or joined from several places. */
 export function isSearchExcerpt(record: PostRecord): boolean {
   return record.search_excerpt === true;
-}
-
-/**
- * The record that has `quote` word for word, among those on the page `url` leads to. A thread's
- * page shows the post and its comments, so any of them counts; the one the link names goes first.
- */
-export function findPostQuote(
-  records: readonly PostRecord[],
-  url: string,
-  quote: string,
-): { record: PostRecord; quote: string } | null {
-  const wanted = postKeyOf(url);
-  if (!wanted) return null;
-  const onPage = records.flatMap((record) => {
-    const key = postKeyOf(text(record.url));
-    return key && key.site === wanted.site && key.thread === wanted.thread ? [{ record, key }] : [];
-  });
-  onPage.sort((a, b) => Number(b.key.item === wanted.item) - Number(a.key.item === wanted.item));
-  for (const { record } of onPage) {
-    const found = quoteOnPage(quotablePage(text(record.text)), quote);
-    if (found) return { record, quote: found.wording ?? found.text };
-  }
-  return null;
 }
 
 const SITE_NAMES: Readonly<Record<string, string>> = {
@@ -481,17 +448,17 @@ export function postExcerpt(record: PostRecord): string {
   return (lastBreak > 0 ? cut.slice(0, lastBreak) : cut).trimEnd();
 }
 
-/** The evidence line a cited record becomes: `quote` as found in it, or an excerpt of the post. */
+/** The evidence line a cited record becomes, quoting an excerpt of the post. */
 export function postEvidenceLine(
   record: PostRecord,
-  options: { observedOn: string; quote?: string },
+  { observedOn }: { observedOn: string },
 ): Record<string, unknown> {
   const optional = (key: string, value: string) => (value ? { [key]: value } : {});
   // A comment has no title of its own: its page is that of the post or video it is on
   const page = isComment(record) ? text((record.on as { title?: unknown }).title) : "";
   return {
     kind: "quote",
-    quote: options.quote ?? postExcerpt(record),
+    quote: postExcerpt(record),
     verbatim: !isSearchExcerpt(record),
     ...optional("quote_lang", text(record.lang)),
     ...optional("title", text(record.title) || page),
@@ -500,7 +467,7 @@ export function postEvidenceLine(
     url: text(record.url),
     visibility: "public",
     ...optional("published_at", text(record.date)),
-    observed_at: options.observedOn,
+    observed_at: observedOn,
   };
 }
 

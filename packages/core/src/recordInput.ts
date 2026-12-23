@@ -1,6 +1,7 @@
 // record_findings takes a batch. An item that breaks the schema of the call is set aside with what is
 // wrong with it, and the rest of the batch is recorded: one long answer does not send back the others.
 import { mcpToolDefinition, type McpToolName } from "./contract.js";
+import { normalizeHost } from "./host.js";
 import { type McpFieldProblem, summarizeFieldProblems, validateSchema } from "./schema.js";
 
 type RecordList = "evidence" | "findings";
@@ -113,4 +114,10 @@ export function malformedDetail({ problems }: MalformedEvidence): string {
   return problems
     .map(({ path, problem }) => `${path.replace(/^evidence\[\d+\]\.?/, "") || "this item"} ${problem}`)
     .join("; ");
+}
+
+/** Why a quote cannot be recorded, or null: it has no words, or its address is no public web page. */
+export function quoteProblem({ url, quote }: { url: string; quote?: unknown }): string | null {
+  if (typeof quote !== "string" || !quote.trim()) return "a quote needs its text in quote";
+  return normalizeHost(url) ? null : "a quote needs the address of a public web page in url";
 }

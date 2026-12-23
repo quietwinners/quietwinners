@@ -1,11 +1,11 @@
 {
-  "interface_version": "4.2.0",
-  "registry_version": "4.2.0",
+  "interface_version": "5.0.0",
+  "registry_version": "5.0.0",
   "mcp_spec": "2026-07-28",
   "files": {
-    "registry/registry.json": "sha256:a1b1cacc70cd5e26d61e2db309af451228be318f17de83a72ae8a553b87f0e28",
-    "contract/tools.json": "sha256:c861fe809179bf826f855118997d7474002675228934d1f2c690a147d0906c64",
-    "contract/snapshots.json": "sha256:58b1c2da977bf9bfae80f6cffc6916d1e95a0523f965f17f841c13547e786b95",
-    "contract/answers.schema.json": "sha256:a4da20e83bb85e7fb657b992d9d801d4f522091f0b1e55722e8520b1b56f9a9a"
+    "registry/registry.json": "sha256:fa3cd26b950f93d9d315fbf3d863a7a6d04adbdee91eb19119841bc64eb2061e",
+    "contract/tools.json": "sha256:332e2b57538739e6e8e13fbeca9f1ad66ac136ff89522637d708b72a1cca4eba",
+    "contract/snapshots.json": "sha256:bd892fc50751fa256d2aa0b0da5bb1d2003314b3cb6a88169e4de1cebbaef0f7",
+    "contract/answers.schema.json": "sha256:d3bde004ab7303b55d7fd443909d5f94fa7d3f469ff2f67a468be4233b9ab281"
   }
 }
