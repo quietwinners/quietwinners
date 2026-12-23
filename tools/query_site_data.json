@@ -6,7 +6,7 @@
   "text_only": true,
   "always_load": false,
   "max_result_chars": 150000,
-  "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": true },
+  "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": true },
   "input": {
     "type": "object",
     "properties": {
@@ -70,6 +70,6 @@
     "INTERNAL_ERROR"
   ],
   "item_errors": ["INVALID_ARGUMENTS", "SITE_RESTRICTED", "SOURCE_UNAVAILABLE", "INTERNAL_ERROR"],
-  "notices": ["CACHED_RESULT", "PARTIAL_FAILURE"],
+  "notices": ["PARTIAL_FAILURE"],
   "hints": ["CHECK_TASK", "ADD_CREDITS", "CONNECT_ACCOUNT"]
 }

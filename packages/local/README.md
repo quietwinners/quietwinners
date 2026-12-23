@@ -63,7 +63,7 @@ A Quiet Winners data key is a token you create in your account settings on [quie
 
 Credits are spent only with your approval:
 
-- Teardown collection and `query_data_source` always ask with `max_credits` 0. Data that costs nothing comes back as usual; anything that would cost credits comes back failed with the number of credits it needs, and nothing is charged.
+- Teardown collection and `query_data_source` always ask with `max_credits` 0. Free data comes back as usual; anything that would cost credits comes back failed with the number of credits it needs, and nothing is charged.
 - `query_site_data` spends up to the `max_credits` you pass (0 when omitted). If the answer needs more, nothing is charged and the tool returns `QUOTE_CHANGED` with `quoted_credits` and `new_credits`.
 - Slow answers return a `task_id`; the runtime keeps it in SQLite for 24 hours, polls it with `get_task_result`, and resumes a pending request after a restart only when the host, questions, parameters and `max_credits` all match.
 

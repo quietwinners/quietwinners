@@ -2331,7 +2331,7 @@ async function handleQueryDataSource(
     }
     const item = fetched[next]!;
     next += 1;
-    // `cached` is what a provider calls data it was paid for before: an answer like any other
+    // `cached` is a provider's stored copy: an answer like any other
     const found = item.status === "ok" || item.status === "cached";
     const posts = question === POSTS_QUESTION && found;
     const paramsSha = shaOf(item.params);
