@@ -629,6 +629,7 @@ const messages = {
   "Other figures": "Other figures",
   "Not covered this time": "Not covered this time",
   "Items your AI didn't cover before saving.": "Items your AI didn't cover before saving.",
+  "Items whose data couldn't be retrieved.": "Items whose data couldn't be retrieved.",
   "Items whose data was outdated when saved.": "Items whose data was outdated when saved.",
   "Hands-on testing was skipped because your AI had no browser.": "Hands-on testing was skipped because your AI had no browser.",
   "Tested by your AI": "Tested by your AI",

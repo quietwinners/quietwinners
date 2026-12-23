@@ -612,6 +612,7 @@ test("gaps are named once, and a teardown without any has none", () => {
     questionsAnswered: 94,
     handsOn: "included",
     missing: ["traffic.visits@deep", "traffic.visits@quick", "scores.build@deep", "made.up_one@deep"],
+    failed: ["traffic.channels@quick"],
     expired: ["pricing.plans@deep"],
   };
   assert.deepEqual(teardownCoverage(coverage, "2026-12-22T05:47:34.702Z", "en"), {
@@ -619,16 +620,24 @@ test("gaps are named once, and a teardown without any has none", () => {
     gaps: {
       // A question newer than this package still reads as words
       missing: ["Monthly visits", "Ease of building", "made up one"],
+      // Kept apart: the data did not come back, which is not the same as nobody asking
+      failed: ["Traffic channels"],
       expired: ["Pricing & plans"],
       untested: false,
     },
   });
-  const whole = { ...coverage, missing: [], expired: [] };
+  const whole = { ...coverage, missing: [], failed: [], expired: [] };
   assert.equal("gaps" in teardownCoverage(whole, "2026-12-22", "en"), false);
   assert.deepEqual(
     teardownCoverage({ ...whole, handsOn: "skipped_no_browser" }, "2026-12-22", "en").gaps,
-    { missing: [], expired: [], untested: true },
+    { missing: [], failed: [], expired: [], untested: true },
   );
+  // Data that did not come back is a gap by itself, and an older teardown names none
+  assert.deepEqual(teardownCoverage({ ...whole, failed: ["traffic.channels@quick"] }, "2026-12-22", "en").gaps?.failed, [
+    "Traffic channels",
+  ]);
+  const { failed: _failed, ...older } = coverage;
+  assert.deepEqual(teardownCoverage(older, "2026-12-22", "en").gaps?.failed, []);
 });
 
 test("timeline attaches to the overview chapter and joins source numbering in reading order", () => {

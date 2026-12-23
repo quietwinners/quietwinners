@@ -156,8 +156,10 @@ export interface SavedDetails {
 }
 
 export interface ReportGaps {
-  /** Questions without an answer, worded in the report's language. */
+  /** Questions nobody answered, worded in the report's language. */
   missing: string[];
+  /** Questions whose data could not be retrieved, worded the same way. That is not "looked and found nothing". */
+  failed: string[];
   /** Questions whose answer was out of date when the report was saved, worded the same way. */
   expired: string[];
   /** The product was not tried out, because the agent had no browser. */

@@ -513,7 +513,9 @@ describe("a self-hosted teardown without keys has no dead ends", () => {
       const open = await runtime.dispatch("get_site_research", { site: "example.com", plan_id: planId });
       const missing = new Set(open.value.coverage.missing.map((ref) => String(ref).split("@")[0]));
       for (const q of ["revenue.estimate", "engine.primary"]) assert.equal(missing.has(q), false, q);
-      assert.ok(missing.has("traffic.visits"));
+      // No key supplies traffic: the server's gap, not one the agent left
+      assert.equal(missing.has("traffic.visits"), false);
+      assert.ok(open.value.coverage.failed.includes("traffic.visits@quick"), JSON.stringify(open.value.coverage.failed));
       assert.equal((open.next ?? []).some((n) => n.hint === "RUN_JUDGMENT"), false);
 
       // Once the plan is closed, a new plan is offered for gaps someone could fill, not for data no key covers.
@@ -525,7 +527,7 @@ describe("a self-hosted teardown without keys has no dead ends", () => {
         units: ["traffic"],
       });
       assert.equal(trafficOnly.type, "ok", JSON.stringify(trafficOnly));
-      assert.ok(trafficOnly.value.coverage.missing.length > 0);
+      assert.ok(trafficOnly.value.coverage.failed.length > 0);
       assert.equal((trafficOnly.next ?? []).some((n) => n.hint === "REPLAN"), false);
       const everything = await runtime.dispatch("get_site_research", { site: "example.com", plan_id: planId });
       assert.ok((everything.next ?? []).some((n) => n.hint === "REPLAN"), "open research questions can be filled");
@@ -556,7 +558,7 @@ describe("a self-hosted teardown without keys has no dead ends", () => {
         plan_id: planId,
         units: ["traffic"],
       });
-      assert.ok(trafficOnly.value.coverage.missing.length > 0);
+      assert.ok(trafficOnly.value.coverage.failed.length > 0);
       assert.ok((trafficOnly.next ?? []).some((n) => n.hint === "REPLAN"), "the Similarweb key may answer next time");
     } finally {
       cleanup();
@@ -762,8 +764,8 @@ describe("judgments this server does not run", () => {
         },
       };
       const checked = await runtime.dispatch("save_teardown_report", draft);
-      const gaps = checked.value.warnings.find((w) => w.code === "COVERAGE_GAPS")?.problem ?? "";
-      assert.doesNotMatch(gaps, /revenue\.|engine\./, "nothing the agent could still do about them");
+      const open = checked.value.warnings.find((w) => w.code === "QUESTIONS_UNANSWERED")?.problem ?? "";
+      assert.doesNotMatch(open, /revenue\.|engine\./, "nothing the agent could still do about them");
 
       const saved = await checkAndSave(runtime, draft);
       assert.equal(saved.type, "ok", JSON.stringify(saved));
@@ -774,8 +776,9 @@ describe("judgments this server does not run", () => {
       const shown = facts ? [...facts.row, ...facts.lines].map((fact) => fact.key) : [];
       assert.deepEqual(shown.filter((key) => ["revenue", "engine"].includes(key)), []);
       for (const title of ["Revenue signals", "Growth engine"])
-        assert.ok(report.gaps.missing.includes(title), `${title} in ${report.gaps.missing}`);
-      assert.equal(report.saved.answered + stored.coverage.missing.length + stored.coverage.expired.length, report.saved.total);
+        assert.ok(report.gaps.failed.includes(title), `${title} in ${report.gaps.failed}`);
+      const { missing, failed, expired } = stored.coverage;
+      assert.equal(report.saved.answered + missing.length + failed.length + expired.length, report.saved.total);
     } finally {
       cleanup();
     }

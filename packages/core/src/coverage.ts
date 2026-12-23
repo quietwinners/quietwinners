@@ -1,6 +1,6 @@
 // Site research coverage calculation over valid findings.
 import { isFresh, notFoundTtlDays, ttlDays } from "./freshness.js";
-import { type Level, LEVEL_RANK, type LevelName, type Registry } from "./registry.js";
+import { type Level, LEVEL_RANK, type LevelName, type Registry, type Requirement } from "./registry.js";
 
 export interface CoverageFinding {
   question: string;
@@ -101,4 +101,34 @@ export function coverageOf(
       settled && reg.questions.get(question)?.param === "direction" ? 2 : reach(fresh, question),
     staleLevel: (question) => reach(stale, question),
   };
+}
+
+/** Where the required questions of a plan stand, each with the depth that was asked for. */
+export interface RequirementGaps {
+  answered: number;
+  /** Still open, and up to the agent: it looks into them, asks for the data or runs the judgment. */
+  missing: Requirement;
+  /** The server tried and got no answer, so the agent has nothing left to do about them. */
+  failed: Requirement;
+  /** Answered, but too long ago. */
+  expired: Requirement;
+}
+
+/**
+ * Sorts the required questions by whether they have an answer that counts, and the open ones by who
+ * could still give it. An answer always wins: a source that failed first and an agent that found out
+ * later leave the question answered.
+ */
+export function requirementGaps(
+  required: ReadonlyMap<string, Level>,
+  coverage: Pick<SiteResearchCoverage, "level" | "staleLevel">,
+  failedOnServer: (question: string) => boolean,
+): RequirementGaps {
+  const out: RequirementGaps = { answered: 0, missing: new Map(), failed: new Map(), expired: new Map() };
+  for (const [id, level] of required) {
+    if (coverage.level(id) >= level) out.answered += 1;
+    else if (coverage.staleLevel(id) >= level) out.expired.set(id, level);
+    else (failedOnServer(id) ? out.failed : out.missing).set(id, level);
+  }
+  return out;
 }

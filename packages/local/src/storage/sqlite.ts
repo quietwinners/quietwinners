@@ -856,6 +856,7 @@ function rowToTeardown(row: Record<string, unknown>): StoredTeardown {
       units: [],
       handsOn: "not_in_scope",
       missing: [],
+      failed: [],
       expired: [],
     }),
     evidenceNos: parseJson<string[]>(row.evidence_nos_json, []),

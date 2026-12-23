@@ -9,7 +9,7 @@ Inspect a site's research
 Read your private Quiet Winners site research for a site you tear down or tore down earlier. Spends no credits.
 
 `detail` picks how much:
-- `gaps` (default): `plan` status and spend, `coverage` (`required`, `answered`, `missing`, `expired`, `not_tested`), `auto_data` statuses (`empty`: looked up, has nothing; a failed source says why in `note`) and `available_blocks`, data blocks this site can draw. Use it to resume a plan after switching chats or compaction, or before saving.
+- `gaps` (default): `plan` status and spend, `coverage` (`required`, `answered`, `missing`, `failed`: the server could not get it, `expired`, `not_tested`), `auto_data` statuses (`empty`: looked up, has nothing; a failed source says why in `note`) and `available_blocks`, blocks this site can draw. Use it to resume a plan after a new chat or compaction, or before saving.
 - `overview`: one line per question to compare answers: status, basis, conclusion, evidence ids, version, the card when it is not the unit's own, and `marks` on weak answers (a source could not be read, only self-reported, only estimated, searched to the end, expired), then `ready_cards`, `cards_out` (fetched by an agent, not finished), `waiting_cards`, `ready_judgments`, `outdated_judgments` (made before their inputs changed) and `open_leads`.
 - `card`: what one card starts from: the site baseline (page excerpts as read when the plan was confirmed, names, real page addresses, what is missing or unreadable), the answers it builds on, and what earlier cards left behind.
 - `findings`: full findings, paginated (`cursor`, `limit`); a `social.mentions` finding gives only how many posts it found.
@@ -29,7 +29,7 @@ Examples:
 Read the Quiet Winners site research this self-hosted server stores for a site. Read-only and spends no credits.
 
 `detail` picks how much:
-- `gaps` (default): `plan` status, `coverage` (`required`, `answered`, `missing`, `expired`, `not_tested`), `auto_data` statuses (`empty`: looked up, has nothing; a failed source says why in `note`: a key is missing, which it names, or the source could not be reached) and `available_blocks`, data blocks this site can draw. Use it to resume a plan after switching chats or compaction, or before saving.
+- `gaps` (default): `plan` status, `coverage` (`required`, `answered`, `missing`, `failed`: the server could not get it, `expired`, `not_tested`), `auto_data` statuses (`empty`: looked up, has nothing; a failed source says why in `note`: a key is missing, which it names, or the source could not be reached) and `available_blocks`, blocks this site can draw. Use it to resume a plan after a new chat or compaction, or before saving.
 - `overview`: one line per question to compare answers: status, basis, conclusion, evidence ids, version, the card when it is not the unit's own, and `marks` on weak answers (a source could not be read, only self-reported, only estimated, searched to the end, expired), then `ready_cards`, `cards_out` (fetched by an agent, not finished), `waiting_cards`, `ready_judgments`, `outdated_judgments` (made before their inputs changed) and `open_leads`.
 - `card`: what one card starts from: the site baseline (page excerpts as read when the plan was confirmed, names, real page addresses, what is missing or unreadable), the answers it builds on, and what earlier cards left behind.
 - `findings`: full findings, paginated (`cursor`, `limit`); a `social.mentions` finding gives only how many posts it found.

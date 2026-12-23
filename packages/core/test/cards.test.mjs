@@ -29,19 +29,20 @@ import {
   normalizeScope,
   notesFor,
   openLeads,
+  openQuestionsReminder,
   outdatedJudgments,
   pickCard,
   planCards,
   planDelta,
   readyJudgments,
   recordSummary,
+  requirementGaps,
   scopeRequirement,
   selfReportedWarnings,
   settleProblems,
   sharedFactsFor,
   sortSitePages,
   submissionSha,
-  unansweredProblems,
   unchangedProblem,
   unreadSourceTypes,
   wrapUpEntry,
@@ -94,6 +95,16 @@ function answersTo(questions) {
     return min === null ? [finding(id)] : Array.from({ length: min }, (_, i) => finding(id, { param: `p${i}` }));
   });
 }
+
+/** The gaps of a plan whose data questions in `failed` the server could not get. */
+const gaps = (required, findings, failed = []) => {
+  const levels = new Map(Object.entries(required).map(([id, name]) => [id, name === "deep" ? 2 : 1]));
+  return requirementGaps(levels, coverageOf(reg, findings, NOW), (id) => failed.includes(id));
+};
+const remind = (required, findings, failed) => {
+  const { missing, expired } = gaps(required, findings, failed);
+  return openQuestionsReminder(reg, { total: Object.keys(required).length, missing, expired });
+};
 
 describe("cards by unit", () => {
   test("a full teardown gets one card per unit, in the order the registry's rules imply", () => {
@@ -745,14 +756,43 @@ describe("what a complete draft owes the research", () => {
     ...patch,
   });
 
-  test("a question nobody recorded anything for blocks the report; an honest blank does not", () => {
-    const required = { "pricing.plans": "deep", "usage.voices": "deep", "traffic.visits": "quick", "scores.demand": "deep" };
-    const [problem] = unansweredProblems(reg, required, [finding("pricing.plans")]);
-    assert.equal(problem.code, "QUESTIONS_UNANSWERED");
-    assert.match(problem.problem, /scores\.demand@deep, usage\.voices@deep/);
-    assert.equal(problem.problem.includes("traffic.visits"), false);
-    const blank = [finding("pricing.plans"), finding("usage.voices", { status: "not_found" }), finding("scores.demand", { status: "uncertain" })];
-    assert.deepEqual(unansweredProblems(reg, required, blank), []);
+  test("a question nobody answered is told apart from one the server failed to get and from an old answer", () => {
+    const required = { "pricing.plans": "deep", "usage.voices": "deep", "traffic.visits": "quick", "stack.fingerprint": "quick", "scores.demand": "deep" };
+    const old = finding("scores.demand", { asOf: "2024-01-01" });
+    const shallow = finding("usage.voices", { level: "quick" });
+    const found = gaps(required, [finding("pricing.plans"), old, shallow], ["stack.fingerprint"]);
+    assert.deepEqual(
+      [found.answered, ...[found.missing, found.failed, found.expired].map((m) => [...m.keys()])],
+      [1, ["usage.voices", "traffic.visits"], ["stack.fingerprint"], ["scores.demand"]],
+    );
+    // An answer wins over a source that failed before it, and an empty one is an answer
+    const late = finding("stack.fingerprint", { level: "quick", status: "not_found" });
+    assert.deepEqual([...gaps(required, [late], ["stack.fingerprint"]).failed], []);
+    // Data that could not be refreshed still has its old answer to show
+    const stale = finding("stack.fingerprint", { level: "quick", asOf: "2024-01-01" });
+    const kept = gaps(required, [stale], ["stack.fingerprint"]);
+    assert.deepEqual([[...kept.failed.keys()], [...kept.expired.keys()]], [[], ["stack.fingerprint"]]);
+  });
+
+  test("the reminder says how many questions are open, which ones, and that the report can be saved without them", () => {
+    const required = { "pricing.plans": "deep", "usage.voices": "deep", "traffic.visits": "quick", "stack.fingerprint": "quick", "scores.demand": "deep" };
+    const [reminder, ...rest] = remind(required, [finding("pricing.plans"), finding("scores.demand", { asOf: "2024-01-01" })], ["stack.fingerprint"]);
+    assert.deepEqual([reminder.code, reminder.path, rest], ["QUESTIONS_UNANSWERED", "plan_id", []]);
+    assert.ok(
+      reminder.problem.startsWith(
+        "3 of 5 required questions need an answer (still open: traffic.visits@quick, usage.voices@deep; answered too long ago: scores.demand@deep).",
+      ),
+      reminder.problem,
+    );
+    assert.match(reminder.problem, /save as it is/);
+    // An honest blank is an answer, and what the server failed to get is not the agent's to fill
+    const blank = [
+      finding("pricing.plans"),
+      finding("usage.voices", { status: "not_found" }),
+      finding("scores.demand", { status: "uncertain" }),
+      finding("traffic.visits", { level: "quick" }),
+    ];
+    assert.deepEqual(remind(required, blank, ["stack.fingerprint"]), []);
   });
 
   test("warns where a page rests on the site's own word, revenue aside", () => {
@@ -809,11 +849,11 @@ describe("answers from agents that do not know of each other", () => {
   test("questions asked per direction are not missing when research found no direction", () => {
     const required = { "directions.candidates": "deep", "directions.check": "deep", "direction_verdict.verdict": "deep" };
     const none = finding("directions.candidates", { status: "uncertain", value: null });
-    assert.deepEqual(unansweredProblems(reg, required, [none]), []);
+    assert.deepEqual(remind(required, [none]), []);
     const some = finding("directions.candidates", { value: [{ id: "uk-labels", title: "UK labels" }] });
-    assert.match(unansweredProblems(reg, required, [some])[0].problem, /direction_verdict\.verdict@deep, directions\.check@deep/);
+    assert.match(remind(required, [some])[0].problem, /direction_verdict\.verdict@deep, directions\.check@deep/);
     // Not looked at yet is not the same as none
-    assert.match(unansweredProblems(reg, required, [])[0].problem, /directions\.candidates@deep/);
+    assert.match(remind(required, [])[0].problem, /directions\.candidates@deep/);
   });
 
   test("only a card with a name is taken as handed out", () => {

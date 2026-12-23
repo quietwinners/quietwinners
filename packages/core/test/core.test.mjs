@@ -121,7 +121,7 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 105 questions, blocks, watch metadata, and 23 tools", () => {
     assert.equal(reg.questions.size, 105);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "5.2.1");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "5.3.0");
     assert.equal(MCP_CONTRACT.tools.length, 23);
     assert.equal(MCP_TOOL_NAMES.length, 23);
     assert.equal(MCP_ERROR_CODES.length, 46);
@@ -2326,6 +2326,8 @@ describe("operator clues, watch estimates and the tools a self-hosted server off
           { no: "e1", url: "https://example.com", kind: "quote", line: { quote: "Acme" }, check: "verified" },
         ],
         getPanels: async () => ({}),
+        getPlanSources: async () => [],
+        countJudgmentRuns: async () => ({ succeeded: 0, failed: 0 }),
         saveTeardown: async (rec) => {
           savedRecord = rec;
           return rec;
