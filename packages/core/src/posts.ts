@@ -227,6 +227,20 @@ export function postPage(
   };
 }
 
+/** Posts that fit in this many characters together come whole; more of them come as their index. */
+const POSTS_WHOLE_CHARS = 6_000;
+
+/**
+ * The first page of everything a question has fetched. Many posts come as their index alone: whoever
+ * asks needs a few of them, and the texts of all would stay in the context to the end. Reviews have no
+ * index and are read in order.
+ */
+export function postsAtFirst(records: readonly PostRecord[], limit?: number): PostPage {
+  const page = postPage(records, { index: true, ...(limit === undefined ? {} : { limit }) });
+  const fits = page.next === null && JSON.stringify(page.records).length <= POSTS_WHOLE_CHARS;
+  return fits || !page.index ? page : { index: page.index, records: [], total: page.total, next: null, notShown: [] };
+}
+
 /**
  * What makes a text the same one when it is read again: the address of the post or comment itself,
  * and where several texts share an address, the words too.

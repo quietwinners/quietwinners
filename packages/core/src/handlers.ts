@@ -26,6 +26,7 @@ import { buildBaseline, type SiteVisit } from "./baseline.js";
 import {
   cardOpenedEntry,
   asCardInput,
+  cardEvidenceArgs,
   cardInputs,
   foldNotes,
   isAgentQuestion,
@@ -100,7 +101,7 @@ import {
   okOutcome,
   taskFailedOutcome,
 } from "./outcome.js";
-import { buildOverview } from "./overview.js";
+import { buildOverview, nextOverviewArgs, readMark } from "./overview.js";
 import { type CanonicalParams, canonicalParams, checkQueryItems, stableParamsJson } from "./params.js";
 import {
   agentQuestionCount,
@@ -1277,20 +1278,26 @@ async function handleGetSiteResearch(
       now,
     };
     if (args.detail === "overview") {
-      value.overview = planOverview(ports, reg, board, only);
+      value.overview = planOverview(ports, reg, board, { only, since: readMark(args.since) });
     } else {
-      value.card = await cardPack(ports, reg, board, args, only);
+      const card = await cardPack(ports, reg, board, args, only);
+      value.card = card;
       if (isOpenPlanStatus(plan.status)) await noteCardOpened(ports, reg, plan, args.card, only);
       // A card's own next step is its research; the plan's next steps belong to the main agent.
-      return okOutcome(value);
+      const evidence = cardEvidenceArgs(reg, card, { site: site.host, planId: plan.id });
+      return okOutcome(value, evidence ? { next: [nextStep("READ_CARD_EVIDENCE", evidence)] } : {});
     }
   }
 
   const next: McpNextStep[] = [];
-  const readyCards = (value.overview as { ready_cards?: string[] } | undefined)?.ready_cards ?? [];
-  if (plan && isOpenPlanStatus(plan.status) && readyCards.length) {
-    // The overview names the cards; these are the arguments every one of them starts with
-    next.push(nextStep("DISPATCH_CARDS", { site: site.host, plan_id: plan.id }));
+  const overview = value.overview as Record<string, unknown> | undefined;
+  if (plan && isOpenPlanStatus(plan.status) && overview) {
+    if ((overview.ready_cards as string[]).length) {
+      // The overview names the cards; these are the arguments every one of them starts with
+      next.push(nextStep("DISPATCH_CARDS", { site: site.host, plan_id: plan.id }));
+    }
+    const later = nextOverviewArgs(overview, { site: site.host, planId: plan.id });
+    if (later) next.push(nextStep("READ_WHAT_CHANGED", later));
   }
   if (plan) {
     if (plan.status === "collecting" && plan.taskId) {
@@ -1386,15 +1393,17 @@ function planOverview(
   ports: CorePorts,
   reg: Registry,
   board: PlanBoard,
-  only: ReadonlySet<string> | null,
+  shown: { only: ReadonlySet<string> | null; since: number | null },
 ): Record<string, unknown> {
   const { plan } = board;
   return buildOverview(reg, {
+    ...shown,
     cards: plan.scope.cards,
     required: plan.scope.required,
     background: plan.scope.background,
     findings: board.findings,
     evidenceOf: (f) => f.evidenceNos,
+    recordedAt: (f) => Date.parse(f.recordedAt),
     coverage: board.coverage,
     sources: [
       // Asked for on demand and not returned; an automatic source of the same question says more
@@ -1408,7 +1417,6 @@ function planOverview(
     notes: board.notes,
     planId: plan.id,
     collecting: plan.status === "collecting",
-    only,
     serverReadsInputs: !ports.judgmentRunner.unjudgedOnly,
     now: board.now,
   });

@@ -44,6 +44,14 @@ Read the target site's homepage and pricing page while automatic data collects, 
 
 Hand out every card nothing holds back at the same time: one research subagent per card with `runner` `subagent`, the rest yourself. Each card starts from `get_site_research` with `detail` `card` and its card name.
 
+## READ_WHAT_CHANGED
+
+When the next card returns, read the overview with these `args`: it lists only the answers recorded since this one. Leave `since` out to read all of it again, as after compaction.
+
+## READ_CARD_EVIDENCE
+
+Read this once before you research: the quotes behind the answers in `inputs`, to cite by number. With these `args` it leaves out what the card has no use for; follow `next_cursor` if there is one.
+
 ## CHECK_TASK
 
 Work on something that does not need this result first; with nothing else to do, call `get_task_result` with `task_id`, which waits until the result is there.

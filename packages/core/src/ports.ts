@@ -79,6 +79,8 @@ export interface StoredFinding {
   assignmentId: string | null;
   asOf: string;
   registryVersion: string;
+  /** When it was saved: later than every finding of the site saved before it. */
+  recordedAt: string;
 }
 
 export interface StoredEvidence {

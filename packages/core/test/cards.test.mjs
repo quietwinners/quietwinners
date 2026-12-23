@@ -27,6 +27,7 @@ import {
   judgmentInputSignatures,
   looseEndWarnings,
   mergeRequirements,
+  nextOverviewArgs,
   normalizeScope,
   notesFor,
   openLeads,
@@ -35,6 +36,8 @@ import {
   pickCard,
   planCards,
   planDelta,
+  readMark,
+  readRegistry,
   readyJudgments,
   recordSummary,
   requirementGaps,
@@ -179,21 +182,28 @@ describe("cards by unit", () => {
 });
 
 describe("what a teardown costs the user's AI", () => {
-  test("the full range is wide enough for long and short runs, and shrinks with the scope", () => {
-    const full = hostEffortTokens({ cards: planned({ mode: "full" }).cards, mode: "full" });
-    assert.ok(full.low < 30_000_000 && full.high > 41_000_000, JSON.stringify(full));
-    const direction = hostEffortTokens({ cards: planned({ mode: "find-a-direction" }).cards, mode: "find-a-direction" });
-    const quick = hostEffortTokens({ cards: planned({ mode: "quick" }).cards, mode: "quick" });
-    assert.ok(quick.high < direction.high && direction.high < full.high);
-    assert.deepEqual(hostEffortTokens({ cards: [], mode: "full" }), { low: 0, high: 0 });
+  const effort = (input, host) => {
+    const { cards } = planned(input, host);
+    return hostEffortTokens({ cards, mode: input.mode ?? null });
+  };
+  const ALONE = { browser: true, subagents: false };
+
+  test("a card costs the same whether it has two questions or eight, and less when they need main answers only", () => {
+    const card = (count, level = "deep") => ({
+      card: "pricing",
+      runner: "subagent",
+      step: 1,
+      questions: Array.from({ length: count }, (_, i) => `pricing.q${i}@${level}`),
+    });
+    const cost = (...cards) => hostEffortTokens({ cards, mode: "full" });
+    assert.deepEqual(cost(card(2)), cost(card(8)));
+    assert.ok(cost(card(2, "quick")).high < cost(card(2)).high);
+    assert.ok(cost(card(2), card(2)).low > cost(card(4)).low);
   });
 
-  test("one long context costs more than the same work on cards", () => {
-    const cards = planned({ mode: "full" }).cards;
-    const alone = planned({ mode: "full" }, { browser: true, subagents: false }).cards;
-    assert.ok(hostEffortTokens({ cards: alone, mode: "full" }).high > hostEffortTokens({ cards, mode: "full" }).high);
-    const split = hostEffortMinutes({ cards, mode: "full" });
-    const inTurn = hostEffortMinutes({ cards: alone, mode: "full" });
+  test("without subagents the cards are worked one after another, which takes longer", () => {
+    const split = hostEffortMinutes({ cards: planned({ mode: "full" }).cards, mode: "full" });
+    const inTurn = hostEffortMinutes({ cards: planned({ mode: "full" }, ALONE).cards, mode: "full" });
     assert.ok(split.low >= 20 && split.high <= 60, JSON.stringify(split));
     assert.ok(inTurn.high > split.high && inTurn.low > split.low);
   });
@@ -336,6 +346,24 @@ describe("judgments and their inputs", () => {
   });
 });
 
+test("a card reads answers that help it, and those change neither the plan nor what it waits for", () => {
+  const without = readRegistry({ ...reg.raw, read_first: {} });
+  const inputs = (r, card) => cardInputs(r, new Map(card.questions.map((ref) => [ref.split("@")[0], 2])));
+  for (const mode of ["full", "find-a-direction", "quick"]) {
+    const plan = (r) => {
+      const scope = normalizeScope(r, { mode });
+      const req = scopeRequirement(r, scope.scope, FULL_HOST);
+      return { req: { ...req }, cards: planCards(r, planDelta(r, req, () => 0), FULL_HOST) };
+    };
+    assert.deepEqual(plan(reg), plan(without), mode);
+  }
+  const { cards } = planned({ mode: "full" });
+  const build = cards.find((c) => c.card === "build");
+  assert.ok(inputs(reg, build).has("pricing.plans"));
+  assert.equal(inputs(without, build).has("pricing.plans"), false);
+  assert.equal(build.waitsFor.includes("pricing"), false);
+});
+
 test("a card gets the answers it builds on without their sub-items", () => {
   const input = { question: "pricing.plans", value: [1], statement: "s", sub_items: [{ id: "a" }] };
   assert.deepEqual(asCardInput(input), { question: "pricing.plans", value: [1], statement: "s" });
@@ -350,15 +378,18 @@ describe("the overview", () => {
       background: asRecord(req.background),
       findings,
       evidenceOf: (f) => f.evidence,
+      recordedAt: (f) => f.recordedAt ?? 0,
       coverage: coverageOf(reg, findings, NOW),
       sources: [],
       notes: foldNotes([]),
       planId: "p1",
       collecting: false,
       only: null,
+      since: null,
       now: NOW,
       ...patch,
     });
+  const at = (question, recordedAt, patch = {}) => finding(question, { recordedAt, ...patch });
 
   test("lists every required question, answered or not", () => {
     const { answers } = overview([finding("pricing.plans")]);
@@ -438,6 +469,74 @@ describe("the overview", () => {
     const { answers, ready_cards: ready } = overview([], { only });
     assert.deepEqual(answers.map((a) => a.question), ["pricing.plans@deep", "pricing.terms@deep"]);
     assert.ok(ready.includes("origin"));
+  });
+
+  test("read again with its mark, it lists what was recorded since and counts the rest", () => {
+    const first = [at("pricing.plans", 1000), at("origin.launch", 2000), finding("admission.identity")];
+    const { mark, answers: all, ...rest } = overview(first);
+    assert.equal("unchanged" in rest, false);
+    assert.ok(all.some((a) => a.status === "missing"));
+
+    const nothing = overview(first, { since: readMark(mark) });
+    assert.deepEqual([nothing.answers, nothing.unchanged, nothing.mark], [[], 3, mark]);
+    // What can go out and what is waiting is said in full every time
+    assert.deepEqual([nothing.ready_cards, nothing.waiting_cards], [rest.ready_cards, rest.waiting_cards]);
+
+    const later = overview(
+      [at("pricing.plans", 3000, { version: 2, statement: "Plans changed." }), ...first.slice(1), at("pricing.terms", 3001)],
+      { since: readMark(mark) },
+    );
+    assert.deepEqual(later.answers.map((a) => [a.question, a.version]), [["pricing.plans@deep", 2], ["pricing.terms@deep", 1]]);
+    assert.equal(later.unchanged, 2);
+    assert.equal(readMark(later.mark), 3001);
+  });
+
+  test("a source that failed is named again on every read; an open question is left to the coverage", () => {
+    const sources = [{ question: "stack.fingerprint", status: "failed", note: "rate limited" }];
+    const { answers, unchanged } = overview([at("pricing.plans", 1000)], { since: 1000, sources });
+    assert.deepEqual(answers.map((a) => a.question), ["stack.fingerprint@quick"]);
+    assert.equal(unchanged, 1);
+  });
+
+  test("answers folded into one row come back together when one of them is new", () => {
+    const rivals = ["a.example", "b.example"].map((param, i) =>
+      at("traffic.rivals", 1000 + i, { param, statement: `About ${i} visits to ${param}.` }),
+    );
+    const seen = overview(rivals, { since: 1001 });
+    assert.deepEqual([seen.answers, seen.unchanged], [[], 1]);
+    const { answers } = overview([...rivals, at("traffic.rivals", 2000, { param: "c.example" })], { since: 1001 });
+    assert.equal(answers.length, 1);
+    assert.match(answers[0].statement, /^3 answers: /);
+  });
+
+  test("an overview of some questions has no mark, because it does not tell what is new in the others", () => {
+    const only = new Set(["pricing.plans"]);
+    const narrow = overview([at("pricing.plans", 1000), at("origin.launch", 2000)], { only });
+    assert.equal("mark" in narrow, false);
+    assert.equal(nextOverviewArgs(narrow, { site: "example.com", planId: "p1" }), null);
+  });
+
+  test("the next read is spelled out while more answers are expected", () => {
+    const plan = { site: "example.com", planId: "p1" };
+    const running = overview([at("pricing.plans", 1000)]);
+    assert.deepEqual(nextOverviewArgs(running, plan), {
+      site: "example.com",
+      plan_id: "p1",
+      detail: "overview",
+      since: running.mark,
+    });
+    assert.equal(nextOverviewArgs(overview([at("pricing.plans", 1000)], { cards: [], required: {} }), plan), null);
+  });
+
+  test("something that is not a mark is turned down, with the way to read everything", () => {
+    assert.equal(readMark(undefined), null);
+    for (const wrong of ["2026-12-23", "", "e12 ", "MFK3A9X2", "a".repeat(12)]) {
+      assert.throws(
+        () => readMark(wrong),
+        (e) => e.code === "INVALID_ARGUMENTS" && e.data.fields[0].path === "since" && /leave it out/.test(e.data.fields[0].problem),
+        wrong,
+      );
+    }
   });
 
   test("a card that answered something in this plan is running; the same name in an old plan is not", () => {

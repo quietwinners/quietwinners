@@ -353,6 +353,31 @@ for (const [id, fact] of Object.entries(reg.shared_facts ?? {})) {
   }
 }
 
+// Answers worth reading before a question: of other units, and not ones its rules bring along already.
+for (const [id, targets] of Object.entries(reg.read_first ?? {})) {
+  const where = `read_first.${id}`;
+  const q = Q.get(id);
+  if (!q) fail(`${where}: unknown question`);
+  else if (!AGENT_KINDS.has(q.kind)) fail(`${where}: not a question the agent answers`);
+  if (!Array.isArray(targets) || !targets.length) {
+    fail(`${where}: must be a non-empty list of questions`);
+    continue;
+  }
+  if (new Set(targets).size !== targets.length) fail(`${where}: names a question twice`);
+  const known = new Set([
+    ...[...(reg.rules ?? []), ...(reg.context ?? [])]
+      .filter((r) => r.when?.split('@')[0] === id)
+      .flatMap((r) => [...requirement(r.needs ?? r.uses, where).keys()]),
+    ...Object.values(reg.shared_facts ?? {}).filter((f) => f.used_by?.includes(id)).map((f) => f.collected_by),
+  ]);
+  for (const target of targets) {
+    const t = Q.get(target);
+    if (!t) fail(`${where}: unknown question "${target}"`);
+    else if (t.unit === q?.unit) fail(`${where}: ${target} is in the same unit; its card reads it anyway`);
+    else if (known.has(target)) fail(`${where}: ${target} comes with its rules already`);
+  }
+}
+
 const rootReq = requirement(reg.root, 'root');
 
 function readRules(list, key, field) {
@@ -675,6 +700,14 @@ out('|---|---|---|');
 for (const fact of Object.values(reg.shared_facts ?? {})) {
   out(`| ${fact.title} | \`${fact.collected_by}\` | ${fact.used_by.map((id) => `\`${id}\``).join(', ')} |`);
 }
+out();
+out('## Answers worth reading first');
+out();
+out('Whoever works the question on the left starts from these answers too, when they are in. A plan never adds them, and no card waits for them.');
+out();
+out('| question | reads |');
+out('|---|---|');
+for (const [id, targets] of Object.entries(reg.read_first ?? {})) out(`| \`${id}\` | ${targets.map((t) => `\`${t}\``).join(', ')} |`);
 out();
 out('## Containment');
 out();

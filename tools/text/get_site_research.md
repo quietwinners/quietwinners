@@ -10,7 +10,7 @@ Read your private Quiet Winners site research for a site you tear down or tore d
 
 `detail` picks how much:
 - `gaps` (default): `plan` status and spend, `coverage` (`required`, `answered`, `missing`, `failed`: the server could not get it, `expired`, `not_tested`), `auto_data` statuses (`empty`: looked up, has nothing; a failed source says why in `note`) and `available_blocks`, blocks this site can draw. Use it to resume a plan after a new chat or compaction, or before saving.
-- `overview`: one line per question to compare answers: status, basis, conclusion, evidence ids, version, the card when it is not the unit's own, and `marks` on weak answers (a source could not be read, only self-reported, only estimated, searched to the end, expired), then `ready_cards`, `cards_out` (fetched by an agent, not finished), `waiting_cards`, `ready_judgments`, `outdated_judgments` (made before their inputs changed) and `open_leads`.
+- `overview`: one line per question to compare answers: status, basis, conclusion, evidence ids, version, the card when it is not the unit's own, and `marks` on weak answers (a source could not be read, only self-reported, only estimated, searched to the end, expired), then `ready_cards`, `cards_out` (fetched by an agent, not finished), `waiting_cards`, `ready_judgments`, `outdated_judgments` (made before their inputs changed) and `open_leads`. Its `mark`, sent as `since` the next time, gets only the answers recorded after it.
 - `card`: what one card starts from: the site baseline (page excerpts as read when the plan was confirmed, names, real page addresses, what is missing or unreadable), the answers it builds on, and what earlier cards left behind.
 - `findings`: full findings, paginated (`cursor`, `limit`); a `social.mentions` finding gives only how many posts it found.
 - `evidence`: what you can quote and cite, paginated.
@@ -20,6 +20,7 @@ Narrow any of them with `views`, `units` or `questions`. Quotes and page excerpt
 Examples:
 ```json
 {"site":"example.com","plan_id":"plan_123","detail":"overview"}
+{"site":"example.com","plan_id":"plan_123","detail":"overview","since":"mfk3a9x2"}
 {"site":"example.com","plan_id":"plan_123","detail":"card","card":"pricing"}
 {"site":"example.com","plan_id":"plan_123","detail":"card","card":"pricing-recheck","questions":["pricing.terms"]}
 ```
@@ -30,7 +31,7 @@ Read the Quiet Winners site research this self-hosted server stores for a site. 
 
 `detail` picks how much:
 - `gaps` (default): `plan` status, `coverage` (`required`, `answered`, `missing`, `failed`: the server could not get it, `expired`, `not_tested`), `auto_data` statuses (`empty`: looked up, has nothing; a failed source says why in `note`: a key is missing, which it names, or the source could not be reached) and `available_blocks`, blocks this site can draw. Use it to resume a plan after a new chat or compaction, or before saving.
-- `overview`: one line per question to compare answers: status, basis, conclusion, evidence ids, version, the card when it is not the unit's own, and `marks` on weak answers (a source could not be read, only self-reported, only estimated, searched to the end, expired), then `ready_cards`, `cards_out` (fetched by an agent, not finished), `waiting_cards`, `ready_judgments`, `outdated_judgments` (made before their inputs changed) and `open_leads`.
+- `overview`: one line per question to compare answers: status, basis, conclusion, evidence ids, version, the card when it is not the unit's own, and `marks` on weak answers (a source could not be read, only self-reported, only estimated, searched to the end, expired), then `ready_cards`, `cards_out` (fetched by an agent, not finished), `waiting_cards`, `ready_judgments`, `outdated_judgments` (made before their inputs changed) and `open_leads`. Its `mark`, sent as `since` the next time, gets only the answers recorded after it.
 - `card`: what one card starts from: the site baseline (page excerpts as read when the plan was confirmed, names, real page addresses, what is missing or unreadable), the answers it builds on, and what earlier cards left behind.
 - `findings`: full findings, paginated (`cursor`, `limit`); a `social.mentions` finding gives only how many posts it found.
 - `evidence`: what you can quote and cite, paginated.
@@ -40,6 +41,7 @@ Narrow any of them with `views`, `units` or `questions`. Quotes and page excerpt
 Examples:
 ```json
 {"site":"example.com","plan_id":"plan_123","detail":"overview"}
+{"site":"example.com","plan_id":"plan_123","detail":"overview","since":"mfk3a9x2"}
 {"site":"example.com","plan_id":"plan_123","detail":"card","card":"pricing"}
 ```
 
@@ -68,6 +70,10 @@ Optional registry unit ids (such as `traffic`, `pricing`, `rivals`) limiting the
 ### questions
 
 Optional question ids (such as `pricing.terms`) limiting the answer to those questions. Use it to reread one answer in full, or to give a follow-up card its questions.
+
+### since
+
+With `detail` `overview`: the `mark` of the last overview you read. Lists only the answers recorded after it and says in `unchanged` how many stayed as they were; the lists of cards, judgments and leads are complete either way. Leave it out the first time, and when the earlier answers are no longer in your context, as after compaction.
 
 ### cursor
 

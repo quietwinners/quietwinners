@@ -553,7 +553,7 @@ Read your private Quiet Winners site research for a site you tear down or tore d
 
 `detail` picks how much:
 - `gaps` (default): `plan` status and spend, `coverage` (`required`, `answered`, `missing`, `failed`: the server could not get it, `expired`, `not_tested`), `auto_data` statuses (`empty`: looked up, has nothing; a failed source says why in `note`) and `available_blocks`, blocks this site can draw. Use it to resume a plan after a new chat or compaction, or before saving.
-- `overview`: one line per question to compare answers: status, basis, conclusion, evidence ids, version, the card when it is not the unit's own, and `marks` on weak answers (a source could not be read, only self-reported, only estimated, searched to the end, expired), then `ready_cards`, `cards_out` (fetched by an agent, not finished), `waiting_cards`, `ready_judgments`, `outdated_judgments` (made before their inputs changed) and `open_leads`.
+- `overview`: one line per question to compare answers: status, basis, conclusion, evidence ids, version, the card when it is not the unit's own, and `marks` on weak answers (a source could not be read, only self-reported, only estimated, searched to the end, expired), then `ready_cards`, `cards_out` (fetched by an agent, not finished), `waiting_cards`, `ready_judgments`, `outdated_judgments` (made before their inputs changed) and `open_leads`. Its `mark`, sent as `since` the next time, gets only the answers recorded after it.
 - `card`: what one card starts from: the site baseline (page excerpts as read when the plan was confirmed, names, real page addresses, what is missing or unreadable), the answers it builds on, and what earlier cards left behind.
 - `findings`: full findings, paginated (`cursor`, `limit`); a `social.mentions` finding gives only how many posts it found.
 - `evidence`: what you can quote and cite, paginated.
@@ -563,6 +563,7 @@ Narrow any of them with `views`, `units` or `questions`. Quotes and page excerpt
 Examples:
 ```json
 {"site":"example.com","plan_id":"plan_123","detail":"overview"}
+{"site":"example.com","plan_id":"plan_123","detail":"overview","since":"mfk3a9x2"}
 {"site":"example.com","plan_id":"plan_123","detail":"card","card":"pricing"}
 {"site":"example.com","plan_id":"plan_123","detail":"card","card":"pricing-recheck","questions":["pricing.terms"]}
 ```
@@ -573,7 +574,7 @@ Read the Quiet Winners site research this self-hosted server stores for a site. 
 
 `detail` picks how much:
 - `gaps` (default): `plan` status, `coverage` (`required`, `answered`, `missing`, `failed`: the server could not get it, `expired`, `not_tested`), `auto_data` statuses (`empty`: looked up, has nothing; a failed source says why in `note`: a key is missing, which it names, or the source could not be reached) and `available_blocks`, blocks this site can draw. Use it to resume a plan after a new chat or compaction, or before saving.
-- `overview`: one line per question to compare answers: status, basis, conclusion, evidence ids, version, the card when it is not the unit's own, and `marks` on weak answers (a source could not be read, only self-reported, only estimated, searched to the end, expired), then `ready_cards`, `cards_out` (fetched by an agent, not finished), `waiting_cards`, `ready_judgments`, `outdated_judgments` (made before their inputs changed) and `open_leads`.
+- `overview`: one line per question to compare answers: status, basis, conclusion, evidence ids, version, the card when it is not the unit's own, and `marks` on weak answers (a source could not be read, only self-reported, only estimated, searched to the end, expired), then `ready_cards`, `cards_out` (fetched by an agent, not finished), `waiting_cards`, `ready_judgments`, `outdated_judgments` (made before their inputs changed) and `open_leads`. Its `mark`, sent as `since` the next time, gets only the answers recorded after it.
 - `card`: what one card starts from: the site baseline (page excerpts as read when the plan was confirmed, names, real page addresses, what is missing or unreadable), the answers it builds on, and what earlier cards left behind.
 - `findings`: full findings, paginated (`cursor`, `limit`); a `social.mentions` finding gives only how many posts it found.
 - `evidence`: what you can quote and cite, paginated.
@@ -583,6 +584,7 @@ Narrow any of them with `views`, `units` or `questions`. Quotes and page excerpt
 Examples:
 ```json
 {"site":"example.com","plan_id":"plan_123","detail":"overview"}
+{"site":"example.com","plan_id":"plan_123","detail":"overview","since":"mfk3a9x2"}
 {"site":"example.com","plan_id":"plan_123","detail":"card","card":"pricing"}
 ```
 
@@ -597,6 +599,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `views` | array of one of `one-pager`, `chapter-overview`, `chapter-demand`, `chapter-growth`, `chapter-entry`, `chapter-playbook`, `chapter-build`, `scorecard`, `complete` | no | at least 1 item | Optional report view ids (such as `one-pager`, `chapter-growth`, `scorecard`) limiting `coverage`, `findings`, and the `evidence` behind them to those views. Useful for drafting one chapter at a time: `findings` lists a view's own questions and the recorded data behind them, and on plans with chapters leaves other research to the chapter that covers it; `scorecard` lists scores only. |
 | `units` | array of one of `admission`, `timeline_data`, `traffic`, `search`, `ads`, `store`, `social`, `team_data`, `stack`, `reviews_data`, `peers`, `demand_terms`, `revenue`, `engine`, `traction`, `top_dependency`, `build_time`, `direction_verdict`, `scores`, `origin`, `team`, `audience`, `usage`, `pricing`, `revenue_claims`, `acquisition`, `conversion`, `product`, `build`, `rivals`, `category`, `deps`, `directions`, `hands_on` | no | at least 1 item | Optional registry unit ids (such as `traffic`, `pricing`, `rivals`) limiting the answer to those units (plus usable recorded data). Omit for all units in scope. |
 | `questions` | array of string | no | at least 1 item; at most 30 items | Optional question ids (such as `pricing.terms`) limiting the answer to those questions. Use it to reread one answer in full, or to give a follow-up card its questions. |
+| `since` | string | no |  | With `detail` `overview`: the `mark` of the last overview you read. Lists only the answers recorded after it and says in `unchanged` how many stayed as they were; the lists of cards, judgments and leads are complete either way. Leave it out the first time, and when the earlier answers are no longer in your context, as after compaction. |
 | `cursor` | string | no | up to 512 characters | Opaque `next_cursor` token for the next page of `findings` or `evidence`. Omit on the first call. |
 | `limit` | integer | no | default 20; min 1; max 100 | Items per page, 20 by default: at most 50 `findings` or 100 pieces of `evidence`. |
 
@@ -1971,6 +1974,8 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `CONFIRM_FREE_PLAN` | `confirm_teardown_plan` | Call `confirm_teardown_plan` with `plan_token` right away (0-credit quote, cap 0). Later paid calls return `PLAN_CAP_REACHED`; when that happens, ask the user before raising the cap with `confirm_code`. | Call `confirm_teardown_plan` with `plan_token` right away: a self-hosted server spends no credits, so nothing needs approval. |
 | `READ_SITE_WHILE_COLLECTING` | `get_task_result` | Read the target site's homepage and pricing page while automatic data collects, then call `get_task_result` with `task_id`. |  |
 | `DISPATCH_CARDS` | `get_site_research` | Hand out every card nothing holds back at the same time: one research subagent per card with `runner` `subagent`, the rest yourself. Each card starts from `get_site_research` with `detail` `card` and its card name. |  |
+| `READ_WHAT_CHANGED` | `get_site_research` | When the next card returns, read the overview with these `args`: it lists only the answers recorded since this one. Leave `since` out to read all of it again, as after compaction. |  |
+| `READ_CARD_EVIDENCE` | `get_site_research` | Read this once before you research: the quotes behind the answers in `inputs`, to cite by number. With these `args` it leaves out what the card has no use for; follow `next_cursor` if there is one. |  |
 | `CHECK_TASK` | `get_task_result` | Work on something that does not need this result first; with nothing else to do, call `get_task_result` with `task_id`, which waits until the result is there. |  |
 | `QUERY_SUGGESTED_SOURCE` | `query_data_source` | Call `query_data_source` with the suggested parameters to fetch the next on-demand paid source. | Call `query_data_source` with the suggested parameters to fetch the next on-demand source. |
 | `RECORD_FINDINGS` | `record_findings` | Call `record_findings` to save the new evidence and conclusions to site research. |  |

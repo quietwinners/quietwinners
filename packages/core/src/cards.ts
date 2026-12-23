@@ -497,8 +497,29 @@ export function pickCard(
 }
 
 /**
- * Questions whose answers a card reads first: what its own questions build on or can use, plus facts
- * another card collects for it.
+ * The questions still open that the reply to a card's recording names: its own, because every reply
+ * stays in the context of whoever works it and the other cards' questions are none of its business.
+ * All of them when nobody named a card, or one this plan does not know.
+ */
+export function openForCard(
+  open: ReadonlyMap<string, Level>,
+  cards: readonly Pick<Card, "card" | "questions">[],
+  notes: Pick<PlanNotes, "openedCards">,
+  card: string | null,
+): { known: boolean; open: Requirement } {
+  // A merged or follow-up card is known by the questions it was fetched with
+  const own =
+    card === null
+      ? undefined
+      : (notes.openedCards.findLast((o) => o.card === card)?.questions ??
+        cards.find((c) => c.card === card)?.questions.map((ref) => ref.split("@")[0]!));
+  if (!own) return { known: false, open: new Map(open) };
+  return { known: true, open: new Map([...open].filter(([id]) => own.includes(id))) };
+}
+
+/**
+ * Questions whose answers a card reads first: what its own questions build on, can use or are quicker
+ * to answer with, plus facts another card collects for it.
  */
 export function cardInputs(reg: Registry, levels: ReadonlyMap<string, Level>): Set<string> {
   const out = new Set<string>();
@@ -506,10 +527,45 @@ export function cardInputs(reg: Registry, levels: ReadonlyMap<string, Level>): S
     if ((levels.get(rule.question) ?? 0) < rule.at) continue;
     for (const [target] of rule.targets) out.add(target);
   }
+  for (const id of levels.keys()) for (const target of reg.readFirst.get(id) ?? []) out.add(target);
   for (const fact of reg.sharedFacts) {
     if (fact.usedBy.some((id) => levels.has(id))) out.add(fact.collectedBy);
   }
   return out;
+}
+
+/** The most `questions` and `evidence` one call of `get_site_research` takes and gives. */
+const QUESTIONS_PER_CALL = 30;
+const EVIDENCE_PER_PAGE = 100;
+
+/**
+ * The arguments that list the words behind the answers a card starts from, once for the whole card: it
+ * can then cite them by number without going through the rest of the site's evidence. Only answers an
+ * agent recorded have words behind them; collected data is cited by the number the answer gives, and
+ * posts are read by theirs. Null when there are none yet, and for the agent's own judgments, which are
+ * made on the answers.
+ */
+export function cardEvidenceArgs(
+  reg: Registry,
+  card: Readonly<Record<string, unknown>>,
+  plan: { site: string; planId: string },
+): Record<string, unknown> | null {
+  const own = (card.questions as readonly string[]).flatMap((ref) => parseQuestionRef(ref)?.question ?? []);
+  if (own.some((id) => reg.questions.get(id)?.kind === "host-judgment")) return null;
+  const answers = [card.inputs, card.answered].flat() as Array<Record<string, unknown>>;
+  const questions = answers.flatMap((f) => {
+    const id = String(f.question);
+    const quotes = f.by !== "official" && isAgentQuestion(reg, id) && (f.evidence as readonly string[]).length > 0;
+    return quotes ? [id] : [];
+  });
+  if (!questions.length) return null;
+  return {
+    site: plan.site,
+    plan_id: plan.planId,
+    detail: "evidence",
+    questions: sortedIds(reg, new Set(questions)).slice(0, QUESTIONS_PER_CALL),
+    limit: EVIDENCE_PER_PAGE,
+  };
 }
 
 /**

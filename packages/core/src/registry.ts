@@ -115,6 +115,8 @@ export interface RawRegistry {
   root: string[];
   rules: RawRule[];
   context: RawRule[];
+  /** Per question, answers of other units worth reading first. A plan never adds them and no card waits for them. */
+  read_first?: Record<string, string[]>;
   presets: Record<string, RawPreset>;
   views: Record<string, RawView>;
   capabilities: Record<string, RawCapability>;
@@ -176,6 +178,8 @@ export interface Registry {
   questions: ReadonlyMap<string, QuestionInfo>;
   rules: readonly Rule[];
   contextRules: readonly Rule[];
+  /** Answers of other units a question is worked out from faster, for whoever works it to read when they are in. */
+  readFirst: ReadonlyMap<string, readonly string[]>;
   sharedFacts: readonly SharedFact[];
   root: Requirement;
 }
@@ -231,7 +235,8 @@ export function readRegistry(raw: RawRegistry): Registry {
       usedBy: fact.used_by,
     }),
   );
-  return { ...partial, rules, contextRules, sharedFacts, root: requirementOf(partial, raw.root) };
+  const readFirst = new Map(Object.entries(raw.read_first ?? {}));
+  return { ...partial, rules, contextRules, readFirst, sharedFacts, root: requirementOf(partial, raw.root) };
 }
 
 type RegistryCore = Pick<Registry, "raw" | "questions">;

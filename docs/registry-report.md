@@ -150,6 +150,31 @@ One question collects each fact. The cards of the other units read that answer a
 | Plans, prices and limits | `pricing.plans` | `conversion.path` |
 | Services, models and providers the site runs on | `deps.upstream` | `build.off_the_shelf`, `build.backend`, `build.blockers` |
 
+## Answers worth reading first
+
+Whoever works the question on the left starts from these answers too, when they are in. A plan never adds them, and no card waits for them.
+
+| question | reads |
+|---|---|
+| `origin.pivots` | `traffic.visits` |
+| `team.founders` | `admission.identity` |
+| `team.unfair_edge` | `build.blockers`, `deps.upstream`, `deps.payment`, `deps.key_person`, `deps.rule_changes` |
+| `audience.job` | `reviews_data.ratings` |
+| `audience.claimed_vs_actual` | `traffic.geo_device`, `ads.libraries` |
+| `pricing.terms` | `reviews_data.ratings` |
+| `revenue_claims.points` | `admission.identity`, `team.founders` |
+| `conversion.path` | `pricing.free_boundary`, `pricing.terms`, `product.core` |
+| `product.pitch` | `admission.identity` |
+| `product.core` | `pricing.plans`, `hands_on.core_flow` |
+| `product.surfaces` | `store.metrics`, `store.pricing`, `store.versions` |
+| `build.scope` | `pricing.plans`, `hands_on.core_flow` |
+| `build.blockers` | `stack.fingerprint`, `deps.payment` |
+| `category.why_now` | `admission.identity`, `product.core` |
+| `deps.upstream` | `stack.fingerprint` |
+| `deps.payment` | `store.pricing`, `stack.fingerprint`, `pricing.plans`, `pricing.terms` |
+| `deps.rule_changes` | `acquisition.verified_at` |
+| `directions.candidates` | `audience.claimed_vs_actual`, `usage.voices`, `pricing.vs_rivals`, `product.diff`, `rivals.why_switch`, `rivals.tradeoffs` |
+
 ## Containment
 
 "A is inside B" means everything A needs, B also needs at the same level or deeper. Implied steps are left out.

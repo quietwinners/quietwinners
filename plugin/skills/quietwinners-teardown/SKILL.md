@@ -45,7 +45,7 @@ Copy this checklist into your notes and tick it off:
 3. **Confirm**: call `confirm_teardown_plan` (`action` `confirm`, `plan_token`). Pass its `plan_id` on every later call; its `cards` replace the quote's preview.
 4. **Open judgments**: while automatic sources run, read the homepage and pricing page and note three to six judgments whose answer would change the report (what mainly drives growth, whether growth is proven), each with a rival explanation. Being proved wrong is progress. Then call `get_task_result`: it waits for the data itself. A failed source is a gap, not a blocker. Share a 2-3 sentence first read.
 5. **Research**: hand out every card nothing holds back in one go, and the others as soon as they turn up in `ready_cards` (see Split the work). `cards_out` are with an agent already. Share a short takeaway now and then, without card names or ids.
-6. **Compare**: after each card returns, read `get_site_research` with `detail` `overview` (see Compare answers).
+6. **Compare**: after each card returns, read the overview (`get_site_research` with `detail` `overview`) with the arguments the last one left in `next`: its `mark` goes in as `since`, so you get what the card changed and not the whole table again. Read it whole the first time and after a compaction. See Compare answers.
 7. **Hands-on** (when `host_capabilities.browser` is `true` and in scope): follow [references/hands-on.md](references/hands-on.md) yourself, or through a browser subagent. Do the logged-out checks first; when a login wall blocks the core output, ask the user, with your choice tool if you have one, whether they want to sign in themselves or keep the logged-out result.
 8. **Judge**, once research is settled: record your own judgments per [references/judgment.md](references/judgment.md), and call `run_site_judgment` for each `revenue` or `engine` judgment the plan lists. Judge again whatever `outdated_judgments` names.
 9. **Deliver**: first answer what you still can in `coverage.missing`, as `uncertain` or `not_found` when you searched and nothing turned up. What stays open does not hold a report up: it is saved and lists those questions as not covered. `coverage.failed` is what the server could not get, which is not `not_found`, neither in a finding nor in words to the user. Record an answer when the research turned one up some other way; leave the rest. Finishing or saving ends the plan.
@@ -102,7 +102,7 @@ When the server says it is self-hosted (no leaderboard, official report, traffic
 
 ## Resume
 
-After a new conversation or compaction, call `get_site_research` with `plan_id` (on the cloud version, `get_account_credits` `active_plans` can also find it) and `detail` `overview`, then go on from your notes. Reread method files and [references/worker-brief.md](references/worker-brief.md) before recording: compaction restores this skill, not its references.
+After a new conversation or compaction, call `get_site_research` with `plan_id` (on the cloud version, `get_account_credits` `active_plans` can also find it) and `detail` `overview`, without `since`, then go on from your notes. Reread method files and [references/worker-brief.md](references/worker-brief.md) before recording: compaction restores this skill, not its references.
 
 ## Updates
 
