@@ -2221,7 +2221,8 @@
         "completed",
         "cancelled",
         "interrupted",
-        "not_accepted"
+        "not_accepted",
+        "replaced"
       ]
     },
     "problem": {

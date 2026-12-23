@@ -126,7 +126,7 @@ export interface StoredPlanScope {
   background: Record<string, LevelName>;
   not_tested: Record<string, LevelName>;
   cards: Card[];
-  /** Questions the user asked to look up afresh: answers from before this plan do not count for them. */
+  /** Questions to look up afresh: answers from before this plan do not count for them. */
   force_refresh_questions?: string[];
   /** What the plan's cards left behind and what became of their leads, oldest first. */
   notes: PlanNoteEntry[];
@@ -151,6 +151,8 @@ export interface StoredPlan {
   taskId: string | null;
   confirmResponse: Record<string, unknown> | null;
   collectionFinishedAt: string | null;
+  /** The last call from the agent that works on the plan. */
+  lastActiveAt: string;
   createdAt: string;
   closedAt: string | null;
 }
@@ -250,7 +252,14 @@ export interface SiteResearchPort {
   findOpenPlan(host: string): Promise<StoredPlan | null>;
   findPlanById(planId: string): Promise<StoredPlan | null>;
   findPlanByJti(jti: string): Promise<StoredPlan | null>;
-  createPlan(plan: StoredPlan): Promise<StoredPlan>;
+  /**
+   * Stores a new plan and ends the open one it takes the place of, in one step: a site never has two
+   * open plans. False when the site has another open plan by then; nothing is stored in that case.
+   */
+  createPlan(plan: StoredPlan, options: { replaces: string | null }): Promise<boolean>;
+  /** Notes that the agent working on an open plan has called. */
+  touchPlan(planId: string, at: string): Promise<void>;
+  /** Changes a plan. One that was replaced stays replaced, whatever its data collection reports later. */
   updatePlan(planId: string, patch: Partial<StoredPlan>): Promise<StoredPlan>;
   /**
    * Adds entries to a plan's notes and returns all of them. `build` sees the notes stored so far and
@@ -269,6 +278,8 @@ export interface SiteResearchPort {
   ): Promise<void>;
   savePanel(host: string, block: string, panel: BlockData): Promise<void>;
   findTeardownByIdempotency(planId: string, key: string): Promise<StoredTeardown | null>;
+  /** The report a plan saved last. */
+  findTeardownByPlan(planId: string): Promise<StoredTeardown | null>;
   saveTeardown(teardown: StoredTeardown): Promise<StoredTeardown>;
   getTask(taskId: string): Promise<StoredTask | null>;
   saveTask(task: StoredTask): Promise<void>;
@@ -387,6 +398,8 @@ export interface PlanTokenPayload {
   jti: string;
   host: string;
   scope: PlanScope;
+  /** The unfinished plan the quote told the user about, which confirming it ends. */
+  replaces: string | null;
   hostCaps: HostCaps;
   skillVersion: string | null;
   quoteUnits: number;
