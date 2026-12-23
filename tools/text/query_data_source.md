@@ -88,11 +88,11 @@ Posts, videos, comments and reviews already read for this site, by their short n
 
 ### cursor
 
-Opaque `next_cursor` token for the next page of `records` or `index`. Use with a single entry in `items`, with the same `refs`, or with neither when that is how you asked; paging costs nothing.
+The `next_cursor` of a reply, copied exactly, for the next page of `records` or `index`. It already identifies the lookup, so leave out `items`; when paging through `refs`, send the same `refs` again. Paging is free.
 
 ### limit
 
-Maximum `records` per page when `items` has one entry. Omit for the default.
+Maximum `records` per page, for each entry in `items`. Omit for the default.
 
 ## Local parameters
 
@@ -103,7 +103,3 @@ With `social.founder_accounts`, alongside `name` (only a Quiet Winners data key 
 ### items[].platform
 
 Platform to search with `social.mentions`: `hacker_news` is free; `reddit`, `x`, `youtube` and `tiktok` need one of your own data keys. A web search key gives only an excerpt of each post.
-
-### cursor
-
-Opaque `next_cursor` token to paginate one item's `records`. Use only when `items` has one entry.

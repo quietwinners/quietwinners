@@ -20,8 +20,11 @@ import {
   briefAnswerReminder,
   currentAnswer,
   type DataOutcome,
+  MANY_REJECTIONS,
   recordSummary,
+  rejectionsReminder,
   submissionSha,
+  takenRefReminders,
   unchangedProblem,
   unreadSourceTypes,
   unusableRefHelp,
@@ -266,21 +269,25 @@ import {
   LEVEL_NAME,
   LEVEL_RANK,
   type LevelName,
-  listedQuestions,
   mergeRequirements,
   refsOf,
   type Registry,
   type Requirement,
-  requirementOf,
   viewRequirement,
 } from "./registry.js";
-import { type CallIntake, draftShapeProblems, type MalformedItems, malformedDetail, quoteProblem, recordIntake } from "./recordInput.js";
+import {
+  askedQuestions,
+  findingsToRead,
+  readFilter,
+  searchesReminders,
+  unknownQuestionReminders,
+} from "./researchReads.js";
+import { type CallIntake, draftShapeProblems, type MalformedItems, malformedDetail, quoteProblem, recordIntake, sentRefOf } from "./recordInput.js";
 import {
   checkFinding,
   type EvidenceLookup,
   FINDING_PROBLEMS_LISTED,
   type FindingInput,
-  REJECTION_LIMIT,
 } from "./rules.js";
 import { listProblems } from "./schema.js";
 import { savedKeyFacts, savedScorecard, shownEvidence } from "./savedAnswers.js";
@@ -337,6 +344,47 @@ export function decodeCursor(cursor: string): number | null {
   }
 }
 
+/** A cursor that also names the lookup it goes on with, so it needs none of that lookup's `items` beside it. */
+export function lookupCursor(next: string | null, lookup: string | null): string | null {
+  return next !== null && lookup ? `${next}.${lookup}` : null;
+}
+
+/** The lookup such a cursor names and where its page starts, or null for any other cursor. */
+export function readLookupCursor(cursor: unknown): { from: number; lookup: string } | null {
+  if (typeof cursor !== "string") return null;
+  const [page = "", lookup = ""] = cursor.split(".");
+  const from = decodeCursor(page);
+  return from !== null && lookup ? { from, lookup } : null;
+}
+
+/** Why a cursor does not work here, and what would. `beside` is what the call has next to it. */
+export function cursorProblem(cursor: string, beside: "items" | "refs" | null): { path: string; problem: string } {
+  const why = () => {
+    if (readLookupCursor(cursor)) {
+      return beside === "refs"
+        ? "continues a lookup, not a list of `refs`: send it without them"
+        : "belongs to a lookup this plan has not made for this question: send it with the `plan_id` and `question` it came with";
+    }
+    return beside === "items" && decodeCursor(cursor) !== null
+      ? "continues the list of everything fetched for this question: send it without `items`"
+      : "not a cursor this server returned: copy `next_cursor` from the reply as it is";
+  };
+  return { path: "cursor", problem: why() };
+}
+
+/** Says that a page was read, and that the lookups sent along with its cursor were not made. */
+export function unreadItemsReminders(count: number): Array<{ code: string; path: string; problem: string }> {
+  if (!count) return [];
+  const others = count === 1 ? "The other item was not looked up: send it" : `The ${count} other items were not looked up: send them`;
+  return [
+    {
+      code: "ITEMS_NOT_LOOKED_UP",
+      path: "items",
+      problem: `\`cursor\` continues one earlier lookup, so only its next page was read. ${others} without \`cursor\``,
+    },
+  ];
+}
+
 /** The page of a list that `cursor` and `limit` ask for, with the cursor of the page after it. */
 function pageOf<T>(
   list: readonly T[],
@@ -346,7 +394,7 @@ function pageOf<T>(
   const offset = typeof args.cursor === "string" ? decodeCursor(args.cursor) : 0;
   if (offset === null) {
     throw new McpToolError("INVALID_ARGUMENTS", {
-      fields: [{ path: "cursor", problem: "not a cursor this server returned" }],
+      fields: [cursorProblem(String(args.cursor), null)],
     });
   }
   const end = offset + Math.min(typeof args.limit === "number" ? args.limit : 20, most);
@@ -404,33 +452,6 @@ export function findingBackground(extra: Record<string, unknown> | null): Record
     ),
   );
 }
-
-function questionFilter(
-  reg: Registry,
-  views: unknown,
-  units: unknown,
-  questions?: unknown,
-): Set<string> | null {
-  const parts: Requirement[] = [];
-  if (Array.isArray(questions)) {
-    const unknown = questions.flatMap((id, i) =>
-      reg.questions.has(String(id))
-        ? []
-        : [{ path: `questions[${i}]`, problem: `"${String(id)}" is not a known question` }],
-    );
-    if (unknown.length) throw new McpToolError("INVALID_ARGUMENTS", { fields: unknown });
-    parts.push(new Map(questions.map((id) => [String(id), reg.questions.get(String(id))!.max])));
-  }
-  if (Array.isArray(views)) {
-    for (const id of views) parts.push(closeRequirement(reg, viewRequirement(reg, String(id))));
-  }
-  if (Array.isArray(units)) {
-    for (const id of units) parts.push(requirementOf(reg, [`${String(id)}.*@deep`]));
-  }
-  return parts.length ? new Set(mergeRequirements(...parts).keys()) : null;
-}
-
-const strings = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : []);
 
 function filteredReq(req: Requirement, only: Set<string> | null): Requirement {
   return only ? new Map([...req].filter(([id]) => only.has(id))) : req;
@@ -1280,7 +1301,9 @@ async function handleGetSiteResearch(
   const findings = (await ports.siteResearch.getFindings(site.host)).filter((f) => f.state === "valid");
   const counted = plan ? planFindings(plan, findings) : findings;
   const coverage = coverageOf(reg, counted, now);
-  const only = questionFilter(reg, args.views, args.units, args.questions);
+  const filter = readFilter(args);
+  const { only, unknown } = askedQuestions(reg, filter);
+  if (unknown.length && !only!.size) throw new McpToolError("INVALID_ARGUMENTS", { fields: unknown });
   const planTarget = plan ? requirementFrom(plan.scope.required) : null;
   const target = filteredReq(
     planTarget ?? closeRequirement(reg, viewRequirement(reg, "complete")),
@@ -1355,29 +1378,16 @@ async function handleGetSiteResearch(
     next_cursor: null,
   };
 
+  const warnings: DraftProblem[] = unknownQuestionReminders(unknown);
   if (args.detail === "findings" || listsEvidence) {
-    const listed = listedQuestions(
-      reg,
-      strings(args.views),
-      strings(args.units),
-      plan?.mode ?? null,
-      strings(args.questions),
-    );
-    const list = findings
-      .filter((f) => reg.questions.has(f.question) && (!listed || listed.has(f.question)))
-      .sort(
-        (a, b) =>
-          reg.questions.get(a.question)!.order - reg.questions.get(b.question)!.order ||
-          (a.layer === b.layer ? 0 : a.layer === "official" ? -1 : 1) ||
-          (a.param ?? "").localeCompare(b.param ?? ""),
-      );
+    const { list, searches } = findingsToRead(reg, findings, filter, plan?.mode ?? null);
     if (listsEvidence) {
       // Asked for some questions only, the evidence is what their answers rest on
       const behind = new Set(
-        list.flatMap((f) => [...f.evidenceNos, ...(f.subItems ?? []).flatMap((s) => s.evidence ?? [])]),
+        [...list, ...searches].flatMap((f) => [...f.evidenceNos, ...(f.subItems ?? []).flatMap((s) => s.evidence ?? [])]),
       );
       const own = (await ports.siteResearch.getEvidence(site.host))
-        .filter((e) => e.layer === "private" && (!listed || behind.has(e.no)))
+        .filter((e) => e.layer === "private" && (!only || behind.has(e.no)))
         .sort((a, b) => Number(a.no.slice(1)) - Number(b.no.slice(1)));
       const page = pageOf(own, args, 100);
       value.evidence = page.items.map((e) =>
@@ -1388,8 +1398,10 @@ async function handleGetSiteResearch(
       const page = pageOf(list, args, 50);
       value.findings = page.items.map((f) => presentFinding(f, reg, now));
       value.next_cursor = page.next;
+      if (args.cursor === undefined) warnings.push(...searchesReminders(searches.length));
     }
   }
+  if (warnings.length) value.warnings = warnings;
   if (args.detail === "overview" || args.detail === "card") {
     if (!plan) {
       throw new McpToolError("INVALID_ARGUMENTS", {
@@ -1834,8 +1846,12 @@ async function handleRecordFindings(
   const placeOf = (e: Record<string, unknown>) => places.get(String(e.ref)) ?? Number.MAX_SAFE_INTEGER;
   evidenceOut.sort((a, b) => placeOf(a) - placeOf(b));
 
-  // What a finding cites by a ref that names no evidence, or two pieces of it, is not for the server to guess
-  const refHelp = unusableRefHelp(intake.unusableRefs, (ref) => refToStored.get(ref)?.no);
+  // A ref that names no evidence, or more than one piece of it, is not for the server to guess
+  const refHelp = unusableRefHelp(
+    intake.unusableRefs,
+    (ref) => refToStored.get(ref)?.no,
+    (ref) => existingEvidence.some((e) => e.no === ref),
+  );
 
   const candidateFinding = currentFindings.find((f) => f.question === "directions.candidates");
   const candidateIds =
@@ -1852,9 +1868,10 @@ async function handleRecordFindings(
     !planQuestions.has(POSTS_QUESTION) ||
     !(await answerableData(ports, reg, [POSTS_QUESTION]))(POSTS_QUESTION);
 
-  const lookupEvidence = (ref: string): EvidenceLookup => {
-    const help = refHelp.sent.get(ref);
+  const lookupEvidence = (cited: string): EvidenceLookup => {
+    const help = refHelp.sent.get(cited);
     if (help !== undefined) return { found: false, detail: help };
+    const ref = refHelp.taken.get(cited) ?? cited;
     const detail = refRejected.get(ref);
     if (detail !== undefined) return { found: true, rejected: "INVALID_ARGUMENTS", detail };
     const newly = refToStored.get(ref);
@@ -1864,7 +1881,7 @@ async function handleRecordFindings(
     return { found: false };
   };
 
-  const resolveNo = (ref: string): string => refToStored.get(ref)?.no ?? ref;
+  const resolveNo = (ref: string): string => refToStored.get(refHelp.taken.get(ref) ?? ref)?.no ?? ref;
   // One result per finding of the call, in its order
   const findingsOut: Array<Record<string, unknown>> = [];
   for (const { index, finding_id, question, problems } of malformed.findings) {
@@ -1881,7 +1898,8 @@ async function handleRecordFindings(
   }
 
   let repeated = false;
-  const savedAsQuick: DraftProblem[] = [];
+  const savedAsQuick: number[] = [];
+  const reminders: DraftProblem[] = [];
   // Judgments last, in registry order, so each one records the inputs it was made on.
   const order = [...findingInputs.entries()].sort(
     ([, a], [, b]) => recordingRank(reg, a.question) - recordingRank(reg, b.question),
@@ -1910,7 +1928,6 @@ async function handleRecordFindings(
         continue;
       }
 
-      const rejections = await ports.siteResearch.countQuestionRejections(plan.id, input.question);
       // Read again for every finding: another card may have answered the question meanwhile.
       const stored = await ports.siteResearch.getFindings(plan.host);
       const validNow = stored.filter((f) => f.state === "valid");
@@ -1922,7 +1939,7 @@ async function handleRecordFindings(
       if (same) {
         // The very answer that stands, sent again after a lost reply.
         repeated = true;
-        if (same.extra?.partial === true) savedAsQuick.push(briefAnswerReminder(index));
+        if (same.extra?.partial === true) savedAsQuick.push(index);
         findingsOut[index] = {
           finding_id: same.findingId,
           question: same.question,
@@ -1966,25 +1983,34 @@ async function handleRecordFindings(
       const check = (finding: FindingInput) =>
         checkFinding(q, finding, {
           index,
-          rejectionLimitReached: rejections >= REJECTION_LIMIT,
           evidence: lookupEvidence,
           unnamedEvidence: refHelp.unnamed,
           candidateIds,
           postsSearched,
+          lost: intake.lost.findings.includes(index),
           unreadSources: unreadSourceTypes(reg, q, LEVEL_RANK[finding.level], outcomes),
         });
+      // Rejections since the answer that stands, each question and parameter by itself
+      const rejectedBefore = stored.filter(
+        (f) =>
+          f.state === "rejected" &&
+          f.planId === plan.id &&
+          f.question === q.id &&
+          f.param === param &&
+          (!current || f.recordedAt > current.recordedAt),
+      );
       let verdict = check(input);
       const brief = !verdict.accepted && intake.partial.includes(index) ? briefAnswer(q, input, current) : null;
       if (brief && check(brief).accepted) {
         verdict = { accepted: true };
         input = brief;
-        savedAsQuick.push(briefAnswerReminder(index));
+        savedAsQuick.push(index);
       }
 
       if (!verdict.accepted) {
-        const unchanged = stored.some(
-          (f) => f.state === "rejected" && f.planId === plan.id && f.question === q.id && f.extra?.content_sha === sha,
-        );
+        const unchanged = rejectedBefore.some((f) => f.extra?.content_sha === sha);
+        const times = rejectedBefore.length + 1;
+        if (!unchanged && verdict.counted && times >= MANY_REJECTIONS) reminders.push(rejectionsReminder(index, times, null));
         if (unchanged) {
           // The same words again: say so, and do not count it as another try.
           findingsOut[index] = {
@@ -2003,7 +2029,7 @@ async function handleRecordFindings(
           };
           continue;
         }
-        // A rejected finding is kept only to count how often its question was turned down.
+        // Kept to recognise it when it comes back unchanged, and to count how often the question did.
         if (verdict.counted) {
           await ports.siteResearch.writeFinding(plan.host, {
             layer: "private",
@@ -2102,6 +2128,10 @@ async function handleRecordFindings(
         result: "accepted",
         reason_code: null,
       };
+      reminders.push(...(verdict.reminders ?? []));
+      if (rejectedBefore.length >= MANY_REJECTIONS) {
+        reminders.push(rejectionsReminder(index, rejectedBefore.length, saved.version));
+      }
     }
   });
 
@@ -2139,7 +2169,14 @@ async function handleRecordFindings(
   const rejectedFindings = findingResults.filter((f) => f.result === "rejected").length;
   if (leftOut.length) notices.push(notice("PARTS_LEFT_OUT"));
   if (rejectedEvidence || rejectedFindings) notices.push(notice("PARTIAL_FAILURE"));
-  const warnings = [...leftOutReminders(leftOut), ...savedAsQuick, ...overLimitReminders(intake.overLimit)];
+  const warnings = [
+    ...leftOutReminders(leftOut),
+    ...savedAsQuick.map(briefAnswerReminder),
+    ...reminders,
+    ...takenRefReminders(refHelp.taken),
+    ...overLimitReminders(intake.overLimit),
+  ];
+  const cameBack = (index: number) => findingsOut[index]?.result === "rejected" || savedAsQuick.includes(index);
 
   return okOutcome(
     {
@@ -2148,6 +2185,7 @@ async function handleRecordFindings(
       card,
       summary: recordSummary({
         leftOut: leftOut.length,
+        lost: { findings: intake.lost.findings.some(cameBack), wrapUp: intake.lost.wrapUp },
         evidence: { saved: evidenceOut.length - rejectedEvidence, rejected: rejectedEvidence },
         findings: { saved: findingResults.length - rejectedFindings, rejected: rejectedFindings },
         leads: leadIds.length,
@@ -2155,7 +2193,7 @@ async function handleRecordFindings(
         wrapUp: wrapUp !== undefined,
       }),
       ...(warnings.length ? { warnings } : {}),
-      evidence: evidenceOut,
+      evidence: evidenceOut.map((e) => ({ ...e, ref: sentRefOf(intake, String(e.ref)) })),
       findings: findingResults,
       progress: {
         done: answered,
@@ -2287,12 +2325,13 @@ async function storeNotes(
 }
 
 /**
- * What is wrong with how a call names what to read: new lookups, or texts it already got by their
- * numbers. With neither, a question with text records gives everything it brought so far.
+ * What is wrong with how a call names what to read: new lookups, texts it already got by their numbers,
+ * or the next page of a lookup by its cursor. With none of them, a question with text records gives
+ * everything it brought so far.
  */
 export function querySelectionProblems(
   question: string,
-  given: { items: unknown; refs: unknown },
+  given: { items: unknown; refs: unknown; cursor?: unknown },
 ): Array<{ path: string; problem: string }> {
   if (given.items !== undefined && given.refs !== undefined) {
     return [{ path: "refs", problem: "send either items to look up or refs of posts already returned, not both" }];
@@ -2300,7 +2339,8 @@ export function querySelectionProblems(
   if (given.refs !== undefined && !hasTextRecords(question)) {
     return [{ path: "refs", problem: `only texts have refs; use it with question ${textQuestions().join(" or ")}` }];
   }
-  if (given.items === undefined && given.refs === undefined && !hasTextRecords(question)) {
+  const names = given.items !== undefined || given.refs !== undefined || readLookupCursor(given.cursor) !== null;
+  if (!names && !hasTextRecords(question)) {
     return [{ path: "items", problem: "required" }];
   }
   return [];
@@ -2380,30 +2420,27 @@ async function handleQueryDataSource(
   const question = String(args.question ?? "");
   const rawItems = (Array.isArray(args.items) ? args.items : []) as Array<Record<string, unknown>>;
   const refs = Array.isArray(args.refs) ? args.refs.map(String) : null;
-  const selection = querySelectionProblems(question, { items: args.items, refs: args.refs });
+  const selection = querySelectionProblems(question, { items: args.items, refs: args.refs, cursor: args.cursor });
   if (selection.length) throw new McpToolError("INVALID_ARGUMENTS", { fields: selection });
 
   const plan = await ports.siteResearch.findPlanById(planId);
   if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
   if (!isOpenPlanStatus(plan.status)) throw planEnded(plan);
 
-  const paramProblems = args.items === undefined ? [] : [...checkQueryItems(reg, question, rawItems)];
-  const paging = args.cursor !== undefined || args.limit !== undefined;
-  if (paging && args.items !== undefined && rawItems.length !== 1) {
-    paramProblems.push({
-      path: args.cursor !== undefined ? "cursor" : "limit",
-      problem: "paging works only with a single item",
+  // A cursor of a lookup goes on with it, whatever stands in `items`
+  const lookup = refs ? null : readLookupCursor(args.cursor);
+  const offset = lookup ? lookup.from : typeof args.cursor === "string" ? decodeCursor(args.cursor) : 0;
+  const badCursor = () =>
+    new McpToolError("INVALID_ARGUMENTS", {
+      fields: [cursorProblem(String(args.cursor), refs ? "refs" : args.items === undefined ? null : "items")],
     });
-  }
-  const offset = typeof args.cursor === "string" ? decodeCursor(args.cursor) : 0;
-  if (offset === null) {
-    paramProblems.push({ path: "cursor", problem: "not a cursor this server returned" });
-  }
+  if (offset === null || (args.cursor !== undefined && args.items !== undefined && !lookup)) throw badCursor();
+  const paramProblems = args.items === undefined || lookup ? [] : checkQueryItems(reg, question, rawItems);
   if (paramProblems.length) {
     throw new McpToolError("INVALID_ARGUMENTS", { fields: paramProblems });
   }
 
-  if (args.items === undefined) {
+  if (args.items === undefined && !lookup) {
     const findings = await ports.siteResearch.getFindings(plan.host);
     // A number names a text whichever query brought it, one asked again since included; without
     // numbers it is what the question has now
@@ -2414,7 +2451,7 @@ async function handleQueryDataSource(
       status: "done",
       plan_id: plan.id,
       question,
-      results: [readPosts(posts, refs, { from: offset ?? 0, limit: args.limit as number | undefined }, { question, about })],
+      results: [readPosts(posts, refs, { from: offset, limit: args.limit as number | undefined }, { question, about })],
       charged_credits: 0,
       plan: { spent_credits: credits(plan.spentUnits), max_credits: credits(plan.maxUnits), items_used: 0 },
     });
@@ -2422,22 +2459,21 @@ async function handleQueryDataSource(
 
   const shaOf = (params: Readonly<CanonicalParams>) =>
     createHash("sha256").update(stableParamsJson(params)).digest("hex");
+  const read = rawItems.map((item) => canonicalParams(item, { normalizeHost }));
   // The same query twice in one call is one query
   const bySha = new Map<string, CanonicalParams>();
-  for (const [idx, item] of rawItems.entries()) {
-    const res = canonicalParams(item, { normalizeHost });
-    if (!res.ok) {
+  for (const [idx, res] of read.entries()) {
+    if (res.ok) bySha.set(shaOf(res.params), res.params);
+    else if (!lookup) {
       throw new McpToolError("INVALID_ARGUMENTS", {
         fields: [{ path: `items[${idx}].${res.field}`, problem: res.problem }],
       });
     }
-    bySha.set(shaOf(res.params), res.params);
   }
-  const normalizedItems = [...bySha.values()];
 
   const qInfo = reg.questions.get(question)!;
   const page = {
-    from: offset ?? 0,
+    from: offset,
     size: typeof args.limit === "number" ? args.limit : DEFAULT_RECORDS_LIMIT,
   };
   const now = ports.clock.now();
@@ -2453,6 +2489,10 @@ async function handleQueryDataSource(
   );
   const storedFor = (params: Readonly<CanonicalParams>) =>
     answered.get(dataFindingId(question, shaOf(params)));
+  const goesOn = lookup && answered.get(lookup.lookup);
+  if (lookup && !goesOn?.extra?.params) throw badCursor();
+  const normalizedItems = goesOn ? [goesOn.extra!.params as CanonicalParams] : [...bySha.values()];
+  const notRead = goesOn ? read.filter((res) => !res.ok || storedFor(res.params) !== goesOn).length : 0;
   const freshItems = normalizedItems.filter((params) => !storedFor(params));
 
   const prices = await ports.billing.priceList(reg);
@@ -2491,19 +2531,22 @@ async function handleQueryDataSource(
 
   // Searches asked for together share one page of posts; what does not fit is in the index
   const maxChars = Math.floor(POSTS_PAGE_CHARS / Math.max(1, normalizedItems.length));
-  const paged = (records: readonly unknown[], params: Readonly<CanonicalParams>, read = true) => {
-    if (hasTextRecords(question)) {
-      return shownPosts(records as PostRecord[], read ? params : {}, {
-        from: page.from,
-        limit: args.limit as number | undefined,
-        maxChars,
-      });
-    }
+  const paged = (records: readonly unknown[], params: Readonly<CanonicalParams>, answeredIt = true) => {
     const end = page.from + page.size;
+    const shown = hasTextRecords(question)
+      ? shownPosts(records as PostRecord[], answeredIt ? params : {}, {
+          from: page.from,
+          limit: args.limit as number | undefined,
+          maxChars,
+        })
+      : {
+          records: records.slice(page.from, end),
+          total_records: records.length,
+          next_cursor: end < records.length ? encodeCursor(end) : null,
+        };
     return {
-      records: records.slice(page.from, end),
-      total_records: records.length,
-      next_cursor: end < records.length ? encodeCursor(end) : null,
+      ...shown,
+      next_cursor: lookupCursor(shown.next_cursor as string | null, dataFindingId(question, shaOf(params))),
     };
   };
   const formattedResults: Record<string, unknown>[] = [];
@@ -2604,12 +2647,14 @@ async function handleQueryDataSource(
     (f) => f.state === "valid" && f.planId === plan.id && f.question === question,
   );
   const itemsUsed = Math.max(planFindings.length, normalizedItems.length);
+  const warnings = unreadItemsReminders(notRead);
 
   return okOutcome(
     {
       status: "done",
       plan_id: plan.id,
       question,
+      ...(warnings.length ? { warnings } : {}),
       results: formattedResults,
       charged_credits: credits(totalCharged),
       plan: {

@@ -251,7 +251,6 @@ export interface SiteResearchPort {
   writeFinding(host: string, finding: NewFindingInput): Promise<StoredFinding>;
   /** Marks findings as superseded without a successor, because what they answered no longer applies. */
   retireFindings(host: string, findings: ReadonlyArray<{ findingId: string; version: number }>): Promise<void>;
-  countQuestionRejections(planId: string, question: string): Promise<number>;
   findOpenPlan(host: string): Promise<StoredPlan | null>;
   findPlanById(planId: string): Promise<StoredPlan | null>;
   findPlanByJti(jti: string): Promise<StoredPlan | null>;

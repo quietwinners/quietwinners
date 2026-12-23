@@ -38,6 +38,7 @@ export * from "./readerChecks.js";
 export * from "./recordInput.js";
 export * from "./registry.js";
 export * from "./researchChecks.js";
+export * from "./researchReads.js";
 export * from "./rules.js";
 export * from "./savedAnswers.js";
 export * from "./schema.js";
