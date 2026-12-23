@@ -1,4 +1,4 @@
-// What a check of a draft says back: what is wrong anywhere in the draft, and for the figures of this
+// What a check of a draft says back: what is wrong anywhere in the draft, and for the figures of the
 // call the values the server looked up. It never repeats the draft. An agent that gets its own words
 // back with every check starts cutting its figures to make the reply shorter.
 import type { Draft, DraftProblem, LengthEntry } from "./draft.js";
@@ -10,23 +10,48 @@ export interface CheckFindings {
   /** Ready to send: some of them point into the call and not into the draft. */
   warnings: DraftProblem[];
   lengths: readonly LengthEntry[];
-  shown: readonly ShownFigure[];
+  shown: ShownFigure[];
 }
 
-/** The reply to a check. `call` holds the figures sent this time; a save sends none. */
-export function checkReply(
+/**
+ * The result of a check as its `draft_id` keeps it, with every figure of the draft, for an agent that
+ * takes the draft over. The call that asked for the check gets `replyToCall` of it.
+ */
+export function checkResult(
   draft: Draft,
-  call: Pick<Draft, "figures">,
   { errors, warnings, lengths, shown }: CheckFindings,
 ): { errors: DraftProblem[]; warnings: DraftProblem[]; figures?: ShownFigure[]; lengths?: LengthEntry[] } {
-  const sent = new Set(call.figures?.map(({ id }) => id));
   return {
     errors: sameMistakesOnce(namedPaths(draft, errors)),
     warnings,
-    ...(sent.size ? { figures: shown.filter(({ id }) => sent.has(id)) } : {}),
+    ...(shown.length ? { figures: shown } : {}),
     ...(draft.one_pager || draft.chapters?.length ? { lengths: namedPaths(draft, lengths) } : {}),
   };
 }
+
+/**
+ * A result with only the figures its call has to hear about: the ones it sent, and any whose values are
+ * no longer those of the last check, because an answer they cite changed in between and the prose may
+ * still have the old number. `before` are the figures of that check. A result without figures, such as
+ * that of a save, stays as it is.
+ */
+export function replyToCall(
+  result: Readonly<Record<string, unknown>>,
+  call: Readonly<Record<string, unknown>>,
+  before: readonly ShownFigure[] = [],
+): Record<string, unknown> {
+  const { figures: all = [], ...rest } = result as { figures?: ShownFigure[] };
+  const sent = new Set((call.figures as Draft["figures"])?.map(({ id }) => id));
+  const last = new Map(before.map(({ id, shows }) => [id, valuesOf(shows)]));
+  const figures = all.flatMap(({ id, shows }) => {
+    const changed = shows && last.has(id) && last.get(id) !== valuesOf(shows);
+    return sent.has(id) || changed ? [{ id, ...(shows ? { shows } : {}) }] : [];
+  });
+  return figures.length ? { ...result, figures } : rest;
+}
+
+/** Values to compare. Labels are the draft's own words, which an edit may have changed. */
+const valuesOf = (shows: ShownFigure["shows"] = []) => JSON.stringify(shows.map(({ value, source }) => [value, source]));
 
 /**
  * Paths with their chapter or figure by name (`figures[visits].rows[2]`). Its position says nothing to

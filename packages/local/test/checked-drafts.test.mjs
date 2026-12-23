@@ -30,7 +30,7 @@ describe("only a checked draft can be saved", () => {
 
   /** Records the plans on sale, or that there are none, under one finding id. */
   let plansVersion = 0;
-  async function recordPlans(planId, found) {
+  async function recordPlans(planId, found, price = 19) {
     const reply = await call("record_findings", {
       plan_id: planId,
       card: "pricing",
@@ -46,7 +46,7 @@ describe("only a checked draft can be saved", () => {
             ? {
                 status: "supported",
                 claim_type: "verified",
-                value: [{ plan: "Starter", price: 19, currency: "USD", period: "month" }],
+                value: [{ plan: "Starter", price, currency: "USD", period: "month" }],
                 statement: "Starter is $19 a month.",
               }
             : {
@@ -231,9 +231,28 @@ describe("only a checked draft can be saved", () => {
     const fifth = await save(fourth.draft_id, { figures: [{ ...rivals, title: "Each rival gives something up" }] });
     assert.deepEqual(fifth.figures, [{ id: "rivals" }]);
 
+    // An agent that takes the draft over reads all of it by its id
+    const { result } = await call("get_task_result", { task_id: fourth.draft_id });
+    assert.deepEqual(result.figures, [price, rivals, voices].map(({ id, chapter, title }, i) => ({ id, chapter, title, ...(first.figures[i].shows && { shows: first.figures[i].shows }) })));
+    assert.deepEqual([result.ok, result.lengths], [true, fourth.lengths]);
+
     const written = ["gives something up", "Free with ads", "No phone app", "What people say", "Rivals charge", "easy to find", "small tool", "a month."];
     for (const reply of [first, second, third, fourth, fifth])
       for (const words of written) assert.equal(JSON.stringify(reply).includes(words), false, words);
+  });
+
+  it("brings back a figure whose values changed since the last check, and only once", async () => {
+    const { one_pager, chapters: [growth], figures, ...head } = complete("acme-changed");
+    const first = await call("save_teardown_report", { ...head, figures });
+    await recordPlans(direction.plan_id, true, 29);
+    const second = await save(first.draft_id, { one_pager });
+    const shows = [{ label: "Starter", value: "price: 29, currency: USD, period: month", source: evidenceId }];
+    assert.deepEqual([second.ok, second.figures], [true, [{ id: "price", shows }]]);
+    const third = await save(second.draft_id, { chapters: [growth] });
+    assert.equal(third.figures, undefined);
+    // The draft as it was checked first still tells what it showed then
+    assert.match(JSON.stringify((await call("get_task_result", { task_id: first.draft_id })).result.figures), /price: 19/);
+    await recordPlans(direction.plan_id, true);
   });
 
   it("says one mistake once, by the names of the figures and chapters it is in", async () => {

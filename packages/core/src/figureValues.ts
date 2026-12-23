@@ -54,11 +54,14 @@ export interface ShownValue {
 }
 
 /**
- * What a check tells of a figure. Words, constants and quotes are not in it: whoever wrote the draft
- * has them already. `shows` is missing when nothing is left.
+ * What a check tells of a figure. The words, constants and quotes in it are not in `shows`: whoever wrote
+ * the draft has them already. `shows` is missing when nothing is left.
  */
 export interface ShownFigure {
   id: string;
+  /** Where it belongs and what it is about, for an agent that takes the draft over. */
+  chapter?: string;
+  title?: string;
   shows?: ShownValue[];
 }
 
@@ -341,7 +344,7 @@ function resolveFigure<F extends CitedFinding>(
           path: `figures[${k}].rows[${r}].cells[${c}].ref`,
           problem:
             result.longList && CELLS_ONLY_KINDS.has(figure.kind)
-              ? `a ${figure.kind} takes one value here and this is a list; cite a finding that is one value, or leave the row out`
+              ? `a ${figure.kind} takes one value here and this is a list; cite a finding that is one value`
               : result.problem,
         });
         return null;
@@ -432,7 +435,8 @@ export async function resolveDraftFigures<F extends CitedFinding>(
       out.problems.length === before &&
         !shape.some((problem) => problem.path === path || problem.path.startsWith(`${path}.`)),
     );
-    out.shown.push({ id: draft.id, ...(shows.length ? { shows } : {}) });
+    const { id, chapter, title } = draft;
+    out.shown.push({ id, chapter, title, ...(shows.length ? { shows } : {}) });
   }
   if (Object.keys(blockRefs).length) out.dataBlocks.refs = blockRefs;
   return out;

@@ -6062,7 +6062,7 @@
               "maxLength": 64
             },
             "draft_id": {
-              "description": "Id of a draft from an earlier reply. With changes it is corrected and checked again; with only `plan_id` and `idempotency_key` it is saved. Leave it out for a first draft.",
+              "description": "Id of a draft from an earlier reply. With changes it is corrected and checked again; with only `plan_id` and `idempotency_key` it is saved. Leave it out for a first draft. To go on with a draft another agent began, read it first: `get_task_result` with this id as `task_id` lists all its figures and chapters.",
               "type": "string",
               "minLength": 1,
               "maxLength": 64
@@ -6228,7 +6228,7 @@
               }
             },
             "figures": {
-              "description": "Structured charts, tables, quote cards, media, and data blocks placed in chapters. Check `figures` alone first so the server resolves numbers before you write prose. With `draft_id`, send only the figures to add or replace. The reply lists the figures of this call, each with the values the server looked up (`shows`). What you wrote or quoted is not sent back, so a figure of words alone comes back as its `id`.",
+              "description": "Structured charts, tables, quote cards, media, and data blocks placed in chapters. Check `figures` alone first so the server resolves numbers before you write prose. With `draft_id`, send only the figures to add or replace. The reply lists the figures of this call, and any other whose values changed since the last check, with the values the server looked up (`shows`). What you wrote or quoted is not sent back: a figure of words alone comes back as its `id`, and so does a `data_block`, which is filled in when the report is saved.",
               "type": "array",
               "maxItems": 40,
               "items": {
@@ -6311,7 +6311,7 @@
                           "maxLength": 80
                         },
                         "cells": {
-                          "description": "Ordered cells for this row; each cell sets exactly one of `ref` (finding, data question, or quote evidence), `text` (non-numeric label; disallowed in numeric figures `kpis`, `bars`, `line`, `share`, `change`, or `calc`), or `value` (positive constant, allowed only in `calc` rows). A `build_plan` row takes one `text` cell, which says more about the step or gives the condition of a `gate`, and `ref` cells for its sources.",
+                          "description": "Ordered cells for this row; each cell sets exactly one of `ref` (finding, data question, or quote evidence), `text` (non-numeric label; disallowed in numeric figures `kpis`, `bars`, `line`, `share`, `change`, or `calc`), or `value` (positive constant, allowed only in `calc` rows). A `build_plan` row takes one `text` cell, which says more about the step or gives the condition of a `gate`, and `ref` cells for its sources, which may be lists.",
                           "type": "array",
                           "maxItems": 8,
                           "items": {
@@ -6768,6 +6768,12 @@
                       "id": {
                         "type": "string"
                       },
+                      "chapter": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
                       "shows": {
                         "type": "array",
                         "items": {
@@ -6972,12 +6978,12 @@
       "definition": {
         "name": "get_task_result",
         "title": "Fetch a background task result",
-        "description": "Check the status or final result of a slow Quiet Winners tool call using its `task_id`. Read-only and spends no credits.\n\nUse this to pick up a result that was not ready yet: a slow tool (`lookup_site_traffic`, `query_data_source`, `query_site_data`, `record_findings`, `run_site_judgment`, or `save_teardown_report`) returned `status` `pending`, or `confirm_teardown_plan` returned `status` `collecting`. Use it too to reread a finished `query_data_source` or `query_site_data` reply: calling the tool again would charge again. Do not mix up `task_id` with `plan_id`. A task can be read for 24 hours after it starts, then answers `TASK_NOT_FOUND`.\n\nThe call waits for the result for up to about 20 seconds, so call it as soon as you have nothing else to do, without waiting first. Returns `status` `done` (`tool`, `result`) or, when the task needs longer still, `pending` (`progress`): then call again. A task that failed comes back as an error with the code and reason of the tool that started it, and `task_id` and `tool` in `data`: reading it again gives the same answer. On `TASK_NOT_STARTED`, stop and tell the user. While `confirm_teardown_plan` collects data, inspect the homepage and pricing page first.",
+        "description": "Check the status or final result of a slow Quiet Winners tool call using its `task_id`. Read-only and spends no credits.\n\nUse this to pick up a result that was not ready yet: a slow tool (`lookup_site_traffic`, `query_data_source`, `query_site_data`, `record_findings`, `run_site_judgment`, or `save_teardown_report`) returned `status` `pending`, or `confirm_teardown_plan` returned `status` `collecting`. Use it too to reread a finished `query_data_source` or `query_site_data` reply: calling the tool again would charge again. With the `draft_id` of a report draft it lists all figures and chapters the draft holds. Do not mix up `task_id` with `plan_id`. A task can be read for 24 hours after it starts, then answers `TASK_NOT_FOUND`.\n\nThe call waits for the result for up to about 20 seconds, so call it as soon as you have nothing else to do, without waiting first. Returns `status` `done` (`tool`, `result`) or, when the task needs longer still, `pending` (`progress`): then call again. A task that failed comes back as an error with the code and reason of the tool that started it, and `task_id` and `tool` in `data`: reading it again gives the same answer. On `TASK_NOT_STARTED`, stop and tell the user. While `confirm_teardown_plan` collects data, inspect the homepage and pricing page first.",
         "inputSchema": {
           "type": "object",
           "properties": {
             "task_id": {
-              "description": "Background task id from a slow tool call or `confirm_teardown_plan`. Not a `plan_id`.",
+              "description": "Background task id from a slow tool call or `confirm_teardown_plan`, or the `draft_id` of a report draft. Not a `plan_id`.",
               "type": "string",
               "minLength": 1,
               "maxLength": 64
@@ -7137,7 +7143,7 @@
           "RATE_LIMITED",
           "INTERNAL_ERROR"
         ],
-        "local_description": "Check the status or final result of a slow Quiet Winners tool call on this self-hosted server using its `task_id`. Read-only and spends no credits.\n\nUse this to pick up a result that was not ready yet: a slow tool (`query_data_source`, `query_site_data`, `record_findings`, `run_site_judgment`, or `save_teardown_report`) returned `status` `pending`, or `confirm_teardown_plan` returned `status` `collecting`. Do not mix up `task_id` with `plan_id`. A request sent to Quiet Winners with a data key can be read for 24 hours, then answers `TASK_NOT_FOUND`.\n\nThe call waits for the result for up to about 20 seconds, so call it without waiting first. Returns `status` `done` (`tool`, `result`) or, when the task needs longer still, `pending` (`progress`): then call again. A task that failed comes back as an error with the code and reason of the tool that started it, and `task_id` and `tool` in `data`: reading it again gives the same answer. On `TASK_NOT_STARTED`, stop and tell the user. The finished `result` of `confirm_teardown_plan` lists each source in `collected`, with failure reasons in `note`.",
+        "local_description": "Check the status or final result of a slow Quiet Winners tool call on this self-hosted server using its `task_id`. Read-only and spends no credits.\n\nUse this to pick up a result that was not ready yet: a slow tool (`query_data_source`, `query_site_data`, `record_findings`, `run_site_judgment`, or `save_teardown_report`) returned `status` `pending`, or `confirm_teardown_plan` returned `status` `collecting`. With the `draft_id` of a report draft it lists all figures and chapters the draft holds. Do not mix up `task_id` with `plan_id`. A request sent to Quiet Winners with a data key can be read for 24 hours, then answers `TASK_NOT_FOUND`.\n\nThe call waits for the result for up to about 20 seconds, so call it without waiting first. Returns `status` `done` (`tool`, `result`) or, when the task needs longer still, `pending` (`progress`): then call again. A task that failed comes back as an error with the code and reason of the tool that started it, and `task_id` and `tool` in `data`: reading it again gives the same answer. On `TASK_NOT_STARTED`, stop and tell the user. The finished `result` of `confirm_teardown_plan` lists each source in `collected`, with failure reasons in `note`.",
         "notices": [
           "TASK_NOT_STARTED"
         ],

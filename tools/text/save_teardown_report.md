@@ -27,7 +27,7 @@ Stable key (8-64 characters) for this report. Checks do not use it up. Reuse the
 
 ### draft_id
 
-Id of a draft from an earlier reply. With changes it is corrected and checked again; with only `plan_id` and `idempotency_key` it is saved. Leave it out for a first draft.
+Id of a draft from an earlier reply. With changes it is corrected and checked again; with only `plan_id` and `idempotency_key` it is saved. Leave it out for a first draft. To go on with a draft another agent began, read it first: `get_task_result` with this id as `task_id` lists all its figures and chapters.
 
 ### edits
 
@@ -111,7 +111,7 @@ Optional one-sentence takeaway adding a point the body does not already sum up.
 
 ### figures
 
-Structured charts, tables, quote cards, media, and data blocks placed in chapters. Check `figures` alone first so the server resolves numbers before you write prose. With `draft_id`, send only the figures to add or replace. The reply lists the figures of this call, each with the values the server looked up (`shows`). What you wrote or quoted is not sent back, so a figure of words alone comes back as its `id`.
+Structured charts, tables, quote cards, media, and data blocks placed in chapters. Check `figures` alone first so the server resolves numbers before you write prose. With `draft_id`, send only the figures to add or replace. The reply lists the figures of this call, and any other whose values changed since the last check, with the values the server looked up (`shows`). What you wrote or quoted is not sent back: a figure of words alone comes back as its `id`, and so does a `data_block`, which is filled in when the report is saved.
 
 ### figures[].id
 
@@ -151,7 +151,7 @@ Short label for the row (such as a metric, channel, step, or rival).
 
 ### figures[].rows[].cells
 
-Ordered cells for this row; each cell sets exactly one of `ref` (finding, data question, or quote evidence), `text` (non-numeric label; disallowed in numeric figures `kpis`, `bars`, `line`, `share`, `change`, or `calc`), or `value` (positive constant, allowed only in `calc` rows). A `build_plan` row takes one `text` cell, which says more about the step or gives the condition of a `gate`, and `ref` cells for its sources.
+Ordered cells for this row; each cell sets exactly one of `ref` (finding, data question, or quote evidence), `text` (non-numeric label; disallowed in numeric figures `kpis`, `bars`, `line`, `share`, `change`, or `calc`), or `value` (positive constant, allowed only in `calc` rows). A `build_plan` row takes one `text` cell, which says more about the step or gives the condition of a `gate`, and `ref` cells for its sources, which may be lists.
 
 ### figures[].rows[].cells[].ref
 

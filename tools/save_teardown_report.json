@@ -242,6 +242,8 @@
               "type": "object",
               "properties": {
                 "id": { "type": "string" },
+                "chapter": { "type": "string" },
+                "title": { "type": "string" },
                 "shows": {
                   "type": "array",
                   "items": {

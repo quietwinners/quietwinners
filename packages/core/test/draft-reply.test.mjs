@@ -4,11 +4,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  checkReply,
+  checkResult,
   defaultRegistry,
   evidenceInfo,
   namedPaths,
   readerProblems,
+  replyToCall,
   resolveDraftFigures,
   sameMistakesOnce,
   textProblems,
@@ -42,7 +43,9 @@ const figure = (id, kind, extra) => ({ id, chapter: "growth", kind, title: `Titl
 const shownOf = async (...figures) => {
   const { shown, problems } = await resolveDraftFigures(context, figures, [], blockData);
   assert.deepEqual(problems, []);
-  return shown;
+  // Its place and title are for an agent that takes the draft over, and stay out of the reply to a call
+  assert.deepEqual(shown.map(({ chapter, title }) => [chapter, title]), figures.map(({ chapter, title }) => [chapter, title]));
+  return shown.map(({ chapter, title, ...figure }) => figure);
 };
 
 test("a check gives the values the server looked up, and no word, constant or quote of the draft", async () => {
@@ -113,13 +116,17 @@ test("a step of a build plan may rest on a list, because the page prints none of
   assert.equal(figures[0].resolved.cells[0][1].source, "e1");
 
   // Anywhere else a list still needs its rows, and where a figure has none the advice is another
-  const listIn = async (kind) => {
-    const { problems } = await resolveDraftFigures(context, [figure("t", kind, { rows: [{ label: "Row", cells: [{ ref: "f:terms" }] }] })], [], blockData);
+  const refused = async (kind, ref) => {
+    const { problems } = await resolveDraftFigures(context, [figure("t", kind, { rows: [{ label: "Row", cells: [{ ref }] }] })], [], blockData);
     assert.deepEqual(problems.map(({ code, path }) => [code, path]), [["UNRESOLVED_REF", "figures[0].rows[0].cells[0].ref"]], kind);
     return problems[0].problem;
   };
-  for (const kind of ["table", "probe_log", "kpis", "bars", "line", "share"]) assert.match(await listIn(kind), /put it in the figure's refs/);
-  for (const kind of ["change", "calc"]) assert.match(await listIn(kind), new RegExp(`^a ${kind} takes one value here and this is a list; cite a finding that is one value`));
+  for (const kind of ["table", "probe_log", "kpis", "bars", "line", "share"])
+    assert.match(await refused(kind, "f:terms"), /put it in the figure's refs/);
+  for (const kind of ["change", "calc"]) {
+    assert.equal(await refused(kind, "f:terms"), `a ${kind} takes one value here and this is a list; cite a finding that is one value`);
+    assert.match(await refused(kind, "f:gone"), /^no valid finding has the ID gone/);
+  }
 });
 
 const section = (body) => ({ heading: "Heading", body });
@@ -137,28 +144,55 @@ const FOUND = {
   errors: [{ code: "UNKNOWN_EVIDENCE", path: "chapters[1].sections[0].body", problem: "e9 is not yours" }],
   warnings: [{ code: "PART_LEFT_OUT", path: "figures[1]", problem: "left out" }],
   lengths: [{ path: "chapters[1]", count: 1, unit: "words", soft_limit: 1100, hard_limit: 5500 }],
-  shown: [{ id: "rivals" }, { id: "visits" }, { id: "terms", shows: [{ label: "word game", value: "900" }] }],
+  shown: [
+    { id: "rivals", chapter: "growth", title: "Rivals" },
+    { id: "visits", chapter: "growth", title: "Visits" },
+    { id: "terms", chapter: "growth", title: "Terms", shows: [{ label: "word game", value: "900", source: "e1" }] },
+  ],
 };
 
-test("a reply lists the figures of its call, not all figures of the draft", () => {
-  const ids = (call) => checkReply(DRAFT, call, FOUND).figures?.map(({ id }) => id);
-  assert.deepEqual(ids(DRAFT), ["rivals", "visits", "terms"]);
-  assert.deepEqual(ids({ figures: [DRAFT.figures[2]] }), ["terms"]);
-  assert.deepEqual(checkReply(DRAFT, { figures: [DRAFT.figures[2]] }, FOUND).figures, [FOUND.shown[2]]);
+test("the result of a check has every figure of the draft; the reply to its call has the ones it sent, without their titles", () => {
+  const result = checkResult(DRAFT, FOUND);
+  assert.deepEqual(result.figures, FOUND.shown);
+  const reply = replyToCall(result, DRAFT);
+  assert.deepEqual(reply.figures, [{ id: "rivals" }, { id: "visits" }, { id: "terms", shows: FOUND.shown[2].shows }]);
+  assert.deepEqual(Object.keys(reply), Object.keys(result));
+  assert.deepEqual(replyToCall(result, { figures: [DRAFT.figures[2]] }).figures, [reply.figures[2]]);
   // Chapters alone, sentences alone, and a save bring no figure
-  for (const call of [{ chapters: DRAFT.chapters }, { edits: [] }, { figures: [] }, {}])
-    assert.equal("figures" in checkReply(DRAFT, call, FOUND), false);
+  for (const call of [{ chapters: DRAFT.chapters }, { edits: [] }, { figures: [] }, {}]) {
+    const { figures: _all, ...rest } = result;
+    assert.deepEqual(replyToCall(result, call, FOUND.shown), rest);
+  }
+  // Nor does a call that is still running, or done saving
+  for (const other of [{ status: "pending", task_id: "task_1" }, { status: "saved", url: "https://a.example/" }])
+    assert.deepEqual(replyToCall(other, DRAFT, FOUND.shown), other);
+});
+
+test("a figure whose values changed since the last check comes back though the call did not send it", () => {
+  const result = checkResult(DRAFT, FOUND);
+  const before = (shows, id = "terms") => replyToCall(result, { edits: [] }, [{ id, ...(shows && { shows }) }]).figures;
+  const [now] = FOUND.shown[2].shows;
+  assert.deepEqual(before([{ ...now, value: "700" }]), [{ id: "terms", shows: [now] }]);
+  assert.deepEqual(before([{ ...now, source: "e2" }]), [{ id: "terms", shows: [now] }]);
+  // An answer that has come in since: the figure had nothing to show before
+  assert.deepEqual(before(undefined), [{ id: "terms", shows: [now] }]);
+  assert.equal(before([now]), undefined);
+  // A label is the draft's own word, and a figure the last check did not have is nothing that changed
+  assert.equal(before([{ ...now, label: "Word games" }]), undefined);
+  assert.equal(before([{ ...now, value: "700" }], "other"), undefined);
+  // Values that are gone are errors, which say so themselves
+  assert.equal(replyToCall(result, { edits: [] }, [{ id: "rivals", shows: [now] }]).figures, undefined);
 });
 
 test("errors and lengths name their chapter or figure; warnings go out as they come", () => {
-  const reply = checkReply(DRAFT, {}, FOUND);
+  const reply = checkResult(DRAFT, { ...FOUND, shown: [] });
   assert.deepEqual(Object.keys(reply), ["errors", "warnings", "lengths"]);
   assert.deepEqual(reply.errors, [{ ...FOUND.errors[0], path: "chapters[growth].sections[0].body" }]);
   // This one points into the call, where figure 1 may be another than in the draft
   assert.deepEqual(reply.warnings, FOUND.warnings);
   assert.deepEqual(reply.lengths, [{ ...FOUND.lengths[0], path: "chapters[growth]" }]);
   const { one_pager: _pager, chapters: _chapters, ...figuresOnly } = DRAFT;
-  assert.equal("lengths" in checkReply(figuresOnly, figuresOnly, FOUND), false);
+  assert.equal("lengths" in checkResult(figuresOnly, FOUND), false);
 });
 
 test("only the chapter or figure a path starts with is named, and only when the draft has it", () => {
@@ -202,7 +236,7 @@ test("scores without their reasons are one problem", () => {
   const scored = ["demand", "growth"].map((key) => ({ ...finding(key, `scores.${key}`, 4), asOf: "2026-11-20", level: "deep" }));
   const draft = { ...DRAFT, include_scorecard: true };
   const answers = { reg: context.reg, findings: scored, now: new Date("2026-12-01T00:00:00Z") };
-  const { errors } = checkReply(draft, draft, { ...FOUND, errors: readerProblems(draft, new Set(), answers) });
+  const { errors } = checkResult(draft, { ...FOUND, errors: readerProblems(draft, new Set(), answers) });
   assert.deepEqual(errors.map(({ code, path }) => [code, path]), [["SCORE_BASIS_MISSING", "score_basis.demand"]]);
   assert.match(errors[0].problem, /\(the same in score_basis\.growth\)$/);
 });
@@ -214,7 +248,7 @@ test("figures nobody placed are one problem, and those of a chapter still to com
     { ...figure("prices", "table"), chapter: "demand" },
   ];
   const draft = { ...DRAFT, one_pager: undefined, chapters, figures };
-  const { errors } = checkReply(draft, draft, { ...FOUND, errors: textProblems(draft, new Set()) });
+  const { errors } = checkResult(draft, { ...FOUND, errors: textProblems(draft, new Set()) });
   assert.deepEqual(errors.map(({ code, path }) => [code, path]), [["FIGURE_NOT_PLACED", "figures[visits]"]]);
   assert.match(errors[0].problem, /\(the same in figures\[terms\], figures\[rivals\]\)$/);
 });
