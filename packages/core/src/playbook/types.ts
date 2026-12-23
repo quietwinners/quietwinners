@@ -182,7 +182,8 @@ export interface PlaybookHowTo {
 
 export interface PlaybookSource {
   ref: string;
-  title: string;
+  /** Title as it stands on the page. Left out when there is none: readers then see the publisher and the address. */
+  title?: string;
   author: string;
   publisher: string;
   url: string | null;
@@ -198,7 +199,7 @@ export interface PlaybookSource {
 /** Corrects the details of a source already listed, found by `ref`. The page it points to never changes. */
 export interface PlaybookSourceUpdate {
   ref: string;
-  title?: string;
+  title?: string | null;
   author?: string;
   publisher?: string;
   locator?: string | null;

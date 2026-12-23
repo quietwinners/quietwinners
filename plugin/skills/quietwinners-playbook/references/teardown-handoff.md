@@ -34,5 +34,5 @@ When offering reusable playbooks right after delivering a teardown report or cha
 ## 3. Site Research evidence and verification
 
 - Grade verified teardown evidence as `L3` (`origin` `observed_external`) unless a cited primary source justifies a different level per [playbook-rubric.md](playbook-rubric.md) §5. Attach the verified site in `proof` (`site`, `verified_at`, `data_sources` `site_research` or `official_report`) with verbatim original-language `quotes`. Never create brand-bound case entries.
-- **Public evidence pages**: put the original page `url` in `sources[]` with the verbatim quote recorded in Site Research.
+- **Public evidence pages**: put the original page `url` in `sources[]` with the verbatim quote recorded in Site Research. When that evidence has no title, open the page and copy it; if you cannot, leave `title` out.
 - **Automatic data and hands-on findings with no public page**: set `sources[].url` to `null` with a clear `locator` (for example, the site, question, and observation date in Site Research) and pass the exact recorded Site Research excerpts to verification per [reviewer-brief.md](reviewer-brief.md).

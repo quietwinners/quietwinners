@@ -298,7 +298,7 @@ Unique citation identifier (R1, R2, R3, ...).
 
 ### content.sources[].title
 
-Original title of the article, post, doc, or note.
+Title of the article, post, doc, or note, as it stands there. Leave it out when there is none or you could not open the page, and never make one up from the URL: the page then shows the publisher and the address.
 
 ### content.sources[].author
 

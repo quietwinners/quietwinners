@@ -24,6 +24,7 @@ import { ArrowLeft, ShieldAlert } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
 
 import { RendererLink, sanitizeRendererHref, useRendererContext } from "../../i18n.js";
+import { displayUrl, iconHost } from "../../urls.js";
 import type {
   PlaybookCardViewProps,
   PlaybookSummaryData,
@@ -109,16 +110,21 @@ export function PlaybookDetailBody({
       sourceRecords.set(refKey, src);
       const publishedAt = asTrimmedText(src.published_at);
       const url = sanitizeRendererHref(asTrimmedText(src.url) || null, true);
+      const title = asTrimmedText(src.title);
+      const author = asTrimmedText(src.author);
+      const publisher = asTrimmedText(src.publisher);
+      // A source without a title of its own goes by who published it, with its address below.
+      const name = title || publisher || iconHost(url) || refKey;
       entries.set(refKey, {
         no: idx + 1,
         refKey,
         ids: [refKey],
-        title: asTrimmedText(src.title) || refKey,
+        title: name,
         url,
         host: hostFromUrl(url),
-        // The logo already says where it was published.
         meta: [
-          asTrimmedText(src.author) || asTrimmedText(src.publisher),
+          // The logo already says where it was published.
+          ...(title ? [author || publisher] : [displayUrl(url), author].filter((bit) => bit !== name)),
           url ? "" : asTrimmedText(src.locator),
           publishedAt ? formatters.formatDate(publishedAt) : "",
         ].filter(Boolean),

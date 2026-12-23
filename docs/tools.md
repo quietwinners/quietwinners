@@ -335,7 +335,7 @@ Annotations: readOnlyHint false, destructiveHint true, idempotentHint false, ope
 | `items[].country` | string | no | pattern `^[A-Z]{2}$` | Two-letter uppercase ISO country code (such as US or GB). Used with `demand_terms.volume`. |
 | `items[].language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | BCP 47 language tag (such as en or ja). Used with `demand_terms.volume`. |
 | `items[].name` | string | no | up to 100 characters | Founder name (with `social.founder_accounts` alongside `url`), or advertiser name when fixing `ads.libraries`. |
-| `items[].url` | string | no | up to 2048 characters; pattern `^https?://\S+$` | Founder homepage or social URL (with `social.founder_accounts` alongside `name`), a Reddit post or YouTube video to read with its comments (alone, with `social.mentions`), or exact page/account URL when fixing an automatic source. |
+| `items[].url` | string | no | up to 2048 characters; pattern `^https?://\S+$` | With `social.founder_accounts`, alongside `name`: the founder's X or TikTok profile, or a personal site that links to one. Followers are counted on X and TikTok only. On any other platform a query just checks that the profile is there, so open it yourself instead. With `social.mentions`, alone: a Reddit post or YouTube video to read with its comments. When fixing an automatic source: the exact page or account. |
 | `items[].query` | string | no | up to 200 characters | Search string for community mentions: the product name without its domain suffix, the name plus refund or cancel, a rival, or how people describe the need. Used with `social.mentions`. |
 | `items[].platform` | one of `reddit`, `x`, `youtube`, `tiktok`, `hacker_news` | no |  | Platform to search with `social.mentions`: `reddit`, `x`, `youtube`, `tiktok` or `hacker_news`. One search covers one platform. |
 | `items[].since` | string | no |  | Earliest date (YYYY-MM-DD) for the mentions search. Choose it for the question instead of copying an example: the month a site launched to see how it started, or the last half year to see what people say now. Used with `social.mentions`. |
@@ -345,7 +345,7 @@ Annotations: readOnlyHint false, destructiveHint true, idempotentHint false, ope
 
 On a self-hosted server these parameters read:
 
-- `items[].url`: Founder homepage or social URL (with `social.founder_accounts` alongside `name`), a Reddit post or YouTube video to read with its comments (alone, with `social.mentions`; only a Quiet Winners data key reads it), or exact page/account URL when fixing an automatic source.
+- `items[].url`: With `social.founder_accounts`, alongside `name` (only a Quiet Winners data key answers it): the founder's X or TikTok profile, or a personal site that links to one. Followers are counted on X and TikTok only; open profiles on other platforms yourself. With `social.mentions`, alone: a Reddit post or YouTube video to read with its comments (only a Quiet Winners data key reads it). When fixing an automatic source: the exact page or account.
 - `items[].platform`: Platform to search with `social.mentions`: `hacker_news` is free; `reddit`, `x`, `youtube` and `tiktok` need one of your own data keys. A web search key gives only an excerpt of each post.
 - `cursor`: Opaque `next_cursor` token to paginate one item's `records`. Use only when `items` has one entry.
 
@@ -1033,7 +1033,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.how_to.steps[].examples[].style` | one of `prose`, `code`, `null` | no |  | Optional rendering style for `snippet`: `prose` or `code`. |
 | `content.sources` | array of object | no |  | Source records for the exact pages where each quoted sentence appears. Every `ref` cited in `quotes` must point to the page that actually contains that quote (never attribute a quote taken from a retelling to a different site's URL). |
 | `content.sources[].ref` | string | yes |  | Unique citation identifier (R1, R2, R3, ...). |
-| `content.sources[].title` | string | yes |  | Original title of the article, post, doc, or note. |
+| `content.sources[].title` | string or null | no |  | Title of the article, post, doc, or note, as it stands there. Leave it out when there is none or you could not open the page, and never make one up from the URL: the page then shows the publisher and the address. |
 | `content.sources[].author` | string or null | no |  | Author or handle (auto-filled for private first-party or synthesis notes when omitted). |
 | `content.sources[].publisher` | string or null | no |  | Publisher or platform name (auto-filled for private first-party or synthesis notes when omitted). |
 | `content.sources[].url` | string or null | no |  | Public http(s) URL, or null when offline or internal (requires `locator`). |
@@ -1235,7 +1235,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.how_to.steps[].examples[].style` | one of `prose`, `code`, `null` | no |  | Snippet style. |
 | `content.sources` | array of object | no |  | Grounded source records read from the original pages. |
 | `content.sources[].ref` | string | yes |  | Unique citation id (R1, R2, ...). |
-| `content.sources[].title` | string | yes |  | Original title of the source. |
+| `content.sources[].title` | string or null | no |  | Title of the source as it stands there. Leave it out when there is none, and never make one up from the URL. |
 | `content.sources[].author` | string or null | no |  | Author or handle. |
 | `content.sources[].publisher` | string or null | no |  | Publisher or platform name. |
 | `content.sources[].url` | string or null | no |  | http(s) URL, or null (with `locator`). |
@@ -1400,7 +1400,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.update_steps[].examples[].style` | one of `prose`, `code`, `null` | no |  |  |
 | `patch.append_sources` | array of object | no |  | New source records to append using unused ref ids (R2, R3, ...). Same fields as `content.sources`. |
 | `patch.append_sources[].ref` | string | yes |  |  |
-| `patch.append_sources[].title` | string | yes |  |  |
+| `patch.append_sources[].title` | string or null | no |  |  |
 | `patch.append_sources[].author` | string or null | no |  |  |
 | `patch.append_sources[].publisher` | string or null | no |  |  |
 | `patch.append_sources[].url` | string or null | no |  |  |
@@ -1413,7 +1413,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.append_sources[].note` | string or null | no |  |  |
 | `patch.update_sources` | array of object | no |  | Corrections to existing sources, matched by `ref`; send only the fields that change, and null to clear an optional one. Same fields as `content.sources`. |
 | `patch.update_sources[].ref` | string | yes |  |  |
-| `patch.update_sources[].title` | string | no |  |  |
+| `patch.update_sources[].title` | string or null | no |  |  |
 | `patch.update_sources[].author` | string | no |  |  |
 | `patch.update_sources[].publisher` | string | no |  |  |
 | `patch.update_sources[].locator` | string or null | no |  |  |
@@ -1662,7 +1662,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.update_steps[].examples[].style` | one of `prose`, `code`, `null` | no |  |  |
 | `patch.append_sources` | array of object | no |  | New source records to append using unused ref ids (R2, R3, ...). |
 | `patch.append_sources[].ref` | string | yes |  | Unique unused citation id. |
-| `patch.append_sources[].title` | string | yes |  | Source title. |
+| `patch.append_sources[].title` | string or null | no |  | Source title, copied from the page. Leave it out when there is none. |
 | `patch.append_sources[].author` | string or null | no |  | Author or handle. |
 | `patch.append_sources[].publisher` | string or null | no |  | Publisher or platform. |
 | `patch.append_sources[].url` | string or null | no |  | http(s) URL, or null. |
@@ -1675,7 +1675,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.append_sources[].note` | string or null | no |  | Optional AI-facing provenance note (never shown on the page). |
 | `patch.update_sources` | array of object | no |  | Corrections to existing sources, matched by `ref`; send only the fields that change, and null to clear an optional one. Same fields as `patch.append_sources`. |
 | `patch.update_sources[].ref` | string | yes |  |  |
-| `patch.update_sources[].title` | string | no |  |  |
+| `patch.update_sources[].title` | string or null | no |  |  |
 | `patch.update_sources[].author` | string | no |  |  |
 | `patch.update_sources[].publisher` | string | no |  |  |
 | `patch.update_sources[].locator` | string or null | no |  |  |
@@ -1875,7 +1875,7 @@ Annotations: readOnlyHint false, destructiveHint true, idempotentHint false, ope
 | `params.country` | string | no | pattern `^[A-Z]{2}$` | Two-letter ISO country code for the requested question. |
 | `params.language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | Language code for the requested question. |
 | `params.name` | string | no | up to 100 characters | Person, brand, or advertiser name for the requested question. |
-| `params.url` | string | no | up to 2048 characters; pattern `^https?://\S+$` | Exact public page, store, or profile URL for the requested question. With `social.mentions`, a Reddit post to read with its comments, sent alone. |
+| `params.url` | string | no | up to 2048 characters; pattern `^https?://\S+$` | Exact public page, store, or profile URL for the requested question. With `social.founder_accounts`, an X or TikTok profile or a personal site: followers on other platforms are not counted. With `social.mentions`, a Reddit post to read with its comments, sent alone. |
 | `params.query` | string | no | up to 200 characters | Search query string for the requested question. |
 | `params.platform` | one of `reddit`, `x`, `youtube`, `tiktok`, `hacker_news` | no |  | Platform to search for the requested question: `reddit`, `x`, `youtube`, `tiktok` or `hacker_news`. |
 | `params.since` | string | no |  | Earliest YYYY-MM-DD date to include. |

@@ -67,7 +67,7 @@ Founder name (with `social.founder_accounts` alongside `url`), or advertiser nam
 
 ### items[].url
 
-Founder homepage or social URL (with `social.founder_accounts` alongside `name`), a Reddit post or YouTube video to read with its comments (alone, with `social.mentions`), or exact page/account URL when fixing an automatic source.
+With `social.founder_accounts`, alongside `name`: the founder's X or TikTok profile, or a personal site that links to one. Followers are counted on X and TikTok only. On any other platform a query just checks that the profile is there, so open it yourself instead. With `social.mentions`, alone: a Reddit post or YouTube video to read with its comments. When fixing an automatic source: the exact page or account.
 
 ### items[].query
 
@@ -97,7 +97,7 @@ Maximum `records` per page when `items` has one entry. Omit for the default.
 
 ### items[].url
 
-Founder homepage or social URL (with `social.founder_accounts` alongside `name`), a Reddit post or YouTube video to read with its comments (alone, with `social.mentions`; only a Quiet Winners data key reads it), or exact page/account URL when fixing an automatic source.
+With `social.founder_accounts`, alongside `name` (only a Quiet Winners data key answers it): the founder's X or TikTok profile, or a personal site that links to one. Followers are counted on X and TikTok only; open profiles on other platforms yourself. With `social.mentions`, alone: a Reddit post or YouTube video to read with its comments (only a Quiet Winners data key reads it). When fixing an automatic source: the exact page or account.
 
 ### items[].platform
 

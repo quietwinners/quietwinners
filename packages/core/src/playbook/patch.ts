@@ -260,7 +260,7 @@ function applyFieldChanges(
 }
 
 /** Optional source fields that null removes. `published_at` keeps null as its own value (an undated page). */
-const CLEARABLE_SOURCE_KEYS: ReadonlySet<string> = new Set(["locator", "date_note", "note"]);
+const CLEARABLE_SOURCE_KEYS: ReadonlySet<string> = new Set(["title", "locator", "date_note", "note"]);
 
 /**
  * Applies a partial field patch to an existing PlaybookContent v3 deterministically without wiping sources or history.
