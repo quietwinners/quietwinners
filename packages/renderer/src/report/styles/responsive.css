@@ -9,13 +9,6 @@
 }
 
 @media (max-width: 1279.98px) {
-  /* The rail only has a radar from 1280px on, so the overview shows a larger one */
-  .rq-mobile-radar {
-    display: block;
-    max-width: 380px;
-    margin: 24px auto 0;
-  }
-
   /* Two columns of key facts; an odd last one spans the row */
   .rq-facts-row {
     grid-template-columns: repeat(var(--fact-cols-narrow), minmax(0, 1fr));

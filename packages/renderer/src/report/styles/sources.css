@@ -578,6 +578,22 @@ svg.rq-src-icon {
   .rq-risks .rq-margin {
     margin-top: 12px;
   }
+
+  /* While the key moments glide (glideRows.ts), the group is only as tall as the card beside it.
+     Its sources come into view along with the events, instead of pushing the next section down
+     ahead of them. */
+  .rq-margin-block:has([data-moving]) {
+    position: relative;
+  }
+
+  .rq-margin-block:has([data-moving]) > .rq-margin {
+    position: absolute;
+    inset: 0 auto 0 calc(100% + var(--rq-gap));
+    float: none;
+    min-height: 0;
+    margin: 0;
+    overflow-y: clip;
+  }
 }
 
 /* ---- The page of all sources, with full titles and addresses (LedgerRow in Citations.tsx) ---- */

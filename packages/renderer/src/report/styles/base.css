@@ -206,10 +206,11 @@ html[data-rq-jump="down"] .rq-scope {
 /* Rail and text. Both outer edges line up with the content of the host's top bar: the same width
    (--page-max-width) and margins of 32px. --rq-side is the width of the text in the rail,
    --rq-notes-w that of the margin sources, and --rq-gap the space between columns; the line beside
-   the rail runs through the middle of it. */
+   the rail runs through the middle of it. A narrower rail would make the labels of the radar too
+   small to read. */
 .rq-shell {
   --rq-gutter: 32px;
-  --rq-side: 216px;
+  --rq-side: 236px;
   --rq-gap: 48px;
 
   display: grid;
