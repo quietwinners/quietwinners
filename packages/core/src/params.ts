@@ -1,6 +1,6 @@
 // Query parameter validation and canonicalization for query_data_source.
 import type { FieldProblem } from "./planner.js";
-import { youtubeVideoId } from "./posts.js";
+import { POSTS_QUESTION, SITE_MENTIONS_QUESTION, youtubeVideoId } from "./posts.js";
 import type { QuestionInfo, Registry } from "./registry.js";
 
 export type QueryKind = "on_demand" | "override";
@@ -50,6 +50,9 @@ export function checkQueryItems(
 ): FieldProblem[] {
   const kind = queryKind(reg, question);
   const q = reg.questions.get(question);
+  if (question === SITE_MENTIONS_QUESTION) {
+    return [{ path: "items", problem: `the server made these searches already: leave items out to read them, or search with ${POSTS_QUESTION}` }];
+  }
   if (!kind || !q) return [{ path: "question", problem: `"${question}" cannot be queried` }];
   const problems: FieldProblem[] = [];
   for (const [i, item] of items.entries()) {

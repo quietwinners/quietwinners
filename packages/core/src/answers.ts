@@ -4,9 +4,12 @@ import { createHash } from "node:crypto";
 
 import type { ResearchFinding } from "./cards.js";
 import { findingIsFresh } from "./coverage.js";
+import { POSTS_QUESTION, SITE_MENTIONS_QUESTION } from "./posts.js";
 import { type Level, LEVEL_RANK, type LevelName, type QuestionInfo, type Registry } from "./registry.js";
 import type { FindingInput } from "./rules.js";
 import type { McpFieldProblem } from "./schema.js";
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** The answer a question holds now: one per question, or one per parameter for questions that take one. */
 export function currentAnswer<F extends Pick<ResearchFinding, "layer" | "question" | "param">>(
@@ -22,14 +25,16 @@ export function currentAnswer<F extends Pick<ResearchFinding, "layer" | "questio
 /**
  * Why a new answer cannot take the place of the current one, or null when it can. An answer from this
  * plan, or a fresh one from an earlier plan that goes at least as deep, is only replaced by a call
- * that names its version; a stale or shallower one gives way.
+ * that names its version; a stale or shallower one gives way, and so does one that was waiting for its
+ * sub-items.
  */
 export function answerConflict(
   reg: Registry,
-  current: Pick<
-    ResearchFinding,
-    "question" | "param" | "level" | "status" | "asOf" | "planId" | "version"
-  > | null,
+  current:
+    | (Pick<ResearchFinding, "question" | "param" | "level" | "status" | "asOf" | "planId" | "version"> & {
+        extra?: Readonly<Record<string, unknown>> | null;
+      })
+    | null,
   submitted: { index: number; level: LevelName; baseVersion: number | undefined; planId: string; now: Date },
 ): McpFieldProblem | null {
   const path = `findings[${submitted.index}].base_version`;
@@ -45,6 +50,7 @@ export function answerConflict(
       problem: `the answer is now at version ${current.version}; read it, then send base_version ${current.version} to replace it`,
     };
   }
+  if (current.extra?.partial === true && submitted.level === "deep") return null;
   const stands =
     current.planId === submitted.planId ||
     (findingIsFresh(reg, current, submitted.now) && LEVEL_RANK[current.level] >= LEVEL_RANK[submitted.level]);
@@ -54,6 +60,51 @@ export function answerConflict(
         problem: `this question is already answered (see current); send base_version ${current.version} to replace that answer, or drop yours`,
       }
     : null;
+}
+
+/**
+ * A deep answer that lost sub-items on the way, as the quick answer it still is. Null where the question
+ * takes none, or where that would put a deep answer back.
+ */
+export function briefAnswer(
+  q: Pick<QuestionInfo, "levels">,
+  f: FindingInput,
+  current: Pick<ResearchFinding, "level"> | null,
+): FindingInput | null {
+  return f.level === "deep" && q.levels.includes(LEVEL_RANK.quick) && current?.level !== "deep" ? { ...f, level: "quick" } : null;
+}
+
+/** Tells that an answer was saved without its sub-items, and what makes it whole. */
+export const briefAnswerReminder = (index: number) => ({
+  code: "SAVED_AS_QUICK",
+  path: `findings[${index}].level`,
+  problem:
+    "saved as a quick answer, because its sub-items did not all arrive; send the finding again with every one of them to make it a deep one",
+});
+
+/** How to cite evidence of a call that has no ref of its own: by the ids it is saved under. */
+export function unusableRefHelp(
+  unusable: readonly { ref: string; sent: string | null }[],
+  savedAs: (ref: string) => string | undefined,
+): { sent: Map<string, string>; unnamed: string | null } {
+  const sent = new Map<string, string>();
+  const idsOf = (items: readonly { ref: string }[]) => items.flatMap(({ ref }) => savedAs(ref) ?? []);
+  for (const name of new Set(unusable.flatMap((item) => item.sent ?? []))) {
+    const same = unusable.filter((item) => item.sent === name);
+    const ids = idsOf(same);
+    if (!ids.length) sent.set(name, `the evidence sent with the ref ${name} came back; send it again with a ref of its own`);
+    else if (same.length === 1) sent.set(name, `the evidence sent with the ref ${name} is saved as ${ids[0]}: cite that id`);
+    else sent.set(name, `${same.length} pieces of evidence were sent with the ref ${name}, saved as ${ids.join(", ")}: cite the one you mean by its id`);
+  }
+  const nameless = unusable.filter((item) => item.sent === null);
+  const ids = idsOf(nameless);
+  const listed = ids.length > 3 ? "" : ` (${ids.join(", ")})`;
+  return {
+    sent,
+    unnamed: ids.length
+      ? `${plural(nameless.length, "piece")} of evidence came without a ref: \`evidence\` has the ids they are saved under, in the order sent${listed}; cite those`
+      : null,
+  };
 }
 
 /**
@@ -106,7 +157,7 @@ export interface UnreadSource {
 
 // Posts on Reddit, X and TikTok only reach the agent through a query, but it can open other communities.
 // Review sites and app stores are pages it can open itself, so a failed query decides nothing there.
-const COMMUNITY_DATA = "social.mentions";
+const COMMUNITY_DATA: readonly string[] = [POSTS_QUESTION, SITE_MENTIONS_QUESTION];
 const OPEN_PAGES_DATA: ReadonlySet<string> = new Set([
   "reviews_data.ratings",
   "store.metrics",
@@ -131,9 +182,14 @@ export function unreadSourceTypes(
     for (const [target] of rule.targets) {
       if (outcomes.get(target) !== "failed" || reg.questions.get(target)?.kind !== "data") continue;
       if (OPEN_PAGES_DATA.has(target)) continue;
-      const type = target === COMMUNITY_DATA ? "community" : "our_data";
+      const posts = COMMUNITY_DATA.includes(target);
+      // Posts that came by one of the two were read
+      if (posts && COMMUNITY_DATA.some((id) => outcomes.get(id) === "answered")) continue;
+      const type = posts ? "community" : "our_data";
+      // Of the two, the one the agent asked for itself says more to it
+      const data = posts && outcomes.has(POSTS_QUESTION) ? POSTS_QUESTION : target;
       if (q.sources.includes(type) && !out.has(type)) {
-        out.set(type, { data: target, serverOnly: type === "our_data" });
+        out.set(type, { data, serverOnly: type === "our_data" });
       }
     }
   }
@@ -141,8 +197,6 @@ export function unreadSourceTypes(
 }
 
 // ---- Summing up a call ----
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 function counted(evidence: number, findings: number): string {
   return [
@@ -156,6 +210,8 @@ function counted(evidence: number, findings: number): string {
  * that only what came back needs sending again.
  */
 export function recordSummary(input: {
+  /** Parts of the call that could not be used, the items that came back aside. */
+  leftOut?: number;
   evidence: { saved: number; rejected: number };
   findings: { saved: number; rejected: number };
   leads?: number;
@@ -165,6 +221,10 @@ export function recordSummary(input: {
   const saved = counted(input.evidence.saved, input.findings.saved);
   const rejected = counted(input.evidence.rejected, input.findings.rejected);
   const parts: string[] = [];
+  if (input.leftOut) {
+    const them = input.leftOut === 1 ? "it" : "them";
+    parts.push(`${plural(input.leftOut, "part")} of this call could not be used: \`warnings\` says which. Send ${them} again.`);
+  }
   if (saved || rejected) parts.push(saved ? `Saved ${saved}.` : "Nothing was saved.");
   if (rejected) {
     parts.push(

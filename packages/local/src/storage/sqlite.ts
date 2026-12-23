@@ -822,6 +822,7 @@ function rowToFinding(row: Record<string, unknown>): StoredFinding {
     assignmentId: row.assignment_id === null ? null : String(row.assignment_id),
     asOf: String(row.as_of),
     registryVersion: String(row.registry_version),
+    recordedAt: String(row.created_at),
   };
 }
 
@@ -1119,11 +1120,23 @@ export class SqliteSiteResearchStore
     };
   }
 
+  /**
+   * The time to save the next finding of a site under: now, or just after the last one when that was in
+   * the same millisecond or the clock was set back. Runs inside the transaction that saves it, so
+   * whoever read the findings up to some moment finds every later one after it.
+   */
+  private nextFindingTime(host: string): string {
+    const { last } = this.db.prepare("SELECT MAX(created_at) AS last FROM findings WHERE host = ?").get(host) as {
+      last: string | null;
+    };
+    return new Date(Math.max(Date.now(), last === null ? 0 : Date.parse(last) + 1)).toISOString();
+  }
+
   async writeFinding(host: string, input: NewFindingInput): Promise<StoredFinding> {
-    const now = new Date().toISOString();
     const id = randomUUID();
     this.db.exec("BEGIN IMMEDIATE");
     try {
+      const recordedAt = this.nextFindingTime(host);
       const finding = this.withPostNumbers(host, input);
       const maxRow = this.db
         .prepare(
@@ -1183,13 +1196,14 @@ export class SqliteSiteResearchStore
           finding.assignmentId,
           finding.asOf,
           finding.registryVersion,
-          now,
+          recordedAt,
         );
       this.db.exec("COMMIT");
       return {
         id,
         host,
         version,
+        recordedAt,
         ...finding,
       };
     } catch (error) {

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Answer values by question",
-  "description": "The value of each question's answer, by question id. Registry version 6.0.0.",
+  "description": "The value of each question's answer, by question id. Registry version 6.5.0.",
   "$defs": {
     "qualifier": {
       "type": "string",
@@ -529,6 +529,47 @@
             "maxLength": 2048
           },
           "followers": {
+            "type": "integer"
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "social.site_mentions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "reddit",
+              "x",
+              "youtube",
+              "tiktok",
+              "hacker_news"
+            ]
+          },
+          "by": {
+            "type": "string",
+            "enum": [
+              "address",
+              "name",
+              "app_name",
+              "seller"
+            ]
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "posts": {
+            "type": "integer"
+          },
+          "about_site": {
             "type": "integer"
           }
         },

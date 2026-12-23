@@ -24,6 +24,7 @@ import {
   type ReviewedApp,
   type SiteVisit,
   sortSitePages,
+  type StoreApp,
   trackedPageName,
   type TrackedPageName,
   trackPage,
@@ -448,10 +449,11 @@ const IGNORED_SOCIAL_HANDLES = new Set([
   "terms",
 ]);
 
+/** One account per platform. The homepage does not say how many followers they have, so no count is given. */
 function extractSocialAccounts(
   links: readonly string[],
   jsonLd: readonly Record<string, unknown>[],
-): Array<{ platform: string; url: string; followers: number }> {
+): Array<{ platform: string; url: string }> {
   const candidates = new Set<string>(links);
   for (const item of jsonLd) {
     const sameAs = item.sameAs;
@@ -463,7 +465,7 @@ function extractSocialAccounts(
     }
   }
 
-  const byPlatform = new Map<string, { platform: string; url: string; followers: number }>();
+  const byPlatform = new Map<string, { platform: string; url: string }>();
   for (const rawUrl of candidates) {
     const clean = rawUrl.split("?")[0]!.split("#")[0]!;
     for (const { platform, pattern } of SOCIAL_PATTERNS) {
@@ -471,7 +473,7 @@ function extractSocialAccounts(
       if (!m?.[1]) continue;
       if (IGNORED_SOCIAL_HANDLES.has(m[1].toLowerCase())) continue;
       if (!byPlatform.has(platform)) {
-        byPlatform.set(platform, { platform, url: clean, followers: 0 });
+        byPlatform.set(platform, { platform, url: clean });
       }
     }
   }
@@ -1514,6 +1516,11 @@ export class LocalDataFetcher implements DataFetcherPort {
     const pricing: Array<{ store: "app_store" | "google_play"; name: string; price: number; currency: string }> = [];
     const versions: Array<{ store: "app_store" | "google_play"; version: string; date: string }> = [];
     const evidence: NewEvidenceInput[] = [];
+    // The names and ids that show a post is about this app
+    const apps = new Map<string, StoreApp>([
+      ...appleIds.map((id) => [id, { store: "app_store", id, name: "", seller: "" }] as const),
+      ...googlePlayIds.map((id) => [id, { store: "google_play", id, name: "", seller: "" }] as const),
+    ]);
     let failure: string | null = null;
 
     if (!this.disableExternalApis && appleIds.length) {
@@ -1526,7 +1533,9 @@ export class LocalDataFetcher implements DataFetcherPort {
         });
         const parsed = JSON.parse(requireSuccess(res).text) as {
           results?: Array<{
+            trackId?: number;
             trackName?: string;
+            sellerName?: string;
             averageUserRating?: number;
             userRatingCount?: number;
             price?: number;
@@ -1537,6 +1546,11 @@ export class LocalDataFetcher implements DataFetcherPort {
           }>;
         };
         for (const app of parsed.results ?? []) {
+          const listed = apps.get(String(app.trackId ?? ""));
+          if (listed) {
+            listed.name = app.trackName ?? "";
+            listed.seller = app.sellerName ?? "";
+          }
           if (typeof app.averageUserRating === "number") {
             metrics.push({
               store: "app_store",
@@ -1576,8 +1590,9 @@ export class LocalDataFetcher implements DataFetcherPort {
 
     const add = (question: string, value: unknown[], found: () => string, missing: string) => {
       if (!qSet.has(question)) return;
+      const listings = question === "store.metrics" ? { apps: [...apps.values()] } : {};
       if (!value.length && failure) {
-        out.push({ question, status: "failed", error: failure });
+        out.push({ question, status: "failed", error: failure, ...listings });
         return;
       }
       out.push({
@@ -1587,6 +1602,7 @@ export class LocalDataFetcher implements DataFetcherPort {
         statement: value.length ? found() : missing,
         asOf,
         evidence: evidence.length ? evidence : undefined,
+        ...listings,
       });
     };
     add(

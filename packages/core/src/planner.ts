@@ -214,6 +214,8 @@ export interface AutoSourceQuote {
   units: number;
   reused: boolean;
   background: boolean;
+  /** Most lookups it makes, when that depends on the site: `units` covers all of them, and unused ones come back. */
+  maxItems?: number;
 }
 
 export interface OnDemandQuote {
@@ -222,6 +224,8 @@ export interface OnDemandQuote {
   after: string[];
   quoteItems: number;
   unitsPerItem: number;
+  /** Items that say the same in these parameters are looked up and billed together, at the price of one. */
+  batchBy?: readonly string[];
 }
 
 export interface JudgmentQuote {
@@ -252,6 +256,8 @@ export interface PricingStrategy {
   quoteAutoUnits?(reg: Registry, prices: PriceList, question: string): number;
   /** Overrides the per-item unit price quoted for an on-demand data question. */
   quoteOnDemandItemUnits?(reg: Registry, prices: PriceList, question: string): number;
+  /** The parameters by which items of an on-demand question are billed together, for one that is. */
+  batchBy?(prices: PriceList, question: string): readonly string[] | undefined;
   /** Optional post-processing pass over auto-fetched source quotes before totals are summed. */
   adjustAutoQuotes?(reg: Registry, prices: PriceList, quotes: AutoSourceQuote[]): void;
 }
@@ -314,9 +320,11 @@ export function quotePlan(
         units: open ? quoteAuto(id) : 0,
         reused: !open,
         background: false,
+        ...(q.maxItems !== null ? { maxItems: q.maxItems } : {}),
       });
     } else if (q.kind === "data" && q.fetchMode === "on_demand") {
       const quoteItems = itemsLeft(q);
+      const batchBy = strategy?.batchBy?.(prices, id);
       if (quoteItems) {
         onDemand.push({
           question: id,
@@ -324,6 +332,7 @@ export function quotePlan(
           after: prerequisitesOf(reg, id),
           quoteItems,
           unitsPerItem: quoteOnDemandItem(id),
+          ...(batchBy?.length ? { batchBy } : {}),
         });
       }
     } else if (q.kind === "judgment") {
@@ -362,6 +371,20 @@ export function quotePlan(
     onDemandUnits,
     judgmentUnits: judgmentTotal,
     totalUnits: autoUnits + onDemandUnits + judgmentTotal,
+  };
+}
+
+/** An automatic source as `plan_teardown` quotes it; `credits` turns ledger units into credits. */
+export function presentAutoSource(
+  source: AutoSourceQuote,
+  credits: (units: number) => number,
+): Record<string, unknown> {
+  const { question, units, reused, maxItems } = source;
+  return {
+    question,
+    credits: credits(units),
+    reused,
+    ...(maxItems && !reused ? { max_items: maxItems, credits_per_item: credits(units / maxItems) } : {}),
   };
 }
 
@@ -589,36 +612,77 @@ export function agentQuestionCount(reg: Registry, req: ReadonlyMap<string, Level
   return [...req.keys()].filter((id) => AGENT_KINDS.has(reg.questions.get(id)!.kind)).length;
 }
 
-// What a teardown costs the user's AI, measured on one full run of 60 research questions: about three
-// turns per question, about 5,400 tokens added to the context each turn, and about 20,000 tokens
-// before the first turn of a subagent, to which a card adds its brief, method file and site baseline.
-const ROUNDS_PER_QUESTION = 3;
-const TOKENS_PER_ROUND = 5_400;
-const CARD_START_TOKENS = 28_000;
-const CARD_EXTRA_ROUNDS = 5;
-// One agent that works every card itself is compacted when its window fills up.
-const WINDOW_TOKENS = 200_000;
-// What the main agent spends outside the cards (plan, overview, follow-ups, judgments), what the
-// writer spends, and what the browser checks add.
-const REST_TOKENS: Readonly<Record<string, number>> = {
-  full: 11_500_000,
-  "find-a-direction": 7_000_000,
-  quick: 2_500_000,
+/** What a teardown costs the user's AI in one client: turns and tokens as measured on a full run in it. */
+interface ClientEffort {
+  /** Turns a card takes. How many questions it has makes little difference: two take about as long as five. */
+  cardTurns: number;
+  /** Turns a card takes when all it needs are main answers, from site research and a page or two. */
+  quickCardTurns: number;
+  /** Tokens a card starts with: the client's own prompt, the brief and the method file. */
+  cardStart: number;
+  /** Tokens each turn adds to the context. */
+  perTurn: number;
+  /** How far the cards together come out over so many average ones: a long card costs more than two short ones save. */
+  uneven: number;
+  /** What the main agent spends outside the cards (plan, overview, follow-ups, judgments) plus the writer, on a full run. */
+  rest: number;
+  /** What the browser checks add when a subagent does them; the main agent's own are in `rest`. */
+  handsOn: number;
+}
+
+const LEAN_CLIENT: ClientEffort = {
+  cardTurns: 20,
+  quickCardTurns: 8,
+  cardStart: 17_000,
+  perTurn: 8_900,
+  uneven: 1,
+  rest: 14_900_000,
+  handsOn: 0,
 };
-const FOCUS_REST_TOKENS = 1_500_000;
-const HANDS_ON_TOKENS = 1_200_000;
-const TOKENS_LOW = 0.7;
-// Follow-up cards come on top, so the high end leaves more room than the low end.
-const TOKENS_HIGH = 1.45;
+const HEAVY_CLIENT: ClientEffort = {
+  cardTurns: 29,
+  quickCardTurns: 12,
+  cardStart: 28_000,
+  perTurn: 6_700,
+  uneven: 1.1,
+  rest: 27_200_000,
+  handsOn: 1_500_000,
+};
+// What the main agent and the writer spend on a narrower plan, as a share of a full run.
+const REST_SHARE: Readonly<Record<string, number>> = { full: 1, "find-a-direction": 0.6, quick: 0.17 };
+const FOCUS_REST_SHARE = 0.13;
+// One agent that works every card itself reads the brief once, not on every card, and is compacted when
+// its window fills up.
+const OPENING_TURNS = 3;
+const WINDOW_TOKENS = 200_000;
 // Below this, opening subagents costs more than it saves.
 const MIN_QUESTIONS_TO_DELEGATE = 4;
 
-/** Input tokens one agent reads over `rounds` turns: every turn reads all that came before again. */
-function contextTokens(rounds: number, start: number): number {
-  const untilFull = (WINDOW_TOKENS - start) / TOKENS_PER_ROUND;
-  return rounds <= untilFull
-    ? rounds * start + (TOKENS_PER_ROUND * rounds * rounds) / 2
-    : (rounds * (start + WINDOW_TOKENS)) / 2;
+/** Input tokens one agent reads over `turns` turns: every turn reads all that came before again. */
+function contextTokens(turns: number, client: ClientEffort, window = Infinity): number {
+  const { cardStart: start, perTurn } = client;
+  const untilFull = (window - start) / perTurn;
+  return turns <= untilFull ? turns * start + (perTurn * turns * turns) / 2 : (turns * (start + window)) / 2;
+}
+
+/** Tokens the whole plan takes in one client. */
+function clientTokens(input: HostEffortInput, client: ClientEffort): number {
+  const turnsOf = (card: Pick<Card, "questions">) =>
+    card.questions.some((ref) => ref.endsWith("@deep")) ? client.cardTurns : client.quickCardTurns;
+  const research = input.cards.filter(isResearchCard);
+  const delegated = research.filter((card) => card.runner === "subagent");
+  const own = research.filter((card) => card.runner === "main");
+  const share = input.mode === null ? FOCUS_REST_SHARE : (REST_SHARE[input.mode] ?? FOCUS_REST_SHARE);
+  return (
+    delegated.reduce((sum, card) => sum + contextTokens(turnsOf(card), client), 0) * client.uneven +
+    contextTokens(
+      own.reduce((sum, card) => sum + turnsOf(card) - OPENING_TURNS, 0),
+      client,
+      WINDOW_TOKENS,
+    ) +
+    (input.cards.some((card) => card.card === HANDS_ON_CARD) ? client.handsOn : 0) +
+    client.rest * share
+  );
 }
 
 export interface HostEffortInput {
@@ -629,30 +693,22 @@ export interface HostEffortInput {
 const isResearchCard = (card: Pick<Card, "card">) =>
   card.card !== HANDS_ON_CARD && card.card !== JUDGMENTS_CARD;
 
-const roundTo = (value: number, step: number) => Math.round(value / step) * step;
+/** Two digits are all an estimate can carry; `round` takes the low end down and the high end up. */
+const twoDigits = (value: number, round: (n: number) => number) => {
+  const step = 10 ** Math.max(0, Math.floor(Math.log10(value)) - 1);
+  return round(value / step) * step;
+};
 
 /**
  * Rough range of the input tokens the user's AI reads in total, most of them cached re-reads of its
- * own context; separate from Quiet Winners credits.
+ * own context; separate from Quiet Winners credits. Where a run lands in it is up to the client and
+ * how hard its model thinks, not to the site.
  */
 export function hostEffortTokens(input: HostEffortInput): { low: number; high: number } {
   if (!input.cards.length) return { low: 0, high: 0 };
-  const research = input.cards.filter(isResearchCard);
-  const roundsOf = (card: Pick<Card, "questions">) =>
-    card.questions.length * ROUNDS_PER_QUESTION + CARD_EXTRA_ROUNDS;
-  const delegated = research.filter((card) => card.runner === "subagent");
-  const own = research.filter((card) => card.runner === "main");
-  const mid =
-    delegated.reduce((sum, card) => sum + contextTokens(roundsOf(card), CARD_START_TOKENS), 0) +
-    contextTokens(
-      own.reduce((sum, card) => sum + roundsOf(card), 0),
-      CARD_START_TOKENS,
-    ) +
-    (input.cards.some((card) => card.card === HANDS_ON_CARD) ? HANDS_ON_TOKENS : 0) +
-    (input.mode === null ? FOCUS_REST_TOKENS : (REST_TOKENS[input.mode] ?? FOCUS_REST_TOKENS));
   return {
-    low: roundTo(mid * TOKENS_LOW, 100_000),
-    high: roundTo(mid * TOKENS_HIGH, 100_000),
+    low: twoDigits(clientTokens(input, LEAN_CLIENT), Math.floor),
+    high: twoDigits(clientTokens(input, HEAVY_CLIENT), Math.ceil),
   };
 }
 

@@ -1,5 +1,5 @@
 // Zero-dependency JSON Schema 2020-12 validator for the MCP contract and answer schemas.
-import { ANSWERS_SCHEMA, mcpToolDefinition, type McpToolName } from "./contract.js";
+import { mcpToolDefinition, type McpToolName } from "./contract.js";
 
 export interface McpFieldProblem {
   path: string;
@@ -482,22 +482,4 @@ export function validateToolResult(
   const schema = mcpToolDefinition(tool).outputSchema;
   const problems = validateSchema(schema, withoutEmptyFields(schema, result), schema, "");
   return problems.length ? summarizeFieldProblems(problems) : null;
-}
-
-export function answerFormatProblems(
-  question: string,
-  value: unknown,
-  base: string,
-): McpFieldProblem[] {
-  const def = ANSWERS_SCHEMA.$defs[question];
-  if (!def) return [];
-  const problems = validateSchema(def, value, ANSWERS_SCHEMA, "", { showValue: true });
-  return summarizeFieldProblems(problems).map((problem) => ({
-    ...problem,
-    path: problem.path
-      ? problem.path.startsWith("[")
-        ? `${base}${problem.path}`
-        : `${base}.${problem.path}`
-      : base,
-  }));
 }

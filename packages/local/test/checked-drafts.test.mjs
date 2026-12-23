@@ -193,10 +193,91 @@ describe("only a checked draft can be saved", () => {
 
     assert.match(refused(await save(third.draft_id, { edits: [{ find: "no such words", replace: "" }] }), "edits[0].find"), /not in the draft/);
     // The result still has to be a draft the tool would accept.
-    const long = await save(third.draft_id, { edits: [{ find: "Price", replace: "P".repeat(90) }] });
+    const long = await save(third.draft_id, { edits: [{ find: "Price", replace: "P".repeat(300) }] });
     assert.equal(long.failed?.code, "INVALID_ARGUMENTS");
     assert.match(long.failed.data.fields[0].path, /chapters\[0\]\.sections\[0\]\.heading/);
     assert.equal(saved().length, 0);
+  });
+
+  const named = (reply, code) => reply.warnings.filter((w) => w.code === code).map(({ path }) => path);
+
+  it("takes what arrived of a draft, and names what did not until it is sent again", async () => {
+    const { figures: [price], chapters: [growth], ...head } = complete();
+    const plans = { id: "plans", chapter: "growth", kind: "table", title: "Plans", columns: ["Plan", "For"], rows: [null] };
+    const chapter = { ...growth, sections: [...growth.sections, null] };
+    const first = await call("save_teardown_report", { ...head, chapters: [chapter], figures: [price, plans], cover_lines: { funding: "Self-funded", team_size: 3 } });
+    assert.deepEqual([first.ok, first.complete], [true, true], JSON.stringify(first.errors));
+    assert.deepEqual(first.warnings.slice(0, 3).map(({ code, path }) => [code, path]), [
+      ["PART_LEFT_OUT", "chapters[growth].sections[1]"],
+      ["PART_LEFT_OUT", "figures[plans].rows[0]"],
+      ["PART_LEFT_OUT", "cover_lines.team_size"],
+    ]);
+    assert.match(first.warnings[1].problem, /^left out, send it again: must be an object \{ label, cells.*\}, got null: its content did not arrive$/);
+    assert.deepEqual(first.notices.map(({ code }) => code), ["PARTS_LEFT_OUT"]);
+    assert.deepEqual(first.figures.map(({ id }) => id), ["price"]);
+
+    // Said again at every check that does not bring the part
+    const later = await save(first.draft_id, { cover_lines: { team_size: "Two people" } });
+    assert.deepEqual(named(later, "PART_LEFT_OUT"), ["chapters[growth].sections[1]", "figures[plans].rows[0]"]);
+    const row = { label: "Starter", cells: [{ text: "Shops" }] };
+    // A list that will not come through as a list does as text
+    const whole = await save(later.draft_id, { figures: [{ ...plans, columns: ["For"], rows: JSON.stringify([row]) }], chapters: [growth] });
+    assert.deepEqual([named(whole, "PART_LEFT_OUT"), whole.notices], [[], undefined]);
+    const kept = (await runtime.siteResearch.getTask(whole.draft_id)).result.draft;
+    assert.deepEqual([kept.figures[1].rows, kept.cover_lines], [[row], { funding: "Self-funded", team_size: "Two people" }]);
+    // Broken again, it is told once; and giving the figure up settles it, though it never was in the draft
+    const again = await save(later.draft_id, { figures: [{ ...plans, rows: [7] }], cover_lines: { funding: "None" } });
+    assert.deepEqual(named(again, "PART_LEFT_OUT"), ["chapters[growth].sections[1]", "figures[plans].rows[0]"]);
+    const dropped = await save(again.draft_id, { remove_figures: ["plans"] });
+    assert.deepEqual(named(dropped, "PART_LEFT_OUT"), ["chapters[growth].sections[1]"]);
+    refused(await save(dropped.draft_id, { remove_figures: ["plans"] }), "remove_figures[0]");
+    assert.equal(saved().length, 0);
+  });
+
+  it("keeps the good rows of a table, and no row that lost a cell", async () => {
+    const { figures: _f, chapters: [growth], ...head } = complete();
+    const cells = (...texts) => texts.map((text) => (text === null ? null : { text }));
+    const table = { id: "price", chapter: "growth", kind: "table", title: "Plans", columns: ["For", "Price"], rows: [{ label: "A", cells: cells("Shops", "Free") }, null, { label: "C", cells: cells(null, "$9") }] };
+    const reply = await call("save_teardown_report", { ...head, chapters: [growth], figures: [table] });
+    assert.deepEqual(named(reply, "PART_LEFT_OUT"), ["figures[price].rows[1]", "figures[price].rows[2].cells[0]"]);
+    const kept = (await runtime.siteResearch.getTask(reply.draft_id)).result.draft;
+    assert.deepEqual(kept.figures[0].rows.map(({ label }) => label), ["A"]);
+  });
+
+  it("refuses a call with nothing usable in it, which is no order to save the draft it names", async () => {
+    const { draft_id: id } = await call("save_teardown_report", complete());
+    for (const [over, path] of [
+      [{ figures: [{ id: "plans", chapter: "growth", kind: "table", title: "Plans", rows: [null] }] }, "figures[0].rows[0]"],
+      [{ chapters: [{ key: "growth", title: "Growth", sections: [null] }] }, "chapters[0].sections[0]"],
+      [{ chapters: [{ key: "growth", title: "Growth", sections: [] }] }, "chapters[0].sections"],
+      [{ one_pager: null }, "one_pager"],
+      [{ chapters: "see above" }, "chapters"],
+      [{ draft_id: 7, edits: [{ find: "Weeks", replace: "Months" }] }, "draft_id"],
+    ]) refused(await save(id, over), path);
+    assert.match(refused(await save(id, { chapters: [{ key: "growth", title: "Growth", sections: [null] }] }), "chapters[0].sections[0]"), /so nothing changed.*write the list as JSON text/);
+    assert.equal(saved().length, 0);
+    // The draft is as it was
+    assert.equal((await save(id, { edits: [{ find: "Weeks", replace: "Months" }] })).ok, true);
+  });
+
+  it("waits for chapters that are sent one at a time, and does not call their figures mistakes", async () => {
+    const { chapters: [growth], figures: [price], ...head } = complete("acme-waiting");
+    const trend = { ...price, id: "trend", chapter: "demand", title: "Prices" };
+    const first = await call("save_teardown_report", { ...head, chapters: [growth], figures: [price, trend] });
+    assert.deepEqual([first.ok, first.complete, first.next], [true, false, undefined], JSON.stringify(first.errors));
+    assert.deepEqual(named(first, "CHAPTER_NOT_SENT"), ["chapters"]);
+    assert.match(first.warnings[0].problem, /demand \(trend\)/);
+    const demand = { key: "demand", title: "Demand", sections: [{ heading: "Prices", body: "Prices are low.\n\n[fig:trend]" }] };
+    const second = await save(first.draft_id, { chapters: [demand] });
+    assert.deepEqual([second.ok, second.complete, named(second, "CHAPTER_NOT_SENT")], [true, true, []]);
+  });
+
+  it("takes a text a little over its limit with a word about it, and leaves out one far over", async () => {
+    const [price] = complete().figures;
+    const { figures: _f, ...head } = complete();
+    const reply = await call("save_teardown_report", { ...head, figures: [{ ...price, title: "P".repeat(90) }], cover_lines: { funding: "f".repeat(81), team_size: "t".repeat(241) } });
+    assert.deepEqual(named(reply, "PART_LEFT_OUT"), ["cover_lines.team_size"]);
+    assert.deepEqual(named(reply, "SOFT_LIMIT_EXCEEDED"), ["figures[price].title", "cover_lines.funding"]);
   });
 
   it("refuses to save a draft that lacks parts, and a call with nothing to work on", async () => {

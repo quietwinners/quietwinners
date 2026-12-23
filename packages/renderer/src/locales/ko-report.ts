@@ -663,6 +663,7 @@ const messages: Readonly<Record<ReportMessage, string>> = {
   "question.store.reviews": "앱 스토어 리뷰",
   "question.social.company_accounts": "기업 공식 SNS",
   "question.social.founder_accounts": "창업자 SNS",
+  "question.social.site_mentions": "사이트를 언급한 게시물",
   "question.social.mentions": "SNS 언급",
   "question.team_data.headcount": "팀 규모",
   "question.team_data.distribution": "팀 직군",

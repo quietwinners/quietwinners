@@ -32,12 +32,12 @@ const draft = () => ({
 
 const changed = (changes) => {
   const out = applyDraftChanges(draft(), changes);
-  assert.equal(out.ok, true, JSON.stringify(out.problems));
+  assert.deepEqual([out.problems, out.changed], [[], true]);
   return out.draft;
 };
 const problems = (changes) => {
   const out = applyDraftChanges(draft(), changes);
-  assert.equal(out.ok, false);
+  assert.deepEqual([out.draft, out.changed], [draft(), false]);
   return out.problems;
 };
 
@@ -62,7 +62,7 @@ describe("changes to a stored draft", () => {
   test("builds a report up from its figures", () => {
     const figuresOnly = { plan_id: "p1", idempotency_key: "k", figures: draft().figures };
     const out = applyDraftChanges(figuresOnly, { one_pager: draft().one_pager, chapters: draft().chapters });
-    assert.equal(out.ok, true);
+    assert.equal(out.changed, true);
     assert.equal(out.draft.figures.length, 2);
     assert.equal(out.draft.chapters.length, 2);
   });
@@ -99,16 +99,14 @@ describe("changes to a stored draft", () => {
     assert.equal(out.chapters[1].sections[0].body, "Three ads ran [e5].");
   });
 
-  test("words that are not there, or there twice, change nothing at all", () => {
-    const [missing, twice] = problems({
-      cover_lines: { funding: "Self-funded" },
-      edits: [
-        { find: "no such words", replace: "x" },
-        { find: "Search brings", replace: "x" },
-      ],
-    });
+  test("words that are not there, or there twice, are skipped, and the other changes are made", () => {
+    const lost = [{ find: "no such words", replace: "x" }, { find: "Search brings", replace: "x" }];
+    const [missing, twice] = problems({ edits: lost });
     assert.deepEqual([missing.path, twice.path], ["edits[0].find", "edits[1].find"]);
     assert.match(twice.problem, /occurs 2 times/);
+    const some = applyDraftChanges(draft(), { cover_lines: { funding: "Self-funded" }, edits: [...lost, { find: "per month", replace: "a month" }], remove_figures: ["ads"] });
+    assert.deepEqual([some.changed, some.problems.map(({ path }) => path)], [true, ["remove_figures[0]", "edits[0].find", "edits[1].find"]]);
+    assert.deepEqual([some.draft.cover_lines.funding, some.draft.figures[0].rows[0].cells[1].text], ["Self-funded", "a month"]);
     const base = draft();
     applyDraftChanges(base, { edits: [{ find: "Plans", replace: "Prices" }] });
     assert.deepEqual(base, draft(), "the stored draft is never changed in place");

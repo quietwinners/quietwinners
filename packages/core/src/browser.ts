@@ -21,4 +21,5 @@ export * from "./recordInput.js";
 export * from "./registry.js";
 export * from "./rules.js";
 export * from "./schema.js";
+export * from "./takeWhatFits.js";
 export * from "./watch.js";

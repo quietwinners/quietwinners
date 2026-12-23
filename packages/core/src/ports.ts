@@ -51,6 +51,7 @@ import type {
 import type { LevelName, Registry } from "./registry.js";
 import type { ClaimType, FindingStatus, SubItemInput } from "./rules.js";
 import type { SavedAnswer, SavedScore } from "./savedAnswers.js";
+import type { StoreApp } from "./siteMentions.js";
 import type { AcceptedUploadItem, EvidenceUploadLink, StoredImage } from "./upload/evidenceUpload.js";
 
 export type SiteResearchLayer = "official" | "private";
@@ -79,6 +80,8 @@ export interface StoredFinding {
   assignmentId: string | null;
   asOf: string;
   registryVersion: string;
+  /** When it was saved: later than every finding of the site saved before it. */
+  recordedAt: string;
 }
 
 export interface StoredEvidence {
@@ -320,6 +323,10 @@ export interface CollectedSourceItem {
   records?: unknown[];
   /** What the source read on the site itself; comes with `admission.identity`. */
   visit?: SiteVisit;
+  /** The apps the site links to, as their stores list them; comes with `store.metrics`. */
+  apps?: StoreApp[];
+  /** What it could not get, when the rest came through. */
+  note?: string;
   error?: string;
 }
 

@@ -1,7 +1,9 @@
 // The site baseline every card starts from: what the server read on the site itself when the plan was
 // confirmed, who the site is and is not, and what already turned out to be missing or unreadable.
 import type { PlanNotes, ResearchFinding } from "./cards.js";
+import { SITE_MENTIONS_QUESTION } from "./posts.js";
 import type { Registry } from "./registry.js";
+import { searchedTerms } from "./siteMentions.js";
 import { clip } from "./text.js";
 
 /** Kinds of page worth a link of their own. */
@@ -95,7 +97,7 @@ export interface BaselineInput {
   /** App listings the server matched to this site, such as `app_store:1234567890`. */
   storeIds: readonly string[];
   /** Valid findings of this plan's data questions. */
-  findings: readonly Pick<ResearchFinding, "question" | "status" | "statement">[];
+  findings: readonly Pick<ResearchFinding, "question" | "status" | "statement" | "value">[];
   /** Automatic sources that could not be read, with the reason. */
   failedSources: ReadonlyArray<{ source: string; reason: string }>;
   notes: PlanNotes;
@@ -144,6 +146,11 @@ export function buildBaseline(reg: Registry, input: BaselineInput): Record<strin
       return [text];
     });
   };
+  const posts = input.findings.find((f) => f.question === SITE_MENTIONS_QUESTION && f.status === "supported");
+  // A name that also means other things is not one to search for by itself
+  const searched = searchedTerms(posts?.value);
+  const searchable = (name: string | null) =>
+    !name || !searched.length || searched.some((t) => t.query.toLowerCase() === name.toLowerCase());
   const notThere = input.findings.filter(
     (f) =>
       reg.questions.get(f.question)?.kind === "data" &&
@@ -154,7 +161,10 @@ export function buildBaseline(reg: Registry, input: BaselineInput): Record<strin
     names: {
       site: input.host,
       brand,
-      search_as: unique([brand, input.host, ...(visit?.search_as ?? [])]),
+      search_as: unique([
+        ...[brand, input.host, ...(visit?.search_as ?? [])].filter(searchable),
+        ...searched.filter((t) => t.by !== "seller").map((t) => t.query),
+      ]),
       check_only: unique(visit?.check_only ?? []),
       store_ids: unique(input.storeIds),
       not_this_site: input.notes.deadEnds
@@ -168,6 +178,7 @@ export function buildBaseline(reg: Registry, input: BaselineInput): Record<strin
       }),
     ),
     excerpts: fitExcerpts(visit?.excerpts ?? []),
+    ...(posts ? { posts: { question: posts.question, summary: posts.statement } } : {}),
     not_there: notThere.map((f) => ({
       question: f.question,
       note: f.status === "not_applicable" ? `${f.statement} ${NOT_PROOF}` : f.statement,

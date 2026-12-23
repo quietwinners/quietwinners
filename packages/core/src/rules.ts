@@ -3,7 +3,8 @@ import type { UnreadSource } from "./answers.js";
 import { isPostRef } from "./posts.js";
 import type { QuestionInfo } from "./registry.js";
 import { LEVEL_RANK } from "./registry.js";
-import { answerFormatProblems, type McpFieldProblem } from "./schema.js";
+import type { McpFieldProblem } from "./schema.js";
+import { answerFormatProblems } from "./takeWhatFits.js";
 
 export type FindingStatus = "supported" | "uncertain" | "refuted" | "not_found" | "not_applicable";
 export type ClaimType = "verified" | "self_reported" | "estimated";
@@ -49,12 +50,15 @@ export type FindingReasonCode =
 export type EvidenceLookup =
   | { found: true; kind: "quote" | "observation" }
   | { found: true; rejected: "INVALID_ARGUMENTS"; detail?: string }
-  | { found: false };
+  /** `detail` says how to cite the evidence instead, where the call has it under no usable ref. */
+  | { found: false; detail?: string };
 
 export interface RuleContext {
   index: number;
   rejectionLimitReached: boolean;
   evidence(ref: string): EvidenceLookup;
+  /** Under which ids the evidence is saved that came without a ref. */
+  unnamedEvidence?: string | null;
   candidateIds: ReadonlySet<string> | null;
   /** Source types whose data never came back in this plan. */
   unreadSources?: ReadonlyMap<string, UnreadSource>;
@@ -253,18 +257,18 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
     );
   }
 
+  // Refs the evidence that came without any may have been meant for
+  const nameless = new Set<string>();
   const checkRefs = (refs: readonly string[] | undefined, path: string) => {
     (refs ?? []).forEach((ref, j) => {
       const found = ctx.evidence(ref);
       if (!found.found) {
-        add(
-          `${path}[${j}]`,
-          /^e[1-9]\d*$/.test(ref)
-            ? "no such evidence_id in your site research for this site"
-            : isPostRef(ref)
-              ? "no post has this ref in your queries for this site; cite a ref that query_data_source gave"
-              : "no evidence with this ref in this call",
-        );
+        if (found.detail) add(`${path}[${j}]`, found.detail);
+        else if (/^e[1-9]\d*$/.test(ref)) add(`${path}[${j}]`, "no such evidence_id in your site research for this site");
+        else if (isPostRef(ref)) {
+          add(`${path}[${j}]`, "no post has this ref in your queries for this site; cite a ref that query_data_source gave");
+        } else if (ctx.unnamedEvidence) nameless.add(ref);
+        else add(`${path}[${j}]`, "no evidence with this ref in this call");
       } else if ("rejected" in found) {
         // The evidence is what needs fixing, so it is named once however often the finding cites it
         if (rejectedEvidence.has(ref)) return;
@@ -278,6 +282,9 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
   };
   checkRefs(f.evidence, ".evidence");
   (f.sub_items ?? []).forEach((item, k) => checkRefs(item.evidence, `.sub_items[${k}].evidence`));
+  if (nameless.size) {
+    add(".evidence", `no evidence in this call has the ref ${[...nameless].join(", ")}. ${ctx.unnamedEvidence}`);
+  }
 
   if (DIRECTION_PARAM_QUESTIONS.has(q.id) && f.param !== undefined) {
     if (!ctx.candidateIds) {

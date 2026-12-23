@@ -663,6 +663,7 @@ const messages: Readonly<Record<ReportMessage, string>> = {
   "question.store.reviews": "アプリストアレビュー",
   "question.social.company_accounts": "公式SNSアカウント",
   "question.social.founder_accounts": "創業者SNSアカウント",
+  "question.social.site_mentions": "このサイトに触れた投稿",
   "question.social.mentions": "SNSでの言及",
   "question.team_data.headcount": "チーム人数",
   "question.team_data.distribution": "チーム構成",
