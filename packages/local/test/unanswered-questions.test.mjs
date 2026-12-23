@@ -14,14 +14,15 @@ import { toSavedTeardown } from "../dist/viewer/adapt.js";
 
 import { answerOpenQuestions } from "./helpers.mjs";
 
-const TODAY = "2026-12-01";
-/** Automatic sources that answer in these tests; every other one fails. */
-const ANSWERED = { "traffic.visits": { low: 40_000, high: null, unit: "visits_per_month" } };
+const VISITS = { low: 40_000, high: null, unit: "visits_per_month" };
 
 describe("required questions without an answer", () => {
   let dir;
   let runtime;
   let call;
+  let today = "2026-12-01";
+  /** Automatic sources that answer; every other one fails. */
+  let answers = { "traffic.visits": VISITS };
   /** What the on-demand source of founder accounts answers next. */
   let founders = "failed";
 
@@ -31,7 +32,7 @@ describe("required questions without an answer", () => {
       dbPath: join(dir, "quietwinners.db"),
       env: { QUIETWINNERS_HOME: dir },
       dataFetcherOptions: { disableExternalApis: true },
-      now: () => new Date(`${TODAY}T08:00:00.000Z`),
+      now: () => new Date(`${today}T08:00:00.000Z`),
     });
     const dispatch = createToolDispatcher({
       ...runtime.ports,
@@ -39,15 +40,9 @@ describe("required questions without an answer", () => {
         precheck: async () => ({ verdict: "pass" }),
         collectAuto: async (_site, questions) => ({
           items: questions.map((question) =>
-            ANSWERED[question]
-              ? {
-                  question,
-                  status: "ok",
-                  value: ANSWERED[question],
-                  statement: `${question} was read.`,
-                  asOf: TODAY,
-                }
-              : { question, status: "failed", error: "The source did not answer.", asOf: TODAY },
+            answers[question]
+              ? { question, status: "ok", value: answers[question], statement: `${question} was read.`, asOf: today }
+              : { question, status: "failed", error: "The source did not answer.", asOf: today },
           ),
         }),
         queryOnDemand: async (_site, question, items) =>
@@ -86,7 +81,7 @@ describe("required questions without an answer", () => {
 
   const gapsOf = async (site, planId) => (await call("get_site_research", { site, plan_id: planId })).coverage;
   const ids = (refs) => refs.map((ref) => ref.split("@")[0]);
-  const draft = (planId, key) => ({
+  const draft = (planId, key, body = "About 40,000 visits a month [e1].") => ({
     plan_id: planId,
     idempotency_key: key,
     language: "en",
@@ -98,7 +93,7 @@ describe("required questions without an answer", () => {
       time_to_build: "Weeks [e1].",
       main_risk: "Search ranking [e1].",
     },
-    chapters: [{ key: "growth", title: "Growth", sections: [{ heading: "Traffic", body: "About 40,000 visits a month [e1]." }] }],
+    chapters: [{ key: "growth", title: "Growth", sections: [{ heading: "Traffic", body }] }],
   });
 
   it("reminds once of what the agent can still fill, first of all, and saves the report all the same", async () => {
@@ -106,18 +101,31 @@ describe("required questions without an answer", () => {
     const gaps = await gapsOf("acme.example", planId);
     // A source that failed is not a question the agent left open
     assert.ok(ids(gaps.failed).includes("stack.fingerprint"), JSON.stringify(gaps.failed));
-    assert.ok(ids(gaps.missing).includes("team.founders") && ids(gaps.missing).includes("social.founder_accounts"));
+    // Not looked into, not asked for, and a judgment that this server makes without reading any data
+    for (const question of ["team.founders", "social.founder_accounts", "engine.primary"])
+      assert.ok(ids(gaps.missing).includes(question), `${question} in ${gaps.missing}`);
     assert.deepEqual(gaps.missing.filter((ref) => gaps.failed.includes(ref)), []);
     assert.equal(gaps.answered + gaps.missing.length + gaps.failed.length + gaps.expired.length, gaps.required);
 
-    const checked = await call("save_teardown_report", draft(planId, "acme-with-gaps"));
+    // Not while the draft is still being put together, or has something to fix first
+    const { chapters, ...onePage } = draft(planId, "acme-with-gaps");
+    const drafts = [onePage, { ...onePage, chapters: [{ ...chapters[0], sections: [{ heading: "Traffic", body: "Visits [e99]." }] }] }];
+    for (const unfinished of drafts) {
+      const { ok, complete, warnings } = await call("save_teardown_report", unfinished);
+      assert.equal(ok && complete, false);
+      assert.deepEqual(warnings.filter(({ code }) => code === "QUESTIONS_UNANSWERED"), []);
+    }
+
+    // Long enough to be told so as well
+    const checked = await call("save_teardown_report", draft(planId, "acme-with-gaps", `Visits keep rising [e1]. ${"More people come back. ".repeat(400)}`));
     assert.deepEqual([checked.ok, checked.errors], [true, []]);
     const [first, ...others] = checked.warnings;
     assert.equal(first.code, "QUESTIONS_UNANSWERED");
-    assert.ok(first.problem.startsWith(`${gaps.missing.length} of ${gaps.required} required questions need an answer`), first.problem);
+    assert.ok(first.problem.startsWith(`Required questions without a current answer: ${gaps.missing.length} of ${gaps.required} (`), first.problem);
     assert.ok(first.problem.includes(gaps.missing[0]) && /and \d+ more\)/.test(first.problem), first.problem);
     assert.ok(!first.problem.includes("stack.fingerprint"), first.problem);
-    assert.ok(others.length && !others.some(({ code }) => code === "QUESTIONS_UNANSWERED"));
+    const codes = others.map(({ code }) => code);
+    assert.ok(codes.includes("SOFT_LIMIT_EXCEEDED") && !codes.includes("QUESTIONS_UNANSWERED"), codes.join());
 
     const saved = await call("save_teardown_report", { plan_id: planId, idempotency_key: "acme-with-gaps", draft_id: checked.draft_id });
     assert.equal(saved.status, "saved");
@@ -129,6 +137,55 @@ describe("required questions without an answer", () => {
     const { report } = savedTeardownReport(toSavedTeardown(stored, evidence), "en");
     assert.ok(report.gaps.failed.includes("Tech stack"), JSON.stringify(report.gaps.failed));
     assert.deepEqual(report.gaps.failed.filter((title) => report.gaps.missing.includes(title)), []);
+  });
+
+  it("counts an answer the agent found by itself, though the server failed to get one", async () => {
+    const site = "cobbler.example";
+    const planId = await openPlan(site);
+    const before = await gapsOf(site, planId);
+    assert.ok(ids(before.failed).includes("stack.fingerprint"));
+    const { findings } = await call("record_findings", {
+      plan_id: planId,
+      findings: [
+        {
+          finding_id: "own-stack",
+          question: "stack.fingerprint",
+          level: "quick",
+          status: "supported",
+          claim_type: "observed",
+          value: [{ category: "framework", name: "Next.js" }],
+          statement: "The page loads its scripts from a Next.js build.",
+          evidence: ["e1"],
+        },
+      ],
+    });
+    assert.equal(findings[0].result, "accepted", JSON.stringify(findings));
+    const after = await gapsOf(site, planId);
+    assert.deepEqual([after.answered, after.failed.length], [before.answered + 1, before.failed.length - 1]);
+    assert.ok(!ids([...after.failed, ...after.missing]).includes("stack.fingerprint"));
+  });
+
+  it("does not ask the agent to renew old data the server failed to refresh", async () => {
+    const site = "florist.example";
+    today = "2026-03-01";
+    const first = await openPlan(site);
+    await call("confirm_teardown_plan", { action: "cancel", plan_id: first });
+    today = "2026-12-01";
+    answers = {};
+    const planId = await openPlan(site);
+    await answerOpenQuestions(runtime, planId);
+    const gaps = await gapsOf(site, planId);
+    assert.deepEqual(gaps.expired, ["traffic.visits@quick"]);
+    assert.ok(!ids(gaps.failed).includes("traffic.visits"));
+
+    const checked = await call("save_teardown_report", draft(planId, "florist-1"));
+    const [reminder] = checked.warnings;
+    assert.equal(reminder.code, "QUESTIONS_UNANSWERED");
+    assert.ok(gaps.missing.every((ref) => reminder.problem.includes(ref)), reminder.problem);
+    assert.doesNotMatch(reminder.problem, /traffic\.visits|too long ago/);
+    const saved = await call("save_teardown_report", { plan_id: planId, idempotency_key: "florist-1", draft_id: checked.draft_id });
+    assert.deepEqual(runtime.siteResearch.getTeardownById(saved.teardown_id).coverage.expired, ["traffic.visits@quick"]);
+    answers = { "traffic.visits": VISITS };
   });
 
   it("says nothing once the agent has done its part, whatever the server failed to get", async () => {

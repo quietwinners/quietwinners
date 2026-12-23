@@ -47,8 +47,8 @@ import {
   candidateDirections,
   coverageOf,
   findingIsFresh,
-  type SiteResearchCoverage,
   requirementGaps,
+  type SiteResearchCoverage,
 } from "./coverage.js";
 import {
   CHECKED_DRAFT_TTL_MS,
@@ -77,6 +77,7 @@ import {
 } from "./figureValues.js";
 import { checkAnalyzableHost, normalizeHost, type NormalizedSite } from "./host.js";
 import {
+  failedOnServer,
   inputsShaOf,
   JUDGMENT_FAILURES_LIMIT,
   JUDGMENT_RUNS_LIMIT,
@@ -1159,10 +1160,10 @@ async function handleGetSiteResearch(
   );
   const notTested = plan ? filteredReq(requirementFrom(plan.scope.not_tested), only) : new Map();
 
-  const failedOnServer = plan ? await serverFailures(ports, reg, plan) : () => false;
-  const gaps = requirementGaps(target, coverage, failedOnServer);
+  const notServed = plan ? await serverFailures(ports, reg, plan, coverage) : () => false;
+  const gaps = requirementGaps(target, coverage, notServed);
   const { answered, missing, failed, expired } = gaps;
-  const planGaps = planTarget && only ? requirementGaps(planTarget, coverage, failedOnServer) : gaps;
+  const planGaps = planTarget && only ? requirementGaps(planTarget, coverage, notServed) : gaps;
 
   const sources = plan ? await ports.siteResearch.getPlanSources(plan.id) : [];
   const shownSources = sources.filter((s) => !only || only.has(s.question));
@@ -1492,27 +1493,25 @@ async function answerableData(
   return (id) => reg.questions.get(id)?.kind !== "data" || available.has(id);
 }
 
-/**
- * Which questions the server could not get an answer to: data no source returned or none here can
- * supply, and judgments that already ran as often as a plan allows.
- */
+/** Which required questions of a plan the server failed to answer. */
 async function serverFailures(
   ports: CorePorts,
   reg: Registry,
   plan: StoredPlan,
+  coverage: Pick<SiteResearchCoverage, "level">,
 ): Promise<(question: string) => boolean> {
-  const outcomes = await dataOutcomes(ports, plan);
+  const { failedHere } = await dataOutcomes(ports, plan);
   const answerable = await answerableData(ports, reg, Object.keys(plan.scope.required));
-  const spent = new Set<string>();
+  const judgments = new Set<JudgmentUnit>();
   for (const unit of JUDGMENT_UNITS) {
     const runs = await ports.siteResearch.countJudgmentRuns(plan.id, unit);
-    if (runs.succeeded >= JUDGMENT_RUNS_LIMIT || runs.failed >= JUDGMENT_FAILURES_LIMIT) spent.add(unit);
+    if (runs.succeeded >= JUDGMENT_RUNS_LIMIT || runs.failed >= JUDGMENT_FAILURES_LIMIT) judgments.add(unit);
   }
-  return (question) => {
-    const q = reg.questions.get(question);
-    if (!q) return false;
-    return q.kind === "data" ? outcomes.get(question) === "failed" || !answerable(question) : spent.has(q.unit);
-  };
+  return failedOnServer(reg, plan.scope.required, coverage, {
+    data: (question) => failedHere.has(question) || !answerable(question),
+    judgments,
+    inputsRequired: !ports.judgmentRunner.unjudgedOnly,
+  });
 }
 
 /** Why a requested screenshot was not taken on a self-hosted server. */
@@ -1703,7 +1702,7 @@ async function handleRecordFindings(
   const candidateIds =
     candidateFinding && Array.isArray(candidateFinding.value) ? candidateDirections([candidateFinding]) : null;
 
-  const outcomes = await dataOutcomes(ports, plan);
+  const { outcomes } = await dataOutcomes(ports, plan);
   // Whether posts were looked for: true once a query ran, where no source could answer one, and
   // where the plan has no credits left for one
   const searchUnits = (await ports.billing.priceList(reg)).data[POSTS_QUESTION] ?? 0;
@@ -1969,7 +1968,7 @@ async function handleRecordFindings(
   const updatedFindings = (await ports.siteResearch.getFindings(plan.host)).filter((f) => f.state === "valid");
   const cov = coverageOf(reg, planFindings(plan, updatedFindings), now);
   const required = requirementFrom(plan.scope.required);
-  const { answered, missing } = requirementGaps(required, cov, await serverFailures(ports, reg, plan));
+  const { answered, missing } = requirementGaps(required, cov, await serverFailures(ports, reg, plan, cov));
 
   const next: McpNextStep[] = [];
   if (missing.size) {
@@ -2033,19 +2032,26 @@ function evidenceContext(raw: Record<string, unknown>): Record<string, unknown> 
 /** Whether an answer is data a source returned, wherever it was asked for: by the plan or bought on its own. */
 const isFetched = (f: Pick<StoredFinding, "source">) => f.source === "local" || f.source === "data_service";
 
-/** How each data question of a plan fared: answered at least once, or tried and never answered. */
-async function dataOutcomes(ports: CorePorts, plan: StoredPlan): Promise<Map<string, DataOutcome>> {
-  const out = new Map<string, DataOutcome>();
-  for (const id of foldNotes(plan.scope.notes).failedQueries.keys()) out.set(id, "failed");
+/**
+ * How each data question of a plan fared: answered at least once, or tried and never answered. An answer
+ * still on file counts, wherever it was asked for; `failedHere` holds what this plan failed to get even so.
+ */
+async function dataOutcomes(
+  ports: CorePorts,
+  plan: StoredPlan,
+): Promise<{ outcomes: Map<string, DataOutcome>; failedHere: Set<string> }> {
+  const outcomes = new Map<string, DataOutcome>();
+  for (const id of foldNotes(plan.scope.notes).failedQueries.keys()) outcomes.set(id, "failed");
   for (const s of await ports.siteResearch.getPlanSources(plan.id)) {
     const status = AUTO_DATA_STATUS[s.status];
-    if (status === "ok" || status === "empty" || status === "not_applicable") out.set(s.question, "answered");
-    else if (status === "failed") out.set(s.question, "failed");
+    if (status === "ok" || status === "empty" || status === "not_applicable") outcomes.set(s.question, "answered");
+    else if (status === "failed") outcomes.set(s.question, "failed");
   }
+  const failedHere = new Set([...outcomes].flatMap(([id, outcome]) => (outcome === "failed" ? [id] : [])));
   for (const f of await ports.siteResearch.getFindings(plan.host)) {
-    if (f.state === "valid" && isFetched(f)) out.set(f.question, "answered");
+    if (f.state === "valid" && isFetched(f)) outcomes.set(f.question, "answered");
   }
-  return out;
+  return { outcomes, failedHere };
 }
 
 /** With no direction to check, the questions asked once per direction do not apply either. */
@@ -2768,7 +2774,8 @@ async function handleSaveTeardownReport(
   });
 
   const required = requirementFrom(plan.scope.required);
-  const failedOnServer = await serverFailures(ports, reg, plan);
+  const coverage = coverageOf(reg, planFindings(plan, validFindings), now);
+  const notServed = await serverFailures(ports, reg, plan, coverage);
 
   const warnings: DraftProblem[] = [
     ...lengthCheck.soft,
@@ -2786,13 +2793,9 @@ async function handleSaveTeardownReport(
   }
   const ready = complete && !errors.length;
   if (ready) {
-    const { missing, expired } = requirementGaps(
-      required,
-      coverageOf(reg, planFindings(plan, validFindings), now),
-      failedOnServer,
-    );
+    const { missing, expired } = requirementGaps(required, coverage, notServed);
     // Data the server could not refresh is out of date, but not for the agent to renew
-    for (const id of expired.keys()) if (failedOnServer(id)) expired.delete(id);
+    for (const id of expired.keys()) if (notServed(id)) expired.delete(id);
     warnings.unshift(...openQuestionsReminder(reg, { total: required.size, missing, expired }));
   }
   warnings.push(
@@ -2858,7 +2861,7 @@ async function handleSaveTeardownReport(
   const { answered, missing, failed, expired } = requirementGaps(
     required,
     coverageOf(reg, planFindings(plan, validFindings.filter((f) => f.extra?.unjudged !== true)), now),
-    (id) => unjudged.has(id) || failedOnServer(id),
+    (id) => unjudged.has(id) || notServed(id),
   );
   const createdAt = now.toISOString();
   const saved = await ports.siteResearch.saveTeardown({

@@ -108,7 +108,7 @@ export interface RequirementGaps {
   answered: number;
   /** Still open, and up to the agent: it looks into them, asks for the data or runs the judgment. */
   missing: Requirement;
-  /** The server tried and got no answer, so the agent has nothing left to do about them. */
+  /** The server got no answer to these, so the agent has nothing left to do about them. */
   failed: Requirement;
   /** Answered, but too long ago. */
   expired: Requirement;

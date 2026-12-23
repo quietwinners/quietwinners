@@ -16,6 +16,7 @@ import {
   cardProgress,
   checkFinding,
   coverageOf,
+  failedOnServer,
   currentAnswer,
   defaultRegistry,
   fitExcerpts,
@@ -774,13 +775,30 @@ describe("what a complete draft owes the research", () => {
     assert.deepEqual([[...kept.failed.keys()], [...kept.expired.keys()]], [[], ["stack.fingerprint"]]);
   });
 
+  test("a judgment that has no attempt left or waits for data that did not come is the server's gap too", () => {
+    const required = { "traffic.visits": "quick", "traffic.channels": "quick", "revenue.estimate": "quick", "engine.primary": "quick", "scores.demand": "quick" };
+    const failed = (findings, failures) =>
+      Object.keys(required).filter(failedOnServer(reg, required, coverageOf(reg, findings, NOW), { data: () => false, judgments: new Set(), ...failures }));
+    const noChannels = { data: (id) => id === "traffic.channels" };
+    assert.deepEqual(failed([], {}), []);
+    assert.deepEqual(failed([], noChannels), ["traffic.channels", "engine.primary"]);
+    // Recorded from somewhere else, the number is there to judge on
+    const elsewhere = finding("traffic.channels", { level: "quick" });
+    assert.deepEqual(failed([elsewhere], noChannels), ["traffic.channels"]);
+    // Out of date and not refreshed, it is not
+    assert.deepEqual(failed([{ ...elsewhere, asOf: "2024-01-01" }], noChannels), ["traffic.channels", "engine.primary"]);
+    // Where judgments read no findings, only the attempts count
+    assert.deepEqual(failed([], { ...noChannels, inputsRequired: false }), ["traffic.channels"]);
+    assert.deepEqual(failed([], { judgments: new Set(["revenue"]) }), ["revenue.estimate"]);
+  });
+
   test("the reminder says how many questions are open, which ones, and that the report can be saved without them", () => {
     const required = { "pricing.plans": "deep", "usage.voices": "deep", "traffic.visits": "quick", "stack.fingerprint": "quick", "scores.demand": "deep" };
     const [reminder, ...rest] = remind(required, [finding("pricing.plans"), finding("scores.demand", { asOf: "2024-01-01" })], ["stack.fingerprint"]);
     assert.deepEqual([reminder.code, reminder.path, rest], ["QUESTIONS_UNANSWERED", "plan_id", []]);
     assert.ok(
       reminder.problem.startsWith(
-        "3 of 5 required questions need an answer (still open: traffic.visits@quick, usage.voices@deep; answered too long ago: scores.demand@deep).",
+        "Required questions without a current answer: 3 of 5 (still open: traffic.visits@quick, usage.voices@deep; answered too long ago: scores.demand@deep).",
       ),
       reminder.problem,
     );
@@ -793,6 +811,9 @@ describe("what a complete draft owes the research", () => {
       finding("traffic.visits", { level: "quick" }),
     ];
     assert.deepEqual(remind(required, blank, ["stack.fingerprint"]), []);
+    // An answer that is only out of date is worth a word too
+    const [old] = remind({ "scores.demand": "deep" }, [finding("scores.demand", { asOf: "2024-01-01" })]);
+    assert.match(old.problem, /: 1 of 1 \(answered too long ago: scores\.demand@deep\)/);
   });
 
   test("warns where a page rests on the site's own word, revenue aside", () => {

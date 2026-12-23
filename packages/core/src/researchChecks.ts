@@ -37,7 +37,7 @@ export function openQuestionsReminder(
     {
       code: "QUESTIONS_UNANSWERED",
       path: "plan_id",
-      problem: `${missing.size + expired.size} of ${total} required questions need an answer (${parts.join("; ")}). Now is the time to fill the ones that can be filled: have them answered, as uncertain or not_found when a search turned up nothing, and check again. Leave the rest and save as it is: the report lists them as not covered. This is only a reminder.`,
+      problem: `Required questions without a current answer: ${missing.size + expired.size} of ${total} (${parts.join("; ")}). Now is the time to fill the ones that can be filled: have them answered, as uncertain or not_found when a search turned up nothing, and check again. Leave the rest and save as it is: the report lists them as not covered. This is only a reminder.`,
     },
   ];
 }
