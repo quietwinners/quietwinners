@@ -6405,7 +6405,7 @@
                           }
                         },
                         "refs": {
-                          "description": "Where the `text` cells of this row come from, as ids of the evidence that holds the facts (such as e12). Sources readers can open are drawn as numbers at the end of the row. Give them on every row that types a price, a count, a date or another fact to check; a cell with a `ref` brings its own. A finding (`f:finding_id`) or data question (`b:<question id>`) works too, but only its first evidence shows. Good: `{\"label\":\"Pro\",\"cells\":[{\"text\":\"$12 a month, paid yearly\"}],\"refs\":[\"e12\"]}`. For `table`, `probe_log`, `build_plan` and `bull_bear` only; a `bull_bear` shows them on the side without a `ref`, or on both when neither has one.",
+                          "description": "Evidence ids (such as e12) behind the `text` cells of this row. Give them on every row that types a price, count, date or other fact to check; a cell with a `ref` brings its own. Those readers can open become numbers at the end of the row. A finding (`f:finding_id`) or data question (`b:<question id>`) works too, even one that found nothing, but only its first evidence shows. Good: `{\"label\":\"Pro\",\"cells\":[{\"text\":\"$12 a month, paid yearly\"}],\"refs\":[\"e12\"]}`. Only for `table`, `probe_log`, `build_plan` and `bull_bear`; a `bull_bear` shows them on the side without a `ref`, or else on both.",
                           "type": "array",
                           "maxItems": 10,
                           "items": {

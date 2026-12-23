@@ -84,10 +84,14 @@ test("so they are in prose, where the rest of the paragraph keeps its markup", (
   assert.match(page, /Opened \/&lt;city&gt;\/ pages/);
 });
 
-test("an address inside a tag is linked without the rest of the tag", () => {
-  const html = printed(table(["Step", "What to do"], [["Link", 'Paste <a href="https://acme-tools.example/x">this</a> into www.acme-tools.example>b']]));
-  assert.ok(seen(html).includes('Paste <a href="https://acme-tools.example/x">this</a> into'));
-  assert.deepEqual([...html.matchAll(/href="([^"]*)"/g)].map(([, href]) => href), ["https://acme-tools.example/x", "http://www.acme-tools.example"]);
+test("an address inside a tag or quotation marks is linked without what follows it", () => {
+  const typed = 'Paste <a href="https://acme-tools.example/x">this</a> or "https://acme-tools.example/y"s twin into www.acme-tools.example>b';
+  const html = printed(table(["Step", "What to do"], [["Link", typed]]));
+  assert.ok(seen(html).includes(typed));
+  assert.deepEqual(
+    [...html.matchAll(/href="([^"]*)"/g)].map(([, href]) => href),
+    ["https://acme-tools.example/x", "https://acme-tools.example/y", "http://www.acme-tools.example"],
+  );
 });
 
 // Markup and escapes that Markdown would read, next to what it takes for a tag
@@ -100,9 +104,12 @@ const QUOTED = [
   "1. First\n2. Second",
 ];
 
-/** The figure of a saved report whose rows show `quote`, from the page at `url`, wherever a cell is null. */
-function shown(kind, rows, columns, { quote, url, ...extra }) {
-  const words = { ref: "e1", display: quote, value: null, claim_type: null, source: "e1" };
+/**
+ * The figure of a saved report whose rows show `quote`, from the page at `url`, wherever a cell is null.
+ * With `ref` it is the answer of a finding instead, and as an `observation` somebody's own notes.
+ */
+function shown(kind, rows, columns, { quote, url, ref = "e1", as = "quote", ...extra }) {
+  const words = { ref, display: quote, value: null, claim_type: null, source: "e1" };
   const draft = {
     id: "plans",
     chapter: "growth",
@@ -111,12 +118,12 @@ function shown(kind, rows, columns, { quote, url, ...extra }) {
     columns,
     rows: rows.map(([label, ...cells]) => ({
       label,
-      cells: cells.map((text) => (text === null ? { ref: "e1" } : { text })),
+      cells: cells.map((text) => (text === null ? { ref } : { text })),
       ...extra,
     })),
     resolved: { cells: rows.map(([, ...cells]) => cells.map((text) => (text === null ? words : null))), refs: [] },
   };
-  const info = { kind: "quote", quote, author: null, published_at: null, observed_at: null, title: null, source_name: null, url, media_sha256: [] };
+  const info = { kind: as, quote, author: null, published_at: null, observed_at: null, title: null, source_name: null, url, media_sha256: [] };
   const { figure, problems } = finishFigure(draft, 0, { language: "en", evidence: new Map([["e1", info]]) });
   assert.deepEqual(problems, []);
   const html = exportTeardownHtml(
@@ -124,7 +131,7 @@ function shown(kind, rows, columns, { quote, url, ...extra }) {
       ...EMPTY,
       chapters: [{ key: "growth", title: "Growth", sections: [{ heading: "Start", body: "[fig:plans]" }] }],
       figures: [{ ...draft, figure }],
-      evidence: [{ ...EVIDENCE, quote, url }],
+      evidence: [{ ...EVIDENCE, kind: as, quote, url }],
     },
     { language: "en" },
   );
@@ -143,22 +150,26 @@ test("a quote in a cell is printed letter by letter, in every form a table takes
   for (const [name, [kind, rows, columns, extra]] of Object.entries(forms))
     for (const quote of QUOTED) {
       const html = shown(kind, rows, columns, { quote, url: "https://acme-tools.example/faq", ...extra });
-      assert.ok(seen(html).includes(quote), `${name}: ${quote}`);
+      const cells = rows.flat().filter((cell) => cell === null).length;
+      assert.equal(seen(html).split(quote).length - 1, cells, `${name}: ${quote}`);
     }
 });
 
-test("only the quotes: text beside them is Markdown, and so is what was written on Reddit", () => {
+test("only the quotes: text beside them is Markdown, and so are notes, answers, and what was written on Reddit", () => {
   const quote = "**Name:** Acme by <artist> &amp; friends";
-  const cells = (url) =>
-    [...shown("table", [["**Plan**", "**ours**", null]], ["Said", "Seen"], { quote, url }).matchAll(/<td[^>]*>(.*?)<\/td>/gs)].map(([, cell]) => cell);
+  const cells = (url, extra) =>
+    [...shown("table", [["**Plan**", "**ours**", null]], ["Said", "Seen"], { quote, url, ...extra }).matchAll(/<td[^>]*>(.*?)<\/td>/gs)].map(([, cell]) => cell);
   const [label, text, page] = cells("https://acme-tools.example/faq");
   assert.match(label, /<strong>Plan<\/strong>/);
   assert.match(text, /<strong>ours<\/strong>/);
   assert.ok(seen(page).includes(quote));
-  for (const url of ["https://www.reddit.com/r/acme/comments/1/x/", "https://old.reddit.com/r/acme/comments/1/x/"]) {
-    const [, , post] = cells(url);
-    assert.match(post, /<strong>Name:<\/strong> Acme by &lt;artist&gt; &amp; friends/);
-  }
+  const markdown = [
+    cells("https://www.reddit.com/r/acme/comments/1/x/"),
+    cells("https://old.reddit.com/r/acme/comments/1/x/"),
+    cells("https://acme-tools.example/faq", { as: "observation" }),
+    cells("https://acme-tools.example/faq", { ref: "f:name" }),
+  ];
+  for (const [, , cell] of markdown) assert.match(cell, /<strong>Name:<\/strong> Acme by &lt;artist&gt; &amp; friends/);
   const [, , other] = cells("https://notreddit.com/r/acme/");
   assert.ok(seen(other).includes(quote));
 });

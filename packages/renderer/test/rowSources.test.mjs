@@ -43,25 +43,29 @@ const parts = (html, element) => [...html.matchAll(new RegExp(element, "gs"))].m
 test("they come after those of the row's cells, each once; a row without any stays without", () => {
   const figure = finish("table", [
     ["Pro", ["$12", "$9"], ["e2", "e1", "e2"]],
-    ["Team", ["$30", "e1"], ["e1", "e2"]],
+    ["Team", ["$30", "e2"], ["e1", "e2"]],
     ["Free", ["Yes", "Yes"]],
   ], { columns: ["Now", "Then"] });
-  assert.deepEqual(figure.row_sources, [["e2", "e1"], ["e1", "e2"], []]);
+  assert.deepEqual(figure.row_sources, [["e2", "e1"], ["e2", "e1"], []]);
   assert.deepEqual(figure.source, ["e2", "e1"]);
   assert.deepEqual(parts(printed(figure), "<tr>.*?</tr>").slice(1), [[1, 2], [1, 2], []]);
 });
 
-test("the page draws them at the end of the row in every form a table takes", () => {
+test("the page draws them at the end of the row in every form a table takes, on a timeline behind the event", () => {
   const rows = (first, more) => [[first[0], ["$12", "Up"], ["e1", "e2"], more], [first[1], ["$9", "Down"], undefined, more]];
   const two = { columns: ["Price", "Since"] };
   const forms = {
-    table: [finish("table", rows(["Pro", "Free"]), two), "<tr>.*?</tr>", 1],
-    verdicts: [finish("table", rows(["Pro", "Free"], { verdict: "strong" }), two), "<tr>.*?</tr>", 1],
-    dates: [finish("table", rows(["2026-01", "2026-02"]), two), '<li class="rq-timeline-item".*?</li>', 0],
-    steps: [finish("probe_log", rows(["Open", "Pay"], { result: "match" }), two), '<li class="rq-step">.*?</li>', 0],
+    table: [finish("table", rows(["Pro", "Free"]), two), "<tr>.*?</tr>", 1, "Up"],
+    // The column with the verdict moves to the front
+    verdicts: [finish("table", rows(["Pro", "Free"], { verdict: "strong" }), two), "<tr>.*?</tr>", 1, "$12"],
+    dates: [finish("table", rows(["2026-01", "2026-02"]), two), '<li class="rq-timeline-item".*?</li>', 0, "$12"],
+    steps: [finish("probe_log", rows(["Open", "Pay"], { result: "match" }), two), '<li class="rq-step">.*?</li>', 0, "Up"],
   };
-  for (const [name, [figure, element, head]] of Object.entries(forms))
-    assert.deepEqual(parts(printed(figure), element).slice(head), [[1, 2], []], name);
+  for (const [name, [figure, element, head, last]] of Object.entries(forms)) {
+    const html = printed(figure);
+    assert.deepEqual(parts(html, element).slice(head), [[1, 2], []], name);
+    assert.ok(html.includes(`${last}<span class="rq-cite-run">`), `${name}: not behind ${last}`);
+  }
 });
 
 test("in a contrast they stand by the side that names no source of its own", () => {

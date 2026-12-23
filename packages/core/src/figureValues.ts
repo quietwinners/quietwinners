@@ -229,6 +229,46 @@ function listRow(item: unknown): { label: string; display: string } {
   };
 }
 
+const noSuchEvidence = (ref: string) => `${ref} is not one of your evidence IDs for this site`;
+
+/** The finding that an `f:` or `b:` reference names and the field of its answer, or why there is none. */
+function citedFinding<F extends CitedFinding>(
+  ctx: RefContext<F>,
+  ref: string,
+): { finding: F; field: string | null } | { problem: string } {
+  if (ref.startsWith("f:")) {
+    const finding = ctx.findings.get(ref.slice(2));
+    if (finding) return { finding, field: null };
+    return {
+      problem: `no valid finding has the ID ${ref.slice(2)} in your site research for this site`,
+    };
+  }
+  const [, question = "", field = null] = DATA_REF_RE.exec(ref) ?? [];
+  const info = ctx.reg.questions.get(question);
+  if (info?.kind !== "data") return { problem: `${question || ref} is not a data question` };
+  if (info.paramMin !== null)
+    return {
+      problem: `${question} has one finding per item; cite the one you mean with f:<finding_id>`,
+    };
+  const finding = ctx.latestByQuestion.get(question);
+  if (finding) return { finding, field };
+  return { problem: `${question} has no fresh data in your site research for this site yet` };
+}
+
+/**
+ * The evidence ID behind a reference that only says where something comes from, or null without one.
+ * It needs no value: a finding that nothing was found is as good a source as any.
+ */
+function evidenceBehind<F extends CitedFinding>(
+  ctx: RefContext<F>,
+  ref: string,
+): { source: string | null } | { problem: string } {
+  if (EVIDENCE_ID_RE.test(ref))
+    return ctx.evidence.has(ref) ? { source: ref } : { problem: noSuchEvidence(ref) };
+  const cited = citedFinding(ctx, ref);
+  return "problem" in cited ? cited : { source: ctx.numbersOf(cited.finding)[0] ?? null };
+}
+
 /**
  * Resolves one reference. In a cell a list of one item reads as that item's number, the one its row
  * would be drawn at; a longer list is refused, since it takes a row per item. `statement` reads a
@@ -242,8 +282,7 @@ export function resolveRef<F extends CitedFinding>(
 ): RefResult {
   if (EVIDENCE_ID_RE.test(ref)) {
     const line = ctx.evidence.get(ref);
-    if (!line)
-      return { ok: false, problem: `${ref} is not one of your evidence IDs for this site` };
+    if (!line) return { ok: false, problem: noSuchEvidence(ref) };
     return {
       ok: true,
       resolved: {
@@ -288,41 +327,20 @@ export function resolveRef<F extends CitedFinding>(
     }
     return { ok: true, resolved: { ...resolved, value: list, display: `${list.length} items` }, list };
   };
-  if (ref.startsWith("f:")) {
-    const finding = ctx.findings.get(ref.slice(2));
-    if (!finding)
-      return {
-        ok: false,
-        problem: `no valid finding has the ID ${ref.slice(2)} in your site research for this site`,
-      };
-    if (!statement) return fromFinding(finding, null);
-    return {
-      ok: true,
-      resolved: {
-        ref,
-        display: clip(finding.statement, STATEMENT_LIMIT),
-        value: null,
-        claim_type: finding.claimType,
-        source: sourceOf(finding),
-      },
-    };
-  }
-  const [, question = "", field] = DATA_REF_RE.exec(ref) ?? [];
-  const info = ctx.reg.questions.get(question);
-  if (info?.kind !== "data")
-    return { ok: false, problem: `${question || ref} is not a data question` };
-  if (info.paramMin !== null)
-    return {
-      ok: false,
-      problem: `${question} has one finding per item; cite the one you mean with f:<finding_id>`,
-    };
-  const finding = ctx.latestByQuestion.get(question);
-  if (!finding)
-    return {
-      ok: false,
-      problem: `${question} has no fresh data in your site research for this site yet`,
-    };
-  return fromFinding(finding, field ?? null);
+  const cited = citedFinding(ctx, ref);
+  if ("problem" in cited) return { ok: false, problem: cited.problem };
+  const { finding, field } = cited;
+  if (!statement || !ref.startsWith("f:")) return fromFinding(finding, field);
+  return {
+    ok: true,
+    resolved: {
+      ref,
+      display: clip(finding.statement, STATEMENT_LIMIT),
+      value: null,
+      claim_type: finding.claimType,
+      source: sourceOf(finding),
+    },
+  };
 }
 
 const timeText = (time: DraftTime, step: string | undefined) =>
@@ -336,6 +354,7 @@ function resolveFigure<F extends CitedFinding>(
   problems: DraftProblem[],
 ): { figure: ResolvedFigure; shows: ShownValue[] } {
   const shows: ShownValue[] = [];
+  const rowRefs: string[][] = [];
   const cells = (figure.rows ?? []).map((row, r) => {
     const values = row.cells.map((cell, c): ResolvedValue | null => {
       // A constant of a calculation is exact and has no source
@@ -364,8 +383,16 @@ function resolveFigure<F extends CitedFinding>(
       } else if (!EVIDENCE_ID_RE.test(cell.ref)) shows.push({ label, value: display, source });
       return result.resolved;
     });
+    const named = (row.refs ?? []).flatMap((ref, i): string[] => {
+      const found = evidenceBehind(ctx, ref);
+      if (!("problem" in found)) return found.source === null ? [] : [found.source];
+      const path = `figures[${k}].rows[${r}].refs[${i}]`;
+      problems.push({ code: "UNRESOLVED_REF", path, problem: found.problem });
+      return [];
+    });
+    rowRefs.push(named);
     if (row.time) {
-      const source = values.find((value) => value?.source)?.source;
+      const source = values.find((value) => value?.source)?.source ?? named[0];
       const value = timeText(row.time, row.step);
       shows.push({ label: row.label, value, ...(source ? { source } : {}) });
     }
@@ -387,19 +414,6 @@ function resolveFigure<F extends CitedFinding>(
     else if (!EVIDENCE_ID_RE.test(ref)) shows.push({ label: ref, value: display, source });
     return [{ ...result.resolved, ...(rows ? { rows } : {}) }];
   });
-  const rowRefs = (figure.rows ?? []).map((row, r) =>
-    (row.refs ?? []).flatMap((ref, i): string[] => {
-      const result = resolveRef(ctx, ref, false);
-      // A finding without evidence names itself, which leads readers nowhere
-      if (result.ok) return [result.resolved.source].filter((id) => EVIDENCE_ID_RE.test(id));
-      problems.push({
-        code: "UNRESOLVED_REF",
-        path: `figures[${k}].rows[${r}].refs[${i}]`,
-        problem: result.problem,
-      });
-      return [];
-    }),
-  );
   const row_refs = rowRefs.some((cited) => cited.length) ? { row_refs: rowRefs } : {};
   return { figure: { ...figure, resolved: { cells, refs, ...row_refs } }, shows };
 }

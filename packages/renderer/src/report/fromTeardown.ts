@@ -275,7 +275,9 @@ function chaptersOf(
   const locale = uiLocaleOf(language);
   const pages = pageKeys(chapters);
   const ids = figureIds(figures);
-  const urls = new Map(evidence.map(({ id, url }) => [id, url]));
+  const quotes = new Map(
+    evidence.flatMap(({ id, kind, url }) => (kind === "quote" ? [[id, url] as const] : [])),
+  );
   const blockRefs = fieldsOf(blocks.refs);
   const placements: Record<string, { part: ChapterKey; section: string }> = {};
   const dataBlocks: Record<string, DataBlock> = {};
@@ -325,7 +327,7 @@ function chaptersOf(
   for (const figure of figures) {
     const { block } = figure;
     const takeaway = figure.takeaway?.trim();
-    const drawn = block ? null : drawnFigure(figure, ids.get(figure.id) as string, urls);
+    const drawn = block ? null : drawnFigure(figure, ids.get(figure.id) as string, quotes);
     if (!drawn && !(block && isDataBlockId(block) && blockDrawable(block, panels))) continue;
     if (block && dataBlocks[block]) continue;
     const { part, section } = homeOf(figure);
@@ -395,14 +397,14 @@ const DRAWN_TYPES: ReadonlySet<string> = new Set<Figure["type"]>([
 function drawnFigure(
   { figure: finished, rows, title }: TeardownFigure,
   id: string,
-  urls: ReadonlyMap<string, string | null>,
+  quotes: ReadonlyMap<string, string | null>,
 ): Figure | null {
   const fields = fieldsOf(finished);
   if (!fields || typeof fields.type !== "string" || !DRAWN_TYPES.has(fields.type)) return null;
   const figure = { ...fields, fig_id: id } as unknown as Figure;
   if (figure.type === "screenshot" || figure.type === "media")
     return typeof fieldsOf(figure.asset)?.path === "string" ? figure : null;
-  if (figure.type === "table") return { ...figure, quoted: quotedCells(rows, urls) };
+  if (figure.type === "table") return { ...figure, quoted: quotedCells(rows, quotes) };
   if (figure.type !== "calc") return figure;
   // A calculation of one row is named after the figure, whose title says it already
   const [row, ...more] = figure.rows;
@@ -411,15 +413,13 @@ function drawnFigure(
     : figure;
 }
 
-const EVIDENCE_ID_RE = /^e[1-9]\d*$/;
-
 /**
- * Cells of a finished table that show evidence, by the rows of its draft. Posts on Reddit are left
- * out: they are Markdown there, and on the quote cards.
+ * Cells of a finished table that show a quote, by the rows of its draft. `quotes` are the pages of the
+ * quotes by evidence ID. Posts on Reddit are left out: they are Markdown there, and on the quote cards.
  */
 function quotedCells(
   rows: unknown,
-  urls: ReadonlyMap<string, string | null>,
+  quotes: ReadonlyMap<string, string | null>,
 ): [number, number][] {
   if (!Array.isArray(rows)) return [];
   return rows.flatMap((row: unknown, r) => {
@@ -427,8 +427,8 @@ function quotedCells(
     if (!Array.isArray(cells)) return [];
     return cells.flatMap((cell: unknown, c): [number, number][] => {
       const ref = fieldsOf(cell)?.ref;
-      if (typeof ref !== "string" || !EVIDENCE_ID_RE.test(ref)) return [];
-      const markdown = REDDIT_HOST_RE.test(hostOf(urls.get(ref) ?? null) ?? "");
+      if (typeof ref !== "string" || !quotes.has(ref)) return [];
+      const markdown = REDDIT_HOST_RE.test(hostOf(quotes.get(ref) ?? null) ?? "");
       // The label of the row stands in the first column
       return markdown ? [] : [[r, c + 1]];
     });
