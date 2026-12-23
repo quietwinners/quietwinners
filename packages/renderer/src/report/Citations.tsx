@@ -1188,6 +1188,9 @@ const BLOCK_COMPONENTS: Components = {
 };
 const INLINE_COMPONENTS: Components = { a: MarkdownLink, p: MarkdownInlineParagraph };
 
+// Tags and comments. Nobody writes a report in HTML, so "/players/<name>" is an address and
+// "<artist>" a word someone typed.
+const HTML_SYNTAX = ["htmlFlow", "htmlText"];
 // Everything in Markdown that starts with the first characters of a line, but for paragraphs
 const BLOCK_SYNTAX = [
   "blockQuote",
@@ -1196,24 +1199,24 @@ const BLOCK_SYNTAX = [
   "definition",
   "gfmFootnoteDefinition",
   "headingAtx",
-  "htmlFlow",
   "list",
   "setextUnderline",
   "table",
   "thematicBreak",
 ];
 
-/** Makes a parser read text as words only: a "1." or "-" in front is typed text, and no list. */
-function remarkWordsOnly(this: { data: () => unknown }) {
+/** Makes a parser leave some of its syntax alone, whose characters then stay words of the text. */
+function remarkWithout(this: { data: () => unknown }, syntax: readonly string[]) {
   const data = this.data() as { micromarkExtensions?: unknown[] };
-  (data.micromarkExtensions ??= []).push({ disable: { null: BLOCK_SYNTAX } });
+  (data.micromarkExtensions ??= []).push({ disable: { null: [...syntax] } });
 }
 
 /**
- * Markdown text of a report. Images are shown as they were typed, since pictures only come from
- * fields of their own. `notes` puts margin sources beside every block that cites something.
- * `inline` is for short texts such as a cell or a title. It leaves out the paragraph around them
- * and knows only the markup within a line, so that they fit into any element.
+ * Markdown text of a report. Images and tags are shown as they were typed, since pictures only come
+ * from fields of their own and nothing here is HTML. `notes` puts margin sources beside every block
+ * that cites something. `inline` is for short texts such as a cell or a title. It leaves out the
+ * paragraph around them and knows only the markup within a line, so that they fit into any element:
+ * a "1." or "-" in front is typed text, and no list.
  */
 export function RichText({
   markdown,
@@ -1233,11 +1236,10 @@ export function RichText({
       <Markdown
         remarkPlugins={[
           remarkGfm,
-          ...(inline ? [remarkWordsOnly] : []),
+          [remarkWithout, inline ? [...HTML_SYNTAX, ...BLOCK_SYNTAX] : HTML_SYNTAX],
           remarkImages,
           remarkCiteColumns,
         ]}
-        skipHtml
         components={inline ? INLINE_COMPONENTS : BLOCK_COMPONENTS}
       >
         {linkBareUrls(linkCitations(markdown, numbers))}

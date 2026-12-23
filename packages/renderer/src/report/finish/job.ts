@@ -86,6 +86,10 @@ export const statusOf = (value: ResolvedValue): FigureStatus => value.claim_type
 export const sourcesOf = ({ source }: ResolvedValue): string[] =>
   isEvidenceId(source) ? [source] : [];
 
+/** What row `r` as a whole rests on, besides what its cells cite. */
+export const rowSourcesOf = ({ figure }: FinishJob, r: number): string[] =>
+  figure.resolved.row_refs?.[r] ?? [];
+
 const STATUS_RANK: Readonly<Record<FigureStatus, number>> = {
   estimated: 0,
   self_reported: 1,

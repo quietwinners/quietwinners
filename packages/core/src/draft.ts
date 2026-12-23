@@ -31,6 +31,8 @@ export interface DraftCell {
 export interface DraftRow {
   label: string;
   cells: DraftCell[];
+  /** What a row of words rests on, besides the sources its cells bring with them. */
+  refs?: string[];
   verdict?: string;
   result?: string;
   step?: string;
@@ -306,6 +308,23 @@ export function checkLengths(draft: Draft, language: string): LengthCheck {
   return out;
 }
 
+/** Every reference of a figure: its own, those in the cells of its rows, and what a row rests on. */
+export function refsInFigure({
+  refs,
+  rows,
+}: {
+  refs?: readonly string[];
+  rows?: readonly { cells: readonly { ref?: string }[]; refs?: readonly string[] }[];
+}): string[] {
+  return [
+    ...(refs ?? []),
+    ...(rows ?? []).flatMap((row) => [
+      ...row.cells.flatMap(({ ref }) => ref ?? []),
+      ...(row.refs ?? []),
+    ]),
+  ];
+}
+
 export function citedNumbers(draft: Draft): string[] {
   const out: string[] = [];
   const add = (no: string) => {
@@ -331,10 +350,7 @@ export function citedNumbers(draft: Draft): string[] {
     for (const ref of item.refs ?? []) if (EVIDENCE_ID_RE.test(ref)) add(ref);
   }
   for (const figure of draft.figures ?? []) {
-    for (const ref of figure.refs ?? []) if (EVIDENCE_ID_RE.test(ref)) add(ref);
-    for (const row of figure.rows ?? []) {
-      for (const cell of row.cells) if (cell.ref && EVIDENCE_ID_RE.test(cell.ref)) add(cell.ref);
-    }
+    for (const ref of refsInFigure(figure)) if (EVIDENCE_ID_RE.test(ref)) add(ref);
   }
   return out;
 }
@@ -446,6 +462,10 @@ export const NUMERIC_KINDS = new Set<FigureKind>([
 ]);
 const TWO_COLUMN_KINDS = new Set<FigureKind>(["change", "bull_bear"]);
 
+/** Why the rows of a figure of numbers take no `refs`. */
+export const rowRefsProblem = (kind: string) =>
+  `the value in a ${kind} row brings its own source; refs on a row are for rows of words, in a table, bull_bear, probe_log or build_plan`;
+
 export function figureShapeProblems(figures: readonly DraftFigure[]): DraftProblem[] {
   const problems: DraftProblem[] = [];
   const seen = new Set<string>();
@@ -518,6 +538,9 @@ export function figureShapeProblems(figures: readonly DraftFigure[]): DraftProbl
       }
       if (row.step !== undefined && figure.kind !== "build_plan") {
         bad(`${rowPath}.step`, "step is only for build_plan rows");
+      }
+      if (row.refs?.length && NUMERIC_KINDS.has(figure.kind)) {
+        bad(`${rowPath}.refs`, rowRefsProblem(figure.kind));
       }
       if (TWO_COLUMN_KINDS.has(figure.kind) && row.cells.length !== 2) {
         bad(`${rowPath}.cells`, `each ${figure.kind} row needs exactly two cells`);

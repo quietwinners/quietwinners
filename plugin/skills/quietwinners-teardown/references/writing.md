@@ -50,7 +50,7 @@ The report opens with key facts and, in `full`, the scorecard. Findings hold res
 
 ### Key moments (`timeline`)
 
-In `full` teardowns and whenever `overview` is written, pass 3-12 milestones in `timeline`, in order, each with a `date`, a `kind`, one sentence in `language` as its `event`, and `refs`. The page draws them at the top of `overview`, so do not repeat them in a table there.
+In `full` teardowns and whenever `overview` is written, pass 3-12 milestones in `timeline`, each with a `date`, a `kind`, one sentence in `language` as its `event`, and `refs`. The page draws them at the top of `overview`, so do not repeat them in a table there.
 
 ### The six chapters
 
@@ -239,9 +239,9 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose that recites a figure'
 
 ### What goes in a cell
 
-- **Number figures** (`kpis`, `bars`, `line`, `share`, `change`, `calc`) take every number from a `ref`: a finding (`f:finding_id`) or a data question (`b:<question id>[.<field>]`). The server marks the estimated and self-reported ones itself, so keep those words out of titles and labels. Outside `share`, a number without a unit in `shows` has none on the page: say what it counts, and per what, in the `takeaway` ("Google searches a month") or, in `kpis`, the row label. Use `calc` for derived numbers instead of asking for new findings; if it cannot express one, omit it and note the gap.
-- **Tables** (`table`, `bull_bear`, `probe_log`) are read like prose. Write row names (dates aside), column names and cells in `language`, the cells as `text`. That goes for prices and counts too: keep the value exact, add its unit and thousands separators, and cite it in the paragraph before the figure. Mark estimated and self-reported ones in the column name or the cell.
-  - Bad: the quotes "Signups 2140" and "$12/mo billed yearly" in a report that is not in English. Good: 2,140 sign-ups, and $12 a month paid yearly, said in the report's language.
+- **Number figures** (`kpis`, `bars`, `line`, `share`, `change`, `calc`) take every number from a `ref`: a finding (`f:finding_id`) or a data question (`b:<question id>[.<field>]`). The server marks estimated and self-reported ones itself, so keep those words out of titles and labels. Outside `share`, a number without a unit in `shows` has none on the page: say what it counts, and per what, in the `takeaway` ("Google searches a month") or, in `kpis`, the row label. Use `calc` for derived numbers instead of asking for new findings; if it cannot express one, omit it and note the gap.
+- **Tables** (`table`, `bull_bear`, `probe_log`) are read like prose. Write row names (dates aside), column names and cells in `language`, the cells as `text`. Prices and counts too: keep the value exact, add its unit and thousands separators, and name its evidence in the row's `refs`, where readers can open it. Mark estimated and self-reported ones in the column name or the cell.
+  - Bad: the quote "Signups 2140" in a report that is not in English, or a number in a row without `refs`. Good: 2,140 sign-ups, in the report's language, in a row with `"refs": ["e12"]`.
 - **One point per cell**, up to 200 characters, clear to someone who sees only the table.
   - Bad: "fast labels · no team/Android" under "Strengths and gaps". Good: "A label in under a minute" under "Good at", and "No team accounts, no Android app" under "Missing".
 - **A quote** (`e12`) prints as it stands, in its own language. Use one only where the wording is the point, such as a promise beside what happened.

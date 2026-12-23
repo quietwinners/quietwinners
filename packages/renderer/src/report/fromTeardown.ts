@@ -11,6 +11,7 @@ import { fieldsOf, listOf } from "./lib/fields.js";
 import { type Lang, uiLocaleOf } from "./lib/langs.js";
 import { type Panels, panelsOf } from "./lib/panels.js";
 import { figurePointers, ledgerNumbering, PRODUCT_STORES_ID, sourcePageKey } from "./lib/refs.js";
+import { REDDIT_HOST_RE } from "./lib/site.js";
 import type { Ledger } from "./model.js";
 import type {
   Chapter,
@@ -55,6 +56,8 @@ export interface TeardownFigure {
   takeaway?: string | null;
   /** Id of the data block this figure draws. */
   block?: string | null;
+  /** Its rows as they were drafted, where a cell with words of others names the evidence. */
+  rows?: unknown;
   /** The figure with its values filled in, ready to draw. A data block has none. */
   figure?: unknown;
 }
@@ -266,12 +269,13 @@ function pageKeys(chapters: readonly TeardownChapter[]): ChapterKey[] {
  * that point at them.
  */
 function chaptersOf(
-  { chapters, figures, data_blocks: blocks, language }: TeardownInput,
+  { chapters, figures, data_blocks: blocks, evidence, language }: TeardownInput,
   panels: Panels,
 ): Pick<ReportDocument, "parts" | "block_placements" | "data_blocks"> {
   const locale = uiLocaleOf(language);
   const pages = pageKeys(chapters);
   const ids = figureIds(figures);
+  const urls = new Map(evidence.map(({ id, url }) => [id, url]));
   const blockRefs = fieldsOf(blocks.refs);
   const placements: Record<string, { part: ChapterKey; section: string }> = {};
   const dataBlocks: Record<string, DataBlock> = {};
@@ -321,7 +325,7 @@ function chaptersOf(
   for (const figure of figures) {
     const { block } = figure;
     const takeaway = figure.takeaway?.trim();
-    const drawn = block ? null : drawnFigure(figure, ids.get(figure.id) as string);
+    const drawn = block ? null : drawnFigure(figure, ids.get(figure.id) as string, urls);
     if (!drawn && !(block && isDataBlockId(block) && blockDrawable(block, panels))) continue;
     if (block && dataBlocks[block]) continue;
     const { part, section } = homeOf(figure);
@@ -388,18 +392,47 @@ const DRAWN_TYPES: ReadonlySet<string> = new Set<Figure["type"]>([
 ]);
 
 /** The finished figure under its id on the page, or null when it cannot be drawn. */
-function drawnFigure({ figure: finished, title }: TeardownFigure, id: string): Figure | null {
+function drawnFigure(
+  { figure: finished, rows, title }: TeardownFigure,
+  id: string,
+  urls: ReadonlyMap<string, string | null>,
+): Figure | null {
   const fields = fieldsOf(finished);
   if (!fields || typeof fields.type !== "string" || !DRAWN_TYPES.has(fields.type)) return null;
   const figure = { ...fields, fig_id: id } as unknown as Figure;
   if (figure.type === "screenshot" || figure.type === "media")
     return typeof fieldsOf(figure.asset)?.path === "string" ? figure : null;
+  if (figure.type === "table") return { ...figure, quoted: quotedCells(rows, urls) };
   if (figure.type !== "calc") return figure;
   // A calculation of one row is named after the figure, whose title says it already
   const [row, ...more] = figure.rows;
   return row && !more.length && row.name === title
     ? { ...figure, rows: [{ ...row, name: "" }] }
     : figure;
+}
+
+const EVIDENCE_ID_RE = /^e[1-9]\d*$/;
+
+/**
+ * Cells of a finished table that show evidence, by the rows of its draft. Posts on Reddit are left
+ * out: they are Markdown there, and on the quote cards.
+ */
+function quotedCells(
+  rows: unknown,
+  urls: ReadonlyMap<string, string | null>,
+): [number, number][] {
+  if (!Array.isArray(rows)) return [];
+  return rows.flatMap((row: unknown, r) => {
+    const cells = fieldsOf(row)?.cells;
+    if (!Array.isArray(cells)) return [];
+    return cells.flatMap((cell: unknown, c): [number, number][] => {
+      const ref = fieldsOf(cell)?.ref;
+      if (typeof ref !== "string" || !EVIDENCE_ID_RE.test(ref)) return [];
+      const markdown = REDDIT_HOST_RE.test(hostOf(urls.get(ref) ?? null) ?? "");
+      // The label of the row stands in the first column
+      return markdown ? [] : [[r, c + 1]];
+    });
+  });
 }
 
 // ---- Sources ----

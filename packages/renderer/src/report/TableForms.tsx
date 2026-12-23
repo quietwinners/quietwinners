@@ -1,3 +1,4 @@
+import { CellText } from "./CellText.js";
 import { Cites, RichText } from "./Citations.js";
 import { reportText } from "./lib/copy.js";
 import { emptyCell, groupCites, groupRows } from "./model.js";
@@ -52,14 +53,14 @@ export function StepsList({ figure }: { figure: Table }) {
                 {check && <CheckMark result={check} />}
                 {!filled.length && <ItemCites refs={figure.row_sources[r] ?? []} />}
               </p>
-              {filled.map(({ cell, col }, k) => (
+              {filled.map(({ col }, k) => (
                 <p key={col} className="rq-step-line">
                   <span className="rq-step-label">
                     {figure.columns[col]}
                     {colon}
                   </span>
                   <span>
-                    <RichText markdown={cell} inline />
+                    <CellText figure={figure} row={r} col={col} />
                     {k === filled.length - 1 && <ItemCites refs={figure.row_sources[r] ?? []} />}
                   </span>
                 </p>
@@ -112,17 +113,17 @@ export function GroupedRows({ figure }: { figure: Table }) {
                       <div className="rq-group-body">
                         {main && (
                           <p>
-                            <RichText markdown={main.cell} inline />
+                            <CellText figure={figure} row={r} col={main.col} />
                             {!rest.length && <ItemCites refs={figure.row_sources[r] ?? []} />}
                           </p>
                         )}
-                        {rest.map(({ cell, col }, k) => (
+                        {rest.map(({ col }, k) => (
                           <p key={col} className="rq-group-meta">
                             <span>
                               {figure.columns[col]}
                               {colon}
                             </span>
-                            <RichText markdown={cell} inline />
+                            <CellText figure={figure} row={r} col={col} />
                             {k === rest.length - 1 && (
                               <ItemCites refs={figure.row_sources[r] ?? []} />
                             )}

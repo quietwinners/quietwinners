@@ -49,6 +49,7 @@ import {
   PRODUCT_BLOCK_ID,
   PRODUCT_STORES_ID,
 } from "./lib/refs.js";
+import { REDDIT_HOST_RE } from "./lib/site.js";
 import { joinUnit, perWord, unitFormat, unitSuffix } from "./lib/units.js";
 import type {
   AdsBlockId,
@@ -282,10 +283,11 @@ export function linkCitations(text: string, numbers: ReadonlyMap<string, number>
 // GFM links bare addresses in two passes, one while parsing and one over the parsed text, and both
 // run on to the next space. In Chinese or Japanese text they swallow the words, punctuation, and
 // citation links right behind an address, so an address also ends before these: other white space,
-// `<`, square brackets (citations, figure pointers), `|` (table cells), general punctuation (word
-// joiners, curly quotes, dashes), CJK text, full-width forms, and surrogates (emoji).
+// `<`, square brackets (citations, figure pointers), `|` (table cells), `"` and `>` (tags someone
+// typed), general punctuation (word joiners, curly quotes, dashes), CJK text, full-width forms, and
+// surrogates (emoji).
 const BARE_URL_STOP =
-  /[\s<[\]|\u2000-\u206f\u2e80-\u9fff\uac00-\ud7af\ud800-\udfff\uf900-\ufaff\ufe10-\ufe4f\uff00-\uffef]/;
+  /[\s<>"[\]|\u2000-\u206f\u2e80-\u9fff\uac00-\ud7af\ud800-\udfff\uf900-\ufaff\ufe10-\ufe4f\uff00-\uffef]/;
 // Both passes stop at these, so an address followed by one of them, or by nothing, needs no help
 const URL_ASCII_END = /[ \t\r\n]/;
 const BARE_URL_HINT = /www\.|https?:\/\//i;
@@ -3063,7 +3065,7 @@ export type QuotePlatform =
 
 const PLATFORM_HOSTS: readonly [RegExp, QuotePlatform][] = [
   [/(^|\.)(x|twitter)\.com$/, "x"],
-  [/(^|\.)reddit\.com$/, "reddit"],
+  [REDDIT_HOST_RE, "reddit"],
   [/^(news\.ycombinator\.com|hn\.algolia\.com)$/, "hn"],
   [/(^|\.)linkedin\.com$/, "linkedin"],
   [/(^|\.)youtube(-nocookie)?\.com$|^youtu\.be$/, "youtube"],

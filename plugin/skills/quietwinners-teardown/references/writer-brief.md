@@ -47,7 +47,7 @@ When your assignment names a draft to go on with, another writer began this repo
      - Bad: the path fails, so you fetch the same findings again by unit, then by question, then one by one.
    - After that, use `questions` to reread single answers, and only those no longer in your context.
 3. For `quick`, skip figures and go straight to Step 2 with `one_pager` and `cover_lines` only.
-4. For other modes, plan every figure upfront, screenshots included (`id`, `chapter`, `kind`, takeaway-style `title`, columns/rows, optional `takeaway`) per `writing.md`: use `data_block` only for blocks in `available_blocks`; use `f:` / `b:` refs in numeric figures (plus positive `value` constants, `ops`, and `result` for `calc`; lists in figure-level `refs`), and in `table`, `bull_bear` and `probe_log` write what cells say as `text` in `{language}`, with `e12` only where a source's own wording is the point.
+4. For other modes, plan every figure upfront, screenshots included (`id`, `chapter`, `kind`, takeaway-style `title`, columns/rows, optional `takeaway`) per `writing.md`: use `data_block` only for blocks in `available_blocks`; use `f:` / `b:` refs in numeric figures (plus positive `value` constants, `ops`, and `result` for `calc`; lists in figure-level `refs`), and in `table`, `bull_bear` and `probe_log` write what cells say as `text` in `{language}`, with `e12` only where a source's own wording is the point, and `refs` on every row whose words state a fact to check.
 5. Call `save_teardown_report` with `figures` only (a call that carries a draft only checks it), read `figures` (`shows`) in the reply, and keep figures fixed while drafting. Keep its `draft_id`: everything after this is added to that draft.
 
 ## Step 2: write the draft

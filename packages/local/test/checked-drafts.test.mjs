@@ -20,7 +20,7 @@ describe("only a checked draft can be saved", () => {
   let call;
   let quick;
   let direction;
-  let evidenceId;
+  let evidenceId, signupsId;
   let now = Date.parse("2026-12-01T08:00:00.000Z");
 
   async function openPlan(site, mode) {
@@ -93,6 +93,11 @@ describe("only a checked draft can be saved", () => {
     direction = await openPlan("acme.example", "find-a-direction");
     const recorded = await recordPlans(direction.plan_id, true);
     evidenceId = recorded.evidence[0].evidence_id;
+    const noted = await call("record_findings", {
+      plan_id: direction.plan_id,
+      evidence: [{ ref: "q1", kind: "quote", url: "https://acme.example/blog", quote: "2140 signups in May." }],
+    });
+    signupsId = noted.evidence[0].evidence_id;
     await answerOpenQuestions(runtime, direction.plan_id);
   });
 
@@ -434,5 +439,30 @@ describe("only a checked draft can be saved", () => {
     const copy = await save(changed.draft_id, { idempotency_key: "acme-save-fr" });
     assert.equal(copy.status, "saved");
     assert.equal(saved().length, 2);
+  });
+
+  it("checks what a row rests on like any reference, and saves its evidence with the report", async () => {
+    const own = signupsId;
+    const { figures: _f, chapters: [growth], ...head } = complete("acme-save-rows");
+    const table = (refs) => ({
+      id: "price", chapter: "growth", kind: "table", title: "What is known", columns: ["May"],
+      rows: [{ label: "Sign-ups", cells: [{ text: "2,140 people" }], refs }, { label: "Team", cells: [{ text: "Not public" }] }],
+    });
+    const wrong = await call("save_teardown_report", { ...head, chapters: [growth], figures: [table(["e99", own])] });
+    assert.deepEqual(wrong.errors.map(({ code, path }) => [code, path]), [["UNRESOLVED_REF", "figures[price].rows[0].refs[0]"]]);
+
+    // Half a list is still a list, and one written out as text is read
+    const half = await call("save_teardown_report", { ...head, chapters: [growth], figures: [table([own, "2140"])] });
+    assert.deepEqual([half.ok, named(half, "PART_LEFT_OUT")], [true, ["figures[price].rows[0].refs[1]"]], JSON.stringify(half));
+    const text = await call("save_teardown_report", { ...head, chapters: [growth], figures: [table(JSON.stringify([own]))] });
+    assert.deepEqual([text.ok, text.errors, named(text, "PART_LEFT_OUT")], [true, [], []]);
+    assert.deepEqual(text.figures, [{ id: "price" }]);
+
+    const done = await save(text.draft_id, { idempotency_key: "acme-save-rows" });
+    assert.equal(done.status, "saved", JSON.stringify(done));
+    const report = runtime.siteResearch.getTeardownById(done.teardown_id);
+    // No sentence of the report cites it
+    assert.ok(!JSON.stringify(report.chapters).includes(`[${own}]`));
+    assert.ok(report.evidenceNos.includes(own), String(report.evidenceNos));
   });
 });

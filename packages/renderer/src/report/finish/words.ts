@@ -22,6 +22,7 @@ import {
   pathOf,
   realDate,
   refuse,
+  rowSourcesOf,
   sourcesOf,
   union,
 } from "./job.js";
@@ -83,7 +84,7 @@ function cellText(
   const line = isEvidenceId(ref) ? context.evidence.get(ref) : undefined;
   if (line && !line.quote?.trim())
     return none(
-      `${ref} has no text to show (it records data from a source); cite it in the prose instead`,
+      `${ref} has no text to show (it records data from a source); write the fact as text and put ${ref} in the row's refs`,
     );
   return display.trim()
     ? { text: display, source: sourcesOf(resolved) }
@@ -141,7 +142,7 @@ function tableBody(job: FinishJob): TableBody | null {
       return [];
     });
     rows.push([row.label, ...cells.map(({ text }) => text)]);
-    rowSources.push(union(cells.map(({ source }) => source)));
+    rowSources.push(union([...cells.map(({ source }) => source), rowSourcesOf(job, r)]));
     origins.push({ row: r });
   });
   let listed = false;
@@ -241,6 +242,10 @@ export function contrast(job: FinishJob): FigureOf<"bull_bear"> | null {
     });
     const [a, b] = sides;
     if (!a || !b) return;
+    // They belong to a side that says nothing about its source. Where both do, or neither, no telling
+    const own = rowSourcesOf(job, r);
+    const bare = [a, b].filter(({ source }) => !source.length);
+    for (const side of bare.length ? bare : [a, b]) side.source = union([side.source, own]);
     pairs.push({
       for: left.length,
       against: [right.length],
@@ -308,7 +313,7 @@ export function buildPlan(job: FinishJob): FigureOf<"build_plan"> | null {
         "each build_plan row needs a step: work, wait or gate",
       );
     let time: PlanSpan | undefined = row.time && planTimeOf(row.time, kind);
-    const sources: string[][] = [];
+    const sources = [rowSourcesOf(job, r)];
     row.cells.forEach((cell, c) => {
       const resolved = job.figure.resolved.cells[r]?.[c];
       if (!cell.ref || !resolved) return;

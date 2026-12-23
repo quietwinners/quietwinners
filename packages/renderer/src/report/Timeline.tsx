@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-import { RichText } from "./Citations.js";
+import { CellText } from "./CellText.js";
 import { reportText } from "./lib/copy.js";
 import {
   emptyCell,
@@ -231,7 +231,7 @@ export function TableTimeline({ figure }: { figure: Table }) {
                       {colon}
                     </span>
                   )}
-                  <RichText markdown={row[event.lane] ?? ""} inline />
+                  <CellText figure={figure} row={event.row} col={event.lane} />
                   <ItemCites refs={figure.row_sources[event.row] ?? []} />
                 </p>
                 {row.map((cell, col) =>
@@ -241,7 +241,7 @@ export function TableTimeline({ figure }: { figure: Table }) {
                         {figure.columns[col]}
                         {colon}
                       </span>
-                      <RichText markdown={cell} inline />
+                      <CellText figure={figure} row={event.row} col={col} />
                     </p>
                   ) : null,
                 )}

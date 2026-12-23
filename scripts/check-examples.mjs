@@ -208,7 +208,10 @@ for (const name of folders) {
     else if (placed.length > 1) fail(`${where}: placed ${placed.length} times; place each figure once`);
     else if (placed[0] !== f.chapter) fail(`${where}: placed in chapter "${placed[0]}", but belongs to "${f.chapter}"`);
     for (const ref of f.refs ?? []) checkRef(ref, where);
-    for (const row of f.rows ?? []) for (const cell of row.cells ?? []) if (cell.ref) checkRef(cell.ref, where);
+    for (const row of f.rows ?? []) {
+      for (const cell of row.cells ?? []) if (cell.ref) checkRef(cell.ref, where);
+      for (const ref of row.refs ?? []) checkRef(ref, where);
+    }
   });
 }
 

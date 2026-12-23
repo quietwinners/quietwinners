@@ -138,6 +138,7 @@ export function shownEvidence(
     ...new Set([
       // A value without evidence names its own reference as the source
       ...values.flatMap((value) => (value && /^e[1-9]/.test(value.source) ? [value.source] : [])),
+      ...figures.flatMap(({ resolved: { row_refs } }) => (row_refs ?? []).flat()),
       ...answers.flatMap((answer) => answer.evidence),
     ]),
   ];

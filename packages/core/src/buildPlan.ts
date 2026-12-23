@@ -64,7 +64,7 @@ export function buildPlanProblems(figures: readonly DraftFigure[]): DraftProblem
         "columns",
         "a build_plan has no columns; put how long a step takes in the row's time, and features left for later in the figure's not_in_first",
       );
-    rows.forEach(({ cells, step, time }, r) => {
+    rows.forEach(({ cells, refs, step, time }, r) => {
       const texts = cells.flatMap(({ text }, c) => (text === undefined ? [] : [c]));
       for (const c of texts.slice(1))
         at(
@@ -88,11 +88,11 @@ export function buildPlanProblems(figures: readonly DraftFigure[]): DraftProblem
           `rows[${r}].time.high`,
           `this range ends at ${high}, below where it starts (${low})`,
         );
-      if (!cells.some(({ ref }) => ref))
+      if (!refs?.length && !cells.some(({ ref }) => ref))
         at(
           "FIGURE_CONTRACT",
           `rows[${r}].cells`,
-          "a row with a time needs a cell with the ref the time rests on, usually the finding on build_time.estimate",
+          "a row with a time names what the time rests on, in its refs or in the ref of a cell, usually the finding on build_time.estimate",
         );
     });
   });

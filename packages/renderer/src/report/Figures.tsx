@@ -12,6 +12,7 @@ import {
   ShareChart,
   StepChart,
 } from "./Charts.js";
+import { CellText } from "./CellText.js";
 import { Cites, RichText } from "./Citations.js";
 import { reportText } from "./lib/copy.js";
 import { ContrastIcon, type ContrastIconKind } from "./Marks.js";
@@ -315,11 +316,11 @@ function TableBody({ figure }: { figure: Table }) {
                     {verdict ? (
                       !emptyCell(cell) && (
                         <span className="rq-verdict-note">
-                          <RichText markdown={cell} inline />
+                          <CellText figure={figure} row={r} col={col} />
                         </span>
                       )
                     ) : (
-                      <RichText markdown={cell} inline />
+                      <CellText figure={figure} row={r} col={col} />
                     )}
                     {col === last && <ItemCites refs={cites} />}
                   </td>

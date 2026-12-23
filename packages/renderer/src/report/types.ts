@@ -511,6 +511,11 @@ export interface Table extends FigureBase {
   rows: string[][];
   row_sources: string[][];
   source: string[];
+  /**
+   * Cells with somebody's words as they stand, by row and column; the others are Markdown. The page
+   * works them out from the draft, and no stored figure has them.
+   */
+  quoted?: [row: number, column: number][];
   verdict_column?: number;
   verdict_levels?: VerdictLevel[];
   highlight_row?: number;

@@ -1,6 +1,6 @@
 {
-  "interface_version": "7.1.0",
-  "registry_version": "7.1.0",
+  "interface_version": "7.2.0",
+  "registry_version": "7.2.0",
   "mcp_spec": "2026-07-28",
   "min_skill_version": "0.1.0",
   "versions_meta": "com.quietwinners/versions",
@@ -6388,7 +6388,7 @@
                                 "pattern": "^(e[1-9][0-9]*|f:[A-Za-z0-9_-]{1,64}|b:[a-z][a-z_]*\\.[a-z][a-z_]*(\\.[a-z][a-z_]*)?)$"
                               },
                               "text": {
-                                "description": "What the cell says, in the report's language: one point, clear to someone who sees only this figure. Prices and counts go here too in a `table`, `bull_bear`, or `probe_log`: keep the value exactly as site research has it, with its unit and thousands separators, and cite it in the paragraph before the figure, not in the cell. Disallowed in numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`), which take numbers by `ref`. Omit when `ref` or `value` is set. Good: \"No team accounts and no Android app\". Bad: \"no team/Android\".",
+                                "description": "What the cell says, in the report's language: one point, clear to someone who sees only this figure. Prices and counts go here too in a `table`, `bull_bear`, or `probe_log`: keep the value exactly as site research has it, with its unit and thousands separators, and name its evidence in the row's `refs`, not in the cell. Disallowed in numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`), which take numbers by `ref`. Omit when `ref` or `value` is set. Good: \"No team accounts and no Android app\". Bad: \"no team/Android\".",
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 200
@@ -6402,6 +6402,15 @@
                             "minProperties": 1,
                             "maxProperties": 1,
                             "additionalProperties": false
+                          }
+                        },
+                        "refs": {
+                          "description": "Where the `text` cells of this row come from, as ids of the evidence that holds the facts (such as e12). Sources readers can open are drawn as numbers at the end of the row. Give them on every row that types a price, a count, a date or another fact to check; a cell with a `ref` brings its own. A finding (`f:finding_id`) or data question (`b:<question id>`) works too, but only its first evidence shows. Good: `{\"label\":\"Pro\",\"cells\":[{\"text\":\"$12 a month, paid yearly\"}],\"refs\":[\"e12\"]}`. For `table`, `probe_log`, `build_plan` and `bull_bear` only; a `bull_bear` shows them on the side without a `ref`, or on both when neither has one.",
+                          "type": "array",
+                          "maxItems": 10,
+                          "items": {
+                            "type": "string",
+                            "pattern": "^(e[1-9][0-9]*|f:[A-Za-z0-9_-]{1,64}|b:[a-z][a-z_]*\\.[a-z][a-z_]*(\\.[a-z][a-z_]*)?)$"
                           }
                         },
                         "verdict": {
@@ -6435,7 +6444,7 @@
                           ]
                         },
                         "time": {
-                          "description": "How long a `build_plan` step takes: drawn as a bar on `work` rows and added up into the total, printed as a wait on `wait` rows. On `work` rows give only the person's own time: a coding assistant's hours go in the prose, because the two are never added up. The row needs a cell whose `ref` names what the time rests on, usually the finding on `build_time.estimate`. Leave it out on `gate` rows, on other kinds, and when a cited value is itself a time.",
+                          "description": "How long a `build_plan` step takes: drawn as a bar on `work` rows and added up into the total, printed as a wait on `wait` rows. On `work` rows give only the person's own time: a coding assistant's hours go in the prose, because the two are never added up. The row names what the time rests on, in its `refs` or in the `ref` of a cell, usually the finding on `build_time.estimate`. Leave it out on `gate` rows, on other kinds, and when the value of a cell's `ref` is itself a time: `refs` give the row its sources, never a time.",
                           "type": "object",
                           "properties": {
                             "low": {

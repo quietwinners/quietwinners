@@ -37,6 +37,8 @@ export interface ResolvedFigure extends DraftFigure {
     cells: Array<Array<ResolvedValue | null>>;
     /** Values of the figure's `refs`; a list comes with its items as rows. */
     refs: Array<ResolvedValue & { rows?: Array<{ label: string; display: string }> }>;
+    /** Evidence IDs behind `rows[r].refs`, by row; left out when no row has any. */
+    row_refs?: string[][];
   };
 }
 
@@ -385,7 +387,21 @@ function resolveFigure<F extends CitedFinding>(
     else if (!EVIDENCE_ID_RE.test(ref)) shows.push({ label: ref, value: display, source });
     return [{ ...result.resolved, ...(rows ? { rows } : {}) }];
   });
-  return { figure: { ...figure, resolved: { cells, refs } }, shows };
+  const rowRefs = (figure.rows ?? []).map((row, r) =>
+    (row.refs ?? []).flatMap((ref, i): string[] => {
+      const result = resolveRef(ctx, ref, false);
+      // A finding without evidence names itself, which leads readers nowhere
+      if (result.ok) return [result.resolved.source].filter((id) => EVIDENCE_ID_RE.test(id));
+      problems.push({
+        code: "UNRESOLVED_REF",
+        path: `figures[${k}].rows[${r}].refs[${i}]`,
+        problem: result.problem,
+      });
+      return [];
+    }),
+  );
+  const row_refs = rowRefs.some((cited) => cited.length) ? { row_refs: rowRefs } : {};
+  return { figure: { ...figure, resolved: { cells, refs, ...row_refs } }, shows };
 }
 
 export interface ResolvedFigures {
