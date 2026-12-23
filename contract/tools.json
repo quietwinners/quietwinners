@@ -1,6 +1,6 @@
 {
-  "interface_version": "7.0.0",
-  "registry_version": "7.0.0",
+  "interface_version": "7.0.1",
+  "registry_version": "7.0.1",
   "mcp_spec": "2026-07-28",
   "min_skill_version": "0.1.0",
   "versions_meta": "com.quietwinners/versions",
@@ -3198,7 +3198,7 @@
                     "maxLength": 500
                   },
                   "steps": {
-                    "description": "Ordered steps taken and screen outcomes seen during a browser test. Required for `observation`; omit for `quote`.",
+                    "description": "Ordered list of what you did and what the page showed, one step per item. Required for `observation`; omit for `quote`. Readers see the steps word for word in the report's list of sources: write them in the report's language, for someone who was not there. Leave out who did the check or passed it on, tool names, window sizes, ids, and status codes (say \"the page is gone\" instead). Good: `[\"Opened the pricing page signed out.\", \"It lists three plans, the cheapest at $9 a month.\"]`. Bad: `[\"Main agent's browser check, 1280x800, passed on as notes.\", \"GET /pricing (HTTP 200), compared with e15.\"]`.",
                     "type": "array",
                     "maxItems": 12,
                     "items": {
@@ -3223,7 +3223,7 @@
                     "maxLength": 80
                   },
                   "title": {
-                    "description": "Title of the page, video or post, as it stands there. Readers see it in the list of sources: give it when you know it, leave it out when there is none, and never make one up.",
+                    "description": "Title of the page, video or post, as it stands there, for an `observation` too. Readers see it in the list of sources: give it when you know it, leave it out when there is none, and never make one up, such as \"Pricing page check\".",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 300
@@ -6109,7 +6109,7 @@
       "definition": {
         "name": "save_teardown_report",
         "title": "Validate or save a teardown report",
-        "description": "Check a draft Quiet Winners teardown report, then save it to the user's private My reports. For the main agent or writing subagent. A call with a draft only checks it and keeps it 24 hours under the reply's `draft_id`. To add or correct, send that `draft_id` with only what changed (chapters, figures, `edits` of sentences); it is merged, checked again, and gets a new `draft_id`. Parts that arrive broken are left out and come first in `warnings`. To save, once `ok` and `complete` are true, send only `plan_id`, `idempotency_key`, and `draft_id`: the server checks once more against current research, saves, and completes the plan, so record what you still can first; the report lists what stays open. `focus`-only plans have no report; close them via `confirm_teardown_plan` (`complete`). Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`.\n\nBuild it up on one draft: (1) `figures`, for refs and `shows`; (2) `one_pager`, for length; (3) the chapters; then clear `errors` with small changes and review `warnings`.\n\nNumeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept `f:` or `b:` `ref` only (plus positive `value` on `calc`; lists go in `refs`). Use e12 in cells only for quotes in `table`, `bull_bear`, or `probe_log`, and `text` for labels. Verify prose numbers yourself. `one_pager`, subtitles, and headings have hard length caps; chapters warn (`SOFT_LIMIT_EXCEEDED`) and fail past 5x. Reminders (open questions, short chapters, unlinked figures, unused screenshots) never stop a save.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"labels-v1\",\"figures\":[{\"id\":\"traffic\",\"chapter\":\"growth\",\"kind\":\"data_block\",\"block\":\"traffic-block\",\"title\":\"Search brings most visits\"}]}\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"labels-v1\",\"draft_id\":\"task_5c6d\",\"edits\":[{\"find\":\"about 40% of visits\",\"replace\":\"about 34% of visits\"}]}\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"labels-v1\",\"draft_id\":\"task_7q2m\"}\n```",
+        "description": "Check a draft Quiet Winners teardown report, then save it to the user's private My reports. For the main agent or writing subagent. A call with a draft only checks it and keeps it 24 hours under the reply's `draft_id`. To add or correct, send that `draft_id` with only what changed (chapters, figures, `edits` of sentences); it is merged, checked again, and gets a new `draft_id`. Parts that arrive broken are left out and come first in `warnings`. To save, once `ok` and `complete` are true, send only `plan_id`, `idempotency_key`, and `draft_id`: the server checks once more against current research, saves, and completes the plan, so record what you still can first; the report lists what stays open. `focus`-only plans have no report; close them via `confirm_teardown_plan` (`complete`). Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`.\n\nBuild it up on one draft: (1) `figures`, for refs and `shows`; (2) `one_pager`, for length; (3) the chapters; then clear `errors` with small changes and review `warnings`.\n\nNumeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept `f:` or `b:` `ref` only (plus positive `value` on `calc`; lists go in `refs`). In `table`, `bull_bear` and `probe_log`, write `text` in the report's language, or e12 to print a quote as it stands. Verify numbers in prose and `text` yourself. `one_pager`, subtitles, and headings have hard length caps; chapters warn (`SOFT_LIMIT_EXCEEDED`) and fail past 5x. Reminders (open questions, short chapters) never stop a save.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"labels-v1\",\"figures\":[{\"id\":\"traffic\",\"chapter\":\"growth\",\"kind\":\"data_block\",\"block\":\"traffic-block\",\"title\":\"Search brings most visits\"}]}\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"labels-v1\",\"draft_id\":\"task_5c6d\",\"edits\":[{\"find\":\"about 40% of visits\",\"replace\":\"about 34% of visits\"}]}\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"labels-v1\",\"draft_id\":\"task_7q2m\"}\n```",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -6237,7 +6237,7 @@
                     "pattern": "^[a-z][a-z0-9-]{0,39}$"
                   },
                   "title": {
-                    "description": "Concise chapter title (hard length limit enforced).",
+                    "description": "Concise chapter title (hard length limit enforced). For the six standard keys the page prints its own chapter name, and this title only when `subtitle` is missing, so never send readers to a chapter by it.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 80
@@ -6352,7 +6352,7 @@
                     "maxLength": 200
                   },
                   "columns": {
-                    "description": "Column headers for multi-column figures (`table`, `change`, `bull_bear`, `probe_log`): one for each cell of a row, none for the row label. Rows labelled by rival with a price cell and a platform cell take `[\"Price\", \"Platform\"]`, not `[\"Rival\", \"Price\", \"Platform\"]`. `change` and `bull_bear` take exactly two columns: `change` puts before first and after second; `bull_bear` matches the first side of `relation` on the left. Omit for other kinds.",
+                    "description": "Column headers for multi-column figures (`table`, `change`, `bull_bear`, `probe_log`), in the report's language: one for each cell of a row, none for the row label. Rows labelled by rival with a price cell and a platform cell take `[\"Price\", \"Platform\"]`, not `[\"Rival\", \"Price\", \"Platform\"]`. `change` and `bull_bear` take exactly two columns: `change` puts before first and after second; `bull_bear` matches the first side of `relation` on the left. Omit for other kinds.",
                     "type": "array",
                     "maxItems": 8,
                     "items": {
@@ -6369,25 +6369,25 @@
                       "type": "object",
                       "properties": {
                         "label": {
-                          "description": "Short label for the row (such as a metric, channel, step, or rival).",
+                          "description": "Short label for the row (such as a metric, channel, step, or rival), in the report's language; search terms and product names stay as they are. Only where the page words dates itself, write them in digits: in a `line`, `2026-03` or `2026-03-14`; in a `table` with a date on every row, also `2026` when that is all the source gives. A `bull_bear` does not print the label, so its two cells have to say what they are about.",
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 80
                         },
                         "cells": {
-                          "description": "Ordered cells for this row; each cell sets exactly one of `ref` (finding, data question, or quote evidence), `text` (non-numeric label; disallowed in numeric figures `kpis`, `bars`, `line`, `share`, `change`, or `calc`), or `value` (positive constant, allowed only in `calc` rows). A `build_plan` row takes one `text` cell, which says more about the step or gives the condition of a `gate`, and `ref` cells for its sources, which may be lists.",
+                          "description": "Ordered cells for this row; each cell sets exactly one of `ref` (finding, data question, or quote evidence), `text` (words in the report's language; disallowed in numeric figures `kpis`, `bars`, `line`, `share`, `change`, or `calc`), or `value` (positive constant, allowed only in `calc` rows). A `build_plan` row takes one `text` cell, which says more about the step or gives the condition of a `gate`, and `ref` cells for its sources, which may be lists.",
                           "type": "array",
                           "maxItems": 8,
                           "items": {
                             "type": "object",
                             "properties": {
                               "ref": {
-                                "description": "Site research reference for a cell. Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept only finding ids (`f:finding_id`) or data questions (`b:<question id>` or `b:<question id>.<field>`, using registry field names); list-valued data questions go in figure-level `refs` instead. Evidence ids (such as e12) go in cells only for verbatim quotes in `table`, `bull_bear`, or `probe_log`.",
+                                "description": "Site research reference for a cell. Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept only finding ids (`f:finding_id`) or data questions (`b:<question id>` or `b:<question id>.<field>`, using registry field names); list-valued data questions go in figure-level `refs` instead. In a `table`, `bull_bear`, or `probe_log`, an evidence id (such as e12) prints its quote and a finding prints as it was recorded, each in the language it is in: use one where that wording is the point, and `text` for prices, counts and plain facts.",
                                 "type": "string",
                                 "pattern": "^(e[1-9][0-9]*|f:[A-Za-z0-9_-]{1,64}|b:[a-z][a-z_]*\\.[a-z][a-z_]*(\\.[a-z][a-z_]*)?)$"
                               },
                               "text": {
-                                "description": "Non-numeric text label for a cell; disallowed in numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`). Never write numbers here: use `ref` for numeric values, or `value` for a positive constant in `calc`. Omit when `ref` or `value` is set.",
+                                "description": "What the cell says, in the report's language: one point, clear to someone who sees only this figure. Prices and counts go here too in a `table`, `bull_bear`, or `probe_log`: keep the value exactly as site research has it, with its unit and thousands separators, and cite it in the paragraph before the figure, not in the cell. Disallowed in numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`), which take numbers by `ref`. Omit when `ref` or `value` is set. Good: \"No team accounts and no Android app\". Bad: \"no team/Android\".",
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 200
@@ -6404,7 +6404,7 @@
                           }
                         },
                         "verdict": {
-                          "description": "Optional outcome badge for a `table` row: `strong` (effective), `partial` (partially effective), `weak`, `none` (ineffective), `stopped` (discontinued), or `not_tried`.",
+                          "description": "Optional badge for how something the site did turned out: `strong` (worked), `partial` (partly worked), `weak`, `none` (did not work), `stopped` (the site gave it up), or `not_tried` (the site never used it). For `table` rows, on every row or none. The page draws it above the text of the last column, moves that column next to the row labels and sorts the rows from best to worst, so put the result there and anything still unproven in an earlier column. Leave it out for ideas a newcomer could try: `stopped` beside one says that someone tried it and gave up.",
                           "type": "string",
                           "enum": [
                             "strong",
@@ -6539,7 +6539,7 @@
                     "additionalProperties": false
                   },
                   "refs": {
-                    "description": "Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verbatim quotes, screenshots captured via `record_findings` or sent with `prepare_evidence_upload`, or media collected with automatic data. List-valued data questions go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. Omit when not needed.",
+                    "description": "Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verbatim quotes, screenshots captured via `record_findings` or sent with `prepare_evidence_upload`, or media collected with automatic data. List-valued data questions go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. In a `table` or `probe_log` such rows print the data's own field names, so write them yourself as `text`. Omit when not needed.",
                     "type": "array",
                     "maxItems": 20,
                     "items": {
@@ -7022,7 +7022,7 @@
           "INTERNAL_ERROR"
         ],
         "local_parameters": {
-          "figures[].refs": "Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verbatim quotes, images sent with `prepare_evidence_upload`, or media collected with automatic data. List-valued data questions go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. Omit when not needed."
+          "figures[].refs": "Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verbatim quotes, images sent with `prepare_evidence_upload`, or media collected with automatic data. List-valued data questions go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. In a `table` or `probe_log` such rows print the data's own field names, so write them yourself as `text`. Omit when not needed."
         },
         "notices": [
           "PARTS_LEFT_OUT",

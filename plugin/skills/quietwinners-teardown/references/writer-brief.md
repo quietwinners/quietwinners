@@ -46,8 +46,8 @@ When your assignment names a draft to go on with, another writer began this repo
      - Good: the reply says `.../7c1e-a94bd2/steps/12.txt`, you sent `.../7c1e-a94f60/steps/12.txt`. The end of the folder name is off; with `a94bd2` the file opens.
      - Bad: the path fails, so you fetch the same findings again by unit, then by question, then one by one.
    - After that, use `questions` to reread single answers, and only those no longer in your context.
-3. For `quick`, skip figures and go straight to Step 2 with `one_pager` only.
-4. For other modes, plan every figure upfront, screenshots included (`id`, `chapter`, `kind`, takeaway-style `title`, columns/rows, optional `takeaway`) per `writing.md`: use `data_block` only for blocks in `available_blocks`; use `f:` / `b:` refs in numeric figures (plus positive `value` constants, `ops`, and `result` for `calc`; lists in figure-level `refs`), `e12` in cells only for quotes in `table`/`bull_bear`/`probe_log`, and `text` only for labels.
+3. For `quick`, skip figures and go straight to Step 2 with `one_pager` and `cover_lines` only.
+4. For other modes, plan every figure upfront, screenshots included (`id`, `chapter`, `kind`, takeaway-style `title`, columns/rows, optional `takeaway`) per `writing.md`: use `data_block` only for blocks in `available_blocks`; use `f:` / `b:` refs in numeric figures (plus positive `value` constants, `ops`, and `result` for `calc`; lists in figure-level `refs`), and in `table`, `bull_bear` and `probe_log` write what cells say as `text` in `{language}`, with `e12` only where a source's own wording is the point.
 5. Call `save_teardown_report` with `figures` only (a call that carries a draft only checks it), read `figures` (`shows`) in the reply, and keep figures fixed while drafting. Keep its `draft_id`: everything after this is added to that draft.
 
 ## Step 2: write the draft
@@ -55,10 +55,10 @@ When your assignment names a draft to go on with, another writer began this repo
 Draft `one_pager`, `cover_lines`, `timeline` (when `overview` is in scope), and in-scope chapters directly in `{language}` around the locked figures per `writing.md`.
 
 - Start with `one_pager`: keep to the lengths in `writing.md`. Add it alone first (`draft_id` and `one_pager`) and clear its length errors.
-- For `find-a-direction`, submit `one_pager` plus deeply researched chapters (sections backed by real conclusions only). For `full`, pass `include_scorecard` `true` with `score_basis`.
+- What goes in, by mode: `quick` takes `one_pager` and `cover_lines` only. `find-a-direction` adds the chapters in your views, deeply researched, with only sections backed by real conclusions. `full` takes all six chapters, the `timeline`, and `include_scorecard` `true` with `score_basis`.
 - Word the key facts in `cover_lines`, and add `timeline` for `full` and whenever `overview` is written.
 - Lead into every figure and give each chapter its analysis, both as `writing.md` shows: facts in a row are not a report.
-- Cite every factual sentence, double-check every prose number against site research before saving, and never add facts outside it.
+- Cite every factual sentence, double-check every number in prose and `text` cells against site research before saving, and never add facts outside it.
 
 ## Step 3: check and save
 
@@ -66,9 +66,13 @@ Draft `one_pager`, `cover_lines`, `timeline` (when `overview` is in scope), and 
    - Never drop a figure, row, column or quote to get a shorter reply: its length says nothing about the report. Cut only what readers would not miss.
      - Bad: a check came back long, so the rival table goes from four columns to one, and eight quotes to three.
      - Good: a check came back long, so you read its `errors` and `warnings` first, fix those, and leave the table and the quotes as they are.
-2. Go on until `ok` and `complete` are both `true`. A figure in the reply that you did not send has new values, because an answer behind it changed: correct the prose that still gives the old ones (a result you fetched with `get_task_result` lists every figure, changed or not). Review every warning: `PART_LEFT_OUT` names a row, section or figure that never arrived, so send it again; `CHAPTER_NOT_SENT` only counts the chapters still to come; `SELF_REPORTED_ONLY` means a line rests on the site's own word, so say who claims it; report `JUDGMENT_OUTDATED` to the main agent instead of writing around it. `QUESTIONS_UNANSWERED`, `CHAPTER_SHORT`, `FIGURE_NOT_LINKED` and `SCREENSHOT_NOT_USED` are reminders: fix what they are right about, and save as it is where they do not apply. Open questions are the same choice as in Step 1: hand back the IDs the report needs, and save without the others.
-3. Save by calling with only `plan_id`, `{idempotency_key}` as `idempotency_key`, and the last `draft_id`. The report is saved when `status` is `saved`; if the reply is `checked` with `errors`, research changed meanwhile: correct the draft and save again.
-4. On `RATE_LIMITED`, wait `retry_after_seconds` and retry with the same key; reuse it on timeouts too. On `PLAN_REPLACED`, stop and report just that: the user went on with this site in another conversation, which writes the report.
+2. Go on until `ok` and `complete` are both `true`. A figure in the reply that you did not send has new values, because an answer behind it changed: correct the prose and the `text` cells that still give the old ones (a result you fetched with `get_task_result` lists every figure, changed or not). Review every warning: `PART_LEFT_OUT` names a row, section or figure that never arrived, so send it again; `CHAPTER_NOT_SENT` only counts the chapters still to come; `SELF_REPORTED_ONLY` means a line rests on the site's own word, so say who claims it; report `JUDGMENT_OUTDATED` to the main agent instead of writing around it. `QUESTIONS_UNANSWERED`, `CHAPTER_SHORT`, `FIGURE_NOT_LINKED` and `SCREENSHOT_NOT_USED` are reminders: fix what they are right about, and save as it is where they do not apply. Open questions are the same choice as in Step 1: hand back the IDs the report needs, and save without the others.
+3. Before you save, go over the draft once as its reader would. No check does this for you, and none of it stops the save:
+   - Is each event on the same date, and each number the same, in the `timeline`, the prose and the figures? Where two sources put the same event a day apart, settle on one date everywhere: the one in the finding about it, because the page takes its launch date from there. Two events, such as a site's launch and its app's release, keep their own dates.
+   - Can readers find every chapter you mention? The page prints its own chapter names, so "the next chapter" or what it covers will do, and a title of yours in quotes leads nowhere.
+   - Does every table make sense to someone who reads nothing else?
+4. Save by calling with only `plan_id`, `{idempotency_key}` as `idempotency_key`, and the last `draft_id`. The report is saved when `status` is `saved`; if the reply is `checked` with `errors`, research changed meanwhile: correct the draft and save again.
+5. On `RATE_LIMITED`, wait `retry_after_seconds` and retry with the same key; reuse it on timeouts too. On `PLAN_REPLACED`, stop and report just that: the user went on with this site in another conversation, which writes the report.
 
 ## Hands-on results
 
