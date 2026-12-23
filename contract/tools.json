@@ -1,6 +1,6 @@
 {
-  "interface_version": "5.1.0",
-  "registry_version": "5.1.0",
+  "interface_version": "5.1.1",
+  "registry_version": "5.1.1",
   "mcp_spec": "2026-07-28",
   "min_skill_version": "0.1.0",
   "versions_meta": "com.quietwinners/versions",
@@ -5867,7 +5867,7 @@
       "definition": {
         "name": "save_teardown_report",
         "title": "Validate or save a teardown report",
-        "description": "Check a draft teardown report, then save it to the user's private My reports on Quiet Winners. For the main agent or the writing subagent. A call that carries a draft only checks it and keeps it for 24 hours under the `draft_id` in the reply. To add or correct, send that `draft_id` with only what changed (chapters, figures, `edits` of single sentences); it is merged, checked again, and gets a new `draft_id`. To save, once `ok` and `complete` are true, send only `plan_id`, `idempotency_key`, and `draft_id`: the server checks once more against current site research, saves, and completes the plan, so record every question and judgment first. `focus`-only plans have no report; close them via `confirm_teardown_plan` (`complete`). Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`.\n\nBuild it up in passes on one draft: (1) `figures` only, for refs and `shows`; (2) add `one_pager`, for length; (3) add the chapters; then clear `errors` with small changes and review `warnings`.\n\nNumeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept `f:` or `b:` `ref` only (plus positive `value` on `calc`; lists go in `refs`). Use e12 in cells only for quotes in `table`, `bull_bear`, or `probe_log`, and `text` for labels. Verify prose numbers yourself. `one_pager`, subtitles, and headings have hard length caps; chapters warn (`SOFT_LIMIT_EXCEEDED`) and fail past 5x.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"labels-v1\",\"figures\":[{\"id\":\"traffic\",\"chapter\":\"growth\",\"kind\":\"data_block\",\"block\":\"traffic-block\",\"title\":\"Search brings most visits\"}]}\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"labels-v1\",\"draft_id\":\"task_5c6d\",\"edits\":[{\"find\":\"about 40% of visits\",\"replace\":\"about 34% of visits\"}]}\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"labels-v1\",\"draft_id\":\"task_7q2m\"}\n```",
+        "description": "Check a draft teardown report, then save it to the user's private My reports on Quiet Winners. For the main agent or the writing subagent. A call that carries a draft only checks it and keeps it for 24 hours under the `draft_id` in the reply. To add or correct, send that `draft_id` with only what changed (chapters, figures, `edits` of single sentences); it is merged, checked again, and gets a new `draft_id`. To save, once `ok` and `complete` are true, send only `plan_id`, `idempotency_key`, and `draft_id`: the server checks once more against current site research, saves, and completes the plan, so record every question and judgment first. `focus`-only plans have no report; close them via `confirm_teardown_plan` (`complete`). Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`.\n\nBuild it up in passes on one draft: (1) `figures` only, for refs and `shows`; (2) add `one_pager`, for length; (3) add the chapters; then clear `errors` with small changes and review `warnings`.\n\nNumeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept `f:` or `b:` `ref` only (plus positive `value` on `calc`; lists go in `refs`). Use e12 in cells only for quotes in `table`, `bull_bear`, or `probe_log`, and `text` for labels. Verify prose numbers yourself. `one_pager`, subtitles, and headings have hard length caps; chapters warn (`SOFT_LIMIT_EXCEEDED`) and fail past 5x. Reminders about short chapters, unlinked figures, or unused screenshots never stop a save.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"labels-v1\",\"figures\":[{\"id\":\"traffic\",\"chapter\":\"growth\",\"kind\":\"data_block\",\"block\":\"traffic-block\",\"title\":\"Search brings most visits\"}]}\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"labels-v1\",\"draft_id\":\"task_5c6d\",\"edits\":[{\"find\":\"about 40% of visits\",\"replace\":\"about 34% of visits\"}]}\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"labels-v1\",\"draft_id\":\"task_7q2m\"}\n```",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -6021,7 +6021,7 @@
                           "maxLength": 80
                         },
                         "body": {
-                          "description": "Section prose using paragraphs, bullet lists, and bold emphasis only. Put text readers copy whole in a fenced code block with no evidence ids or figures inside; the `build` chapter needs one holding the whole starter prompt. Cite evidence as `[e12]` or `[e12, e15]`. Place each figure once after the paragraph that first discusses it, on a standalone paragraph holding only `[fig:figure-id]` inside its `figures[].chapter` (inline `[fig:figure-id]` renders as a link). Explain what figures cannot show, skip buzzwords and stiff contrasts, and claim causes only when evidence supports them.",
+                          "description": "Section prose using paragraphs, bullet lists, and bold emphasis only. Put text readers copy whole in a fenced code block with no evidence ids or figures inside; the `build` chapter needs one holding the whole starter prompt. Cite evidence as `[e12]` or `[e12, e15]`. In the paragraph before a figure, say what it shows and link it inline with `[fig:figure-id]`; then place it once, on a standalone paragraph holding only `[fig:figure-id]`, inside its `figures[].chapter`; then say why it is so and what it means. Skip buzzwords and stiff contrasts, and claim causes only when evidence supports them.",
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 20000
@@ -20937,13 +20937,13 @@
     {
       "code": "SAVE_AFTER_CHECK",
       "tool": "save_teardown_report",
-      "message": "The draft is checked but not saved yet. Call `save_teardown_report` with only `plan_id`, `idempotency_key`, and `draft_id` to save it to My reports."
+      "message": "The draft is checked but not saved yet. Look through `warnings`, then call `save_teardown_report` with only `plan_id`, `idempotency_key`, and `draft_id` to save it to My reports."
     },
     {
       "code": "SHARE_LINK",
       "tool": null,
-      "message": "Give the user the returned `url` as a link in your reply. A report is saved in their My reports. A playbook is saved in their My playbooks: put the link on its title and do not repeat its content.",
-      "local_message": "Share the returned `url` with the user. It opens while the local viewer runs on this machine: it already does when this server was started with `quietwinners serve --mcp`; otherwise run `quietwinners serve` with the same data folder."
+      "message": "Give the user the returned `url` as a link. A report is in their My reports: next, offer the moves worth saving, as the teardown skill says. A playbook is in their My playbooks: put the link on its title and do not repeat its content.",
+      "local_message": "Share the returned `url`. It opens while the local viewer runs, as it does if this server was started with `quietwinners serve --mcp`; otherwise run `quietwinners serve` with the same data folder. After a report, offer moves worth saving."
     },
     {
       "code": "REPLAN",

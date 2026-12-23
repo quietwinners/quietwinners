@@ -64,6 +64,7 @@ import {
   UNKNOWN_DRAFT_ID,
 } from "./draft.js";
 import { applyDraftChanges, type DraftChanges, saveCallOf, saveCallProblems } from "./draftChanges.js";
+import { draftReminders, sentScreenshots } from "./draftReminders.js";
 import { evidenceDetail } from "./evidenceDetail.js";
 import { hasSignIn, signInFields } from "./evidenceVisibility.js";
 import {
@@ -2790,6 +2791,13 @@ async function handleSaveTeardownReport(
       problem: `${missing.length} missing and ${expired.length} expired required question(s)${gapList([...missing, ...expired])}`,
     });
   }
+  warnings.push(
+    ...draftReminders(draft, {
+      lengths: lengthCheck.lengths,
+      screenshots: sentScreenshots(evidenceRows, plan.id),
+      ready: complete && !errors.length,
+    }),
+  );
 
   const notices: McpNotice[] = [];
   if (lengthCheck.soft.length) notices.push(notice("SOFT_LIMIT_EXCEEDED"));

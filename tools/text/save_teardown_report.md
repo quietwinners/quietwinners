@@ -10,7 +10,7 @@ Check a draft teardown report, then save it to the user's private My reports on 
 
 Build it up in passes on one draft: (1) `figures` only, for refs and `shows`; (2) add `one_pager`, for length; (3) add the chapters; then clear `errors` with small changes and review `warnings`.
 
-Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept `f:` or `b:` `ref` only (plus positive `value` on `calc`; lists go in `refs`). Use e12 in cells only for quotes in `table`, `bull_bear`, or `probe_log`, and `text` for labels. Verify prose numbers yourself. `one_pager`, subtitles, and headings have hard length caps; chapters warn (`SOFT_LIMIT_EXCEEDED`) and fail past 5x.
+Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept `f:` or `b:` `ref` only (plus positive `value` on `calc`; lists go in `refs`). Use e12 in cells only for quotes in `table`, `bull_bear`, or `probe_log`, and `text` for labels. Verify prose numbers yourself. `one_pager`, subtitles, and headings have hard length caps; chapters warn (`SOFT_LIMIT_EXCEEDED`) and fail past 5x. Reminders about short chapters, unlinked figures, or unused screenshots never stop a save.
 
 Examples:
 ```json
@@ -103,7 +103,7 @@ Short section heading, phrased naturally in the report language (hard length lim
 
 ### chapters[].sections[].body
 
-Section prose using paragraphs, bullet lists, and bold emphasis only. Put text readers copy whole in a fenced code block with no evidence ids or figures inside; the `build` chapter needs one holding the whole starter prompt. Cite evidence as `[e12]` or `[e12, e15]`. Place each figure once after the paragraph that first discusses it, on a standalone paragraph holding only `[fig:figure-id]` inside its `figures[].chapter` (inline `[fig:figure-id]` renders as a link). Explain what figures cannot show, skip buzzwords and stiff contrasts, and claim causes only when evidence supports them.
+Section prose using paragraphs, bullet lists, and bold emphasis only. Put text readers copy whole in a fenced code block with no evidence ids or figures inside; the `build` chapter needs one holding the whole starter prompt. Cite evidence as `[e12]` or `[e12, e15]`. In the paragraph before a figure, say what it shows and link it inline with `[fig:figure-id]`; then place it once, on a standalone paragraph holding only `[fig:figure-id]`, inside its `figures[].chapter`; then say why it is so and what it means. Skip buzzwords and stiff contrasts, and claim causes only when evidence supports them.
 
 ### chapters[].sections[].takeaway
 
