@@ -16,6 +16,8 @@ export interface TakeRules {
   wholeLists?: ReadonlySet<string>;
   /** Optional fields without which the object around them says something else: broken, they take it along. */
   essential?: ReadonlySet<string>;
+  /** Take values as they are: text that reads as JSON stays text. */
+  asSent?: boolean;
 }
 
 interface Parts {
@@ -95,7 +97,7 @@ export function takeWhatFits(
   const s = resolved(schema, root);
   if (!s) return { ok: true, value: storableDeep(value), ...none() };
   const types = typesOf(s);
-  const given = parsedText(value, types);
+  const given = rules.asSent ? value : parsedText(value, types);
   if (types.length && !types.some((type) => isType(type, given))) {
     // Text in place of a list says what went wrong; the numbers a model leaves there only tell the entries apart
     const problems = validateSchema(s, given, root, path, { showValue: typeof given === "string" });
@@ -128,7 +130,7 @@ function takeList(s: Schema, items: readonly unknown[], root: Schema, path: stri
       add(parts, taken);
     }
   });
-  if (broken.length && (!kept.length || rules.wholeLists?.has(anyIndex(path)))) return { ok: false, problems: broken, ...none() };
+  if (broken.length && (!kept.length || rules.wholeLists?.has(anyIndex(path)))) return { ok: false, problems: [...broken, ...parts.leftOut], ...none() };
   const sized = (list: readonly unknown[]) =>
     validateSchema({ minItems: s.minItems, maxItems: s.maxItems }, list, root, path);
   for (const problem of sized(kept)) {
@@ -174,7 +176,8 @@ function takeObject(s: Schema, object: Record<string, unknown>, root: Schema, pa
   }
   const { minProperties, maxProperties, anyOf, oneOf, allOf } = s;
   if (!broken.length) broken.push(...own({ minProperties, maxProperties, anyOf, oneOf, allOf }, out));
-  return broken.length ? { ok: false, problems: broken, ...none() } : { ok: true, value: out, ...parts };
+  // Sent back, it is told everything that is wrong with it at once
+  return broken.length ? { ok: false, problems: [...broken, ...parts.leftOut], ...none() } : { ok: true, value: out, ...parts };
 }
 
 /** What is wrong with something put together from parts that were taken, texts a little past their limits aside. */
@@ -184,7 +187,7 @@ export function stretchedProblems(
   root: Record<string, unknown>,
   path = "",
 ): McpFieldProblem[] {
-  const taken = takeWhatFits(schema, value, root, path);
+  const taken = takeWhatFits(schema, value, root, path, { asSent: true });
   return summarizeFieldProblems(taken.ok ? [...taken.leftOut, ...taken.empty] : taken.problems);
 }
 

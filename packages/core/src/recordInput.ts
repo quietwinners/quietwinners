@@ -55,6 +55,8 @@ const RULES: TakeRules = {
     "findings[].param",
     "findings[].base_version",
     "timeline[].date",
+    // Without it a correction would be checked as a report of its own
+    "draft_id",
   ]),
 };
 
@@ -134,6 +136,7 @@ function takeRecordCall(args: Fields): Checked {
     if (taken) kept.evidence.push(taken.value);
   });
 
+  const usedIds = new Set<string>();
   itemsOf("findings", schema, args, intake).forEach((sent, index) => {
     const item = parsedText(sent, ["object"]);
     const fields = itemSchema("findings").properties;
@@ -144,7 +147,13 @@ function takeRecordCall(args: Fields): Checked {
       return;
     }
     const question = item.question as string;
-    const finding_id = fits(fields.finding_id, item.finding_id) ? (item.finding_id as string) : question.replace(/[._]/g, "-");
+    let finding_id = item.finding_id as string;
+    if (!fits(fields.finding_id, finding_id)) {
+      const base = question.replace(/[._]/g, "-");
+      finding_id = base;
+      for (let n = 2; usedIds.has(finding_id); n += 1) finding_id = `${base}-${n}`;
+    }
+    usedIds.add(finding_id);
     const taken = take("findings", { ...item, finding_id }, index, (problems) =>
       malformed.findings.push({ index, finding_id, question, problems }),
     );

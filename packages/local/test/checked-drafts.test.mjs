@@ -249,6 +249,7 @@ describe("only a checked draft can be saved", () => {
       [{ chapters: [{ key: "growth", title: "Growth", sections: [] }] }, "chapters[0].sections"],
       [{ one_pager: null }, "one_pager"],
       [{ chapters: "see above" }, "chapters"],
+      [{ draft_id: "the last one", edits: [{ find: "Weeks", replace: "Months" }] }, "draft_id"],
     ]) refused(await save(id, over), path);
     assert.match(refused(await save(id, { chapters: [{ key: "growth", title: "Growth", sections: [null] }] }), "chapters[0].sections[0]"), /so nothing changed.*write the list as JSON text/);
     assert.equal(saved().length, 0);
