@@ -4,15 +4,13 @@ import { cardProgress, openLeads, outdatedJudgments, type PlanNotes, presentLead
 import { findingIsFresh, type SiteResearchCoverage } from "./coverage.js";
 import type { Card } from "./planner.js";
 import { type Level, LEVEL_NAME, LEVEL_RANK, type LevelName, type Registry, sortedIds } from "./registry.js";
+import { shorten } from "./text.js";
 
 /** A statement longer than this is cut in the overview; the finding itself keeps it whole. */
 const STATEMENT_MAX_CHARS = 320;
 /** Rows of one data question with many answers are folded into one; it names this many of them. */
 const FOLDED_ANSWERS_SHOWN = 3;
 const FOLDED_EVIDENCE_SHOWN = 8;
-
-const clip = (text: string, max: number) =>
-  text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
 
 /** Source types a finding says could not be read. */
 export function failedSourceTypes(extra: Record<string, unknown> | null | undefined): string[] {
@@ -86,7 +84,7 @@ function answerRow<F extends ResearchFinding>(
     ...(f.param !== null ? { param: f.param } : {}),
     status: f.status,
     ...(f.claimType ? { claim_type: f.claimType } : {}),
-    statement: clip(f.statement, STATEMENT_MAX_CHARS),
+    statement: shorten(f.statement, STATEMENT_MAX_CHARS),
     ...(evidence.length ? { evidence } : {}),
     ...(subs.length ? { sub_items: Object.fromEntries(subs.map((s) => [s.id, s.status])) } : {}),
     ...(marks.length ? { marks } : {}),
@@ -107,7 +105,7 @@ function foldedRow<F extends ResearchFinding>(input: OverviewInput<F>, list: rea
     question: `${list[0]!.question}@${list[0]!.level}`,
     status: found.length ? "supported" : list[0]!.status,
     ...(found[0]?.claimType ? { claim_type: found[0].claimType } : {}),
-    statement: clip(
+    statement: shorten(
       `${list.length} answers: ${shown.map((f) => f.statement).join(" ")}${rest > 0 ? ` And ${rest} more.` : ""}`,
       STATEMENT_MAX_CHARS,
     ),
@@ -151,7 +149,7 @@ export function buildOverview<F extends ResearchFinding>(
       {
         question: `${id}@${LEVEL_NAME[levels.get(id)!]}`,
         status,
-        ...(source?.note ? { statement: clip(source.note, STATEMENT_MAX_CHARS) } : {}),
+        ...(source?.note ? { statement: shorten(source.note, STATEMENT_MAX_CHARS) } : {}),
       },
     ];
   });

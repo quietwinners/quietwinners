@@ -32,6 +32,7 @@ import type {
   StoredPlaybookMyNotes,
   TermNormalization,
 } from "./types.js";
+import { clip } from "../text.js";
 import {
   MAX_PLAYBOOK_CATALOG_TAGS,
   PLAYBOOK_CLAIM_VERDICTS,
@@ -2896,7 +2897,7 @@ export function validatePlaybookContent(
           severity: "warning",
           code: "MALFORMED_CITATION",
           path: stmt.path,
-          message: `"${token.slice(0, 80)}" would show up as typed. Write [linked words](R1) with a ref from content.sources, and put source sentences in quotes.`,
+          message: `"${clip(token, 80)}" would show up as typed. Write [linked words](R1) with a ref from content.sources, and put source sentences in quotes.`,
         });
       }
     }

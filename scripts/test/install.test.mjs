@@ -98,6 +98,14 @@ test('the folders the guides take from a clone are in the repository', () => {
   assert.ok(loaded && existsSync(join(ROOT, loaded, '.claude-plugin', 'plugin.json')), `--plugin-dir ${loaded}`);
 });
 
+test('guides that link to skill folders on GitHub link to every skill in the plugin', () => {
+  const guides = readdirSync(join(ROOT, 'install')).filter((name) => name.endsWith('.md')).map((name) => readFileSync(join(ROOT, 'install', name), 'utf8')).join('\n');
+  const linked = new Set([...guides.matchAll(/\/tree\/main\/(\S*skills\/\S+)$/gm)].map((m) => m[1]));
+  const skills = readdirSync(join(ROOT, 'plugin', 'skills'), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => `plugin/skills/${entry.name}`);
+  assert.deepEqual([...linked].sort(), skills.sort());
+  for (const path of linked) assert.ok(existsSync(join(ROOT, path, 'SKILL.md')), path);
+});
+
 test('a guide leaves scheduled prompts out until servers list the tool they call', () => {
   const data = JSON.parse(readFileSync(join(ROOT, 'install', 'hosts.json'), 'utf8'));
   const index = JSON.parse(readFileSync(join(ROOT, 'tools', 'index.json'), 'utf8'));
