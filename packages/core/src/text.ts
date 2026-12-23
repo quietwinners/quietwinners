@@ -11,3 +11,7 @@ export function clip(text: string, max: number): string {
   const head = text.slice(0, max);
   return /[\uD800-\uDBFF]$/.test(head) ? head.slice(0, -1) : head;
 }
+
+/** The text, or as much of its start as `max` characters hold together with an ellipsis. */
+export const shorten = (text: string, max: number): string =>
+  text.length <= max ? text : `${clip(text, max - 1).trimEnd()}\u2026`;

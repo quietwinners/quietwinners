@@ -504,6 +504,9 @@ describe("Free public sources: llms.txt and payment processor fingerprints", () 
     assert.equal(parsedLlms.title, "Acme Docs");
     assert.equal(parsedLlms.summary, "Lightweight analytics for solo builders.");
     assert.deepEqual(parsedLlms.links, ["https://acme.example/pricing", "https://acme.example/api"]);
+    // Text alone is kept as a summary, cut before an emoji that does not fit whole
+    const proseLlms = parseLlmsTxt(`${"a".repeat(239)}\u{1F923} and more`, "https://acme.example/llms.txt");
+    assert.equal(proseLlms.summary, "a".repeat(239));
 
     // End-to-end free tier via query_site_data offline (zero keys).
     const srv = createServer((req, res) => {

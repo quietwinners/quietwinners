@@ -39,6 +39,7 @@ import {
   SiteTimelineFeed,
   useRendererContext,
 } from "../dist/index.js";
+import { buildQuoteHref } from "../dist/components/workspace/PlaybookCitedText.js";
 import { WORKSPACE_CSS } from "../dist/ssr.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -2038,4 +2039,18 @@ test("English renderer labels use Monitoring/Traffic drop alert while preserving
   assert.equal(/\bwatchlists\b/i.test(hostsJson), false);
   assert.equal(hostsJson.includes("Scheduled watch checks"), false);
   assert.match(hostsJson, /get_watch_updates/);
+});
+
+test("the link to a playbook quote without spaces starts and ends at whole characters", () => {
+  const LAUGH = "\u{1F923}";
+  const terms = (text) => {
+    const href = buildQuoteHref("https://acme.example/post", { text });
+    return href.split("#:~:text=")[1].split(",").map(decodeURIComponent);
+  };
+  // The 16th character from either end is one half of an emoji
+  assert.deepEqual(terms(`${"a".repeat(15)}${LAUGH}${"b".repeat(30)}${LAUGH}${"c".repeat(15)}`), [
+    `${"a".repeat(15)}${LAUGH}`,
+    `${LAUGH}${"c".repeat(15)}`,
+  ]);
+  assert.deepEqual(terms("d".repeat(50)), ["d".repeat(16), "d".repeat(16)]);
 });
