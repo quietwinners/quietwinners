@@ -8,7 +8,6 @@ import {
   checkToolCall,
   defaultRegistry,
   listProblems,
-  originalPositions,
   validateToolArguments,
 } from "../dist/index.js";
 
@@ -27,10 +26,10 @@ const finding = (n, over = {}) => ({
   ...over,
 });
 const range = (count, make) => Array.from({ length: count }, (_, i) => make(i));
-const LONG = { statement: "x".repeat(501) };
+const FAR_OVER = { statement: "x".repeat(1501) };
 
-test("one item over a limit is set aside, and the rest go on", () => {
-  const checked = check(call({ findings: range(10, (i) => finding(i, i === 3 ? LONG : {})) }));
+test("an item far over a limit is set aside, and the rest go on", () => {
+  const checked = check(call({ findings: range(10, (i) => finding(i, i === 3 ? FAR_OVER : {})) }));
   assert.equal(checked.ok, true);
   assert.deepEqual(checked.args.findings.map((f) => f.finding_id), ["f0", "f1", "f2", "f4", "f5", "f6", "f7", "f8", "f9"]);
   assert.deepEqual(checked.args.malformed, {
@@ -40,46 +39,108 @@ test("one item over a limit is set aside, and the rest go on", () => {
         index: 3,
         finding_id: "f3",
         question: "pricing.plans",
-        problems: [{ path: "findings[3].statement", problem: "has 501 characters; the limit is 500", code: "maxLength" }],
+        problems: [{ path: "findings[3].statement", problem: "has 1501 characters; the limit is 500", code: "maxLength" }],
       },
     ],
   });
-  assert.deepEqual(originalPositions(9, checked.args.malformed.findings), [0, 1, 2, 4, 5, 6, 7, 8, 9]);
+  assert.deepEqual(checked.args.intake.at.findings, [0, 1, 2, 4, 5, 6, 7, 8, 9]);
+  // Every one of them, not only the ones a summary would list
+  const many = check(call({ findings: range(25, (i) => finding(i, i % 2 ? FAR_OVER : {})) }));
+  assert.equal(many.args.findings.length, 13);
+  assert.deepEqual(many.args.malformed.findings.map(({ index }) => index), range(12, (i) => 2 * i + 1));
 });
 
-test("every item with the same mistake is set aside, not only the ones a summary would list", () => {
-  const checked = check(call({ findings: range(25, (i) => finding(i, i % 2 ? LONG : {})) }));
-  assert.equal(checked.args.findings.length, 13);
-  assert.deepEqual(checked.args.malformed.findings.map(({ index }) => index), range(12, (i) => 2 * i + 1));
+test("a text a little over its limit is taken and told about, in the answer as elsewhere", () => {
+  const long = finding(0, { statement: "x".repeat(501), question: "pricing.vs_rivals", value: "y".repeat(700), sub_items: [{ id: "level", answer: "z".repeat(1261), evidence: ["q1"] }] });
+  const { args } = check(call({ findings: [long] }));
+  assert.deepEqual([args.findings, args.malformed], [[long], undefined]);
+  assert.deepEqual(args.intake.overLimit.map(({ path, problem }) => `${path} ${problem}`), [
+    "findings[0].statement has 501 characters; the limit is 500",
+    "findings[0].sub_items[0].answer has 1261 characters; the limit is 1000",
+    "findings[0].value has 700 characters; the limit is 600",
+  ]);
+  assert.deepEqual(args.intake.leftOut, []);
 });
 
-test("an item with a character that cannot be stored is set aside with the place it is in", () => {
-  const broken = { value: [{ plan: "Caf\u0000e9", price: 19, currency: "USD", period: "month" }], sub_items: [{ id: "plans", answer: "One \ud83d plan.", evidence: ["q1"] }] };
-  const checked = check(call({ findings: [finding(0), finding(1, broken), finding(2, { statement: "Pro \u{1f600} is \u20ac19." })] }));
-  assert.deepEqual(checked.args.findings.map((f) => f.finding_id), ["f0", "f2"]);
-  const [{ problems }] = checked.args.malformed.findings;
-  assert.deepEqual(problems.map(({ path }) => path), ["findings[1].value[0].plan", "findings[1].sub_items[0].answer"]);
-  for (const { problem, code } of problems) assert.deepEqual([/null character or half of a character pair/.test(problem), code], [true, "format"]);
+test("what lies around the items is left out alone: a lost wrap-up does not take the evidence with it", () => {
+  const quote = (n) => ({ ref: `q${n}`, kind: "quote", url: "https://acme.example/", quote: "Pro is $19." });
+  const lost = { unfinished: [null], leads: [1, 2], dead_ends: [null] };
+  const { args } = check(call({ evidence: [quote(1), quote(2)], findings: [finding(0)], wrap_up: lost }));
+  assert.deepEqual([args.evidence.length, args.findings.length, args.wrap_up], [2, 1, undefined]);
+  assert.deepEqual(args.intake.leftOut.map(({ path }) => path), ["wrap_up.unfinished[0]", "wrap_up.leads[0]", "wrap_up.leads[1]", "wrap_up.dead_ends[0]"]);
+  // What did arrive of it closes the card
+  const lead = { seen: "A second site", source: "https://acme.example/about", why: "Same owner" };
+  assert.deepEqual(check(call({ wrap_up: { ...lost, leads: [null, lead] } })).args.wrap_up, { leads: [lead] });
+  // An empty wrap-up is a way of saying there is nothing to add
+  assert.deepEqual(check(call({ wrap_up: { leads: [] } })).args.wrap_up, { leads: [] });
 });
 
-test("the call is refused as a whole when the mistake is not inside an item, or the item cannot be named", () => {
-  const { plan_id: _, ...noPlan } = call({ findings: [finding(0), finding(1, LONG)] });
-  const outer = check(noPlan);
-  assert.equal(outer.ok, false);
-  assert.deepEqual(outer.problems.map(({ path }) => path), ["plan_id"]);
-  for (const broken of [{ finding_id: undefined }, { question: 7 }]) {
-    const nameless = check(call({ findings: [finding(0, LONG), finding(1, broken)] }));
-    assert.equal(nameless.ok, false);
-    assert.ok(nameless.problems.some(({ path }) => path.startsWith("findings[1].")), JSON.stringify(nameless));
-  }
-  assert.equal(check(call({ findings: ["text"] })).ok, false);
-  // Nobody but the server says what was set aside
-  assert.equal(check(call({ findings: [finding(0)], malformed: { evidence: [], findings: [] } })).ok, false);
+test("evidence without a ref of its own is taken under a name of the server's", () => {
+  const quote = (over) => ({ kind: "quote", url: "https://acme.example/", quote: "Pro is $19.", ...over });
+  const { args } = check(call({ evidence: [quote({}), quote({ ref: "e1" }), quote({ ref: "q1" }), quote({ ref: "q1", quote: "Free is free." }), quote({ ref: "q2" })] }));
+  assert.deepEqual(args.evidence.map(({ ref }) => ref), ["unnamed-1", "unnamed-2", "unnamed-3", "unnamed-4", "q2"]);
+  assert.deepEqual(args.intake.unusableRefs, [
+    { ref: "unnamed-1", sent: null },
+    { ref: "unnamed-2", sent: "e1" },
+    { ref: "unnamed-3", sent: "q1" },
+    { ref: "unnamed-4", sent: "q1" },
+  ]);
+  assert.deepEqual(args.intake.leftOut, []);
 });
 
-test("a call without mistakes is passed on as it came", () => {
-  const args = call({ findings: [finding(0)] });
-  assert.equal(check(args).args, args);
+test("a finding keeps what arrived of it, and says when sub-items did not", () => {
+  const sub = { id: "plans", answer: "One plan.", evidence: ["q1", null] };
+  const sent = finding(0, { finding_id: null, param: null, sub_items: ["{id,answer}", sub], search_scope: "[object Object]", value: [null, { plan: "Pro", price: 19, currency: "USD", period: "month", color: "red" }] });
+  const { args } = check(call({ findings: [sent] }));
+  assert.deepEqual(args.findings, [finding(0, { finding_id: "pricing-plans", sub_items: [{ ...sub, evidence: ["q1"] }] })]);
+  assert.deepEqual(args.intake.partial, [0]);
+  assert.deepEqual(args.intake.leftOut.map(({ path }) => path), [
+    "findings[0].sub_items[1].evidence[1]",
+    "findings[0].sub_items[0]",
+    "findings[0].search_scope",
+    "findings[0].value[1].color",
+    "findings[0].value[0]",
+  ]);
+  // Without its param a finding would answer something else
+  const { malformed } = check(call({ findings: [finding(0, { param: { id: "uk" } })] })).args;
+  assert.deepEqual(malformed.findings.map(({ problems }) => problems[0].path), ["findings[0].param"]);
+});
+
+test("a list or an object written out as JSON is read as what it is, and nothing else is", () => {
+  const text = check(call({ findings: JSON.stringify([finding(0)]), wrap_up: '{"leads":[]}', evidence: "none" }));
+  assert.deepEqual([text.args.findings, text.args.wrap_up], [[finding(0)], { leads: [] }]);
+  assert.deepEqual(text.args.intake.leftOut.map(({ path, problem }) => `${path}: ${problem}`), [
+    'evidence: must be an array, got "none"',
+  ]);
+});
+
+test("a character no database stores is taken out of its text", () => {
+  const broken = { value: [{ plan: "Caf\u0000e9", price: 19, currency: "USD", period: "month" }], statement: "One \ud83d plan, \u{1f600}." };
+  const { args } = check(call({ findings: [finding(0, broken)] }));
+  assert.deepEqual([args.findings[0].value[0].plan, args.findings[0].statement], ["Cafe9", "One  plan, \u{1f600}."]);
+});
+
+test("the call is refused as a whole when its plan is missing or nothing in it can be used", () => {
+  const { plan_id: _, ...noPlan } = call({ findings: [finding(0)] });
+  const paths = (args) => {
+    const { ok, problems } = check(args);
+    assert.equal(ok, false, JSON.stringify(args));
+    return problems.map(({ path }) => path);
+  };
+  assert.deepEqual(paths(noPlan), ["plan_id"]);
+  assert.deepEqual(paths(call({ findings: ["text", 7, null] })), ["findings[0]", "findings[1]", "findings[2]"]);
+  assert.deepEqual(paths(call({ findings: "text" })), ["findings"]);
+  assert.deepEqual(paths(call({ findings: [finding(0, { question: 7 })] })), ["findings[0].question"]);
+  assert.deepEqual(paths(call({ wrap_up: { leads: [null] } })), ["wrap_up.leads[0]"]);
+  // Next to one that can be used, a finding without its question is only named
+  const { args } = check(call({ findings: [finding(0, { question: undefined }), finding(1)] }));
+  assert.deepEqual([args.findings.length, args.intake.at.findings, args.intake.leftOut[0].path], [1, [1], "findings[0].question"]);
+});
+
+test("nobody but the server says what was set aside", () => {
+  const { args } = check(call({ findings: [finding(0)], malformed: { evidence: [], findings: [{ index: 9 }] }, intake: { leftOut: [] } }));
+  assert.equal(args.malformed, undefined);
+  assert.deepEqual(args.intake.leftOut.map(({ path }) => path), ["malformed", "intake"]);
 });
 
 const CONTEXT = {

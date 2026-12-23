@@ -8,9 +8,9 @@ Record evidence and findings
 
 Save evidence and findings in your private Quiet Winners site research. For whoever works a card: a research subagent, or the main agent when it works alone. Charges only new screenshots (`usage_charges`) and skips them past the cap.
 
-Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back with a `reason_code` and what to fix; the rest is saved: resend only that one. Your own judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) go here too. Each question holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
+Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back with a `reason_code`, and smaller parts that arrived broken are listed in `warnings`; the rest is saved: resend only those. Your own judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) go here too. Each question holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
 
-Returns a `summary`, the `evidence_id` of each evidence item, findings (`accepted`, or `rejected` with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), plan-wide `progress` and spend, `suggested_queries`, and `charged_credits`.
+Returns a `summary`, `warnings`, the `evidence_id` of each evidence item, findings (`accepted`, or `rejected` with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), plan-wide `progress` and spend, `suggested_queries`, and `charged_credits`.
 
 Examples:
 ```json
@@ -22,9 +22,9 @@ Examples:
 
 Save evidence and findings in this self-hosted server's Quiet Winners site research. For whoever works a card: a research subagent, or the main agent when it works alone.
 
-Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back with a `reason_code` and what to fix; the rest is saved: resend only that one. Your own judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) go here too. Each question holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
+Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back with a `reason_code`, and smaller parts that arrived broken are listed in `warnings`; the rest is saved: resend only those. Your own judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) go here too. Each question holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
 
-Returns a `summary`, the `evidence_id` of each evidence item, findings (`accepted`, or `rejected` with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), plan-wide `progress`, and `suggested_queries`.
+Returns a `summary`, `warnings`, the `evidence_id` of each evidence item, findings (`accepted`, or `rejected` with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), plan-wide `progress`, and `suggested_queries`.
 
 Examples:
 ```json

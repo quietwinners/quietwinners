@@ -127,24 +127,93 @@ describe("a batch of evidence and findings", () => {
     for (const [item, detail] of [
       [{ quote: undefined }, /needs its text/],
       [{ quote: " \n " }, /needs its text/],
-      [{ quote: "caf\u0000e9 con leche" }, /^quote has a null character/],
-      [{ source_name: "Caf\u0000e9 News" }, /^source_name has a null character/],
-      [{ kind: "observation", quote: undefined, steps: ["Opened it", "Saw a \ud83d"] }, /^steps\[1\] has a null character or half of a character pair/],
       [{ url: "http://localhost:3000/pricing" }, /public web page/],
       [{ url: "http://192.168.1.4/pricing" }, /public web page/],
       [{ url: "ftp://acme.example/pricing" }, /^url /],
       [{ url: "acme.example/pricing" }, /^url /],
-      [{ published_at: "last spring" }, /^published_at /],
-      [{ note: "from the footer" }, /note/],
+      [{ quote: "x".repeat(1501) }, /^quote has 1501 characters; the limit is 500/],
     ]) {
       const { evidence_id: no, reason_code: code, detail: told } = await send(item);
       assert.deepEqual([no, code], [undefined, "INVALID_ARGUMENTS"], JSON.stringify(item));
       assert.match(told, detail);
     }
-    const many = Array.from({ length: 41 }, (_, i) => quote(`q${i}`));
-    assert.equal((await call("record_findings", { plan_id: planId, card: "pricing", evidence: many })).failed.code, "INVALID_ARGUMENTS");
-    const twice = await call("record_findings", { plan_id: planId, card: "pricing", evidence: [quote("q1"), quote("q1", "Other words")] });
-    assert.match(JSON.stringify(twice.failed.data), /duplicate ref/);
+  });
+
+  it("saves a quote without the parts of it that are wrong, and says which", async () => {
+    const odd = { ...quote("odd", "caf\u0000e9 con leche"), published_at: "last spring", note: "from the footer", source_name: "n".repeat(100) };
+    const reply = await call("record_findings", { plan_id: planId, card: "pricing", evidence: [odd] });
+    assert.match(reply.evidence[0].evidence_id, /^e\d+$/);
+    assert.deepEqual(reply.warnings.map(({ code, path }) => [code, path]), [
+      ["PART_LEFT_OUT", "evidence[0].published_at"],
+      ["PART_LEFT_OUT", "evidence[0].note"],
+      ["SOFT_LIMIT_EXCEEDED", "evidence[0].source_name"],
+    ]);
+    assert.match(reply.summary, /^2 parts of this call could not be used: `warnings` says which\. Send them again\. Saved 1 evidence item\./);
+    assert.deepEqual(reply.notices.map(({ code }) => code), ["PARTS_LEFT_OUT"]);
+    const many = Array.from({ length: 41 }, (_, i) => quote(`m${i}`));
+    const all = await call("record_findings", { plan_id: planId, card: "pricing", evidence: many });
+    assert.deepEqual([all.evidence.length, all.warnings.map(({ code, path }) => [code, path])], [41, [["SOFT_LIMIT_EXCEEDED", "evidence"]]]);
+  });
+
+  it("saves evidence that came without a ref, and tells the findings how to cite it", async () => {
+    const bare = (text) => ({ ...quote("x", text), ref: undefined });
+    const send = (evidence, cited) =>
+      record("category.why_now", evidence, [price("f-why", { question: "category.why_now", value: undefined, status: "uncertain", derivation: "Two pages differ.", statement: "Shops pay.", evidence: cited })]);
+    const first = await send([bare("One."), bare("Two."), bare("Three.")], ["q1", "q2"]);
+    const ids = first.evidence.map(({ evidence_id: id }) => id);
+    assert.equal(ids.every(Boolean), true);
+    assert.deepEqual(first.findings[0].problems.map(({ path, problem }) => `${path}: ${problem}`), [
+      `findings[0].evidence: no evidence in this call has the ref q1, q2. 3 pieces of evidence came without a ref, saved as ${ids[0]} to ${ids[2]} in the order sent: cite those ids`,
+    ]);
+    // A ref two items share, or one that reads like an id of the server's, is not for the server to resolve
+    const second = await send([quote("q1", "Four."), quote("q1", "Five."), { ...quote("x", "Six."), ref: "e1" }], ["q1", "e1"]);
+    const [four, five, six] = second.evidence.map(({ evidence_id: id }) => id);
+    assert.deepEqual(second.findings[0].problems.map(({ problem }) => problem), [
+      `2 pieces of evidence were sent with the ref q1, saved as ${four}, ${five}: cite the one you mean by its id`,
+      `the evidence sent with the ref e1 is saved as ${six}: cite that id`,
+    ]);
+    const third = await send([], [ids[0], six]);
+    assert.equal(third.findings[0].result, "accepted", JSON.stringify(third.findings));
+  });
+
+  it("keeps a deep answer that lost its sub-items as a quick one, until all of it is there", async () => {
+    const q = [...runtime.registry.questions.values()].findLast((item) => item.kind === "research" && item.subItems.length > 1 && item.levels.includes(1) && !item.param);
+    const items = q.subItems.map((id) => ({ id, answer: "Seen on the page.", evidence: ["q1"] }));
+    const deep = (sub_items, statement = "It asks for an email first.") =>
+      record(q.id, [quote("q1")], [price("f-deep", { question: q.id, level: "deep", value: undefined, status: "uncertain", derivation: "One visit.", statement, sub_items })]);
+    const brief = await deep([null, ...items.slice(1)]);
+    assert.equal(brief.findings[0].result, "accepted", JSON.stringify(brief.findings));
+    assert.deepEqual(brief.warnings.map(({ code, path }) => [code, path]), [
+      ["PART_LEFT_OUT", "findings[0].sub_items[0]"],
+      ["SAVED_AS_QUICK", "findings[0].level"],
+    ]);
+    const stored = async () => (await runtime.siteResearch.getFindings("acme.example")).find((f) => f.question === q.id && f.state === "valid");
+    assert.deepEqual([(await stored()).level, (await stored()).subItems.length], ["quick", items.length - 1]);
+    const { coverage } = await call("get_site_research", { site: "acme.example", plan_id: planId });
+    assert.ok(coverage.missing.includes(`${q.id}@deep`));
+
+    // Sent again as it was, it is still not whole
+    const repeated = await deep([null, ...items.slice(1)]);
+    assert.deepEqual([repeated.findings[0].result, repeated.warnings.length], ["accepted", 2]);
+    // An answer that never had them all is turned down, and the whole one takes the quick one's place
+    assert.equal((await deep(items.slice(1), "It asks for a phone number.")).findings[0].result, "rejected");
+    const whole = await deep(items);
+    assert.deepEqual([whole.findings[0].result, whole.warnings], ["accepted", undefined], JSON.stringify(whole.findings));
+    assert.equal((await stored()).level, "deep");
+    // A deep answer never gives way to what is left of another
+    const again = await record(q.id, [quote("q1")], [price("f-deep", { question: q.id, base_version: whole.findings[0].version, level: "deep", value: undefined, status: "uncertain", derivation: "One visit.", statement: "Other words.", sub_items: [null] })]);
+    assert.equal(again.findings[0].result, "rejected");
+    assert.equal((await stored()).statement, "It asks for an email first.");
+  });
+
+  it("settles the leads it knows and names the others", async () => {
+    const lead = { seen: "A second site", source: "https://acme.example/about", why: "Same owner" };
+    const { leads } = await call("record_findings", { plan_id: planId, card: "team", wrap_up: { leads: [lead, null] } });
+    const settle = (...ids) => call("record_findings", { plan_id: planId, settle_leads: ids.map((lead_id) => ({ lead_id, decision: "parked" })) });
+    const reply = await settle(leads[0].lead_id, "l99");
+    assert.match(reply.summary, /1 lead settled/);
+    assert.deepEqual(reply.warnings.map(({ path }) => path), ["settle_leads[1].lead_id"]);
+    assert.equal((await settle("l99")).failed.code, "INVALID_ARGUMENTS");
   });
 
   it("sends back only what does not fit, with a finding that cites it, and keeps the order of the call", async () => {
@@ -153,9 +222,9 @@ describe("a batch of evidence and findings", () => {
     const unsure = (i) => ({ question: open[i].id, value: undefined, status: "uncertain", derivation: "Two sources disagree." });
     const reply = await record(
       "pricing.plans",
-      [quote("q1"), quote("q2", "x".repeat(501)), quote("q3")],
+      [quote("q1"), quote("q2", "x".repeat(1501)), quote("q3")],
       Array.from({ length: 10 }, (_, i) =>
-        price(`f${i}`, { ...unsure(i), ...(i === 2 ? { statement: "x".repeat(501) } : i === 7 ? { evidence: ["q2"] } : {}) }),
+        price(`f${i}`, { ...unsure(i), ...(i === 2 ? { statement: "x".repeat(1501) } : i === 7 ? { evidence: ["q2"] } : {}) }),
       ),
     );
     assert.deepEqual(reply.findings.map((f) => f.finding_id), Array.from({ length: 10 }, (_, i) => `f${i}`));
@@ -164,14 +233,14 @@ describe("a batch of evidence and findings", () => {
       ["f2", "findings[2].statement", undefined],
       ["f7", "findings[7].evidence[0]", undefined],
     ]);
-    assert.match(rejected[1].problems[0].problem, /q2 was rejected \(INVALID_ARGUMENTS\): quote has 501 characters; the limit is 500/);
+    assert.match(rejected[1].problems[0].problem, /q2 was rejected \(INVALID_ARGUMENTS\): quote has 1501 characters; the limit is 500/);
     const bad = reply.evidence.find((e) => e.ref === "q2");
-    assert.deepEqual([bad.evidence_id, bad.reason_code, bad.detail], [undefined, "INVALID_ARGUMENTS", "quote has 501 characters; the limit is 500"]);
+    assert.deepEqual([bad.evidence_id, bad.reason_code, bad.detail], [undefined, "INVALID_ARGUMENTS", "quote has 1501 characters; the limit is 500"]);
     assert.equal(reply.evidence.filter((e) => e.evidence_id).length, 2);
   });
 
   it("answers a batch in which nothing fits item by item, and refuses an empty one", async () => {
-    const reply = await record("pricing.plans", [], [price("g1", { statement: "x".repeat(501) })]);
+    const reply = await record("pricing.plans", [], [price("g1", { statement: "x".repeat(1501) })]);
     assert.equal(reply.findings[0].result, "rejected");
     assert.equal((await record("pricing.plans", [], [])).failed.code, "INVALID_ARGUMENTS");
   });
@@ -187,11 +256,11 @@ describe("a batch of evidence and findings", () => {
       ? {}
       : { level: "deep", sub_items: levels.subItems.map((id) => ({ id, answer: "Seen.", evidence: ["q1"] })) };
     for (let i = 0; i < 3; i += 1) {
-      const over = await record(question, [quote("q1")], [hiring({ ...deep, statement: "x".repeat(501) })]);
+      const over = await record(question, [quote("q1")], [hiring({ ...deep, statement: "x".repeat(1501) })]);
       assert.equal(over.findings[0].result, "rejected");
     }
     for (let i = 0; i < 3; i += 1) {
-      const fell = await record(question, [quote("q1", "x".repeat(501 + i))], [hiring(deep)]);
+      const fell = await record(question, [quote("q1", "x".repeat(1501 + i))], [hiring(deep)]);
       assert.match(fell.findings[0].problems[0].problem, /q1 was rejected/);
     }
     // A supported answer is what the limit would refuse

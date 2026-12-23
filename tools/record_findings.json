@@ -141,6 +141,7 @@
       "plan_id": { "$ref": "#/$defs/plan_id" },
       "card": { "anyOf": [{ "$ref": "#/$defs/card_name" }, { "type": "null" }] },
       "summary": { "type": "string" },
+      "warnings": { "type": "array", "items": { "$ref": "#/$defs/problem" } },
       "evidence": {
         "type": "array",
         "items": {
@@ -211,6 +212,6 @@
   },
   "errors": ["INVALID_ARGUMENTS", "INSUFFICIENT_SCOPE", "PAT_DAILY_LIMIT_REACHED", "PLAN_NOT_FOUND", "PLAN_CLOSED", "RATE_LIMITED", "INTERNAL_ERROR"],
   "item_errors": ["INVALID_ARGUMENTS", "QUESTION_NOT_IN_PLAN", "ALREADY_ANSWERED", "QUESTION_REJECTION_LIMIT"],
-  "notices": ["PARTIAL_FAILURE", "CACHED_RESULT"],
+  "notices": ["PARTS_LEFT_OUT", "PARTIAL_FAILURE", "CACHED_RESULT"],
   "hints": ["QUERY_SUGGESTED_SOURCE", "RECORD_MISSING_QUESTIONS", "READ_METHOD_SECTION", "CHECK_TASK", "CHECK_SITE_RESEARCH"]
 }

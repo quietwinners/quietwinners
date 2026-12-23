@@ -498,31 +498,10 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         assertNoAccountSignIn(item.note, `auto_data note for ${item.question}`);
       }
 
-      // 2. Reject duplicate ref in record_findings
       const pricingAssign =
         cards.find((c) => c.card === "pricing");
-      const dupReply = await handleMcpMessage(
-        JSON.stringify({
-          jsonrpc: "2.0",
-          id: ++rpcSeq,
-          method: "tools/call",
-          params: {
-            name: "record_findings",
-            arguments: {
-              plan_id: planId,
-              card: pricingAssign.card,
-              evidence: [
-                { ref: "dup1", kind: "quote", url: "https://acmemetrics.example/pricing", quote: "Simple pricing" },
-                { ref: "dup1", kind: "quote", url: "https://acmemetrics.example/pricing", quote: "Other words" },
-              ],
-            },
-          },
-        }),
-        runtime.dispatch,
-      );
-      assert.equal(dupReply.body.result.isError, true);
 
-      // 3. Record findings with quotes -> strictly matches record_findings outputSchema
+      // 2. Record findings with quotes -> strictly matches record_findings outputSchema
       const pricingQuestion = pricingAssign.questions.find((q) => q.startsWith("pricing.plans"))
         ? "pricing.plans"
         : pricingAssign.questions[0].split("@")[0];

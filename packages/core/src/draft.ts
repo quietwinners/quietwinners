@@ -407,14 +407,8 @@ export function textProblems(draft: Draft, known: ReadonlySet<string>): DraftPro
     const keys = new Set(chapters.map((c) => c.key));
     (draft.figures ?? []).forEach((figure, k) => {
       const path = `figures[${k}]`;
-      if (!keys.has(figure.chapter)) {
-        problems.push({
-          code: "UNKNOWN_CHAPTER",
-          path: `${path}.chapter`,
-          problem: `no chapter has the key "${figure.chapter}"`,
-        });
-        return;
-      }
+      // Its chapter may still be on the way; a reminder says so
+      if (!keys.has(figure.chapter)) return;
       const spots = placed.get(figure.id) ?? [];
       if (!spots.length) {
         problems.push({
