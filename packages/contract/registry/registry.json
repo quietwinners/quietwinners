@@ -1,5 +1,5 @@
 {
-  "version": "6.6.1",
+  "version": "6.7.0",
   "levels": {
     "quick": "quick: from our data plus at most a page or two; answers the main question only",
     "deep": "deep: every sub-item answered, each with evidence checked on the original page"
@@ -797,7 +797,7 @@
       "texts": true,
       "quote_items": 2,
       "quote_items_by_mode": {
-        "full": 16
+        "full": 36
       },
       "format": {
         "item": {

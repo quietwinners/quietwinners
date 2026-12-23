@@ -2,6 +2,7 @@
 // report page draws. A dry run and a save both go through here, so a figure that saves also draws.
 
 import type { DraftFigure, DraftProblem, ResolvedFigure } from "@quietwinners/core";
+import { CELLS_ONLY_KINDS } from "@quietwinners/core/browser";
 
 import { media, screenshot } from "./finish/assets.js";
 import {
@@ -35,9 +36,6 @@ const FINISH: Readonly<Record<Kind, (job: FinishJob) => Figure | null>> = {
   media,
 };
 
-/** Kinds whose values all sit in cells, so that a list in `refs` has nowhere to go. */
-const CELLS_ONLY: ReadonlySet<string> = new Set<Kind>(["change", "calc", "bull_bear", "build_plan"]);
-
 /**
  * Finishes the figure at `index` of a draft, whose references are resolved already. When there is no
  * figure, `problems` say why, each pointing at the part of the draft to change. Data blocks draw
@@ -59,7 +57,7 @@ export function finishFigure(
     context,
     problems,
   };
-  if (figure.refs?.length && CELLS_ONLY.has(kind))
+  if (figure.refs?.length && CELLS_ONLY_KINDS.has(kind))
     refuse(
       job,
       "FIGURE_CONTRACT",

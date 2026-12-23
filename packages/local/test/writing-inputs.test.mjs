@@ -120,12 +120,12 @@ describe("what a report is written from", () => {
         title: block,
       })),
     });
-    const refused = checked.errors.filter(({ code }) => code === "NO_BLOCK_DATA").map(({ path }) => path);
-    assert.deepEqual(
-      refused,
-      BLOCKS.flatMap((block, i) =>
-        listed.some((item) => item.block === block) ? [] : [`figures[${i}].block`],
-      ),
-    );
+    // One mistake, in all the figures that have nothing to draw
+    const [refused, ...others] = checked.errors.filter(({ code }) => code === "NO_BLOCK_DATA");
+    assert.deepEqual(others, []);
+    const empty = BLOCKS.filter((block) => !listed.some((item) => item.block === block));
+    const [first, ...rest] = empty.map((block) => `figures[${block}].block`);
+    assert.equal(refused.path, first);
+    assert.ok(refused.problem.endsWith(`(the same in ${rest.join(", ")})`), refused.problem);
   });
 });

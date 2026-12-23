@@ -84,7 +84,7 @@ test("other figures take neither, whether or not they have rows", () => {
   assert.deepEqual(problems({ ...table, rows: [row("Search", [{ text: "Works" }])], not_in_first: [] }), []);
 });
 
-test("a check shows the times and the features left for later as readers will see them", async () => {
+test("a check shows the times as readers will see them, and none of the words", async () => {
   const reg = defaultRegistry();
   const finding = (findingId, value) => ({
     findingId,
@@ -127,13 +127,11 @@ test("a check shows the times and the features left for later as readers will se
   );
   assert.deepEqual(unresolved, []);
   assert.deepEqual(shown[0].shows, [
-    { label: "Editor", value: "Upload and trim" },
     // What the time rests on is its source; the page prints none of its words
     { label: "Editor", value: "3\u20135 days", source: "e4" },
     // A wait runs through weekends, and work does not
     { label: "App review", value: "7\u201314 days", source: "e4" },
     { label: "Billing", value: "5\u201310 days", source: "e4" },
-    { label: "not_in_first", value: "Team accounts; Public API" },
   ]);
   assert.deepEqual(planTimeOf({ low: 2, unit: "months" }, "work"), { low: 2, high: 2, unit: "months" });
 });

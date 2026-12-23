@@ -3,6 +3,7 @@ export * from "./buildPlan.js";
 export * from "./contextPack.js";
 export * from "./contract.js";
 export * from "./coverage.js";
+export { CELLS_ONLY_KINDS } from "./figureValues.js";
 export * from "./freshness.js";
 export * from "./host.js";
 export * from "./outcome.js";

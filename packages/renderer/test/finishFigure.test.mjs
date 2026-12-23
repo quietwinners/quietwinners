@@ -240,6 +240,30 @@ test("tables keep row names in a first column, and verdicts grade every row or n
   ]);
 });
 
+test("a header written for the row labels is one mistake of the figure, not one of every row", () => {
+  const columns = ["Plan", "Price", "Billing"];
+  const row = (label, ...cells) => [label, cells];
+  const labelled = [row("Pro", "$19", "Monthly"), row("Team", "$49", "Yearly"), row("Free", "$0", "Never")];
+  for (const kind of ["table", "probe_log"]) {
+    const { problems } = finish(draft(kind, labelled, { columns }));
+    assert.deepEqual(problems.map(({ path, code }) => `${path} ${code}`), ["figures[0].columns FIGURE_CONTRACT"], kind);
+    assert.match(problems[0].problem, /the row label takes none/);
+  }
+  assert.deepEqual(refused(draft("table", labelled.slice(0, 1), { columns })), ["figures[0].columns FIGURE_CONTRACT"]);
+
+  // Whatever else is wrong is said in the same check
+  const empty = value("", { ref: "f:gone", display: " " });
+  assert.deepEqual(refused(draft("table", [...labelled, row("Trial", empty, "Once")], { columns })), [
+    "figures[0].columns FIGURE_CONTRACT",
+    "figures[0].rows[3].cells[0].ref FIGURE_VALUE",
+  ]);
+  // One row that lost a cell is that row's own mistake, and so is a row without a header for each cell
+  assert.deepEqual(refused(draft("table", [row("Pro", "$19", "Monthly", "Card"), row("Team", "$49", "Yearly")], { columns })), [
+    "figures[0].rows[1].cells FIGURE_CONTRACT",
+  ]);
+  assert.deepEqual(refused(draft("table", labelled.slice(0, 1))), ["figures[0].rows[0].cells FIGURE_CONTRACT"]);
+});
+
 test("a test log checks every step, and a contrast pairs its two sides row by row", () => {
   const log = done(
     draft("probe_log", [["Sign up", ["No card needed"], { result: "match" }], ["Export", ["Skipped"]]], {
@@ -283,6 +307,13 @@ test("a build plan times its work, and a gate waits for a condition instead", ()
   ])
     assert.match(refused(plan(work, wait, row)).join(), new RegExp(`rows\\[2\\].* ${code}$`));
   assert.deepEqual(refused(plan(wait, wait, gate)), ["figures[0].rows FIGURE_CONTRACT"]);
+  // A step may rest on a list, which is no time and stays off the page
+  const blockers = value([{ blocker: "Store review", kind: "access" }], { ref: "f:blockers", source: "e4" });
+  assert.deepEqual(done(plan(["Editor", ["Upload", blockers], { step: "work" }], wait, gate)).rows[0], {
+    text: "Editor: Upload",
+    kind: "work",
+    source: ["e4"],
+  });
 });
 
 test("a build plan step states its time in the row, and features left for later are kept", () => {
