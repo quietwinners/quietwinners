@@ -48,6 +48,7 @@ Use `get_site_research`, `query_data_source`, `record_findings`, `get_task_resul
 
 ## What the main agent has to act on
 
+- `PLAN_REPLACED`: the user went on with this site in another conversation. Stop, and report just that; what you recorded is kept.
 - `PLAN_CAP_REACHED` (cloud version): stop paid calls and return `confirm_code`, `proposed_max_credits`, `spent_credits` and `confirm_code_expires_at` as they are.
 - An item that fails with a Quiet Winners data quote (self-hosted server): not yours to spend. Return the question, parameters and quoted credits.
 - An item no key covers (self-hosted server): say which key would supply it, and move on.

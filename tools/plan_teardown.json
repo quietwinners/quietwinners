@@ -24,6 +24,7 @@
         "maxItems": 30,
         "uniqueItems": true
       },
+      "start_over": { "type": "boolean" },
       "max_credits": { "$ref": "#/$defs/credits" },
       "host_capabilities": { "$ref": "#/$defs/host_capabilities" },
       "skill_version": { "$ref": "#/$defs/semver" }
@@ -128,6 +129,32 @@
         },
         "required": ["questions"]
       },
+      "unfinished": {
+        "type": "object",
+        "properties": {
+          "mode": { "type": ["string", "null"] },
+          "focus": { "type": "array", "items": { "type": "string" } },
+          "started_at": { "$ref": "#/$defs/datetime" },
+          "started_minutes_ago": { "type": "integer", "minimum": 0 },
+          "last_active_minutes_ago": { "type": "integer", "minimum": 0 },
+          "questions": { "type": "integer", "minimum": 0 },
+          "answered": { "type": "integer", "minimum": 0 },
+          "spent_credits": { "$ref": "#/$defs/credits" },
+          "start_over": {
+            "type": "object",
+            "properties": {
+              "credits": { "$ref": "#/$defs/credits" },
+              "max_credits": { "$ref": "#/$defs/credits" },
+              "minutes_low": { "type": "integer", "minimum": 0 },
+              "minutes_high": { "type": "integer", "minimum": 0 }
+            },
+            "required": ["credits", "max_credits", "minutes_low", "minutes_high"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["mode", "focus", "started_at", "started_minutes_ago", "last_active_minutes_ago", "questions", "answered", "spent_credits", "start_over"],
+        "additionalProperties": false
+      },
       "official_report": {
         "type": "object",
         "properties": {
@@ -171,6 +198,6 @@
     "required": ["site", "on_board", "scope", "cards_preview", "auto_fetched_on_confirm", "agent_triggered_sources", "judgments", "quote", "official_report", "plan_token", "plan_token_expires_at"]
   },
   "errors": ["INVALID_ARGUMENTS", "MAX_CREDITS_OUT_OF_RANGE", "SITE_RESTRICTED", "SITE_UNREACHABLE", "CLIENT_OUTDATED", "RATE_LIMITED", "INTERNAL_ERROR"],
-  "notices": ["SKILL_NOT_INSTALLED", "SKILL_OUTDATED", "OFFICIAL_REPORT_PURCHASED", "OFFICIAL_REPORT_AVAILABLE", "ACTIVE_PLAN_EXISTS", "HANDS_ON_SKIPPED", "BACKGROUND_QUESTIONS_ADDED", "LONG_RUN_WITHOUT_SUBAGENTS"],
-  "hints": ["CONFIRM_AFTER_USER_AGREES", "CONFIRM_FREE_PLAN", "READ_OFFICIAL_REPORT", "RESUME_ACTIVE_PLAN", "INSTALL_SKILL", "ADD_CREDITS"]
+  "notices": ["SKILL_NOT_INSTALLED", "SKILL_OUTDATED", "OFFICIAL_REPORT_PURCHASED", "OFFICIAL_REPORT_AVAILABLE", "UNFINISHED_TEARDOWN", "HANDS_ON_SKIPPED", "BACKGROUND_QUESTIONS_ADDED", "LONG_RUN_WITHOUT_SUBAGENTS"],
+  "hints": ["ASK_ABOUT_UNFINISHED", "CONFIRM_AFTER_USER_AGREES", "CONFIRM_FREE_PLAN", "READ_OFFICIAL_REPORT", "INSTALL_SKILL", "ADD_CREDITS"]
 }

@@ -103,6 +103,24 @@ export function coverageOf(
   };
 }
 
+/**
+ * How many items each question was asked for and answered, while the answers are fresh. Data asked for
+ * item by item leaves one finding per item, "nothing found" included. An answer to the question as a
+ * whole, such as that it does not apply, leaves no item to ask for.
+ */
+export function itemsAnswered(
+  reg: Registry,
+  findings: readonly Omit<CoverageFinding, "value">[],
+  now: Date,
+): Map<string, number> {
+  const items = new Map<string, number>();
+  for (const f of findings) {
+    if (!findingIsFresh(reg, f, now)) continue;
+    items.set(f.question, f.param === null ? Infinity : (items.get(f.question) ?? 0) + 1);
+  }
+  return items;
+}
+
 /** Where the required questions of a plan stand, each with the depth that was asked for. */
 export interface RequirementGaps {
   answered: number;

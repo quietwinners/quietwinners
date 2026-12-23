@@ -8,6 +8,7 @@ export const PLAN_STATUSES = [
   "cancelled",
   "interrupted",
   "not_accepted",
+  "replaced",
 ] as const;
 
 export type PlanStatus = (typeof PLAN_STATUSES)[number];
@@ -26,7 +27,8 @@ export type PlanEvent =
   | { type: "cap_raised"; collectionDone: boolean }
   | { type: "cancel" }
   | { type: "complete" }
-  | { type: "interrupt" };
+  | { type: "interrupt" }
+  | { type: "replace" };
 
 export type PlanEventType = PlanEvent["type"];
 
@@ -38,6 +40,7 @@ export const PLAN_EVENT_TYPES: readonly PlanEventType[] = [
   "cancel",
   "complete",
   "interrupt",
+  "replace",
 ];
 
 export type PlanTransition =
@@ -53,12 +56,14 @@ const TABLE: Table = {
     cap_reached: () => "awaiting_budget",
     cancel: () => "cancelled",
     interrupt: () => "interrupted",
+    replace: () => "replaced",
   },
   active: {
     cap_reached: () => "awaiting_budget",
     cancel: () => "cancelled",
     complete: () => "completed",
     interrupt: () => "interrupted",
+    replace: () => "replaced",
   },
   awaiting_budget: {
     admission_rejected: () => "not_accepted",
@@ -68,6 +73,7 @@ const TABLE: Table = {
     cancel: () => "cancelled",
     complete: () => "completed",
     interrupt: () => "interrupted",
+    replace: () => "replaced",
   },
 };
 

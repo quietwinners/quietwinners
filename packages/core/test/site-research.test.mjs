@@ -52,6 +52,7 @@ function research({ findings = [], sources = [], evidence = [], panels = {} }) {
       getEvidence: async () => evidence,
       getPanels: async () => panels,
       findPlanById: async (id) => (id === plan.id ? plan : null),
+      touchPlan: async () => {},
       findOpenPlan: async () => plan,
       getPlanSources: async () => sources,
       countJudgmentRuns: async () => ({ succeeded: 0, failed: 0 }),

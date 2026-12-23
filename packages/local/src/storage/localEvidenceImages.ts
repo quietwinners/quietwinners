@@ -95,6 +95,7 @@ export class LocalEvidenceImages implements EvidenceUploadPort, EvidenceUploadSt
   ): ReturnType<EvidenceUploadStore["save"]> {
     const { siteResearch, now } = this.options;
     const plan = await siteResearch.findPlanById(grant.plan_id);
+    if (plan?.status === "replaced") return { refused: "PLAN_REPLACED" };
     if (!plan || !isOpenPlanStatus(plan.status)) return { refused: "PLAN_CLOSED" };
     const uploads = await this.uploadsOf(plan);
     const same = uploads.find(({ line }) => isSameUpload(line, grant, image));

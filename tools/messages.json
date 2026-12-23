@@ -121,10 +121,11 @@
         "max_credits": { "$ref": "#/$defs/credits" }
       }
     },
-    "PLAN_ALREADY_ACTIVE": {
+    "TEARDOWN_ELSEWHERE": {
       "retryable": false,
       "data": {
-        "plan_id": { "$ref": "#/$defs/plan_id" }
+        "state": { "type": "string", "enum": ["running", "finished"] },
+        "url": { "type": "string" }
       }
     },
     "PLAN_NOT_FOUND": {
@@ -138,6 +139,12 @@
       "data": {
         "plan_id": { "$ref": "#/$defs/plan_id" },
         "plan_status": { "type": "string" }
+      }
+    },
+    "PLAN_REPLACED": {
+      "retryable": false,
+      "data": {
+        "plan_id": { "$ref": "#/$defs/plan_id" }
       }
     },
     "PLAN_CAP_REACHED": {
@@ -403,7 +410,7 @@
     "LOCKED_ROWS_HIDDEN": {},
     "OFFICIAL_REPORT_AVAILABLE": {},
     "OFFICIAL_REPORT_PURCHASED": {},
-    "ACTIVE_PLAN_EXISTS": {},
+    "UNFINISHED_TEARDOWN": {},
     "HANDS_ON_SKIPPED": {},
     "BACKGROUND_QUESTIONS_ADDED": {},
     "LONG_RUN_WITHOUT_SUBAGENTS": {},
@@ -422,7 +429,7 @@
     "READ_CHAPTER": { "tool": "get_teardown_report" },
     "READ_OFFICIAL_REPORT": { "tool": "get_teardown_report" },
     "INSTALL_SKILL": { "tool": null },
-    "RESUME_ACTIVE_PLAN": { "tool": "get_site_research" },
+    "ASK_ABOUT_UNFINISHED": { "tool": "confirm_teardown_plan" },
     "CONFIRM_AFTER_USER_AGREES": { "tool": "confirm_teardown_plan" },
     "CONFIRM_FREE_PLAN": { "tool": "confirm_teardown_plan" },
     "READ_SITE_WHILE_COLLECTING": { "tool": "get_task_result" },

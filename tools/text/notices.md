@@ -20,9 +20,9 @@ An official teardown report exists for this site; use `official_report` to compa
 
 You already own the official Quiet Winners teardown report for this site; read it first with `get_teardown_report` (this quote is unchanged).
 
-## ACTIVE_PLAN_EXISTS
+## UNFINISHED_TEARDOWN
 
-You already have an active teardown plan for this site; pick it up with `get_site_research` instead of confirming a new plan.
+An earlier teardown of this site is not finished (`unfinished`): it stopped partway, or another conversation is running it now. What it found is kept and used unless the user starts over. Confirming here ends it.
 
 ## HANDS_ON_SKIPPED
 

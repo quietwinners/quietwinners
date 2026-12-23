@@ -34,7 +34,7 @@ Tell the user about gaps and results in plain words, not raw field names or ids.
 ## Guide without the skill
 
 1. For the full methods, install the Quiet Winners skill: `npx skills add quietwinners/quietwinners`. Without it, go on like this.
-2. Share the price, the cap, and the balance in plain words, and call `confirm_teardown_plan` once the user agrees (right away when `quote.credits` is 0).
+2. Share the price, the cap, and the balance in plain words, and call `confirm_teardown_plan` once the user agrees (right away when `quote.credits` is 0). With `unfinished` in the reply, say first how far that teardown got and let them choose: finish it here, start over, or leave it.
 3. While data collects, read the site's homepage and pricing page. Then call `get_task_result`.
 4. Work the `cards` in the order of `step`, one research subagent each where you have them: read `get_site_research` with `detail` `card`, research, and save verbatim quotes and answers with `record_findings`. Use `query_data_source` for `agent_triggered_sources`.
 5. Compare the answers with `detail` `overview`. Call `run_site_judgment` for what `ready_judgments` lists, and record your own judgments with `record_findings`.

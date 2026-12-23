@@ -207,6 +207,7 @@ type Refusal =
   | "UPLOAD_LIMIT_REACHED"
   | "UPLOAD_RATE_LIMITED"
   | "PLAN_CLOSED"
+  | "PLAN_REPLACED"
   | "UPLOAD_FAILED";
 
 const STATUS: Readonly<Record<Refusal, number>> = {
@@ -217,6 +218,7 @@ const STATUS: Readonly<Record<Refusal, number>> = {
   UPLOAD_LIMIT_REACHED: 409,
   UPLOAD_RATE_LIMITED: 429,
   PLAN_CLOSED: 409,
+  PLAN_REPLACED: 409,
   UPLOAD_FAILED: 503,
 };
 
@@ -233,6 +235,14 @@ const IMAGE_PROBLEMS: Readonly<Record<ImageRefusal, string>> = {
   turned:
     "The picture is stored on its side with a note to turn it, and that note is removed. Save it upright and send it to the same link.",
 };
+
+/** Why a plan takes no more images. */
+const NOT_TAKEN = {
+  PLAN_CLOSED: "This teardown plan is closed, so it takes no more images.",
+  PLAN_REPLACED:
+    "The user went on with this site in another conversation, so this plan has ended and takes no more images. Stop here.",
+  UPLOAD_LIMIT_REACHED: `This plan already has its ${EVIDENCE_UPLOADS_PER_PLAN} uploaded images; describe the other screens in the written steps.`,
+} as const;
 
 export interface EvidenceUploadReply {
   status: number;
@@ -276,7 +286,7 @@ export interface EvidenceUploadStore<Grant extends EvidenceUploadGrant = Evidenc
   save(
     grant: Grant,
     image: EvidenceUploadImage,
-  ): Promise<{ evidenceId: string } | { refused: "PLAN_CLOSED" | "UPLOAD_LIMIT_REACHED" }>;
+  ): Promise<{ evidenceId: string } | { refused: keyof typeof NOT_TAKEN }>;
 }
 
 export interface EvidenceUploadRequest {
@@ -331,13 +341,7 @@ export async function receiveEvidenceUpload<Grant extends EvidenceUploadGrant>(
     await store.release(key, grant);
     throw error;
   }
-  if ("refused" in saved)
-    return refuse(
-      saved.refused,
-      saved.refused === "PLAN_CLOSED"
-        ? "This teardown plan is closed, so it takes no more images."
-        : `This plan already has its ${EVIDENCE_UPLOADS_PER_PLAN} uploaded images; describe the other screens in the written steps.`,
-    );
+  if ("refused" in saved) return refuse(saved.refused, NOT_TAKEN[saved.refused]);
   const { width, height } = image;
   return {
     status: 201,

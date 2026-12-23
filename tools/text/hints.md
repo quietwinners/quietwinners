@@ -20,9 +20,9 @@ Call `get_teardown_report` when the user wants to read, preview, or unlock this 
 
 Suggest installing the Quiet Winners skill with `npx skills add quietwinners/quietwinners` so teardowns use the full research methods.
 
-## RESUME_ACTIVE_PLAN
+## ASK_ABOUT_UNFINISHED
 
-Call `get_site_research` with the active `plan_id` to check remaining gaps and pick up the existing plan.
+Unless the user just chose this, tell them where the `unfinished` teardown stands and ask before you confirm, even at 0 credits: finish it here, start over (`start_over`), or leave it to the other conversation if it was active minutes ago.
 
 ## CONFIRM_AFTER_USER_AGREES
 
