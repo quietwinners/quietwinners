@@ -19,14 +19,14 @@ export type DraftChanges = Partial<Omit<Draft, "plan_id" | "idempotency_key">> &
 /** What a call to save_teardown_report asks for. */
 export type SaveCall = "check" | "change" | "save";
 
-const sent = (args: Record<string, unknown>, fields: readonly string[]) =>
+const sent = (args: Readonly<Record<string, unknown>>, fields: readonly string[]) =>
   fields.filter((field) => args[field] !== undefined);
 
 /**
  * A draft alone is checked, a draft_id alone is saved, and a draft_id with anything to change is
  * changed and checked. Saving therefore never happens by accident.
  */
-export function saveCallOf(args: Record<string, unknown>): SaveCall {
+export function saveCallOf(args: Readonly<Record<string, unknown>>): SaveCall {
   if (args.draft_id === undefined) return "check";
   return sent(args, [...DRAFT_CONTENT_FIELDS, ...DRAFT_CHANGE_FIELDS]).length ? "change" : "save";
 }
@@ -110,15 +110,18 @@ function mergeBy<T>(base: readonly T[] | undefined, changed: readonly T[] | unde
 
 /**
  * The stored draft with the changes in it. Chapters are replaced by `key` and figures by `id`, cover
- * lines and score reasons one by one, the other parts whole; edits come last. When a change does not
- * fit, nothing is changed and the problems say which.
+ * lines and score reasons one by one, the other parts whole; edits come last. A change that does not
+ * fit is skipped and stands in `problems`; `changed` says whether any other one was made. Figures in
+ * `missing` never arrived, and removing one says that it is not coming.
  */
 export function applyDraftChanges(
   base: Draft,
   changes: DraftChanges,
-): { ok: true; draft: Draft } | { ok: false; problems: DraftProblem[] } {
+  missing: ReadonlySet<string> = new Set(),
+): { draft: Draft; changed: boolean; problems: DraftProblem[] } {
   const problems: DraftProblem[] = [];
   const draft = structuredClone(base);
+  const corrections = (changes.edits?.length ?? 0) + (changes.remove_figures?.length ?? 0);
   for (const field of ["language", "one_pager", "timeline", "include_scorecard"] as const) {
     if (changes[field] !== undefined) Object.assign(draft, { [field]: structuredClone(changes[field]) });
   }
@@ -131,7 +134,7 @@ export function applyDraftChanges(
   (changes.remove_figures ?? []).forEach((id, i) => {
     const before = draft.figures?.length ?? 0;
     draft.figures = (draft.figures ?? []).filter((f) => f.id !== id);
-    if (draft.figures.length === before) {
+    if (draft.figures.length === before && !missing.has(id)) {
       problems.push({ path: `remove_figures[${i}]`, problem: `the draft has no figure "${id}"` });
     }
   });
@@ -151,5 +154,6 @@ export function applyDraftChanges(
         : "not in the draft, which already has the earlier changes of this call; copy the words exactly",
     });
   });
-  return problems.length ? { ok: false, problems } : { ok: true, draft };
+  const changed = problems.length < corrections || sent(changes, DRAFT_CONTENT_FIELDS).length > 0;
+  return { draft, changed, problems };
 }

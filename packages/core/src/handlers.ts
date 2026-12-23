@@ -16,12 +16,15 @@ import {
   countedFindings,
   findingIdFor,
   answerConflict,
+  briefAnswer,
+  briefAnswerReminder,
   currentAnswer,
   type DataOutcome,
   recordSummary,
   submissionSha,
   unchangedProblem,
   unreadSourceTypes,
+  unusableRefHelp,
 } from "./answers.js";
 import { buildBaseline, type SiteVisit } from "./baseline.js";
 import {
@@ -69,6 +72,14 @@ import {
   UNKNOWN_DRAFT_ID,
 } from "./draft.js";
 import { applyDraftChanges, type DraftChanges, saveCallOf, saveCallProblems } from "./draftChanges.js";
+import {
+  leftOutReminders,
+  missingFigures,
+  overLimitReminders,
+  stillLeftOut,
+  waitingFigures,
+  waitingReminder,
+} from "./draftParts.js";
 import { draftReminders, sentScreenshots } from "./draftReminders.js";
 import { evidenceDetail } from "./evidenceDetail.js";
 import { hasSignIn, signInFields } from "./evidenceVisibility.js";
@@ -263,7 +274,7 @@ import {
   requirementOf,
   viewRequirement,
 } from "./registry.js";
-import { type MalformedItems, malformedDetail, originalPositions, quoteProblem } from "./recordInput.js";
+import { type CallIntake, draftShapeProblems, type MalformedItems, malformedDetail, quoteProblem, recordIntake } from "./recordInput.js";
 import {
   checkFinding,
   type EvidenceLookup,
@@ -1671,15 +1682,16 @@ async function handleRecordFindings(
   const planId = String(args.plan_id ?? "");
   const card = typeof args.card === "string" ? args.card : null;
   const wrapUp = args.wrap_up as WrapUpInput | undefined;
-  const settle = (Array.isArray(args.settle_leads) ? args.settle_leads : []) as SettleLeadInput[];
+  let settle = (Array.isArray(args.settle_leads) ? args.settle_leads : []) as SettleLeadInput[];
   const evidenceInputs = (Array.isArray(args.evidence) ? args.evidence : []) as Array<
     Record<string, unknown>
   >;
   const findingInputs = (Array.isArray(args.findings) ? args.findings : []) as FindingInput[];
   // Items that do not fit the schema of the call, set aside so that the rest is still recorded
   const malformed = (args.malformed as MalformedItems | undefined) ?? { evidence: [], findings: [] };
-  const evidenceAt = originalPositions(evidenceInputs.length, malformed.evidence);
-  const findingAt = originalPositions(findingInputs.length, malformed.findings);
+  const intake = recordIntake(args, evidenceInputs.length, findingInputs.length);
+  const leftOut = [...intake.leftOut];
+  const { evidence: evidenceAt, findings: findingAt } = intake.at;
 
   if (!evidenceAt.length && !findingAt.length && !malformed.evidence.length && !malformed.findings.length && !wrapUp && !settle.length) {
     throw new McpToolError("INVALID_ARGUMENTS", {
@@ -1692,28 +1704,19 @@ async function handleRecordFindings(
   if (!isOpenPlanStatus(plan.status)) throw planEnded(plan);
 
   const unknownLeads = settleProblems(foldNotes(plan.scope.notes), settle);
-  if (unknownLeads.length) throw new McpToolError("INVALID_ARGUMENTS", { fields: unknownLeads });
+  if (unknownLeads.length) {
+    const nothingElse = !evidenceAt.length && !findingAt.length && !wrapUp && unknownLeads.length === settle.length;
+    if (nothingElse) throw new McpToolError("INVALID_ARGUMENTS", { fields: unknownLeads });
+    leftOut.push(...unknownLeads);
+    const unknown = new Set(unknownLeads.map(({ path }) => path));
+    settle = settle.filter((_, i) => !unknown.has(`settle_leads[${i}].lead_id`));
+  }
   const planQuestions = new Set([
     ...Object.keys(plan.scope.required),
     ...Object.keys(plan.scope.background),
   ]);
 
-  // Reject duplicate refs in the same evidence batch so one ref cannot mask another.
-  const seenRefs = new Set<string>();
-  const dupRefProblems: Array<{ path: string; problem: string }> = [];
-  const refsByPlace = [
-    ...evidenceInputs.map((e, i) => ({ index: evidenceAt[i]!, ref: String(e.ref ?? "") })),
-    ...malformed.evidence,
-  ].sort((a, b) => a.index - b.index);
-  refsByPlace.forEach(({ index: idx, ref }) => {
-    if (seenRefs.has(ref)) {
-      dupRefProblems.push({ path: `evidence[${idx}].ref`, problem: `duplicate ref "${ref}" in batch` });
-    }
-    seenRefs.add(ref);
-  });
-  if (dupRefProblems.length) {
-    throw new McpToolError("INVALID_ARGUMENTS", { fields: dupRefProblems });
-  }
+  const seenRefs = new Set([...evidenceInputs.map((e) => String(e.ref)), ...malformed.evidence.map(({ ref }) => ref)]);
 
   const now = ports.clock.now();
   const asOfToday = now.toISOString().slice(0, 10);
@@ -1823,6 +1826,17 @@ async function handleRecordFindings(
     });
   }
 
+  // In the order of the call, posts last
+  const places = new Map([
+    ...evidenceInputs.map((e, i): [string, number] => [String(e.ref), evidenceAt[i]!]),
+    ...malformed.evidence.map(({ ref, index }): [string, number] => [ref, index]),
+  ]);
+  const placeOf = (e: Record<string, unknown>) => places.get(String(e.ref)) ?? Number.MAX_SAFE_INTEGER;
+  evidenceOut.sort((a, b) => placeOf(a) - placeOf(b));
+
+  // What a finding cites by a ref that names no evidence, or two pieces of it, is not for the server to guess
+  const refHelp = unusableRefHelp(intake.unusableRefs, (ref) => refToStored.get(ref)?.no);
+
   const candidateFinding = currentFindings.find((f) => f.question === "directions.candidates");
   const candidateIds =
     candidateFinding && Array.isArray(candidateFinding.value) ? candidateDirections([candidateFinding]) : null;
@@ -1839,6 +1853,8 @@ async function handleRecordFindings(
     !(await answerableData(ports, reg, [POSTS_QUESTION]))(POSTS_QUESTION);
 
   const lookupEvidence = (ref: string): EvidenceLookup => {
+    const help = refHelp.sent.get(ref);
+    if (help !== undefined) return { found: false, detail: help };
     const detail = refRejected.get(ref);
     if (detail !== undefined) return { found: true, rejected: "INVALID_ARGUMENTS", detail };
     const newly = refToStored.get(ref);
@@ -1865,12 +1881,14 @@ async function handleRecordFindings(
   }
 
   let repeated = false;
+  const savedAsQuick: DraftProblem[] = [];
   // Judgments last, in registry order, so each one records the inputs it was made on.
   const order = [...findingInputs.entries()].sort(
     ([, a], [, b]) => recordingRank(reg, a.question) - recordingRank(reg, b.question),
   );
   await oneAtATime(ports, plan.host, async () => {
-    for (const [i, input] of order) {
+    for (const [i, given] of order) {
+      let input = given;
       const index = findingAt[i]!;
       const q = reg.questions.get(input.question);
       if (!q || !planQuestions.has(input.question)) {
@@ -1904,6 +1922,7 @@ async function handleRecordFindings(
       if (same) {
         // The very answer that stands, sent again after a lost reply.
         repeated = true;
+        if (same.extra?.partial === true) savedAsQuick.push(briefAnswerReminder(index));
         findingsOut[index] = {
           finding_id: same.findingId,
           question: same.question,
@@ -1944,14 +1963,23 @@ async function handleRecordFindings(
         };
         continue;
       }
-      const verdict = checkFinding(q, input, {
-        index,
-        rejectionLimitReached: rejections >= REJECTION_LIMIT,
-        evidence: lookupEvidence,
-        candidateIds,
-        postsSearched,
-        unreadSources: unreadSourceTypes(reg, q, LEVEL_RANK[input.level], outcomes),
-      });
+      const check = (finding: FindingInput) =>
+        checkFinding(q, finding, {
+          index,
+          rejectionLimitReached: rejections >= REJECTION_LIMIT,
+          evidence: lookupEvidence,
+          unnamedEvidence: refHelp.unnamed,
+          candidateIds,
+          postsSearched,
+          unreadSources: unreadSourceTypes(reg, q, LEVEL_RANK[finding.level], outcomes),
+        });
+      let verdict = check(input);
+      const brief = !verdict.accepted && intake.partial.includes(index) ? briefAnswer(q, input, current) : null;
+      if (brief && check(brief).accepted) {
+        verdict = { accepted: true };
+        input = brief;
+        savedAsQuick.push(briefAnswerReminder(index));
+      }
 
       if (!verdict.accepted) {
         const unchanged = stored.some(
@@ -2040,6 +2068,7 @@ async function handleRecordFindings(
         subItems: resolvedSubs,
         extra: {
           content_sha: sha,
+          ...(input === brief ? { partial: true } : {}),
           ...(input.derivation ? { derivation: input.derivation } : {}),
           ...(input.search_scope ? { search_scope: input.search_scope } : {}),
           ...(input.reason ? { reason: input.reason } : {}),
@@ -2105,8 +2134,12 @@ async function handleRecordFindings(
     next.push(nextStep("CHECK_SITE_RESEARCH", { site: plan.host, plan_id: plan.id }));
   }
   const rejectedEvidence = evidenceOut.filter((e) => e.evidence_id === null).length;
-  const rejectedFindings = findingsOut.filter((f) => f.result === "rejected").length;
+  // Findings that could not even be named have no place in the list
+  const findingResults = findingsOut.filter(Boolean);
+  const rejectedFindings = findingResults.filter((f) => f.result === "rejected").length;
+  if (leftOut.length) notices.push(notice("PARTS_LEFT_OUT"));
   if (rejectedEvidence || rejectedFindings) notices.push(notice("PARTIAL_FAILURE"));
+  const warnings = [...leftOutReminders(leftOut), ...savedAsQuick, ...overLimitReminders(intake.overLimit)];
 
   return okOutcome(
     {
@@ -2114,14 +2147,16 @@ async function handleRecordFindings(
       plan_id: plan.id,
       card,
       summary: recordSummary({
+        leftOut: leftOut.length,
         evidence: { saved: evidenceOut.length - rejectedEvidence, rejected: rejectedEvidence },
-        findings: { saved: findingsOut.length - rejectedFindings, rejected: rejectedFindings },
+        findings: { saved: findingResults.length - rejectedFindings, rejected: rejectedFindings },
         leads: leadIds.length,
         settled: settle.length,
         wrapUp: wrapUp !== undefined,
       }),
+      ...(warnings.length ? { warnings } : {}),
       evidence: evidenceOut,
-      findings: findingsOut,
+      findings: findingResults,
       progress: {
         done: answered,
         total: required.size,
@@ -2765,26 +2800,34 @@ async function handlePrepareEvidenceUpload(
 }
 
 /** The draft a check returned `draftId` for, while it can still be saved to this plan. */
-async function checkedDraft(ports: CorePorts, plan: StoredPlan, draftId: string): Promise<Draft> {
+async function checkedDraft(
+  ports: CorePorts,
+  plan: StoredPlan,
+  draftId: string,
+): Promise<{ draft: Draft; warnings: DraftProblem[] }> {
   const task = await ports.siteResearch.getTask(draftId);
-  const draft = task?.tool === "save_teardown_report" ? (task.result?.draft as Draft | undefined) : undefined;
+  const result = task?.tool === "save_teardown_report" ? task.result : undefined;
+  const draft = result?.draft as Draft | undefined;
   const age = task ? ports.clock.now().getTime() - Date.parse(task.createdAt) : Number.NaN;
   if (!draft || draft.plan_id !== plan.id || !(age < CHECKED_DRAFT_TTL_MS)) {
     throw new McpToolError("INVALID_ARGUMENTS", {
       fields: [{ path: "draft_id", problem: UNKNOWN_DRAFT_ID }],
     });
   }
-  return draft;
+  return { draft, warnings: (result?.warnings as DraftProblem[] | undefined) ?? [] };
 }
 
 /** The stored draft with the changes a call sends, checked for shape as if it had been sent whole. */
-function changedDraft(base: Draft, args: Record<string, unknown>): Draft {
-  const changed = applyDraftChanges(base, args as DraftChanges);
-  if (!changed.ok) throw new McpToolError("INVALID_ARGUMENTS", { fields: changed.problems });
-  const draft = { ...changed.draft, idempotency_key: String(args.idempotency_key) };
-  const problems = validateToolArguments("save_teardown_report", { ...draft });
-  if (problems) throw new McpToolError("INVALID_ARGUMENTS", { fields: problems });
-  return draft;
+function changedDraft(
+  base: { draft: Draft; warnings: readonly DraftProblem[] },
+  args: Record<string, unknown>,
+): { draft: Draft; unfit: DraftProblem[] } {
+  const { draft: changed, changed: any, problems: unfit } = applyDraftChanges(base.draft, args as DraftChanges, missingFigures(base.warnings));
+  if (!any) throw new McpToolError("INVALID_ARGUMENTS", { fields: unfit });
+  const draft = { ...changed, idempotency_key: String(args.idempotency_key) };
+  const problems = draftShapeProblems(draft);
+  if (problems.length) throw new McpToolError("INVALID_ARGUMENTS", { fields: problems });
+  return { draft, unfit };
 }
 
 /**
@@ -2818,8 +2861,17 @@ async function handleSaveTeardownReport(
 
   const callKind = saveCallOf(args);
   const saving = callKind === "save";
+  const { intake, ...sent } = args as Record<string, unknown> & { intake?: CallIntake };
   const base = callKind === "check" ? null : await checkedDraft(ports, plan, String(args.draft_id));
-  const draft = callKind === "change" ? changedDraft(base!, args) : (base ?? (args as unknown as Draft));
+  const { draft, unfit } =
+    callKind === "change"
+      ? changedDraft(base!, sent)
+      : { draft: base?.draft ?? (sent as unknown as Draft), unfit: [] };
+  // What earlier checks of this draft lost and nobody has sent again, and what this call lost
+  const leftOut = [
+    ...(callKind === "change" ? stillLeftOut(base!.warnings, args) : []),
+    ...leftOutReminders([...(intake?.leftOut ?? []), ...unfit]),
+  ];
   const language = draft.language ?? DEFAULT_LANGUAGE;
   const sha = draftSha256(draft);
   // Before the plan's status is looked at: a retry after a lost reply finds the plan already closed.
@@ -2912,14 +2964,16 @@ async function handleSaveTeardownReport(
     ...lengthCheck.soft,
     ...readerWarnings(draft, answers),
   ];
-  const complete = isCompleteDraft(draft, plan.mode);
+  const saveable = isCompleteDraft(draft, plan.mode);
+  // A chapter that figures wait for is probably on its way
+  const complete = saveable && !waitingFigures(draft).size;
   if (complete || saving) {
     warnings.push(
       ...selfReportedWarnings(draft, validFindings, refs.numbersOf),
       ...looseEndWarnings(reg, { findings: validFindings, notes: foldNotes(plan.scope.notes), now }),
     );
   }
-  if (saving && !complete) {
+  if (saving && !saveable) {
     errors.push({ code: "DRAFT_INCOMPLETE", path: "draft_id", problem: INCOMPLETE_DRAFT });
   }
   const ready = complete && !errors.length;
@@ -2933,9 +2987,13 @@ async function handleSaveTeardownReport(
       screenshots: sentScreenshots(evidenceRows, plan.id),
       ready,
     }),
+    ...overLimitReminders(intake?.overLimit ?? []),
   );
+  // First of all what is not in the draft at all
+  warnings.unshift(...leftOut, ...waitingReminder(draft));
 
   const notices: McpNotice[] = [];
+  if (leftOut.length) notices.push(notice("PARTS_LEFT_OUT"));
   if (lengthCheck.soft.length) notices.push(notice("SOFT_LIMIT_EXCEEDED"));
 
   if (!saving || errors.length > 0) {

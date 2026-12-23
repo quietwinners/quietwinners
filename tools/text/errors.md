@@ -14,7 +14,7 @@ This requires a higher Quiet Winners tier (`required_tier`); upgrade your member
 
 ## RATE_LIMITED
 
-Too many calls in a short window, or five slow requests already running on this account: `running` lists those, take their results with `get_task_result` first. Wait `retry_after_seconds`, then send the same call again.
+Too many calls in a short window, or ten slow requests already running on this account: `running` lists those, take their results with `get_task_result` first. Wait `retry_after_seconds`, then send the same call again.
 
 ## DAILY_FREE_LIMIT_REACHED
 

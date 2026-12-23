@@ -44,6 +44,10 @@ Returned the saved result from an earlier identical call without charging credit
 
 Part of this request failed or was unavailable at no charge; the rest returned normally.
 
+## PARTS_LEFT_OUT
+
+Parts that arrived empty or misshapen were left out; the rest was taken. Send again what `warnings` lists first, or name a figure in `remove_figures` to drop it. A list that arrives empty twice gets through on its own, written as JSON text.
+
 ## POSTS_NOT_RECORDED
 
 Posts from several earlier searches are still uncited. Record what they show with `record_findings` before searching further.
