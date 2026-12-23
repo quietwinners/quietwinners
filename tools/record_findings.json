@@ -24,6 +24,8 @@
             "screenshot": { "type": "boolean", "default": false },
             "logged_in": { "type": "boolean" },
             "source_name": { "type": "string", "minLength": 1, "maxLength": 80 },
+            "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+            "author": { "type": "string", "minLength": 1, "maxLength": 120 },
             "published_at": { "$ref": "#/$defs/source_date" },
             "data_as_of": { "$ref": "#/$defs/source_date" },
             "counts_what": { "type": "string", "minLength": 1, "maxLength": 200 },

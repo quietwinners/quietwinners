@@ -74,9 +74,17 @@ For an `observation`: true when anything in `steps` only shows after signing in 
 
 Name readers know the source by (such as Trustpilot or The Guardian). Omit when the page's domain says enough.
 
+### evidence[].title
+
+Title of the page, video or post, as it stands there. Readers see it in the list of sources: give it when you know it, leave it out when there is none, and never make one up.
+
+### evidence[].author
+
+Who said or wrote the quoted words, by the name or handle on the page. Give it when you know it, leave it out when the page does not say, and never guess.
+
 ### evidence[].published_at
 
-Date the source gives for itself: YYYY, YYYY-MM or YYYY-MM-DD.
+Date the source gives for itself: YYYY, YYYY-MM or YYYY-MM-DD. Give it whenever there is one.
 
 ### evidence[].data_as_of
 

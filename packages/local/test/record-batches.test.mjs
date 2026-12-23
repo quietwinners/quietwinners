@@ -45,9 +45,10 @@ describe("a batch of evidence and findings", () => {
         dispatch,
       );
       const { structuredContent, isError, content } = reply.body.result;
-      if (isError) return { failed: JSON.parse(content[0].text).error };
-      assert.equal(validateToolResult(name, structuredContent), null, JSON.stringify(validateToolResult(name, structuredContent)));
-      return structuredContent;
+      const value = structuredContent ?? JSON.parse(content[0].text);
+      if (isError) return { failed: value.error };
+      assert.equal(validateToolResult(name, value), null, JSON.stringify(validateToolResult(name, value)));
+      return value;
     };
     const plan = await call("plan_teardown", { site: "acme.example", mode: "full", host_capabilities: { browser: false, subagents: false } });
     const confirmed = await call("confirm_teardown_plan", { action: "confirm", plan_token: plan.plan_token });
@@ -99,6 +100,26 @@ describe("a batch of evidence and findings", () => {
     // Sent again, they keep their numbers
     const again = await call("record_findings", { plan_id: planId, card: "pricing", evidence });
     assert.deepEqual(again.evidence, reply.evidence);
+  });
+
+  it("keeps the title, the author and the date that come with a quote, and leaves out what does not", async () => {
+    const told = { title: "Why we pay for Acme", author: "Dana Reyes", published_at: "2026-11-02" };
+    const page = { ...quote("told", "It saves us a day a week."), url: "https://news.example/acme" };
+    const bare = { ...quote("bare", "Support answers in a day."), url: "https://forum.example/thread/1" };
+    const send = async (...evidence) =>
+      (await call("record_findings", { plan_id: planId, card: "pricing", evidence })).evidence.map(({ evidence_id: no }) => no);
+    const [first, other] = await send({ ...page, ...told }, bare);
+    const read = async (no) => {
+      const { evidence } = await call("get_site_research", { site: "acme.example", plan_id: planId, detail: "evidence", limit: 100 });
+      const { title, author, published_at } = evidence.find(({ id }) => id === no);
+      return { title, author, published_at };
+    };
+    assert.deepEqual(await read(first), told);
+    assert.deepEqual(await read(other), { title: undefined, author: undefined, published_at: undefined });
+    // The same quote sent again keeps its number and what was saved with it
+    assert.deepEqual(await send({ ...page, title: "Another title", author: "Someone else" }), [first]);
+    assert.deepEqual(await send(page), [first]);
+    assert.deepEqual(await read(first), told);
   });
 
   it("still turns down a quote without words or without the address of a public page", async () => {

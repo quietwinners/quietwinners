@@ -2006,6 +2006,8 @@ function recordingRank(reg: Registry, question: string): number {
 function evidenceContext(raw: Record<string, unknown>): Record<string, unknown> {
   return {
     source_name: raw.source_name ?? null,
+    title: raw.title ?? null,
+    author: raw.author ?? null,
     published_at: raw.published_at ?? null,
     as_of: raw.data_as_of ?? null,
     operator_relation: raw.operator_relation ?? null,
