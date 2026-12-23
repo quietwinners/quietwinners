@@ -87,7 +87,7 @@ Posts, videos, comments and reviews already read for this site, by their short n
 
 ### cursor
 
-Opaque `next_cursor` token to paginate one item's `records`. Use with a single entry in `items`, or with the same `refs`; paginating existing records costs zero extra credits.
+Opaque `next_cursor` token for the next page of `records` or `index`. Use with a single entry in `items`, with the same `refs`, or with neither when that is how you asked; paging costs nothing.
 
 ### limit
 

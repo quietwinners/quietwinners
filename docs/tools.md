@@ -330,7 +330,7 @@ Annotations: readOnlyHint false, destructiveHint true, idempotentHint false, ope
 | `items[].platform` | one of `reddit`, `x`, `youtube`, `tiktok`, `hacker_news` | no |  | Platform to search with `social.mentions`: `reddit`, `x`, `youtube`, `tiktok` or `hacker_news`. One search covers one platform. |
 | `items[].since` | string | no |  | Earliest date (YYYY-MM-DD) for the mentions search. Choose it for the question instead of copying an example: the month a site launched to see how it started, or the last half year to see what people say now. Used with `social.mentions`. |
 | `refs` | array of string | no | at least 1 item; at most 20 items | Posts, videos, comments and reviews already read for this site, by their short numbers (such as s1-4), instead of `items`. Returns each in full, a post with every comment read so far; never charged. Leave out both `items` and `refs` to list all that `question` fetched. Up to 20 per call. |
-| `cursor` | string | no | up to 512 characters | Opaque `next_cursor` token to paginate one item's `records`. Use with a single entry in `items`, or with the same `refs`; paginating existing records costs zero extra credits. |
+| `cursor` | string | no | up to 512 characters | Opaque `next_cursor` token for the next page of `records` or `index`. Use with a single entry in `items`, with the same `refs`, or with neither when that is how you asked; paging costs nothing. |
 | `limit` | integer | no | default 25; min 1; max 25 | Maximum `records` per page when `items` has one entry. Omit for the default. |
 
 On a self-hosted server these parameters read:

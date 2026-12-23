@@ -125,13 +125,13 @@ import {
   hasTextRecords,
   isPostRef,
   listedValue,
+  listPosts,
   postAnswer,
   postEvidenceLine,
   type PostRecord,
   POSTS_QUESTION,
   mentionsNotCovered,
   postPage,
-  postsAtFirst,
   postsByRef,
   textQuestions,
 } from "./posts.js";
@@ -1982,10 +1982,10 @@ async function handleRecordFindings(
   const own = openForCard(missing, plan.scope.cards, foldNotes(plan.scope.notes), card);
 
   const next: McpNextStep[] = [];
-  if (own.open.size) {
+  if (own.size) {
     next.push(nextStep("RECORD_MISSING_QUESTIONS", { plan_id: plan.id }));
-  } else if (!own.known) {
-    // For the main agent. A card with all its questions answered is done; the plan is not its business.
+  } else if (!missing.size) {
+    // While other cards are at work, a card with all its questions answered is simply done
     next.push(nextStep("CHECK_SITE_RESEARCH", { site: plan.host, plan_id: plan.id }));
   }
   const rejectedEvidence = evidenceOut.filter((e) => e.evidence_id === null).length;
@@ -2009,7 +2009,7 @@ async function handleRecordFindings(
       progress: {
         done: answered,
         total: required.size,
-        missing: refsWithLevel(own.open),
+        missing: refsWithLevel(own),
         spent_credits: credits(plan.spentUnits),
         max_credits: credits(plan.maxUnits),
       },
@@ -2197,8 +2197,7 @@ export function readPosts(
       })),
     });
   }
-  const all = !refs && page.from === 0;
-  const shown = all ? postsAtFirst(records, page.limit) : postPage(records, { ...page, index: !refs });
+  const shown = refs ? postPage(records, page) : listPosts(records, page);
   const indexOnly = shown.index !== undefined && !shown.records.length;
   return {
     item: refs ? { refs: [...refs] } : {},

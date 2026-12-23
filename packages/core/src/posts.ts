@@ -231,14 +231,30 @@ export function postPage(
 const POSTS_WHOLE_CHARS = 6_000;
 
 /**
- * The first page of everything a question has fetched. Many posts come as their index alone: whoever
- * asks needs a few of them, and the texts of all would stay in the context to the end. Reviews have no
- * index and are read in order.
+ * A page of everything a question has fetched. Many posts come as their index alone: whoever asks needs
+ * a few of them, and the texts of all would stay in the context to the end. `from` then counts lines of
+ * the index. Reviews have no index and are read in order.
  */
-export function postsAtFirst(records: readonly PostRecord[], limit?: number): PostPage {
-  const page = postPage(records, { index: true, ...(limit === undefined ? {} : { limit }) });
-  const fits = page.next === null && JSON.stringify(page.records).length <= POSTS_WHOLE_CHARS;
-  return fits || !page.index ? page : { index: page.index, records: [], total: page.total, next: null, notShown: [] };
+export function listPosts(
+  records: readonly PostRecord[],
+  options: { from?: number; limit?: number } = {},
+): PostPage {
+  const from = options.from ?? 0;
+  const page = postPage(records, { ...options, index: true });
+  const lines = threaded(records)
+    .filter(({ record, thread }) => !isReview(record) && !(isComment(record) && thread.post))
+    .map(({ record, thread }) => indexLine(record, thread.read));
+  const whole = from === 0 && page.next === null && JSON.stringify(page.records).length <= POSTS_WHOLE_CHARS;
+  if (whole || lines.length < 2) return page;
+  let end = from;
+  for (let left = POSTS_PAGE_CHARS; end < lines.length && lines[end]!.length <= left; end += 1) left -= lines[end]!.length;
+  return {
+    index: lines.slice(from, end),
+    records: [],
+    total: page.total,
+    next: end < lines.length ? end : null,
+    notShown: [],
+  };
 }
 
 /**

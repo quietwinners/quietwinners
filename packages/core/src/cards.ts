@@ -506,15 +506,14 @@ export function openForCard(
   cards: readonly Pick<Card, "card" | "questions">[],
   notes: Pick<PlanNotes, "openedCards">,
   card: string | null,
-): { known: boolean; open: Requirement } {
+): Requirement {
   // A merged or follow-up card is known by the questions it was fetched with
   const own =
     card === null
       ? undefined
       : (notes.openedCards.findLast((o) => o.card === card)?.questions ??
         cards.find((c) => c.card === card)?.questions.map((ref) => ref.split("@")[0]!));
-  if (!own) return { known: false, open: new Map(open) };
-  return { known: true, open: new Map([...open].filter(([id]) => own.includes(id))) };
+  return new Map([...open].filter(([id]) => !own || own.includes(id)));
 }
 
 /**
