@@ -21,9 +21,11 @@ Quiet Winners works in any agent that can connect to a remote MCP server. The se
 | [Hermes Agent](hermes.md) | tools, skills |
 | [Antigravity](antigravity.md) | tools, skills |
 | [DeepSeek Harness](deepseek-harness.md) | tools, skills |
+| [Kimi Code](kimi-code.md) | tools, skills |
 | [OpenCode](opencode.md) | tools, skills |
 | [Gemini CLI](gemini-cli.md) | tools, skills |
 | [VS Code with GitHub Copilot](vs-code.md) | tools, skills |
+| [Manus](manus.md) | tools, skills |
 | [Other agents](other-agents.md) | tools, skills |
 
 ## Tools only
@@ -33,3 +35,4 @@ Quiet Winners works in any agent that can connect to a remote MCP server. The se
 | [ChatGPT](chatgpt.md) | tools |
 | [Perplexity](perplexity.md) | tools |
 | [Grok](grok.md) | tools |
+| [Muse](muse.md) | tools |
