@@ -2464,9 +2464,7 @@
 }
 
 /* An address has no spaces to break at */
-.qw-ui .qw-pb-source-meta span,
-.qw-ui .qw-pop-meta span,
-.qw-ui .qw-src-meta span {
+.qw-ui .qw-pb-source-meta span {
   min-width: 0;
   overflow-wrap: anywhere;
 }
