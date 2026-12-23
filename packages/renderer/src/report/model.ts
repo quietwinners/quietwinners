@@ -912,12 +912,13 @@ export function sectionCitations(
   return inLedgerOrder(citedWithEstimates(report, content), numbers);
 }
 
-/** Sources cited in the key moments, by number. */
+/** Sources cited in the key moments, or in those given, by number. */
 export function timelineCitations(
   report: ReportDocument,
   numbers: ReadonlyMap<string, number>,
+  timeline: ReportDocument["timeline"] = report.timeline,
 ): string[] {
-  return inLedgerOrder(citedWithEstimates(report, { timeline: report.timeline }), numbers);
+  return inLedgerOrder(citedWithEstimates(report, { timeline }), numbers);
 }
 
 /** Sources cited in the risks of a chapter, by number. */

@@ -344,16 +344,20 @@
   font-size: 15px;
 }
 
-/* ---- Figures on phones, up to both edges of the screen ---- */
+/* ---- Figures and the key moments on phones, up to both edges of the screen ---- */
 
 @media (max-width: 719.98px) {
-  .rq-chap-body .rq-fig {
+  .rq-chap-body :is(.rq-fig, .rq-timeline) {
     margin-right: -16px;
     margin-left: -16px;
     border-right: 0;
     border-left: 0;
     border-radius: 0;
     box-shadow: none;
+  }
+
+  .rq-chap-body .rq-timeline {
+    --rq-timeline-pad: 16px;
   }
 }
 

@@ -600,6 +600,16 @@ const NARROW_ROWS = 3;
 const foldsNarrow = (count: number) => count > NARROW_ROWS + 1;
 
 /**
+ * Whether readers have unfolded a list of sources. It only counts for the sources listed at that
+ * time, as the key moments list others for each kind of event.
+ */
+function useUnfolded(ids: readonly string[]): [boolean, (unfolded: boolean) => void] {
+  const list = ids.join(" ");
+  const [unfolded, setUnfolded] = useState<string | null>(null);
+  return [unfolded === list, (on) => setUnfolded(on ? list : null)];
+}
+
+/**
  * Folds a list and scrolls so that its fold row ends up where the button was on screen. The sources
  * that go are above the button, so the reader would otherwise land far below the list. Eased
  * scrolling is halted first, as it would pull the page back.
@@ -674,7 +684,7 @@ function MarginNotes({ ids, block }: { ids: readonly string[]; block: string }) 
   const { locale, numbers, sources } = useReport();
   const t = reportText(locale);
   const wide = useMedia(EXPAND_MEDIA.margin);
-  const [unfolded, setUnfolded] = useState(false);
+  const [unfolded, setUnfolded] = useUnfolded(ids);
   const group = useRef<HTMLElement>(null);
   const pages = citeGroupsInOrder(
     ids.filter((id) => sources.has(id)),
@@ -953,7 +963,7 @@ export function SourceList({
   variant: "notes" | "ledger";
 }) {
   const { numbers, sources, flat } = useReport();
-  const [unfolded, setUnfolded] = useState(false);
+  const [unfolded, setUnfolded] = useUnfolded(ids);
   const pages = citeGroups(
     ids.filter((id) => sources.has(id)),
     numbers,
