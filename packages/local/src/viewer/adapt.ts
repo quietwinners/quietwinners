@@ -9,6 +9,7 @@ import {
   type StoredPlan,
   type StoredTeardown,
   shownQuote,
+  sourceQuote,
 } from "@quietwinners/core";
 import type {
   DashboardData,
@@ -36,7 +37,7 @@ function toTeardownEvidence({
   return {
     id: no,
     kind,
-    quote: info.quote,
+    quote: sourceQuote(line) ?? info.quote,
     quote_lang: text(line.quote_lang),
     source_name: info.source_name ?? null,
     url: info.url,

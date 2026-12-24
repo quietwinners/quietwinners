@@ -8,7 +8,7 @@ import { POSTS_QUESTION, SITE_MENTIONS_QUESTION } from "./posts.js";
 import { type Level, LEVEL_RANK, type LevelName, type QuestionInfo, type Registry } from "./registry.js";
 import type { FindingInput } from "./rules.js";
 import type { McpFieldProblem } from "./schema.js";
-import { SEND_ALONE } from "./takeWhatFits.js";
+import { asJsonText } from "./takeWhatFits.js";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -79,7 +79,7 @@ export function briefAnswer(
 export const briefAnswerReminder = (index: number) => ({
   code: "SAVED_AS_QUICK",
   path: `findings[${index}].level`,
-  problem: `saved as a quick answer, because its sub-items did not all arrive; send the finding again with every one of them, ${SEND_ALONE}, to make it a deep one`,
+  problem: `saved as a quick answer, because its sub-items did not all arrive. To make it a deep one, send the finding again with every one of them: ${asJsonText("sub_items")}`,
 });
 
 /** After how many rejections of one question a reply says how to go on. It never stops an answer. */
@@ -270,7 +270,7 @@ function counted(evidence: number, findings: number): string {
 export function recordSummary(input: {
   /** Parts of the call that could not be used, the items that came back aside. */
   leftOut?: number;
-  /** What has to be sent again, and alone, because lists inside it came in without what was in them. */
+  /** What has to be sent again in another form, because lists inside it came in without what was in them. */
   lost?: { findings: boolean; wrapUp: boolean };
   evidence: { saved: number; rejected: number };
   findings: { saved: number; rejected: number };
@@ -295,12 +295,11 @@ export function recordSummary(input: {
     parts.push(input.leads ? `Wrap-up stored with ${plural(input.leads, "lead")}.` : "Wrap-up stored.");
   }
   if (input.settled) parts.push(`${plural(input.settled, "lead")} settled.`);
-  if (input.lost?.findings) {
+  if (input.lost?.findings || input.lost?.wrapUp) {
+    const what = [...(input.lost.findings ? ["some findings"] : []), ...(input.lost.wrapUp ? ["`wrap_up`"] : [])].join(" and ");
     parts.push(
-      `Some findings lost the content of their lists on the way: send each again ${SEND_ALONE}${input.lost.wrapUp ? ", then `wrap_up` by itself" : ""}.`,
+      `On the way, lists in ${what} lost what was in them. Send that again with each of these lists as JSON text, all of it in one string, and write them so in every later call.${input.lost.findings ? " Cite saved evidence by its id." : ""}`,
     );
-  } else if (input.lost?.wrapUp) {
-    parts.push("`wrap_up` lost the content of its lists on the way: send it again by itself.");
   }
   return parts.join(" ");
 }

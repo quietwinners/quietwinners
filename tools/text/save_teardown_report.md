@@ -91,7 +91,7 @@ Optional short subtitle giving the chapter's main point, phrased naturally in th
 
 ### chapters[].sections
 
-Ordered list of sections in the chapter; at least one section is required per chapter.
+Ordered list of sections in the chapter; at least one section is required per chapter. The list can also be sent as JSON text, all of it in one string: `"sections": "[{\"heading\":\"...\",\"body\":\"...\"}]"`. If a reply says that a list arrived without its content, send it this way at once and in every later call.
 
 ### chapters[].sections[].heading
 
@@ -139,7 +139,7 @@ Column headers for multi-column figures (`table`, `change`, `bull_bear`, `probe_
 
 ### figures[].rows
 
-Data rows for row-based figures (`table`, `kpis`, `bars`, `line`, `share`, `change`, `calc`, `bull_bear`, `probe_log`, `build_plan`). Omit for `quotes`, `screenshot`, `media`, and `data_block`.
+Data rows for row-based figures (`table`, `kpis`, `bars`, `line`, `share`, `change`, `calc`, `bull_bear`, `probe_log`, `build_plan`). Omit for `quotes`, `screenshot`, `media`, and `data_block`. The list can also be sent as JSON text, all of it in one string: `"rows": "[{\"label\":\"Pro\",\"cells\":[{\"text\":\"$12 a month\"}]}]"`. If a reply says that a list arrived without its content, send it this way at once and in every later call.
 
 ### figures[].rows[].label
 
@@ -216,6 +216,10 @@ Display unit for the computed number: `number` for plain counts, `people` or `vi
 ### figures[].refs
 
 Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verbatim quotes, screenshots captured via `record_findings` or sent with `prepare_evidence_upload`, or media collected with automatic data. List-valued data questions go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. In a `table` or `probe_log` such rows print the data's own field names, so write them yourself as `text`. Omit when not needed.
+
+### figures[].passages
+
+Which words of a long post to show, copied from it exactly, one string for each passage. Without it a card shows a quote as `get_site_research` lists it, and of a long post that is mostly the opening. The server looks the words up in the whole of every quote in this figure, shows them there with an ellipsis for what is left out, and says so when no quote has them. Read a post whole with `evidence_ids` of `get_site_research`. For `quotes`, and for cells that print an evidence id. Good: `["most people make one label and never come back"]`. Bad: a summary, or a translation.
 
 ### figures[].not_in_first
 

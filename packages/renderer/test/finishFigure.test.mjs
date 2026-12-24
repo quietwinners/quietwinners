@@ -204,11 +204,12 @@ test("before and after share a unit, and a calculation works its result out left
 });
 
 test("quote cards take quotes only", () => {
-  const quotes = (ref) =>
-    draft("quotes", null, { refs: [ref], resolvedRefs: [value("", { ref, source: ref })] });
+  // What a card says is what the reference shows, which can be a part of a long quote
+  const quotes = (ref, shown = "\u2026starts at $19\u2026") =>
+    draft("quotes", null, { refs: [ref], resolvedRefs: [value(shown, { ref, source: ref })] });
   assert.deepEqual(done(quotes("e3")).items, [
     {
-      text: "Pro starts at $19 a month.",
+      text: "\u2026starts at $19\u2026",
       source: ["e3"],
       speaker: "Jamie Chen",
       date: "2026-06-02",

@@ -44,7 +44,7 @@ Batch of verbatim page quotes or hands-on observations to save before or alongsi
 
 ### evidence[].ref
 
-Temporary id unique within this call (such as q1); must not start with lowercase "e" so it never collides with permanent `evidence_id` values. Cite it inside this call; the server returns permanent `evidence_id` values.
+Temporary id unique within this call (such as q1); must not start with lowercase "e" so it never collides with permanent `evidence_id` values. Cite it inside this call; the server returns permanent `evidence_id` values. To quote one passage of a post you read with `query_data_source`, use the number of the post (such as s3-7).
 
 ### evidence[].kind
 
@@ -56,7 +56,7 @@ Full URL of the page where the `quote` appears or the `observation` took place.
 
 ### evidence[].quote
 
-**Copy the text word for word in the source page's original language; never translate or paraphrase it.** Required for `quote`. Open the page at `url` and copy from it, never from a search snippet. Keep to one short contiguous excerpt (up to 125 chars, or your fetch tool's verbatim limit if lower) without joining separate passages with ellipses. Omit for `observation`.
+**Copy the text word for word in the source page's original language; never translate or paraphrase it.** Required for `quote`. Open the page at `url` and copy from it, never from a search snippet. Keep to one short contiguous excerpt (up to 125 chars, or your fetch tool's verbatim limit if lower) without joining separate passages with ellipses. Of a post you read with `query_data_source`, copy the words that make your point, wherever they stand in it: the server keeps the whole post, adds who wrote it and when, and shows readers these words. Omit for `observation`.
 
 ### evidence[].steps
 
@@ -136,7 +136,7 @@ Source basis: `verified` (independent or verifiable record), `self_reported` (op
 
 ### findings[].value
 
-Structured answer matching the question's registry format (date, enum, list, range, or text). Omit for `not_found` or `not_applicable`.
+Structured answer matching the question's registry format (date, enum, list, range, or text). A list can also be sent as JSON text, all of it in one string. Omit for `not_found` or `not_applicable`.
 
 ### findings[].statement
 
@@ -144,11 +144,11 @@ One- or two-sentence factual conclusion summarizing the finding (required; aim f
 
 ### findings[].evidence
 
-Supporting permanent `evidence_id` values from earlier calls, same-call temporary `ref` ids, or the `ref` of a post from `query_data_source` (such as s3-7), which is saved as evidence here. Required for supported, refuted, or evidence-backed claims.
+Supporting permanent `evidence_id` values from earlier calls, same-call temporary `ref` ids, or the `ref` of a post from `query_data_source` (such as s3-7), which is saved as evidence here. When one passage of a long post makes your point, register that passage under `evidence` with the same `ref`. Required for supported, refuted, or evidence-backed claims.
 
 ### findings[].sub_items
 
-Required when `level` is `deep` on questions with registry sub-items; include every required sub-item. Omit for `quick`.
+Required when `level` is `deep` on questions with registry sub-items; include every required sub-item. Omit for `quick`. The list can also be sent as JSON text, all of it in one string: `"sub_items": "[{\"id\":\"outcomes\",\"answer\":\"...\"}]"`. If a reply says that a list arrived without its content, send it this way at once and in every later call.
 
 ### findings[].sub_items[].id
 
@@ -200,7 +200,7 @@ Optional YYYY-MM-DD date when the event, claim, or metric occurred. Omit if unkn
 
 ### wrap_up
 
-What a card leaves behind, sent once when it is done (with its last findings or alone); send {} when there is nothing. A later card on the same questions receives it.
+What a card leaves behind, sent once when it is done (with its last findings or alone); send {} when there is nothing. A later card on the same questions receives it. Each of its lists can also be sent as JSON text, all of it in one string.
 
 ### wrap_up.unfinished
 

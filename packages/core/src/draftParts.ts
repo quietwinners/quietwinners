@@ -2,12 +2,13 @@
 // a report is not saved without a table or a section that nobody knows is missing.
 import type { Draft, DraftProblem } from "./draft.js";
 import { type McpFieldProblem, summarizeFieldProblems } from "./schema.js";
+import { summarizeCallProblems } from "./takeWhatFits.js";
 
 export const PART_LEFT_OUT = "PART_LEFT_OUT";
 
 /** Reminders for the parts of a call that could not be used, one for each mistake. */
 export function leftOutReminders(leftOut: readonly McpFieldProblem[]): DraftProblem[] {
-  return summarizeFieldProblems(leftOut).map(({ path, problem }) => ({
+  return summarizeCallProblems(leftOut).map(({ path, problem }) => ({
     code: PART_LEFT_OUT,
     path,
     problem: `left out, send it again: ${problem}`,

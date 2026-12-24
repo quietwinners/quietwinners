@@ -299,7 +299,7 @@ describe("only a checked draft can be saved", () => {
       ["PART_LEFT_OUT", "figures[plans].rows[0]"],
       ["PART_LEFT_OUT", "cover_lines.team_size"],
     ]);
-    assert.match(first.warnings[1].problem, /^left out, send it again: must be an object \{ label, cells.*\}, got null: its content did not arrive$/);
+    assert.match(first.warnings[1].problem, /^left out, send it again: must be an object \{ label, cells.*\}, got null: its content did not arrive; write `rows` as JSON text instead, all of it in one string, now and in every later call$/);
     assert.deepEqual(first.notices.map(({ code }) => code), ["PARTS_LEFT_OUT"]);
     assert.deepEqual(first.figures.map(({ id }) => id), ["price"]);
 
@@ -375,7 +375,7 @@ describe("only a checked draft can be saved", () => {
       [{ chapters: "see above" }, "chapters"],
       [{ draft_id: 7, edits: [{ find: "Weeks", replace: "Months" }] }, "draft_id"],
     ]) refused(await save(id, over), path);
-    assert.match(refused(await save(id, { chapters: [{ key: "growth", title: "Growth", sections: [null] }] }), "chapters[0].sections[0]"), /so nothing changed.*write the list as JSON text/);
+    assert.match(refused(await save(id, { chapters: [{ key: "growth", title: "Growth", sections: [null] }] }), "chapters[0].sections[0]"), /write `sections` as JSON text instead.*so nothing changed$/);
     assert.equal(saved().length, 0);
     // The draft is as it was
     assert.equal((await save(id, { edits: [{ find: "Weeks", replace: "Months" }] })).ok, true);

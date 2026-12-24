@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 
 import { buildPlanProblems, type DraftTime } from "./buildPlan.js";
 import { lengthLimits, type LengthUnit } from "./lengthLimits.js";
+import { asJsonText } from "./takeWhatFits.js";
 
 export const DEFAULT_LANGUAGE = "en";
 
@@ -52,6 +53,8 @@ export interface DraftFigure {
   relation?: string;
   ops?: string[];
   refs?: string[];
+  /** Words to show of the texts it quotes, where that is not their beginning. */
+  passages?: string[];
   result?: { label: string; unit: string };
   /** Features of the site that a build plan leaves for later. */
   not_in_first?: string[];
@@ -456,6 +459,8 @@ export const NUMERIC_KINDS = new Set<FigureKind>([
   "calc",
 ]);
 const TWO_COLUMN_KINDS = new Set<FigureKind>(["change", "bull_bear"]);
+/** Kinds that print what others wrote: on cards, or in a cell that cites it. */
+const QUOTING_KINDS: readonly FigureKind[] = ["quotes", "table", "bull_bear", "probe_log"];
 
 /** Why the rows of a figure of numbers take no `refs`. */
 export const rowRefsProblem = (kind: string) =>
@@ -492,7 +497,8 @@ export function figureShapeProblems(figures: readonly DraftFigure[]): DraftProbl
       bad("rows", `rows are not used by ${figure.kind}`);
     }
     if (!NO_ROW_KINDS.has(figure.kind) && !figure.rows?.length && !figure.refs?.length) {
-      bad("rows", `${figure.kind} needs rows (or refs to expand into rows)`);
+      const needs = `${figure.kind} needs rows (or refs to expand into rows)`;
+      bad("rows", `${needs}, and none arrived. If you did send some, their content got lost on the way: ${asJsonText("rows")}`);
     }
     if (figure.relation !== undefined && figure.kind !== "bull_bear") {
       bad("relation", "relation is only for bull_bear");
@@ -506,6 +512,9 @@ export function figureShapeProblems(figures: readonly DraftFigure[]): DraftProbl
     }
     if (figure.kind === "quotes" && !figure.refs?.length) {
       bad("refs", "quotes needs refs with the evidence IDs of the quotes");
+    }
+    if (figure.passages?.length && !QUOTING_KINDS.includes(figure.kind)) {
+      bad("passages", `passages are only for figures that print quotes: ${QUOTING_KINDS.join(", ")}`);
     }
     if (TWO_COLUMN_KINDS.has(figure.kind) && figure.columns?.length !== 2) {
       bad("columns", `${figure.kind} needs exactly two columns`);
