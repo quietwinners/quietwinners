@@ -12,7 +12,7 @@ Save a growth tactic or a checked claim as a private Quiet Winners playbook, or 
 
 To edit, fork, roll back, or archive one, call `update_my_playbook`.
 
-Ask the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A finished playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. Drafts and `note` return their `url` directly.
+Ask the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A `proven` or `contested` playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. The others and `note` return their `url` directly.
 
 Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. Keep the body general and shareable; put the user's product details, project examples, `first_test`, and `runs` in `my_notes`.
 
@@ -20,7 +20,7 @@ Write in the user's language, like a builder sharing notes with a peer:
 - Draft every field natively, and write `title` from the finished body (never translate the source's title).
 - Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.
 - State who did what and what happened, and stop there. No line that only says the evidence is thin.
-- An active `tactic` needs `proof` with either of those, or `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional. An active `L4` or `L5` `claim_check` needs at least 2 sources.
+- A `proven` `tactic` needs `proof` with either of those, or `my_notes.runs`; a `proven` `claim_check` resting on author claims alone needs 2. `why_it_works`, `skip_if`, and `examples` are optional.
 
 Saves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Several tactics from one URL return `same_source_playbooks`.
 
@@ -32,7 +32,7 @@ Save a growth tactic or a checked claim as a private Quiet Winners playbook in a
 
 To edit, fork, roll back, or archive one, call `update_my_playbook`.
 
-Ask the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A finished playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. Drafts and `note` return their `url` directly.
+Ask the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A `proven` or `contested` playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. The others and `note` return their `url` directly.
 
 Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. Keep the body general and shareable; put the user's product details, project examples, `first_test`, and `runs` in `my_notes`.
 
@@ -40,7 +40,7 @@ Write in the user's language, like a builder sharing notes with a peer:
 - Draft every field natively, and write `title` from the finished body (never translate the source's title).
 - Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.
 - State who did what and what happened, and stop there. No line that only says the evidence is thin.
-- An active `tactic` needs `proof` with either of those, or `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional. An active `L4` or `L5` `claim_check` needs at least 2 sources.
+- A `proven` `tactic` needs `proof` with either of those, or `my_notes.runs`; a `proven` `claim_check` resting on author claims alone needs 2. `why_it_works`, `skip_if`, and `examples` are optional.
 
 Saves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Several tactics from one URL return `same_source_playbooks`.
 
@@ -92,15 +92,11 @@ Entry type: `tactic` (reusable action a builder can run) or `claim_check` (marke
 
 ### content.knowledge_status
 
-Maturity status: `draft` (quick capture or uncorroborated claim), `active` (ready to use), `contested` (requires `conflicts`), or `superseded` (requires `superseded`).
-
-### content.evidence_level
-
-Strength of the core conclusion: `L1` (official spec), `L2` (controlled study), `L3` (observed or first-party data), `L4` (author claim or post), or `L5` (synthesis).
+How far the playbook is proven. `idea`: reasoned out, no site known to do it. `has_cases`: a real site does it and its case is in `proof`, but no number says what this move did on its own. `proven`: this move has its own result: a controlled test, published before-and-after numbers, or the user's own run (on a `claim_check`: a test or official rule settles it). Ask which number in `proof` this move brought about; a site's total traffic, revenue, or page count is not one. `contested` (requires `conflicts`): sources disagree about it. `superseded` (requires `superseded`): replaced or retired.
 
 ### content.tags
 
-Ordered list of 1 to 3 catalog tag slugs (0 to 3 on private drafts; first is primary). Call `search_playbooks` with `mode` `catalog` first instead of guessing slugs.
+Ordered list of 1 to 3 catalog tag slugs (0 to 3 on an `idea` or `has_cases`; first is primary). Call `search_playbooks` with `mode` `catalog` first instead of guessing slugs.
 
 ### content.conditions
 
@@ -124,7 +120,7 @@ Time until meaningful results appear: `short_term` (under 2 weeks), `mid_term` (
 
 ### content.at_a_glance
 
-Who the playbook fits. Active entries require `best_for`; `skip_if` is optional on `tactic` and omitted on `claim_check`.
+Who the playbook fits. `best_for` is required on `proven` entries and worth writing on the others; `skip_if` is optional on `tactic` and omitted on `claim_check`.
 
 ### content.at_a_glance.best_for
 
@@ -136,11 +132,11 @@ Optional short phrase naming who should skip this tactic.
 
 ### content.why_it_works
 
-Only the reason the source itself gives. Omit when the source does not explain why. Requires `why_it_works_quotes` on active entries.
+Only the reason the source itself gives. Omit when the source does not explain why. Goes with `why_it_works_quotes`.
 
 ### content.why_it_works_quotes
 
-Required on active entries whenever `why_it_works` is present. Same fields as `content.proof[].quotes`.
+Required on `proven` entries whenever `why_it_works` is present. Same fields as `content.proof[].quotes`.
 
 ### content.flow
 
@@ -156,7 +152,7 @@ Optional brief subtitle.
 
 ### content.proof
 
-Real-world sites, cases, or studies observed. Each row should stand alone. Quote every public page it draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`. Active `tactic` needs at least one row with either, unless `my_notes.runs` supplies own-run evidence.
+Real-world sites, cases, or studies observed. Each row should stand alone. Quote every public page it draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`. A `proven` `tactic` needs at least one row with either, unless `my_notes.runs` supplies own-run evidence; without any row, the entry is an `idea`.
 
 ### content.proof[].subject
 
@@ -318,13 +314,9 @@ Public http(s) URL, or null when offline or internal (requires `locator`).
 
 Human-readable location for a non-URL source.
 
-### content.sources[].evidence_level
-
-Evidence grade (`L1` through `L5`) of this source.
-
 ### content.sources[].origin
 
-Origin: `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`.
+What kind of evidence this is: `official_doc` (a platform's own rules or docs), `controlled_test`, `first_party_internal` (the user's own data), `observed_external` (seen live or measured from outside), `author_claim` (what an author says), or `synthesis` (deduced from several sources).
 
 ### content.sources[].published_at
 
@@ -344,7 +336,7 @@ Optional AI-facing provenance note (never shown on the page), such as commercial
 
 ### content.claim_verdict
 
-Required on an active `claim_check` and disallowed on a `tactic`.
+Required on a `proven` `claim_check` and disallowed on a `tactic`.
 
 ### content.claim_verdict.statement
 
@@ -464,7 +456,7 @@ Brief summary of the change.
 
 ### content.notes
 
-User's raw idea on a quick `draft`. Never put process remarks or missing-data placeholders here.
+The user's raw idea, on a quick save. Never put process remarks or missing-data placeholders here.
 
 ### my_notes
 
@@ -594,7 +586,7 @@ Not used on a self-hosted server: official bases live in the Quiet Winners cloud
 
 ### content.tags
 
-Ordered list of 1 to 3 lowercase underscore tag slugs (0 to 3 on drafts; first is primary). Reuse tags from `get_my_playbooks` where they fit.
+Ordered list of 1 to 3 lowercase underscore tag slugs (0 to 3 on an `idea` or `has_cases`; first is primary). Reuse tags from `get_my_playbooks` where they fit.
 
 ### content.proof[].data_sources
 

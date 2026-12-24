@@ -60,7 +60,7 @@ Copy this checklist into your notes and tick it off:
      - Some clients cut or cover the message while the tool is open. So the question says the report is saved and names each move by number and short title, and your next message gives the report link again.
      - Without a choice tool, or after a `focus`-only answer (which must not be cut), ask in one plain line at the end of the message instead.
      - If the user wants to pick, show the numbered list once more, ask for the numbers in one plain line and go by them. Hand what they picked to `quietwinners-playbook`.
-     - If nothing qualifies even as a draft, ask nothing and say so in one plain line; never leave it out silently.
+     - If nothing qualifies, ask nothing and say so in one plain line; never leave it out silently.
 
 ## Split the work
 

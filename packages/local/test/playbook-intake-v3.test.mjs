@@ -69,8 +69,7 @@ async function callExpectError(dispatch, toolName, args, expectedCode, seqRef) {
 function makeQuotedTactic(overrides = {}) {
   return {
     entry_kind: "tactic",
-    knowledge_status: "active",
-    evidence_level: "L3",
+    knowledge_status: "proven",
     tags: ["pricing", "onboarding"],
     conditions: {
       budget: "zero_budget",
@@ -111,7 +110,6 @@ function makeQuotedTactic(overrides = {}) {
         author: "Alex Founder",
         publisher: "Growth Notes",
         url: "https://example.com/posts/annual-billing-experiments",
-        evidence_level: "L3",
         origin: "first_party_internal",
         published_at: "2026-10-15",
         verified_at: "2026-12-20",
@@ -198,7 +196,7 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
           action: "create",
           title: "Unknown Body Field",
           summary: "Should fail with standard schema rejection.",
-          content: makeQuotedTactic({ knowledge_status: "draft", unknown_field: "nope" }),
+          content: makeQuotedTactic({ knowledge_status: "idea", unknown_field: "nope" }),
         },
         "INVALID_ARGUMENTS",
         seq,
@@ -213,8 +211,7 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
       // 5. Single-source L4/L5 active claim_check fails; draft passes; 2 sources passes.
       const singleClaim = {
         entry_kind: "claim_check",
-        knowledge_status: "active",
-        evidence_level: "L4",
+        knowledge_status: "proven",
         tags: ["pricing"],
         at_a_glance: { best_for: "Teams copying trial lengths from one blog post" },
         claim_verdict: {
@@ -237,7 +234,6 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
             author: "Pat",
             publisher: "Blog",
             url: "https://example.com/trial-post-1",
-            evidence_level: "L4",
             origin: "author_claim",
             published_at: "2026-10-01",
             verified_at: "2026-12-20",
@@ -261,13 +257,14 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
         "save_my_playbook",
         {
           action: "create",
-          title: "Single Source Claim Check Draft",
-          summary: "Allowed as draft while uncorroborated.",
-          content: { ...singleClaim, knowledge_status: "draft" },
+          title: "Single Source Claim Check",
+          summary: "One author's account is a case, not a proof.",
+          content: { ...singleClaim, knowledge_status: "has_cases" },
         },
         seq,
       );
-      assert.equal(claimDraft.knowledge_status, "draft");
+      assert.equal(claimDraft.knowledge_status, "has_cases");
+      assert.equal(claimDraft.status, "saved");
 
       const claimTwoSources = await callChecked(
         rt.dispatch,
@@ -286,7 +283,6 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
                 author: "Sam",
                 publisher: "Substack",
                 url: "https://example.org/trial-post-2",
-                evidence_level: "L4",
                 origin: "author_claim",
                 published_at: "2026-11-01",
                 verified_at: "2026-12-20",
@@ -305,7 +301,7 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
         },
         seq,
       );
-      assert.equal(claimTwoSources.knowledge_status, "active");
+      assert.equal(claimTwoSources.knowledge_status, "proven");
 
       // 6. save_my_playbook rejects patch parameter; literal \n converts in non-code examples only.
       await callExpectError(
@@ -413,7 +409,6 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
                   author: "Host",
                   publisher: "Growth Pod",
                   url: sharedUrl,
-                  evidence_level: "L4",
                   origin: "author_claim",
                   published_at: "2026-11-01",
                   verified_at: "2026-12-20",
@@ -470,13 +465,14 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
       const auditRes = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
       assert.equal(auditRes.audit.ok, true, JSON.stringify(auditRes.audit.issues));
       assert.deepEqual(Object.keys(auditRes.audit).sort(), [
-        "active_count",
         "archived_count",
         "contested_count",
         "contested_ids",
-        "draft_count",
+        "has_cases_count",
+        "idea_count",
         "issues",
         "ok",
+        "proven_count",
         "stale_ids",
         "superseded_count",
         "superseded_ids",
@@ -1150,8 +1146,7 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
           title: "Draft With Removable Steps",
           content: {
             entry_kind: "tactic",
-            knowledge_status: "draft",
-            evidence_level: "L4",
+            knowledge_status: "idea",
             tags: ["pricing"],
             how_to: {
               steps: [
@@ -1212,8 +1207,7 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
           'updated_at: "2026-12-01T00:00:00.000Z"',
           "content:",
           "  entry_kind: tactic",
-          "  knowledge_status: active",
-          "  evidence_level: L4",
+          "  knowledge_status: proven",
           "  tags:",
           "    - pricing",
           "  at_a_glance:",
@@ -1236,7 +1230,6 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
           "      author: Jane",
           "      publisher: Blog",
           "      url: https://legacy-unnumbered.example/post",
-          "      evidence_level: L4",
           "      origin: author_claim",
           '      published_at: "2026-12-01"',
           '      verified_at: "2026-12-01"',
@@ -1318,8 +1311,7 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
       title: "Official Annual Toggle Playbook",
       summary: "Official summary.",
       entryKind: "tactic",
-      knowledgeStatus: "active",
-      evidenceLevel: "L4",
+      knowledgeStatus: "proven",
       tags: ["pricing"],
       conditions: {},
       bestFor: null,
@@ -1655,8 +1647,7 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
     // NO comparison_table, NO prerequisites, NO step detail/caution/examples, NO notes, NO related.
     const makeMinimalTactic = (steps) => ({
       entry_kind: "tactic",
-      knowledge_status: "active",
-      evidence_level: "L4",
+      knowledge_status: "proven",
       tags: ["pricing"],
       at_a_glance: { best_for: "Self-serve SaaS" },
       proof: [
@@ -1675,7 +1666,6 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
           author: "Alex",
           publisher: "Minimal Blog",
           url: "https://minimal-reimport.example/post",
-          evidence_level: "L4",
           origin: "author_claim",
           published_at: "2026-12-01",
           verified_at: "2026-12-20",
@@ -1969,8 +1959,7 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
           'updated_at: "2026-12-01T00:00:00.000Z"',
           "content:",
           "  entry_kind: tactic",
-          "  knowledge_status: draft",
-          "  evidence_level: L4",
+          "  knowledge_status: idea",
           "  tags:",
           "    - pricing",
           "  how_to:",
@@ -2023,8 +2012,7 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
           summary: "Short welcome emails improve early activation.",
           content: {
             entry_kind: "tactic",
-            knowledge_status: "active",
-            evidence_level: "L3",
+            knowledge_status: "proven",
             tags: ["email_onboarding"],
             at_a_glance: { best_for: "Self-serve apps" },
             why_it_works: [],
@@ -2050,7 +2038,6 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
                 author: "Editor",
                 publisher: "Case Study",
                 url: "https://cases.example/onboarding-notes",
-                evidence_level: "L3",
                 origin: "observed_external",
                 published_at: "2026-11-01",
                 verified_at: "2026-12-10",
@@ -2116,8 +2103,7 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
           summary: "Seven-day onboarding sequence for trials.",
           content: {
             entry_kind: "tactic",
-            knowledge_status: "active",
-            evidence_level: "L3",
+            knowledge_status: "proven",
             tags: ["email_onboarding"],
             conditions: {
               budget: "zero_budget",
@@ -2146,7 +2132,6 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
                 author: "Founder",
                 publisher: "Blog",
                 url: "https://cases.example/trial-7-day",
-                evidence_level: "L3",
                 origin: "first_party_internal",
                 published_at: "2026-10-01",
                 verified_at: "2026-12-20",

@@ -14,7 +14,7 @@ Change one of the user's private Quiet Winners playbooks: edit, fork, roll back,
 
 To create a playbook, or save notes on one, call `save_my_playbook`.
 
-Ask the user before applying changes; never call from scheduled or automated runs. Content edits to a finished playbook, a draft made final, and a fork come back as `pending_verification`, without a `url`: run `verify_my_playbook` to check the text against its source and get the `url`. Tags, status, `my_notes`, `CHECK`, `archive`, `rollback`, and edits to a draft skip that and return `saved`.
+Ask the user before applying changes; never call from scheduled or automated runs. Content edits to a `proven` or `contested` playbook, raising one to that status, and forking one come back as `pending_verification`, without a `url`: run `verify_my_playbook` to check the text against its source and get the `url`. Tags, `my_notes`, `CHECK`, `archive`, `rollback`, and edits to any other playbook skip that and return `saved`.
 
 Keep the playbook body general and shareable; put user-specific step notes, project-tailored examples, `first_test`, and `runs` inside `my_notes`. Step ids (`id`, such as s1, s2) stay the same across edits, so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
 
@@ -28,7 +28,7 @@ Change one of the user's own Quiet Winners playbooks on this self-hosted server 
 
 To create a playbook, or save notes on one, call `save_my_playbook`.
 
-Ask the user before applying changes; never call from scheduled or automated runs. Content edits to a finished playbook, a draft made final, and a fork come back as `pending_verification`, without a `url`: run `verify_my_playbook` to check the text against its source and get the `url`. Tags, status, `my_notes`, `CHECK`, `archive`, `rollback`, and edits to a draft skip that and return `saved`.
+Ask the user before applying changes; never call from scheduled or automated runs. Content edits to a `proven` or `contested` playbook, raising one to that status, and forking one come back as `pending_verification`, without a `url`: run `verify_my_playbook` to check the text against its source and get the `url`. Tags, `my_notes`, `CHECK`, `archive`, `rollback`, and edits to any other playbook skip that and return `saved`.
 
 Keep the playbook body general and shareable; put user-specific step notes, project-tailored examples, `first_test`, and `runs` inside `my_notes`. Step ids (`id`, such as s1, s2) stay the same across edits, so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
 
@@ -84,15 +84,11 @@ Entry type: `tactic` or `claim_check`.
 
 ### content.knowledge_status
 
-Maturity status: `draft`, `active`, `contested`, or `superseded`.
-
-### content.evidence_level
-
-Strength of the core conclusion: `L1` through `L5`.
+How far the playbook is proven: `idea`, `has_cases`, or `proven`; or `contested`, or `superseded`. See `content.knowledge_status` on `save_my_playbook`.
 
 ### content.tags
 
-Ordered list of 1 to 3 catalog tag slugs (0 to 3 on drafts; first is primary).
+Ordered list of 1 to 3 catalog tag slugs (0 to 3 on an `idea` or `has_cases`; first is primary).
 
 ### content.conditions
 
@@ -128,11 +124,11 @@ Optional short phrase naming who should skip it.
 
 ### content.why_it_works
 
-Only the reason the source itself gives. Omit when the source does not explain why. Requires `why_it_works_quotes` on active entries.
+Only the reason the source itself gives. Omit when the source does not explain why. Goes with `why_it_works_quotes`.
 
 ### content.why_it_works_quotes
 
-Required on active entries whenever `why_it_works` is present. Same fields as `content.proof[].quotes`.
+Required on `proven` entries whenever `why_it_works` is present. Same fields as `content.proof[].quotes`.
 
 ### content.flow
 
@@ -310,13 +306,9 @@ http(s) URL, or null (with `locator`).
 
 Location for non-URL source.
 
-### content.sources[].evidence_level
-
-Evidence grade (`L1` through `L5`).
-
 ### content.sources[].origin
 
-Source origin.
+What kind of evidence this is: `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`.
 
 ### content.sources[].published_at
 
@@ -336,7 +328,7 @@ Optional AI-facing provenance note (never shown on the page), such as commercial
 
 ### content.claim_verdict
 
-Required on an active `claim_check`; disallowed on a `tactic`.
+Required on a `proven` `claim_check`; disallowed on a `tactic`.
 
 ### content.claim_verdict.statement
 
@@ -456,7 +448,7 @@ Brief summary of what changed.
 
 ### content.notes
 
-User's raw idea on a quick `draft`.
+The user's raw idea, on a quick save.
 
 ### evolution_action
 
@@ -476,15 +468,11 @@ Partial structured patch applied deterministically when `action` is `evolve` or 
 
 ### patch.knowledge_status
 
-Optional updated status (`draft`, `active`, `contested`, or `superseded`).
-
-### patch.evidence_level
-
-Optional updated evidence level (`L1` through `L5`).
+New status, when the evidence has changed: `has_cases` once a real site is on record doing it, `proven` once this move has a result of its own (a test, published before-and-after numbers, or the user's own run). Also `idea`, `contested`, or `superseded`.
 
 ### patch.set_tags
 
-Optional replacement catalog tag slug list (1 to 3 active, 0 to 3 draft; first is primary).
+Optional replacement catalog tag slug list (1 to 3; 0 to 3 on an `idea` or `has_cases`; first is primary).
 
 ### patch.set_conditions
 
@@ -496,19 +484,19 @@ Optional replacement `at_a_glance` object (`best_for`, optional `skip_if`), or n
 
 ### patch.append_why_it_works
 
-Only reasons the source itself gives, appended to `why_it_works`. Active entries require new quotes in `append_why_it_works_quotes` or `set_why_it_works_quotes`.
+Only reasons the source itself gives, appended to `why_it_works`. `proven` entries require new quotes in `append_why_it_works_quotes` or `set_why_it_works_quotes`.
 
 ### patch.set_why_it_works
 
-Only reasons the source itself gives (replacement list; `[]` with `set_why_it_works_quotes` null to clear). Adding or rewriting points on active entries requires supporting quotes in `set_why_it_works_quotes` or `append_why_it_works_quotes`.
+Only reasons the source itself gives (replacement list; `[]` with `set_why_it_works_quotes` null to clear). Adding or rewriting points on `proven` entries requires supporting quotes in `set_why_it_works_quotes` or `append_why_it_works_quotes`.
 
 ### patch.append_why_it_works_quotes
 
-New verbatim quotes to append to `why_it_works_quotes` (required when appending to `why_it_works` on active entries; cannot combine with `set_why_it_works_quotes`). Same fields as `content.why_it_works_quotes`.
+New verbatim quotes to append to `why_it_works_quotes` (required when appending to `why_it_works` on `proven` entries; cannot combine with `set_why_it_works_quotes`). Same fields as `content.why_it_works_quotes`.
 
 ### patch.set_why_it_works_quotes
 
-Required on active entries whenever `why_it_works` is present (replacement list, or null to clear when `why_it_works` is empty). Same fields as `content.why_it_works_quotes`.
+Required on `proven` entries whenever `why_it_works` is present (replacement list, or null to clear when `why_it_works` is empty). Same fields as `content.why_it_works_quotes`.
 
 ### patch.set_flow
 
@@ -770,11 +758,11 @@ Not used on a self-hosted server: official playbooks live in the Quiet Winners c
 
 ### content.tags
 
-Ordered list of 1 to 3 lowercase underscore tag slugs (0 to 3 on drafts; first is primary).
+Ordered list of 1 to 3 lowercase underscore tag slugs (0 to 3 on an `idea` or `has_cases`; first is primary).
 
 ### patch.set_tags
 
-Optional replacement list of 1 to 3 lowercase underscore tag slugs (0 to 3 on drafts).
+Optional replacement list of 1 to 3 lowercase underscore tag slugs (0 to 3 on an `idea` or `has_cases`).
 
 ### source_playbook_id
 

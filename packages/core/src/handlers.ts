@@ -172,6 +172,7 @@ import {
   collectFetchableSourceUrls,
   DEFAULT_SOURCE_PAGE_CHARS,
   ensurePlaybookStepIds,
+  evolveChangesCheckedText,
   evolveRequiresPlaybookVerification,
   type EvolveAction,
   isEligibleForSaveCatchupNudge,
@@ -3308,7 +3309,7 @@ async function withheldPrivatePlaybookIds(
   const out = new Set<string>();
   if (!ports.playbookVerification || items.length === 0) return out;
   const candidateIds = items
-    .filter((item) => !item.archived && item.knowledgeStatus !== "draft")
+    .filter((item) => !item.archived && saveRequiresPlaybookVerification(item.knowledgeStatus))
     .map((item) => item.privatePlaybookId);
   if (candidateIds.length === 0) return out;
 
@@ -3349,7 +3350,7 @@ async function collectAndRecordSaveCatchupNudges(
     if (!isEligibleForSaveCatchupNudge(state, nowMs, excludePrivatePlaybookId)) continue;
     if (ports.privatePlaybooks) {
       const detail = await ports.privatePlaybooks.getPrivatePlaybook(state.privatePlaybookId);
-      if (!detail || detail.archived || detail.knowledgeStatus === "draft") continue;
+      if (!detail || detail.archived || !saveRequiresPlaybookVerification(detail.knowledgeStatus)) continue;
     }
     await ports.playbookVerification.setVerificationState({
       ...state,
@@ -3377,7 +3378,6 @@ function formatPrivatePlaybookSummary(
     summary: item.summary,
     entry_kind: item.entryKind,
     knowledge_status: item.knowledgeStatus,
-    evidence_level: item.evidenceLevel,
     conditions: { ...item.conditions },
     best_for: item.bestFor,
     applies_to: item.appliesTo,
@@ -3567,7 +3567,6 @@ async function resolveLocalRelatedPlaybooks(
         summary: priv.summary,
         tags: [...priv.tags],
         knowledge_status: priv.knowledgeStatus,
-        evidence_level: priv.evidenceLevel,
         why: rel.why,
       });
       continue;
@@ -3582,7 +3581,6 @@ async function resolveLocalRelatedPlaybooks(
           summary: local.summary,
           tags: [...local.tags],
           knowledge_status: local.knowledgeStatus,
-          evidence_level: local.evidenceLevel,
           why: rel.why,
         });
       }
@@ -3858,7 +3856,6 @@ async function handleSearchPlaybooks(
         summary: item.summary,
         entry_kind: item.entryKind,
         knowledge_status: item.knowledgeStatus,
-        evidence_level: item.evidenceLevel,
         tags: [...item.tags],
         conditions: { ...item.conditions },
         best_for: item.bestFor,
@@ -4119,8 +4116,9 @@ async function handleGetMyPlaybooks(
     const emptyAudit: PlaybookAuditReport = {
       ok: true,
       total_playbooks: 0,
-      active_count: 0,
-      draft_count: 0,
+      idea_count: 0,
+      has_cases_count: 0,
+      proven_count: 0,
       contested_count: 0,
       superseded_count: 0,
       archived_count: 0,
@@ -4211,9 +4209,9 @@ async function handleGetMyPlaybooks(
         Boolean(ports.playbookVerification) &&
         !state &&
         !found.archived &&
-        found.knowledgeStatus !== "draft";
+        saveRequiresPlaybookVerification(found.knowledgeStatus);
       if (isLegacyUnrecorded && ports.playbookVerification) {
-        // Legacy non-draft entry without a verification row: treat as unverified and record first nudge.
+        // An entry that needs a check but has no verification row: treat as unverified and record first nudge.
         state = {
           privatePlaybookId: found.privatePlaybookId,
           status: "unverified",
@@ -4491,7 +4489,6 @@ function mapSavePrivatePlaybookResult(
       summary: pb.summary,
       entry_kind: pb.entryKind,
       knowledge_status: pb.knowledgeStatus,
-      evidence_level: pb.evidenceLevel,
       conditions: { ...(pb.conditions ?? {}) },
       best_for: pb.bestFor ?? null,
       ...(sameSource ? { same_source_playbooks: sameSource } : {}),
@@ -4548,7 +4545,6 @@ function mapSavePrivatePlaybookResult(
     summary: pb.summary,
     entry_kind: pb.entryKind,
     knowledge_status: pb.knowledgeStatus,
-    evidence_level: pb.evidenceLevel,
     conditions: { ...(pb.conditions ?? {}) },
     best_for: pb.bestFor ?? null,
     base_version: pb.baseVersion,
@@ -5739,7 +5735,16 @@ async function handleUpdateMyPlaybook(
             inspectFingerprint: null,
             verifiedFingerprint: existingVerification?.verifiedFingerprint ?? null,
           });
-        } else if (evolved.playbook.knowledgeStatus === "draft") {
+        } else if (
+          !saveRequiresPlaybookVerification(evolved.playbook.knowledgeStatus) &&
+          evolveChangesCheckedText({
+            evolutionAction: args.evolution_action as EvolveAction,
+            titleChanged,
+            summaryChanged,
+            patch: args.patch as PlaybookEvolutionPatch | undefined,
+          })
+        ) {
+          // The text changed since it was last checked, and nothing asks for a new check yet.
           await ports.playbookVerification.setVerificationState({
             privatePlaybookId: rawId,
             status: "not_required",
@@ -5840,9 +5845,14 @@ async function handleUpdateMyPlaybook(
             inspectFingerprint: null,
             updatedAt: nowIso,
           });
-        } else if (existingState?.inspectToken) {
+        } else if (existingState) {
+          // Back to a version that says it is proven, from one that needed no check: this one still does.
+          const needsCheck =
+            existingState.status === "not_required" &&
+            saveRequiresPlaybookVerification(updated.playbook.knowledgeStatus);
           await ports.playbookVerification.setVerificationState({
             ...existingState,
+            ...(needsCheck ? { status: "unverified" as const, nudgeCount: 0, lastNudgedAt: null, updatedAt: nowIso } : {}),
             inspectToken: null,
             inspectFingerprint: null,
           });
@@ -6109,7 +6119,9 @@ async function handleVerifyMyPlaybook(
       const existingState = await verification.getVerificationState(item.privatePlaybookId);
       await verification.setVerificationState({
         privatePlaybookId: item.privatePlaybookId,
-        status: existingState?.status ?? (item.knowledgeStatus === "draft" ? "not_required" : "unverified"),
+        status:
+          existingState?.status ??
+          (saveRequiresPlaybookVerification(item.knowledgeStatus) ? "unverified" : "not_required"),
         verifiedAt: existingState?.verifiedAt ?? null,
         nudgeCount: existingState?.nudgeCount ?? 0,
         lastNudgedAt: existingState?.lastNudgedAt ?? null,

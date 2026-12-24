@@ -55,8 +55,9 @@ export function auditPlaybooks(
   const staleDays = options.staleDays ?? 180;
   const staleThresholdMs = staleDays * 24 * 60 * 60 * 1000;
 
-  let activeCount = 0;
-  let draftCount = 0;
+  let ideaCount = 0;
+  let hasCasesCount = 0;
+  let provenCount = 0;
   let contestedCount = 0;
   let supersededCount = 0;
   let archivedCount = 0;
@@ -73,8 +74,9 @@ export function auditPlaybooks(
     }
 
     const status = record.content.knowledge_status;
-    if (status === "active") activeCount += 1;
-    else if (status === "draft") draftCount += 1;
+    if (status === "idea") ideaCount += 1;
+    else if (status === "has_cases") hasCasesCount += 1;
+    else if (status === "proven") provenCount += 1;
     else if (status === "contested") {
       contestedCount += 1;
       contestedIds.push(record.id);
@@ -114,8 +116,9 @@ export function auditPlaybooks(
   return {
     ok: issues.length === 0,
     total_playbooks: records.length,
-    active_count: activeCount,
-    draft_count: draftCount,
+    idea_count: ideaCount,
+    has_cases_count: hasCasesCount,
+    proven_count: provenCount,
     contested_count: contestedCount,
     superseded_count: supersededCount,
     archived_count: archivedCount,
@@ -136,7 +139,6 @@ export function projectPlaybookContentFields(
   return {
     entry_kind: content.entry_kind,
     knowledge_status: content.knowledge_status,
-    evidence_level: content.evidence_level,
     tags: content.tags,
     ...(content.conditions ? { conditions: content.conditions } : {}),
     ...(allow.has("at_a_glance") && content.at_a_glance ? { at_a_glance: content.at_a_glance } : {}),

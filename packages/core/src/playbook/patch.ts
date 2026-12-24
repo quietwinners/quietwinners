@@ -156,7 +156,6 @@ const FORBIDDEN_REPLACE_KEY_SET: ReadonlySet<string> = new Set(FORBIDDEN_REPLACE
 
 const ALLOWED_PATCH_KEYS: ReadonlySet<string> = new Set<keyof PlaybookEvolutionPatch>([
   "knowledge_status",
-  "evidence_level",
   "set_tags",
   "set_conditions",
   "set_at_a_glance",
@@ -205,7 +204,6 @@ const SOURCE_UPDATE_KEYS: ReadonlySet<string> = new Set<keyof PlaybookSourceUpda
   "author",
   "publisher",
   "locator",
-  "evidence_level",
   "origin",
   "published_at",
   "date_note",
@@ -426,7 +424,6 @@ export function applyPlaybookEvolutionPatch(
   }
 
   if (patch.knowledge_status !== undefined) next.knowledge_status = patch.knowledge_status;
-  if (patch.evidence_level !== undefined) next.evidence_level = patch.evidence_level;
 
   if (patch.set_tags !== undefined) {
     next.tags = replaceUniqueStrings(patch.set_tags, "patch.set_tags", issues, next.tags);
@@ -522,7 +519,7 @@ export function applyPlaybookEvolutionPatch(
 
   if (
     addedOrChangedWhyItems &&
-    (next.knowledge_status === "active" || next.knowledge_status === "contested") &&
+    (next.knowledge_status === "proven" || next.knowledge_status === "contested") &&
     !suppliedWhyQuoteInPatch
   ) {
     const quotePath =
@@ -534,7 +531,7 @@ export function applyPlaybookEvolutionPatch(
       code: "MISSING_QUOTES",
       path: quotePath,
       message:
-        `Adding or rewriting points in why_it_works on an active playbook requires supporting verbatim source quotes in ${quotePath} (re-citing an existing quote is allowed when it backs the new wording).`,
+        `Adding or rewriting points in why_it_works on a playbook that is ${next.knowledge_status} requires supporting verbatim source quotes in ${quotePath} (re-citing an existing quote is allowed when it backs the new wording).`,
     });
   }
 
@@ -934,7 +931,6 @@ export function linkedPlaybookIds(content: PlaybookContent): string[] {
 export function extractPlaybookContentMeta(content: PlaybookContent): {
   entry_kind: PlaybookContent["entry_kind"];
   knowledge_status: PlaybookContent["knowledge_status"];
-  evidence_level: PlaybookContent["evidence_level"];
   tags: string[];
   conditions: PlaybookConditions;
   best_for: string | null;
@@ -986,7 +982,6 @@ export function extractPlaybookContentMeta(content: PlaybookContent): {
   return {
     entry_kind: content.entry_kind,
     knowledge_status: content.knowledge_status,
-    evidence_level: content.evidence_level,
     tags: Array.isArray(content.tags) ? [...content.tags] : [],
     conditions: cond,
     best_for: bestFor,

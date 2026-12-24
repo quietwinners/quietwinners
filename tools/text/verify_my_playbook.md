@@ -6,7 +6,7 @@ Verify a private playbook against its original sources
 
 ## Description
 
-Check a saved private Quiet Winners playbook against its original source pages. A finished playbook gets its shareable `url` only here. Spends no credits. `action` says what to do, in this order:
+Check a saved private Quiet Winners playbook against its original source pages. A `proven` or `contested` playbook gets its shareable `url` only here. Spends no credits. `action` says what to do, in this order:
 - `inspect` with `private_playbook_id`, or `private_playbook_ids` for all entries of one article: fetches every public source and looks up each quote word for word on the page it cites. `reviews` has, for each, the draft, a `review_token`, page overviews with matched excerpts, and the quotes that did not match with the closest passage on the page. The 9 review questions, short project briefs, and a `submit_template` to fill in come once. While it answers `fetching`, call it again right away.
 - `read_source` with `private_playbook_id`, `source_ref` and `page` (about 30,000 characters each) or `query`: reads a source in full. Do this for official platform, store, or card rules before answering `q5`, and for any source flagged `possible_unreadable_page`.
 - `submit` with `private_playbook_id`, its `review_token` and the answers to all 9 questions (`checks`). Also takes `accept_closest` (unmatched quotes to replace with that passage), `unreadable_sources` (only pages with no match that you confirmed cannot be read), and fixes in place (`title`, `summary`, `applies_to`, `patch`, `my_notes`), which leave `base_version`, `version_label`, and `content.history` as they are.
@@ -15,7 +15,7 @@ Once every quote on a readable page matches word for word, the playbook is marke
 
 ## Local description
 
-Check a saved private Quiet Winners playbook (`local_pb_<slug>`) on this self-hosted server against its original source pages. A finished playbook gets its viewer `url` only here. Spends no credits. `action` says what to do, in this order:
+Check a saved private Quiet Winners playbook (`local_pb_<slug>`) on this self-hosted server against its original source pages. A `proven` or `contested` playbook gets its viewer `url` only here. Spends no credits. `action` says what to do, in this order:
 - `inspect` with `private_playbook_id`, or `private_playbook_ids` for all entries of one article: fetches every public source and looks up each quote word for word on the page it cites. `reviews` has, for each, the draft, a `review_token`, page overviews with matched excerpts, and the quotes that did not match with the closest passage on the page. The 9 review questions, short briefs of local projects, and a `submit_template` to fill in come once. While it answers `fetching`, call it again right away.
 - `read_source` with `private_playbook_id`, `source_ref` and `page` (about 30,000 characters each) or `query`: reads a source in full. Do this for official platform, store, or card rules before answering `q5`, and for any source flagged `possible_unreadable_page`.
 - `submit` with `private_playbook_id`, its `review_token` and the answers to all 9 questions (`checks`). Also takes `accept_closest` (unmatched quotes to replace with that passage), `unreadable_sources` (only pages with no match that you confirmed cannot be read), and fixes in place (`title`, `summary`, `applies_to`, `patch`, `my_notes`), which leave `base_version`, `version_label`, and `content.history` as they are.
@@ -126,15 +126,15 @@ Optional list of BCP 47 language tags (such as en or zh-Hans).
 
 ### patch
 
-Optional fixes to the text, applied in place during `submit` without changing `base_version`, `version_label`, or `content.history`. For a small fix use `update_proof`, `update_steps`, or `update_sources`; keys such as `set_steps` replace the whole field. Status, links between playbooks, and the official base are changed with `update_my_playbook`.
+Optional fixes to the text, applied in place during `submit` without changing `base_version`, `version_label`, or `content.history`. For a small fix use `update_proof`, `update_steps`, or `update_sources`; keys such as `set_steps` replace the whole field. Links between playbooks and the official base are changed with `update_my_playbook`.
 
-### patch.evidence_level
+### patch.knowledge_status
 
-Optional updated evidence level (`L1` through `L5`).
+Corrected status, when the source does not bear out the one saved: `proven` drops to `has_cases` when no number on the page is this move's own result.
 
 ### patch.set_tags
 
-Optional replacement catalog tag slug list (1 to 3 active, 0 to 3 draft; first is primary).
+Optional replacement catalog tag slug list (1 to 3; 0 to 3 on an `idea` or `has_cases`; first is primary).
 
 ### patch.set_conditions
 
@@ -360,13 +360,9 @@ http(s) URL, or null.
 
 Non-URL location.
 
-### patch.append_sources[].evidence_level
-
-Evidence grade.
-
 ### patch.append_sources[].origin
 
-Source origin.
+What kind of evidence this is: `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`.
 
 ### patch.append_sources[].published_at
 
@@ -548,4 +544,4 @@ Local playbook id (`local_pb_<slug>`) returned by `save_my_playbook`, `update_my
 
 ### patch.set_tags
 
-Optional replacement list of 1 to 3 lowercase underscore tag slugs (0 to 3 on drafts).
+Optional replacement list of 1 to 3 lowercase underscore tag slugs (0 to 3 on an `idea` or `has_cases`).

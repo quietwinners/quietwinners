@@ -1,6 +1,6 @@
 {
-  "interface_version": "7.3.0",
-  "registry_version": "7.3.0",
+  "interface_version": "8.0.0",
+  "registry_version": "8.0.0",
   "mcp_spec": "2026-07-28",
   "min_skill_version": "0.1.0",
   "versions_meta": "com.quietwinners/versions",
@@ -7231,7 +7231,7 @@
       "definition": {
         "name": "search_playbooks",
         "title": "Search founder playbooks",
-        "description": "Search Quiet Winners founder playbooks in three steps: browse live tags (`mode` `catalog`), filter paginated lists (`mode` `list`), or read a one-page topic overview (`mode` `summary`). Read-only and spends no credits.\n\nPass the user's `language` on every call. Call `mode` `catalog` first to see live two-level tags, groups, counts, and notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, and `query` (or `project_id` / `context_override` for project-matched picks); page with `cursor` and `limit`. Call `mode` `summary` with `tag` for a one-page topic overview.\n\nIn `list` mode, returns `catalog_size`, `total`, `next_cursor` while there is more, and compact summaries (`playbook_id`, `url`, `title`, `summary`, `tags`, `conditions`, `best_for`, `skip_if`, `rising_sites_count`, `is_sample`, `fit_reason`, `version_label`, `updated_at`, `requires_membership`) so you can pick 1 to 5 before calling `get_playbook`. When you name one to the user, link its title to its `url`. Free samples (`is_sample` true) open on any tier; other hosted bodies need Pro or Max (`MEMBERSHIP_REQUIRED`). With `include_private` true, also returns `private_playbooks` metadata only for local selection and never sends private playbook body content to external models; call `get_my_playbooks` for full bodies. Signed-in rows also include `my_version` and `invalidated_for_me`: open their version instead and skip invalidated ones.",
+        "description": "Search Quiet Winners founder playbooks in three steps: browse live tags (`mode` `catalog`), filter paginated lists (`mode` `list`), or read a one-page topic overview (`mode` `summary`). Read-only and spends no credits.\n\nPass the user's `language` on every call. Call `mode` `catalog` first to see live two-level tags, groups, counts, and notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, and `query` (or `project_id` / `context_override` for project-matched picks); page with `cursor` and `limit`. Call `mode` `summary` with `tag` for a one-page topic overview.\n\nIn `list` mode, returns `catalog_size`, `total`, `next_cursor` while there is more, and compact summaries (`playbook_id`, `url`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `rising_sites_count`, `is_sample`, `fit_reason`, `version_label`, `updated_at`, `requires_membership`) so you can pick 1 to 5 before calling `get_playbook`. `knowledge_status` says how far one is proven: `has_cases` (real sites do it) or `proven` (it has a result of its own). When you name one to the user, link its title to its `url`. Free samples (`is_sample` true) open on any tier; other hosted bodies need Pro or Max (`MEMBERSHIP_REQUIRED`). With `include_private` true, also returns `private_playbooks` metadata only for local selection and never sends private playbook body content to external models; call `get_my_playbooks` for full bodies. Signed-in rows also include `my_version` and `invalidated_for_me`: open their version instead and skip invalidated ones.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -7683,20 +7683,11 @@
                   "knowledge_status": {
                     "type": "string",
                     "enum": [
-                      "draft",
-                      "active",
+                      "idea",
+                      "has_cases",
+                      "proven",
                       "contested",
                       "superseded"
-                    ]
-                  },
-                  "evidence_level": {
-                    "type": "string",
-                    "enum": [
-                      "L1",
-                      "L2",
-                      "L3",
-                      "L4",
-                      "L5"
                     ]
                   },
                   "tags": {
@@ -7845,7 +7836,6 @@
                   "summary",
                   "entry_kind",
                   "knowledge_status",
-                  "evidence_level",
                   "tags",
                   "conditions",
                   "is_sample",
@@ -7905,20 +7895,11 @@
                   "knowledge_status": {
                     "type": "string",
                     "enum": [
-                      "draft",
-                      "active",
+                      "idea",
+                      "has_cases",
+                      "proven",
                       "contested",
                       "superseded"
-                    ]
-                  },
-                  "evidence_level": {
-                    "type": "string",
-                    "enum": [
-                      "L1",
-                      "L2",
-                      "L3",
-                      "L4",
-                      "L5"
                     ]
                   },
                   "conditions": {
@@ -7993,7 +7974,6 @@
                   "summary",
                   "entry_kind",
                   "knowledge_status",
-                  "evidence_level",
                   "conditions",
                   "source_urls",
                   "related_ids",
@@ -8078,7 +8058,7 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "Search the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder). Read-only and spends no credits.\n\nCall `mode` `list` with `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), and `query` (or `project_id` / `context_override`); page with `cursor` and `limit`. The official tag catalog (`catalog`), topic overviews (`summary`), and official library live in the Quiet Winners cloud version; here those modes return no entries plus `local_guidance`.\n\nIn `list` mode, returns `total`, `next_cursor` while there is more, compact summaries (`playbook_id`, `title`, `summary`, `tags`, `conditions`, `best_for`, `skip_if`, `version_label`, `updated_at`), and `local_guidance`; call `get_playbook` with a returned `playbook_id` to read one. With `include_private` true, also returns `private_playbooks` metadata only; call `get_my_playbooks` with `private_playbook_id` for the full body.",
+        "local_description": "Search the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder). Read-only and spends no credits.\n\nCall `mode` `list` with `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), and `query` (or `project_id` / `context_override`); page with `cursor` and `limit`. The official tag catalog (`catalog`), topic overviews (`summary`), and official library live in the Quiet Winners cloud version; here those modes return no entries plus `local_guidance`.\n\nIn `list` mode, returns `total`, `next_cursor` while there is more, compact summaries (`playbook_id`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `version_label`, `updated_at`), and `local_guidance`; call `get_playbook` with a returned `playbook_id` to read one. With `include_private` true, also returns `private_playbooks` metadata only; call `get_my_playbooks` with `private_playbook_id` for the full body.",
         "local_parameters": {
           "mode": "Lookup mode: `list` (default) searches the user's own playbook files. `catalog` and `summary` live in the Quiet Winners cloud version and return no entries on a self-hosted server.",
           "tags": "Optional list of up to 10 tag slugs matching tags already carried by the user's own playbooks (see `get_my_playbooks`).",
@@ -8353,20 +8333,11 @@
                     "knowledge_status": {
                       "type": "string",
                       "enum": [
-                        "draft",
-                        "active",
+                        "idea",
+                        "has_cases",
+                        "proven",
                         "contested",
                         "superseded"
-                      ]
-                    },
-                    "evidence_level": {
-                      "type": "string",
-                      "enum": [
-                        "L1",
-                        "L2",
-                        "L3",
-                        "L4",
-                        "L5"
                       ]
                     },
                     "tags": {
@@ -8489,8 +8460,7 @@
                   },
                   "required": [
                     "entry_kind",
-                    "knowledge_status",
-                    "evidence_level"
+                    "knowledge_status"
                   ],
                   "additionalProperties": true
                 },
@@ -8808,20 +8778,11 @@
                           "knowledge_status": {
                             "type": "string",
                             "enum": [
-                              "draft",
-                              "active",
+                              "idea",
+                              "has_cases",
+                              "proven",
                               "contested",
                               "superseded"
-                            ]
-                          },
-                          "evidence_level": {
-                            "type": "string",
-                            "enum": [
-                              "L1",
-                              "L2",
-                              "L3",
-                              "L4",
-                              "L5"
                             ]
                           },
                           "tags": {
@@ -8944,8 +8905,7 @@
                         },
                         "required": [
                           "entry_kind",
-                          "knowledge_status",
-                          "evidence_level"
+                          "knowledge_status"
                         ],
                         "additionalProperties": true
                       },
@@ -9233,9 +9193,6 @@
                         "knowledge_status": {
                           "type": "string"
                         },
-                        "evidence_level": {
-                          "type": "string"
-                        },
                         "why": {
                           "type": "string"
                         }
@@ -9379,9 +9336,6 @@
                     }
                   },
                   "knowledge_status": {
-                    "type": "string"
-                  },
-                  "evidence_level": {
                     "type": "string"
                   },
                   "why": {
@@ -9528,7 +9482,7 @@
       "definition": {
         "name": "get_my_playbooks",
         "title": "Read, list, or audit private playbooks",
-        "description": "List, read, or audit the user's private Quiet Winners playbooks. Read-only and spends no credits.\n\nIn `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`) without full bodies. Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), with optional `fields`, `include_related`, and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries and entries unverified for > 180 days).\n\nA finished entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one, and link the title to it when you name the entry. Name versions by `version_label` (such as 2.1); saves take integer `base_version`. Copies on an official playbook carry `upstream` (`version`, `behind`, `current_version`, `withdrawn`). `official_relations` lists official playbooks an entry replaces, disproves, or duplicates. Archived entries carry `archive_note` and, after a merge, `merged_into` (plus `merged_into_withdrawn`). `audit` also returns `upstream_behind_ids`, `upstream_withdrawn_ids`, `align_candidate_ids`, and `relation_recheck_ids`.",
+        "description": "List, read, or audit the user's private Quiet Winners playbooks. Read-only and spends no credits.\n\nIn `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`) without full bodies. Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), with optional `fields`, `include_related`, and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries and entries unverified for > 180 days).\n\nA `proven` or `contested` entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one, and link the title to it when you name the entry. Name versions by `version_label` (such as 2.1); saves take integer `base_version`. Copies on an official playbook carry `upstream` (`version`, `behind`, `current_version`, `withdrawn`). `official_relations` lists official playbooks an entry replaces, disproves, or duplicates. Archived entries carry `archive_note` and, after a merge, `merged_into` (plus `merged_into_withdrawn`). `audit` also returns `upstream_behind_ids`, `upstream_withdrawn_ids`, `align_candidate_ids`, and `relation_recheck_ids`.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -9729,20 +9683,11 @@
                   "knowledge_status": {
                     "type": "string",
                     "enum": [
-                      "draft",
-                      "active",
+                      "idea",
+                      "has_cases",
+                      "proven",
                       "contested",
                       "superseded"
-                    ]
-                  },
-                  "evidence_level": {
-                    "type": "string",
-                    "enum": [
-                      "L1",
-                      "L2",
-                      "L3",
-                      "L4",
-                      "L5"
                     ]
                   },
                   "conditions": {
@@ -10025,20 +9970,11 @@
                 "knowledge_status": {
                   "type": "string",
                   "enum": [
-                    "draft",
-                    "active",
+                    "idea",
+                    "has_cases",
+                    "proven",
                     "contested",
                     "superseded"
-                  ]
-                },
-                "evidence_level": {
-                  "type": "string",
-                  "enum": [
-                    "L1",
-                    "L2",
-                    "L3",
-                    "L4",
-                    "L5"
                   ]
                 },
                 "conditions": {
@@ -10132,20 +10068,11 @@
                     "knowledge_status": {
                       "type": "string",
                       "enum": [
-                        "draft",
-                        "active",
+                        "idea",
+                        "has_cases",
+                        "proven",
                         "contested",
                         "superseded"
-                      ]
-                    },
-                    "evidence_level": {
-                      "type": "string",
-                      "enum": [
-                        "L1",
-                        "L2",
-                        "L3",
-                        "L4",
-                        "L5"
                       ]
                     },
                     "tags": {
@@ -10268,8 +10195,7 @@
                   },
                   "required": [
                     "entry_kind",
-                    "knowledge_status",
-                    "evidence_level"
+                    "knowledge_status"
                   ],
                   "additionalProperties": true
                 },
@@ -10681,20 +10607,11 @@
                           "knowledge_status": {
                             "type": "string",
                             "enum": [
-                              "draft",
-                              "active",
+                              "idea",
+                              "has_cases",
+                              "proven",
                               "contested",
                               "superseded"
-                            ]
-                          },
-                          "evidence_level": {
-                            "type": "string",
-                            "enum": [
-                              "L1",
-                              "L2",
-                              "L3",
-                              "L4",
-                              "L5"
                             ]
                           },
                           "tags": {
@@ -10817,8 +10734,7 @@
                         },
                         "required": [
                           "entry_kind",
-                          "knowledge_status",
-                          "evidence_level"
+                          "knowledge_status"
                         ],
                         "additionalProperties": true
                       },
@@ -10860,7 +10776,6 @@
                 "summary",
                 "entry_kind",
                 "knowledge_status",
-                "evidence_level",
                 "conditions",
                 "source_urls",
                 "related_ids",
@@ -10900,9 +10815,6 @@
                   "knowledge_status": {
                     "type": "string"
                   },
-                  "evidence_level": {
-                    "type": "string"
-                  },
                   "why": {
                     "type": "string"
                   }
@@ -10927,11 +10839,15 @@
                   "type": "integer",
                   "minimum": 0
                 },
-                "active_count": {
+                "idea_count": {
                   "type": "integer",
                   "minimum": 0
                 },
-                "draft_count": {
+                "has_cases_count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "proven_count": {
                   "type": "integer",
                   "minimum": 0
                 },
@@ -11020,8 +10936,9 @@
               "required": [
                 "ok",
                 "total_playbooks",
-                "active_count",
-                "draft_count",
+                "idea_count",
+                "has_cases_count",
+                "proven_count",
                 "contested_count",
                 "superseded_count",
                 "archived_count",
@@ -11131,7 +11048,7 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "List, read, or audit the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder, with `local_pb_<slug>` ids). Read-only and spends no credits.\n\nIn `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`) without full bodies. Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), with optional `fields`, `include_related`, and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries and entries unverified for > 180 days). Official playbooks and forks live in the Quiet Winners cloud version. A finished entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one, and link the title to it when you name the entry. Name versions to people by `version_label` (such as 2.1); updates take integer `base_version`.",
+        "local_description": "List, read, or audit the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder, with `local_pb_<slug>` ids). Read-only and spends no credits.\n\nIn `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`) without full bodies. Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), with optional `fields`, `include_related`, and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries and entries unverified for > 180 days). Official playbooks and forks live in the Quiet Winners cloud version. A `proven` or `contested` entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one, and link the title to it when you name the entry. Name versions to people by `version_label` (such as 2.1); updates take integer `base_version`.",
         "local_parameters": {
           "tags": "Optional list of tag slugs to filter the user's playbooks in `list` or `dedup` mode.",
           "private_playbook_id": "Optional playbook id (`local_pb_<slug>`). Returns structured `content`, `my_notes`, and optional `revisions`; `body_markdown` too when the file was written or edited by hand and its text differs from `content`.",
@@ -11155,7 +11072,7 @@
       "definition": {
         "name": "save_my_playbook",
         "title": "Save a private playbook or personal notes",
-        "description": "Save a growth tactic or a checked claim as a private Quiet Winners playbook, or the user's own notes on one. Spends no credits and never deletes anything. `action` says what to do:\n- `create` with `title`, `summary`, `content`, and optional `my_notes`: a new private playbook.\n- `note` with `my_notes` and either `private_playbook_id` or `playbook_id`: notes on one of the user's playbooks or an official one.\n\nTo edit, fork, roll back, or archive one, call `update_my_playbook`.\n\nAsk the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A finished playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. Drafts and `note` return their `url` directly.\n\nPick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. Keep the body general and shareable; put the user's product details, project examples, `first_test`, and `runs` in `my_notes`.\n\nWrite in the user's language, like a builder sharing notes with a peer:\n- Draft every field natively, and write `title` from the finished body (never translate the source's title).\n- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.\n- State who did what and what happened, and stop there. No line that only says the evidence is thin.\n- An active `tactic` needs `proof` with either of those, or `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional. An active `L4` or `L5` `claim_check` needs at least 2 sources.\n\nSaves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Several tactics from one URL return `same_source_playbooks`.",
+        "description": "Save a growth tactic or a checked claim as a private Quiet Winners playbook, or the user's own notes on one. Spends no credits and never deletes anything. `action` says what to do:\n- `create` with `title`, `summary`, `content`, and optional `my_notes`: a new private playbook.\n- `note` with `my_notes` and either `private_playbook_id` or `playbook_id`: notes on one of the user's playbooks or an official one.\n\nTo edit, fork, roll back, or archive one, call `update_my_playbook`.\n\nAsk the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A `proven` or `contested` playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. The others and `note` return their `url` directly.\n\nPick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. Keep the body general and shareable; put the user's product details, project examples, `first_test`, and `runs` in `my_notes`.\n\nWrite in the user's language, like a builder sharing notes with a peer:\n- Draft every field natively, and write `title` from the finished body (never translate the source's title).\n- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.\n- State who did what and what happened, and stop there. No line that only says the evidence is thin.\n- A `proven` `tactic` needs `proof` with either of those, or `my_notes.runs`; a `proven` `claim_check` resting on author claims alone needs 2. `why_it_works`, `skip_if`, and `examples` are optional.\n\nSaves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Several tactics from one URL return `same_source_playbooks`.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -11240,28 +11157,18 @@
                   ]
                 },
                 "knowledge_status": {
-                  "description": "Maturity status: `draft` (quick capture or uncorroborated claim), `active` (ready to use), `contested` (requires `conflicts`), or `superseded` (requires `superseded`).",
+                  "description": "How far the playbook is proven. `idea`: reasoned out, no site known to do it. `has_cases`: a real site does it and its case is in `proof`, but no number says what this move did on its own. `proven`: this move has its own result: a controlled test, published before-and-after numbers, or the user's own run (on a `claim_check`: a test or official rule settles it). Ask which number in `proof` this move brought about; a site's total traffic, revenue, or page count is not one. `contested` (requires `conflicts`): sources disagree about it. `superseded` (requires `superseded`): replaced or retired.",
                   "type": "string",
                   "enum": [
-                    "draft",
-                    "active",
+                    "idea",
+                    "has_cases",
+                    "proven",
                     "contested",
                     "superseded"
                   ]
                 },
-                "evidence_level": {
-                  "description": "Strength of the core conclusion: `L1` (official spec), `L2` (controlled study), `L3` (observed or first-party data), `L4` (author claim or post), or `L5` (synthesis).",
-                  "type": "string",
-                  "enum": [
-                    "L1",
-                    "L2",
-                    "L3",
-                    "L4",
-                    "L5"
-                  ]
-                },
                 "tags": {
-                  "description": "Ordered list of 1 to 3 catalog tag slugs (0 to 3 on private drafts; first is primary). Call `search_playbooks` with `mode` `catalog` first instead of guessing slugs.",
+                  "description": "Ordered list of 1 to 3 catalog tag slugs (0 to 3 on an `idea` or `has_cases`; first is primary). Call `search_playbooks` with `mode` `catalog` first instead of guessing slugs.",
                   "type": "array",
                   "maxItems": 3,
                   "items": {
@@ -11331,7 +11238,7 @@
                   "additionalProperties": false
                 },
                 "at_a_glance": {
-                  "description": "Who the playbook fits. Active entries require `best_for`; `skip_if` is optional on `tactic` and omitted on `claim_check`.",
+                  "description": "Who the playbook fits. `best_for` is required on `proven` entries and worth writing on the others; `skip_if` is optional on `tactic` and omitted on `claim_check`.",
                   "type": "object",
                   "properties": {
                     "best_for": {
@@ -11352,14 +11259,14 @@
                   "additionalProperties": false
                 },
                 "why_it_works": {
-                  "description": "Only the reason the source itself gives. Omit when the source does not explain why. Requires `why_it_works_quotes` on active entries.",
+                  "description": "Only the reason the source itself gives. Omit when the source does not explain why. Goes with `why_it_works_quotes`.",
                   "type": "array",
                   "items": {
                     "type": "string"
                   }
                 },
                 "why_it_works_quotes": {
-                  "description": "Required on active entries whenever `why_it_works` is present. Same fields as `content.proof[].quotes`.",
+                  "description": "Required on `proven` entries whenever `why_it_works` is present. Same fields as `content.proof[].quotes`.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -11411,7 +11318,7 @@
                   }
                 },
                 "proof": {
-                  "description": "Real-world sites, cases, or studies observed. Each row should stand alone. Quote every public page it draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`. Active `tactic` needs at least one row with either, unless `my_notes.runs` supplies own-run evidence.",
+                  "description": "Real-world sites, cases, or studies observed. Each row should stand alone. Quote every public page it draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`. A `proven` `tactic` needs at least one row with either, unless `my_notes.runs` supplies own-run evidence; without any row, the entry is an `idea`.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -11754,19 +11661,8 @@
                           "null"
                         ]
                       },
-                      "evidence_level": {
-                        "description": "Evidence grade (`L1` through `L5`) of this source.",
-                        "type": "string",
-                        "enum": [
-                          "L1",
-                          "L2",
-                          "L3",
-                          "L4",
-                          "L5"
-                        ]
-                      },
                       "origin": {
-                        "description": "Origin: `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`.",
+                        "description": "What kind of evidence this is: `official_doc` (a platform's own rules or docs), `controlled_test`, `first_party_internal` (the user's own data), `observed_external` (seen live or measured from outside), `author_claim` (what an author says), or `synthesis` (deduced from several sources).",
                         "type": "string",
                         "enum": [
                           "official_doc",
@@ -11808,14 +11704,13 @@
                     },
                     "required": [
                       "ref",
-                      "evidence_level",
                       "origin"
                     ],
                     "additionalProperties": false
                   }
                 },
                 "claim_verdict": {
-                  "description": "Required on an active `claim_check` and disallowed on a `tactic`.",
+                  "description": "Required on a `proven` `claim_check` and disallowed on a `tactic`.",
                   "type": "object",
                   "properties": {
                     "statement": {
@@ -12082,14 +11977,13 @@
                   }
                 },
                 "notes": {
-                  "description": "User's raw idea on a quick `draft`. Never put process remarks or missing-data placeholders here.",
+                  "description": "The user's raw idea, on a quick save. Never put process remarks or missing-data placeholders here.",
                   "type": "string"
                 }
               },
               "required": [
                 "entry_kind",
-                "knowledge_status",
-                "evidence_level"
+                "knowledge_status"
               ],
               "additionalProperties": false
             },
@@ -12440,20 +12334,11 @@
                 "knowledge_status": {
                   "type": "string",
                   "enum": [
-                    "draft",
-                    "active",
+                    "idea",
+                    "has_cases",
+                    "proven",
                     "contested",
                     "superseded"
-                  ]
-                },
-                "evidence_level": {
-                  "type": "string",
-                  "enum": [
-                    "L1",
-                    "L2",
-                    "L3",
-                    "L4",
-                    "L5"
                   ]
                 },
                 "conditions": {
@@ -12734,7 +12619,6 @@
                 "summary",
                 "entry_kind",
                 "knowledge_status",
-                "evidence_level",
                 "conditions",
                 "base_version",
                 "version_label",
@@ -12777,8 +12661,9 @@
                 "knowledge_status": {
                   "type": "string",
                   "enum": [
-                    "draft",
-                    "active",
+                    "idea",
+                    "has_cases",
+                    "proven",
                     "contested",
                     "superseded"
                   ]
@@ -13038,20 +12923,11 @@
                 "knowledge_status": {
                   "type": "string",
                   "enum": [
-                    "draft",
-                    "active",
+                    "idea",
+                    "has_cases",
+                    "proven",
                     "contested",
                     "superseded"
-                  ]
-                },
-                "evidence_level": {
-                  "type": "string",
-                  "enum": [
-                    "L1",
-                    "L2",
-                    "L3",
-                    "L4",
-                    "L5"
                   ]
                 },
                 "conditions": {
@@ -13219,11 +13095,11 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "Save a growth tactic or a checked claim as a private Quiet Winners playbook in a local file (`local_pb_<slug>`), or the user's own notes on one. Spends no credits and never deletes anything. `action` says what to do:\n- `create` with `title`, `summary`, `content`, and optional `my_notes`: a new private playbook.\n- `note` with `my_notes` and either `private_playbook_id` or `playbook_id`: notes kept alongside a playbook.\n\nTo edit, fork, roll back, or archive one, call `update_my_playbook`.\n\nAsk the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A finished playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. Drafts and `note` return their `url` directly.\n\nPick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. Keep the body general and shareable; put the user's product details, project examples, `first_test`, and `runs` in `my_notes`.\n\nWrite in the user's language, like a builder sharing notes with a peer:\n- Draft every field natively, and write `title` from the finished body (never translate the source's title).\n- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.\n- State who did what and what happened, and stop there. No line that only says the evidence is thin.\n- An active `tactic` needs `proof` with either of those, or `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional. An active `L4` or `L5` `claim_check` needs at least 2 sources.\n\nSaves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Several tactics from one URL return `same_source_playbooks`.",
+        "local_description": "Save a growth tactic or a checked claim as a private Quiet Winners playbook in a local file (`local_pb_<slug>`), or the user's own notes on one. Spends no credits and never deletes anything. `action` says what to do:\n- `create` with `title`, `summary`, `content`, and optional `my_notes`: a new private playbook.\n- `note` with `my_notes` and either `private_playbook_id` or `playbook_id`: notes kept alongside a playbook.\n\nTo edit, fork, roll back, or archive one, call `update_my_playbook`.\n\nAsk the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A `proven` or `contested` playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. The others and `note` return their `url` directly.\n\nPick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. Keep the body general and shareable; put the user's product details, project examples, `first_test`, and `runs` in `my_notes`.\n\nWrite in the user's language, like a builder sharing notes with a peer:\n- Draft every field natively, and write `title` from the finished body (never translate the source's title).\n- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.\n- State who did what and what happened, and stop there. No line that only says the evidence is thin.\n- A `proven` `tactic` needs `proof` with either of those, or `my_notes.runs`; a `proven` `claim_check` resting on author claims alone needs 2. `why_it_works`, `skip_if`, and `examples` are optional.\n\nSaves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Several tactics from one URL return `same_source_playbooks`.",
         "local_parameters": {
           "content.official_relations": "Not used on a self-hosted server: official playbooks live in the Quiet Winners cloud version.",
           "content.upstream": "Not used on a self-hosted server: official bases live in the Quiet Winners cloud version.",
-          "content.tags": "Ordered list of 1 to 3 lowercase underscore tag slugs (0 to 3 on drafts; first is primary). Reuse tags from `get_my_playbooks` where they fit.",
+          "content.tags": "Ordered list of 1 to 3 lowercase underscore tag slugs (0 to 3 on an `idea` or `has_cases`; first is primary). Reuse tags from `get_my_playbooks` where they fit.",
           "content.proof[].data_sources": "Name the Quiet Winners data this row draws on, if any: `site_research` (a teardown or Site Research of the site) or `site_diffs`. With `site_research` and a `site`, the page links the row to the report saved on that site, so your research needs no entry in `sources`.",
           "content.related": "Optional links to your other local playbooks (`id` and `why`).",
           "playbook_id": "Target local playbook id (`local_pb_<slug>`) when `action` is `note`.",
@@ -13243,7 +13119,7 @@
       "definition": {
         "name": "update_my_playbook",
         "title": "Update, fork, roll back, or archive a private playbook",
-        "description": "Change one of the user's private Quiet Winners playbooks: edit, fork, roll back, or archive it. Spends no credits and never deletes anything. `action` says what to do:\n- `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `change_reason`, a partial `patch`, and `change_type` (not for `CHECK`): edits the content.\n- `fork` with `source_playbook_id` and `change_type`: the user's own copy of an official playbook or of one of theirs.\n- `rollback` with `private_playbook_id`, `base_version`, and `rollback_to_version`: brings back an earlier text.\n- `archive` with `private_playbook_id`, `base_version`, `archived`, and `change_reason`: archives it, or restores it with `archived` false.\n\nTo create a playbook, or save notes on one, call `save_my_playbook`.\n\nAsk the user before applying changes; never call from scheduled or automated runs. Content edits to a finished playbook, a draft made final, and a fork come back as `pending_verification`, without a `url`: run `verify_my_playbook` to check the text against its source and get the `url`. Tags, status, `my_notes`, `CHECK`, `archive`, `rollback`, and edits to a draft skip that and return `saved`.\n\nKeep the playbook body general and shareable; put user-specific step notes, project-tailored examples, `first_test`, and `runs` inside `my_notes`. Step ids (`id`, such as s1, s2) stay the same across edits, so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.",
+        "description": "Change one of the user's private Quiet Winners playbooks: edit, fork, roll back, or archive it. Spends no credits and never deletes anything. `action` says what to do:\n- `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `change_reason`, a partial `patch`, and `change_type` (not for `CHECK`): edits the content.\n- `fork` with `source_playbook_id` and `change_type`: the user's own copy of an official playbook or of one of theirs.\n- `rollback` with `private_playbook_id`, `base_version`, and `rollback_to_version`: brings back an earlier text.\n- `archive` with `private_playbook_id`, `base_version`, `archived`, and `change_reason`: archives it, or restores it with `archived` false.\n\nTo create a playbook, or save notes on one, call `save_my_playbook`.\n\nAsk the user before applying changes; never call from scheduled or automated runs. Content edits to a `proven` or `contested` playbook, raising one to that status, and forking one come back as `pending_verification`, without a `url`: run `verify_my_playbook` to check the text against its source and get the `url`. Tags, `my_notes`, `CHECK`, `archive`, `rollback`, and edits to any other playbook skip that and return `saved`.\n\nKeep the playbook body general and shareable; put user-specific step notes, project-tailored examples, `first_test`, and `runs` inside `my_notes`. Step ids (`id`, such as s1, s2) stay the same across edits, so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -13335,28 +13211,18 @@
                   ]
                 },
                 "knowledge_status": {
-                  "description": "Maturity status: `draft`, `active`, `contested`, or `superseded`.",
+                  "description": "How far the playbook is proven: `idea`, `has_cases`, or `proven`; or `contested`, or `superseded`. See `content.knowledge_status` on `save_my_playbook`.",
                   "type": "string",
                   "enum": [
-                    "draft",
-                    "active",
+                    "idea",
+                    "has_cases",
+                    "proven",
                     "contested",
                     "superseded"
                   ]
                 },
-                "evidence_level": {
-                  "description": "Strength of the core conclusion: `L1` through `L5`.",
-                  "type": "string",
-                  "enum": [
-                    "L1",
-                    "L2",
-                    "L3",
-                    "L4",
-                    "L5"
-                  ]
-                },
                 "tags": {
-                  "description": "Ordered list of 1 to 3 catalog tag slugs (0 to 3 on drafts; first is primary).",
+                  "description": "Ordered list of 1 to 3 catalog tag slugs (0 to 3 on an `idea` or `has_cases`; first is primary).",
                   "type": "array",
                   "maxItems": 3,
                   "items": {
@@ -13447,14 +13313,14 @@
                   "additionalProperties": false
                 },
                 "why_it_works": {
-                  "description": "Only the reason the source itself gives. Omit when the source does not explain why. Requires `why_it_works_quotes` on active entries.",
+                  "description": "Only the reason the source itself gives. Omit when the source does not explain why. Goes with `why_it_works_quotes`.",
                   "type": "array",
                   "items": {
                     "type": "string"
                   }
                 },
                 "why_it_works_quotes": {
-                  "description": "Required on active entries whenever `why_it_works` is present. Same fields as `content.proof[].quotes`.",
+                  "description": "Required on `proven` entries whenever `why_it_works` is present. Same fields as `content.proof[].quotes`.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -13849,19 +13715,8 @@
                           "null"
                         ]
                       },
-                      "evidence_level": {
-                        "description": "Evidence grade (`L1` through `L5`).",
-                        "type": "string",
-                        "enum": [
-                          "L1",
-                          "L2",
-                          "L3",
-                          "L4",
-                          "L5"
-                        ]
-                      },
                       "origin": {
-                        "description": "Source origin.",
+                        "description": "What kind of evidence this is: `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`.",
                         "type": "string",
                         "enum": [
                           "official_doc",
@@ -13903,14 +13758,13 @@
                     },
                     "required": [
                       "ref",
-                      "evidence_level",
                       "origin"
                     ],
                     "additionalProperties": false
                   }
                 },
                 "claim_verdict": {
-                  "description": "Required on an active `claim_check`; disallowed on a `tactic`.",
+                  "description": "Required on a `proven` `claim_check`; disallowed on a `tactic`.",
                   "type": "object",
                   "properties": {
                     "statement": {
@@ -14177,14 +14031,13 @@
                   }
                 },
                 "notes": {
-                  "description": "User's raw idea on a quick `draft`.",
+                  "description": "The user's raw idea, on a quick save.",
                   "type": "string"
                 }
               },
               "required": [
                 "entry_kind",
-                "knowledge_status",
-                "evidence_level"
+                "knowledge_status"
               ],
               "additionalProperties": false
             },
@@ -14219,28 +14072,18 @@
               "type": "object",
               "properties": {
                 "knowledge_status": {
-                  "description": "Optional updated status (`draft`, `active`, `contested`, or `superseded`).",
+                  "description": "New status, when the evidence has changed: `has_cases` once a real site is on record doing it, `proven` once this move has a result of its own (a test, published before-and-after numbers, or the user's own run). Also `idea`, `contested`, or `superseded`.",
                   "type": "string",
                   "enum": [
-                    "draft",
-                    "active",
+                    "idea",
+                    "has_cases",
+                    "proven",
                     "contested",
                     "superseded"
                   ]
                 },
-                "evidence_level": {
-                  "description": "Optional updated evidence level (`L1` through `L5`).",
-                  "type": "string",
-                  "enum": [
-                    "L1",
-                    "L2",
-                    "L3",
-                    "L4",
-                    "L5"
-                  ]
-                },
                 "set_tags": {
-                  "description": "Optional replacement catalog tag slug list (1 to 3 active, 0 to 3 draft; first is primary).",
+                  "description": "Optional replacement catalog tag slug list (1 to 3; 0 to 3 on an `idea` or `has_cases`; first is primary).",
                   "type": "array",
                   "maxItems": 3,
                   "items": {
@@ -14331,21 +14174,21 @@
                   "additionalProperties": false
                 },
                 "append_why_it_works": {
-                  "description": "Only reasons the source itself gives, appended to `why_it_works`. Active entries require new quotes in `append_why_it_works_quotes` or `set_why_it_works_quotes`.",
+                  "description": "Only reasons the source itself gives, appended to `why_it_works`. `proven` entries require new quotes in `append_why_it_works_quotes` or `set_why_it_works_quotes`.",
                   "type": "array",
                   "items": {
                     "type": "string"
                   }
                 },
                 "set_why_it_works": {
-                  "description": "Only reasons the source itself gives (replacement list; `[]` with `set_why_it_works_quotes` null to clear). Adding or rewriting points on active entries requires supporting quotes in `set_why_it_works_quotes` or `append_why_it_works_quotes`.",
+                  "description": "Only reasons the source itself gives (replacement list; `[]` with `set_why_it_works_quotes` null to clear). Adding or rewriting points on `proven` entries requires supporting quotes in `set_why_it_works_quotes` or `append_why_it_works_quotes`.",
                   "type": "array",
                   "items": {
                     "type": "string"
                   }
                 },
                 "append_why_it_works_quotes": {
-                  "description": "New verbatim quotes to append to `why_it_works_quotes` (required when appending to `why_it_works` on active entries; cannot combine with `set_why_it_works_quotes`). Same fields as `content.why_it_works_quotes`.",
+                  "description": "New verbatim quotes to append to `why_it_works_quotes` (required when appending to `why_it_works` on `proven` entries; cannot combine with `set_why_it_works_quotes`). Same fields as `content.why_it_works_quotes`.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -14371,7 +14214,7 @@
                   }
                 },
                 "set_why_it_works_quotes": {
-                  "description": "Required on active entries whenever `why_it_works` is present (replacement list, or null to clear when `why_it_works` is empty). Same fields as `content.why_it_works_quotes`.",
+                  "description": "Required on `proven` entries whenever `why_it_works` is present (replacement list, or null to clear when `why_it_works` is empty). Same fields as `content.why_it_works_quotes`.",
                   "type": [
                     "array",
                     "null"
@@ -15087,16 +14930,6 @@
                           "null"
                         ]
                       },
-                      "evidence_level": {
-                        "type": "string",
-                        "enum": [
-                          "L1",
-                          "L2",
-                          "L3",
-                          "L4",
-                          "L5"
-                        ]
-                      },
                       "origin": {
                         "type": "string",
                         "enum": [
@@ -15135,7 +14968,6 @@
                     },
                     "required": [
                       "ref",
-                      "evidence_level",
                       "origin"
                     ],
                     "additionalProperties": false
@@ -15166,16 +14998,6 @@
                         "type": [
                           "string",
                           "null"
-                        ]
-                      },
-                      "evidence_level": {
-                        "type": "string",
-                        "enum": [
-                          "L1",
-                          "L2",
-                          "L3",
-                          "L4",
-                          "L5"
                         ]
                       },
                       "origin": {
@@ -15915,20 +15737,11 @@
                 "knowledge_status": {
                   "type": "string",
                   "enum": [
-                    "draft",
-                    "active",
+                    "idea",
+                    "has_cases",
+                    "proven",
                     "contested",
                     "superseded"
-                  ]
-                },
-                "evidence_level": {
-                  "type": "string",
-                  "enum": [
-                    "L1",
-                    "L2",
-                    "L3",
-                    "L4",
-                    "L5"
                   ]
                 },
                 "conditions": {
@@ -16215,7 +16028,6 @@
                 "summary",
                 "entry_kind",
                 "knowledge_status",
-                "evidence_level",
                 "conditions",
                 "base_version",
                 "version_label",
@@ -16258,8 +16070,9 @@
                 "knowledge_status": {
                   "type": "string",
                   "enum": [
-                    "draft",
-                    "active",
+                    "idea",
+                    "has_cases",
+                    "proven",
                     "contested",
                     "superseded"
                   ]
@@ -16444,20 +16257,11 @@
                 "knowledge_status": {
                   "type": "string",
                   "enum": [
-                    "draft",
-                    "active",
+                    "idea",
+                    "has_cases",
+                    "proven",
                     "contested",
                     "superseded"
-                  ]
-                },
-                "evidence_level": {
-                  "type": "string",
-                  "enum": [
-                    "L1",
-                    "L2",
-                    "L3",
-                    "L4",
-                    "L5"
                   ]
                 },
                 "conditions": {
@@ -16601,7 +16405,6 @@
                 "summary",
                 "entry_kind",
                 "knowledge_status",
-                "evidence_level",
                 "conditions",
                 "quality_report"
               ]
@@ -16636,14 +16439,14 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "Change one of the user's own Quiet Winners playbooks on this self-hosted server (`local_pb_<slug>` files in the local playbooks folder): edit, fork, roll back, or archive it. Spends no credits and never deletes anything. `action` says what to do:\n- `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `change_reason`, a partial `patch`, and `change_type` (not for `CHECK`): edits the content.\n- `fork` with `source_playbook_id` and `change_type`: a copy of another local playbook (official ones live in the cloud version).\n- `rollback` with `private_playbook_id`, `base_version`, and `rollback_to_version`: brings back an earlier text.\n- `archive` with `private_playbook_id`, `base_version`, `archived`, and `change_reason`: archives it, or restores it with `archived` false.\n\nTo create a playbook, or save notes on one, call `save_my_playbook`.\n\nAsk the user before applying changes; never call from scheduled or automated runs. Content edits to a finished playbook, a draft made final, and a fork come back as `pending_verification`, without a `url`: run `verify_my_playbook` to check the text against its source and get the `url`. Tags, status, `my_notes`, `CHECK`, `archive`, `rollback`, and edits to a draft skip that and return `saved`.\n\nKeep the playbook body general and shareable; put user-specific step notes, project-tailored examples, `first_test`, and `runs` inside `my_notes`. Step ids (`id`, such as s1, s2) stay the same across edits, so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.",
+        "local_description": "Change one of the user's own Quiet Winners playbooks on this self-hosted server (`local_pb_<slug>` files in the local playbooks folder): edit, fork, roll back, or archive it. Spends no credits and never deletes anything. `action` says what to do:\n- `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `change_reason`, a partial `patch`, and `change_type` (not for `CHECK`): edits the content.\n- `fork` with `source_playbook_id` and `change_type`: a copy of another local playbook (official ones live in the cloud version).\n- `rollback` with `private_playbook_id`, `base_version`, and `rollback_to_version`: brings back an earlier text.\n- `archive` with `private_playbook_id`, `base_version`, `archived`, and `change_reason`: archives it, or restores it with `archived` false.\n\nTo create a playbook, or save notes on one, call `save_my_playbook`.\n\nAsk the user before applying changes; never call from scheduled or automated runs. Content edits to a `proven` or `contested` playbook, raising one to that status, and forking one come back as `pending_verification`, without a `url`: run `verify_my_playbook` to check the text against its source and get the `url`. Tags, `my_notes`, `CHECK`, `archive`, `rollback`, and edits to any other playbook skip that and return `saved`.\n\nKeep the playbook body general and shareable; put user-specific step notes, project-tailored examples, `first_test`, and `runs` inside `my_notes`. Step ids (`id`, such as s1, s2) stay the same across edits, so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.",
         "local_parameters": {
           "merged_into_playbook_id": "Not used on a self-hosted server: official playbooks live in the Quiet Winners cloud version.",
           "content.official_relations": "Not used on a self-hosted server: official playbooks live in the Quiet Winners cloud version.",
           "patch.set_official_relations": "Not used on a self-hosted server: official playbooks live in the Quiet Winners cloud version.",
           "patch.mark_official_checked": "Not used on a self-hosted server: official playbooks live in the Quiet Winners cloud version.",
-          "content.tags": "Ordered list of 1 to 3 lowercase underscore tag slugs (0 to 3 on drafts; first is primary).",
-          "patch.set_tags": "Optional replacement list of 1 to 3 lowercase underscore tag slugs (0 to 3 on drafts).",
+          "content.tags": "Ordered list of 1 to 3 lowercase underscore tag slugs (0 to 3 on an `idea` or `has_cases`; first is primary).",
+          "patch.set_tags": "Optional replacement list of 1 to 3 lowercase underscore tag slugs (0 to 3 on an `idea` or `has_cases`).",
           "source_playbook_id": "Another local playbook (`local_pb_<slug>`) to fork when `action` is `fork`.",
           "import_key": "Not used on a self-hosted server.",
           "private_playbook_id": "Existing local playbook id (`local_pb_<slug>`). Required for `evolve`, `rollback`, or `archive`.",
@@ -16666,7 +16469,7 @@
       "definition": {
         "name": "verify_my_playbook",
         "title": "Verify a private playbook against its original sources",
-        "description": "Check a saved private Quiet Winners playbook against its original source pages. A finished playbook gets its shareable `url` only here. Spends no credits. `action` says what to do, in this order:\n- `inspect` with `private_playbook_id`, or `private_playbook_ids` for all entries of one article: fetches every public source and looks up each quote word for word on the page it cites. `reviews` has, for each, the draft, a `review_token`, page overviews with matched excerpts, and the quotes that did not match with the closest passage on the page. The 9 review questions, short project briefs, and a `submit_template` to fill in come once. While it answers `fetching`, call it again right away.\n- `read_source` with `private_playbook_id`, `source_ref` and `page` (about 30,000 characters each) or `query`: reads a source in full. Do this for official platform, store, or card rules before answering `q5`, and for any source flagged `possible_unreadable_page`.\n- `submit` with `private_playbook_id`, its `review_token` and the answers to all 9 questions (`checks`). Also takes `accept_closest` (unmatched quotes to replace with that passage), `unreadable_sources` (only pages with no match that you confirmed cannot be read), and fixes in place (`title`, `summary`, `applies_to`, `patch`, `my_notes`), which leave `base_version`, `version_label`, and `content.history` as they are.\n\nOnce every quote on a readable page matches word for word, the playbook is marked verified and its `url` comes back. If the playbook changed after `inspect`, `submit` fails with `PRIVATE_PLAYBOOK_VERSION_CONFLICT`: call `inspect` again.",
+        "description": "Check a saved private Quiet Winners playbook against its original source pages. A `proven` or `contested` playbook gets its shareable `url` only here. Spends no credits. `action` says what to do, in this order:\n- `inspect` with `private_playbook_id`, or `private_playbook_ids` for all entries of one article: fetches every public source and looks up each quote word for word on the page it cites. `reviews` has, for each, the draft, a `review_token`, page overviews with matched excerpts, and the quotes that did not match with the closest passage on the page. The 9 review questions, short project briefs, and a `submit_template` to fill in come once. While it answers `fetching`, call it again right away.\n- `read_source` with `private_playbook_id`, `source_ref` and `page` (about 30,000 characters each) or `query`: reads a source in full. Do this for official platform, store, or card rules before answering `q5`, and for any source flagged `possible_unreadable_page`.\n- `submit` with `private_playbook_id`, its `review_token` and the answers to all 9 questions (`checks`). Also takes `accept_closest` (unmatched quotes to replace with that passage), `unreadable_sources` (only pages with no match that you confirmed cannot be read), and fixes in place (`title`, `summary`, `applies_to`, `patch`, `my_notes`), which leave `base_version`, `version_label`, and `content.history` as they are.\n\nOnce every quote on a readable page matches word for word, the playbook is marked verified and its `url` comes back. If the playbook changed after `inspect`, `submit` fails with `PRIVATE_PLAYBOOK_VERSION_CONFLICT`: call `inspect` again.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -16877,22 +16680,22 @@
               "additionalProperties": false
             },
             "patch": {
-              "description": "Optional fixes to the text, applied in place during `submit` without changing `base_version`, `version_label`, or `content.history`. For a small fix use `update_proof`, `update_steps`, or `update_sources`; keys such as `set_steps` replace the whole field. Status, links between playbooks, and the official base are changed with `update_my_playbook`.",
+              "description": "Optional fixes to the text, applied in place during `submit` without changing `base_version`, `version_label`, or `content.history`. For a small fix use `update_proof`, `update_steps`, or `update_sources`; keys such as `set_steps` replace the whole field. Links between playbooks and the official base are changed with `update_my_playbook`.",
               "type": "object",
               "properties": {
-                "evidence_level": {
-                  "description": "Optional updated evidence level (`L1` through `L5`).",
+                "knowledge_status": {
+                  "description": "Corrected status, when the source does not bear out the one saved: `proven` drops to `has_cases` when no number on the page is this move's own result.",
                   "type": "string",
                   "enum": [
-                    "L1",
-                    "L2",
-                    "L3",
-                    "L4",
-                    "L5"
+                    "idea",
+                    "has_cases",
+                    "proven",
+                    "contested",
+                    "superseded"
                   ]
                 },
                 "set_tags": {
-                  "description": "Optional replacement catalog tag slug list (1 to 3 active, 0 to 3 draft; first is primary).",
+                  "description": "Optional replacement catalog tag slug list (1 to 3; 0 to 3 on an `idea` or `has_cases`; first is primary).",
                   "type": "array",
                   "maxItems": 3,
                   "items": {
@@ -17562,19 +17365,8 @@
                           "null"
                         ]
                       },
-                      "evidence_level": {
-                        "description": "Evidence grade.",
-                        "type": "string",
-                        "enum": [
-                          "L1",
-                          "L2",
-                          "L3",
-                          "L4",
-                          "L5"
-                        ]
-                      },
                       "origin": {
-                        "description": "Source origin.",
+                        "description": "What kind of evidence this is: `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`.",
                         "type": "string",
                         "enum": [
                           "official_doc",
@@ -17616,7 +17408,6 @@
                     },
                     "required": [
                       "ref",
-                      "evidence_level",
                       "origin"
                     ],
                     "additionalProperties": false
@@ -17647,16 +17438,6 @@
                         "type": [
                           "string",
                           "null"
-                        ]
-                      },
-                      "evidence_level": {
-                        "type": "string",
-                        "enum": [
-                          "L1",
-                          "L2",
-                          "L3",
-                          "L4",
-                          "L5"
                         ]
                       },
                       "origin": {
@@ -18235,20 +18016,11 @@
                               "knowledge_status": {
                                 "type": "string",
                                 "enum": [
-                                  "draft",
-                                  "active",
+                                  "idea",
+                                  "has_cases",
+                                  "proven",
                                   "contested",
                                   "superseded"
-                                ]
-                              },
-                              "evidence_level": {
-                                "type": "string",
-                                "enum": [
-                                  "L1",
-                                  "L2",
-                                  "L3",
-                                  "L4",
-                                  "L5"
                                 ]
                               },
                               "tags": {
@@ -18371,8 +18143,7 @@
                             },
                             "required": [
                               "entry_kind",
-                              "knowledge_status",
-                              "evidence_level"
+                              "knowledge_status"
                             ],
                             "additionalProperties": true
                           }
@@ -19118,10 +18889,10 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "Check a saved private Quiet Winners playbook (`local_pb_<slug>`) on this self-hosted server against its original source pages. A finished playbook gets its viewer `url` only here. Spends no credits. `action` says what to do, in this order:\n- `inspect` with `private_playbook_id`, or `private_playbook_ids` for all entries of one article: fetches every public source and looks up each quote word for word on the page it cites. `reviews` has, for each, the draft, a `review_token`, page overviews with matched excerpts, and the quotes that did not match with the closest passage on the page. The 9 review questions, short briefs of local projects, and a `submit_template` to fill in come once. While it answers `fetching`, call it again right away.\n- `read_source` with `private_playbook_id`, `source_ref` and `page` (about 30,000 characters each) or `query`: reads a source in full. Do this for official platform, store, or card rules before answering `q5`, and for any source flagged `possible_unreadable_page`.\n- `submit` with `private_playbook_id`, its `review_token` and the answers to all 9 questions (`checks`). Also takes `accept_closest` (unmatched quotes to replace with that passage), `unreadable_sources` (only pages with no match that you confirmed cannot be read), and fixes in place (`title`, `summary`, `applies_to`, `patch`, `my_notes`), which leave `base_version`, `version_label`, and `content.history` as they are.\n\nOnce every quote on a readable page matches word for word, the playbook is marked verified and its `url` comes back. If the playbook changed after `inspect`, `submit` fails with `PRIVATE_PLAYBOOK_VERSION_CONFLICT`: call `inspect` again.",
+        "local_description": "Check a saved private Quiet Winners playbook (`local_pb_<slug>`) on this self-hosted server against its original source pages. A `proven` or `contested` playbook gets its viewer `url` only here. Spends no credits. `action` says what to do, in this order:\n- `inspect` with `private_playbook_id`, or `private_playbook_ids` for all entries of one article: fetches every public source and looks up each quote word for word on the page it cites. `reviews` has, for each, the draft, a `review_token`, page overviews with matched excerpts, and the quotes that did not match with the closest passage on the page. The 9 review questions, short briefs of local projects, and a `submit_template` to fill in come once. While it answers `fetching`, call it again right away.\n- `read_source` with `private_playbook_id`, `source_ref` and `page` (about 30,000 characters each) or `query`: reads a source in full. Do this for official platform, store, or card rules before answering `q5`, and for any source flagged `possible_unreadable_page`.\n- `submit` with `private_playbook_id`, its `review_token` and the answers to all 9 questions (`checks`). Also takes `accept_closest` (unmatched quotes to replace with that passage), `unreadable_sources` (only pages with no match that you confirmed cannot be read), and fixes in place (`title`, `summary`, `applies_to`, `patch`, `my_notes`), which leave `base_version`, `version_label`, and `content.history` as they are.\n\nOnce every quote on a readable page matches word for word, the playbook is marked verified and its `url` comes back. If the playbook changed after `inspect`, `submit` fails with `PRIVATE_PLAYBOOK_VERSION_CONFLICT`: call `inspect` again.",
         "local_parameters": {
           "private_playbook_id": "Local playbook id (`local_pb_<slug>`) returned by `save_my_playbook`, `update_my_playbook`, or `get_my_playbooks`.",
-          "patch.set_tags": "Optional replacement list of 1 to 3 lowercase underscore tag slugs (0 to 3 on drafts)."
+          "patch.set_tags": "Optional replacement list of 1 to 3 lowercase underscore tag slugs (0 to 3 on an `idea` or `has_cases`)."
         },
         "notices": [],
         "hints": [

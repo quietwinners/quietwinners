@@ -653,13 +653,11 @@ test("PlaybookCardView renders list/grid and detail views with prevalence bars, 
         playbook: {
           ...samplePlaybook,
           tags: [{ key: "programmatic_seo", label: "Programmatic SEO" }],
-          evidenceLevel: "L2",
         },
         detail: {
           content: {
             entry_kind: "tactic",
-            knowledge_status: "active",
-            evidence_level: "L2",
+            knowledge_status: "proven",
             tags: ["programmatic_seo"],
             why_it_works: ["Single-purpose pages capture exact query intent."],
             why_it_works_quotes: [
@@ -1471,7 +1469,6 @@ test("PlaybookCardView handles malformed hand-edited v3 fields, unknown enums, a
   const malformedContent = {
     entry_kind: "future_kind",
     knowledge_status: "superseded",
-    evidence_level: "L9",
     tags: ["future_tag", { bad: true }],
     conditions: { budget: "future_budget", cadence: 42, time_to_results: "future_range" },
     at_a_glance: {
@@ -1974,7 +1971,6 @@ test("PlaybookCardView renders right-aligned itemActionsSlot as a sibling outsid
     title: "Format-Specific Converter Pages",
     summary: "Split one utility into dedicated format-pair landing pages.",
     primaryGoal: "acquisition",
-    evidenceLevel: "L2",
     href: "/playbooks/format-split-pages",
   };
 

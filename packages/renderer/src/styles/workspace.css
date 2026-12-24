@@ -1505,9 +1505,24 @@
   font-weight: 500;
 }
 
-.qw-ui .qw-pb-status-badge[data-knowledge-status="draft"] {
+.qw-ui .qw-pb-status-badge {
   background: var(--qw-surface-muted, #f4f4f5);
   color: var(--qw-ink-muted, #6e6e77);
+}
+
+.qw-ui .qw-pb-status-badge[data-knowledge-status="has_cases"] {
+  background: var(--qw-cta-soft, #f5f3ff);
+  color: var(--qw-cta-text, #4c1d95);
+}
+
+.qw-ui .qw-pb-status-badge[data-knowledge-status="proven"] {
+  background: var(--qw-green-soft, #ebf7ee);
+  color: var(--qw-green-text, #04773b);
+}
+
+.qw-ui .qw-pb-status-badge[data-knowledge-status="contested"] {
+  background: var(--qw-pending-soft, #fdf3d7);
+  color: var(--qw-pending, #8a5a00);
 }
 
 .qw-ui .qw-pb-status-badge[data-knowledge-status="superseded"] {

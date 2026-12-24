@@ -16,17 +16,17 @@ A playbook holds one reusable move for the reader's own product. Never save a br
 
 ## 1. Is it worth saving?
 
-- **Private `draft`**: save the idea as it is; this section is advice.
-- **Private `active`**: say what looks weak (fluff, missing baseline, tied to one brand, survivorship bias) and suggest generalizing, skipping or a `draft`, then respect the user's choice.
-- **Public `active`**: must pass all three baselines and at least one addition, with no red flags.
+- **Private `idea`**: save it as it is; this section is advice.
+- **Private `has_cases` or `proven`**: say what looks weak (fluff, missing baseline, tied to one brand, survivorship bias) and suggest generalizing or skipping, then respect the user's choice.
+- **Public**: only `has_cases` or `proven`, once checked against its sources, and it must pass all three baselines and at least one addition, with no red flags.
 
 **Baselines**: (1) it changes what a builder runs, skips or stops; (2) it rests on something inspectable (docs, live pages, metrics, first-party logs); (3) it is one tactic that works on any reader's product.
 
-**Additions** (at least one): overturns an assumption or shows where it fails; explains a cause that transfers; names a costly trap or a stop-loss; brings `L1`-`L3` data, a verified site or a counter-example.
+**Additions** (at least one): overturns an assumption or shows where it fails; explains a cause that transfers; names a costly trap or a stop-loss; brings an official rule, a test, a measurement, a verified site or a counter-example.
 
-**Red flags** (advise skipping, unless correcting a market-wide belief or stashing a `draft`): generic listicle; big causal claim from one spike or revenue screenshot; restatement with nothing new; disguised pitch; illegal, harmful, account-killing or dead methods.
+**Red flags** (advise skipping, unless correcting a market-wide belief or stashing an `idea`): generic listicle; big causal claim from one spike or revenue screenshot; restatement with nothing new; disguised pitch; illegal, harmful, account-killing or dead methods.
 
-**A test that found no clear difference** does not support the tactic, even when its write-up claims a gain. Leave it out and tell the user why, unless it corrects a market-wide belief (a claim check) or they want to keep it as a `draft`.
+**A test that found no clear difference** does not support the tactic, even when its write-up claims a gain. Leave it out and tell the user why, unless it corrects a market-wide belief (a claim check) or they want it kept anyway: then it is `has_cases`, with the flat numbers in `takeaway`.
 
 ### Risk, in proportion
 
@@ -46,7 +46,7 @@ Ask what the reader does differently afterwards.
 - **They carry something out: `tactic`.** It has `conditions`, `how_to.steps`, and evidence in `proof` (or the user's own `my_notes.runs`).
 - **They stop believing or measuring something: `claim_check`.** It has the belief, what is true, the evidence, and (when stated in the source) where the belief still applies. It has no `conditions`, `skip_if`, `why_it_works`, `flow`, or `how_to`. Its `summary` says in one sentence what to look at instead.
 
-Never invent steps to fill out a claim check. When the source also gives a real procedure, save that as its own tactic and link the two in `related`. Use `claim_check` only for beliefs held across a market or platform. A saved entry keeps its type: when a draft turns out to be the other one, create a new entry and archive the draft.
+Never invent steps to fill out a claim check. When the source also gives a real procedure, save that as its own tactic and link the two in `related`. Use `claim_check` only for beliefs held across a market or platform. A saved entry keeps its type: when one turns out to be the other, create a new entry and archive the old one.
 
 ### Splitting one source
 
@@ -59,8 +59,30 @@ Extract every independent tactic the source supports; never pad.
    - Put only the cases and numbers that prove that entry's own move in each playbook — never pile another tactic's evidence into it.
    - Link entries split from the same source in `related` rather than merging them into one broad entry.
    - *Example*: if a checkout study separately tests guest checkout, removing optional form fields, and showing total cost before checkout, save three playbooks, each with its own test numbers, linked in `related`.
-3. Save as `active` only when both the method and observed results are clear; put passing mentions or unmeasured ideas in `draft`, fold them into a parent tactic, or skip them.
+3. Fold a passing mention into a parent tactic, save it as an `idea`, or skip it.
 4. Check existing playbooks first and route matches to `update_my_playbook`.
+
+### How far is it proven?
+
+`knowledge_status` says it, and readers see it as a pill next to the title. Ask yourself: *which number in the entry did this move itself bring about?*
+
+| Status | What is on record | Example |
+|---|---|---|
+| `idea` | No site is known to do it: someone reasoned it out | A streak counter might bring players back |
+| `has_cases` | A real site does it, with its case in `proof`, and no number is this move's own | Example Puzzle lets visitors finish a round before sign-up |
+| `proven` | A number is this move's own: a controlled test, published before-and-after numbers, or the user's own runs | Example Shop split its traffic: with shipping shown on the cart page, drop-off went from 68% to 59% |
+
+| What the source says | Avoid | Write instead |
+|---|---|---|
+| `Example Puzzle lets visitors play first and has 6,200 daily players.` The number is the whole site's | `proven` | `has_cases` |
+| `Example Calc published 69 calculators.` It counts the work, not what came of it | `proven` | `has_cases` |
+| `A new price, a shorter form and a trial together raised sales 30%.` | `proven` for each of the three | `has_cases` for each, or `proven` for one entry on the whole bundle |
+| `Every shop should show shipping early.` No shop is named that did | `has_cases` | `idea` |
+
+- Most moves from a teardown are `has_cases`: a site's growth comes from everything it did.
+- An official rule quoted in `proof` counts as a case. On a `claim_check` it settles the belief, which makes the entry `proven`.
+- `contested` is for sources that disagree about the tactic as written. When you rewrite around the disputed part, use the status its evidence supports.
+- You set the status: do not ask the user about it or explain it in the entry.
 
 ## 3. Tags and conditions
 
@@ -101,12 +123,12 @@ Write as an experienced builder sharing practical notes with a peer who never sa
 
 - Attach verbatim `quotes` (`{ ref, text, from_image? }`) directly on every field that states outside-source facts: `proof[].quotes`, `why_it_works_quotes`, `comparison_table.quotes`, and `conflicts[].side_a_quotes` / `side_b_quotes`.
 - Copy one continuous sentence per quote, in the source's original language, only as long as needed. Never join passages with "...", quote each list item separately, and keep the punctuation exactly as it appears. A standalone line of data (such as "Click-through rate: 2.4%") counts as a quote. If your page-reading tool caps verbatim quotes shorter, split into multiple quote entries instead of paraphrasing.
-- **Exact source URL match**: every quote's `ref` must point to the exact source page where that verbatim sentence actually appears. Never copy a sentence from a retelling, roundup, or saved transcript and point `ref` to a different product or homepage URL — either cite the retelling page (at <= `L4`) or, when the original page cannot be fetched, pass the exact source passages to the reviewer.
+- **Exact source URL match**: every quote's `ref` must point to the exact source page where that verbatim sentence actually appears. Never copy a sentence from a retelling, roundup, or saved transcript and point `ref` to a different product or homepage URL — either cite the retelling page (as an `author_claim`) or, when the original page cannot be fetched, pass the exact source passages to the reviewer.
 - **Quote public pages only.** What Site Research or a report says is our own wording: state the fact in `takeaway` and name `site_research` or `official_report` in `data_sources`, with no quote and no entry in `sources`. The page links the case to the report on that site.
 - When a number appears only in an image or chart, transcribe the text shown on the image and set `from_image` `true`.
 - Every number and causal claim in `takeaway`, `summary`, `why_it_works`, or `claim_verdict.reasoning` must appear in the attached `quotes`, or in the research a case names in `data_sources`; if it is in neither, leave it out.
 - For official rules with no site case, put the rule quote in `proof` with `subject` set to the platform name. When covering official rules of platforms, card networks, or app stores, state every condition and exception completely (such as price increases vs. decreases, all selectable durations, monthly vs. annual billing, or pause/eligibility limits) — never write half a rule.
-- User-run experiment results belong in `my_notes.runs` without quotes; an `active` tactic backed only by `my_notes.runs` is valid with `proof: []`.
+- User-run experiment results belong in `my_notes.runs` without quotes; a `proven` tactic backed only by `my_notes.runs` is valid with `proof: []`.
 - `[their spam policy](R2)` links words inline to a source (`ref` in parentheses, never a URL). Never write `R1`, `[R1]`, `[Inference]`, or `[Unverified]` in the body: readers never see `ref` ids. Name the source, or who reported an unverified claim, in words ("In its public write-up, Example reported...").
 - Keep schema keys, tag slugs, condition enums, and `[link text](R2)` `ref` ids in ASCII in every language. Wrap code and HTML in backticks.
 
@@ -126,7 +148,7 @@ Write as an experienced builder sharing practical notes with a peer who never sa
 
 Put who did what, the number, and what else happened then in `takeaway`: a reader who has that can weigh the case. `caveat` is for one fact that changes how someone would use the tactic, and most cases have none.
 
-Never write a sentence, or the tail of one, that only says the evidence is thin, in `summary`, `takeaway`, `metric`, `caveat`, or anywhere else: a few people's own words, not true of everyone, cause unproven, effect not measured or published. The page already marks a `draft` as one. When a claim goes further than its source, reword the claim.
+Never write a sentence, or the tail of one, that only says the evidence is thin, in `summary`, `takeaway`, `metric`, `caveat`, or anywhere else: a few people's own words, not true of everyone, cause unproven, effect not measured or published. The page already shows how far an entry is proven. When a claim goes further than its source, reword the claim.
 
 | What you know | Avoid | Write instead |
 |---|---|---|
@@ -162,23 +184,14 @@ Write like a teammate, not a marketing deck:
 
 - **`proof`**: results first, then `reference` rows. `metric` is a result of this tactic, never overall site traffic; without one, leave it out. Report what the site actually did, even if your steps improve on it. On a `claim_check`, `cautionary` speaks against the belief, `positive` for it, and one site is enough when the belief is market-wide.
 - **`claim_verdict`**: `statement` uses the words people say; `verdict` must be one of `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`; `reasoning` explains what is true and adds to the title (never just "false", since the page shows both side by side); `exceptions` appears only when the source gives one. `at_a_glance.best_for` names who tends to make this mistake.
-- **Status**: use `contested` only when sources disagree about the tactic as written; if you rewrote around the disputed part, use `active`.
 
 ## 5. Evidence and sources
 
-| Level | Meaning | `origin` |
-|---|---|---|
-| `L1` | Official rules, specs, docs | `official_doc` (enforced) |
-| `L2` | Controlled test or large study | `controlled_test`, `observed_external` |
-| `L3` | First-party data, outside measurement, reproducible workflow | `first_party_internal` or `observed_external` (enforced) |
-| `L4` | One author's claim | `author_claim` |
-| `L5` | Synthesis or deduction | `synthesis` |
-
-Grade the core conclusion, not the best source on the page. Keep pure `L5` tactics in `draft`. A `claim_check` with only `L4` or `L5` sources stays in `draft` until it has two of them.
+`origin` says what kind of evidence a source is. A tactic that rests only on `synthesis` is an `idea`. A `claim_check` that rests only on `author_claim` and `synthesis` needs two such sources to be `proven`.
 
 Readers see a source's `title`: copy it from the page (or the first line of a post that has none), leave it out when you cannot, and never make one up from the URL.
 
-**Primary sources.** Cite where the evidence first appeared. An AI summary, a chat export, or notes about someone else's article point to that article: open it and cite it, never the summary. A published retelling (a digest, roundup, curated test library, or news write-up) points to an original: open it and take the numbers, quotes, and the author's own conclusions from there. Where the two differ, the original wins. If the original cannot be opened, cite the retelling at no higher than `L4` and name what it retells in `sources[].note`. The user's own results stay first-party sources in `my_notes.runs`.
+**Primary sources.** Cite where the evidence first appeared. An AI summary, a chat export, or notes about someone else's article point to that article: open it and cite it, never the summary. A published retelling (a digest, roundup, curated test library, or news write-up) points to an original: open it and take the numbers, quotes, and the author's own conclusions from there. Where the two differ, the original wins. If the original cannot be opened, cite the retelling as an `author_claim` and name what it retells in `sources[].note`. The user's own results stay first-party sources in `my_notes.runs`.
 
 Check every outside source for these six issues and record what you find in `sources[].note`, which readers never see. Only what changes what a reader does goes into the playbook itself: a concrete fact about the case in `proof[].caveat` (`Example Calc already had 40,000 newsletter readers.`), and who should skip it or what to watch out for in `skip_if` or a `caution`:
 
@@ -187,7 +200,7 @@ Check every outside source for these six issues and record what you find in `sou
 3. Mixed attribution: undisclosed ads, seeding, or press; check the author's other posts only when SKILL.md Step 1's follow-up check applies.
 4. Commercial interest: sells a tool, course, agency, or slot.
 5. Missing denominators: relative lifts or gross revenue without baseline, churn, refunds, or spend.
-6. Age and drift: open the official page the source cites; when it changed after publication, write the steps to the current version. A tactic that depends on a platform's ranking, ad auction, store review, or policy needs a source from the last two years or the platform's current page; with neither, keep it as a `draft` or skip it.
+6. Age and drift: open the official page the source cites; when it changed after publication, write the steps to the current version. A tactic that depends on a platform's ranking, ad auction, store review, or policy needs a source from the last two years or the platform's current page; with neither, skip it or keep it as an `idea`.
 
 ## 6. Examples
 
@@ -198,7 +211,7 @@ A tactic (`title` and `summary` are top-level arguments; the JSON below is `cont
 
 ```json
 {
-  "entry_kind": "tactic", "knowledge_status": "active", "evidence_level": "L4",
+  "entry_kind": "tactic", "knowledge_status": "proven",
   "tags": ["free_tools", "programmatic_seo"],
   "conditions": { "budget": "zero_budget", "cadence": "one_off", "team_size": "solo", "time_to_results": "mid_term" },
   "at_a_glance": {
@@ -257,7 +270,7 @@ A tactic (`title` and `summary` are top-level arguments; the JSON below is `cont
   },
   "sources": [{
     "ref": "R1", "title": "How we replaced guides with calculators", "author": "Author", "publisher": "Example Blog",
-    "url": "https://example.com/post", "evidence_level": "L4", "origin": "author_claim",
+    "url": "https://example.com/post", "origin": "author_claim",
     "published_at": "2026-10-01", "verified_at": "2026-12-01",
     "note": "Author sells a related invoicing tool."
   }]
@@ -271,7 +284,7 @@ A claim check (`title` and `summary` are top-level arguments; the JSON below is 
 
 ```json
 {
-  "entry_kind": "claim_check", "knowledge_status": "active", "evidence_level": "L2",
+  "entry_kind": "claim_check", "knowledge_status": "proven",
   "tags": ["analytics"],
   "at_a_glance": { "best_for": "Teams that report page views as growth" },
   "claim_verdict": {
@@ -294,7 +307,7 @@ A claim check (`title` and `summary` are top-level arguments; the JSON below is 
   ],
   "sources": [{
     "ref": "R1", "title": "What our redesign did to the numbers", "author": "Author", "publisher": "Example Blog",
-    "url": "https://example.com/redesign", "evidence_level": "L2", "origin": "controlled_test",
+    "url": "https://example.com/redesign", "origin": "controlled_test",
     "published_at": "2026-09-12", "verified_at": "2026-12-01"
   }]
 }
@@ -305,7 +318,7 @@ A claim check (`title` and `summary` are top-level arguments; the JSON below is 
 Set the source aside and read the draft in the target language as a peer seeing it for the first time:
 
 1. **Natural voice and fresh title**: Does every field read like natural, plain prose written directly in this language — free of translated phrasing, jargon, or repeated templates from earlier entries? Was `title` drafted freshly from this language's body?
-2. **Honest and self-contained**: Are results credited only where the source credits them, and does every `proof` row make sense without opening the source or decoding internal version names? Is every `caveat` a concrete fact about its case? Delete any line, there or elsewhere, that only says the evidence is thin.
+2. **Honest and self-contained**: Are results credited only where the source credits them, and does every `proof` row make sense without opening the source or decoding internal version names? Is every `caveat` a concrete fact about its case? Delete any line, there or elsewhere, that only says the evidence is thin. If the status is `proven`, point to the number that is this move's own; if you cannot, it is `has_cases`.
 3. **Clean separation and examples**: Are steps strictly how-to with no retold source facts or invented numbers, and is everything from the user's project profile, words, or data in `my_notes` rather than the playbook body? Does every step that asks the reader to write copy, lay out a page, or paste code carry one short example?
 4. **Numbers that line up sit in a table**: Count the pairs in every case, supporting ones too. Are three or more still in a sentence? Does `summary`, `takeaway`, or `caveat` repeat a table number besides the headline pair? Move those into the table.
 5. **Clean structure and sources**: No steps or conditions inside a `claim_check`, no unbacked numbers or claims, and no contradictions across fields or sources.

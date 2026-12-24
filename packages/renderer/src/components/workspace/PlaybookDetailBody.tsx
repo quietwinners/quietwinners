@@ -65,6 +65,7 @@ import {
   TagPills,
 } from "./PlaybookDetailParts.js";
 import { PlaybookStatsPanel } from "./PlaybookStatsPanel.js";
+import { PlaybookStatusBadge } from "./PlaybookStatusBadge.js";
 import { joinClasses, WorkspaceMarkdown } from "./WorkspacePrimitives.js";
 
 export function PlaybookDetailBody({
@@ -82,6 +83,7 @@ export function PlaybookDetailBody({
   onInspect,
   projectFitSlot,
   headerActionsSlot,
+  statusBadgeSlot,
   statusSelectorSlot,
   actionBridgeSlot,
   accessNoticeSlot,
@@ -446,12 +448,8 @@ export function PlaybookDetailBody({
                     {t("workspace.playbooks.risingSites", { count: risingSites })}
                   </span>
                 ) : null}
-                {status === "draft" || status === "superseded" ? (
-                  <span className="qw-pb-status-badge" data-knowledge-status={status}>
-                    {resolveEnumLabel(messages, t, "workspace.playbooks.knowledgeStatus", status)}
-                  </span>
-                ) : null}
                 <TagPills tags={tags} customTags={asTextList(playbook.customTags)} />
+                {statusBadgeSlot ?? <PlaybookStatusBadge status={status} />}
               </div>
               {updated ? (
                 <span className="qw-pb-ver-meta">

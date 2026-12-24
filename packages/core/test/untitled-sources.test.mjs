@@ -17,7 +17,6 @@ const SOURCE = {
   author: "Sam Example",
   publisher: "Example Weekly",
   url: "https://weekly.example/game",
-  evidence_level: "L4",
   origin: "author_claim",
   published_at: "2026-12-01",
   verified_at: "2026-12-20",
@@ -26,8 +25,7 @@ const { title: _title, ...UNTITLED } = SOURCE;
 
 const content = (...sources) => ({
   entry_kind: "tactic",
-  knowledge_status: "draft",
-  evidence_level: "L4",
+  knowledge_status: "idea",
   tags: [],
   why_it_works: ["People paste their score into group chats."],
   sources,
@@ -96,7 +94,7 @@ describe("a source without a title", () => {
       renderPlaybookMarkdown("Scores to paste", "One line.", check(source).content)
         .split("\n")
         .find((line) => line.startsWith("- **[R1]**"));
-    const rest = "Sam Example (Example Weekly, L4, published 2026-12-01, verified 2026-12-20) | https://weekly.example/game";
+    const rest = "Sam Example (Example Weekly, published 2026-12-01, verified 2026-12-20) | https://weekly.example/game";
     assert.equal(sourceLine(UNTITLED), `- **[R1]** ${rest}`);
     assert.equal(sourceLine(SOURCE), `- **[R1]** How one game spread - ${rest}`);
   });

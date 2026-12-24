@@ -48,7 +48,7 @@ async function call(name, args) {
 const field = (out, path) => out.error?.data?.fields?.find((f) => f.path === path)?.problem;
 
 const caseOf = (extra) => ({ subject: "Example Calc", outcome: "positive", takeaway: "Free calculators brought most visits.", quotes: [], ...extra });
-const draft = (proof) => ({ entry_kind: "tactic", knowledge_status: "draft", evidence_level: "L4", tags: [], notes: "An early idea.", proof });
+const draft = (proof) => ({ entry_kind: "tactic", knowledge_status: "idea", tags: [], notes: "An early idea.", proof });
 
 describe("a website has one name", () => {
   it("in the plan, in direct data and for a rival; the old names are unknown parameters", async () => {
@@ -111,7 +111,7 @@ describe("a website has one name", () => {
   });
 
   it("is read from a file a person wrote under either name", async () => {
-    const yaml = (name) => `title: Written by hand ${name}\nsummary: A file from an editor.\ncontent:\n  entry_kind: tactic\n  knowledge_status: draft\n  evidence_level: L4\n  tags: []\n  proof:\n    - subject: Example\n      ${name}: hand.example.com\n      outcome: positive\n      takeaway: It worked.\n      quotes: []\n`;
+    const yaml = (name) => `title: Written by hand ${name}\nsummary: A file from an editor.\ncontent:\n  entry_kind: tactic\n  knowledge_status: idea\n  tags: []\n  proof:\n    - subject: Example\n      ${name}: hand.example.com\n      outcome: positive\n      takeaway: It worked.\n      quotes: []\n`;
     for (const name of ["site", "host"]) {
       writeFileSync(join(dir, "playbooks", `by-hand-${name}.yaml`), yaml(name));
       const { playbook } = (await call("get_my_playbooks", { private_playbook_id: `local_pb_by-hand-${name}` })).value;
@@ -127,7 +127,7 @@ describe("a website has one name", () => {
   it("is what an error calls it, in its message as well as in the issues", async () => {
     writeFileSync(
       join(dir, "playbooks", "wrong-type.yaml"),
-      "title: Wrong type\nsummary: x\ncontent:\n  entry_kind: tactic\n  knowledge_status: draft\n  evidence_level: L4\n  tags: []\n  proof:\n    - subject: Example\n      site: [1, 2]\n      outcome: positive\n      takeaway: It worked.\n      quotes: []\n",
+      "title: Wrong type\nsummary: x\ncontent:\n  entry_kind: tactic\n  knowledge_status: idea\n  tags: []\n  proof:\n    - subject: Example\n      site: [1, 2]\n      outcome: positive\n      takeaway: It worked.\n      quotes: []\n",
     );
     const refused = await call("update_my_playbook", {
       action: "evolve",
@@ -146,7 +146,7 @@ describe("a website has one name", () => {
   it("leaves the whole hand-written text out when only some sections are asked for", async () => {
     writeFileSync(
       join(dir, "playbooks", "own-words.md"),
-      "---\ntitle: Own words\nsummary: Notes in Markdown.\ncontent:\n  entry_kind: tactic\n  knowledge_status: draft\n  evidence_level: L4\n  tags: []\n  proof: []\n---\n\nA paragraph only this file has.\n",
+      "---\ntitle: Own words\nsummary: Notes in Markdown.\ncontent:\n  entry_kind: tactic\n  knowledge_status: idea\n  tags: []\n  proof: []\n---\n\nA paragraph only this file has.\n",
     );
     const read = async (fields) => (await call("get_my_playbooks", { private_playbook_id: "local_pb_own-words", ...(fields ? { fields } : {}) })).value.playbook;
     assert.match((await read()).body_markdown, /only this file has/);

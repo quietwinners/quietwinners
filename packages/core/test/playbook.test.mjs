@@ -60,8 +60,7 @@ import {
 function validActiveContent(overrides = {}) {
   return {
     entry_kind: "tactic",
-    knowledge_status: "active",
-    evidence_level: "L3",
+    knowledge_status: "proven",
     tags: ["free_tools", "programmatic_seo"],
     conditions: {
       budget: "zero_budget",
@@ -132,7 +131,6 @@ function validActiveContent(overrides = {}) {
         author: "Jamie Founder",
         publisher: "Indie Growth Notes",
         url: "https://example.com/posts/free-calculators?utm_source=twitter&ref=hn",
-        evidence_level: "L3",
         origin: "first_party_internal",
         published_at: "2026-09",
         date_note: "Blog post shows month and year only.",
@@ -228,8 +226,7 @@ describe("@quietwinners/core/playbook engine", () => {
     // Public draft playbooks do not require quotes or trigger ORPHAN_SOURCE on synthesis notes.
     const publicDraft = {
       entry_kind: "tactic",
-      knowledge_status: "draft",
-      evidence_level: "L2",
+      knowledge_status: "idea",
       tags: ["programmatic_seo"],
       at_a_glance: { best_for: "Converters and calculators" },
       why_it_works: ["Shared browser-side engines keep per-page hosting near zero."],
@@ -243,7 +240,6 @@ describe("@quietwinners/core/playbook engine", () => {
           publisher: "Internal Notes",
           url: null,
           locator: "Research notes",
-          evidence_level: "L2",
           origin: "synthesis",
           published_at: null,
           date_note: "Ongoing synthesis",
@@ -275,7 +271,6 @@ describe("@quietwinners/core/playbook engine", () => {
           author: "Someone",
           publisher: "Internal",
           url: null,
-          evidence_level: "L4",
           origin: "author_claim",
           published_at: null,
           verified_at: "2026-12-12",
@@ -306,11 +301,65 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(res.quality_report.warnings.length, 0);
   });
 
-  test("allows lightweight draft captures while requiring complete fields for active, contested, and superseded", () => {
+  test("lets a private case be as rough as an idea, and asks a public one for all its parts", () => {
+    const at = { title: "Play first", summary: "Let visitors play first.", todayIso: "2026-12-24" };
+    const codes = (content, scope) =>
+      validatePlaybookContent(content, { ...at, scope })
+        .issues.filter((i) => i.severity === "error")
+        .map((i) => `${i.code} ${i.path}`);
+    const whole = (knowledge_status) => validActiveContent({ knowledge_status });
+    const rough = (knowledge_status) => ({
+      entry_kind: "tactic",
+      knowledge_status,
+      proof: [{ subject: "Example Puzzle", outcome: "reference", takeaway: "Lets visitors play first." }],
+    });
+    assert.deepEqual(codes(rough("idea"), "private"), []);
+    assert.deepEqual(codes(rough("has_cases"), "private"), []);
+    const missing = [
+      "REQUIRED_FIELD content.tags",
+      "INCOMPLETE_PLAYBOOK content.at_a_glance",
+      "INCOMPLETE_PLAYBOOK content.how_to.steps",
+      "MISSING_QUOTES content.proof[0].quotes",
+      "INCOMPLETE_PLAYBOOK content.proof",
+    ];
+    assert.deepEqual(codes(rough("proven"), "private"), missing);
+    assert.deepEqual(
+      codes(rough("has_cases"), "public").filter((code) => !/sources|history/.test(code)),
+      missing,
+    );
+    for (const status of ["has_cases", "proven"]) assert.deepEqual(codes(whole(status), "public"), [], status);
+    // A source that nothing cites is a mistake in public and a leftover in private.
+    const spare = { ...whole("has_cases").sources[0], ref: "R9", url: "https://example.com/spare" };
+    const withSpare = { ...whole("has_cases"), sources: [...whole("has_cases").sources, spare] };
+    assert.ok(codes(withSpare, "public").some((code) => code.startsWith("ORPHAN_SOURCE")));
+    assert.equal(validatePlaybookContent(withSpare, { ...at, scope: "private" }).quality_report.warnings.length, 0);
+  });
+
+  test("files has_cases without a case as an idea, in private only", () => {
+    const at = { title: "Play first", summary: "Let visitors play first.", todayIso: "2026-12-24" };
+    const bare = { entry_kind: "tactic", knowledge_status: "has_cases", notes: "Someone must do this." };
+    const filed = validatePlaybookContent(bare, { ...at, scope: "private" });
+    assert.equal(filed.content.knowledge_status, "idea");
+    assert.deepEqual(filed.normalizations, [{ field: "content.knowledge_status", from: "has_cases", to: "idea" }]);
+    // A run of the user's own, or the table a claim check rests on, is something to show.
+    const kept = [
+      validatePlaybookContent(bare, { ...at, scope: "private", hasOwnRunEvidence: true }),
+      validatePlaybookContent(
+        { ...bare, entry_kind: "claim_check", comparison_table: { columns: ["Page", "Sign-ups"], rows: [{ cells: ["A", "94"] }, { cells: ["B", "96"] }] } },
+        { ...at, scope: "private" },
+      ),
+    ];
+    assert.deepEqual(kept.map((res) => res.content.knowledge_status), ["has_cases", "has_cases"]);
+    // The other way round is left alone: an entry never claims more than it was given.
+    const modest = validatePlaybookContent(validActiveContent({ knowledge_status: "idea" }), { ...at, scope: "private" });
+    assert.deepEqual([modest.content.knowledge_status, modest.normalizations], ["idea", []]);
+    assert.equal(validatePlaybookContent(bare, { ...at, scope: "public" }).content.knowledge_status, "has_cases");
+  });
+
+  test("allows quick ideas while requiring complete fields for proven, contested, and superseded", () => {
     const draft = {
       entry_kind: "tactic",
-      knowledge_status: "draft",
-      evidence_level: "L4",
+      knowledge_status: "idea",
       tags: ["content_marketing"],
       why_it_works: ["Short rough capture idea."],
       proof: [],
@@ -322,7 +371,6 @@ describe("@quietwinners/core/playbook engine", () => {
           author: "Founder",
           publisher: "Blog",
           url: "https://example.com/quick-post",
-          evidence_level: "L4",
           origin: "author_claim",
           published_at: "2026-12-01",
           verified_at: "2026-12-12",
@@ -336,7 +384,7 @@ describe("@quietwinners/core/playbook engine", () => {
     const draftRes = validatePlaybookContent(draft, { title: "Quick Draft", scope: "private" });
     assert.equal(draftRes.ok, true, JSON.stringify(draftRes.issues));
 
-    const activeMissing = { ...draft, knowledge_status: "active" };
+    const activeMissing = { ...draft, knowledge_status: "proven" };
     const activeRes = validatePlaybookContent(activeMissing, { title: "Incomplete Active", scope: "private" });
     assert.equal(activeRes.ok, false);
     assert.ok(activeRes.issues.some((i) => i.path === "content.at_a_glance"));
@@ -421,7 +469,6 @@ describe("@quietwinners/core/playbook engine", () => {
             author: "Taylor",
             publisher: "Second Blog",
             url: "https://second.example.com/calc",
-            evidence_level: "L3",
             origin: "first_party_internal",
             published_at: "2026-11-15",
             verified_at: "2026-12-12",
@@ -576,7 +623,7 @@ describe("@quietwinners/core/playbook engine", () => {
     );
     assert.equal(report.ok, true, JSON.stringify(report.issues));
     assert.equal(report.total_playbooks, 2);
-    assert.equal(report.active_count, 2);
+    assert.equal(report.proven_count, 2);
     assert.deepEqual(report.stale_ids, ["local_pb_stale"]);
 
     // One record stored without `proof` and `sources` is reported; it does not abort the audit for the rest.
@@ -723,7 +770,7 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(sup.ok, true);
     const revived = applyPlaybookEvolutionPatch(
       sup.content,
-      { knowledge_status: "active", set_superseded: null },
+      { knowledge_status: "proven", set_superseded: null },
       { action: "REFINE", changeReason: "Revived with updated workflow", todayIso: "2026-12-13T00:00:00Z" },
     );
     assert.equal(revived.ok, true);
@@ -1171,12 +1218,11 @@ describe("@quietwinners/core/playbook engine", () => {
     }
   });
 
-  test("enforces three-tier admission gates across Tier 1 private draft, Tier 2 private active, and Tier 3 public strict", () => {
+  test("enforces three-tier admission gates across Tier 1 private idea, Tier 2 private proven, and Tier 3 public strict", () => {
     // ---- Tier 1: private + draft (zero-friction inbox) ----
     const minimalDraft = {
       entry_kind: "tactic",
-      knowledge_status: "draft",
-      evidence_level: "L4",
+      knowledge_status: "idea",
       notes: "Saw a founder enforce input and output moderation before accepting card payments.",
     };
     const tier1Ok = validatePlaybookContent(minimalDraft, {
@@ -1195,8 +1241,7 @@ describe("@quietwinners/core/playbook engine", () => {
     const emptyDraft = validatePlaybookContent(
       {
         entry_kind: "tactic",
-        knowledge_status: "draft",
-        evidence_level: "L4",
+        knowledge_status: "idea",
       },
       { title: "Empty Draft", scope: "private", todayIso: "2026-12-13" },
     );
@@ -1208,15 +1253,13 @@ describe("@quietwinners/core/playbook engine", () => {
     const draftWithUncitedSrc = validatePlaybookContent(
       {
         entry_kind: "tactic",
-        knowledge_status: "draft",
-        evidence_level: "L3",
+        knowledge_status: "idea",
         notes: "Internal benchmark note without inline citation.",
         sources: [
           {
             ref: "R1",
             title: "My Billing Test",
             url: null,
-            evidence_level: "L3",
             origin: "first_party_internal",
             published_at: null,
           },
@@ -1234,8 +1277,7 @@ describe("@quietwinners/core/playbook engine", () => {
     const draftDanglingAndSecret = validatePlaybookContent(
       {
         entry_kind: "tactic",
-        knowledge_status: "draft",
-        evidence_level: "L4",
+        knowledge_status: "idea",
         notes: `Cites missing [source](R9) and leaks ${["sk", "live", "1234567890abcdef1234"].join("_")}`,
       },
       { title: "Unsafe Draft", scope: "private", todayIso: "2026-12-13" },
@@ -1248,8 +1290,7 @@ describe("@quietwinners/core/playbook engine", () => {
     // No-case pure methodology (empty proof) with auto-filled first-party source and warning-level ORPHAN_SOURCE.
     const privateActiveFirstParty = {
       entry_kind: "tactic",
-      knowledge_status: "active",
-      evidence_level: "L3",
+      knowledge_status: "proven",
       tags: ["content_moderation", "payment_risk"],
       conditions: {
         budget: "zero_budget",
@@ -1283,7 +1324,6 @@ describe("@quietwinners/core/playbook engine", () => {
           ref: "R1",
           title: "Launch Guardrail Log",
           url: null,
-          evidence_level: "L3",
           origin: "first_party_internal",
           published_at: null,
         },
@@ -1291,7 +1331,6 @@ describe("@quietwinners/core/playbook engine", () => {
           ref: "R2",
           title: "Synthesis Note",
           url: null,
-          evidence_level: "L5",
           origin: "synthesis",
           published_at: null,
         },
@@ -1320,7 +1359,7 @@ describe("@quietwinners/core/playbook engine", () => {
       todayIso: "2026-12-13T12:00:00.000Z",
     });
     assert.equal(tier2NoEvidence.ok, false);
-    assert.ok(tier2NoEvidence.issues.some((i) => i.code === "INCOMPLETE_ACTIVE_PLAYBOOK" && i.path === "content.proof"));
+    assert.ok(tier2NoEvidence.issues.some((i) => i.code === "INCOMPLETE_PLAYBOOK" && i.path === "content.proof"));
 
     // Non-string source scalars must still be rejected rather than silently auto-filled.
     const tier2BadScalar = validatePlaybookContent(
@@ -1332,7 +1371,6 @@ describe("@quietwinners/core/playbook engine", () => {
             title: "Bad Scalar Log",
             author: 123,
             url: null,
-            evidence_level: "L3",
             origin: "first_party_internal",
             published_at: null,
             verified_at: 20261213,
@@ -1935,8 +1973,7 @@ describe("@quietwinners/core/playbook engine", () => {
   test("keeps claim checks free of work to carry out, and tactics free of verdicts", () => {
     const claim = {
       entry_kind: "claim_check",
-      knowledge_status: "active",
-      evidence_level: "L2",
+      knowledge_status: "proven",
       tags: ["analytics"],
       at_a_glance: { best_for: "Teams that report page views as growth" },
       claim_verdict: {
@@ -1979,7 +2016,7 @@ describe("@quietwinners/core/playbook engine", () => {
 
     // A correction without evidence is not finished.
     const bare = validatePlaybookContent({ ...claim, proof: [] }, opts);
-    assert.ok(bare.issues.some((i) => i.code === "INCOMPLETE_ACTIVE_PLAYBOOK" && i.path === "content.proof"));
+    assert.ok(bare.issues.some((i) => i.code === "INCOMPLETE_PLAYBOOK" && i.path === "content.proof"));
 
     const md = renderPlaybookMarkdown("Page views are not growth", "Look at sign-ups instead.", ok.content);
     assert.match(md, /- \*\*What is true:\*\* Page views count loads/);
@@ -2242,23 +2279,26 @@ describe("@quietwinners/core/playbook engine", () => {
 
   test("checks duplicates on what a playbook was distilled from, not on references many share", () => {
     const content = {
-      evidence_level: "L2",
       sources: [
-        { ref: "R1", url: "https://blog.example.com/trial-test?utm_source=x", origin: "controlled_test", evidence_level: "L2" },
-        { ref: "R2", url: "https://founder.example.com/post", origin: "author_claim", evidence_level: "L4" },
-        { ref: "R3", url: "https://docs.payments.example/trials", origin: "official_doc", evidence_level: "L1" },
-        { ref: "R4", url: "https://app.example.com/pricing", origin: "observed_external", evidence_level: "L3" },
-        { ref: "R5", url: "https://research.example.org/study", origin: "observed_external", evidence_level: "L2" },
-        { ref: "R6", url: null, origin: "first_party_internal", evidence_level: "L3", locator: "Launch notes" },
+        { ref: "R1", url: "https://blog.example.com/trial-test?utm_source=x", origin: "controlled_test" },
+        { ref: "R2", url: "https://founder.example.com/post", origin: "author_claim" },
+        { ref: "R3", url: "https://docs.payments.example/trials", origin: "official_doc" },
+        { ref: "R4", url: "https://app.example.com/pricing", origin: "observed_external" },
+        { ref: "R5", url: "https://research.example.org/study", origin: "observed_external" },
+        { ref: "R6", url: null, origin: "first_party_internal", locator: "Launch notes" },
       ],
     };
     assert.deepEqual(playbookDedupeSourceUrls(content), [
       "https://blog.example.com/trial-test",
       "https://founder.example.com/post",
+    ]);
+    // With no write-up to go by, the pages seen live count, and after them the official docs.
+    const from = (...kinds) => playbookDedupeSourceUrls({ sources: content.sources.filter((src) => kinds.includes(src.origin)) });
+    assert.deepEqual(from("official_doc", "observed_external"), [
+      "https://app.example.com/pricing",
       "https://research.example.org/study",
     ]);
-    // An entry graded L1 rests on the official doc, so that doc counts for it.
-    assert.ok(playbookDedupeSourceUrls({ ...content, evidence_level: "L1" }).includes("https://docs.payments.example/trials"));
+    assert.deepEqual(from("official_doc"), ["https://docs.payments.example/trials"]);
     assert.deepEqual(playbookDedupeSourceUrls(null), []);
 
     const existing = [
@@ -2266,8 +2306,7 @@ describe("@quietwinners/core/playbook engine", () => {
     ];
     // Sharing only an official doc and a live page is not a duplicate.
     const other = {
-      evidence_level: "L4",
-      sources: [content.sources[2], content.sources[3], { ref: "R3", url: "https://another.example.com/case", origin: "author_claim", evidence_level: "L4" }],
+      sources: [content.sources[2], content.sources[3], { ref: "R3", url: "https://another.example.com/case", origin: "author_claim" }],
     };
     assert.equal(
       detectDuplicatePlaybook({ title: "Remind trial users before the first charge", source_urls: playbookDedupeSourceUrls(other) }, existing),
@@ -2291,7 +2330,6 @@ describe("@quietwinners/core/playbook engine", () => {
       author: "Jamie Founder",
       publisher: "Indie Growth Notes",
       url: "https://example.com/posts/free-calculators",
-      evidence_level: "L4",
       origin: "author_claim",
       published_at: "2026-09-14",
       verified_at: "2026-12-12",
@@ -2354,8 +2392,7 @@ describe("@quietwinners/core/playbook engine", () => {
     // 1. Single-source L4/L5 active claim_check is rejected; 2 sources passes; draft with 1 source passes.
     const singleSourceClaim = {
       entry_kind: "claim_check",
-      knowledge_status: "active",
-      evidence_level: "L4",
+      knowledge_status: "proven",
       tags: ["analytics"],
       at_a_glance: { best_for: "Teams relying on a single founder post" },
       claim_verdict: {
@@ -2378,7 +2415,6 @@ describe("@quietwinners/core/playbook engine", () => {
           author: "Alex",
           publisher: "X",
           url: "https://example.com/post-1",
-          evidence_level: "L4",
           origin: "author_claim",
           published_at: "2026-10-01",
           verified_at: "2026-12-12",
@@ -2387,10 +2423,10 @@ describe("@quietwinners/core/playbook engine", () => {
     };
     const claimFail = validatePlaybookContent(singleSourceClaim, { title: "Trial Length Claim", scope: "private" });
     assert.equal(claimFail.ok, false);
-    assert.ok(claimFail.issues.some((i) => i.code === "INCOMPLETE_ACTIVE_PLAYBOOK" && i.path === "content.sources"));
+    assert.ok(claimFail.issues.some((i) => i.code === "INCOMPLETE_PLAYBOOK" && i.path === "content.sources"));
 
     const claimDraftOk = validatePlaybookContent(
-      { ...singleSourceClaim, knowledge_status: "draft" },
+      { ...singleSourceClaim, knowledge_status: "idea" },
       { title: "Trial Length Claim Draft", scope: "private" },
     );
     assert.equal(claimDraftOk.ok, true, JSON.stringify(claimDraftOk.issues));
@@ -2406,7 +2442,6 @@ describe("@quietwinners/core/playbook engine", () => {
             author: "Sam",
             publisher: "Blog",
             url: "https://example.org/post-2",
-            evidence_level: "L4",
             origin: "author_claim",
             published_at: "2026-11-01",
             verified_at: "2026-12-12",
@@ -2753,22 +2788,20 @@ describe("@quietwinners/core/playbook review regression coverage", () => {
     assert.ok(appendWithId.issues.some((i) => i.code === "INVALID_FIELD" && i.path === "patch.append_steps[0].id"));
   });
 
-  test("blocks single-source L4/L5 claim_check bypasses (inflated level, duplicate URL, unquoted second source)", () => {
+  test("asks for a second source when a proven claim_check rests on one author (duplicate URL, unquoted second source)", () => {
     const baseSource = {
       ref: "R1",
       title: "Author blog post",
       author: "Founder",
       publisher: "Blog",
       url: "https://example.com/myth-post?utm_source=x",
-      evidence_level: "L4",
       origin: "author_claim",
       published_at: "2026-10-01",
       verified_at: "2026-12-14",
     };
     const makeClaim = (overrides) => ({
       entry_kind: "claim_check",
-      knowledge_status: "active",
-      evidence_level: "L4",
+      knowledge_status: "proven",
       tags: ["analytics"],
       at_a_glance: { best_for: "Teams testing the myth" },
       claim_verdict: {
@@ -2789,14 +2822,32 @@ describe("@quietwinners/core/playbook review regression coverage", () => {
       ...overrides,
     });
 
-    // 1. Inflating top-level evidence_level to L2 while sole source is L4 must still be rejected.
-    const inflatedLevel = validatePlaybookContent(makeClaim({ evidence_level: "L2" }), {
-      title: "Inflated Level Myth",
+    // 1. One author alone does not prove it, and the message says which status fits instead.
+    const oneAuthor = validatePlaybookContent(makeClaim({}), {
+      title: "One Author Myth",
       scope: "private",
       todayIso: "2026-12-14",
     });
-    assert.equal(inflatedLevel.ok, false);
-    assert.ok(inflatedLevel.issues.some((i) => i.code === "INCOMPLETE_ACTIVE_PLAYBOOK" && i.path === "content.sources"));
+    assert.equal(oneAuthor.ok, false);
+    assert.match(
+      oneAuthor.issues.find((i) => i.code === "INCOMPLETE_PLAYBOOK" && i.path === "content.sources")?.message ?? "",
+      /With one, its status is has_cases\.$/,
+    );
+    const asCases = validatePlaybookContent(makeClaim({ knowledge_status: "has_cases" }), {
+      title: "One Author Myth",
+      scope: "private",
+      todayIso: "2026-12-14",
+    });
+    assert.equal(asCases.ok, true, JSON.stringify(asCases.issues));
+    // A test or an official rule settles it with one source.
+    for (const origin of ["controlled_test", "official_doc", "observed_external"]) {
+      const settled = validatePlaybookContent(makeClaim({ sources: [{ ...baseSource, origin }] }), {
+        title: "Settled Myth",
+        scope: "private",
+        todayIso: "2026-12-14",
+      });
+      assert.equal(settled.ok, true, origin);
+    }
 
     // 2. Duplicating the same URL (even with different query params) under R1 and R2 must still be rejected.
     const sameUrlTwice = validatePlaybookContent(
@@ -2817,7 +2868,7 @@ describe("@quietwinners/core/playbook review regression coverage", () => {
       { title: "Same URL Twice Myth", scope: "private", todayIso: "2026-12-14" },
     );
     assert.equal(sameUrlTwice.ok, false);
-    assert.ok(sameUrlTwice.issues.some((i) => i.code === "INCOMPLETE_ACTIVE_PLAYBOOK" && i.path === "content.sources"));
+    assert.ok(sameUrlTwice.issues.some((i) => i.code === "INCOMPLETE_PLAYBOOK" && i.path === "content.sources"));
 
     // 3. Second distinct URL that is NOT quoted must still be rejected.
     const unquotedSecond = validatePlaybookContent(
@@ -2827,7 +2878,7 @@ describe("@quietwinners/core/playbook review regression coverage", () => {
       { title: "Unquoted Second Myth", scope: "private", todayIso: "2026-12-14" },
     );
     assert.equal(unquotedSecond.ok, false);
-    assert.ok(unquotedSecond.issues.some((i) => i.code === "INCOMPLETE_ACTIVE_PLAYBOOK" && i.path === "content.sources"));
+    assert.ok(unquotedSecond.issues.some((i) => i.code === "INCOMPLETE_PLAYBOOK" && i.path === "content.sources"));
 
     // 4. Two distinct URLs, both quoted -> passes.
     const twoQuotedDistinct = validatePlaybookContent(
@@ -2937,9 +2988,9 @@ describe("@quietwinners/core/playbook review regression coverage", () => {
     assert.equal(noFalsePositives.ok, true, JSON.stringify(noFalsePositives.issues));
 
     // playbookLeadText handles minimal content with omitted why_it_works and how_to cleanly.
-    assert.equal(playbookLeadText({ entry_kind: "tactic", knowledge_status: "active", evidence_level: "L4", tags: ["pricing"] }), "");
+    assert.equal(playbookLeadText({ entry_kind: "tactic", knowledge_status: "proven", tags: ["pricing"] }), "");
     assert.equal(
-      playbookLeadText({ entry_kind: "tactic", knowledge_status: "active", evidence_level: "L4", tags: ["pricing"], how_to: { steps: [{ title: "Only step title" }] } }),
+      playbookLeadText({ entry_kind: "tactic", knowledge_status: "proven", tags: ["pricing"], how_to: { steps: [{ title: "Only step title" }] } }),
       "Only step title",
     );
 

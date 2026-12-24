@@ -8,7 +8,6 @@ import type {
   PlaybookConditions,
   PlaybookContent,
   PlaybookEntryKind,
-  PlaybookEvidenceLevel,
   PlaybookKnowledgeStatus,
   PlaybookTagGroupId,
   StoredPlaybookMyNotes,
@@ -215,7 +214,6 @@ export interface PlaybookSummaryData {
   latestStats?: PlaybookStatsData | null;
   entryKind?: PlaybookEntryKind | null;
   knowledgeStatus?: PlaybookKnowledgeStatus | null;
-  evidenceLevel?: PlaybookEvidenceLevel | null;
   isSample?: boolean;
   stepsCount?: number | null;
   examplesCount?: number | null;
@@ -447,6 +445,8 @@ export interface PlaybookCardViewProps {
   onPeek?: (payload: WorkspacePeekPayload) => void;
   projectFitSlot?: ReactNode;
   headerActionsSlot?: ReactNode;
+  /** Replaces the status pill on the single playbook page, for a host that has a pill of its own. */
+  statusBadgeSlot?: ReactNode;
   statusSelectorSlot?: ReactNode;
   actionBridgeSlot?: ReactNode;
   accessNoticeSlot?: ReactNode;

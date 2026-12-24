@@ -245,8 +245,8 @@ test('contract 2.3.0 keeps backlinks and exact rankings out of teardown plans an
 
 test('contract 2.4.0 returns spent_credits on save_teardown_report and removes planned learn-growth and build-one presets', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '7.3.0');
-  assert.equal(contract.registry_version, '7.3.0');
+  assert.equal(contract.interface_version, '8.0.0');
+  assert.equal(contract.registry_version, '8.0.0');
   assert.equal(contract.tools.length, 23);
 
   const tools = builtTools();
@@ -289,8 +289,8 @@ test('contract 2.6.0 slims get_my_projects and save_my_project to basic project 
 
 test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verify_my_playbook and pending_verification, quotes/my_notes/dedup mode, drops removed fields and inference ratio checks, and keeps save_my_playbook compact', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '7.3.0');
-  assert.equal(contract.registry_version, '7.3.0');
+  assert.equal(contract.interface_version, '8.0.0');
+  assert.equal(contract.registry_version, '8.0.0');
   assert.equal(contract.tools.length, 23);
 
   const tools = builtTools();
@@ -396,14 +396,15 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
   assert.deepEqual(
     Object.keys(tools.get_my_playbooks.outputSchema.properties.audit.properties).sort(),
     [
-      'active_count',
       'align_candidate_ids',
       'archived_count',
       'contested_count',
       'contested_ids',
-      'draft_count',
+      'has_cases_count',
+      'idea_count',
       'issues',
       'ok',
+      'proven_count',
       'relation_recheck_ids',
       'stale_ids',
       'superseded_count',
@@ -456,9 +457,19 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
   assert.deepEqual(tools.save_my_playbook.inputSchema.properties.content.required, [
     'entry_kind',
     'knowledge_status',
-    'evidence_level',
   ]);
   const contentProps = tools.save_my_playbook.inputSchema.properties.content.properties;
+  // One scale for how far a playbook is proven, on every tool that takes or returns it.
+  const statuses = ['idea', 'has_cases', 'proven', 'contested', 'superseded'];
+  for (const status of [
+    contentProps.knowledge_status,
+    tools.update_my_playbook.inputSchema.properties.patch.properties.knowledge_status,
+    tools.verify_my_playbook.inputSchema.properties.patch.properties.knowledge_status,
+    tools.search_playbooks.outputSchema.properties.playbooks.items.properties.knowledge_status,
+  ]) {
+    assert.deepEqual(status.enum, statuses);
+  }
+  assert.equal(/evidence_level/.test(JSON.stringify(contract)), false);
   assert.equal(tools.save_my_playbook.inputSchema.properties.validate_only.type, 'boolean');
   assert.deepEqual(tools.save_my_playbook.outputSchema.properties.status.enum, ['saved', 'pending_verification', 'note_saved', 'validated']);
   const validatedShape = tools.save_my_playbook.outputSchema.oneOf.find((v) => v.properties.status.const === 'validated');
@@ -857,8 +868,8 @@ for (const [runner, run] of [
 
 test('contract 3.3.0 adds v2_mcp overview fields on get_teardown_report and aligns teardown pricing, coming-soon, and API tokens wording', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '7.3.0');
-  assert.equal(contract.registry_version, '7.3.0');
+  assert.equal(contract.interface_version, '8.0.0');
+  assert.equal(contract.registry_version, '8.0.0');
 
   const tools = builtTools();
   const reportOut = tools.get_teardown_report.outputSchema;
@@ -883,8 +894,8 @@ test('contract 3.3.0 adds v2_mcp overview fields on get_teardown_report and alig
 
 test('contract 3.4.0 adds official report comparison metadata, wall-clock duration bounds, and chapter section_count', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '7.3.0');
-  assert.equal(contract.registry_version, '7.3.0');
+  assert.equal(contract.interface_version, '8.0.0');
+  assert.equal(contract.registry_version, '8.0.0');
 
   const tools = builtTools();
   const planOut = tools.plan_teardown.outputSchema;
@@ -926,8 +937,8 @@ test('contract 7.2.0 lets a row of a figure name what it rests on, by the same i
 
 test('contract 3.6.0 adds optional timeline on save_teardown_report', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '7.3.0');
-  assert.equal(contract.registry_version, '7.3.0');
+  assert.equal(contract.interface_version, '8.0.0');
+  assert.equal(contract.registry_version, '8.0.0');
 
   const tools = builtTools();
   const saveIn = tools.save_teardown_report.inputSchema;
@@ -941,8 +952,8 @@ test('contract 3.6.0 adds optional timeline on save_teardown_report', () => {
 
 test('contract 5.2.0 puts task_id on finished data calls, so their results can be read again', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '7.3.0');
-  assert.equal(contract.registry_version, '7.3.0');
+  assert.equal(contract.interface_version, '8.0.0');
+  assert.equal(contract.registry_version, '8.0.0');
 
   const finished = (schema) => (schema.oneOf ?? []).filter((shape) => shape.properties.status.const !== 'pending');
   const withTask = contract.tools

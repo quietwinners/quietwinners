@@ -1,0 +1,232 @@
+// How far a playbook is proven, from the first save to the page: what each status asks for, which ones are
+// checked against their sources, and what an old or made-up status gets back.
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, describe, it } from "node:test";
+
+import { PLAYBOOK_REVIEW_QUESTION_IDS, validateToolArguments, validateToolResult } from "@quietwinners/core";
+
+import { createLocalRuntime } from "../dist/index.js";
+import { buildPlaybookDetailPayload, exportLocalPlaybookPayload } from "../dist/server/dashboardApi.js";
+
+const PAGE_URL = "https://203.0.113.10/notes";
+const PAGE = `<html><head><title>What we changed</title></head><body><article>
+<p>Visitors can finish a round before we ask them for an account.</p>
+<p>We split traffic for four weeks: drop-off went from 68% to 59% with shipping shown on the cart page.</p>
+<p>Two other shops tried the same and saw no difference at all.</p></article></body></html>`;
+
+const source = {
+  ref: "R1",
+  title: "What we changed",
+  author: "Example team",
+  publisher: "Example Puzzle",
+  url: PAGE_URL,
+  origin: "author_claim",
+  published_at: "2026-11-01",
+  verified_at: "2026-12-20",
+};
+const seenCase = {
+  subject: "Example Puzzle",
+  outcome: "reference",
+  takeaway: "Example Puzzle lets visitors finish a round before it asks for an account.",
+  quotes: [{ ref: "R1", text: "Visitors can finish a round before we ask them for an account." }],
+};
+const measuredCase = {
+  subject: "Example Shop",
+  outcome: "positive",
+  metric: "Drop-off 68% to 59%",
+  takeaway: "Example Shop split traffic for four weeks. With shipping shown on the cart page, drop-off went from 68% to 59%.",
+  quotes: [{ ref: "R1", text: "drop-off went from 68% to 59% with shipping shown on the cart page" }],
+};
+const written = {
+  entry_kind: "tactic",
+  tags: ["onboarding"],
+  at_a_glance: { best_for: "Products whose first use takes a minute" },
+  how_to: { steps: [{ title: "Open the first round without an account" }] },
+  sources: [source],
+};
+const CONTENT = {
+  idea: { entry_kind: "tactic", notes: "A streak counter might bring players back." },
+  has_cases: { entry_kind: "tactic", proof: [seenCase], sources: [source] },
+  proven: { ...written, proof: [measuredCase] },
+  contested: {
+    ...written,
+    proof: [measuredCase],
+    conflicts: [
+      {
+        side_a: "Showing shipping early cut drop-off.",
+        side_b: "It changed nothing.",
+        side_a_quotes: measuredCase.quotes,
+        side_b_quotes: [{ ref: "R1", text: "Two other shops tried the same and saw no difference at all." }],
+        open_question: "Does it depend on the price of shipping?",
+      },
+    ],
+  },
+  superseded: { entry_kind: "tactic", proof: [seenCase], sources: [source], superseded: { at: "2026-12-20", reason: "Merged." } },
+};
+
+const CONTENT_AS = (status) => ({ ...CONTENT[status], knowledge_status: status });
+
+describe("how far a playbook is proven", () => {
+  const dir = mkdtempSync(join(tmpdir(), "qw-statuses-"));
+  let rt;
+  before(() => {
+    rt = createLocalRuntime({
+      dbPath: join(dir, "quietwinners.db"),
+      playbooksDir: join(dir, "playbooks"),
+      viewerOrigin: "http://127.0.0.1:3478",
+      now: () => new Date("2026-12-24T08:00:00.000Z"),
+      fetchOptions: {
+        allowPrivateHosts: true,
+        fetchImpl: async (url) => {
+          const res = new Response(PAGE, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+          Object.defineProperty(res, "url", { value: String(url) });
+          return res;
+        },
+      },
+    });
+  });
+  after(() => {
+    rt.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const call = async (tool, args) => {
+    assert.equal(validateToolArguments(tool, args), null, `${tool} arguments`);
+    const outcome = await rt.dispatch(tool, args);
+    const reply = { ...outcome.value, ...(outcome.next?.length ? { next: outcome.next } : {}) };
+    assert.equal(validateToolResult(tool, reply), null, JSON.stringify(validateToolResult(tool, reply)));
+    return reply;
+  };
+  const save = (title, content) => call("save_my_playbook", { action: "create", title, summary: `${title}.`, content });
+  const detail = async (id) => (await call("get_my_playbooks", { private_playbook_id: id })).playbook;
+  const edit = async (id, args) =>
+    call("update_my_playbook", {
+      action: "evolve",
+      private_playbook_id: id,
+      base_version: (await detail(id)).base_version,
+      evolution_action: "REFINE",
+      change_type: "wording",
+      change_reason: "Test edit",
+      ...args,
+    });
+  const check = async (id, over = {}) => {
+    const { reviews } = await call("verify_my_playbook", { action: "inspect", private_playbook_id: id });
+    return call("verify_my_playbook", {
+      action: "submit",
+      private_playbook_id: id,
+      review_token: reviews[0].review_token,
+      checks: PLAYBOOK_REVIEW_QUESTION_IDS.map((question) => ({ question, verdict: "ok", note: "Read the page." })),
+      ...over,
+    });
+  };
+  const checkState = (id) => rt.siteResearch.getPlaybookVerification(id).status;
+
+  it("saves each status as given and holds back the link only of proven and contested ones", async () => {
+    for (const [status, content] of Object.entries(CONTENT)) {
+      const waits = status === "proven" || status === "contested";
+      const saved = await save(`Saved as ${status}`, { ...content, knowledge_status: status });
+      assert.equal(saved.knowledge_status, status);
+      assert.equal(saved.status, waits ? "pending_verification" : "saved", status);
+      assert.equal(Boolean(saved.url), !waits, status);
+      assert.equal(saved.next[0].hint, waits ? "VERIFY_PLAYBOOK" : "SHARE_LINK", status);
+      const read = await detail(saved.private_playbook_id);
+      assert.equal(read.knowledge_status, status);
+      assert.equal(Boolean(read.url), !waits, `${status}, read back`);
+    }
+    const listed = await call("get_my_playbooks", { include_superseded: true });
+    assert.deepEqual(
+      Object.fromEntries(listed.playbooks.map((item) => [item.knowledge_status, Boolean(item.url)])),
+      { idea: true, has_cases: true, proven: false, contested: false, superseded: true },
+    );
+    const { audit } = await call("get_my_playbooks", { mode: "audit" });
+    assert.deepEqual(
+      [audit.idea_count, audit.has_cases_count, audit.proven_count, audit.contested_count, audit.superseded_count],
+      [1, 1, 1, 1, 1],
+    );
+  });
+
+  it("files an entry without a case as the idea it is, and says so", async () => {
+    const saved = await save("Cases to follow", { ...CONTENT.idea, knowledge_status: "has_cases" });
+    assert.equal(saved.knowledge_status, "idea");
+    assert.deepEqual(saved.normalizations, [{ field: "content.knowledge_status", from: "has_cases", to: "idea" }]);
+    // The user's own runs are a case too.
+    const tried = await call("save_my_playbook", {
+      action: "create",
+      title: "Tried once",
+      summary: "Tried once.",
+      content: { ...CONTENT.idea, knowledge_status: "has_cases" },
+      my_notes: { runs: [{ date: "2026-12-20", outcome: "mixed", summary: "Two players came back." }] },
+    });
+    assert.equal(tried.knowledge_status, "has_cases");
+  });
+
+  it("does not take the old statuses or the evidence grade, and names what it takes", async () => {
+    for (const status of ["draft", "active"]) {
+      const problems = JSON.stringify(
+        validateToolArguments("save_my_playbook", { action: "create", title: "Old", summary: "Old.", content: { ...CONTENT.idea, knowledge_status: status } }),
+      );
+      assert.match(problems, /content\.knowledge_status/, status);
+      assert.match(problems, /idea.*has_cases.*proven.*contested.*superseded/, status);
+    }
+    const graded = { action: "create", title: "Old", summary: "Old.", content: { ...CONTENT.idea, knowledge_status: "idea", evidence_level: "L4" } };
+    assert.match(JSON.stringify(validateToolArguments("save_my_playbook", graded)), /evidence_level/);
+  });
+
+  it("asks a proven playbook for what readers need, and nothing of a case or an idea", async () => {
+    const bare = { entry_kind: "tactic", proof: [seenCase], sources: [source] };
+    assert.equal((await save("Only a case", { ...bare, knowledge_status: "has_cases" })).status, "saved");
+    await assert.rejects(
+      () => save("Only a case, called proven", { ...bare, knowledge_status: "proven" }),
+      (error) => error.code === "PLAYBOOK_VALIDATION_FAILED" && /A proven tactic needs at_a_glance\.best_for/.test(JSON.stringify(error)),
+    );
+  });
+
+  it("keeps the check of a case until its text changes, and asks for none on the way", async () => {
+    const { private_playbook_id: id } = await save("Checked before publishing", { ...CONTENT.has_cases, knowledge_status: "has_cases" });
+    assert.equal(checkState(id), "not_required");
+    assert.equal((await check(id)).status, "verified");
+    assert.equal(checkState(id), "verified");
+    const tagged = await edit(id, { patch: { set_tags: ["onboarding"] } });
+    assert.deepEqual([tagged.status, Boolean(tagged.url), checkState(id)], ["saved", true, "verified"]);
+    const reworded = await edit(id, { summary: "Another summary." });
+    assert.deepEqual([reworded.status, Boolean(reworded.url), checkState(id)], ["saved", true, "not_required"]);
+  });
+
+  it("checks an entry when it moves up to proven, and lets the reviewer move it down", async () => {
+    const { private_playbook_id: id } = await save("Moves up", { ...written, proof: [seenCase], knowledge_status: "has_cases" });
+    const raised = await edit(id, { change_type: "addition", patch: { knowledge_status: "proven", append_proof: [measuredCase] } });
+    assert.deepEqual([raised.status, raised.url], ["pending_verification", undefined]);
+    const reviewed = await check(id, { patch: { knowledge_status: "has_cases" } });
+    assert.deepEqual([reviewed.status, reviewed.applied_fixes, Boolean(reviewed.url)], ["verified", true, true]);
+    assert.equal((await detail(id)).knowledge_status, "has_cases");
+  });
+
+  it("holds the link again after a rollback to a proven version that was never checked", async () => {
+    const { private_playbook_id: id } = await save("Goes back up", CONTENT_AS("proven"));
+    const lowered = await edit(id, { change_type: "correction", patch: { knowledge_status: "has_cases", set_proof: [seenCase] } });
+    assert.deepEqual([lowered.status, Boolean(lowered.url), checkState(id)], ["saved", true, "not_required"]);
+    const back = await call("update_my_playbook", { action: "rollback", private_playbook_id: id, base_version: 2, rollback_to_version: 1 });
+    assert.deepEqual([back.knowledge_status, Boolean(back.url), checkState(id)], ["proven", false, "unverified"]);
+    assert.equal(back.next[0].hint, "VERIFY_PLAYBOOK");
+  });
+
+  it("finds playbooks by what they say, not by the name of their status", async () => {
+    await save("Streaks bring players back", { ...CONTENT.idea, notes: "Count days in a row.", knowledge_status: "idea" });
+    const titles = async (query) =>
+      (await call("search_playbooks", { mode: "list", query })).playbooks.map((item) => item.title).filter((title) => title.startsWith("Streaks"));
+    assert.deepEqual(await titles("idea"), []);
+    assert.deepEqual(await titles("streaks"), ["Streaks bring players back"]);
+  });
+
+  it("shows the status in words on the page's data and in the exported text", async () => {
+    const { private_playbook_id: id } = await save("Goes to the page", { ...CONTENT.has_cases, knowledge_status: "has_cases" });
+    const page = await buildPlaybookDetailPayload(rt, id);
+    assert.equal(page.playbook.knowledgeStatus, "has_cases");
+    const exported = await exportLocalPlaybookPayload(rt, id, "md");
+    assert.match(JSON.stringify(exported), /\*\*Status:\*\* Has examples/);
+    assert.doesNotMatch(JSON.stringify(exported), /\*\*Evidence:\*\*/);
+  });
+});
