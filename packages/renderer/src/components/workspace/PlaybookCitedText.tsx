@@ -60,10 +60,14 @@ export function buildQuoteHref(
   return sanitizeRendererHref(`${safeUrl}${sep}${directive}`, true) ?? safeUrl;
 }
 
-/** Collects referenced source keys from inline `[label](R1)` links, or the sole source. */
+/**
+ * Collects referenced source keys from inline `[label](R1)` links, or the sole source when
+ * `orSole` says it may stand for a row that links to none.
+ */
 export function collectRowSourceRefs(
   texts: readonly string[],
   cite: PlaybookCiteContextValue,
+  orSole = true,
 ): string[] {
   const linked: string[] = [];
   for (const part of texts.flatMap((text) => text.split(INLINE_TOKEN_RE))) {
@@ -72,7 +76,7 @@ export function collectRowSourceRefs(
       linked.push(link[2].toUpperCase());
     }
   }
-  if (linked.length === 0 && cite.entries.size === 1) linked.push(...cite.entries.keys());
+  if (orSole && linked.length === 0 && cite.entries.size === 1) linked.push(...cite.entries.keys());
   return linked;
 }
 
@@ -83,8 +87,9 @@ export function collectRowSourceRefs(
 export function findRowSource(
   texts: readonly string[],
   cite: PlaybookCiteContextValue,
+  orSole = true,
 ): MarginSourceEntry | null {
-  for (const ref of collectRowSourceRefs(texts, cite)) {
+  for (const ref of collectRowSourceRefs(texts, cite, orSole)) {
     const entry = cite.entries.get(ref);
     if (entry?.url) return entry;
   }

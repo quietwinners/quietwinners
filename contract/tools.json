@@ -1,6 +1,6 @@
 {
-  "interface_version": "7.2.0",
-  "registry_version": "7.2.0",
+  "interface_version": "7.2.1",
+  "registry_version": "7.2.1",
   "mcp_spec": "2026-07-28",
   "min_skill_version": "0.1.0",
   "versions_meta": "com.quietwinners/versions",
@@ -11156,7 +11156,7 @@
       "definition": {
         "name": "save_my_playbook",
         "title": "Save a private playbook or personal notes",
-        "description": "Save a growth tactic or a checked claim as a private Quiet Winners playbook, or the user's own notes on one. Spends no credits and never deletes anything. `action` says what to do:\n- `create` with `title`, `summary`, `content`, and optional `my_notes`: a new private playbook.\n- `note` with `my_notes` and either `private_playbook_id` or `playbook_id`: notes on one of the user's playbooks or an official one.\n\nTo edit, fork, roll back, or archive one, call `update_my_playbook`.\n\nAsk the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A finished playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. Drafts and `note` return their `url` directly.\n\nPick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. Keep the body general and shareable; put the user's product details, project examples, `first_test`, and `runs` in `my_notes`.\n\nWrite in the user's language, like a builder sharing notes with a peer:\n- Draft every field natively, and write `title` from the finished body (never translate the source's title).\n- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote.\n- An active `tactic` needs quoted `proof` or `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional. An active `L4` or `L5` `claim_check` needs at least 2 sources.\n\nSaves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Several tactics from one URL return `same_source_playbooks`.",
+        "description": "Save a growth tactic or a checked claim as a private Quiet Winners playbook, or the user's own notes on one. Spends no credits and never deletes anything. `action` says what to do:\n- `create` with `title`, `summary`, `content`, and optional `my_notes`: a new private playbook.\n- `note` with `my_notes` and either `private_playbook_id` or `playbook_id`: notes on one of the user's playbooks or an official one.\n\nTo edit, fork, roll back, or archive one, call `update_my_playbook`.\n\nAsk the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A finished playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. Drafts and `note` return their `url` directly.\n\nPick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. Keep the body general and shareable; put the user's product details, project examples, `first_test`, and `runs` in `my_notes`.\n\nWrite in the user's language, like a builder sharing notes with a peer:\n- Draft every field natively, and write `title` from the finished body (never translate the source's title).\n- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.\n- State who did what and what happened, and stop there. No line that only says the evidence is thin.\n- An active `tactic` needs `proof` with either of those, or `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional. An active `L4` or `L5` `claim_check` needs at least 2 sources.\n\nSaves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Several tactics from one URL return `same_source_playbooks`.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -11197,7 +11197,7 @@
               }
             },
             "summary": {
-              "description": "Overall approach and observed result in plain prose. Credit only effects the source credits; on a `claim_check`, state what is true or what to do instead. Write it in the language the user is using in this chat. Required for `create`.",
+              "description": "Overall approach and observed result in plain prose. When no result is known, give the approach and who takes it, and do not remark that one is missing. Credit only effects the source credits: where only the timing fits, give the dates and numbers without a remark on the cause. On a `claim_check`, state what is true or what to do instead. Write it in the language the user is using in this chat. Required for `create`.",
               "type": "string",
               "minLength": 1
             },
@@ -11412,7 +11412,7 @@
                   }
                 },
                 "proof": {
-                  "description": "Real-world sites, cases, or studies observed. Each row should stand alone and carry verbatim `quotes` from `sources`. Active `tactic` needs at least one quoted `proof` row unless `my_notes.runs` supplies own-run evidence.",
+                  "description": "Real-world sites, cases, or studies observed. Each row should stand alone and carry verbatim `quotes` from `sources`, or name the report it rests on in `data_sources`. Active `tactic` needs at least one such row unless `my_notes.runs` supplies own-run evidence.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -11432,14 +11432,14 @@
                         ]
                       },
                       "metric": {
-                        "description": "Optional short metric specific to this tactic, never overall unrelated site traffic.",
+                        "description": "Optional short metric specific to this tactic, never overall unrelated site traffic. Without a result, leave it out.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "takeaway": {
-                        "description": "Standalone factual summary of who they are, what they did, and observed before/after numbers. With three or more pairs of numbers, give only the headline pair here and put the rest in `comparison_table`.",
+                        "description": "Standalone factual summary of who they are, what they did, and observed before/after numbers. For what people say, name who said it and how many. Report what happened, not what a site has not published. With three or more pairs of numbers, give only the headline pair here and put the rest in `comparison_table`.",
                         "type": "string"
                       },
                       "site": {
@@ -11457,14 +11457,14 @@
                         ]
                       },
                       "caveat": {
-                        "description": "Optional. One or two short sentences with the fact that most changes how far readers can trust this result, never an inventory of what the source left out.",
+                        "description": "One concrete fact that changes how a reader would use the tactic, such as another change that went live the same week or a number counted in an unusual way. Most cases have none: leave it out. Never a remark that the evidence is thin (a few people's words, cause unproven, effect not published).",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "quotes": {
-                        "description": "Verbatim original-language quotes from `sources` supporting this proof row.",
+                        "description": "Verbatim original-language quotes from `sources` supporting this proof row, copied from public pages only. What Site Research or a report says goes in `takeaway`, with `data_sources`.",
                         "type": "array",
                         "items": {
                           "type": "object",
@@ -11500,7 +11500,7 @@
                         ]
                       },
                       "data_sources": {
-                        "description": "Optional Quiet Winners data sources backing the metric (`live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, or `public_playbook_stats`).",
+                        "description": "Name the Quiet Winners data this row draws on, if any: `site_research` (a teardown or Site Research of the site), `official_report`, `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_diffs`, or `public_playbook_stats`. With `site_research` or `official_report` and a `site`, the page links the row to the report on that site, so our research needs no entry in `sources`.",
                         "type": "array",
                         "items": {
                           "type": "string",
@@ -11800,7 +11800,7 @@
                         ]
                       },
                       "note": {
-                        "description": "Optional AI-facing provenance note (never shown on the page), such as commercial interest, login wall, or which original a retelling summarizes. Put facts that affect how readers weigh a result in `proof[].caveat`.",
+                        "description": "Optional AI-facing provenance note (never shown on the page), such as commercial interest, login wall, or which original a retelling summarizes.",
                         "type": [
                           "string",
                           "null"
@@ -13220,12 +13220,12 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "Save a growth tactic or a checked claim as a private Quiet Winners playbook in a local file (`local_pb_<slug>`), or the user's own notes on one. Spends no credits and never deletes anything. `action` says what to do:\n- `create` with `title`, `summary`, `content`, and optional `my_notes`: a new private playbook.\n- `note` with `my_notes` and either `private_playbook_id` or `playbook_id`: notes kept alongside a playbook.\n\nTo edit, fork, roll back, or archive one, call `update_my_playbook`.\n\nAsk the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A finished playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. Drafts and `note` return their `url` directly.\n\nPick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. Keep the body general and shareable; put the user's product details, project examples, `first_test`, and `runs` in `my_notes`.\n\nWrite in the user's language, like a builder sharing notes with a peer:\n- Draft every field natively, and write `title` from the finished body (never translate the source's title).\n- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote.\n- An active `tactic` needs quoted `proof` or `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional. An active `L4` or `L5` `claim_check` needs at least 2 sources.\n\nSaves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Several tactics from one URL return `same_source_playbooks`.",
+        "local_description": "Save a growth tactic or a checked claim as a private Quiet Winners playbook in a local file (`local_pb_<slug>`), or the user's own notes on one. Spends no credits and never deletes anything. `action` says what to do:\n- `create` with `title`, `summary`, `content`, and optional `my_notes`: a new private playbook.\n- `note` with `my_notes` and either `private_playbook_id` or `playbook_id`: notes kept alongside a playbook.\n\nTo edit, fork, roll back, or archive one, call `update_my_playbook`.\n\nAsk the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A finished playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. Drafts and `note` return their `url` directly.\n\nPick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. Keep the body general and shareable; put the user's product details, project examples, `first_test`, and `runs` in `my_notes`.\n\nWrite in the user's language, like a builder sharing notes with a peer:\n- Draft every field natively, and write `title` from the finished body (never translate the source's title).\n- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.\n- State who did what and what happened, and stop there. No line that only says the evidence is thin.\n- An active `tactic` needs `proof` with either of those, or `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional. An active `L4` or `L5` `claim_check` needs at least 2 sources.\n\nSaves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Several tactics from one URL return `same_source_playbooks`.",
         "local_parameters": {
           "content.official_relations": "Not used on a self-hosted server: official playbooks live in the Quiet Winners cloud version.",
           "content.upstream": "Not used on a self-hosted server: official bases live in the Quiet Winners cloud version.",
           "content.tags": "Ordered list of 1 to 3 lowercase underscore tag slugs (0 to 3 on drafts; first is primary). Reuse tags from `get_my_playbooks` where they fit.",
-          "content.proof[].data_sources": "Optional Quiet Winners data sources (`site_research` or `site_diffs` on a self-hosted server).",
+          "content.proof[].data_sources": "Name the Quiet Winners data this row draws on, if any: `site_research` (a teardown or Site Research of the site) or `site_diffs`. With `site_research` and a `site`, the page links the row to the report saved on that site, so your research needs no entry in `sources`.",
           "content.related": "Optional links to your other local playbooks (`id` and `why`).",
           "playbook_id": "Target local playbook id (`local_pb_<slug>`) when `action` is `note`.",
           "private_playbook_id": "Target local playbook id (`local_pb_<slug>`) when `action` is `note`. Omit for `create`.",
@@ -13507,7 +13507,7 @@
                   }
                 },
                 "proof": {
-                  "description": "Real-world proof rows with verbatim `quotes` from `sources`.",
+                  "description": "Real-world proof rows with verbatim `quotes` from `sources`, or the report they rest on named in `data_sources`.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -13552,14 +13552,14 @@
                         ]
                       },
                       "caveat": {
-                        "description": "Optional. One or two short sentences with the fact that most changes how far readers can trust this result, never an inventory of what the source left out.",
+                        "description": "One concrete fact that changes how a reader would use the tactic, such as another change that went live the same week or a number counted in an unusual way. Most cases have none: leave it out. Never a remark that the evidence is thin (a few people's words, cause unproven, effect not published).",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "quotes": {
-                        "description": "Source quotes.",
+                        "description": "Source quotes, copied from public pages only.",
                         "type": "array",
                         "items": {
                           "type": "object",
@@ -13595,7 +13595,7 @@
                         ]
                       },
                       "data_sources": {
-                        "description": "Optional Quiet Winners verification sources.",
+                        "description": "Quiet Winners data this row draws on, if any. With `site_research` or `official_report` and a `site`, the page links the row to the report on that site, so our research needs no entry in `sources`.",
                         "type": "array",
                         "items": {
                           "type": "string",
@@ -13895,7 +13895,7 @@
                         ]
                       },
                       "note": {
-                        "description": "Optional AI-facing provenance note (never shown on the page), such as commercial interest, login wall, or retelling source. Put reader caveats in `proof[].caveat`.",
+                        "description": "Optional AI-facing provenance note (never shown on the page), such as commercial interest, login wall, or retelling source.",
                         "type": [
                           "string",
                           "null"
@@ -17099,7 +17099,7 @@
                         ]
                       },
                       "caveat": {
-                        "description": "Reader caveat: one or two short sentences. Swap a weaker point for a more important one instead of adding to it.",
+                        "description": "One concrete fact that changes how a reader would use the tactic, such as another change the same week; `null` when there is none. Never a remark that the evidence is thin.",
                         "type": [
                           "string",
                           "null"

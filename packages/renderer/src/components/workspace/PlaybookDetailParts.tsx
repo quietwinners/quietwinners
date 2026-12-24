@@ -1,16 +1,18 @@
 // Building blocks of the single playbook page. Every list (evidence, steps, sources) hangs its
 // marker on the same left edge, and copyable material is the only boxed element in the body.
 
-import type {
-  PlaybookComparisonTable,
-  PlaybookConflict,
-  PlaybookExampleArtifact,
-  PlaybookFlowStep,
-  PlaybookProofItem,
-  PlaybookQuote,
-  PlaybookRunOutcome,
-  PlaybookSource,
-  PlaybookStep,
+import {
+  caseRestsOnReport,
+  type PlaybookCaseReport,
+  type PlaybookComparisonTable,
+  type PlaybookConflict,
+  type PlaybookExampleArtifact,
+  type PlaybookFlowStep,
+  type PlaybookProofItem,
+  type PlaybookQuote,
+  type PlaybookRunOutcome,
+  type PlaybookSource,
+  type PlaybookStep,
 } from "@quietwinners/core/browser";
 import { ArrowRight, Check, Copy, Database } from "lucide-react";
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
@@ -103,41 +105,67 @@ function formatProofYear(
   return yearMatch?.[1] ? t("workspace.playbooks.proof.year", { year: yearMatch[1] }) : "";
 }
 
-function formatProofOrigin(
-  source: PlaybookSource | null,
-  messages: Readonly<Record<string, string>>,
-  t: (key: string) => string,
-): string {
-  const token = asTrimmedText(source?.origin);
-  if (!token) return "";
-  const key = `workspace.playbooks.proof.origin.${token}`;
-  return Object.prototype.hasOwnProperty.call(messages, key) ? t(key) : "";
+/** Shown where the names of the data sources go, to put links into a translated sentence. */
+const NAMES_SLOT = "\u0000";
+
+/** Where the Quiet Winners data behind a case comes from. Research the reader can open links to its report. */
+function CaseDataSources({
+  item,
+  reports,
+  quoted,
+  formatters,
+}: {
+  item: PlaybookProofItem;
+  reports: readonly PlaybookCaseReport[];
+  /** The case also cites a page of its own. */
+  quoted: boolean;
+  formatters: Formatters;
+}) {
+  const { t, messages } = useRendererContext();
+  const tokens = [...new Set(asTextList(item.data_sources))].filter((token) =>
+    Object.prototype.hasOwnProperty.call(messages, `workspace.playbooks.proof.dataSource.${token}`),
+  );
+  if (tokens.length === 0) return null;
+  const linked = tokens.map((token) => reports.find((entry) => entry.data_source === token));
+  // Resting on reports alone, a case gives the date of the report, as the list of sources does.
+  const date = linked.every(Boolean) ? linked[0]?.date : asTrimmedText(item.verified_at);
+  const sentence = t(
+    `workspace.playbooks.proof.dataSources${quoted ? "Added" : ""}${date ? "WithDate" : ""}`,
+    { sources: NAMES_SLOT, ...(date ? { date: formatters.formatDate(date) } : {}) },
+  );
+  const [before = "", after = ""] = sentence.split(NAMES_SLOT);
+  // Text next to text goes out as one string, so only a link breaks the sentence up.
+  const parts: ReactNode[] = [before];
+  const say = (text: string) => {
+    const last = parts.length - 1;
+    if (typeof parts[last] === "string") parts[last] += text;
+    else parts.push(text);
+  };
+  tokens.forEach((token, idx) => {
+    if (idx > 0) say(t("workspace.playbooks.proof.dataSourcesSeparator"));
+    const report = linked[idx];
+    if (!report) return say(t(`workspace.playbooks.proof.dataSource.${token}`));
+    parts.push(
+      <RendererLink key={token} href={report.path} className="qw-pb-link">
+        {t("workspace.playbooks.proof.report", { site: report.host })}
+      </RendererLink>,
+    );
+  });
+  say(after);
+  return (
+    <p className="qw-pb-case-data-sources" data-proof-data-sources={tokens.join(",")}>
+      <Database
+        className="qw-pb-case-data-sources-icon"
+        size={13}
+        strokeWidth={1.8}
+        aria-hidden="true"
+      />
+      <span>{parts}</span>
+    </p>
+  );
 }
 
-function formatProofDataSources(
-  rawSources: unknown,
-  messages: Readonly<Record<string, string>>,
-  t: (key: string) => string,
-): { tokens: string[]; labels: string[] } {
-  if (!Array.isArray(rawSources) || rawSources.length === 0) {
-    return { tokens: [], labels: [] };
-  }
-  const seen = new Set<string>();
-  const tokens: string[] = [];
-  const labels: string[] = [];
-  for (const raw of rawSources) {
-    const token = asTrimmedText(raw);
-    if (!token || seen.has(token)) continue;
-    const key = `workspace.playbooks.proof.dataSource.${token}`;
-    if (!Object.prototype.hasOwnProperty.call(messages, key)) continue;
-    seen.add(token);
-    tokens.push(token);
-    labels.push(t(key));
-  }
-  return { tokens, labels };
-}
-
-/** One evidence row: the site's logo, its name, year and origin, the number that matters, and what happened. */
+/** One evidence row: the site's logo, its name and year, the number that matters, and what happened. */
 function CaseRow({
   host,
   name,
@@ -201,6 +229,7 @@ function CaseRow({
 
 export function EvidenceList({
   proof,
+  caseReports,
   examples,
   cite,
   slug,
@@ -208,13 +237,14 @@ export function EvidenceList({
   formatters,
 }: {
   proof: readonly PlaybookProofItem[];
+  caseReports: readonly PlaybookCaseReport[];
   examples: readonly PlaybookExampleData[];
   cite: PlaybookCiteContextValue;
   slug: string;
   onInspect: PlaybookCardViewProps["onInspect"];
   formatters: Formatters;
 }) {
-  const { t, messages } = useRendererContext();
+  const { t } = useRendererContext();
   if (proof.length === 0 && examples.length === 0) return null;
   return (
     <ul className="qw-pb-marked-list" data-section-kind="proof">
@@ -242,8 +272,10 @@ export function EvidenceList({
           }
         }
 
+        // The only page a playbook cites stands for every case, except one that rests on a report.
+        const orSole = !caseRestsOnReport(item);
         if (!primaryLinkEntry) {
-          const fallbackEntry = findRowSource([metric, takeaway], cite);
+          const fallbackEntry = findRowSource([metric, takeaway], cite, orSole);
           if (fallbackEntry) {
             primaryLinkEntry = fallbackEntry;
             if (!primaryMetaSource) {
@@ -252,7 +284,7 @@ export function EvidenceList({
           }
         }
         if (!primaryMetaSource) {
-          for (const ref of collectRowSourceRefs([metric, takeaway], cite)) {
+          for (const ref of collectRowSourceRefs([metric, takeaway], cite, orSole)) {
             const candidate = cite.sources?.get(ref);
             if (candidate) {
               primaryMetaSource = candidate;
@@ -269,43 +301,13 @@ export function EvidenceList({
           asTrimmedText(primaryMetaSource?.published_at),
           t,
         );
-        const originLabel = formatProofOrigin(primaryMetaSource, messages, t);
-        const caseMeta = [yearLabel, originLabel]
-          .filter(Boolean)
-          .join(t("workspace.playbooks.listSeparator"));
-        const { tokens: dataSourceTokens, labels: dataSourceLabels } = formatProofDataSources(
-          item.data_sources,
-          messages,
-          t,
-        );
-        const verifiedAtRaw = asTrimmedText(item.verified_at);
-        const verifiedDate = verifiedAtRaw ? formatters.formatDate(verifiedAtRaw) : "";
-        const hasExternalSource = Boolean(primaryLinkEntry || primaryMetaSource);
-        const dataSourcesText =
-          dataSourceLabels.length > 0
-            ? t(
-                hasExternalSource
-                  ? verifiedDate
-                    ? "workspace.playbooks.proof.dataSourcesAddedWithDate"
-                    : "workspace.playbooks.proof.dataSourcesAdded"
-                  : verifiedDate
-                    ? "workspace.playbooks.proof.dataSourcesWithDate"
-                    : "workspace.playbooks.proof.dataSources",
-                {
-                  sources: dataSourceLabels.join(
-                    t("workspace.playbooks.proof.dataSourcesSeparator"),
-                  ),
-                  ...(verifiedDate ? { date: verifiedDate } : {}),
-                },
-              )
-            : "";
 
         return (
           <CaseRow
             key={`proof-${idx}`}
             host={host}
             name={plainPlaybookText(asTrimmedText(item.subject)) || host}
-            meta={caseMeta || undefined}
+            meta={yearLabel || undefined}
             href={rowHref}
             external
             hrefTitle={primaryLinkEntry?.title}
@@ -322,20 +324,12 @@ export function EvidenceList({
                 <PlaybookCitedText text={caveat} cite={cite} scopeKey={`caveat-${idx}`} />
               </p>
             ) : null}
-            {dataSourcesText ? (
-              <p
-                className="qw-pb-case-data-sources"
-                data-proof-data-sources={dataSourceTokens.join(",")}
-              >
-                <Database
-                  className="qw-pb-case-data-sources-icon"
-                  size={13}
-                  strokeWidth={1.8}
-                  aria-hidden="true"
-                />
-                <span>{dataSourcesText}</span>
-              </p>
-            ) : null}
+            <CaseDataSources
+              item={item}
+              reports={caseReports.filter((report) => report.proof === idx)}
+              quoted={Boolean(primaryLinkEntry || primaryMetaSource)}
+              formatters={formatters}
+            />
           </CaseRow>
         );
       })}
@@ -876,11 +870,17 @@ export function RelatedPlaybooks({
   );
 }
 
+/** What the playbook rests on: the pages it cites, then the reports on the sites we looked into. */
 export function SourceList({
   entries,
+  reports,
+  formatters,
 }: {
   entries: readonly MarginSourceEntry[];
+  reports: readonly PlaybookCaseReport[];
+  formatters: Formatters;
 }) {
+  const { t } = useRendererContext();
   return (
     <ol className="qw-pb-marked-list qw-pb-sources">
       {entries.map((entry) => (
@@ -905,6 +905,28 @@ export function SourceList({
                 ))}
               </p>
             ) : null}
+          </div>
+        </li>
+      ))}
+      {reports.map((report) => (
+        <li
+          key={report.path}
+          className="qw-pb-item-row-marked"
+          data-source-report={report.data_source}
+        >
+          <span className="qw-pb-marker">
+            <MarginSourceIcon host="quietwinners.com" />
+          </span>
+          <div className="qw-pb-item-content">
+            <p className="qw-pb-source-title">
+              <RendererLink href={report.path}>
+                {t("workspace.playbooks.proof.report", { site: report.host })}
+              </RendererLink>
+            </p>
+            <p className="qw-pb-source-meta">
+              <span>Quiet Winners</span>
+              <span>{formatters.formatDate(report.date)}</span>
+            </p>
           </div>
         </li>
       ))}

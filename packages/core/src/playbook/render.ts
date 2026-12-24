@@ -391,7 +391,7 @@ export function renderPlaybookMarkdown(
       const linkPart = urlText ? urlText : `locator: ${locatorText || "n/a"}`;
       const titlePart = safeInlineMarkdown(src?.title);
       lines.push(
-        `- **[${safeInlineMarkdown(src?.ref)}]** ${titlePart ? `${titlePart} - ` : ""}${safeInlineMarkdown(src?.author)} (${safeInlineMarkdown(src?.publisher)}, ${safeInlineMarkdown(src?.evidence_level)}/${safeInlineMarkdown(src?.origin)}, published ${dateStr}, verified ${safeInlineMarkdown(src?.verified_at)}) | ${linkPart}`,
+        `- **[${safeInlineMarkdown(src?.ref)}]** ${titlePart ? `${titlePart} - ` : ""}${safeInlineMarkdown(src?.author)} (${safeInlineMarkdown(src?.publisher)}, ${safeInlineMarkdown(src?.evidence_level)}, published ${dateStr}, verified ${safeInlineMarkdown(src?.verified_at)}) | ${linkPart}`,
       );
       const noteText = safeInlineMarkdown(src?.note);
       if (noteText) {

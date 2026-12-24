@@ -4,6 +4,7 @@
 import type {
   PlaybookAppliesTo,
   PlaybookAtAGlance,
+  PlaybookCaseReport,
   PlaybookConditions,
   PlaybookContent,
   PlaybookEntryKind,
@@ -252,6 +253,8 @@ export interface PlaybookDetailData {
   boundaries?: readonly string[];
   risksMd?: string | null;
   examples?: readonly PlaybookExampleData[];
+  /** Reports the reader can open behind cases that rest on our own research. */
+  caseReports?: readonly PlaybookCaseReport[];
   /** Optional user-owned personal and project-specific notes rendered alongside steps and runs. */
   myNotes?: readonly StoredPlaybookMyNotes[] | null;
 }

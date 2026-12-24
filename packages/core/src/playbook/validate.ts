@@ -33,6 +33,7 @@ import type {
   TermNormalization,
 } from "./types.js";
 import { clip } from "../text.js";
+import { caseRestsOnReport } from "./caseReports.js";
 import {
   MAX_PLAYBOOK_CATALOG_TAGS,
   PLAYBOOK_CLAIM_VERDICTS,
@@ -2036,7 +2037,11 @@ export function validatePlaybookContent(
         path: "content.sources",
         message: "At least 1 grounded source is required in content.sources.",
       });
-    } else if ((knowledge_status === "active" || knowledge_status === "contested") && !hasOwnRunEvidence) {
+    } else if (
+      (knowledge_status === "active" || knowledge_status === "contested") &&
+      !hasOwnRunEvidence &&
+      !proof.some((item) => caseRestsOnReport(item, scope))
+    ) {
       issues.push({
         severity: "warning",
         code: "NO_SOURCES",
@@ -2634,6 +2639,21 @@ export function validatePlaybookContent(
     });
   }
 
+  // Our own research has no page to copy a sentence from: a case that rests on it points to the report.
+  const checkProofQuotes = (entry: string) => {
+    const reports = isPrivateScope ? "site_research or official_report" : "official_report";
+    proof.forEach((item, idx) => {
+      if (item.quotes?.length || caseRestsOnReport(item, scope)) return;
+      issues.push({
+        severity: "error",
+        code: "MISSING_QUOTES",
+        path: `content.proof[${idx}].quotes`,
+        message: `Every proof entry on ${entry} requires at least 1 verbatim quote in quotes, or ${reports} in data_sources when it rests on our own research.`,
+      });
+    });
+  };
+  const anyCaseOnReport = proof.some((item) => caseRestsOnReport(item, scope));
+
   if (knowledge_status === "active" || knowledge_status === "contested") {
     if (entry_kind === "tactic") {
       if (!at_a_glance || !at_a_glance.best_for) {
@@ -2668,28 +2688,19 @@ export function validatePlaybookContent(
           message: "When why_it_works is provided, include verbatim source quotes in content.why_it_works_quotes (or omit why_it_works when the source does not explain why).",
         });
       }
-      proof.forEach((item, idx) => {
-        if (!item.quotes || item.quotes.length === 0) {
-          issues.push({
-            severity: "error",
-            code: "MISSING_QUOTES",
-            path: `content.proof[${idx}].quotes`,
-            message: "Every proof entry on an active playbook requires at least 1 verbatim quote in quotes.",
-          });
-        }
-      });
+      checkProofQuotes("an active playbook");
       const hasQuotedProof = proof.some((item) => (item.quotes?.length ?? 0) > 0);
-      if (!hasQuotedProof && !hasOwnRunEvidence) {
+      if (!hasQuotedProof && !hasOwnRunEvidence && !(isPrivateScope && anyCaseOnReport)) {
         issues.push({
           severity: "error",
           code: "INCOMPLETE_ACTIVE_PLAYBOOK",
           path: "content.proof",
           message: isPrivateScope
-            ? "Active tactics require at least 1 proof entry with source quotes, or your own test run in my_notes.runs."
+            ? "Active tactics require at least 1 proof entry with source quotes or resting on a report (data_sources), or your own test run in my_notes.runs."
             : "Active public tactics require at least 1 proof entry with source quotes.",
         });
       }
-      if (comparison_table && (!comparison_table.quotes || comparison_table.quotes.length === 0)) {
+      if (comparison_table && !comparison_table.quotes?.length && !anyCaseOnReport) {
         issues.push({
           severity: "error",
           code: "MISSING_QUOTES",
@@ -2714,17 +2725,8 @@ export function validatePlaybookContent(
           message: "Active claim checks require at least 1 proof entry or a comparison_table as evidence.",
         });
       }
-      proof.forEach((item, idx) => {
-        if (!item.quotes || item.quotes.length === 0) {
-          issues.push({
-            severity: "error",
-            code: "MISSING_QUOTES",
-            path: `content.proof[${idx}].quotes`,
-            message: "Every proof entry on an active claim_check requires at least 1 verbatim quote in quotes.",
-          });
-        }
-      });
-      if (comparison_table && (!comparison_table.quotes || comparison_table.quotes.length === 0)) {
+      checkProofQuotes("an active claim_check");
+      if (comparison_table && !comparison_table.quotes?.length && !anyCaseOnReport) {
         issues.push({
           severity: "error",
           code: "MISSING_QUOTES",
@@ -2799,7 +2801,11 @@ export function validatePlaybookContent(
         src.evidence_level === "L2" ||
         src.evidence_level === "L3",
     );
-    if (evidence_level === "L4" || evidence_level === "L5" || !hasStrongQuotedSource) {
+    if (
+      evidence_level === "L4" ||
+      evidence_level === "L5" ||
+      (!hasStrongQuotedSource && !anyCaseOnReport)
+    ) {
       const distinctQuotedKeys = new Set<string>();
       for (const src of quotedSources) {
         if (src.url) {

@@ -82,6 +82,9 @@ export type PlaybookVerificationSource =
   | "site_diffs"
   | "public_playbook_stats";
 
+/** The `data_sources` a report page stands behind: a teardown the user saved, or an official report. */
+export type PlaybookReportSource = Extract<PlaybookVerificationSource, "site_research" | "official_report">;
+
 /** `reference` marks a live example worth looking at that reports no result for this tactic. */
 export type PlaybookProofOutcome = "positive" | "mixed" | "cautionary" | "reference";
 export type PlaybookRunOutcome = "positive" | "mixed" | "negative";
@@ -132,12 +135,25 @@ export interface PlaybookProofItem {
   host?: string;
   /** When the event or test happened (for example "2018"), only when different from source published_at. */
   when?: string;
-  /** One factual caveat affecting how a reader weighs this row. */
+  /** One concrete fact that changes how a reader would use the tactic. Most cases have none. */
   caveat?: string;
   /** Verbatim original-language quotes from `content.sources` backing this row. */
   quotes?: PlaybookQuote[];
   verified_at?: string;
   data_sources?: PlaybookVerificationSource[];
+}
+
+/** The report behind a case, looked up when the playbook is opened. */
+export interface PlaybookCaseReport {
+  /** Position of the case in `content.proof`. */
+  proof: number;
+  data_source: PlaybookReportSource;
+  /** Site the report is about. */
+  host: string;
+  /** Page of the report, on the server that shows the playbook. */
+  path: string;
+  /** Day it was saved, or the day its data goes up to for an official report (YYYY-MM-DD). */
+  date: string;
 }
 
 export interface PlaybookFirstTest {
@@ -189,6 +205,7 @@ export interface PlaybookSource {
   url: string | null;
   locator?: string;
   evidence_level: PlaybookEvidenceLevel;
+  /** What kind of evidence this is. Checks weigh `evidence_level` against it; readers never see it. */
   origin: PlaybookDataOrigin;
   published_at: string | null;
   date_note?: string;

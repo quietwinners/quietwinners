@@ -4,21 +4,22 @@
 // Fields that only help an AI assistant or a list filter (who it is not for, budget and cadence,
 // history) stay hidden; draft notes stand in for the body only until it is written.
 
-import type {
-  PlaybookAtAGlance,
-  PlaybookClaimVerdictRecord,
-  PlaybookComparisonTable,
-  PlaybookConditions,
-  PlaybookConflict,
-  PlaybookContent,
-  PlaybookExampleArtifact,
-  PlaybookFirstTest,
-  PlaybookFlowStep,
-  PlaybookPersonalRun,
-  PlaybookProofItem,
-  PlaybookSource,
-  PlaybookStep,
-  StoredPlaybookMyNotes,
+import {
+  ownResearchRefs,
+  type PlaybookAtAGlance,
+  type PlaybookClaimVerdictRecord,
+  type PlaybookComparisonTable,
+  type PlaybookConditions,
+  type PlaybookConflict,
+  type PlaybookContent,
+  type PlaybookExampleArtifact,
+  type PlaybookFirstTest,
+  type PlaybookFlowStep,
+  type PlaybookPersonalRun,
+  type PlaybookProofItem,
+  type PlaybookSource,
+  type PlaybookStep,
+  type StoredPlaybookMyNotes,
 } from "@quietwinners/core/browser";
 import { ArrowLeft, ShieldAlert } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
@@ -100,7 +101,15 @@ export function PlaybookDetailBody({
   const { t, messages } = useRendererContext();
   const content = record<PlaybookContent>(detail?.content);
 
-  const sources = useMemo(() => records<PlaybookSource>(content?.sources), [content]);
+  const proof = useMemo(() => records<PlaybookProofItem>(content?.proof), [content]);
+  // Our own research has no page to open: the report on the site stands in for a source that names it.
+  const sources = useMemo(() => {
+    const listed = records<PlaybookSource>(content?.sources);
+    const own = ownResearchRefs({ proof, sources: listed });
+    return listed.filter((source) => !own.has(source.ref));
+  }, [content, proof]);
+  const caseReports = detail?.caseReports ?? [];
+  const reports = [...new Map(caseReports.map((report) => [report.path, report])).values()];
   const cite = useMemo<PlaybookCiteContextValue>(() => {
     const entries = new Map<string, MarginSourceEntry>();
     const sourceRecords = new Map<string, PlaybookSource>();
@@ -205,7 +214,6 @@ export function PlaybookDetailBody({
           ]
   ).filter((item): item is FactItem => item !== null);
 
-  const proof = records<PlaybookProofItem>(content?.proof);
   const examples = detail?.examples ?? [];
   const table = record<PlaybookComparisonTable>(content?.comparison_table);
   const stats = playbook.latestStats ?? null;
@@ -361,6 +369,7 @@ export function PlaybookDetailBody({
       ) : null}
       <EvidenceList
         proof={proof}
+        caseReports={caseReports}
         examples={examples}
         cite={cite}
         slug={playbook.slug}
@@ -704,7 +713,7 @@ export function PlaybookDetailBody({
             </section>
           ) : null}
 
-          {related.length > 0 || cite.entries.size > 0 ? (
+          {related.length > 0 || cite.entries.size > 0 || reports.length > 0 ? (
             <footer className="qw-pb-closing">
               {related.length > 0
                 ? section(
@@ -713,11 +722,15 @@ export function PlaybookDetailBody({
                     <RelatedPlaybooks items={related} />,
                   )
                 : null}
-              {cite.entries.size > 0
+              {cite.entries.size > 0 || reports.length > 0
                 ? section(
                     "sources",
                     t("workspace.playbooks.secSources"),
-                    <SourceList entries={[...cite.entries.values()]} />,
+                    <SourceList
+                      entries={[...cite.entries.values()]}
+                      reports={reports}
+                      formatters={formatters}
+                    />,
                   )
                 : null}
             </footer>

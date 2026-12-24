@@ -18,8 +18,9 @@ Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_
 
 Write in the user's language, like a builder sharing notes with a peer:
 - Draft every field natively, and write `title` from the finished body (never translate the source's title).
-- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote.
-- An active `tactic` needs quoted `proof` or `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional. An active `L4` or `L5` `claim_check` needs at least 2 sources.
+- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.
+- State who did what and what happened, and stop there. No line that only says the evidence is thin.
+- An active `tactic` needs `proof` with either of those, or `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional. An active `L4` or `L5` `claim_check` needs at least 2 sources.
 
 Saves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Several tactics from one URL return `same_source_playbooks`.
 
@@ -37,8 +38,9 @@ Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_
 
 Write in the user's language, like a builder sharing notes with a peer:
 - Draft every field natively, and write `title` from the finished body (never translate the source's title).
-- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote.
-- An active `tactic` needs quoted `proof` or `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional. An active `L4` or `L5` `claim_check` needs at least 2 sources.
+- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.
+- State who did what and what happened, and stop there. No line that only says the evidence is thin.
+- An active `tactic` needs `proof` with either of those, or `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional. An active `L4` or `L5` `claim_check` needs at least 2 sources.
 
 Saves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Several tactics from one URL return `same_source_playbooks`.
 
@@ -66,7 +68,7 @@ Optional list of up to 20 personal custom tags for organizing your own private p
 
 ### summary
 
-Overall approach and observed result in plain prose. Credit only effects the source credits; on a `claim_check`, state what is true or what to do instead. Write it in the language the user is using in this chat. Required for `create`.
+Overall approach and observed result in plain prose. When no result is known, give the approach and who takes it, and do not remark that one is missing. Credit only effects the source credits: where only the timing fits, give the dates and numbers without a remark on the cause. On a `claim_check`, state what is true or what to do instead. Write it in the language the user is using in this chat. Required for `create`.
 
 ### applies_to
 
@@ -154,7 +156,7 @@ Optional brief subtitle.
 
 ### content.proof
 
-Real-world sites, cases, or studies observed. Each row should stand alone and carry verbatim `quotes` from `sources`. Active `tactic` needs at least one quoted `proof` row unless `my_notes.runs` supplies own-run evidence.
+Real-world sites, cases, or studies observed. Each row should stand alone and carry verbatim `quotes` from `sources`, or name the report it rests on in `data_sources`. Active `tactic` needs at least one such row unless `my_notes.runs` supplies own-run evidence.
 
 ### content.proof[].subject
 
@@ -166,11 +168,11 @@ Observed site, product, or study name.
 
 ### content.proof[].metric
 
-Optional short metric specific to this tactic, never overall unrelated site traffic.
+Optional short metric specific to this tactic, never overall unrelated site traffic. Without a result, leave it out.
 
 ### content.proof[].takeaway
 
-Standalone factual summary of who they are, what they did, and observed before/after numbers. With three or more pairs of numbers, give only the headline pair here and put the rest in `comparison_table`.
+Standalone factual summary of who they are, what they did, and observed before/after numbers. For what people say, name who said it and how many. Report what happened, not what a site has not published. With three or more pairs of numbers, give only the headline pair here and put the rest in `comparison_table`.
 
 ### content.proof[].site
 
@@ -182,11 +184,11 @@ Only when the event date differs from the source's `published_at`.
 
 ### content.proof[].caveat
 
-Optional. One or two short sentences with the fact that most changes how far readers can trust this result, never an inventory of what the source left out.
+One concrete fact that changes how a reader would use the tactic, such as another change that went live the same week or a number counted in an unusual way. Most cases have none: leave it out. Never a remark that the evidence is thin (a few people's words, cause unproven, effect not published).
 
 ### content.proof[].quotes
 
-Verbatim original-language quotes from `sources` supporting this proof row.
+Verbatim original-language quotes from `sources` supporting this proof row, copied from public pages only. What Site Research or a report says goes in `takeaway`, with `data_sources`.
 
 ### content.proof[].quotes[].ref
 
@@ -206,7 +208,7 @@ Optional YYYY-MM-DD date when this observation was checked.
 
 ### content.proof[].data_sources
 
-Optional Quiet Winners data sources backing the metric (`live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, or `public_playbook_stats`).
+Name the Quiet Winners data this row draws on, if any: `site_research` (a teardown or Site Research of the site), `official_report`, `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_diffs`, or `public_playbook_stats`. With `site_research` or `official_report` and a `site`, the page links the row to the report on that site, so our research needs no entry in `sources`.
 
 ### content.comparison_table
 
@@ -338,7 +340,7 @@ Exact YYYY-MM-DD date when this source was read.
 
 ### content.sources[].note
 
-Optional AI-facing provenance note (never shown on the page), such as commercial interest, login wall, or which original a retelling summarizes. Put facts that affect how readers weigh a result in `proof[].caveat`.
+Optional AI-facing provenance note (never shown on the page), such as commercial interest, login wall, or which original a retelling summarizes.
 
 ### content.claim_verdict
 
@@ -596,7 +598,7 @@ Ordered list of 1 to 3 lowercase underscore tag slugs (0 to 3 on drafts; first i
 
 ### content.proof[].data_sources
 
-Optional Quiet Winners data sources (`site_research` or `site_diffs` on a self-hosted server).
+Name the Quiet Winners data this row draws on, if any: `site_research` (a teardown or Site Research of the site) or `site_diffs`. With `site_research` and a `site`, the page links the row to the report saved on that site, so your research needs no entry in `sources`.
 
 ### content.related
 

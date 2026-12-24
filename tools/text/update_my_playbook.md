@@ -148,7 +148,7 @@ Optional brief subtitle.
 
 ### content.proof
 
-Real-world proof rows with verbatim `quotes` from `sources`.
+Real-world proof rows with verbatim `quotes` from `sources`, or the report they rest on named in `data_sources`.
 
 ### content.proof[].subject
 
@@ -176,11 +176,11 @@ If event date differs from source `published_at`.
 
 ### content.proof[].caveat
 
-Optional. One or two short sentences with the fact that most changes how far readers can trust this result, never an inventory of what the source left out.
+One concrete fact that changes how a reader would use the tactic, such as another change that went live the same week or a number counted in an unusual way. Most cases have none: leave it out. Never a remark that the evidence is thin (a few people's words, cause unproven, effect not published).
 
 ### content.proof[].quotes
 
-Source quotes.
+Source quotes, copied from public pages only.
 
 ### content.proof[].quotes[].ref
 
@@ -200,7 +200,7 @@ YYYY-MM-DD checked.
 
 ### content.proof[].data_sources
 
-Optional Quiet Winners verification sources.
+Quiet Winners data this row draws on, if any. With `site_research` or `official_report` and a `site`, the page links the row to the report on that site, so our research needs no entry in `sources`.
 
 ### content.comparison_table
 
@@ -332,7 +332,7 @@ YYYY-MM-DD read date.
 
 ### content.sources[].note
 
-Optional AI-facing provenance note (never shown on the page), such as commercial interest, login wall, or retelling source. Put reader caveats in `proof[].caveat`.
+Optional AI-facing provenance note (never shown on the page), such as commercial interest, login wall, or retelling source.
 
 ### content.claim_verdict
 

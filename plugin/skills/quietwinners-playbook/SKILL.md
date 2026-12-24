@@ -32,7 +32,7 @@ Two types: a **`tactic`** is something to carry out; a **`claim_check`** correct
 Use for quick saves or one-line ideas (skip external research and follow-up lookups).
 
 1. Check `get_my_playbooks` (`mode` `dedup`) for obvious duplicates.
-2. Extract minimal fields: `title`, `summary`, `entry_kind` (default `tactic`), `knowledge_status` `draft`, `evidence_level`, 0-3 catalog `tags`, optional `custom_tags` (max 20), optional `conditions`, and >= 1 body item (`why_it_works`, `how_to.steps`, `claim_verdict`, or the user's own idea in `notes`). `sources` may be `[]`.
+2. Extract minimal fields: `title`, `summary`, `entry_kind` (default `tactic`), `knowledge_status` `draft`, `evidence_level`, 0-3 catalog `tags`, optional `custom_tags` (max 20), optional `conditions`, and >= 1 body item (`why_it_works`, `how_to.steps`, `claim_verdict`, or the user's own idea in `notes`). `sources` may be `[]`. Say what to do and what was seen, never that a result is missing: the page already marks the entry as a draft.
 3. Ask once as in Step 4, save with `save_my_playbook` (`action` `create`), and answer with the link.
 
 ## Deep Distill (`active`, 7 steps)
@@ -45,7 +45,7 @@ Default workflow for substantive articles, case write-ups, teardown findings, an
 - **Truncated web-read tool**: when your web-read tool returns only part of a page and summarizes the rest, fetch the full page via shell before reading and quoting. Never quote from the tool's summary. Without a shell, ask the tool for the remaining sections; if you still cannot read a part, use only what you read in full.
 - **Search snippets are leads only**: never treat a search snippet as a fact. Whenever you use a fact from another page, open that page and add it to `sources`. Every quote's `ref` must point to the exact source page where that verbatim sentence appears — never attach a sentence copied from a retelling or archive under a different site's URL (either cite the retelling page at <= `L4` or, when an original cannot be fetched, pass the exact excerpts to the reviewer).
 - **Official-link drift check**: open primary official docs when the source cites a spec URL or hinges on an official feature or high-enforcement survival rule; when it changed after publication, write the steps to the current version and record the drift in `sources[].note`. Do not hunt Help Center TOS pages for common growth tactics, and skip 403/CAPTCHA pages without workarounds.
-- **Author follow-up check (three source types only)**: check the author's or site's later posts and changelogs only when the source (a) covers platform rules, (b) describes an unlaunched plan or early-stage test, or (c) was published more than 6 months ago — at most once per author or site. Treat a page with no date as older than 6 months. Record findings in `sources[].note` (and `proof[].caveat` when they affect how readers weigh the result).
+- **Author follow-up check (three source types only)**: check the author's or site's later posts and changelogs only when the source (a) covers platform rules, (b) describes an unlaunched plan or early-stage test, or (c) was published more than 6 months ago — at most once per author or site. Treat a page with no date as older than 6 months. Record findings in `sources[].note`; one that changes how to use the tactic goes into the playbook itself (rubric §4).
 
 ### Step 2: Worth-saving check, splitting, and `active` vs. `draft`
 

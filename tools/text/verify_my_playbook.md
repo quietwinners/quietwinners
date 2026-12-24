@@ -218,7 +218,7 @@ If event date differs from source `published_at`.
 
 ### patch.set_proof[].caveat
 
-Reader caveat: one or two short sentences. Swap a weaker point for a more important one instead of adding to it.
+One concrete fact that changes how a reader would use the tactic, such as another change the same week; `null` when there is none. Never a remark that the evidence is thin.
 
 ### patch.set_proof[].quotes
 

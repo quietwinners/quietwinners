@@ -952,7 +952,7 @@ test("shared citationLayout pure helpers compute phrase lead trim, row fit, exce
   assert.deepEqual(piles.joined, [true, false, false]);
 });
 
-test("PlaybookCardView renders proof year and origin, caveats, text-fragment quote links, collapsed quotes, conflicts, and my_notes across all 7 locales", () => {
+test("PlaybookCardView renders the year of a case, caveats, text-fragment quote links, collapsed quotes, conflicts, and my_notes across all 7 locales", () => {
   const v3Content = {
     entry_kind: "tactic",
     knowledge_status: "contested",
@@ -1218,14 +1218,14 @@ test("PlaybookCardView renders proof year and origin, caveats, text-fragment quo
     ),
   );
 
-  // 1. Proof row extracts year from ISO YYYY-MM `when` (2018 instead of 2018-01 or 2020 published_at) + origin label
-  assert.match(htmlEn, /LeafNote Health<\/a><span class="qw-pb-case-meta" data-proof-meta="true">2018, Controlled test<\/span>/);
-  // 2. Second proof row uses source `published_at` year (2025) + author_claim label
-  assert.match(htmlEn, /PhotoChart App<\/a><span class="qw-pb-case-meta" data-proof-meta="true">2025, Author reported<\/span>/);
+  // 1. Proof row extracts year from ISO YYYY-MM `when` (2018 instead of 2018-01 or 2020 published_at)
+  assert.match(htmlEn, /LeafNote Health<\/a><span class="qw-pb-case-meta" data-proof-meta="true">2018<\/span>/);
+  // 2. Second proof row has no `when` and uses the year its source came out (2025)
+  assert.match(htmlEn, /PhotoChart App<\/a><span class="qw-pb-case-meta" data-proof-meta="true">2025<\/span>/);
   // 3. Non-ISO `when` ("2024 Q3") stays verbatim, and offline non-URL source renders plain <strong> subject
-  assert.match(htmlEn, /<strong class="qw-pb-case-name">Founder Interview<\/strong><span class="qw-pb-case-meta" data-proof-meta="true">2024 Q3, Official docs<\/span>/);
+  assert.match(htmlEn, /<strong class="qw-pb-case-name">Founder Interview<\/strong><span class="qw-pb-case-meta" data-proof-meta="true">2024 Q3<\/span>/);
   // 3b. ISO YYYY-MM-DD `when` extracts year only (2023)
-  assert.match(htmlEn, /MarketPulse Tracker<\/a><span class="qw-pb-case-meta" data-proof-meta="true">2023, Observed externally<\/span>/);
+  assert.match(htmlEn, /MarketPulse Tracker<\/a><span class="qw-pb-case-meta" data-proof-meta="true">2023<\/span>/);
   // 4. Proof caveat sits right after the takeaway
   assert.match(htmlEn, /data-proof-caveat="true">None of the three product cards displayed a price on the comparison page\.<\/p>/);
   // 5. Proof link points to quote text fragment for text quotes, skips fragment for from_image quotes
@@ -1331,8 +1331,6 @@ test("PlaybookCardView renders proof year and origin, caveats, text-fragment quo
     assert.equal(htmlLoc.includes("{source}"), false, `${locale} leaked {source}`);
     assert.equal(htmlLoc.includes("\u2014"), false, `${locale} leaked em-dash`);
     assert.equal(htmlLoc.includes("data-quotes-toggle"), false, `${locale} must not render quote disclosure toggle`);
-    assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.proof.origin.controlled_test"]), `${locale} missing controlled_test label`);
-    assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.proof.origin.observed_external"]), `${locale} missing observed_external label`);
     assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.contested.context"]), `${locale} missing contested context label`);
     assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.contested.secConflictsTactic"]), `${locale} missing contested conflicts heading`);
     assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.contested.secWhy"]), `${locale} missing contested why heading`);
@@ -1343,7 +1341,7 @@ test("PlaybookCardView renders proof year and origin, caveats, text-fragment quo
       assert.match(htmlLoc, /2018 \u5e74/);
       assert.match(htmlLoc, /2023 \u5e74/);
       assert.match(htmlLoc, /2024 Q3/);
-      assert.match(htmlLoc, /\u7b2c\u4e09\u65b9\u89c2\u5bdf/);
+      assert.doesNotMatch(htmlLoc, /\u7b2c\u4e09\u65b9\u89c2\u5bdf/);
       assert.match(htmlLoc, /\u8be5\u6253\u6cd5\u5f53\u524d\u6709\u4e89\u8bae\uff0c\u5f85\u9a8c\u8bc1/);
       assert.match(htmlLoc, /\u6d89\u53ca\u573a\u666f/);
       assert.match(htmlLoc, /\u652f\u6301\u65b9\u7684\u903b\u8f91/);
@@ -1353,7 +1351,7 @@ test("PlaybookCardView renders proof year and origin, caveats, text-fragment quo
       assert.equal(htmlLoc.includes("2023-07-19"), false);
     }
     if (locale === "zh-Hant") {
-      assert.match(htmlLoc, /\u7b2c\u4e09\u65b9\u89c0\u5bdf/);
+      assert.doesNotMatch(htmlLoc, /\u7b2c\u4e09\u65b9\u89c0\u5bdf/);
       assert.match(htmlLoc, /\u9019\u9805\u6253\u6cd5\u76ee\u524d\u6709\u722d\u8b70\uff0c\u5f85\u9a57\u8b49/);
       assert.match(htmlLoc, /\u4f86\u6e90\uff1aMeasured on Acme App Stripe checkout funnel\./);
     }

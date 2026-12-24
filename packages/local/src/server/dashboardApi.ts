@@ -3,9 +3,11 @@
 import {
   McpToolError,
   OFFICIAL_BYOK_PROVIDERS,
+  caseReportRequests,
   checkAnalyzableHost,
   linkedPlaybookIds,
   normalizeHost,
+  pickCaseReport,
   reconcileMyNotesStepIds,
   shownQuote,
   validateProviderQuestionOverrides,
@@ -14,6 +16,7 @@ import {
   type OfficialByokProviderId,
   type PlaybookAppliesTo,
   type PlaybookAuditReport,
+  type PlaybookCaseReport,
   type PlaybookContent,
   type PlaybookStep,
   type StoredFinding,
@@ -532,6 +535,26 @@ async function loadLocalPlaybookMyNotes(
   });
 }
 
+/** The teardown saved on this server behind each case that rests on its own research of a site. */
+function loadCaseReports(runtime: LocalRuntime, content: PlaybookContent): PlaybookCaseReport[] {
+  return caseReportRequests(content).flatMap(({ proof, data_source, host, verified_at }) => {
+    const site = data_source === "site_research" ? normalizeHost(host) : null;
+    const report = site
+      ? pickCaseReport(runtime.siteResearch.listTeardowns(site), verified_at)
+      : null;
+    if (!report) return [];
+    return [
+      {
+        proof,
+        data_source,
+        host: report.host,
+        path: `/teardowns/${encodeURIComponent(report.id)}`,
+        date: report.createdAt.slice(0, 10),
+      },
+    ];
+  });
+}
+
 export async function buildPlaybookDetailPayload(
   runtime: LocalRuntime,
   playbookId: string,
@@ -584,6 +607,7 @@ export async function buildPlaybookDetailPayload(
       appliesTo: privateLoaded.appliesTo,
       bodyMarkdown: privateLoaded.bodyMarkdown,
       examples: [],
+      caseReports: loadCaseReports(runtime, privateLoaded.content),
       ...(myNotes.length > 0 ? { myNotes } : {}),
     };
     return {
@@ -644,6 +668,7 @@ export async function buildPlaybookDetailPayload(
     appliesTo: loaded.appliesTo,
     bodyMarkdown: loaded.bodyMarkdown,
     examples: [],
+    caseReports: loadCaseReports(runtime, loaded.content),
     ...(myNotes.length > 0 ? { myNotes } : {}),
   };
   return {

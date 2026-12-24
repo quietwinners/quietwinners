@@ -96,7 +96,7 @@ describe("a source without a title", () => {
       renderPlaybookMarkdown("Scores to paste", "One line.", check(source).content)
         .split("\n")
         .find((line) => line.startsWith("- **[R1]**"));
-    const rest = "Sam Example (Example Weekly, L4/author_claim, published 2026-12-01, verified 2026-12-20) | https://weekly.example/game";
+    const rest = "Sam Example (Example Weekly, L4, published 2026-12-01, verified 2026-12-20) | https://weekly.example/game";
     assert.equal(sourceLine(UNTITLED), `- **[R1]** ${rest}`);
     assert.equal(sourceLine(SOURCE), `- **[R1]** How one game spread - ${rest}`);
   });
