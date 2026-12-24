@@ -368,7 +368,6 @@ export async function buildSiteDetailPayload(
       mode: p.mode,
       status: p.status,
       createdAt: p.createdAt,
-      questionCount: Object.keys(p.scope.required).length,
     })),
     referencedBy,
   };

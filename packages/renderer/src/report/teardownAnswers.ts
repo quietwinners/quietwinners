@@ -302,10 +302,8 @@ export function teardownScorecard(scores: unknown): Scorecard {
   return card;
 }
 
-/** What a saved teardown covered: how many questions it answered and what it left open. */
+/** What a saved teardown left open. */
 export interface TeardownCoverage {
-  questionsTotal: number;
-  questionsAnswered: number;
   handsOn: string;
   /** Question ids, each followed by `@` and the depth that was asked for. */
   missing: readonly string[];
@@ -314,9 +312,9 @@ export interface TeardownCoverage {
   expired: readonly string[];
 }
 
-/** Save details and gaps of a teardown, with the open questions worded in its language. */
+/** Save details and gaps of a teardown, with what it left open named in its language. */
 export function teardownCoverage(
-  { questionsTotal, questionsAnswered, handsOn, missing, failed = [], expired }: TeardownCoverage,
+  { handsOn, missing, failed = [], expired }: TeardownCoverage,
   savedAt: string,
   language: Lang,
 ): { saved: SavedDetails; gaps?: ReportGaps } {
@@ -329,7 +327,7 @@ export function teardownCoverage(
       }),
     ),
   ];
-  const saved = { date: savedAt.slice(0, 10), answered: questionsAnswered, total: questionsTotal };
+  const saved = { date: savedAt.slice(0, 10) };
   const untested = handsOn === "skipped_no_browser";
   return missing.length || failed.length || expired.length || untested
     ? { saved, gaps: { missing: titles(missing), failed: titles(failed), expired: titles(expired), untested } }

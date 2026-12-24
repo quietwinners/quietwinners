@@ -147,7 +147,6 @@ export interface SiteDetailPayload {
     mode: string | null;
     status: string;
     createdAt: string;
-    questionCount: number;
   }>;
   referencedBy: SiteReferenceBadge[];
 }

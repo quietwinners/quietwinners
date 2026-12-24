@@ -453,14 +453,6 @@ export function SiteResearchView({ data }: { data: SiteResearchData }) {
                   </div>
                   <div className="qw-viewer-card-meta">
                     <span className="qw-research-q-id">{p.id}</span>
-                    {typeof p.answeredCount === "number" && typeof p.questionCount === "number" ? (
-                      <span>
-                        {t("viewer.answeredRatio", {
-                          answered: p.answeredCount,
-                          total: p.questionCount,
-                        })}
-                      </span>
-                    ) : null}
                     {p.createdAt ? <span>{shortDate(p.createdAt, locale)}</span> : null}
                   </div>
                 </div>

@@ -808,8 +808,8 @@ describe("judgments this server does not run", () => {
       assert.deepEqual(shown.filter((key) => ["revenue", "engine"].includes(key)), []);
       for (const title of ["Revenue signals", "Growth engine"])
         assert.ok(report.gaps.failed.includes(title), `${title} in ${report.gaps.failed}`);
-      const { missing, failed, expired } = stored.coverage;
-      assert.equal(report.saved.answered + missing.length + failed.length + expired.length, report.saved.total);
+      const { questionsAnswered, missing, failed, expired, questionsTotal } = stored.coverage;
+      assert.equal(questionsAnswered + missing.length + failed.length + expired.length, questionsTotal);
     } finally {
       cleanup();
     }
