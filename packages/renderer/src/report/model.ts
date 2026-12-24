@@ -33,6 +33,7 @@ import {
   eventColumn,
   seriesSources,
 } from "./dated.js";
+import { linePx, wrappedLines } from "./fitText.js";
 import { adsDefinite, SHOWN_STORE_STATUSES } from "./lib/blocks.js";
 import { isReportMessage, type ReportMessage, reportText } from "./lib/copy.js";
 import {
@@ -854,19 +855,22 @@ export function planSpanText(span: PlanSpan, locale: ReportLocale): string {
 
 // Sources of each item of a figure, or null for the figures that do not write them per item: lines,
 // screenshots, media, and upright columns, where numbers below every column would crowd the chart
-function itemCiteLists(figure: Figure, chart: ChartedTable | undefined): string[][] | null {
+function itemCiteLists(
+  figure: Figure,
+  chart: ChartedTable | undefined,
+  upright: boolean | undefined,
+): string[][] | null {
   switch (figure.type) {
     case "kpis":
       return kpiRows(figure).map((item) => [...item.source]);
     case "bars":
-      if (
+      return (upright ??
         barsAsColumns(
           figure.items.map((item) => item.label),
           figure.order,
-        )
-      )
-        return null;
-      return figure.items.map((item) => [...item.source]);
+        ))
+        ? null
+        : figure.items.map((item) => [...item.source]);
     case "share":
     case "change":
     case "quotes":
@@ -912,14 +916,15 @@ function chartCiteLists(figure: Table, { series, listed }: ChartedTable): string
  * Where a figure writes its sources. Numbers that every item cites go to the end of the title and
  * not beside the items (`lifted`). Sources of the whole figure go there too, unless an item cites
  * them. Figures that write none per item put all of them in the title, apart from the claims on a
- * line chart, which list theirs below it.
+ * line chart, which list theirs below it. `upright` tells whether bars stand (`uprightBars`).
  */
 export function figureCiteLayout(
   figure: Figure,
   numbers: ReadonlyMap<string, number>,
   chart?: ChartedTable,
+  upright?: boolean,
 ): { title: string[]; lifted: ReadonlySet<string> } {
-  const lists = itemCiteLists(figure, chart);
+  const lists = itemCiteLists(figure, chart, upright);
   if (!lists)
     return {
       title: figure.type === "line" ? [...figure.source] : figureCitations(figure),
@@ -1916,16 +1921,41 @@ export function barOrder(values: readonly number[], order: "value" | "given"): n
 // Upright columns take up to this many bars and labels up to this wide (CJK characters count 2)
 const COLUMNS_MAX = 8;
 const COLUMN_LABEL_MAX_WIDTH = 10;
+// All columns together on the narrowest phones, 320px wide, with 12px between two of them
+const COLUMNS_ROOM = 276;
+const COLUMN_GAP = 12;
+const COLUMN_TEXT_SIZE = 13.5;
+// Free at least between the names, or the numbers, of two neighbors
+const COLUMN_TEXT_GAP = 3;
 
 /**
  * Whether bars stand upright: a few items in a given order with short labels, such as star ratings
- * or tiers, read as a sequence from left to right.
+ * or tiers, read as a sequence from left to right. No name or number (`values`, as printed) may touch
+ * the one beside it on any phone, with names on two lines at most. Otherwise the bars lie flat, each
+ * with its name in a row of its own.
  */
-export function barsAsColumns(labels: readonly string[], order: "value" | "given"): boolean {
+export function barsAsColumns(
+  labels: readonly string[],
+  order: "value" | "given",
+  values: readonly string[] = [],
+): boolean {
+  if (order !== "given" || labels.length > COLUMNS_MAX) return false;
+  if (labels.some((label) => textWidth(label.trim()) > COLUMN_LABEL_MAX_WIDTH)) return false;
+  // From the middle of one column to that of the next. Texts are centered on their columns and may be
+  // wider, and those at the ends reach into the padding of the figure.
+  const pitch = (COLUMNS_ROOM + COLUMN_GAP) / labels.length;
+  const apart = (widths: readonly number[]) =>
+    widths.every((width, i) => {
+      const next = widths[i + 1];
+      return next === undefined || (width + next) / 2 + COLUMN_TEXT_GAP <= pitch;
+    }) && Math.max(widths[0] ?? 0, widths.at(-1) ?? 0) <= pitch + COLUMN_GAP;
+  const names = labels.map((label) =>
+    wrappedLines(label, pitch - COLUMN_GAP, (text) => linePx(text, COLUMN_TEXT_SIZE)),
+  );
   return (
-    order === "given" &&
-    labels.length <= COLUMNS_MAX &&
-    labels.every((label) => textWidth(label.trim()) <= COLUMN_LABEL_MAX_WIDTH)
+    names.every((lines) => lines.length <= 2) &&
+    apart(names.map((lines) => Math.max(...lines))) &&
+    apart(values.map((value) => linePx(value, COLUMN_TEXT_SIZE, { bold: true })))
   );
 }
 
@@ -2106,6 +2136,14 @@ export function barsShared(
   const about = items.length > 1 && items.every((item) => item.qualifier === "about");
   const unit = unitCaption(figure, locale);
   return unit === undefined ? { about } : { unit, about };
+}
+
+// Source numbers behind the value of a bar take this much on one line, or they wrap (figures.css)
+const BAR_CITES_MAX = 190;
+
+/** Room in px that source numbers take behind the value of a bar, by their text ("1, 28"). */
+export function barCitesWidth(cites: string): number {
+  return cites ? Math.min(Math.ceil(cites.length * 6.2) + 16, BAR_CITES_MAX) : 0;
 }
 
 /** Room in px to keep free behind the bars for their values, in 14px text. */

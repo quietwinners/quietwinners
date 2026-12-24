@@ -11,8 +11,9 @@ import {
   LineTable,
   ShareChart,
   StepChart,
+  uprightBars,
 } from "./Charts.js";
-import { CellText } from "./CellText.js";
+import { BreakableText, CellText } from "./CellText.js";
 import { Cites, RichText } from "./Citations.js";
 import { DatedChart, numbersListed, seriesNotes } from "./DatedChart.js";
 import { reportText } from "./lib/copy.js";
@@ -20,7 +21,7 @@ import { ContrastIcon, type ContrastIconKind } from "./Marks.js";
 import {
   ADS_BLOCK_ID,
   amountText,
-  barsAsColumns,
+  barCitesWidth,
   barsShared,
   barsWidth,
   barValueReserve,
@@ -75,6 +76,7 @@ import { RemovedMedia } from "./RemovedMedia.js";
 import { useChartEnv, useReport } from "./ReportContext.js";
 import { figureFoot, FootMark } from "./StatusMark.js";
 import { ProductFigures } from "./StoreCards.js";
+import { fitTable, splitWords, tightDates } from "./tableColumns.js";
 import { GroupedRows, StepsList } from "./TableForms.js";
 import { foldedRows, TableScroll } from "./TableScroll.js";
 import { TallImage } from "./TallImage.js";
@@ -234,6 +236,21 @@ function VerdictMark({ level }: { level: VerdictLevel }) {
   );
 }
 
+// The dots of a verdict and the gap behind them, or the dashed frame that is there instead
+const VERDICT_DOTS_WIDTH = 31;
+const VERDICT_FRAME_WIDTH = 14;
+
+/** Width of the widest verdict of a table, which stays on one line. */
+const verdictWidth = (levels: readonly VerdictLevel[], locale: ReportLocale): number =>
+  Math.max(
+    0,
+    ...levels.map(
+      (level) =>
+        (VERDICT_DOTS[level] === null ? VERDICT_FRAME_WIDTH : VERDICT_DOTS_WIDTH) +
+        textPx(VERDICT_COPY[level][locale], 12.5),
+    ),
+  );
+
 // Up to this width of the screen rows can be cards. The container queries in figures.css decide it
 // from the width of the figure.
 const CARDS_MEDIA = "(max-width: 599.98px)";
@@ -245,6 +262,9 @@ const rowName = (row: readonly string[], dated: boolean, locale: ReportLocale): 
 /**
  * Plain table. With verdicts, their column moves up to second place and the rows are sorted from
  * best to worst; a verdict is written above the text of its cell.
+ *
+ * On wide screens a table that would be cut off on the right is tightened until it fits
+ * (`fitTable`), and scrolls beside its first column when its words alone are too wide.
  *
  * On phones it stays a table when it has two columns, which fit side by side, or mostly numbers,
  * which are there to be compared down a column. In other tables every row becomes a card. Rows
@@ -271,6 +291,22 @@ function TableBody({ figure }: { figure: Table }) {
   const names = figure.rows.map((row) => rowName(row, dated, locale));
   const numbers = mostlyNumbers(figure) ? numberColumns(figure) : null;
   const citeText = useCiteText(useLiftedCites());
+  const last = shown.at(-1);
+  const fit = dated
+    ? undefined
+    : fitTable(
+        columns.map((col) => ({
+          name: figure.columns[col] ?? "",
+          cells: figure.rows.map((row) => row[col] ?? ""),
+          numeric: numeric[col],
+          mark: levels && col === verdictColumn ? verdictWidth(levels, locale) : undefined,
+          cites:
+            col === last
+              ? figure.row_sources.map((refs) => citeText(refs).split(", ").filter(Boolean))
+              : undefined,
+        })),
+        { shortNames: shortFirstColumn(names) },
+      );
   const widths =
     numbers &&
     numberTableWidths(
@@ -279,9 +315,12 @@ function TableBody({ figure }: { figure: Table }) {
         ? { ...figure, rows: figure.rows.map(([, ...cells], r) => [longestDateLine(names[r] ?? ""), ...cells]) }
         : figure,
       numbers,
-      (r, col) => (col === shown.at(-1) ? citePx(citeText(figure.row_sources[r]), 14) : 0),
+      (r, col) => (col === last ? citePx(citeText(figure.row_sources[r]), 14) : 0),
     );
-  const wordWidths = dated ? datedTableWidths(figure, names) : null;
+  const namesOnLine = dated ? shortDates(names, columns.length) : shortFirstColumn(names);
+  const dateWidths = dated ? datedTableWidths(figure, names) : null;
+  const wordWidths = dateWidths ?? fit?.widths;
+  const datesTight = dateWidths !== null && tightDates(dateWidths, namesOnLine ? names : []);
   const columnStyle = (col: number) =>
     widths || wordWidths
       ? ({
@@ -297,8 +336,9 @@ function TableBody({ figure }: { figure: Table }) {
       phone={numbers ? "numbers" : cards ? "cards" : undefined}
       namesWidth={cards ? cardNamesWidth(figure.columns) : undefined}
       folded={rest.size}
-      nowrapFirst={dated ? shortDates(names, columns.length) : shortFirstColumn(names)}
+      nowrapFirst={namesOnLine}
       dated={dated}
+      tight={fit?.tight ?? (datesTight ? "cells" : undefined)}
     >
       <thead>
         <tr>
@@ -309,7 +349,11 @@ function TableBody({ figure }: { figure: Table }) {
               data-num={numeric[col] || undefined}
               data-compared={numbers?.includes(col) || undefined}
             >
-              {figure.columns[col]}
+              {fit ? (
+                <BreakableText parts={splitWords(fit, "head")(figure.columns[col] ?? "")} />
+              ) : (
+                figure.columns[col]
+              )}
             </th>
           ))}
         </tr>
@@ -323,7 +367,7 @@ function TableBody({ figure }: { figure: Table }) {
             emptyCell(row[col] ?? "") && (level === undefined || col !== verdictColumn);
           // Cards leave out empty cells, so there the sources go after the last one that is filled
           const filled = narrow && cards ? shown.findLast((col) => !empty(col)) : undefined;
-          const last = filled ?? shown.at(-1);
+          const cited = filled ?? last;
           return (
             <tr
               key={r}
@@ -340,21 +384,26 @@ function TableBody({ figure }: { figure: Table }) {
                     data-compared={numbers?.includes(col) || undefined}
                     data-verdict={verdict || undefined}
                     data-label={figure.columns[col]}
-                    data-empty={(empty(col) && !(col === last && cites.length > 0)) || undefined}
+                    data-empty={(empty(col) && !(col === cited && cites.length > 0)) || undefined}
                   >
                     {verdict && <VerdictMark level={level} />}
                     {verdict ? (
                       !emptyCell(cell) && (
                         <span className="rq-verdict-note">
-                          <CellText figure={figure} row={r} col={col} />
+                          <CellText figure={figure} row={r} col={col} split={fit && splitWords(fit, "cell")} />
                         </span>
                       )
                     ) : dated && col === 0 ? (
                       <RichText markdown={names[r] ?? ""} inline />
                     ) : (
-                      <CellText figure={figure} row={r} col={col} />
+                      <CellText
+                        figure={figure}
+                        row={r}
+                        col={col}
+                        split={fit && splitWords(fit, col === 0 ? "name" : "cell")}
+                      />
                     )}
-                    {col === last && <ItemCites refs={cites} />}
+                    {col === cited && <ItemCites refs={cites} />}
                   </td>
                 );
               })}
@@ -553,15 +602,11 @@ function kpisWidth(
 function barsFigureWidth(
   figure: Bars,
   shared: BarsShared,
+  upright: boolean,
   cites: CiteText,
   locale: ReportLocale,
 ): number {
-  if (
-    barsAsColumns(
-      figure.items.map((item) => item.label),
-      figure.order,
-    )
-  )
+  if (upright)
     return columnsWidth(
       figure.items.length,
       figure.items.flatMap((item) => (item.caveat ? [item.caveat] : [])),
@@ -569,13 +614,11 @@ function barsFigureWidth(
   // Room for the values at the ends of the bars, worked out as in `HBars`
   const reserve = Math.max(
     0,
-    ...figure.items.map((item) => {
-      const cite = cites(item.source);
-      return (
+    ...figure.items.map(
+      (item) =>
         barValueReserve([barValueText(item, figure, locale, shared)]) +
-        (cite ? Math.ceil(cite.length * 6.2) + 16 : 0)
-      );
-    }),
+        barCitesWidth(cites(item.source)),
+    ),
   );
   return barsWidth(
     figure.items.map((item) => ({ text: item.label, note: item.caveat })),
@@ -630,9 +673,7 @@ function tableFigureWidth(figure: Table, cites: CiteText, locale: ReportLocale):
         const level = levels?.[r];
         const cite = col === last ? citePx(cites(figure.row_sources[r] ?? []), 14) : 0;
         if (col === verdictColumn && level !== undefined) {
-          const dots = VERDICT_DOTS[level];
-          // The dots and their gap take 31px, the dashed frame adds 14px
-          const mark = (dots === null ? 14 : 31) + textPx(VERDICT_COPY[level][locale], 12.5);
+          const mark = verdictWidth([level], locale);
           return Math.max(mark, emptyCell(text) ? 0 : textPx(text, 13)) + cite;
         }
         return textPx(text, 14) + cite;
@@ -676,7 +717,8 @@ export function FigureBody({ figure }: { figure: Figure }) {
   const t = reportText(locale);
   const series = figure.type === "table" ? tableSeries(figure, locale) : null;
   const chart = series ? { series, listed: numbersListed(series, locale) } : undefined;
-  const { title: cites, lifted } = figureCiteLayout(figure, numbers, chart);
+  const upright = figure.type === "bars" && uprightBars(figure, locale);
+  const { title: cites, lifted } = figureCiteLayout(figure, numbers, chart, upright);
   const frame = {
     id: figure.fig_id,
     title: figure.title,
@@ -741,9 +783,9 @@ export function FigureBody({ figure }: { figure: Figure }) {
             shared.unit && t("Unit: {unit}", { unit: shared.unit }),
           ])}
           foot={figureFoot(foot, locale)}
-          width={barsFigureWidth(figure, shared, citeText, locale)}
+          width={barsFigureWidth(figure, shared, upright, citeText, locale)}
         >
-          <BarChart figure={figure} foot={foot} shared={shared} />
+          <BarChart figure={figure} foot={foot} shared={shared} upright={upright} />
         </Panel>
       );
     }

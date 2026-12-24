@@ -459,11 +459,17 @@
   max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
+  isolation: isolate;
 }
 
+/* Every cell draws the lines on its right and below. Lines that cells share would scroll away from
+   the first column, which stays put. */
 .rq-table {
   width: 100%;
-  border-collapse: collapse;
+  border: 0 solid var(--rq-rule);
+  border-width: 1px 0 0 1px;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
@@ -471,7 +477,8 @@
 .rq-table th,
 .rq-table td {
   padding: 8px 12px;
-  border: 1px solid var(--rq-rule);
+  border: 0 solid var(--rq-rule);
+  border-width: 0 1px 1px 0;
   text-align: left;
   vertical-align: top;
 }
@@ -504,11 +511,51 @@
   color: var(--rq-ink);
 }
 
+/* The first column names the rows, so it stays in view while the others scroll. --rq-cell is its
+   background, which has to cover them. */
+.rq-table tr > :first-child {
+  --rq-cell: var(--rq-fig-bg, var(--rq-paper));
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--rq-cell);
+}
+
+.rq-table th:first-child {
+  --rq-cell: var(--rq-panel);
+}
+
+.rq-table tr[data-hl] > :first-child {
+  --rq-cell: var(--rq-data-soft);
+}
+
+/* The right edge fades out as elsewhere. On the left the fade starts beside the column that stays. */
+.rq-table-scroll[data-edge-fade="left"] {
+  mask-image: none;
+}
+
+.rq-table-scroll[data-edge-fade="both"] {
+  mask-image: linear-gradient(to right, black calc(100% - 48px), transparent);
+}
+
+.rq-table-scroll:is([data-edge-fade="left"], [data-edge-fade="both"]) tr > :first-child::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 calc(100% + 1px);
+  width: 24px;
+  background: linear-gradient(to right, var(--rq-cell), transparent);
+  pointer-events: none;
+}
+
 /* With a date in every row there is often a column more. Columns may get as narrow as their longest
    word (--rq-words, from Figures.tsx) before the table scrolls, and longer addresses break. */
 .rq-table[data-dated] :is(th, td):not([data-num]) {
-  min-width: var(--rq-words, 6.5em);
+  min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.rq-table[data-dated] tr > th:not([data-num]) {
+  min-width: var(--rq-words);
 }
 
 .rq-table tr[data-hl] td {
@@ -521,6 +568,46 @@
 
 .rq-table td[data-verdict] {
   min-width: 9em;
+}
+
+/* Tables too wide for the text column as they are (fitTable in tableColumns.ts). Cells have less
+   padding, and a column gets as narrow as its words (--rq-words, from Figures.tsx). The names of
+   number columns wrap, and source numbers that do not fit behind the text go below it together. */
+@container rq-fig (min-width: 566.02px) {
+  .rq-table[data-tight] :is(th, td) {
+    min-width: 0;
+    padding-inline: 8px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+
+  .rq-table[data-tight] tr > th {
+    min-width: var(--rq-words);
+  }
+
+  /* Widths beside dates count with the usual padding */
+  .rq-table[data-dated][data-tight] tr > th:not([data-num]) {
+    min-width: calc(var(--rq-words) - 8px);
+  }
+
+  .rq-table:is([data-tight="names"], [data-tight="most"]) td:first-child {
+    white-space: normal;
+  }
+
+  .rq-table[data-tight="most"] :is(th, td) {
+    padding-inline: 6px;
+  }
+
+  .rq-table[data-tight] .rq-cite-run {
+    display: inline-block;
+    white-space: normal;
+  }
+
+  .rq-table[data-tight] .rq-cite {
+    display: inline-block;
+    line-height: 1.24;
+  }
 }
 
 /* Tables of data blocks (DataTable in ChannelPanels.tsx). data-sub is a part of the row above, such
@@ -989,6 +1076,12 @@
   white-space: nowrap;
 }
 
+/* So many sources that on one line they would leave no room for the bar (BAR_CITES_MAX in model.ts) */
+.rq-bar-value .rq-cite-run:has(> :nth-child(6)) {
+  max-width: 190px;
+  vertical-align: middle;
+}
+
 .rq-bar[data-hl] .rq-bar-value {
   font-weight: 600;
 }
@@ -1037,11 +1130,13 @@
   list-style: none;
 }
 
-/* Spare height goes to the bottom, so that columns stay on one line when a label has a note */
+/* Spare height goes to the bottom, so that columns stay on one line when a label has a note. A name or
+   a number wider than its column goes past it on both sides, and the column keeps its width. */
 .rq-col {
   position: relative;
   display: grid;
   grid-template-rows: 166px auto;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 6px;
   justify-items: center;
@@ -1882,6 +1977,11 @@
       display: none;
     }
 
+    /* Only narrow columns need lines to break inside words */
+    .rq-table-scroll wbr {
+      display: none;
+    }
+
     /* Every row is a card titled by its first cell, with the names of the other columns on the left
        (--rq-names, from TableScroll.tsx) and their cells beside them */
     .rq-table-scroll[data-phone="cards"] {
@@ -1897,6 +1997,7 @@
     .rq-table-scroll[data-phone="cards"] :is(tbody, tr) {
       display: block;
       width: 100%;
+      border: 0;
     }
 
     .rq-table-scroll[data-phone="cards"] thead {
@@ -1946,9 +2047,22 @@
       display: none;
     }
 
+    /* Source numbers that do not fit on one line, which would widen every card */
+    .rq-table-scroll[data-phone="cards"] .rq-cite-run:has(> :nth-child(4)) {
+      display: inline-block;
+      white-space: normal;
+    }
+
+    .rq-table-scroll[data-phone="cards"] .rq-cite-run:has(> :nth-child(4)) .rq-cite {
+      display: inline-block;
+      line-height: 1.24;
+    }
+
     .rq-table-scroll[data-phone="cards"] td:first-child {
+      position: static;
       margin-top: 0;
       padding: 0;
+      background: none;
       font-size: 15px;
     }
 
@@ -1976,19 +2090,10 @@
       box-shadow: none;
     }
 
-    /* Columns stay columns, and those after the first scroll below it. Collapsed lines would scroll
-       away from a cell that stays put, so every cell draws its own, on the right and below. */
-    .rq-table-scroll[data-phone="numbers"] .rq-table {
-      border-collapse: separate;
-      border-spacing: 0;
-      border: 0 solid var(--rq-rule);
-      border-width: 1px 0 0 1px;
-    }
-
+    /* Columns stay columns, and those after the first scroll below it */
     .rq-table-scroll[data-phone="numbers"] :is(th, td) {
       min-width: 0;
       padding: 7px 10px;
-      border-width: 0 1px 1px 0;
       line-height: 1.5;
     }
 
@@ -2025,42 +2130,6 @@
       white-space: normal;
     }
 
-    .rq-table-scroll[data-phone="numbers"] tr > :first-child {
-      --rq-cell: var(--rq-fig-bg);
-      position: sticky;
-      left: 0;
-      z-index: 1;
-      background: var(--rq-cell);
-    }
-
-    .rq-table-scroll[data-phone="numbers"] th:first-child {
-      --rq-cell: var(--rq-panel);
-    }
-
-    .rq-table-scroll[data-phone="numbers"] tr[data-hl] > :first-child {
-      --rq-cell: var(--rq-data-soft);
-    }
-
-    /* The right edge fades out as elsewhere. On the left the fade starts beside the column that
-       stays. */
-    .rq-table-scroll[data-phone="numbers"][data-edge-fade="left"] {
-      mask-image: none;
-    }
-
-    .rq-table-scroll[data-phone="numbers"][data-edge-fade="both"] {
-      mask-image: linear-gradient(to right, black calc(100% - 48px), transparent);
-    }
-
-    .rq-table-scroll[data-phone="numbers"]:is([data-edge-fade="left"], [data-edge-fade="both"])
-      tr
-      > :first-child::after {
-      content: "";
-      position: absolute;
-      inset: 0 auto 0 calc(100% + 1px);
-      width: 24px;
-      background: linear-gradient(to right, var(--rq-cell), transparent);
-      pointer-events: none;
-    }
   }
 }
 
@@ -2665,11 +2734,6 @@
   fill: var(--rq-ink-2);
 }
 
-/* A year or a number wider than its bar goes past it on both sides, and the bar keeps its width */
-.rq-series .rq-col {
-  grid-template-columns: minmax(0, 1fr);
-}
-
 /* Words in place of a bar, such as "not published" */
 .rq-col-value[data-empty] {
   font-size: 12px;
@@ -2752,9 +2816,17 @@
   white-space: normal;
 }
 
-:is(.rq-series-rows, .rq-table[data-dated]) .rq-cite-run:has(> :nth-child(4)) .rq-cite {
+:is(.rq-series-rows, .rq-table[data-dated], .rq-step-cell, .rq-bar-value)
+  .rq-cite-run:has(> :nth-child(4))
+  .rq-cite {
   display: inline-block;
   line-height: 1.24;
+}
+
+/* So can a step or a bar. Their numbers stay together as long as they fit on one line. */
+:is(.rq-step-cell, .rq-bar-value) .rq-cite-run:has(> :nth-child(4)) {
+  display: inline-block;
+  white-space: normal;
 }
 
 /* Eight bars side by side leave little room for their dates */

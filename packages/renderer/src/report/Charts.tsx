@@ -7,9 +7,10 @@ import { writingScript } from "./lib/format.js";
 import {
   amountText,
   axisTickIndexes,
+  barCitesWidth,
   barOrder,
   barsAsColumns,
-  type barsShared,
+  barsShared,
   barValueReserve,
   citeGroups,
   compactNumber,
@@ -450,6 +451,16 @@ export function barValueText(
   return qualifier ? `${qualifier}${NBSP}${amount}` : amount;
 }
 
+/** Whether the bars of a figure stand upright, by their names and by their values as printed. */
+export function uprightBars(figure: Bars, locale: ReportLocale): boolean {
+  const shared = barsShared(figure.items, figure, locale);
+  return barsAsColumns(
+    figure.items.map((item) => item.label),
+    figure.order,
+    figure.items.map((item) => barValueText(item, figure, locale, shared)),
+  );
+}
+
 /** A bar. `share`, and `high` for the upper end of a range, are fractions of the longest bar. */
 export interface HBar {
   key: string;
@@ -473,17 +484,16 @@ export function HBars({ bars, label }: { bars: readonly HBar[]; label?: string }
   const { numbers } = useChartEnv();
   const lifted = useLiftedCites();
   const { active, bind } = useActiveItem();
-  // Rough width of the source numbers after a value, which share one pill ("1, 28")
-  const citeWidth = (cites?: readonly string[]) => {
-    const text = citeGroups(
-      (cites ?? []).filter((id) => !lifted.has(id)),
+  const citeText = (cites: readonly string[] = []) =>
+    citeGroups(
+      cites.filter((id) => !lifted.has(id)),
       numbers,
-    ).map((group) => group.no);
-    return text.length ? Math.ceil(text.join(", ").length * 6.2) + 16 : 0;
-  };
+    )
+      .map((group) => group.no)
+      .join(", ");
   const reserve = Math.max(
     0,
-    ...bars.map((bar) => barValueReserve([bar.value]) + citeWidth(bar.cites)),
+    ...bars.map((bar) => barValueReserve([bar.value]) + barCitesWidth(citeText(bar.cites))),
   );
   return (
     <ul
@@ -580,17 +590,19 @@ export function Columns({ columns, label }: { columns: readonly Column[]; label?
 
 /**
  * Bar figure. A few items in a given order with short labels, such as star ratings, are upright
- * columns that read from left to right; otherwise the bars lie flat. An item with a caveat is not
- * directly comparable: it is grey, and the caveat goes below its name.
+ * columns that read from left to right (`uprightBars`); otherwise the bars lie flat. An item with a
+ * caveat is not directly comparable: it is grey, and the caveat goes below its name.
  */
 export function BarChart({
   figure,
   foot,
   shared,
+  upright,
 }: {
   figure: Bars;
   foot: FootnoteLayout<FigureStatus>;
   shared: BarsShared;
+  upright: boolean;
 }) {
   const { locale } = useChartEnv();
   const items = barOrder(
@@ -599,12 +611,7 @@ export function BarChart({
   ).flatMap((i) => (figure.items[i] ? [figure.items[i]] : []));
   const max = Math.max(...items.map((item) => Math.abs(item.value_high ?? item.value)), 0) || 1;
   const share = (value: number) => Math.abs(value) / max;
-  if (
-    barsAsColumns(
-      items.map((item) => item.label),
-      figure.order,
-    )
-  )
+  if (upright)
     return (
       <Columns
         columns={items.map((item, i) => ({

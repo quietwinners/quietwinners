@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { holdPage, shiftPage } from "./anchor.js";
 import { reportText } from "./lib/copy.js";
 import { useChartEnv } from "./ReportContext.js";
+import type { TableTightness } from "./tableColumns.js";
 import { SmoothScrollContainer } from "./ui.js";
 
 // Rows that show on phones before the rest is folded away
@@ -25,13 +26,14 @@ export function foldedRows<Row>(
 /**
  * Table in a box of its own that scrolls sideways, so that a wide one widens neither the figure nor
  * the page. Text columns wrap before it comes to that (`w-fit`), and the wheel keeps scrolling the
- * page. `nowrapFirst` keeps a first column of short names on one line.
+ * page. The first column stays put while the others scroll. `nowrapFirst` keeps one of short names on
+ * one line.
  *
  * `phone` changes its form at phone width, where the same markup is restyled (figures.css). In
  * `cards` each row is a card titled by its first cell. The other cells stand beside their column
  * names, from `data-label` and `namesWidth` px wide, and those marked `data-empty` are left out.
- * Among `numbers` the first column stays put while the others scroll. `folded` counts the rows
- * marked `data-rest`, which phones only show once a button below is pressed.
+ * Among `numbers` columns stay columns and scroll. `folded` counts the rows marked `data-rest`, which
+ * phones only show once a button below is pressed.
  */
 export function TableScroll({
   children,
@@ -40,6 +42,7 @@ export function TableScroll({
   folded = 0,
   nowrapFirst,
   dated,
+  tight,
 }: {
   children: ReactNode;
   phone?: "cards" | "numbers";
@@ -48,6 +51,8 @@ export function TableScroll({
   nowrapFirst?: boolean;
   /** The first cell of every row is a date. */
   dated?: boolean;
+  /** How far it is tightened on wide screens, where it would be cut off otherwise (`fitTable`). */
+  tight?: TableTightness;
 }) {
   const { locale, flat } = useChartEnv();
   const t = reportText(locale);
@@ -71,6 +76,7 @@ export function TableScroll({
           className="rq-table"
           data-nowrap-first={nowrapFirst || undefined}
           data-dated={dated || undefined}
+          data-tight={tight}
         >
           {children}
         </table>

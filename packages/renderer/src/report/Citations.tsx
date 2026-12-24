@@ -28,6 +28,7 @@ import {
 } from "../components/MarginCitations.js";
 import { holdPage, shiftPage } from "./anchor.js";
 import { BlockContext, sameBlock, useBlock, useCiteScope } from "./CiteScope.js";
+import { addBreaks } from "./fitText.js";
 import { reportText } from "./lib/copy.js";
 import { FigureIcon } from "./Marks.js";
 import {
@@ -1215,21 +1216,29 @@ function remarkWithout(this: { data: () => unknown }, syntax: readonly string[])
   (data.micromarkExtensions ??= []).push({ disable: { null: [...syntax] } });
 }
 
+type SplitText = (text: string) => readonly string[];
+
+const rehypeBreaks = (split: SplitText) => (tree: Parameters<typeof addBreaks>[0]) =>
+  addBreaks(tree, split);
+
 /**
  * Markdown text of a report. Images and tags are shown as they were typed, since pictures only come
  * from fields of their own and nothing here is HTML. `notes` puts margin sources beside every block
  * that cites something. `inline` is for short texts such as a cell or a title. It leaves out the
  * paragraph around them and knows only the markup within a line, so that they fit into any element:
- * a "1." or "-" in front is typed text, and no list.
+ * a "1." or "-" in front is typed text, and no list. `split` cuts text where a line may break besides
+ * the usual places.
  */
 export function RichText({
   markdown,
   inline = false,
   notes = false,
+  split,
 }: {
   markdown: string;
   inline?: boolean;
   notes?: boolean;
+  split?: SplitText;
 }) {
   const { numbers } = useReport();
   const remarkImages = () => (tree: MarkdownNode, file: { value: unknown }) =>
@@ -1244,6 +1253,7 @@ export function RichText({
           remarkImages,
           remarkCiteColumns,
         ]}
+        rehypePlugins={split && [[rehypeBreaks, split]]}
         components={inline ? INLINE_COMPONENTS : BLOCK_COMPONENTS}
       >
         {linkBareUrls(linkCitations(markdown, numbers))}

@@ -67,3 +67,18 @@ test("columns write their sources once, after the title, and flat bars each thei
   assert.deepEqual(numbers(cited(["Basic", "Plus", "A plan with a long name"])), [[], [2, 1, 2]]);
   assert.deepEqual(numbers(bars([["Basic", 1], ["Plus", 2]])), [[], []]);
 });
+
+test("names and numbers that would touch on a narrow phone lay the bars flat", () => {
+  const upright = (names, ...values) => printed(bars(names.map((name) => [name, ...values]))).includes('class="rq-cols"');
+  // Two bars, five ratings, and six months have room for theirs, some of them on two lines
+  assert.ok(upright(["Bakelabel", "Printnest"], 12));
+  assert.ok(upright(["5 stars", "4 stars", "3 stars", "2 stars", "1 star"], 12));
+  assert.ok(upright(["2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10"], 12));
+  // A name may be wider than its column when its neighbors are short
+  assert.ok(upright(["Free", "Casual", "Standard", "Pro", "Studio"], 12));
+  // Two long ones side by side touch, and so do long numbers
+  assert.ok(!upright(["Tagwise", "Klip", "Printnest", "Labelbarn", "Stickr"], 12));
+  assert.ok(!upright(["Plans", "Ads", "Extras", "Books"], 2000, 20000));
+  assert.ok(!upright(Array.from({ length: 11 }, (_, i) => `T${i + 1}`), 12));
+  assert.ok(!upright(["A name far too long to stand below a single bar", "Ads"], 12));
+});
