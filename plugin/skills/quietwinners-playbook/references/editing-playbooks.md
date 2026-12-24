@@ -10,6 +10,8 @@ Read this only when editing an existing private playbook, forking an official pl
 
 ## Evolving a private playbook (`evolve`)
 
+**Keep the entry in its own language.** Write everything you add or change in the language the entry is already in, even when you are chatting in another one, so that no entry ever mixes two. This covers `title`, `summary` and `change_reason` as well. Quotes stay in the language of their source, tags and ids stay as they are, and what you say to the user stays in the chat language. Only when the user asks for the entry in another language, rewrite all of it.
+
 1. Load the current entry via `get_my_playbooks` (`private_playbook_id`). If the read returns `VERIFY_PLAYBOOK`, verify it first per [reviewer-brief.md](reviewer-brief.md) and re-read it if `applied_fixes` is `true` before planning edits.
 2. Call `update_my_playbook` with `action` `evolve`, `private_playbook_id`, `base_version`, `evolution_action`, `change_type` (omit on `CHECK`), `change_reason`, and a partial `patch` (omit full `content`).
 3. Use `append_*` or section `set_*` inside `patch`: `set_tags`, `set_conditions`, `set_at_a_glance`, `set_why_it_works`, `append_why_it_works_quotes`, `set_why_it_works_quotes`, `set_flow`, `set_proof`, `set_comparison_table`, `set_prerequisites`, `set_steps`, `update_proof` and `update_steps` (change single fields of a listed case or step), `set_claim_verdict`, `set_conflicts`, `set_related`, `set_notes`, `append_sources`, `update_sources`, `append_proof`, `append_related`, `add_conflicts`, `set_superseded`, `set_upstream`, `set_official_relations`, `mark_official_checked`.

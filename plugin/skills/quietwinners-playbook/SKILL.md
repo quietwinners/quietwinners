@@ -15,7 +15,7 @@ Two types: a **`tactic`** is something to carry out; a **`claim_check`** correct
 - Read [references/reviewer-brief.md](references/reviewer-brief.md) when running post-save verification (`VERIFY_PLAYBOOK`).
 - Read [references/editing-playbooks.md](references/editing-playbooks.md) only when editing (`evolve`), forking, logging own runs, rolling back, archiving, auditing, or syncing official updates (which uses [references/official-updates.md](references/official-updates.md)).
 - Read [references/batch-intake.md](references/batch-intake.md) when the user hands over many items at once.
-- **Match the user's chat language**: write every chat reply to the user — triage lists, clarifying questions, and final link summaries — as well as every reader-facing playbook field in the language the user is using in this chat.
+- **Match the user's chat language**: write every chat reply to the user — triage lists, clarifying questions, and final link summaries — as well as every reader-facing field of a new playbook in the language the user is using in this chat. An edit to an existing playbook stays in that playbook's language ([references/editing-playbooks.md](references/editing-playbooks.md)).
 - Hand off when another skill fits: `quietwinners-board` for leaderboard/traffic/report lookups; `quietwinners-teardown` for full site investigations.
 
 ## Input paths
@@ -81,7 +81,7 @@ Never fabricate sites or spend credits without approval.
 
 ### Step 6: Write it, separate `my_notes`, and read it back
 
-Write every reader-facing field in the language the user is using in this chat, whatever language the source is in. Only quotes, tags, and ids stay as they are. Draft `title`, `summary`, and `content` (< 32 KB JSON) per [references/playbook-rubric.md](references/playbook-rubric.md) (§3-§6).
+Write every reader-facing field in the language the user is using in this chat, whatever language the source is in; an update keeps the language the entry already has. Only quotes, tags, and ids stay as they are. Draft `title`, `summary`, and `content` (< 32 KB JSON) per [references/playbook-rubric.md](references/playbook-rubric.md) (§3-§6).
 
 - **Separate `my_notes` from the body**: put anything drawn from the user's project profile, words, or data (project-specific step notes, tailored examples, or own runs) into `my_notes` in the same `save_my_playbook` call; keep the playbook body strictly public source facts and general guidance. During regular link intake, fill `my_notes` only when the user named a project or a project from `get_my_projects` clearly fits — if unsure, leave `my_notes` out and do not ask. Only add useful specifics; never reword a step. Saving non-empty hosted `my_notes` with a `project_id` automatically attaches the playbook (or its active fork) to that project as `considering` if not already attached. If the user mentions a product that is not in `get_my_projects` yet, never auto-create a project via `save_my_project`; save the notes with `project_id` `null` and ask in one line whether to create and attach that project. When the user agrees, create the project, save those notes again with the new `project_id`, and clear only the entries you just wrote under `project_id` `null` (leaving any earlier general notes intact) so the notes do not appear twice.
 - **Read it back** with [references/playbook-rubric.md](references/playbook-rubric.md) §7, with the source open, and fix what you find before saving.
