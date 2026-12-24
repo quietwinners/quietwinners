@@ -376,7 +376,8 @@ function withoutNulls(node) {
   const optional = new Set();
   for (const [key, child] of Object.entries(out.properties)) {
     const value = valueSchema(child);
-    if (value === child) continue;
+    // `{}` takes any value, null among them, without naming it
+    if (value === child && Object.keys(child).length) continue;
     out.properties[key] = value;
     optional.add(key);
   }

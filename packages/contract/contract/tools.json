@@ -1,6 +1,6 @@
 {
-  "interface_version": "7.2.2",
-  "registry_version": "7.2.2",
+  "interface_version": "7.3.0",
+  "registry_version": "7.3.0",
   "mcp_spec": "2026-07-28",
   "min_skill_version": "0.1.0",
   "versions_meta": "com.quietwinners/versions",
@@ -574,7 +574,6 @@
                 "required": [
                   "question",
                   "status",
-                  "value",
                   "statement",
                   "evidence_ids"
                 ]
