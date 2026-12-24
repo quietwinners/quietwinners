@@ -59,7 +59,9 @@ Browse official playbooks with `search_playbooks` (`mode` `catalog` -> `list` ->
 - **Audit**: call `get_my_playbooks` (`mode` `audit`, read-only) to inspect validation `issues`, `contested_ids`, `stale_ids` (> 180 days), `superseded_ids`, `upstream_behind_ids`, `upstream_withdrawn_ids`, `align_candidate_ids`, and `relation_recheck_ids`. Summarize the status counts and what each list holds, propose targeted updates, and never edit in bulk without a yes. Use `fields` for trimmed detail reads and `include_revisions` `true` (up to 5 revisions) when reviewing history.
 - **ID prefix routing**: local Markdown/YAML files in `QUIETWINNERS_PLAYBOOKS_DIR` carry `local_pb_<slug>` (with personal notes stored separately in the local SQLite database `~/.quietwinners/quietwinners.db`, scoped by playbooks folder); hosted cloud entries carry UUIDs. Pass `import_key` on `save_my_playbook` (`action` `create`) for idempotent local-to-hosted imports.
 - **`HAND_EDITED_MARKDOWN_CONFLICT`**: read `body_markdown` via `get_my_playbooks`, fold the user's hand edits into `patch`, confirm, and retry `update_my_playbook` (`action` `evolve`) with `reconcile_markdown_sha256`. On `YAML_PARSE_ERROR` or `UNKNOWN_FIELD`, ask the user to fix the disk YAML first.
-- **`PRIVATE_PLAYBOOK_VERSION_CONFLICT`**: refetch via `get_my_playbooks` and retry with the fresh `base_version`.
+- **`PRIVATE_PLAYBOOK_VERSION_CONFLICT`**: the playbook changed after you read it. Read it again with `get_my_playbooks`, compare, and use the new `base_version`:
+  - **You only add** (`append_*`, such as a case and its source): resend what the new version does not have yet, without asking the user again. If it has everything already, there is nothing to send.
+  - **You replace** (`set_*`, `update_*`) something that was changed in the meantime: tell the user what changed and let them decide before you send it. It may be their own edit on the website, which yours would wipe out. If that part is still as you read it, just resend.
 
 ## Official updates, withdrawals, overlaps, and conflicts
 

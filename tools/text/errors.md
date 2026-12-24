@@ -202,7 +202,7 @@ No private playbook with this `private_playbook_id` was found; call `get_my_play
 
 ## PRIVATE_PLAYBOOK_VERSION_CONFLICT
 
-This private playbook changed since `base_version` (now `current_version`, updated at `updated_at`). Call `get_my_playbooks`, check the differences with the user, and send the change with the new `base_version`.
+This playbook changed since `base_version` (now `current_version`). Reread it with `get_my_playbooks`; resend what it still lacks with the new `base_version`, without asking. If a section you replace changed too, tell the user how and ask first.
 
 ## PRIVATE_PLAYBOOK_LIMIT_REACHED
 

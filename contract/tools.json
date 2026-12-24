@@ -20682,7 +20682,7 @@
     {
       "code": "PRIVATE_PLAYBOOK_VERSION_CONFLICT",
       "retryable": false,
-      "message": "This private playbook changed since `base_version` (now `current_version`, updated at `updated_at`). Call `get_my_playbooks`, check the differences with the user, and send the change with the new `base_version`.",
+      "message": "This playbook changed since `base_version` (now `current_version`). Reread it with `get_my_playbooks`; resend what it still lacks with the new `base_version`, without asking. If a section you replace changed too, tell the user how and ask first.",
       "data": {
         "type": "object",
         "properties": {
