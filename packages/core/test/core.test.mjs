@@ -347,11 +347,10 @@ describe("validation, rules, judgments, and drafts", () => {
       language: "en",
       one_pager: {
         headline: "Clean headline without citations",
-        why_it_grew: "Programmatic pages drove search visits [e1].",
-        channels: "Organic search leads [e1].",
-        revenue: "Estimated from subscription pricing [e1].",
-        time_to_build: "About four weeks for an MVP [e1].",
-        main_risk: "Search algorithm dependence [e1].",
+        intro: "Example lets shops print shelf labels, from $9 a month [e1].",
+        how_it_grew: "Programmatic pages drove search visits, still its main source [e1].",
+        what_it_earns: "Estimated from subscription pricing [e1].",
+        build_your_own: "About four weeks for an MVP. The risk is a search algorithm change [e1].",
       },
       chapters: [
         {
@@ -391,12 +390,12 @@ describe("validation, rules, judgments, and drafts", () => {
       const { unit, onePager, subtitle, heading, chapters } = lengthLimits(language);
       return [unit, onePager, subtitle, heading, chapters.overview, chapters.demand, chapters.build];
     };
-    assert.deepEqual(limitsOf("en"), ["words", 200, 90, 60, 900, 975, 2400]);
-    assert.deepEqual(limitsOf("zh-Hans"), ["chars", 440, 14, 14, 1980, 2150, 5280]);
-    assert.deepEqual(limitsOf("ja"), ["chars", 570, 45, 30, 2570, 2780, 6840]);
-    assert.deepEqual(limitsOf("ko-KR"), ["words", 150, 52, 35, 660, 710, 1750]);
-    assert.deepEqual(limitsOf("es-MX"), ["words", 230, 90, 60, 1040, 1130, 2780]);
-    assert.deepEqual(limitsOf("pt-BR"), ["words", 230, 90, 60, 1040, 1120, 2760]);
+    assert.deepEqual(limitsOf("en"), ["words", 260, 90, 60, 900, 975, 2400]);
+    assert.deepEqual(limitsOf("zh-Hans"), ["chars", 570, 14, 14, 1980, 2150, 5280]);
+    assert.deepEqual(limitsOf("ja"), ["chars", 740, 45, 30, 2570, 2780, 6840]);
+    assert.deepEqual(limitsOf("ko-KR"), ["words", 190, 52, 35, 660, 710, 1750]);
+    assert.deepEqual(limitsOf("es-MX"), ["words", 300, 90, 60, 1040, 1130, 2780]);
+    assert.deepEqual(limitsOf("pt-BR"), ["words", 300, 90, 60, 1040, 1120, 2760]);
     for (const other of ["fr", "de", "zho"]) assert.deepEqual(limitsOf(other), limitsOf("en"), other);
 
     // Japanese has no spaces between words: counted in words, a draft of any length fit the limits.
@@ -404,17 +403,17 @@ describe("validation, rules, judgments, and drafts", () => {
     const japanese = (onePager, heading) =>
       checkLengths(
         {
-          one_pager: { headline: kana(onePager), why_it_grew: "", channels: "", revenue: "", time_to_build: "", main_risk: "" },
+          one_pager: { headline: kana(40), intro: kana(onePager - 40), how_it_grew: "", what_it_earns: "", build_your_own: "" },
           chapters: [{ key: "overview", title: "T", subtitle: kana(45), sections: [{ heading: kana(heading), body: kana(2571) }] }],
         },
         "ja",
       );
-    const fits = japanese(570, 30);
+    const fits = japanese(740, 30);
     assert.deepEqual(fits.hard, []);
     assert.deepEqual(fits.soft.map((p) => p.path), ["chapters[0]"]);
-    const over = japanese(571, 31);
+    const over = japanese(741, 31);
     assert.deepEqual(over.hard.map((p) => p.path), ["one_pager", "chapters[0].sections[0].heading"]);
-    assert.match(over.hard[0].problem, /571 characters; the limit is 570/);
+    assert.match(over.hard[0].problem, /741 characters; the limit is 740/);
 
     // Korean bodies count words, its headings characters.
     const korean = checkLengths(
@@ -2412,11 +2411,10 @@ describe("operator clues, watch estimates and the tools a self-hosted server off
       idempotency_key: "spent-credits-save-key",
       one_pager: {
         headline: "Example runs self-serve SaaS.",
-        why_it_grew: "Organic search brings most visitors [e1].",
-        channels: "Search leads traffic [e1].",
-        revenue: "Estimated from traffic and pricing [e1].",
-        time_to_build: "Three weeks for a first version [e1].",
-        main_risk: "Search ranking changes [e1].",
+        intro: "Example prints labels for small shops [e1].",
+        how_it_grew: "Organic search brings most visitors [e1].",
+        what_it_earns: "Estimated from traffic and pricing [e1].",
+        build_your_own: "Three weeks for a first version, exposed to search ranking changes [e1].",
       },
     };
 

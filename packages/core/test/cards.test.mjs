@@ -898,11 +898,10 @@ describe("the summary of a call", () => {
 describe("what a complete draft owes the research", () => {
   const page = (patch = {}) => ({
     headline: "It grew on search.",
-    why_it_grew: "Search pages [e1].",
-    channels: "Search leads [e2].",
-    revenue: "The founder says $10K a month [e3].",
-    time_to_build: "About three weeks [e1].",
-    main_risk: "One channel [e2].",
+    intro: "It prints labels for home bakers, from $9 a month [e4].",
+    how_it_grew: "Search pages [e1].",
+    what_it_earns: "The founder says $10K a month [e3].",
+    build_your_own: "About three weeks, on one channel [e2].",
     ...patch,
   });
 
@@ -977,19 +976,13 @@ describe("what a complete draft owes the research", () => {
     assert.deepEqual(remind({ "stack.fingerprint": "quick" }, [stale], ["stack.fingerprint"]), []);
   });
 
-  test("warns where a page rests on the site's own word, revenue aside", () => {
+  test("warns where a page rests on the site's own word, what it is and what it earns aside", () => {
     const own = (no) => finding("acquisition.content", { claimType: "self_reported", evidence: [no] });
     const numbersOf = (f) => f.evidence;
-    const all = selfReportedWarnings({ one_pager: page() }, [own("e1"), own("e2"), own("e3")], numbersOf);
-    assert.deepEqual(all.map((w) => w.path), [
-      "one_pager.headline",
-      "one_pager.why_it_grew",
-      "one_pager.channels",
-      "one_pager.time_to_build",
-      "one_pager.main_risk",
-    ]);
+    const all = selfReportedWarnings({ one_pager: page() }, ["e1", "e2", "e3", "e4"].map(own), numbersOf);
+    assert.deepEqual(all.map((w) => w.path), ["one_pager.headline", "one_pager.how_it_grew", "one_pager.build_your_own"]);
     const mixed = selfReportedWarnings({ one_pager: page() }, [own("e1"), own("e3"), finding("traffic.channels", { evidence: ["e2"] })], numbersOf);
-    assert.deepEqual(mixed.map((w) => w.path), ["one_pager.why_it_grew", "one_pager.time_to_build"]);
+    assert.deepEqual(mixed.map((w) => w.path), ["one_pager.how_it_grew"]);
     // The same quote backing an independent finding is not only the site's word.
     assert.deepEqual(
       selfReportedWarnings({ one_pager: page() }, [own("e1"), own("e2"), finding("usage.evidence", { evidence: ["e1", "e2"] })], numbersOf),

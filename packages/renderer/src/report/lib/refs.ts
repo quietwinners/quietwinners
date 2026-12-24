@@ -196,8 +196,9 @@ export function sourcePageKey(source: Pick<Source, "url" | "name">): string {
 }
 
 /**
- * Cited source ids in reading order: the overview (key facts from left to right, the product brief
- * or, without one, the one-page summary, then the rest of the verdict), each chapter (the timeline
+ * Cited source ids in reading order: the overview (the introduction under the title, key facts from
+ * left to right, the product brief or, without one, the one-page summary, then the rest of the
+ * verdict), each chapter (the timeline
  * first in the chapter that carries it, then text, figures, and takeaway of each section, then
  * risks), and last `rest`, content that is not on any of these pages.
  */
@@ -210,6 +211,7 @@ export function readingOrder(
     for (const id of contentEvidence(content, report.estimates)) seen.add(id);
   };
   const { verdict, pattern, product_brief: brief } = report;
+  visit(report.one_pager?.intro);
   visit(verdict.revenue);
   visit(verdict.key_numbers.monthly_visits);
   visit(verdict.top_dependency);

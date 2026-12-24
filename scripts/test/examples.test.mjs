@@ -34,11 +34,10 @@ const sample = () => ({
     language: 'en',
     one_pager: {
       headline: 'A simple invoicing tool makes money from small teams',
-      why_it_grew: 'Freelancers find it when they search for invoice templates [e1].',
-      channels: 'Organic search brings most of its visits [e1].',
-      revenue: 'Paid plans start at $12 a month, as the pricing page shows [e1].',
-      time_to_build: 'One person with an AI coding assistant could ship a first paid version in a few weeks [e2].',
-      main_risk: 'Most visits depend on search rankings [e1].',
+      intro: 'Example.com lets freelancers fill in an invoice and send it as a PDF. It is free for three clients and costs $12 a month after that [e1].',
+      how_it_grew: 'Freelancers find it when they search for invoice templates, and search still brings most of its visits [e1].',
+      what_it_earns: 'Paid plans start at $12 a month, as the pricing page shows [e1].',
+      build_your_own: 'One person with an AI coding assistant could ship a first paid version in a few weeks [e2]. The main risk is that most visits depend on search rankings [e1].',
     },
     chapters: [
       {
@@ -200,8 +199,8 @@ test('a sub-item not found passes when the finding lists every required source',
 for (const [name, mutate, pattern] of [
   ['a citation of evidence that does not exist', (s) => { section(s).body += ' More [e9].'; }, /cites e9, which is not in evidence\.json/],
   ['evidence ids in the headline', (s) => { s.draft.one_pager.headline += ' [e1]'; }, /one_pager\.headline carries no evidence ids/],
-  ['a figure in the one-page conclusion', (s) => { s.draft.one_pager.channels += ' [fig:plans]'; }, /one_pager\.channels cannot show figures/],
-  ['a one-page conclusion over 200 words', (s) => { s.draft.one_pager.main_risk = `${'word '.repeat(200)}[e1]`; }, /one_pager has \d+ words, over the limit of 200/],
+  ['a figure in the one-page conclusion', (s) => { s.draft.one_pager.intro += ' [fig:plans]'; }, /one_pager\.intro cannot show figures/],
+  ['a one-page conclusion over 260 words', (s) => { s.draft.one_pager.build_your_own = `${'word '.repeat(260)}[e1]`; }, /one_pager has \d+ words, over the limit of 260/],
   ['a chapter subtitle over 90 characters', (s) => { s.draft.chapters[0].subtitle = 'S'.repeat(91); }, /subtitle is longer than 90 characters/],
   ['a section heading over 60 characters', (s) => { section(s).heading = 'H'.repeat(61); }, /heading is longer than 60 characters/],
   ['a figure placed twice', (s) => { section(s).body += '\n\n[fig:plans]'; }, /\(plans\): placed 2 times/],

@@ -1040,14 +1040,17 @@ export function coverCitations(report: ReportDocument, numbers: ReadonlyMap<stri
 }
 
 /**
- * Sources listed on the overview, by number: only those of the product brief, because key facts and
- * scores show their own.
+ * Sources listed on the overview, by number: only those of the text beside the list, because key
+ * facts, scores and the introduction under the title show their own.
  */
 export function briefCitations(report: ReportDocument, numbers: ReadonlyMap<string, number>): string[] {
   const { product_brief, one_pager } = report;
-  // Reports without a product brief open with the one-page summary instead.
+  // Reports without a product brief have the one-page summary there instead.
   return inLedgerOrder(
-    citedWithEstimates(report, product_brief.narrative_md ? { product_brief } : { one_pager }),
+    citedWithEstimates(
+      report,
+      product_brief.narrative_md ? { product_brief } : { ...one_pager, intro: "" },
+    ),
     numbers,
   );
 }

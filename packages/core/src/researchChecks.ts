@@ -46,8 +46,11 @@ export function openQuestionsReminder(
   ];
 }
 
-/** One-page fields readers take as fact. Revenue may rest on the site's own word, as long as it says so. */
-const CLAIM_FIELDS = ["why_it_grew", "channels", "time_to_build", "main_risk"] as const;
+/**
+ * One-page texts readers take as fact. What a site is and charges is its own to say, and revenue may rest
+ * on its word, as long as the text says so.
+ */
+const CLAIM_FIELDS = ["how_it_grew", "build_your_own"] as const;
 
 /**
  * Warns when everything a headline or a one-page field cites is the site's or a founder's own claim.

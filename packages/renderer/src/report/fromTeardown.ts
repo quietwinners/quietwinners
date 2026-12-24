@@ -146,12 +146,10 @@ export function teardownReport(input: TeardownInput): TeardownReport {
   const { one_pager: onePager, facts } = input;
   const summary: OnePager = {
     headline: onePager.headline?.trim() ?? "",
-    ...(onePager.what_it_does ? { what_it_does: onePager.what_it_does } : {}),
-    why_it_grew: onePager.why_it_grew ?? "",
-    channels: onePager.channels ?? "",
-    revenue: onePager.revenue ?? "",
-    time_to_build: onePager.time_to_build ?? "",
-    main_risk: onePager.main_risk ?? "",
+    intro: onePager.intro?.trim() ?? "",
+    how_it_grew: onePager.how_it_grew ?? "",
+    what_it_earns: onePager.what_it_earns ?? "",
+    build_your_own: onePager.build_your_own ?? "",
   };
   const panels = panelsOf(input.data_blocks);
   const sources = input.evidence.map(sourceOf);

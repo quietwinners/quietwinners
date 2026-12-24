@@ -18,7 +18,7 @@ const teardown = {
   language: "en",
   created_at: "2026-11-20T08:00:00.000Z",
   coverage: { questionsTotal: 1, questionsAnswered: 1, handsOn: "included", missing: [], expired: [] },
-  one_pager: { headline: "Labels for home bakers.", why_it_grew: "It shows a label first [e1]." },
+  one_pager: { headline: "Labels for home bakers.", how_it_grew: "It shows a label first [e1]." },
   key_facts: {},
   scorecard: null,
   chapters: [

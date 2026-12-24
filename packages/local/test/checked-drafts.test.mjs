@@ -108,11 +108,10 @@ describe("only a checked draft can be saved", () => {
 
   const onePager = (e) => ({
     headline: "Acme sells a small tool.",
-    why_it_grew: `It is easy to find [${e}].`,
-    channels: `Search leads [${e}].`,
-    revenue: `Starter is $19 a month [${e}].`,
-    time_to_build: `Weeks [${e}].`,
-    main_risk: `Search ranking [${e}].`,
+    intro: `Acme counts visits for small shops, from $19 a month [${e}].`,
+    how_it_grew: `It is easy to find [${e}].`,
+    what_it_earns: `Starter is $19 a month [${e}].`,
+    build_your_own: `Weeks, and it hangs on search ranking [${e}].`,
   });
   const complete = (key = "acme-save-1") => ({
     plan_id: direction.plan_id,
@@ -163,7 +162,7 @@ describe("only a checked draft can be saved", () => {
 
     const wrong = await call("save_teardown_report", {
       ...complete(),
-      one_pager: { ...one_pager, revenue: "Starter is $19 a month [e99]." },
+      one_pager: { ...one_pager, what_it_earns: "Starter is $19 a month [e99]." },
     });
     assert.equal(wrong.ok, false);
     assert.deepEqual(wrong.next.map((n) => [n.hint, n.args.draft_id]), [["FIX_AND_RECHECK", wrong.draft_id]]);
@@ -190,10 +189,10 @@ describe("only a checked draft can be saved", () => {
     assert.equal(edited.status, "checked");
     assert.notEqual(edited.draft_id, third.draft_id);
     const kept = await runtime.siteResearch.getTask(edited.draft_id);
-    assert.equal(kept.result.draft.one_pager.why_it_grew, `People find it by name [${evidenceId}].`);
+    assert.equal(kept.result.draft.one_pager.how_it_grew, `People find it by name [${evidenceId}].`);
     assert.equal(kept.result.draft.chapters.length, 1);
     const before = await runtime.siteResearch.getTask(third.draft_id);
-    assert.equal(before.result.draft.one_pager.why_it_grew, `It is easy to find [${evidenceId}].`);
+    assert.equal(before.result.draft.one_pager.how_it_grew, `It is easy to find [${evidenceId}].`);
 
     assert.match(refused(await save(third.draft_id, { edits: [{ find: "no such words", replace: "" }] }), "edits[0].find"), /not in the draft/);
     // The result still has to be a draft the tool would accept.
@@ -320,6 +319,40 @@ describe("only a checked draft can be saved", () => {
     assert.deepEqual(named(dropped, "PART_LEFT_OUT"), ["chapters[growth].sections[1]"]);
     refused(await save(dropped.draft_id, { remove_figures: ["plans"] }), "remove_figures[0]");
     assert.equal(saved().length, 0);
+  });
+
+  it("names the text a one-page summary lacks and keeps the rest of the call", async () => {
+    const { one_pager, ...rest } = complete();
+    const { plan_id, idempotency_key } = rest;
+    for (const gone of ["intro", "how_it_grew", "what_it_earns", "build_your_own"]) {
+      const { [gone]: _text, ...others } = one_pager;
+      const reply = await call("save_teardown_report", { ...rest, one_pager: others });
+      assert.deepEqual([reply.ok, reply.complete], [true, false], gone);
+      assert.deepEqual(named(reply, "PART_LEFT_OUT"), [`one_pager.${gone}`]);
+      assert.deepEqual(reply.figures.map(({ id }) => id), ["price"]);
+      const whole = await save(reply.draft_id, { one_pager });
+      assert.deepEqual([whole.ok, whole.complete, named(whole, "PART_LEFT_OUT")], [true, true, []], gone);
+      const alone = await call("save_teardown_report", { plan_id, idempotency_key, one_pager: others });
+      assert.match(refused(alone, `one_pager.${gone}`), /^is required/);
+    }
+  });
+
+  it("says which texts a one-page summary takes when it comes with others", async () => {
+    const { one_pager, ...rest } = complete();
+    const texts = ["intro", "how_it_grew", "what_it_earns", "build_your_own"];
+    const other = ["channels", "main_risk"];
+    const unknown = Object.fromEntries(other.map((name) => [name, `Text [${evidenceId}].`]));
+    const reply = await call("save_teardown_report", { ...rest, one_pager: { headline: one_pager.headline, ...unknown } });
+    assert.deepEqual([reply.ok, reply.complete], [true, false]);
+    assert.deepEqual(named(reply, "PART_LEFT_OUT"), [...texts, ...other].map((name) => `one_pager.${name}`));
+    const of = (name) => reply.warnings.find(({ path }) => path === `one_pager.${name}`).problem;
+    assert.match(of("intro"), /is required/);
+    for (const name of other) assert.match(of(name), /is not a parameter here; use headline, intro, how_it_grew, what_it_earns, build_your_own$/);
+    // One too many beside the right ones costs nothing but a word about it
+    const extra = await call("save_teardown_report", { ...rest, one_pager: { ...one_pager, main_risk: "Search." } });
+    assert.deepEqual([extra.ok, extra.complete, named(extra, "PART_LEFT_OUT")], [true, true, ["one_pager.main_risk"]]);
+    const kept = (await runtime.siteResearch.getTask(extra.draft_id)).result.draft;
+    assert.deepEqual(kept.one_pager, one_pager);
   });
 
   it("keeps the good rows of a table, and no row that lost a cell", async () => {

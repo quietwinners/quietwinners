@@ -147,11 +147,10 @@ describe("screenshots uploaded to a self-hosted server", () => {
           language: "en",
           one_pager: {
             headline: "Labels for home bakers",
-            why_it_grew: `It shows a label before asking for an account [${id}].`,
-            channels: `Nothing on channels was found [${id}].`,
-            revenue: `Pro is $19 a month [${id}].`,
-            time_to_build: `A week for one person [${id}].`,
-            main_risk: `The preview is easy to copy [${id}].`,
+            intro: `Home bakers type a recipe and print its label [${id}].`,
+            how_it_grew: `It shows a label before asking for an account [${id}].`,
+            what_it_earns: `Pro is $19 a month [${id}].`,
+            build_your_own: `A week for one person, with a preview that is easy to copy [${id}].`,
           },
           chapters: [
             {

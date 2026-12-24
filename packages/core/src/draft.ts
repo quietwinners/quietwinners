@@ -72,13 +72,8 @@ export interface DraftChapter {
   sections: DraftSection[];
 }
 
-export const ONE_PAGER_FIELDS = [
-  "why_it_grew",
-  "channels",
-  "revenue",
-  "time_to_build",
-  "main_risk",
-] as const;
+/** The texts of the one-pager under its headline, in reading order: what the site is, then the three paragraphs. */
+export const ONE_PAGER_FIELDS = ["intro", "how_it_grew", "what_it_earns", "build_your_own"] as const;
 
 export type OnePager = { headline: string } & Record<(typeof ONE_PAGER_FIELDS)[number], string>;
 
@@ -377,7 +372,7 @@ export function textProblems(draft: Draft, known: ReadonlySet<string>): DraftPro
       problems.push({
         code: "HEADLINE_CITATION",
         path: "one_pager.headline",
-        problem: "the headline carries no evidence IDs; cite its facts in the five fields below",
+        problem: "the headline carries no evidence IDs; cite its facts in the texts below it",
       });
     }
     for (const key of ["headline", ...ONE_PAGER_FIELDS] as const) {

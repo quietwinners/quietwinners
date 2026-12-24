@@ -11,11 +11,10 @@ const draft = () => ({
   language: "en",
   one_pager: {
     headline: "Labels for bakeries.",
-    why_it_grew: "Search brings 40% of visits [e4].",
-    channels: "Search leads [e5].",
-    revenue: "Unknown [e9].",
-    time_to_build: "Three weeks [e10].",
-    main_risk: "Search [e5].",
+    intro: "It prints labels for home bakers [e1].",
+    how_it_grew: "Search brings 40% of visits [e4].",
+    what_it_earns: "Unknown [e9].",
+    build_your_own: "Three weeks [e10]. It hangs on search [e5].",
   },
   cover_lines: { growth_engine: "Search pages", funding: "None found" },
   score_basis: { demand: "Repeat use [e2]." },
@@ -83,7 +82,7 @@ describe("changes to a stored draft", () => {
         { find: "Repeat use", replace: "Repeated use" },
       ],
     });
-    assert.equal(out.one_pager.why_it_grew, "Search brings 34% of visits [e4].");
+    assert.equal(out.one_pager.how_it_grew, "Search brings 34% of visits [e4].");
     assert.equal(out.chapters[1].sections[0].body, "Search brings visits [e4]. ");
     assert.equal(out.figures[0].rows[0].cells[1].text, "a month");
     assert.equal(out.timeline[0].event, "First paid version [e1].");
@@ -113,7 +112,7 @@ describe("changes to a stored draft", () => {
   });
 
   test("special characters in a replacement are taken as they are", () => {
-    assert.equal(changed({ edits: [{ find: "Unknown", replace: "$& and $1 a month" }] }).one_pager.revenue, "$& and $1 a month [e9].");
+    assert.equal(changed({ edits: [{ find: "Unknown", replace: "$& and $1 a month" }] }).one_pager.what_it_earns, "$& and $1 a month [e9].");
   });
 
   test("removes a figure, and says when there is none by that id", () => {

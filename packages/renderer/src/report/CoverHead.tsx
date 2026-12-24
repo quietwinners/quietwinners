@@ -1,5 +1,7 @@
 import { Fragment, useId, useState } from "react";
 
+import { RichText } from "./Citations.js";
+import { CiteScope } from "./CiteScope.js";
 import { coverTitle, formatDate } from "./coverModel.js";
 import { reportText } from "./lib/copy.js";
 import { formatList, writingScript } from "./lib/format.js";
@@ -50,7 +52,10 @@ function CoverGaps({ gaps: { missing, failed, untested } }: { gaps: ReportGaps }
   );
 }
 
-/** Top of the overview: title, tagline, how recent the data is, and what the report lacks. */
+/**
+ * Top of the overview: title, what the site is, how recent the data is, and what the report lacks. A
+ * report without an introduction has its tagline in that place: both together say the same twice.
+ */
 export function CoverHead() {
   const { report, locale } = useReport();
   const t = reportText(locale);
@@ -76,7 +81,13 @@ export function CoverHead() {
       <h1 className="rq-title" data-keep-from={title?.keepFrom ?? undefined}>
         {text}
       </h1>
-      {report.tagline && <p className="rq-standfirst">{report.tagline}</p>}
+      {report.one_pager?.intro ? (
+        <CiteScope as="div" className="rq-standfirst">
+          <RichText markdown={report.one_pager.intro} />
+        </CiteScope>
+      ) : (
+        report.tagline && <p className="rq-standfirst">{report.tagline}</p>
+      )}
       <p className="rq-byline">
         {report.saved
           ? t("Saved {date}", { date: formatDate(report.saved.date, locale) })

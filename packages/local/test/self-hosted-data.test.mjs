@@ -634,11 +634,10 @@ async function saveQuickReport(runtime, key) {
     language: "en",
     one_pager: {
       headline: "A small example tool.",
-      why_it_grew: `It answers at its own address [${e}].`,
-      channels: `Traffic is unknown without a traffic key [${e}].`,
-      revenue: `Pricing is listed on the home page [${e}].`,
-      time_to_build: `A single page takes a day [${e}].`,
-      main_risk: `It depends on one page [${e}].`,
+      intro: `It is one page that shows an example [${e}].`,
+      how_it_grew: `It answers at its own address; traffic is unknown without a traffic key [${e}].`,
+      what_it_earns: `Pricing is listed on the home page [${e}].`,
+      build_your_own: `A single page takes a day, and it depends on that page [${e}].`,
     },
   });
   assert.equal(saved.type, "ok", JSON.stringify(saved));
@@ -787,11 +786,10 @@ describe("judgments this server does not run", () => {
         language: "en",
         one_pager: {
           headline: "A small example tool.",
-          why_it_grew: `It answers at its own address [${e}].`,
-          channels: `Traffic is unknown without a traffic key [${e}].`,
-          revenue: `Pricing is listed on the home page [${e}].`,
-          time_to_build: `A single page takes a day [${e}].`,
-          main_risk: `It depends on one page [${e}].`,
+          intro: `It is one page that shows an example [${e}].`,
+          how_it_grew: `It answers at its own address; traffic is unknown without a traffic key [${e}].`,
+          what_it_earns: `Pricing is listed on the home page [${e}].`,
+          build_your_own: `A single page takes a day, and it depends on that page [${e}].`,
         },
       };
       const checked = await runtime.dispatch("save_teardown_report", draft);

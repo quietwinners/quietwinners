@@ -130,7 +130,7 @@ describe("a post longer than what a reader is shown of it", () => {
       plan_id: planId,
       idempotency_key: "acme-whole-posts",
       language: "en",
-      one_pager: { headline: "Acme sells labels.", why_it_grew: `Free labels ${cited}.`, channels: `Search ${cited}.`, revenue: `Some ${cited}.`, time_to_build: `Weeks ${cited}.`, main_risk: `People leave ${cited}.` },
+      one_pager: { headline: "Acme sells labels.", intro: `Labels for small shops ${cited}.`, how_it_grew: `Free labels ${cited}.`, what_it_earns: `Some ${cited}.`, build_your_own: `Weeks ${cited}.` },
       chapters: [{ key: "growth", title: "Growth", sections: [{ heading: "Words", body: `The founder says so [${whole}] ([fig:named], [fig:picked], [fig:start]).\n\n[fig:named]\n\n[fig:picked]\n\n[fig:start]` }] }],
       figures: [quotes("named", [passage]), quotes("picked", [whole], [FREE]), quotes("start", [whole])],
     };

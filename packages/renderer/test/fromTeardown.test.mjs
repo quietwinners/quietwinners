@@ -7,7 +7,7 @@ import { coverFacts } from "../dist/report/factModel.js";
 import { savedBlockSummary } from "../dist/report/lib/panels.js";
 import { figureNumbering } from "../dist/report/lib/refs.js";
 import { compositeScore } from "../dist/report/lib/scores.js";
-import { shownAds } from "../dist/report/model.js";
+import { briefCitations, shownAds } from "../dist/report/model.js";
 import {
   teardownCoverage,
   teardownFacts,
@@ -484,18 +484,19 @@ test("a sentence written for readers goes with its fact, sources listed apart", 
   assert.deepEqual(free.refs, ["e4", "e1"]);
 });
 
-test("what the product is comes first in the one-page summary", () => {
+test("the sources of the introduction come first, as it stands above the key facts", () => {
   const { report, ledger } = teardown({
     one_pager: {
       headline: "Converter pages bring most visits.",
-      why_it_grew: "Search traffic [e1].",
-      what_it_does: "Turns recordings into text [e2].",
+      how_it_grew: "Search traffic [e1].",
+      intro: " Turns recordings into text [e2].",
     },
-    evidence: [line("e1"), line("e2")],
+    facts: factsOf({ "traffic.visits": [finding({ low: 40_000, unit: "visits_per_month" }, { evidence: ["e3"] })] }),
+    evidence: [line("e1"), line("e2"), line("e3")],
   });
-  assert.equal(report.one_pager.what_it_does, "Turns recordings into text [e2].");
-  assert.deepEqual([...ledger.numbers], [["e2", 1], ["e1", 2]]);
-  assert.equal("what_it_does" in teardown({}).report.one_pager, false);
+  assert.equal(report.one_pager.intro, "Turns recordings into text [e2].");
+  assert.deepEqual([...ledger.numbers], [["e2", 1], ["e3", 2], ["e1", 3]]);
+  assert.deepEqual(briefCitations(report, ledger.numbers), ["e1"], "the list stands beside the summary");
 });
 
 test("research notes stay off the overview until there is a line for readers", () => {
