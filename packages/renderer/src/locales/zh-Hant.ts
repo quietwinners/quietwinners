@@ -41,7 +41,6 @@ export const ZH_HANT_MESSAGES: Readonly<Record<string, string>> = {
   "viewer.figuresCount": "{count} 張圖表",
   "viewer.sourcesCount": "{count} 筆出處",
   "viewer.freshUntil": "有效期至 {date}",
-  "viewer.answeredRatio": "已答 {answered}/{total}",
   "viewer.researchTitle": "網站研究",
   "viewer.researchBack": "全部網站",
   "viewer.researchFindings": "依類別檢視發現",
