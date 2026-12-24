@@ -107,6 +107,20 @@ export function normalizeHost(input: string): string | null {
   return hostname;
 }
 
+/**
+ * What makes two addresses the same page or file of a site: the scheme, a leading `www.` and a slash
+ * at the end make no difference. For counting pages, not for opening them.
+ */
+export function pageKey(address: string): string {
+  let url: URL;
+  try {
+    url = new URL(address.trim());
+  } catch {
+    return address.trim();
+  }
+  return `${url.host.replace(/^www\./, "")}${url.pathname.replace(/\/+$/, "")}${url.search}`;
+}
+
 /** Extracts the registrable domain (eTLD+1) from a normalized host. */
 export function registrableDomain(host: string): string {
   const labels = host.split(".");

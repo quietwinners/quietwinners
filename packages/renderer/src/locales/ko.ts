@@ -41,7 +41,6 @@ export const KO_MESSAGES: Readonly<Record<string, string>> = {
   "viewer.figuresCount": "도표 {count}개",
   "viewer.sourcesCount": "출처 {count}건",
   "viewer.freshUntil": "{date}까지 최신",
-  "viewer.answeredRatio": "{answered}/{total}개 확인",
   "viewer.researchTitle": "사이트 조사",
   "viewer.researchBack": "전체 사이트",
   "viewer.researchFindings": "항목별 조사 결과",

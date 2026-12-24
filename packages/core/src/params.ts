@@ -5,6 +5,7 @@ import type { QuestionInfo, Registry } from "./registry.js";
 
 export type QueryKind = "on_demand" | "override";
 
+/** What the lookups of a question are, when it takes any: an automatic source takes them only to be set right. */
 export function queryKind(reg: Registry, question: string): QueryKind | null {
   const q = reg.questions.get(question);
   if (!q || q.kind !== "data") return null;
@@ -12,6 +13,24 @@ export function queryKind(reg: Registry, question: string): QueryKind | null {
   if (q.fetchMode === "auto_on_confirm" && q.overrideParams.length) return "override";
   return null;
 }
+
+/** Whether the server gets the answer to a question by itself when a plan is confirmed. */
+export function isAutomatic(reg: Registry, question: string): boolean {
+  const q = reg.questions.get(question);
+  return q?.kind === "data" && (q.fetchMode === "auto_on_confirm" || q.fetchMode === "derived");
+}
+
+/**
+ * Whether a plan can have the server fetch an automatic source once more after it failed: the same
+ * lookup it made by itself, which takes no parameters.
+ */
+export function canRetry(reg: Registry, question: string): boolean {
+  return isAutomatic(reg, question) && !reg.questions.get(question)!.gate;
+}
+
+/** How an agent has a failed automatic source fetched once more. */
+export const retryHint = (question: string): string =>
+  `To have it fetched again, call \`query_data_source\` with \`question\` \`${question}\` and \`retry\` true.`;
 
 /**
  * What is wrong with the parameters one on-demand item gives: it takes all of `requires_params`, or
@@ -56,7 +75,12 @@ export function checkQueryItems(
   if (question === COMPANY_POSTS_QUESTION) {
     return [{ path: "items", problem: `the server read the site's accounts already: leave items out to read their posts, or read another account by its url with ${POSTS_QUESTION}` }];
   }
-  if (!kind || !q) return [{ path: "question", problem: `"${question}" cannot be queried` }];
+  if (!kind || !q) {
+    const problem = canRetry(reg, question)
+      ? `the server fetches \`${question}\` by itself and takes no lookups for it: if it failed, send \`retry\` true instead`
+      : `"${question}" cannot be queried`;
+    return [{ path: canRetry(reg, question) ? "items" : "question", problem }];
+  }
   const problems: FieldProblem[] = [];
   for (const [i, item] of items.entries()) {
     const fields = Object.keys(item).filter((k) => item[k] !== undefined);

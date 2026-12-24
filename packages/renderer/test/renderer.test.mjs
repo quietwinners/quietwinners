@@ -126,7 +126,7 @@ test("renderSiteResearchHtml renders findings grouped by unit, freshness, layers
       },
     ],
     plans: [
-      { id: "plan-42", preset: "standard", status: "completed", answeredCount: 18, questionCount: 20, createdAt: "2026-11-20" },
+      { id: "plan-42", preset: "standard", status: "completed", createdAt: "2026-11-20" },
     ],
     teardowns: [
       { id: "td-acme-001", site: "acme-tools.example", title: "Acme Tools Teardown", created_at: "2026-11-20" },

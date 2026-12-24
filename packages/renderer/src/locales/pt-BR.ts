@@ -41,7 +41,6 @@ export const PT_BR_MESSAGES: Readonly<Record<string, string>> = {
   "viewer.figuresCount": "{count, plural, one {# gráfico} other {# gráficos}}",
   "viewer.sourcesCount": "{count, plural, one {# fonte} other {# fontes}}",
   "viewer.freshUntil": "Válido até {date}",
-  "viewer.answeredRatio": "{answered}/{total} respondidas",
   "viewer.researchTitle": "Pesquisa do site",
   "viewer.researchBack": "Todos os sites",
   "viewer.researchFindings": "Achados por área",

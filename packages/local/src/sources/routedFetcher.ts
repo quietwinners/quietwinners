@@ -28,6 +28,7 @@ import {
   type ProviderFetchOutcome,
   type ProviderQuestionResult,
   type Registry,
+  type SiteVisit,
   type StoredProvidersConfig,
 } from "@quietwinners/core";
 
@@ -75,10 +76,8 @@ export interface RoutedDataFetcherOptions {
 type Route =
   | { kind: "free" }
   | { kind: "provider"; key: string }
-  | { kind: "failed"; error: string; missingKey?: true };
-
-/** Added to a missing-key note on automatic data, which a plan collects only when it is confirmed. */
-const REPLAN_AFTER_KEY = " Then plan the site again to collect it.";
+  /** `final` when no key would help: nothing here answers the question. */
+  | { kind: "failed"; error: string; final?: true };
 
 function today(now: () => Date): string {
   return now().toISOString().slice(0, 10);
@@ -193,11 +192,11 @@ export class RoutedDataFetcher implements DataFetcherPort {
     if (FREE_FALLBACK_QUESTIONS.has(question)) return { kind: "free" };
 
     const derived = this.derivedNote(question);
-    if (derived) return { kind: "failed", error: derived };
+    if (derived) return { kind: "failed", error: derived, final: true };
     if (keyed.length === 0) {
-      return { kind: "failed", error: `No data provider on this server answers ${question}.` };
+      return { kind: "failed", error: `No data provider on this server answers ${question}.`, final: true };
     }
-    return { kind: "failed", error: missingKeyReason([question], keyed, this.keyPlaces()), missingKey: true };
+    return { kind: "failed", error: missingKeyReason([question], keyed, this.keyPlaces()) };
   }
 
   /**
@@ -232,10 +231,11 @@ export class RoutedDataFetcher implements DataFetcherPort {
   private async searchForSite(
     site: NormalizedSite,
     collected: readonly CollectedSourceItem[],
+    visit: SiteVisit | null,
   ): Promise<CollectedSourceItem> {
     const of = (question: string) => collected.find((item) => item.question === question);
     const found = await collectSiteMentions(
-      siteSubjectOf(site, of("admission.identity")?.visit ?? null),
+      siteSubjectOf(site, of("admission.identity")?.visit ?? visit),
       {
         apps: Promise.resolve(of("store.metrics")?.apps ?? []),
         search: async (searches) => {
@@ -279,6 +279,7 @@ export class RoutedDataFetcher implements DataFetcherPort {
   async collectAuto(
     site: NormalizedSite,
     questions: readonly string[],
+    known: { visit: SiteVisit | null } = { visit: null },
   ): Promise<{ items: CollectedSourceItem[]; admissionRejected?: string }> {
     const resolved = await this.providersOrError();
     const freeQuestions: string[] = [];
@@ -301,8 +302,8 @@ export class RoutedDataFetcher implements DataFetcherPort {
       if (route.kind === "free") {
         freeQuestions.push(question);
       } else if (route.kind === "failed") {
-        const error = route.missingKey ? `${route.error}${REPLAN_AFTER_KEY}` : route.error;
-        items.push({ question, status: "failed", error, asOf });
+        const { error, final } = route;
+        items.push({ question, status: "failed", error, asOf, ...(final ? { final } : {}) });
       } else {
         const list = groups.get(route.key);
         if (list) list.push(question);
@@ -329,7 +330,7 @@ export class RoutedDataFetcher implements DataFetcherPort {
       asOf,
     });
     const posts = searchesPosts
-      ? this.searchForSite(site, [...items]).catch(failedItem(SITE_MENTIONS_QUESTION))
+      ? this.searchForSite(site, [...items], known.visit).catch(failedItem(SITE_MENTIONS_QUESTION))
       : null;
     const history = slow.length
       ? this.free

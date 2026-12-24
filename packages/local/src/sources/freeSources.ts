@@ -20,6 +20,7 @@ import {
   PAGE_HISTORY_QUESTION,
   type PageExcerpt,
   pageHistoryAnswer,
+  pageKey,
   parseHackerNews,
   type PostRecord,
   PRICING_SEGMENTS,
@@ -1006,15 +1007,17 @@ export class LocalDataFetcher implements DataFetcherPort {
       sitemapUrls.add(`${base}/sitemap.xml`);
     }
 
-    const allEntries: Array<{ loc: string; lastmod: string }> = [];
+    // A site can name one sitemap under several addresses, and one page in several sitemaps
+    const pages = new Map<string, { loc: string; lastmod: string }>();
     const visited = new Set<string>();
+    const read = new Set<string>();
     const queue = [...sitemapUrls].slice(0, 3);
     let truncated = false;
     let firstSitemapUrl: string | null = null;
 
-    while (queue.length && visited.size < 6 && allEntries.length < 5_000) {
+    while (queue.length && visited.size < 6 && pages.size < 5_000) {
       const target = queue.shift()!;
-      if (visited.has(target)) continue;
+      if (visited.has(target) || read.has(pageKey(target))) continue;
       visited.add(target);
       try {
         const res = await safeFetch(target, {
@@ -1023,6 +1026,9 @@ export class LocalDataFetcher implements DataFetcherPort {
           ...this.fetchOptions,
         });
         if (res.status < 200 || res.status >= 300) continue;
+        const isKnown = read.has(pageKey(res.url));
+        read.add(pageKey(target)).add(pageKey(res.url));
+        if (isKnown) continue;
         if (!firstSitemapUrl) firstSitemapUrl = res.url;
         const parsed = parseSitemapUrls(res.text);
         if (parsed.childSitemaps.length > 5) truncated = true;
@@ -1030,8 +1036,9 @@ export class LocalDataFetcher implements DataFetcherPort {
           if (!visited.has(child)) queue.push(child);
         }
         for (const entry of parsed.entries) {
-          allEntries.push(entry);
-          if (allEntries.length >= 5_000) {
+          const key = pageKey(entry.loc);
+          if (!pages.has(key)) pages.set(key, entry);
+          if (pages.size >= 5_000) {
             truncated = true;
             break;
           }
@@ -1040,6 +1047,7 @@ export class LocalDataFetcher implements DataFetcherPort {
         // Skip unreachable sitemap files.
       }
     }
+    const allEntries = [...pages.values()];
 
     if (!allEntries.length) {
       return {

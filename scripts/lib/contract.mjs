@@ -147,10 +147,21 @@ export function plannedQuestions(registry) {
   return planned;
 }
 
+// Data a plan has the server collect: what it plans, what every plan starts with, and the free data
+// that is only read along with other answers.
+function collectedByPlans(registry) {
+  const costOf = (id) => registry.questions[id].cost ?? registry.units[id.split('.')[0]].cost;
+  const alongside = (registry.context ?? [])
+    .flatMap((rule) => rule.uses ?? [])
+    .map((ref) => ref.split('@')[0])
+    .filter((id) => !id.endsWith('.*') && costOf(id) === 'free');
+  return new Set([...plannedQuestions(registry), ...(registry.root ?? []).map((ref) => ref.split('@')[0]), ...alongside]);
+}
+
 export function registryIds(registry) {
   const units = Object.keys(registry.units);
   const views = Object.keys(registry.views);
-  const planned = plannedQuestions(registry);
+  const collected = collectedByPlans(registry);
   return {
     // Presets marked "planned" are in the registry but not offered as a mode yet.
     presets: Object.keys(registry.presets).filter((id) => registry.presets[id].status !== 'planned'),
@@ -160,11 +171,12 @@ export function registryIds(registry) {
     views,
     chapters: views.filter((v) => v.startsWith('chapter-')).map((v) => v.slice('chapter-'.length)),
     questions: Object.keys(registry.questions),
-    // Questions query_data_source takes: the on-demand ones a plan can contain, the automatic ones
-    // it may re-request with a corrected link or account, and those whose texts it reads again.
+    // Questions query_data_source takes: all the data a plan can contain. On-demand sources are looked
+    // up with it; automatic ones are fetched again when they failed or got the wrong page or account,
+    // and their texts read again. Only what decides whether a site is taken on is settled for good.
     queryable: Object.keys(registry.questions).filter((id) => {
       const q = registry.questions[id];
-      return planned.has(id) && (q.fetch_mode === 'on_demand' || Array.isArray(q.override_params) || q.texts === true);
+      return collected.has(id) && registry.units[id.split('.')[0]].kind === 'data' && !q.gate;
     }),
     // Questions query_site_data takes: collected data, without what is worked out from other answers
     // and what only a teardown plan collects.

@@ -326,6 +326,8 @@ export interface CollectedSourceItem {
   /** What it could not get, when the rest came through. */
   note?: string;
   error?: string;
+  /** Set on a failure that fetching again cannot mend, such as a question no provider here answers. */
+  final?: true;
 }
 
 export interface OnDemandQueryResult {
@@ -343,9 +345,11 @@ export interface OnDemandQueryResult {
 /** Port 2: Fetches automatic and on-demand public/remote data sources. */
 export interface DataFetcherPort {
   precheck(site: NormalizedSite): Promise<{ verdict: "pass" | "unreachable" | "restricted" }>;
+  /** `known` is what an earlier collection read on the site, for a source fetched again without the others. */
   collectAuto(
     site: NormalizedSite,
     questions: readonly string[],
+    known?: { visit: SiteVisit | null },
   ): Promise<{ items: CollectedSourceItem[]; admissionRejected?: string }>;
   queryOnDemand(
     site: NormalizedSite,
@@ -381,6 +385,8 @@ export interface JudgmentRunRequest {
   inputs: StoredFinding[];
   evidence: StoredEvidence[];
   panels: Record<string, BlockData>;
+  /** Sources the judgment reads that the server could not get, by question: a gap, not a finding about the site. */
+  gaps?: readonly string[];
 }
 
 export type JudgmentRunResult =

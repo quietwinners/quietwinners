@@ -6,7 +6,7 @@
   },
   "kinds": {
     "data": "Collected or computed by our servers; the agent reads the result.",
-    "judgment": "Computed by our servers from recorded answers. It reaches a level once every input that level needs is answered.",
+    "judgment": "Computed by our servers from recorded answers. It can run at a level once the agent has answered every input that level needs; a source our servers could not get is left out, and the answer says so.",
     "host-judgment": "Judged by the agent with the judgment method, only from answers already recorded, then recorded like research.",
     "research": "Researched by the agent following the method for its unit.",
     "hands-on": "Researched by the agent in a browser. Left out of the plan, and marked as not tested, when the agent has no browser."
@@ -18,7 +18,7 @@
     "host": "Done with the agent's own model; no credits."
   },
   "fetch_modes": {
-    "auto_on_confirm": "Collected by our servers right after the plan is confirmed. The agent does not request it again, except to pass a corrected link or account when discovery failed.",
+    "auto_on_confirm": "Collected by our servers right after the plan is confirmed. The agent requests it again only to have a source that failed fetched once more, or to pass a corrected link or account when discovery got it wrong.",
     "on_demand": "Requested by the agent with the parameters it researched first.",
     "derived": "Worked out by our servers from other data."
   },
@@ -296,6 +296,7 @@
       "answer": "enum",
       "fetch_mode": "auto_on_confirm",
       "plan_only": true,
+      "gate": true,
       "format": {
         "values": [
           "reachable",
@@ -312,6 +313,7 @@
       "answer": "enum",
       "fetch_mode": "auto_on_confirm",
       "plan_only": true,
+      "gate": true,
       "format": {
         "values": [
           "in_scope",
@@ -339,6 +341,7 @@
       "answer": "enum",
       "fetch_mode": "auto_on_confirm",
       "plan_only": true,
+      "gate": true,
       "format": {
         "values": [
           "not_cloaked",

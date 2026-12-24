@@ -115,13 +115,13 @@ test("a cursor of a lookup names it, so that it needs nothing beside it", () => 
 });
 
 test("the cursor of a lookup is enough for a question that otherwise needs items", () => {
-  const paths = (question, given) => querySelectionProblems(question, given).map(({ path }) => path);
+  const paths = (question, given) => querySelectionProblems(reg, question, given).map(({ path }) => path);
   const cursor = lookupCursor(encodeCursor(25), "d-traffic-rivals-d150bdb535ac");
   assert.deepEqual(paths("traffic.rivals", { cursor }), []);
   assert.deepEqual(paths("traffic.rivals", {}), ["items"]);
   // A cursor that was cut short is what is wrong with the call, not the missing items
   for (const broken of [encodeCursor(25), "nonsense"]) {
-    assert.deepEqual(querySelectionProblems("traffic.rivals", { cursor: broken }), [cursorProblem("nonsense", null)]);
+    assert.deepEqual(querySelectionProblems(reg, "traffic.rivals", { cursor: broken }), [cursorProblem("nonsense", null)]);
   }
   assert.deepEqual(paths("social.mentions", {}), []);
 });

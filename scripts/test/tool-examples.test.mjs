@@ -68,7 +68,7 @@ test('the rules on top of the schema are run, not only the schema', () => {
   // A platform only a self-hosted server searches, in the example for the cloud version
   assert.match(
     problemsOf('query_data_source', (args) => (args.items?.[0].platform === 'reddit' ? { ...args, items: [{ ...args.items[0], platform: 'hacker_news' }] } : null))[0],
-    /Description: example 3: items\[0\]\.platform: hacker_news is searched only by a self-hosted server/,
+    /Description: example 2: items\[0\]\.platform: hacker_news is searched only by a self-hosted server/,
   );
   // Changes without the draft they are for, and a line for the cover that carries an evidence id
   assert.match(problemsOf('save_teardown_report', (args) => (args.edits ? { ...args, draft_id: undefined } : null))[0], /edits: needs the `draft_id`/);

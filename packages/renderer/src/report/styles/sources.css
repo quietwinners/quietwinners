@@ -195,6 +195,12 @@
   margin-top: 0;
 }
 
+/* A post keeps its paragraphs, as it does on a quote card. On other pages a line break is layout, and
+   the parts of a price would stand one below the other. */
+.rq-pop-items .rq-pop-quote[data-post] {
+  white-space: pre-line;
+}
+
 /* ---- Source lists, one row for each page that is cited ---- */
 
 /* Hovering or opening a source never moves the rest of the page: a list keeps its height, and

@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 
 import type { SiteResearchCoverage } from "./coverage.js";
+import { isAutomatic } from "./params.js";
 import {
   bump,
   type Level,
@@ -110,13 +111,43 @@ export function missingInputs(
   });
 }
 
+/** What a judgment still lacks, by who can bring it. */
+export interface OpenInputs {
+  /** For an agent to find out and record, as `<question>@<level>`. */
+  agent: string[];
+  /** Sources the server fetches by itself. It does so again when the judgment runs. */
+  automatic: string[];
+}
+
+export function openInputs(
+  reg: Registry,
+  inputs: ReadonlyMap<string, Level>,
+  coverage: Pick<SiteResearchCoverage, "level">,
+): OpenInputs {
+  const open = new Map([...inputs].filter(([id, level]) => coverage.level(id) < level));
+  const automatic = sortedIds(reg, open.keys()).filter((id) => isAutomatic(reg, id));
+  for (const id of automatic) open.delete(id);
+  return { agent: missingInputs(reg, open, coverage), automatic };
+}
+
+/**
+ * The judgments a plan can run now: everything an agent has to answer for them is in. A source the
+ * server failed to get does not hold one back, because running it fetches the source once more; one
+ * that is still on its way (`pending`) does.
+ */
 export function judgmentsReadyToRun(
   reg: Registry,
   required: Readonly<Record<string, "quick" | "deep">>,
   coverage: Pick<SiteResearchCoverage, "level">,
   only: ReadonlySet<string> | null = null,
-  /** False when the judgment runner does not read prerequisite findings (it records unjudged). */
-  inputsRequired = true,
+  {
+    pending = new Set(),
+    inputsRequired = true,
+  }: {
+    pending?: ReadonlySet<string>;
+    /** False when the judgment runner does not read prerequisite findings (it records unjudged). */
+    inputsRequired?: boolean;
+  } = {},
 ): Array<{ unit: JudgmentUnit; level: Level }> {
   const out: Array<{ unit: JudgmentUnit; level: Level }> = [];
   for (const unit of JUDGMENT_UNITS) {
@@ -126,7 +157,8 @@ export function judgmentsReadyToRun(
     if (only && ![...planned.keys()].some((id) => only.has(id))) continue;
     if ([...planned].every(([id, l]) => coverage.level(id) >= l)) continue;
     if (inputsRequired) {
-      if (missingInputs(reg, judgmentInputs(reg, unit, level), coverage).length) continue;
+      const { agent, automatic } = openInputs(reg, judgmentInputs(reg, unit, level), coverage);
+      if (agent.length || automatic.some((id) => pending.has(id))) continue;
       if (awaitedInputs(reg, required, coverage, unit, level).length) continue;
     }
     out.push({ unit, level });
@@ -140,34 +172,76 @@ export interface ServerFailures {
   data: (question: string) => boolean;
   /** Judgments that ran as often as a plan allows. */
   judgments: ReadonlySet<JudgmentUnit>;
-  /** False when the judgment runner does not read prerequisite findings (it records unjudged). */
-  inputsRequired?: boolean;
 }
 
-/**
- * Which questions the server failed to answer, so that the agent has nothing left to do about them: its
- * own data, and the judgments that have no attempt left or wait for data that did not come.
- */
+/** Which questions the server failed to answer: its own data, and the judgments that have no attempt left. */
 export function failedOnServer(
   reg: Registry,
-  required: Readonly<Record<string, "quick" | "deep">>,
-  coverage: Pick<SiteResearchCoverage, "level">,
-  { data, judgments, inputsRequired = true }: ServerFailures,
+  { data, judgments }: ServerFailures,
 ): (question: string) => boolean {
-  const stuck = new Set<string>(judgments);
-  if (inputsRequired) {
-    for (const unit of JUDGMENT_UNITS) {
-      const level = planJudgmentLevel(reg, required, unit);
-      if (!level) continue;
-      const waitsFor = [...judgmentInputs(reg, unit, level)].filter(([id, l]) => coverage.level(id) < l);
-      if (waitsFor.some(([id]) => data(id))) stuck.add(unit);
-    }
-  }
   return (question) => {
     const q = reg.questions.get(question);
     if (!q) return false;
-    return q.kind === "data" ? data(question) : stuck.has(q.unit);
+    return q.kind === "data" ? data(question) : (judgments as ReadonlySet<string>).has(q.unit);
   };
+}
+
+/**
+ * What a judgment leaves open when one of the server's own sources is missing from it, for whoever
+ * reads the finding. Every automatic input of a server judgment has its sentence here.
+ */
+export const JUDGED_WITHOUT: Readonly<Record<string, string>> = {
+  "traffic.visits": "Monthly visits could not be collected, so nothing here rests on the site's traffic.",
+  "traffic.channels":
+    "Visits by channel could not be collected, so which channel brings the most visits was not measured.",
+  "search.overview":
+    "Search data could not be collected, so whether people find the site by its name or by what it does is not settled.",
+  "ads.libraries": "The ad libraries could not be read, so whether the site runs ads now is not settled.",
+};
+
+/** The sentences for the sources in `gaps` that the answer to `question` builds on; empty when there are none. */
+export function judgedWithout(
+  reg: Registry,
+  question: string,
+  level: Level,
+  gaps: readonly string[],
+): string {
+  const reads = new Set(
+    reg.rules
+      .filter((rule) => rule.question === question && rule.at <= level)
+      .flatMap((rule) => rule.targets.map(([target]) => target)),
+  );
+  return gaps
+    .filter((id) => reads.has(id))
+    .map((id) => JUDGED_WITHOUT[id] ?? `\`${id}\` could not be collected.`)
+    .join(" ");
+}
+
+/** A judgment's statement, followed by what it had to do without because the server could not get one of its sources. */
+export function withGaps(
+  reg: Registry,
+  { question, statement }: { question: string; statement: string },
+  level: Level,
+  gaps: readonly string[],
+): string {
+  const without = judgedWithout(reg, question, level, gaps);
+  return without && !statement.includes(without) ? `${statement} ${without}` : statement;
+}
+
+/**
+ * The answers of a judgment that has nothing to go by, because the only sources it reads could not be
+ * collected: the question stays open, and says why.
+ */
+export function notJudged(
+  reg: Registry,
+  questions: ReadonlyMap<string, Level>,
+  gaps: readonly string[],
+): Array<{ question: string; level: Level; statement: string }> {
+  return [...questions].map(([question, level]) => ({
+    question,
+    level,
+    statement: `Not judged. ${judgedWithout(reg, question, level, gaps) || JUDGED_WITHOUT[gaps[0]!]}`,
+  }));
 }
 
 export interface InputRef {

@@ -371,6 +371,11 @@ const LIST_OPTIONS: Record<ListKind, Intl.ListFormatOptions> = {
   plain: { type: "conjunction", style: "narrow" },
 };
 
+/** What stands between two items that are not the last. Even a narrow list ends in "and" in some languages. */
+function plainSeparator(lang: Lang): string {
+  return new Intl.ListFormat(lang, LIST_OPTIONS.plain).formatToParts(["1", "2", "3"])[1]?.value ?? ", ";
+}
+
 /** `plain` separates the items and has no "and" or "or". */
 export type ListKind = "and" | "or" | "plain";
 
@@ -386,6 +391,7 @@ export function formatList(
   if (items.length <= 1) return items[0] ?? "";
   const lang = langOf(locale);
   return pinned(callKey(`l${kind}`, lang, [items]), () => {
+    if (kind === "plain") return items.join(plainSeparator(lang));
     const parts = new Intl.ListFormat(lang, LIST_OPTIONS[kind]).formatToParts([...items]);
     if (!isChinese(lang)) return parts.map((part) => part.value).join("");
     return parts

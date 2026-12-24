@@ -42,7 +42,6 @@ export const DEFAULT_MESSAGES: Readonly<Record<string, string>> = {
   "viewer.figuresCount": "{count, plural, one {# figure} other {# figures}}",
   "viewer.sourcesCount": "{count, plural, one {# source} other {# sources}}",
   "viewer.freshUntil": "Fresh until {date}",
-  "viewer.answeredRatio": "{answered}/{total} answered",
   "viewer.researchTitle": "Site research",
   "viewer.researchBack": "All sites",
   "viewer.researchFindings": "Findings by unit",
