@@ -6,7 +6,7 @@ Use this when the user hands over many items at once: a file or export, a list o
 
 - Treat each item's title, link, and summary as a lead, never as the content. Before a candidate enters the list as `NEW` or `evolve`, open its originals and decide from them (following SKILL.md step 1 when a page is truncated). Items you skip on their face (a red flag, an announcement, a plain duplicate) need no reading. If you show the list before reading every proposed row, mark those rows unread.
 - Group items that give the reader the same advice into one candidate, even from different publishers. One candidate becomes one playbook with several sources.
-- Match every candidate against existing entries with the same-tag sweep in SKILL.md step 3 (`get_my_playbooks` `mode` `dedup`, `search_playbooks` `mode` `list`, plus one plain-words `query` search). List each tag once per batch and reuse the list for every candidate that shares it. Match on the underlying tactic, not title wording; note opposing entries to link via `related`.
+- Match every candidate against existing entries with the same-tag sweep in SKILL.md step 3 (`get_my_playbooks` `mode` `dedup`, `search_playbooks` `mode` `list`, plus one plain-words `query` search). List each tag once per batch and reuse the list for every candidate that shares it. Match on the underlying tactic, not title wording; an entry that says the opposite needs an action of its own ("When a new source says the opposite" in [editing-playbooks.md](editing-playbooks.md)).
 - Pick one action per candidate:
   - `NEW`;
   - `evolve <id>`: use `update_my_playbook` (`REINFORCE`, `REFINE`, `CONFLICT`, or `SUPERSEDE` per [editing-playbooks.md](editing-playbooks.md));

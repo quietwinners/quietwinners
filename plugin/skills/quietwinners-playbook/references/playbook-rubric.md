@@ -108,7 +108,7 @@ Write as an experienced builder sharing practical notes with a peer who never sa
 | Field | Role |
 |---|---|
 | `title` | Standalone, reusable title drafted freshly from this language's body: one move (with scope, purpose, or boundary when helpful), or the targeted truth on a `claim_check` |
-| `summary` | Method and one observed result taken from `proof` (or `my_notes.runs`), or, when none is known, the method and who does it; on a `claim_check`, what to look at or do instead |
+| `summary` | Method and one observed result taken from `proof` (or `my_notes.runs`), or, when none is known, the method and who does it; on a `contested` entry, both results; on a `claim_check`, what to look at or do instead |
 | `at_a_glance` | `best_for` (required, one sentence) and optional `skip_if` (only when there is a clear cutoff; hidden on the page, used for matching) |
 | `proof` | What happened on real sites, studies, or platform rules (`reference` when no result was reported), with `quotes`, optional `when` (if the event date differs from `published_at`), and, for the few cases that need one, a `caveat` (see below) |
 | `claim_verdict` | `claim_check` only: `statement` (the common belief), `verdict`, `reasoning` (using only facts backed by `proof` or `comparison_table`), and optional `exceptions` (only when stated in the source) |

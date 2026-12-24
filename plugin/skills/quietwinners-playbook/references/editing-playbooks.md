@@ -20,8 +20,8 @@ Read this only when editing an existing private playbook, forking an official pl
    - **Keep step `id`s stable**: every step carries a server-assigned `id` (such as `s1`, `s2`). When updating `set_steps`, carry back each unchanged or edited step's current `id` so existing `my_notes.step_notes` stay on the right step; omit `id` for new steps (passing unknown or previously deleted ids is rejected). Notes on removed steps fall back to playbook level (`step_id: null`).
 4. Pick `evolution_action`:
    - `REINFORCE`: adds supporting evidence (`append_proof` + `append_sources`, or `my_notes.append_runs`). When it changes how far the tactic is proven, raise `patch.knowledge_status` in the same call: an `idea` with its first real site becomes `has_cases`, and an entry whose own result is now on record (a test, published before-and-after numbers, or the user's own run) becomes `proven` ([playbook-rubric.md](playbook-rubric.md) §2).
-   - `REFINE`: updates wording, steps, or scope.
-   - `CONFLICT`: sources disagree on the tactic as written; sets `knowledge_status` `contested` and requires `patch.add_conflicts` with `side_a_quotes` and `side_b_quotes`. If you rewrite the tactic around the disputed part, set `knowledge_status` back to what its evidence supports.
+   - `REFINE`: updates wording, steps, or scope, also when new evidence shows which part of the tactic holds (see below).
+   - `CONFLICT`: sources disagree on the tactic as written and nothing tells which one is right; sets `knowledge_status` `contested` and requires `patch.add_conflicts` with `side_a_quotes` and `side_b_quotes`. If you rewrite the tactic around the disputed part, set `knowledge_status` back to what its evidence supports.
    - `SUPERSEDE`: retired tactic; sets `knowledge_status` `superseded` with `patch.set_superseded` (auto-filled if omitted).
    - `CHECK`: records a review without changing content meaning (such as `mark_official_checked`, `set_upstream`, or `set_official_relations`); omit `change_type`.
 5. Pick `change_type` (required on every content change and `fork`; never with `CHECK`, `archive`, or `rollback`; choose the largest change):
@@ -31,6 +31,18 @@ Read this only when editing an existing private playbook, forking an official pl
    - `scope`: who it fits changed.
 6. Before saving, read the merged playbook for contradictions between old and new parts and run the read-back check in [playbook-rubric.md](playbook-rubric.md) §7.
 7. When `update_my_playbook` returns `pending_verification` (or `pending_verification_ids`), run verification per [reviewer-brief.md](reviewer-brief.md) before sharing the link. Checking against the source is part of saving: in your reply, give the result (the linked title), not the process — do not narrate the review, the reviewer subagent, or which entries were checked; if the user asks, say plainly that playbooks marked as proven are checked against their original source when they are saved, and that you can check any other one too.
+
+### When a new source says the opposite of a saved playbook
+
+Settle the saved entry in the same intake, and put what the new source found there. A new entry with a link to the old one is not enough: whoever opens the old one still follows it. Read the old entry in full and pick one:
+
+- **The new evidence shows which part holds** (`REFINE`, `change_type` `correction`): rewrite the entry around that part, `title` and `summary` included, drop the part that fails, and add what the new source measured, with its number, quotes and source. Set `knowledge_status` to what the evidence for the rewritten move supports. Example: an entry says to keep links out of a post, because posts with a link and a sales pitch did badly. A new study looks at the two apart: posts with a link got a median of 2,100 views, those without 2,150, and a sales pitch cost a fifth of them. The entry becomes "Leave the sales pitch out of the post" and says a link makes little difference.
+- **Nothing tells which side is right** (`CONFLICT`): mark the entry `contested`, put both sides with their quotes in `patch.add_conflicts`, and give both results in `summary`. The new source gets no entry of its own.
+- **The two turn out to be about different things**: keep both and link them both ways in `related`. Each `why` gives what the other one found, with its number.
+
+Only a belief held across a market or platform still gets its own `claim_check` ([playbook-rubric.md](playbook-rubric.md) §2), and a saved tactic that rests on that belief is settled all the same. One site's result against another's is not such a belief.
+
+Write the opposing evidence as who measured what and the number, never as a line saying the evidence is thin ([playbook-rubric.md](playbook-rubric.md) §4).
 
 ## Logging your own runs and small tests (`my_notes`)
 
