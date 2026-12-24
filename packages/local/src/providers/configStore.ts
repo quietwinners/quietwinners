@@ -266,7 +266,7 @@ export class FileProviderConfigStore implements ProviderConfigStore {
           if (!supported.has(question)) {
             throw new ProvidersConfigError(
               this.filePath,
-              `Invalid providers configuration: questionOverrides.${question}: provider "${providerId}" does not support question "${question}"`,
+              `Invalid providers configuration: questionOverrides.${question}: provider "${providerId}" does not support research item "${question}"`,
             );
           }
           continue;
@@ -275,7 +275,7 @@ export class FileProviderConfigStore implements ProviderConfigStore {
           if (!FREE_PUBLIC_QUESTIONS.has(question)) {
             throw new ProvidersConfigError(
               this.filePath,
-              `Invalid providers configuration: questionOverrides.${question}: provider "free_public" does not support question "${question}"`,
+              `Invalid providers configuration: questionOverrides.${question}: provider "free_public" does not support research item "${question}"`,
             );
           }
           continue;

@@ -48,43 +48,43 @@ Item kind: `page_check` (such as `pricing`) or `question` for `site` watches, or
 
 ### preview_cost.items[].question
 
-Pass `pricing` for `page_check`, a watchable registry question id (such as `traffic.visits` or `ads.libraries`) for `question`, or `operator_free_monitor` / `operator_reverse_lookup` (also accepts `"__operator_free_monitor__"` / `"__operator_reverse_lookup__"`).
+Pass `pricing` for `page_check`, the id of a research item that can be watched (such as `traffic.visits` or `ads.libraries`) for `question`, or `operator_free_monitor` / `operator_reverse_lookup` (also accepts `"__operator_free_monitor__"` / `"__operator_reverse_lookup__"`).
 
 ### preview_cost.items[].params_json
 
-Optional parameters for parameterized on-demand questions (such as `traffic.rivals` or `social.mentions`).
+Optional parameters for the on-demand research items that take them (such as `traffic.rivals` or `social.mentions`).
 
 ### preview_cost.items[].params_json.rival_site
 
-Secondary or rival hostname for the watched question.
+Secondary or rival hostname for the watched item.
 
 ### preview_cost.items[].params_json.keyword
 
-Search keyword for the watched question.
+Search keyword for the watched item.
 
 ### preview_cost.items[].params_json.country
 
-Two-letter ISO country code for the watched question.
+Two-letter ISO country code for the watched item.
 
 ### preview_cost.items[].params_json.language
 
-Language code for the watched question.
+Language code for the watched item.
 
 ### preview_cost.items[].params_json.name
 
-Person, brand, or advertiser name for the watched question.
+Person, brand, or advertiser name for the watched item.
 
 ### preview_cost.items[].params_json.url
 
-Exact public page, store, or profile URL for the watched question.
+Exact public page, store, or profile URL for the watched item.
 
 ### preview_cost.items[].params_json.query
 
-Search query text for the watched question.
+Search query text for the watched item.
 
 ### preview_cost.items[].params_json.platform
 
-Platform searched for the watched question.
+Platform searched for the watched item.
 
 ### preview_cost.items[].params_json.since
 
@@ -92,7 +92,7 @@ Earliest YYYY-MM-DD date to include.
 
 ### preview_cost.items[].frequency
 
-Desired schedule: `weekly`, `biweekly`, `monthly`, or `event_driven` (for `operator_free_monitor`), within the question's max frequency.
+Desired schedule: `weekly`, `biweekly`, `monthly`, or `event_driven` (for `operator_free_monitor`), within the item's max frequency.
 
 ### preview_cost.items[].monthly_credit_cap
 

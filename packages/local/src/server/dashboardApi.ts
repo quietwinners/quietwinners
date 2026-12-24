@@ -768,7 +768,7 @@ export async function applyByokProviderUpdate(
   let nextQuestionOverrides = current.questionOverrides ? { ...current.questionOverrides } : {};
   if (body.questionOverrides !== undefined) {
     if (!isRecord(body.questionOverrides)) {
-      return { ok: false, status: 400, error: "questionOverrides must be an object mapping question IDs to provider IDs." };
+      return { ok: false, status: 400, error: "questionOverrides must be an object mapping research item ids to provider IDs." };
     }
     const candidateOverrides: Record<string, string> = {};
     for (const [q, rawProvider] of Object.entries(body.questionOverrides)) {
@@ -776,7 +776,7 @@ export async function applyByokProviderUpdate(
         return {
           ok: false,
           status: 400,
-          error: `Invalid provider override for question "${q}": expected a non-empty provider ID.`,
+          error: `Invalid provider override for research item "${q}": expected a non-empty provider ID.`,
         };
       }
       candidateOverrides[q] = rawProvider.trim();

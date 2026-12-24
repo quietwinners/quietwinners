@@ -244,7 +244,7 @@ export async function performByokHttpRequest(
           ctx.providerId,
           "AUTH_FORBIDDEN",
           false,
-          `${ctx.displayName} denied access to this endpoint (HTTP 403). Verify your ${ctx.displayName} plan permissions or remove the per-question override in ${ctx.keysFile ?? DEFAULT_KEYS_FILE}.`,
+          `${ctx.displayName} denied access to this endpoint (HTTP 403). Verify your ${ctx.displayName} plan permissions or remove the provider override in ${ctx.keysFile ?? DEFAULT_KEYS_FILE}.`,
         ),
       };
     }

@@ -1,4 +1,4 @@
-// What a complete draft owes the research behind it: no question left open without the writer knowing,
+// What a complete draft owes the research behind it: no research item left open without the writer knowing,
 // no headline that rests on the site's own word alone, and nothing decided before its inputs changed.
 import {
   openLeads,
@@ -20,14 +20,13 @@ const listed = (refs: readonly string[]) =>
     : refs.join(", ");
 
 /**
- * The required questions that are still open or answered too long ago, named once before the report is
- * saved, which is when they can still be filled. None of them holds the save up: the report lists what
- * stays open. What the server failed to get, or to refresh, does not belong here: the agent cannot
- * change it.
+ * The required research items that are still open or answered too long ago, named once before the report
+ * is saved, which is when they can still be filled. None of them holds the save up: the report lists
+ * what stays open. What the server failed to get, or to refresh, does not belong here: the agent cannot
+ * change it. It names them without saying out of how many, as agents pass such numbers on to the user.
  */
 export function openQuestionsReminder(
   reg: Registry,
-  total: number,
   { missing, expired: old }: Pick<RequirementGaps, "missing" | "expired">,
   failedOnServer: (question: string) => boolean,
 ): DraftProblem[] {
@@ -42,7 +41,7 @@ export function openQuestionsReminder(
     {
       code: "QUESTIONS_UNANSWERED",
       path: "plan_id",
-      problem: `Required questions without a current answer: ${missing.size + expired.size} of ${total} (${parts.join("; ")}). Now is the time to fill the ones that can be filled: have them answered, as uncertain or not_found when a search turned up nothing, and check again. Leave the rest and save as it is: the report lists them as not covered. This is only a reminder.`,
+      problem: `Research items without a current answer: ${parts.join("; ")}. Now is the time to fill the ones that can be filled: have them answered, as uncertain or not_found when a search turned up nothing, and check again. Leave the rest and save as it is: the report lists them as not covered. This is only a reminder.`,
     },
   ];
 }

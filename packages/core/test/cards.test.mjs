@@ -110,7 +110,7 @@ const gaps = (required, findings, failed = []) => {
   return requirementGaps(levels, coverageOf(reg, findings, NOW), (id) => failed.includes(id));
 };
 const remind = (required, findings, failed = []) =>
-  openQuestionsReminder(reg, Object.keys(required).length, gaps(required, findings, failed), (id) => failed.includes(id));
+  openQuestionsReminder(reg, gaps(required, findings, failed), (id) => failed.includes(id));
 
 describe("cards by unit", () => {
   test("a full teardown gets one card per unit, in the order the registry's rules imply", () => {
@@ -376,7 +376,7 @@ describe("judgments and their inputs", () => {
     const asked = { "revenue.estimate": "deep", "revenue.fact": "deep" };
     const needed = answersTo([...judgmentInputs(reg, "revenue", 2).keys()]);
     const ready = (required, more = [], inputsRequired = true) =>
-      judgmentsReadyToRun(reg, required, coverageOf(reg, [...needed, ...more], NOW), null, inputsRequired).map((j) => j.unit);
+      judgmentsReadyToRun(reg, required, coverageOf(reg, [...needed, ...more], NOW), null, { inputsRequired }).map((j) => j.unit);
     const withUsage = { ...asked, "usage.evidence": "deep" };
     assert.deepEqual(ready(asked), ["revenue"]);
     assert.deepEqual(ready(withUsage), []);
@@ -923,33 +923,42 @@ describe("what a complete draft owes the research", () => {
     assert.deepEqual([[...kept.failed.keys()], [...kept.expired.keys()]], [[], ["stack.fingerprint"]]);
   });
 
-  test("a judgment that has no attempt left or waits for data that did not come is the server's gap too", () => {
+  test("a judgment that has no attempt left is the server's gap; one whose data did not come can still be made", () => {
     const required = { "traffic.visits": "quick", "traffic.channels": "quick", "revenue.estimate": "quick", "engine.primary": "quick", "scores.demand": "quick" };
-    const failed = (findings, failures) =>
-      Object.keys(required).filter(failedOnServer(reg, required, coverageOf(reg, findings, NOW), { data: () => false, judgments: new Set(), ...failures }));
-    const noChannels = { data: (id) => id === "traffic.channels" };
-    assert.deepEqual(failed([], {}), []);
-    assert.deepEqual(failed([], noChannels), ["traffic.channels", "engine.primary"]);
-    // Recorded from somewhere else, the number is there to judge on
-    const elsewhere = finding("traffic.channels", { level: "quick" });
-    assert.deepEqual(failed([elsewhere], noChannels), ["traffic.channels"]);
-    // Out of date and not refreshed, it is not
-    assert.deepEqual(failed([{ ...elsewhere, asOf: "2024-01-01" }], noChannels), ["traffic.channels", "engine.primary"]);
-    // Where judgments read no findings, only the attempts count
-    assert.deepEqual(failed([], { ...noChannels, inputsRequired: false }), ["traffic.channels"]);
-    assert.deepEqual(failed([], { judgments: new Set(["revenue"]) }), ["revenue.estimate"]);
+    const failed = (failures) =>
+      Object.keys(required).filter(failedOnServer(reg, { data: () => false, judgments: new Set(), ...failures }));
+    assert.deepEqual(failed({}), []);
+    assert.deepEqual(failed({ data: (id) => id === "traffic.channels" }), ["traffic.channels"]);
+    assert.deepEqual(failed({ judgments: new Set(["revenue"]) }), ["revenue.estimate"]);
   });
 
-  test("the reminder says how many questions are open, which ones, and that the report can be saved without them", () => {
+  test("a judgment waits for data on its way, and not for data that failed: running it asks for that again", () => {
+    const required = { "traffic.channels": "quick", "search.overview": "quick", "ads.libraries": "quick", "engine.primary": "deep" };
+    const inputs = [...judgmentInputs(reg, "engine", 2).keys()];
+    const without = (...left) => coverageOf(reg, answersTo(inputs.filter((id) => !left.includes(id))), NOW);
+    const ready = (coverage, options) => judgmentsReadyToRun(reg, required, coverage, null, options).map((j) => j.unit);
+    assert.deepEqual(ready(without("search.overview")), ["engine"]);
+    assert.deepEqual(ready(without("search.overview"), { pending: new Set(["search.overview"]) }), []);
+    assert.deepEqual(ready(without("search.overview"), { pending: new Set(["peers.similar"]) }), ["engine"]);
+    // What an agent has to answer holds it back as before
+    assert.deepEqual(ready(without("search.overview", "acquisition.content")), []);
+    const readyIn = (overview) => readyJudgments(reg, { required, coverage: without("search.overview"), settledData: new Set(), ...overview });
+    assert.deepEqual(readyIn({}), ["engine.primary@deep"]);
+    assert.deepEqual(readyIn({ pendingData: new Set(["search.overview"]) }), []);
+  });
+
+  test("the reminder names what is open, without counting, and says that the report can be saved without it", () => {
     const required = { "pricing.plans": "deep", "usage.voices": "deep", "traffic.visits": "quick", "stack.fingerprint": "quick", "scores.demand": "deep" };
     const [reminder, ...rest] = remind(required, [finding("pricing.plans"), finding("scores.demand", { asOf: "2024-01-01" })], ["stack.fingerprint"]);
     assert.deepEqual([reminder.code, reminder.path, rest], ["QUESTIONS_UNANSWERED", "plan_id", []]);
     assert.ok(
       reminder.problem.startsWith(
-        "Required questions without a current answer: 3 of 5 (still open: traffic.visits@quick, usage.voices@deep; answered too long ago: scores.demand@deep).",
+        "Research items without a current answer: still open: traffic.visits@quick, usage.voices@deep; answered too long ago: scores.demand@deep.",
       ),
       reminder.problem,
     );
+    // Agents pass "3 of 5" on to the user, who has no use for it
+    assert.doesNotMatch(reminder.problem, /\d+ of \d+/);
     assert.match(reminder.problem, /save as it is/);
     // An honest blank is an answer, and what the server failed to get is not the agent's to fill
     const blank = [
@@ -961,7 +970,7 @@ describe("what a complete draft owes the research", () => {
     assert.deepEqual(remind(required, blank, ["stack.fingerprint"]), []);
     // An answer that is only out of date is worth a word too
     const [old] = remind({ "scores.demand": "deep" }, [finding("scores.demand", { asOf: "2024-01-01" })]);
-    assert.match(old.problem, /: 1 of 1 \(answered too long ago: scores\.demand@deep\)/);
+    assert.match(old.problem, /current answer: answered too long ago: scores\.demand@deep\./);
     // Unless it is data the server failed to refresh
     const stale = finding("stack.fingerprint", { level: "quick", asOf: "2024-01-01" });
     assert.deepEqual(remind({ "stack.fingerprint": "quick" }, [stale], ["stack.fingerprint"]), []);

@@ -81,6 +81,12 @@
   font-size: 13.5px;
 }
 
+/* Scripts that can break after any character: lines end between two names, not inside one */
+.rq-byline:is(:lang(zh), :lang(ja), :lang(ko)) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
 .rq-byline + .rq-byline {
   margin-top: 4px;
 }

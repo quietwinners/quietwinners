@@ -236,6 +236,8 @@ describe("a plan whose searches found no posts", () => {
   it("points to the search the agent can make when none got through", async () => {
     const { isError, body } = await readWith({ status: "failed", errorCode: "SOURCE_UNAVAILABLE", summary: "Hacker News is down.", records: [] });
     assert.equal(isError, true);
-    assert.match(JSON.stringify(body), /no posts are in: the searches are still running or failed .* Search with `social\.mentions` instead/);
+    const [{ problem }] = body.error.data.fields;
+    assert.match(problem, /^`social\.site_mentions` was fetched and failed\. /);
+    assert.match(problem, /`retry` true\. Or search with `social\.mentions`$/);
   });
 });

@@ -489,7 +489,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       // The note names the providers.json this server reads (under QUIETWINNERS_HOME here).
       assert.equal(
         autoData.get("traffic.visits").note,
-        `No key is configured for traffic.visits. Add a key for Similarweb or Quiet Winners data in \`${join(tmpDir, "providers.json")}\` (for example \`{"version": 1, "byok": {"similarweb": {"enabled": true, "apiKey": "..."}}}\`) or on the Settings page of the local viewer (start it with \`quietwinners serve\`), which apply to the next call, or as an environment variable of this server (\`SIMILARWEB_API_KEY\` or \`QUIETWINNERS_API_KEY\`), which applies once the server restarts. Then plan the site again to collect it.`,
+        `No key is configured for traffic.visits. Add a key for Similarweb or Quiet Winners data in \`${join(tmpDir, "providers.json")}\` (for example \`{"version": 1, "byok": {"similarweb": {"enabled": true, "apiKey": "..."}}}\`) or on the Settings page of the local viewer (start it with \`quietwinners serve\`), which apply to the next call, or as an environment variable of this server (\`SIMILARWEB_API_KEY\` or \`QUIETWINNERS_API_KEY\`), which applies once the server restarts. To have it fetched again, call \`query_data_source\` with \`question\` \`traffic.visits\` and \`retry\` true.`,
       );
       assert.equal(autoData.get("traction.time")?.status, "failed");
       assert.match(autoData.get("traction.time").note, /does not estimate traction\.time .*, so it stays a gap\.$/);

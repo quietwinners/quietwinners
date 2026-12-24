@@ -186,6 +186,10 @@ for (const [id, q] of Object.entries(reg.questions)) {
     if (q.plan_only !== undefined && (q.plan_only !== true || q.fetch_mode !== 'auto_on_confirm')) {
       fail(`question ${id}: plan_only is true or left out, and needs fetch_mode auto_on_confirm`);
     }
+    // Decides, when a plan is confirmed, whether the site is taken on at all: it is never fetched again.
+    if (q.gate !== undefined && (q.gate !== true || q.fetch_mode !== 'auto_on_confirm')) {
+      fail(`question ${id}: gate is true or left out, and needs fetch_mode auto_on_confirm`);
+    }
     // How many lookups it makes depends on the site: the quote covers this many, and unused ones come back.
     if (q.max_items !== undefined && (q.fetch_mode !== 'auto_on_confirm' || !Number.isInteger(q.max_items) || q.max_items < 1)) {
       fail(`question ${id}: "max_items" is a positive integer, and needs fetch_mode auto_on_confirm`);
@@ -193,7 +197,7 @@ for (const [id, q] of Object.entries(reg.questions)) {
     // Its records are texts people wrote: query_data_source reads them again without items.
     if (q.texts !== undefined && q.texts !== true) fail(`question ${id}: "texts" is true or left out`);
   } else {
-    for (const k of ['fetch_mode', 'override_params', 'plan_only', 'max_items', 'texts', ...ON_DEMAND_ONLY]) {
+    for (const k of ['fetch_mode', 'override_params', 'plan_only', 'gate', 'max_items', 'texts', ...ON_DEMAND_ONLY]) {
       if (k in q) fail(`question ${id}: "${k}" is only for data questions`);
     }
   }

@@ -31,8 +31,8 @@ test("an id that does not exist is named with the ids of its unit, and the other
   assert.deepEqual(unknown.map(({ path }) => path), ["questions[1]", "questions[2]"]);
   const ids = [...reg.questions.keys()].filter((id) => id.startsWith("traffic."));
   assert.ok(ids.length > 2);
-  assert.equal(unknown[0].problem, `"traffic.monthly" is not a question id; \`traffic\` has ${ids.join(", ")}`);
-  assert.equal(unknown[1].problem, '"growth.engine" is not a question id, and there is no unit `growth`');
+  assert.equal(unknown[0].problem, `"traffic.monthly" is not a research item id; \`traffic\` has ${ids.join(", ")}`);
+  assert.equal(unknown[1].problem, '"growth.engine" is not a research item id, and there is no unit `growth`');
   // Views and units go on beside it
   assert.deepEqual(asked({ questions: ["traffic.trend"], units: ["pricing"] }).only, asked({ units: ["pricing"] }).only);
   assert.deepEqual(asked({ questions: ["traffic.trend"] }).only, []);
@@ -115,13 +115,13 @@ test("a cursor of a lookup names it, so that it needs nothing beside it", () => 
 });
 
 test("the cursor of a lookup is enough for a question that otherwise needs items", () => {
-  const paths = (question, given) => querySelectionProblems(question, given).map(({ path }) => path);
+  const paths = (question, given) => querySelectionProblems(reg, question, given).map(({ path }) => path);
   const cursor = lookupCursor(encodeCursor(25), "d-traffic-rivals-d150bdb535ac");
   assert.deepEqual(paths("traffic.rivals", { cursor }), []);
   assert.deepEqual(paths("traffic.rivals", {}), ["items"]);
   // A cursor that was cut short is what is wrong with the call, not the missing items
   for (const broken of [encodeCursor(25), "nonsense"]) {
-    assert.deepEqual(querySelectionProblems("traffic.rivals", { cursor: broken }), [cursorProblem("nonsense", null)]);
+    assert.deepEqual(querySelectionProblems(reg, "traffic.rivals", { cursor: broken }), [cursorProblem("nonsense", null)]);
   }
   assert.deepEqual(paths("social.mentions", {}), []);
 });

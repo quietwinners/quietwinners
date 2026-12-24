@@ -279,11 +279,29 @@ test("standalone.css gives a value to everything the report styles read from the
   assert.deepEqual([...needed].filter((name) => !defined.has(name)), []);
 });
 
-test("the list of sources cuts a long quote short only where its number opens the rest", () => {
+/** Selectors of the rules of dist/report.css that hold `declaration`. */
+function rulesWith(declaration) {
   const css = readFileSync(new URL("../dist/report.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-  const clamped = [...css.matchAll(/([^{}]+)\{[^{}]*line-clamp:\s*\d/g)].map(([, selector]) => selector.trim());
+  return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, selector, body]) =>
+    declaration.test(body) ? [selector.trim()] : [],
+  );
+}
+
+test("the list of sources cuts a long quote short only where its number opens the rest", () => {
   // An exported or printed report opens nothing
-  assert.deepEqual(clamped.filter((selector) => selector.includes(".rq-src-trail")), [
+  assert.deepEqual(rulesWith(/line-clamp:\s*\d/).filter((selector) => selector.includes(".rq-src-trail")), [
     ".rq-src-trail .rq-pop-quote:not(.rq-flat *)",
   ]);
+});
+
+test("a source keeps the line breaks of a post, and not those of another page", () => {
+  const evidence = [
+    quote("e1", { url: "https://x.com/acme/status/2135369220267610361", quote: "Acme update.\n\nMost people come back." }),
+    quote("e2", { url: "https://acme-tools.example/pricing", quote: "$18\n\n$9 50% off\n\n/month" }),
+  ];
+  const html = exportTeardownHtml(saved({ evidence }), { language: "en" });
+  const listed = [...html.matchAll(/<blockquote class="rq-pop-quote"([^>]*)>\u201c([^\n]*)/g)];
+  assert.deepEqual(listed.map(([, attrs, line]) => [line, attrs.includes("data-post")]), [["Acme update.", true], ["$18", false]]);
+  const kept = rulesWith(/white-space:\s*pre-line/).filter((selector) => selector.includes(".rq-pop-quote"));
+  assert.ok(kept.length === 2 && kept.every((selector) => selector.endsWith(".rq-pop-quote[data-post]")), kept.join("\n"));
 });

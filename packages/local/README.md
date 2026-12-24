@@ -34,17 +34,17 @@ quietwinners status
 
 ## Data Provider Routing
 
-`query_site_data` and teardown data collection (automatic sources on `confirm_teardown_plan` and on-demand `query_data_source` items) resolve each question in this order:
+`query_site_data` and teardown data collection (automatic sources on `confirm_teardown_plan` and on-demand `query_data_source` items) look up each research item in this order:
 
 1. **Free public sources** (`free_public`): run locally with zero keys. Homepage metadata, `/llms.txt`, technology and payment-processor HTML fingerprints, XML sitemap clusters, public RDAP, archive and certificate timelines, Hacker News mentions, and public App Store lookups.
 2. **Keyed providers** (`byok`), in this order: `similarweb`, `ahrefs`, `semrush`, `firecrawl`, `tavily`, then `quietwinners`. Your own third-party keys answer before the Quiet Winners data key.
 3. **Custom providers** (`custom`): your own `DataSourceProvider` plugins registered with `runtime.registerProvider(provider)`.
 
-A question no configured provider covers is reported with the providers whose key would answer it (in `get_site_research`, each failed `auto_data` item carries a `note`). Derived questions such as `traction.time` are not fetched; your AI works them out from the related findings. Revenue and growth-engine judgments are recorded as unjudged.
+A research item no configured provider covers is reported with the providers whose key would answer it (in `get_site_research`, each failed `auto_data` item carries a `note`). Derived items such as `traction.time` are not fetched; your AI works them out from the related findings. Revenue and growth-engine judgments are recorded as unjudged.
 
 ### Failure Semantics
 
-Only unconfigured providers are skipped. If a configured provider fails (an invalid key, insufficient credits, HTTP 429, or an upstream error), the runtime returns that error with next-step guidance and never falls through to another provider. A per-question override in `questionOverrides` is strict: an unknown, unsupported, or unconfigured override is an error, never a silent switch.
+Only unconfigured providers are skipped. If a configured provider fails (an invalid key, insufficient credits, HTTP 429, or an upstream error), the runtime returns that error with next-step guidance and never falls through to another provider. An override for a single research item in `questionOverrides` is strict: an unknown, unsupported, or unconfigured override is an error, never a silent switch.
 
 ### Keyed Providers
 
@@ -55,7 +55,7 @@ Only unconfigured providers are skipped. If a configured provider fails (an inva
 | `similarweb` | `SIMILARWEB_API_KEY` | Traffic visits, channels, geography, rivals | [docs.similarweb.com](https://docs.similarweb.com/) | `experimental` (implemented against official docs, pending paid-plan live verification) |
 | `ahrefs` | `AHREFS_API_KEY` | Site explorer overview, backlinks, rankings | [docs.ahrefs.com](https://docs.ahrefs.com/) | `experimental` (implemented against official docs, pending paid-plan live verification) |
 | `semrush` | `SEMRUSH_API_KEY` | Domain overview, organic rankings, keyword volume | [developer.semrush.com](https://developer.semrush.com/) | `experimental` (implemented against official docs, pending paid-plan live verification) |
-| `quietwinners` | `QUIETWINNERS_API_KEY` | Every paid data question the hosted `query_site_data` tool answers | [`query_site_data`](../../docs/tools.md#query_site_data) | Spends Quiet Winners credits |
+| `quietwinners` | `QUIETWINNERS_API_KEY` | Every research item the hosted `query_site_data` tool answers with paid data | [`query_site_data`](../../docs/tools.md#query_site_data) | Spends Quiet Winners credits |
 
 ### Quiet Winners Data Key
 
@@ -65,11 +65,11 @@ Credits are spent only with your approval:
 
 - Teardown collection and `query_data_source` always ask with `max_credits` 0. Free data comes back as usual; anything that would cost credits comes back failed with the number of credits it needs, and nothing is charged.
 - `query_site_data` spends up to the `max_credits` you pass (0 when omitted). If the answer needs more, nothing is charged and the tool returns `QUOTE_CHANGED` with `quoted_credits` and `new_credits`.
-- Slow answers return a `task_id`; the runtime keeps it in SQLite for 24 hours, polls it with `get_task_result`, and resumes a pending request after a restart only when the host, questions, parameters and `max_credits` all match.
+- Slow answers return a `task_id`; the runtime keeps it in SQLite for 24 hours, polls it with `get_task_result`, and resumes a pending request after a restart only when the host, research items, parameters and `max_credits` all match.
 
 ### Provider Configuration File
 
-Store keys and per-question routing overrides in `~/.quietwinners/providers.json` (written with `0600` permissions; override the path with `QUIETWINNERS_PROVIDERS_CONFIG`):
+Store keys and provider overrides for single research items in `~/.quietwinners/providers.json` (written with `0600` permissions; override the path with `QUIETWINNERS_PROVIDERS_CONFIG`):
 
 ```json
 {

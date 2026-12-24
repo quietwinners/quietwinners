@@ -113,7 +113,11 @@ export function Excerpt({ excerpt, inline = false }: { excerpt: SourceExcerpt; i
   const Quote = inline ? "span" : "blockquote";
   if (excerpt.kind === "quote")
     return (
-      <Quote className="rq-pop-quote" lang={excerpt.lang ?? undefined}>
+      <Quote
+        className="rq-pop-quote"
+        lang={excerpt.lang ?? undefined}
+        data-post={excerpt.post ? "" : undefined}
+      >
         {`“${excerpt.text}”`}
       </Quote>
     );

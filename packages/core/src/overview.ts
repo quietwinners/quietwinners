@@ -152,6 +152,8 @@ export function buildOverview<F extends ResearchFinding>(
     if (reg.questions.has(f.question)) byQuestion.set(f.question, [...(byQuestion.get(f.question) ?? []), f]);
   }
   const sources = new Map(input.sources.map((s) => [s.question, s]));
+  const sourcesThat = (status: OverviewSource["status"]) =>
+    new Set(input.sources.filter((s) => s.status === status).map((s) => s.question));
   const shown = sortedIds(reg, new Set([...levels.keys(), ...byQuestion.keys()])).filter(
     (id) => !input.only || input.only.has(id),
   );
@@ -211,7 +213,8 @@ export function buildOverview<F extends ResearchFinding>(
     ready_judgments: readyJudgments(reg, {
       required: input.required,
       coverage: input.coverage,
-      settledData: new Set(input.sources.filter((s) => s.status === "failed").map((s) => s.question)),
+      settledData: sourcesThat("failed"),
+      pendingData: sourcesThat("pending"),
       serverReadsInputs: input.serverReadsInputs,
     }),
     outdated_judgments: outdatedJudgments(reg, input.findings, input.now).map((j) => ({

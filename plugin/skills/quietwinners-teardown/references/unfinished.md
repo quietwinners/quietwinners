@@ -16,7 +16,7 @@ A site has one teardown at a time. Confirming a new quote ends the unfinished on
 
 Your quote is for the scope of your call. When the call had no `mode` and no `focus`, that is the scope of the unfinished teardown, and the price is what finishing it still costs. It is a full teardown only when `scope.mode` says `full`.
 
-The message is one or two plain sentences: what was started and when ("a quick check, about two hours ago"), how many of its questions are answered, what it has cost, and how much of their own AI your quote uses. When it is less than a full teardown and the user named no scope, add that they can have the full one instead; for that, call `plan_teardown` again with `mode` `full` and ask with its price. What each option is and costs goes into the tool, not into a list in the message.
+The message is one or two plain sentences: what was started and when ("a quick check, about two hours ago"), how far it got, what it has cost, and how much of their own AI your quote uses. Say how far in words, going by `answered` and `questions`, not as a count of research items. Bad: "40 of 101 are answered." Good: "A bit under half of the research is in, and nothing is written yet." When it is less than a full teardown and the user named no scope, add that they can have the full one instead; for that, call `plan_teardown` again with `mode` `full` and ask with its price. What each option is and costs goes into the tool, not into a list in the message.
 
 The question says how it stands first, then the price with its cap, the balance and the minutes of your quote:
 
@@ -35,7 +35,7 @@ Three options, the recommended one first:
 | to start over | start over / finish it instead / not now | let it finish there / start over here / not now |
 
 - **Finish it**, **move it here**: the quote of a call without `mode`, `focus` and `start_over`.
-- **Start over**: the price and minutes in `unfinished.start_over`. Every question is looked up again; the old answers stay on file as older versions.
+- **Start over**: the price and minutes in `unfinished.start_over`. Everything is looked up again; the old answers stay on file as older versions.
 - **What they asked for**: its own quote. It uses what the unfinished one found and ends it.
 - **Let it finish there**: nothing is started or paid for here.
 - Whatever starts here while the other conversation is still at work says so in the option itself: "stops the other conversation; what it has not saved yet is lost".
@@ -46,7 +46,7 @@ Every option that costs something carries its price. When you lack one, call `pl
 
 - **Finish it, move it here, or what they asked for**: `confirm_teardown_plan` with the `plan_token` of that quote. Its cards cover only what is still open.
 - **Start over**: if your quote was not made with `start_over`, call `plan_teardown` again with the same scope and `start_over` `true`, then confirm that one. Ask again only when it costs more than you said.
-- **Let it finish there**: confirm nothing, and leave its cards and its questions alone. When the user asks something about the site meanwhile, answer from `get_site_research` with only the `site`: it shows what has been saved so far. Say what is not known yet. If they need one more figure right away, `query_site_data` gets it outside the teardown and charges per call: quote it and ask first.
+- **Let it finish there**: confirm nothing, and leave its cards alone. When the user asks something about the site meanwhile, answer from `get_site_research` with only the `site`: it shows what has been saved so far. Say what is not known yet. If they need one more figure right away, `query_site_data` gets it outside the teardown and charges per call: quote it and ask first.
 - **Not now**: confirm nothing. The unfinished teardown stays as it is.
 
 ## When confirming answers `TEARDOWN_ELSEWHERE`

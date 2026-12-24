@@ -59,47 +59,47 @@ Monitoring items to add, edit, or stop under this watch.
 
 ### items[].item_kind
 
-Item kind: `page_check` (such as `pricing`) or `question` (watchable registry question) for `site` watches; `operator_free_monitor` (free event-driven) or `operator_reverse_lookup` (scheduled deep refresh) for `operator` watches.
+Item kind: `page_check` (such as `pricing`) or `question` (a research item that can be watched) for `site` watches; `operator_free_monitor` (free event-driven) or `operator_reverse_lookup` (scheduled deep refresh) for `operator` watches.
 
 ### items[].question
 
-Pass `pricing` for `page_check`, a watchable registry question id (such as `traffic.visits` or `ads.libraries`) for `question`, or `operator_free_monitor` / `operator_reverse_lookup` (also accepts `"__operator_free_monitor__"` / `"__operator_reverse_lookup__"`).
+Pass `pricing` for `page_check`, the id of a research item that can be watched (such as `traffic.visits` or `ads.libraries`) for `question`, or `operator_free_monitor` / `operator_reverse_lookup` (also accepts `"__operator_free_monitor__"` / `"__operator_reverse_lookup__"`).
 
 ### items[].params_json
 
-Optional parameters for parameterized on-demand questions (such as `traffic.rivals` or `social.mentions`).
+Optional parameters for the on-demand research items that take them (such as `traffic.rivals` or `social.mentions`).
 
 ### items[].params_json.rival_site
 
-Secondary or rival hostname for the watched question.
+Secondary or rival hostname for the watched item.
 
 ### items[].params_json.keyword
 
-Search keyword for the watched question.
+Search keyword for the watched item.
 
 ### items[].params_json.country
 
-Two-letter ISO country code for the watched question.
+Two-letter ISO country code for the watched item.
 
 ### items[].params_json.language
 
-Language code for the watched question.
+Language code for the watched item.
 
 ### items[].params_json.name
 
-Person, brand, or advertiser name for the watched question.
+Person, brand, or advertiser name for the watched item.
 
 ### items[].params_json.url
 
-Exact public page, store, or profile URL for the watched question.
+Exact public page, store, or profile URL for the watched item.
 
 ### items[].params_json.query
 
-Search query text for the watched question.
+Search query text for the watched item.
 
 ### items[].params_json.platform
 
-Platform to search for the watched question: `reddit`, `x`, `youtube`, `tiktok` or `hacker_news`.
+Platform to search for the watched item: `reddit`, `x`, `youtube`, `tiktok` or `hacker_news`.
 
 ### items[].params_json.since
 
@@ -107,7 +107,7 @@ Earliest YYYY-MM-DD date to include.
 
 ### items[].frequency
 
-Check schedule: `weekly`, `biweekly`, `monthly`, or `event_driven` (for `operator_free_monitor`). Required for new items; must stay within the question's max frequency.
+Check schedule: `weekly`, `biweekly`, `monthly`, or `event_driven` (for `operator_free_monitor`). Required for new items; must stay within the item's max frequency.
 
 ### items[].account_pinned
 
