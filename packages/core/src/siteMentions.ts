@@ -56,6 +56,9 @@ export interface SiteSubject {
 export interface MentionSearch {
   platform: MentionPlatform;
   by: MentionTerm;
+  /** The address or the name it goes by. */
+  words: string;
+  /** What to send: the words as this platform is best asked for them; see `queryFor`. */
   query: string;
   since: string;
 }
@@ -80,7 +83,7 @@ export interface NameCheck {
 
 export interface SiteMentions {
   status: "ok" | "not_found" | "failed";
-  /** One entry per search that was answered. */
+  /** One entry per search that was answered; `query` is the words it went by, without added quotes. */
   value: Array<{ platform: MentionPlatform; by: MentionTerm; query: string; posts: number; about_site: number }>;
   statement: string;
   /** Each post once, those about the site first, with `matched_by`. */
@@ -156,12 +159,45 @@ const withoutLegalForm = (name: string): string => clean(name).replace(LEGAL_FOR
 
 const QUERY_MAX_CHARS = 100;
 
-/** Words as a search takes them: a colon or a quote mark is an operator to some platforms. */
-const queryOf = (name: string): string =>
+/** A name as words to search by: a colon or a quote mark is an operator to some platforms. */
+const wordsOf = (name: string): string =>
   clip(clean(name.replace(/["\u201c\u201d:|()]/g, " ")), QUERY_MAX_CHARS).trim();
 
+/** A name of one word. */
+const isOneWord = (name: string): boolean => !name.includes(" ");
+/** A capital inside a word, as in "QuimbleBox". */
+const INNER_CAPITAL = /\p{Ll}\p{Lu}/u;
+
+/**
+ * An address or a name as a platform is best asked for it. Quotes ask for posts with exactly these
+ * words. They go where a search without them mostly finds other things, and nowhere they would leave
+ * out posts about the site.
+ */
+function queryFor(platform: MentionPlatform, by: MentionTerm, words: string): string {
+  const quoted = `"${words}"`;
+  switch (platform) {
+    case "reddit":
+      // Without quotes it looks for posts on the same subject, few of which give the address. A capital
+      // inside a name starts a new word to it, and then it misses posts that write the name in one case
+      if (by === "address") return quoted;
+      return INNER_CAPITAL.test(words) ? words.toLowerCase() : words;
+    case "tiktok":
+      // An address by itself finds few videos, most of them about something else. Names do as well either way
+      return by === "address" ? quoted : words;
+    case "hacker_news":
+      // A single word also finds longer words that start with it. In quotes, the words of a longer name
+      // have to stand together, which leaves out posts that give only part of it. An address finds the
+      // same posts either way
+      return by !== "address" && isOneWord(words) ? quoted : words;
+    case "x":
+    case "youtube":
+      // Quotes would leave out posts that give only the name, or only part of it
+      return words;
+  }
+}
+
 /** The searches by app and seller name: one of each, and none that another search already covers. */
-function appTerms(subject: SiteSubject, nameIsSearched: boolean): Array<{ by: MentionTerm; query: string }> {
+function appTerms(subject: SiteSubject, nameIsSearched: boolean): Array<{ by: MentionTerm; words: string }> {
   const taken = new Set([subject.host, subject.name ?? ""].map(keyOf));
   const pick = (by: MentionTerm, names: readonly string[]) => {
     const name = names.map(clean).find(
@@ -169,7 +205,7 @@ function appTerms(subject: SiteSubject, nameIsSearched: boolean): Array<{ by: Me
     );
     if (!name) return [];
     taken.add(keyOf(name));
-    return [{ by, query: queryOf(name) }];
+    return [{ by, words: wordsOf(name) }];
   };
   return [
     ...pick("app_name", subject.apps.map((app) => app.name)),
@@ -330,9 +366,11 @@ export async function collectSiteMentions(
   const { since } = options;
   const done: Searched[] = [];
   const silent = new Set<MentionPlatform>();
-  const run = async (terms: ReadonlyArray<{ by: MentionTerm; query: string }>) => {
-    const searches = terms.flatMap(({ by, query }) =>
-      MENTION_PLATFORMS.filter((platform) => !silent.has(platform)).map((platform) => ({ platform, by, query, since })),
+  const run = async (terms: ReadonlyArray<{ by: MentionTerm; words: string }>) => {
+    const searches = terms.flatMap(({ by, words }) =>
+      MENTION_PLATFORMS.filter((platform) => !silent.has(platform)).map(
+        (platform): MentionSearch => ({ platform, by, words, query: queryFor(platform, by, words), since }),
+      ),
     );
     if (!searches.length) return;
     const outcomes = await ports
@@ -343,7 +381,7 @@ export async function collectSiteMentions(
     });
   };
 
-  const byAddress = run([{ by: "address", query: bareHost(subject.host) }]);
+  const byAddress = run([{ by: "address", words: bareHost(subject.host) }]);
   if (options.inTurn) {
     await byAddress;
     for (const { search, outcome } of done) if (outcome.status === "failed") silent.add(search.platform);
@@ -357,7 +395,7 @@ export async function collectSiteMentions(
     return isSite === null && first && (await listed).some((app) => hasAppId(first, app.id)) ? { isSite: true, first } : found;
   };
   const checking: Promise<NameCheck | null> = name ? check(name) : Promise.resolve(null);
-  const byName = checking.then((checked) => (name && checked?.isSite ? run([{ by: "name", query: queryOf(name) }]) : undefined));
+  const byName = checking.then((checked) => (name && checked?.isSite ? run([{ by: "name", words: wordsOf(name) }]) : undefined));
   const byApp = Promise.all([checking, listed]).then(([checked, apps]) =>
     run(appTerms({ ...subject, apps }, checked?.isSite === true)),
   );
@@ -424,8 +462,8 @@ function siteMentionsOf(
   const value = answered.map((entry) => {
     const own = recordsOf(entry).filter((record) => !isReadAlong(record));
     const about = own.filter((record) => hits.get(postTextKey(record))?.match.sure === "sure");
-    const { platform, by, query } = entry.search;
-    return { platform, by, query, posts: own.length, about_site: about.length };
+    const { platform, by, words } = entry.search;
+    return { platform, by, query: words, posts: own.length, about_site: about.length };
   });
   const failed = searched.filter(({ outcome }) => outcome.status === "failed");
   const missing = missingText(answered, failed).join(" ") || null;
@@ -449,7 +487,7 @@ const TERM_WORDS: Readonly<Record<MentionTerm, string>> = {
   app_name: "the app name ",
   seller: "the seller ",
 };
-const termText = ({ by, query }: Pick<MentionSearch, "by" | "query">): string => `${TERM_WORDS[by]}${query}`;
+const termText = ({ by, words }: Pick<MentionSearch, "by" | "words">): string => `${TERM_WORDS[by]}${words}`;
 const platformList = (entries: readonly Searched[]): string =>
   andList([...new Set(entries.map(({ search }) => PLATFORM_LABELS[search.platform]))]);
 

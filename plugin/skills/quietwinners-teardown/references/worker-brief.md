@@ -36,7 +36,7 @@ Use `get_site_research`, `query_data_source`, `record_findings`, `get_task_resul
   - **Its name is not there**: it also means other things, or the server could not tell. Search it yourself, with a word for what the product does (`acme label maker`, `acme label maker refund`), or alone when it is distinctive.
   - **Its name is there**: do not search it again, alone or with such a word. `acme`, `acme label maker` and `acme.example app` bring back the posts you have. TikTok is the exception: it answers the same words with other videos each time, so when videos matter to your questions, search the name there once more.
     - Where people talk about the site, add one topic of your question to the name: `acme refund`, `acme instead of excel`. On X one search takes several, with `OR` in capitals: `acme (refund OR cancel OR charged)`.
-    - Where next to nobody does (`0 of 25`), leave the name out, or you get posts about something else. Search in the words of people with the need or the complaint: `label maker without subscription`.
+    - Where next to nobody does (`0 of 25`, `1 of 1`), leave the name out, or you get posts about something else. Search in the words of people with the need or the complaint: `label maker without subscription`.
   - **Either way**: rivals and the founder, by their own names.
 
   Work in rounds with different wording, more for a product people talk about a lot, and stop once two rounds in a row bring nothing new; `seen_before` in a reply says how many of its posts were here already. Scan `index`, read `records`, take more by `refs`. A popular thread found in web search: send its `url`. Cite a post by its `ref`.

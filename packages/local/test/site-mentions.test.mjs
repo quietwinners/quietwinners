@@ -90,11 +90,11 @@ describe("posts about the site on a self-hosted server", () => {
     const asked = [];
     const item = await mentionsOf([postSearch(asked), ranks([{ keyword: "acme tools", position: 4 }, { keyword: "acme", position: 1 }])], asked);
     assert.deepEqual([...asked].sort(), [
-      "hacker_news Acme",
+      'hacker_news "Acme"',
       `hacker_news ${HOST}`,
+      `reddit "${HOST}"`,
       "reddit Acme",
-      `reddit ${HOST}`,
-      `tiktok ${HOST}`,
+      `tiktok "${HOST}"`,
       "x Acme",
       `x ${HOST}`,
       "youtube Acme",
@@ -110,7 +110,7 @@ describe("posts about the site on a self-hosted server", () => {
     for (const value of [[{ keyword: "acme", position: 3 }], []]) {
       const asked = [];
       const item = await mentionsOf([postSearch(asked), ranks(value)], asked);
-      assert.ok(!asked.some((line) => line.endsWith(" Acme")), String(asked));
+      assert.ok(!asked.some((line) => / "?acme"?$/i.test(line)), String(asked));
       assert.match(item.statement, says);
     }
   });

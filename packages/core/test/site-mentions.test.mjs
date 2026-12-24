@@ -17,6 +17,7 @@ import {
   scopeRequirement,
   SITE_MENTIONS_MAX_LOOKUPS,
   SITE_MENTIONS_QUESTION,
+  searchesMade,
   siteMentionsSince,
   siteSubjectOf,
   textQuestions,
@@ -46,12 +47,14 @@ const post = (platform, id, text, more = {}) => ({
   ...more,
 });
 
-/** Answers searches from a table of `<platform> <query>`; anything else finds nothing. */
+/** Answers searches from a table of `<platform> <words>`; anything else finds nothing. `sent` has what each platform was asked. */
 function ports({ posts = {}, down = {}, check = { isSite: true, first: null }, apps = NONE } = {}) {
   const asked = [];
+  const sent = Object.fromEntries(MENTION_PLATFORMS.map((platform) => [platform, []]));
   const named = [];
   return {
     asked,
+    sent,
     named,
     ports: {
       apps,
@@ -61,10 +64,11 @@ function ports({ posts = {}, down = {}, check = { isSite: true, first: null }, a
         return check;
       },
       search: async (searches) => {
-        asked.push(...searches.map(({ platform, by, query }) => `${platform} ${by} ${query}`));
-        return searches.map(({ platform, query }) => {
+        asked.push(...searches.map(({ platform, by, words }) => `${platform} ${by} ${words}`));
+        for (const { platform, query } of searches) sent[platform].push(query);
+        return searches.map(({ platform, words }) => {
           if (down[platform]) return { status: "failed", records: [], reason: down[platform] };
-          const records = posts[`${platform} ${query}`] ?? [];
+          const records = posts[`${platform} ${words}`] ?? [];
           return { status: records.length ? "ok" : "not_found", records };
         });
       },
@@ -181,6 +185,36 @@ describe("searches for posts about the site", () => {
     const { asked, ports: p } = ports({ check: own, apps: Promise.reject(new Error("store down")) });
     await collectSiteMentions(subjectOf("lantern.example", visitOf({ brand: "Lantern" })), p, { since: SINCE });
     assert.deepEqual(queriesOf(asked).sort(), ["address lantern.example", "name Lantern"]);
+  });
+
+  it("asks each platform for the address and the names in the form it answers best", async () => {
+    const sentFor = async (brand, app) => {
+      const { sent, ports: p } = ports({ apps: Promise.resolve(app ? [{ store: "app_store", id: "9990001111", ...app }] : []) });
+      const found = await collectSiteMentions(subjectOf("quimble.example", visitOf({ brand })), p, { since: SINCE });
+      return { sent, found };
+    };
+    const { sent, found } = await sentFor("QuimbleBox", { name: 'Deep "Focus": Timer', seller: "Jane McDoe" });
+    const terms = ["quimble.example", "QuimbleBox", "Deep Focus Timer", "Jane McDoe"];
+    assert.deepEqual(sent, {
+      reddit: ['"quimble.example"', "quimblebox", "Deep Focus Timer", "jane mcdoe"],
+      x: terms,
+      youtube: terms,
+      tiktok: ['"quimble.example"', "QuimbleBox", "Deep Focus Timer", "Jane McDoe"],
+      hacker_news: ["quimble.example", '"QuimbleBox"', "Deep Focus Timer", "Jane McDoe"],
+    });
+    // The agent is told the words, the same for every platform
+    assert.deepEqual(
+      searchesMade(found.value).map((made) => [made.query, Object.keys(made.about_site)]),
+      terms.map((term) => [term, [...MENTION_PLATFORMS]]),
+    );
+    assert.match(
+      found.statement,
+      /for quimble\.example, the name QuimbleBox, the app name Deep Focus Timer and the seller Jane McDoe on Reddit, X, YouTube, TikTok and Hacker News\./,
+    );
+    // An app or seller of one word goes like a name of one word
+    const short = (await sentFor("Deep Work", { name: "Quimble", seller: "NORTHWICK CO., LTD." })).sent;
+    assert.deepEqual(short.hacker_news, ["quimble.example", "Deep Work", '"Quimble"', '"NORTHWICK"']);
+    assert.deepEqual(short.reddit, ['"quimble.example"', "Deep Work", "Quimble", "NORTHWICK"]);
   });
 
   it("goes on when a platform is down, and names it with the reason", async () => {
