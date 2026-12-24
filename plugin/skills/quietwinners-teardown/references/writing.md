@@ -110,7 +110,7 @@ Judge edge cases by the reason a rule gives, not by its wording.
 
 ### 3. Write only for the reader
 
-- Rule: Keep every sentence, and every cell of a figure, on the business or what the reader can act on. Leave out research-process notes ("blocked us", "could not log in", "not checked"), what an earlier reading got wrong, internal scoring rules, field names from a data source, and sampling mechanics ("in our crawl", "sample of 30", "top 30 results"). Put qualifiers directly on the number in plain words: "self-reported", "estimated", "no public data", or "at least 30".
+- Rule: Keep every sentence, and every cell of a figure, on the business or what the reader can act on. Leave out research-process notes ("could not log in", "not checked"), what an earlier reading got wrong, internal scoring rules, field names from a data source, and sampling mechanics ("sample of 30"). Put qualifiers directly on the number in plain words: "self-reported", "estimated", "no public data", or "at least 30".
 - Why: Readers want the site, not an investigator's work log.
 - Bad: "We were stopped by a signup wall before seeing export pricing, and our sample of the top 30 forum threads detected 17 refund complaints [e19]."
 - Good: "Export pricing appears only after account creation [e18]. Public forum threads mention at least 17 refund complaints [e19]."
@@ -126,10 +126,10 @@ Judge edge cases by the reason a rule gives, not by its wording.
 
 ### 5. Cut defensive filler
 
-- Rule: Cut sentences written only to sound careful: pre-empting unlikely misreadings, repeating verification status after stating it once, calling estimates "for reference only", ending sections with "remains to be seen", or standalone lines saying only that data is missing. Mention a gap only when it changes the section's conclusion, in one brief clause: "no public X found" (searched and absent) or "X is currently unknown" (unverified). A sentence that explains, compares or draws a consequence is not filler.
+- Rule: Cut sentences written only to sound careful: pre-empting unlikely misreadings, repeating verification status after stating it once, noting that a claim held up, or standalone lines saying only that data is missing. When two sources count the same thing and nearly agree, give the better number alone. Mention a gap only when it changes the section's conclusion, in one brief clause: "no public X found" (searched and absent) or "X is currently unknown" (unverified). A sentence that explains or draws a consequence is not filler.
 - Why: Hedging buries the point.
 - Bad: "It is worth noting that these earnings are only an estimate for reference; actual revenue may vary and remains to be seen [e21]."
-- Good: "Estimated revenue is $11,000-$17,000/month based on visits and plan prices, though paid conversion is unknown [e21]."
+- Bad: "The owner counts 340 customers and the processor 331, so the two back each other up [e7, e8]." Good: "It has 331 paying customers [e8]."
 
 ### 6. Address the reader by chapter role
 
