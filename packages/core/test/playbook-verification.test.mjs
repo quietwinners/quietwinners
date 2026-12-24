@@ -722,15 +722,22 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     assert.equal(fakeRes.unmatched_evidence[0].reason, "not_found");
   });
 
-  test("turns a teardown into playbooks as its report words each move, one at a time, with no metric where there is no result", () => {
+  test("offers only what passes the bar of public playbooks after a teardown, and writes each from the research, with no metric where there is no result", () => {
     const read = (path) => readFileSync(resolve(REPO_ROOT, path), "utf8");
     const handoff = read("plugin/skills/quietwinners-playbook/references/teardown-handoff.md");
+    const offer = handoff.slice(handoff.indexOf("## 1."), handoff.indexOf("## 2."));
+    // The report lists every move; the bar is the one the rubric already has, not a second one.
+    assert.match(offer, /all three baselines, at least one addition and no red flag \(\[playbook-rubric\.md\]\(playbook-rubric\.md\) §1\)/);
+    const bar = read("plugin/skills/quietwinners-playbook/references/playbook-rubric.md");
+    for (const part of ["**Baselines**", "**Additions** (at least one)", "**Red flags**"]) assert.ok(bar.includes(part), part);
+    assert.match(offer, /then why it is worth keeping/);
+    assert.match(offer, /A move they name that was not on your list is saved like the others/);
+    assert.match(read("plugin/skills/quietwinners-teardown/SKILL.md"), /one line each: the move, and why it is worth keeping/);
+
     const saving = handoff.slice(handoff.indexOf("## 2."), handoff.indexOf("## 3."));
     assert.match(saving, /`detail` `findings`, and again with `evidence`/);
-    // The three cells a move has in the report are the ones a playbook is saved from
-    assert.match(saving, /\*\*The move\*\* is the `title`/);
-    assert.match(saving, /\*\*How the site did it\*\* is the case: `takeaway`/);
-    assert.match(saving, /\*\*Who it suits\*\* is `at_a_glance\.best_for`/);
+    assert.match(saving, /`statement` is what the case says/);
+    assert.match(saving, /\*\*The title names an action and what it acts on\.\*\*/);
     assert.match(saving, /`has_cases`: `outcome` `reference` and no `metric`/);
 
     const method = read("plugin/skills/quietwinners-teardown/references/writing.md");
@@ -743,6 +750,7 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     const report = writerBrief.slice(writerBrief.indexOf("## What to report back"));
     assert.match(writerBrief, /When a reader could take one part and skip the others, give each its own row/);
     assert.match(report, /One line a row: its three cells as they stand there/);
+    assert.match(report, /the moves among these that are worth a playbook/);
     // The main agent goes by the last line it reads, so nothing may follow it.
     assert.match(report.trimEnd(), /then ask with your choice tool which ones to save\."$/);
     assert.match(read("plugin/agents/writer.md"), /each with its three cells on a line of its own/);
