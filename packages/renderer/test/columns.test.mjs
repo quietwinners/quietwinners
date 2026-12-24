@@ -1,4 +1,4 @@
-// Upright columns: how high each is drawn, and where its value stands.
+// Upright columns: how high each is drawn, where its value stands, and where their sources go.
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -44,4 +44,26 @@ test("upright and flat bars show the same two parts of a range", () => {
     [...flat.matchAll(/rq-bar-(fill|range)" style="--rq-p:([\d.]+)"/g)].map(([, part, share]) => `${part} ${Number(share).toFixed(3)}`),
     ["fill 0.100", "range 0.900", "fill 0.025", "range 0.175"],
   );
+});
+
+test("columns write their sources once, after the title, and flat bars each their own", () => {
+  const cited = (labels) => ({
+    ...bars(labels.map((label, i) => [label, 3 - i])),
+    items: labels.map((label, i) => ({
+      label,
+      value: 3 - i,
+      qualifier: "exact",
+      status: "verified",
+      source: [["e2"], ["e1", "e2"], []][i],
+    })),
+  });
+  /** Source numbers in the title of a figure, and in the chart below it. */
+  const numbers = (figure, options) =>
+    printed(figure, options)
+      .split("</figcaption>")
+      .map((part) => [...part.matchAll(/class="rq-cite"[^>]*>(\d+)</g)].map(([, no]) => Number(no)));
+  assert.deepEqual(numbers(cited(["Basic", "Plus", "Pro"])), [[1, 2], []]);
+  assert.deepEqual(numbers(cited(["Basic", "Plus", "Pro"]), { flat: true }), [[1, 2], []]);
+  assert.deepEqual(numbers(cited(["Basic", "Plus", "A plan with a long name"])), [[], [2, 1, 2]]);
+  assert.deepEqual(numbers(bars([["Basic", 1], ["Plus", 2]])), [[], []]);
 });

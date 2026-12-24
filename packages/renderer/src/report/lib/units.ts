@@ -3,7 +3,7 @@
 
 import type { Per, Unit } from "../types.js";
 import { isReportMessage, reportText } from "./copy.js";
-import { type FormatLocale, langOf, pinned } from "./format.js";
+import { type FormatLocale, fractionDigits, langOf, pinned } from "./format.js";
 import type { Lang } from "./langs.js";
 
 const NBSP = "\u00a0";
@@ -46,8 +46,8 @@ type RangeRules = Intl.PluralRules & {
   selectRange?: (start: number, end: number) => Intl.LDMLPluralRule;
 };
 
-// Plurals follow the number as printed, with two decimals: 1.004 prints as 1 and takes the singular.
-const written = (n: number) => Math.round(Math.abs(n) * 100) / 100;
+// Plurals follow the number as printed: 1.004 prints as 1 and takes the singular, 0.996 does not.
+const written = (n: number) => Number(Math.abs(n).toFixed(fractionDigits(n)));
 
 /** Plural category of a number, or of the range `from` to `count` ("0.5\u20131 days"). */
 function pluralOf(count: number, lang: Lang, from?: number): Intl.LDMLPluralRule {

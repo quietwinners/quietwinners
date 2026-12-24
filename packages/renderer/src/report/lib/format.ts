@@ -103,11 +103,24 @@ function numberFormat(lang: Lang, options: Intl.NumberFormatOptions): Intl.Numbe
   return format;
 }
 
+// Rounding errors of a calculation, such as 0.3 - 0.1 - 0.2, come after this many decimals
+const MAX_DECIMALS = 10;
+
+/**
+ * How many decimals a number is written with at most: two, and below 1 enough for three significant
+ * digits. With two, a price of $0.003 would become $0, and one of $0.0054 would become $0.01.
+ */
+export function fractionDigits(value: number): number {
+  const size = Math.abs(value);
+  if (size === 0 || size >= 1) return 2;
+  return Math.min(MAX_DECIMALS, 2 - Math.floor(Math.log10(size)));
+}
+
 /** A number with grouping: 1,234.57. `minimumFractionDigits` keeps trailing zeros, as in "4.0". */
 export function formatDecimal(
   value: number,
   locale: FormatLocale,
-  maximumFractionDigits = 2,
+  maximumFractionDigits = fractionDigits(value),
   minimumFractionDigits = 0,
 ): string {
   const lang = langOf(locale);
@@ -143,8 +156,9 @@ function currencyOptions(code: string): Intl.NumberFormatOptions {
 const isCurrencyCode = (code: string) => /^[A-Z]{3}$/.test(code);
 
 /**
- * An amount with the narrow symbol of its currency ("$716.4", "CHF 25") and up to two decimals. With
- * `cents`, amounts that have cents always show both digits ("$716.40"); whole ones still show none.
+ * An amount with the narrow symbol of its currency ("$716.4", "CHF 25"), and more than two decimals
+ * only when it is a small one ("$0.003"). With `cents`, amounts that have cents always show both
+ * digits ("$716.40"); whole ones still show none.
  */
 export function formatMoney(
   value: number,
@@ -163,7 +177,7 @@ export function formatMoney(
       numberFormat(lang, {
         ...currencyOptions(code),
         minimumFractionDigits: fraction,
-        maximumFractionDigits: 2,
+        maximumFractionDigits: fractionDigits(n),
       }).format(n),
       lang,
     );
@@ -198,7 +212,9 @@ export function formatCompact(
       maximumFractionDigits: precise ? 2 : 1,
     }).formatToParts(n);
     if (!parts.some((part) => part.type === "compact"))
-      return code ? formatMoney(n, code, lang) : formatDecimal(n, lang, 3);
+      return code
+        ? formatMoney(n, code, lang)
+        : formatDecimal(n, lang, Math.max(3, fractionDigits(n)));
     const digits = parts
       .filter((part) => part.type === "integer")
       .map((part) => part.value)

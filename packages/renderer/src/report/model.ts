@@ -842,13 +842,21 @@ export function planSpanText(span: PlanSpan, locale: ReportLocale): string {
   );
 }
 
-// Sources of each item of a figure, or null for the figures without sources per item: lines,
-// screenshots, and media
+// Sources of each item of a figure, or null for the figures that do not write them per item: lines,
+// screenshots, media, and upright columns, where numbers below every column would crowd the chart
 function itemCiteLists(figure: Figure): string[][] | null {
   switch (figure.type) {
     case "kpis":
       return kpiRows(figure).map((item) => [...item.source]);
     case "bars":
+      if (
+        barsAsColumns(
+          figure.items.map((item) => item.label),
+          figure.order,
+        )
+      )
+        return null;
+      return figure.items.map((item) => [...item.source]);
     case "share":
     case "change":
     case "quotes":
@@ -873,7 +881,7 @@ function itemCiteLists(figure: Figure): string[][] | null {
 /**
  * Where a figure writes its sources. Numbers that every item cites go to the end of the title and
  * not beside the items (`lifted`). Sources of the whole figure go there too, unless an item cites
- * them. Figures without sources per item put all of them in the title, apart from the claims on a
+ * them. Figures that write none per item put all of them in the title, apart from the claims on a
  * line chart, which list theirs below it.
  */
 export function figureCiteLayout(

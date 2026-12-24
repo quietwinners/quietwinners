@@ -12,6 +12,7 @@ import {
   formatMonthDay,
   formatPercent,
   formatRevenue,
+  fractionDigits,
 } from "./lib/format.js";
 import type { Lang } from "./lib/langs.js";
 import {
@@ -406,7 +407,7 @@ export function amountText(
   const format = unitFormat(unit);
   if (format === "percent") {
     // In a range the percent sign is written once, at the upper end
-    const percent = (n: number) => formatPercent(n, locale, 2);
+    const percent = (n: number) => formatPercent(n, locale, fractionDigits(n));
     const number =
       high === undefined ? percent(value) : `${formatDecimal(value, locale)}–${percent(high)}`;
     return { number, unit: "" };
