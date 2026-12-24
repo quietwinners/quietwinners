@@ -526,7 +526,11 @@ Runs ONLY `revenue` and `engine`. Judge `top_dependency`, `build_time`, `directi
 
 Call once the plan's `judgments` list includes the judgment and every answer it needs from you is saved (`JUDGMENT_INPUTS_MISSING` lists the open ones at zero charge). An automatic source it reads that failed is fetched again first, at its quoted price; if it fails again, the judgment is made without it and its `statement` says what that leaves open. `revenue` also reads `usage.evidence` for how many people use the site, so save that first when the plan asks for it.
 
-Prices appear in `plan_teardown`'s `judgments` quote; a fresh leaderboard `engine` `quick` judgment reuses free (`reused` true), while `revenue` is never reused from the leaderboard. Identical retries return cached results at zero charge. If everything in the judgment is `not_applicable` (such as a confirmed free site), it charges nothing and skips the per-plan run cap (`JUDGMENT_RUN_LIMIT_REACHED`). Slow calls return `pending` with `task_id` for `get_task_result`.
+Prices appear in `plan_teardown`'s `judgments` quote; a fresh leaderboard `engine` `quick` judgment reuses free (`reused` true), while `revenue` is never reused from the leaderboard. Identical retries return cached results at zero charge. Slow calls return `pending` with `task_id` for `get_task_result`.
+
+Two outcomes cost nothing (`charged_credits` `0`) and leave the per-plan run cap (`JUDGMENT_RUN_LIMIT_REACHED`) untouched:
+- everything in the judgment is `not_applicable`, such as a confirmed free site;
+- `revenue` gives no figure at all, neither an estimated line nor a revenue amount. Tell the user that revenue could not be estimated and that this step was not charged.
 
 On a self-hosted server the description reads:
 
