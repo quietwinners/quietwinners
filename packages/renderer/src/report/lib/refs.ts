@@ -22,6 +22,8 @@ export function hasStoreFigure(panel: ReportDocument["product_panel"]): boolean 
 }
 
 const EVIDENCE_ID_RE = /^e[1-9][0-9]*$/;
+
+export const isEvidenceId = (ref: string): boolean => EVIDENCE_ID_RE.test(ref);
 const CITATION_RE = /\[(e[1-9][0-9]*(?:[\s,\uff0c\u3001]+e[1-9][0-9]*)*)\]/g;
 const EVIDENCE_TOKEN_RE = /e[1-9][0-9]*/g;
 const FIGURE_POINTER_RE = /\[fig:([a-z0-9][a-z0-9-]*)\]/g;

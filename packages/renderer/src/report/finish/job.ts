@@ -3,6 +3,7 @@
 
 import type { DraftProblem, EvidenceInfo, ResolvedFigure, ResolvedValue } from "@quietwinners/core";
 
+import { isEvidenceId } from "../lib/refs.js";
 import type { Figure, FigureStatus } from "../types.js";
 
 /** A saved image or file that a figure can show. */
@@ -77,8 +78,7 @@ export function countOk(
   return false;
 }
 
-const EVIDENCE_ID_RE = /^e[1-9]\d*$/;
-export const isEvidenceId = (ref: string) => EVIDENCE_ID_RE.test(ref);
+export { isEvidenceId };
 
 /** Without a claim type a value counts as an estimate, the most careful reading. */
 export const statusOf = (value: ResolvedValue): FigureStatus => value.claim_type ?? "estimated";

@@ -39,12 +39,15 @@ export function TableScroll({
   namesWidth,
   folded = 0,
   nowrapFirst,
+  dated,
 }: {
   children: ReactNode;
   phone?: "cards" | "numbers";
   namesWidth?: number;
   folded?: number;
   nowrapFirst?: boolean;
+  /** The first cell of every row is a date. */
+  dated?: boolean;
 }) {
   const { locale, flat } = useChartEnv();
   const t = reportText(locale);
@@ -64,7 +67,11 @@ export function TableScroll({
         data-phone={phone}
         data-folded={foldable && !open ? "" : undefined}
       >
-        <table className="rq-table" data-nowrap-first={nowrapFirst || undefined}>
+        <table
+          className="rq-table"
+          data-nowrap-first={nowrapFirst || undefined}
+          data-dated={dated || undefined}
+        >
           {children}
         </table>
       </SmoothScrollContainer>

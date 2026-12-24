@@ -4,9 +4,9 @@ A teardown report helps a founder, builder, or operator judge whether a site's d
 
 ## Contents
 
-- Report structure: one-page conclusion, cover lines and score basis, key moments, chapters
+- Report structure: one-page conclusion, key moments, chapters
 - Writing rules: 14 of them
-- Lengths: hard limits and chapter targets by language
+- Lengths: limits by language
 - Figures and how prose uses them
 - Citing evidence
 - Language notes
@@ -15,7 +15,7 @@ A teardown report helps a founder, builder, or operator judge whether a site's d
 
 ### One-page conclusion (`one_pager`)
 
-Required to save. `headline` and the five fields together must stay within the hard limit in Limits by language (**200 words** in English), evidence IDs not counted.
+Required to save. `headline` and the five fields together must stay within the hard limit in Limits by language (**200 words** in English).
 
 Keep `headline` under 20 words and each field to one sentence of about 30 words (30 and 65 characters in Chinese, 50 and 80 in Japanese, 15 and 22 words in Korean):
 
@@ -76,14 +76,14 @@ Facts in a row leave the thinking to the reader. Besides answering its questions
 
 ### Fixed section order for `playbook` and `build`
 
-The labels below define section order, not literal heading text. Write every section `heading` so a reader scanning the page gets the point (Rule 8):
+The labels below define section order, not heading text (Rule 8):
 
 - `playbook`: (1) Worth borrowing (tactics plus conditions); (2) Not worth borrowing (paths that failed or depend on hard-to-copy edges); (3) Other angles (ideas worth noting); (4) Where to enter (always last). Weigh the directions and make the final pick. Even when every broad direction is taken, compare the angles left in a `table`: who each serves, what the site and its rivals leave open there, and its main cost. Then give 3-5 steps to win the first 10-50 users and prove they pay, each with a channel, an action, and the bar to pass. End with one sentence naming the angle `build` carries out.
 - `build`: (1) Entry angle (what this version builds and how it differs; state it in the chapter `subtitle` and first sentence); (2) Starter prompt (written to an AI coding assistant in first person, `I`, whole in one fenced code block so readers can copy it with one click; no evidence IDs or figures inside, cite its facts in the prose around it); (3) Build steps; (4) Blockers; (5) First users (launch week only; the steps are in `playbook`).
 
 ## Writing rules
 
-Judge edge cases by the reason a rule gives, not by rigid word matching.
+Judge edge cases by the reason a rule gives, not by its wording.
 
 ### 1. Explain the site for a first-time reader
 
@@ -138,7 +138,7 @@ Judge edge cases by the reason a rule gives, not by rigid word matching.
 
 ### 8. Write headings and subtitles that read naturally in the target language
 
-- Rule: Every chapter `subtitle`, section `heading`, and figure `title` should tell a reader scanning the page what the point is, without vague topic labels ("Pricing overview", "Growth channels and monetization"), buzzwords, or metaphors. Follow each language's own natural heading habits — a short verb phrase, a compact noun phrase carrying the finding, or a plain spoken line — instead of forcing English clause order onto another language. Stay within the limits in Limits by language.
+- Rule: Every chapter `subtitle`, section `heading`, and figure `title` should tell a reader scanning the page what the point is, without vague topic labels ("Pricing overview", "Growth channels and monetization"), buzzwords, or metaphors. Follow each language's own natural heading habits — a short verb phrase, a compact noun phrase carrying the finding, or a plain spoken line — instead of forcing English clause order onto another language.
 - Why: Generic labels hide the point, and forced sentence shapes read like machine translation in other languages.
 - Bad: "Acquisition overview" / "Pricing and retention synergy"
 - Good: "Comparison pages bring half the sign-ups" / "Half of sign-ups via comparison pages"
@@ -152,7 +152,7 @@ Judge edge cases by the reason a rule gives, not by rigid word matching.
 
 ### 10. Draft directly in `language` from the facts
 
-- Rule: Most site research findings are stored in English. Pull out the verified facts and write directly in `language`; never draft an English version first and translate it sentence by sentence.
+- Rule: Most findings are stored in English. Take the verified facts and write directly in `language`; never draft in English first and translate.
 - Why: Translating finding notes line by line leaks research shorthand and sounds unnatural.
 - Bad: "Usage evidence shows recurring weekly workflow on Reddit with self-reported annual-plan billing friction [e16]."
 - Good: "Pet sitters on Reddit return to example.com every week for booking calendars, though several complain about surprise annual renewals [e16]."
@@ -221,13 +221,13 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose that recites a figure'
 
 | Data shape | Use `kind` | Avoid |
 |---|---|---|
-| Time series (monthly visits; other sequences) | `data_block` (`traffic-block`) for visits; `line` for other series | Listing 12 months in a `table` |
+| Time series (monthly visits; other sequences) | `data_block` (`traffic-block`) for visits; `line` for other series | Retyping visits into a `table` |
 | Composition, 2-7 parts (channels, revenue mix) | `share` (ring chart) | A string of percentages in prose |
 | Rankings or size comparisons (keywords, rivals, estimates) | `bars`, largest to smallest | Prose lists; mixing definitions |
 | Before/after or two-point shifts (price changes, snapshots) | `change` with 2 `columns` ("before" first, "after" second) | Putting "50% -> 90%" in a KPI card |
 | Small set of core metrics | `kpis` | Burying metrics in prose |
 | Multi-field details | `table` | Multi-column rows in a chart |
-| Milestones beyond the `timeline` | `table` with the date as `row.label`, written `2026`, `2026-03` or `2026-03-14` in every language: the page words it and draws a timeline | Event names as labels, with the dates in a column |
+| Milestones beyond the `timeline`; a number per month or date | `table` with the date as `row.label`, written `2026`, `2026-03` or `2026-03-14` in every language: the page words it. A column of events makes a timeline; a column of numbers makes a chart, with one of events listed below | Event names as labels; a number and its story in one cell |
 | Evaluated tactics or channels | `table` with row `verdict` (`strong`, `partial`, `weak`, `none`, `stopped`, `not_tried`) and the result in its last column | Leaving verdicts only in prose |
 | Conflicting or two-sided evidence | `bull_bear` with `relation`, 2 `columns` (left = first side of `relation`), row `result` | Tangling both sides in one paragraph |
 | People's own words (reviews, posts, interviews) | `quotes` with evidence IDs in `refs` | Scattering unattributed excerpts |
@@ -242,6 +242,8 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose that recites a figure'
 - **Number figures** (`kpis`, `bars`, `line`, `share`, `change`, `calc`) take every number from a `ref`: a finding (`f:finding_id`) or a data item (`b:<question id>[.<field>]`). The server marks estimated and self-reported ones itself, so keep those words out of titles and labels. Outside `share`, a number without a unit in `shows` has none on the page: say what it counts, and per what, in the `takeaway` ("Google searches a month") or, in `kpis`, the row label. Use `calc` for derived numbers instead of asking for new findings; if it cannot express one, omit it and note the gap.
 - **Tables** (`table`, `bull_bear`, `probe_log`) are read like prose. Write row names (dates aside), column names and cells in `language`, the cells as `text`. Prices and counts too: keep the value exact, add its unit and thousands separators, and name its evidence in the row's `refs`, for readers to open. Mark estimated and self-reported ones in the column name or the cell.
   - Bad: the quote "Signups 2140" in a report not in English, or a number in a row without `refs`. Good: 2,140 sign-ups, in the report's language, in a row with `"refs": ["e12"]`.
+- **Column names** say in a few plain words what the cells hold. What is true of every row is said once, in the `takeaway`; what is true of one number stands behind it in brackets: "$4,030 (to the 21st)".
+  - Bad: "Stage notes and basis" over six cells like "First month online (total revenue, per its payment processor)". Good: "What happened" over "First month online", and "Revenue per its payment processor." as the `takeaway`.
 - **One point per cell**, up to 200 characters, clear to someone who sees only the table.
   - Bad: "fast labels · no team/Android" under "Strengths and gaps". Good: "A label in under a minute" under "Good at", and "No team accounts, no Android app" under "Missing".
 - **A quote** (`e12`) prints as it stands, in its own language. Use one only where the wording is the point, such as a promise beside what happened.
@@ -250,29 +252,29 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose that recites a figure'
 ### Figure text
 
 - `title`: short takeaway phrased naturally in `language` (Rule 8; e.g., `"Search brings most of the visits"`, not `"Monthly visits chart"`), without raw numbers.
-- `takeaway`: optional (<= 200 chars); add only when `title` cannot carry the full point.
+- `takeaway`: optional (<= 200 chars), for what `title` cannot carry or what is true of every row.
 
 ### Pairing prose with figures
 
 A figure is a step in the argument: the text leads into it and goes on from it.
 
 1. The paragraph before it says what it shows, with a key number or two, and links it inline with `[fig:id]`.
-2. The figure follows, placed once as a standalone `[fig:id]` paragraph in its `figures[].chapter` (missing, duplicate, or wrong-chapter placement errors).
+2. The figure follows, placed once as a standalone `[fig:id]` paragraph in its `figures[].chapter`.
 3. The text after it says why it is so and what it means for the conclusion, without reciting the rest of its numbers.
 
 - Bad: "Visits were 4,000 in March, 9,000 in April, 21,000 in May and 48,000 in June, see [fig:visits]." `[fig:visits]` (next topic)
 - Good: "Visits have more than doubled every month since March, to 48,000 in June ([fig:visits]) [e6]." `[fig:visits]` "The climb began when the site added a page for each ingredient, which bakers find through search [e12]. A newcomer needs no known name to copy that, only the ingredient data."
 
-Link a figure the same way wherever it comes up again. Readers see a link as a number ("Fig. 4") that the page assigns in reading order, so never write figure numbers yourself.
+Link a figure the same way wherever it comes up again. The page numbers figures in reading order, so never write their numbers yourself.
 
 ## Citing evidence
 
-- Syntax: `[e12]` or `[e12, e15]`, never `[e12][e15]`. Cite every factual sentence in chapters and the five `one_pager` fields (skip transitions and common knowledge per Rule 2).
-- The server checks structure, evidence IDs, figure placement, and lengths, and refuses a score without its `score_basis` or a starter prompt outside a code block. It cannot check the numbers in your prose and `text` cells: verify those against site research yourself.
+- Syntax: `[e12]` or `[e12, e15]`, never `[e12][e15]`. Cite every factual sentence in chapters (skip transitions and common knowledge per Rule 2).
+- The server checks structure, evidence IDs, figure placement, and lengths, not the numbers in your prose and `text` cells: verify those against site research yourself.
 - In prose, paraphrase quotes into `language`.
 
 ## Language notes
 
 - English drafts: use standard money shorthand (`$53K/month`, `$1.2M/year`).
-- Chinese drafts: keep subtitles and headings within 14 characters using natural Chinese wording — no coined compounds, stiff four-character idioms, or translated clause patterns. Use standard ten-thousand and hundred-million units and full-width Chinese sentence punctuation.
-- All languages: follow the language's own register and punctuation, replace research shorthand from findings with everyday wording, and keep search terms and proper nouns (products, platforms, people) in their original spelling.
+- Chinese drafts: use natural Chinese wording in subtitles and headings: no coined compounds, stiff four-character idioms, or translated clause patterns. Use standard ten-thousand and hundred-million units and full-width Chinese sentence punctuation.
+- All languages: follow the language's own register and punctuation, and keep search terms and proper nouns (products, platforms, people) in their original spelling.

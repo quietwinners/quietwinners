@@ -4,10 +4,10 @@
 
 import { codeBlocks, type CodeFence, openingFence } from "@quietwinners/core/markdown";
 
+import { emptyCell, NUMBER_CELL_MAX, stripCitations } from "./cells.js";
 import {
   amountText,
   archivedPage,
-  CITE_CLUSTER_RE,
   CITE_WITH_SPACE_RE,
   citeGroups,
   type FigureLocation,
@@ -26,6 +26,13 @@ import {
   zhTitleRuns,
   zhWords,
 } from "./coverModel.js";
+import {
+  dateFirstTable,
+  type DatedSeries,
+  datedSeries,
+  eventColumn,
+  seriesSources,
+} from "./dated.js";
 import { adsDefinite, SHOWN_STORE_STATUSES } from "./lib/blocks.js";
 import { isReportMessage, type ReportMessage, reportText } from "./lib/copy.js";
 import {
@@ -148,6 +155,18 @@ export {
   WORD_JOINER,
   zhTitleRuns,
 };
+
+export { emptyCell, stripCitations };
+export {
+  dateFirstTable,
+  monthPosition,
+  seriesSources,
+  timelineDate,
+  type TimelineEvent,
+  timelineEvents,
+  wrappingDate,
+  writtenDates,
+} from "./dated.js";
 
 const FIG_MARKER_RE = /\[fig:([a-z0-9][a-z0-9-]*)\]/g;
 const OPENING_BRACKET_RE = /[(\uff08\u3010\u300c\u300e]/;
@@ -530,14 +549,6 @@ export function parseCiteHref(href: string): {
 
 export { citeLeadLength, coverRestArea, excerptClip, fitRows, type MarginPiles, marginPiles, type RowFit } from "../citationLayout.js";
 
-/** Text without its citation marks, for places that do not render markdown. */
-export function stripCitations(text: string): string {
-  return text
-    .replace(CITE_CLUSTER_RE, "")
-    .replace(/\s+([\u3002\uff0c\u3001\uff1b\uff1a.,;:])/g, "$1")
-    .trim();
-}
-
 /** Numbers, page titles, and total of the sources. Everything that shows a source looks it up here. */
 export interface Ledger {
   /**
@@ -844,7 +855,7 @@ export function planSpanText(span: PlanSpan, locale: ReportLocale): string {
 
 // Sources of each item of a figure, or null for the figures that do not write them per item: lines,
 // screenshots, media, and upright columns, where numbers below every column would crowd the chart
-function itemCiteLists(figure: Figure): string[][] | null {
+function itemCiteLists(figure: Figure, chart: ChartedTable | undefined): string[][] | null {
   switch (figure.type) {
     case "kpis":
       return kpiRows(figure).map((item) => [...item.source]);
@@ -867,7 +878,9 @@ function itemCiteLists(figure: Figure): string[][] | null {
     case "build_plan":
       return planItems(figure).map((item) => [...item.source]);
     case "table":
-      return figure.rows.map((_, r) => [...(figure.row_sources[r] ?? [])]);
+      return chart
+        ? chartCiteLists(figure, chart)
+        : figure.rows.map((_, r) => [...(figure.row_sources[r] ?? [])]);
     case "calc":
       // Constants, such as 12 months in a year, have no source and do not count as items
       return figure.rows.flatMap((row) =>
@@ -876,6 +889,24 @@ function itemCiteLists(figure: Figure): string[][] | null {
     default:
       return null;
   }
+}
+
+/** A table drawn as a chart, and whether the list below it gives the numbers of the chart again. */
+export interface ChartedTable {
+  series: DatedSeries;
+  listed: boolean;
+}
+
+// Sources of the dates in the list below a chart. The others have no place beside the chart, those
+// of numbers that stand in it alone among them
+function chartCiteLists(figure: Table, { series, listed }: ChartedTable): string[][] {
+  const { numbers, rows } = seriesSources(figure, series);
+  return series.rows.flatMap(({ row }, i) => {
+    if (listed) return [[...(numbers[i]?.flat() ?? []), ...(rows[i] ?? [])]];
+    return series.words === null || emptyCell(figure.rows[row]?.[series.words] ?? "")
+      ? []
+      : [rows[i] ?? []];
+  });
 }
 
 /**
@@ -887,8 +918,9 @@ function itemCiteLists(figure: Figure): string[][] | null {
 export function figureCiteLayout(
   figure: Figure,
   numbers: ReadonlyMap<string, number>,
+  chart?: ChartedTable,
 ): { title: string[]; lifted: ReadonlySet<string> } {
-  const lists = itemCiteLists(figure);
+  const lists = itemCiteLists(figure, chart);
   if (!lists)
     return {
       title: figure.type === "line" ? [...figure.source] : figureCitations(figure),
@@ -896,7 +928,8 @@ export function figureCiteLayout(
     };
   const shared = sharedCites(lists, numbers);
   const shown = new Set(lists.flat().map((id) => numbers.get(id)));
-  const level = "source" in figure ? figure.source.filter((id) => !shown.has(numbers.get(id))) : [];
+  const whole = chart ? figureCitations(figure) : "source" in figure ? figure.source : [];
+  const level = whole.filter((id) => !shown.has(numbers.get(id)));
   return { title: [...shared, ...level], lifted: new Set(shared) };
 }
 
@@ -1072,23 +1105,33 @@ export const ADS_BLOCK_ID: AdsBlockId = "ads-panel";
 // The product block, and the figure of store listings that can be split off from it
 export { hasStoreFigure, PRODUCT_BLOCK_ID, PRODUCT_STORES_ID };
 
+/** What a table is drawn as. */
+export type TableForm = "steps" | "groups" | "bars" | "line" | "timeline" | "table";
+
+type TableShape = Pick<
+  Table,
+  "steps" | "row_groups" | "columns" | "rows" | "verdict_column"
+>;
+
+const hasDates = ({ steps, row_groups: groups, columns, rows }: TableShape) =>
+  !steps && !groups && Array.isArray(columns) && Array.isArray(rows) && dateFirstTable(rows);
+
+/** The numbers of a table that is drawn as a chart; null for any other table. */
+export function tableSeries(figure: TableShape, locale: ReportLocale): DatedSeries | null {
+  return hasDates(figure) ? datedSeries(figure, locale) : null;
+}
+
 /**
- * What a table is drawn as: steps when its rows follow one another, groups when they are grouped, a
- * timeline when the first column holds dates, and a plain table otherwise.
+ * Steps when the rows of a table follow one another, groups when they are grouped. With a date in
+ * every row it is a chart for numbers over time, and a timeline when each date has one thing to say.
+ * Anything else is a plain table, whose header names the columns once.
  */
-export function tableForm(
-  figure: Pick<Table, "steps" | "row_groups" | "columns" | "rows">,
-): "steps" | "groups" | "timeline" | "table" {
+export function tableForm(figure: TableShape, locale: ReportLocale): TableForm {
   if (figure.steps) return "steps";
   if (figure.row_groups) return "groups";
-  if (
-    Array.isArray(figure.columns) &&
-    figure.columns.length >= 2 &&
-    Array.isArray(figure.rows) &&
-    dateFirstTable(figure.rows)
-  )
-    return "timeline";
-  return "table";
+  const series = tableSeries(figure, locale);
+  if (series) return series.form;
+  return hasDates(figure) && eventColumn(figure) !== null ? "timeline" : "table";
 }
 
 /** A figure by its id. Reports loaded one chapter at a time lack the figures of other chapters. */
@@ -1138,9 +1181,10 @@ export const SERIES_LABEL_KEYS: Readonly<Record<FigureSeries, ReportMessage>> = 
 
 export function figureIconKey(
   location: (Pick<FigureLocation, "id" | "form"> & { series?: FigureSeries }) | undefined,
+  locale: ReportLocale,
   figure?: Figure,
 ): FigureIconKey {
-  if (figure?.type === "table") return tableForm(figure);
+  if (figure?.type === "table") return tableForm(figure, locale);
   const form = location?.form;
   switch (form) {
     case "bars":
@@ -1880,6 +1924,8 @@ export function barsAsColumns(labels: readonly string[], order: "value" | "given
 
 // Widest cell of a first column that stays on one line (CJK characters count 2)
 const FIRST_COLUMN_NOWRAP_MAX = 18;
+// Dates are up to 19 wide, in Chinese
+const DATES_NOWRAP_MAX = 20;
 
 /**
  * Whether the first column of a table stays on one line, which it does when every cell is short. It
@@ -1892,8 +1938,15 @@ export function shortFirstColumn(cells: readonly string[]): boolean {
   );
 }
 
-// Widest cell in a column of numbers (CJK characters count 2): one line in a narrow column
-const NUMBER_CELL_MAX = 16;
+/** The same for written dates, which stay on one line in tables with few columns. */
+export function shortDates(names: readonly string[], columns: number): boolean {
+  // They have marks without a width where they may wrap, and where not
+  const shown = (name: string) => stripCitations(name).replace(/[\u200b\u2060]/g, "").trim();
+  return (
+    columns <= DATED_COLUMNS_ROOMY &&
+    names.every((name) => textWidth(shown(name)) <= DATES_NOWRAP_MAX)
+  );
+}
 
 /**
  * Columns after the first whose cells are numbers to compare: every filled one is short and has a
@@ -1913,12 +1966,6 @@ export function numberColumns({
     const numbers = filled.every((cell) => /\d/.test(cell) && textWidth(cell) <= NUMBER_CELL_MAX);
     return filled.length > 0 && numbers ? [col] : [];
   });
-}
-
-/** Whether a cell is one short line that starts with a number, like "6", "$8", or "71 photos". */
-export function leadsWithNumber(cell: string): boolean {
-  const text = stripCitations(cell).trim();
-  return /^\P{L}*\d/u.test(text) && textWidth(text) <= NUMBER_CELL_MAX;
 }
 
 /**
@@ -1978,6 +2025,46 @@ export function numberTableWidths(
     );
     return Math.min(col === 0 ? NAME_CELL_MAX : TEXT_CELL_MAX, widest) + CELL_FRAME;
   });
+}
+
+// Up to this many columns the dates of a table stay on one line
+const DATED_COLUMNS_ROOMY = 4;
+// Bounds of the least width of a column beside dates, with 25px of padding and line. In a table with
+// more columns, words have to be shorter to stay whole.
+const WORD_COLUMN_MIN = 91;
+const WORD_COLUMN_MAX = 136;
+const WORD_COLUMN_MAX_TIGHT = 118;
+const WORD_COLUMN_FRAME = 25;
+// Words with the marks around them, which stay on their line. Han and kana wrap after any character.
+const WORD_RE = /[^\s\u200b\u2e80-\u2fff\u3040-\ufeff]+/gu;
+
+/**
+ * Least widths (px) of the columns of a table of dates, which often has a column more than others:
+ * enough for the longest word in each, so that only addresses and the like break inside. `names` are
+ * the dates as written.
+ */
+export function datedTableWidths(
+  { columns, rows }: Pick<Table, "columns" | "rows">,
+  names: readonly string[],
+): number[] {
+  const max = columns.length > DATED_COLUMNS_ROOMY ? WORD_COLUMN_MAX_TIGHT : WORD_COLUMN_MAX;
+  return columns.map((name, col) => {
+    const words =
+      col === 0
+        ? names.map(longestDateLine)
+        : [name, ...rows.map((row) => row[col] ?? "")].flatMap(
+            (cell) => stripCitations(cell).match(WORD_RE) ?? [],
+          );
+    const longest = Math.max(0, ...words.map((word) => phoneCellPx(word, 14)));
+    return Math.min(max, Math.max(WORD_COLUMN_MIN, longest + WORD_COLUMN_FRAME));
+  });
+}
+
+/** The longer line of a written date that wraps after its year. */
+export function longestDateLine(name: string): string {
+  return name
+    .split(/[ \u200b]/u)
+    .reduce((a, b) => (textPx(b, 14) > textPx(a, 14) ? b : a), "");
 }
 
 /**
@@ -2316,23 +2403,6 @@ export function initialsOf(name: string): string {
   return (/\p{Script=Latin}/u.test(next) ? head + next : head).toUpperCase();
 }
 
-// `YYYY-MM`, with or without a day
-const MONTH_DAY_RE = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/;
-
-/**
- * Position of a date on a time axis, in months. `YYYY-MM` is the start of the month; a day adds the
- * part of the month that is over. Null for anything else.
- */
-export function monthPosition(date: string): number | null {
-  const match = MONTH_DAY_RE.exec(date);
-  if (!match) return null;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = match[3] ? Number(match[3]) : 1;
-  const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  return year * 12 + (month - 1) + (day - 1) / days;
-}
-
 /**
  * How many readings at the start are 0. The site was not online yet or had too few visits to
  * measure, so these months are drawn as a grey area and not as zero visits.
@@ -2410,31 +2480,6 @@ export function geoRows(geo: readonly { country: string; share: number }[]): {
   return { rows: [...geo], other: Math.max(0, Math.round((1 - listed) * 10_000) / 10_000) };
 }
 
-// Starts of a cell that read as a date: ISO dates, "Oct 1, 2026", "Q2 2026", or a year in Chinese.
-// At most DATE_TAIL_MAX characters may follow. A bare year has to fill the cell, or "2000 credits"
-// would count as a date.
-const YEAR_ONLY_RE = /^(?:19|20)\d{2}$/;
-const DATE_PREFIX_RES = [
-  /^(?:19|20)\d{2}-\d{2}(?:-\d{2})?(?!\d)/,
-  /^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(?:\d{1,2},?\s+)?(?:19|20)\d{2}(?!\d)/i,
-  /^q[1-4]\s+(?:19|20)\d{2}(?!\d)/i,
-  /^(?:19|20)\d{2}\s*\u5e74/,
-];
-const DATE_TAIL_MAX = 24;
-
-/** Whether a table lists things by date: at least two rows, each with a date in its first cell. */
-export function dateFirstTable(rows: readonly (readonly string[])[]): boolean {
-  return (
-    rows.length >= 2 &&
-    rows.every((row) => {
-      const cell = stripCitations(row[0] ?? "").trim();
-      if (YEAR_ONLY_RE.test(cell)) return true;
-      const head = DATE_PREFIX_RES.map((re) => re.exec(cell)?.[0]).find(Boolean);
-      return head !== undefined && cell.length - head.length <= DATE_TAIL_MAX;
-    })
-  );
-}
-
 /** Row indices of each group, with the groups in order of first appearance. */
 export function groupRows(groups: readonly string[]): { name: string; rows: number[] }[] {
   const out: { name: string; rows: number[] }[] = [];
@@ -2444,85 +2489,6 @@ export function groupRows(groups: readonly string[]): { name: string; rows: numb
     else out.push({ name, rows: [row] });
   });
   return out;
-}
-
-// Ways to say that a cell has no content
-const EMPTY_CELLS = new Set(["", "—", "–", "-", "none", "n/a"]);
-
-/** Whether a table cell is blank or holds only a placeholder. Citations do not count. */
-export function emptyCell(cell: string): boolean {
-  return EMPTY_CELLS.has(stripCitations(cell).trim().toLowerCase());
-}
-
-const ISO_HEAD_RE = /^((?:19|20)\d{2}-\d{2})(-\d{2})?(?!\d)/;
-
-/** A table row as an event on a timeline. */
-export interface TimelineEvent {
-  row: number;
-  /** Position in months, null unless the first cell starts with an ISO date or is a year. */
-  at: number | null;
-  /** Column the event is written in: the first filled one after the date. Each column is a lane. */
-  lane: number;
-  /** Whether it lies after the research date; null without a position. */
-  future: boolean | null;
-}
-
-/**
- * Turns a table with dates in its first column into events, earliest first; rows without a position
- * come last, in their order. `lanes` are the columns in use, from left to right.
- */
-export function timelineEvents(
-  rows: readonly (readonly string[])[],
-  runDate: string,
-): { events: TimelineEvent[]; lanes: number[] } {
-  const asOf = monthPosition(runDate);
-  const events = rows.map((row, r): TimelineEvent => {
-    const date = stripCitations(row[0] ?? "").trim();
-    const iso = ISO_HEAD_RE.exec(date);
-    const at = iso
-      ? monthPosition(`${iso[1]}${iso[2] ?? ""}`)
-      : YEAR_ONLY_RE.test(date)
-        ? monthPosition(`${date}-01`)
-        : null;
-    const lane = row.findIndex((cell, c) => c > 0 && !emptyCell(cell));
-    return {
-      row: r,
-      at,
-      lane: lane > 0 ? lane : 1,
-      future: at === null || asOf === null ? null : at > asOf,
-    };
-  });
-  events.sort((a, b) => {
-    if (a.at === null || b.at === null)
-      return a.at === b.at ? a.row - b.row : a.at === null ? 1 : -1;
-    return a.at - b.at || a.row - b.row;
-  });
-  const lanes = [...new Set(events.map((event) => event.lane))].sort((a, b) => a - b);
-  return { events, lanes };
-}
-
-const ISO_IN_TEXT_RE = /(?<!\d)(?:19|20)\d{2}-\d{2}(?:-\d{2})?(?!\d)/g;
-
-/** The date cell of a timeline row, with ISO dates in it written for readers. */
-export function timelineDate(cell: string, locale: ReportLocale): string {
-  return stripCitations(cell)
-    .trim()
-    .replace(ISO_IN_TEXT_RE, (iso) => wrappingDate(formatDate(iso, locale)));
-}
-
-// Number and unit in one piece where no space is written between them
-const glueUnits = (text: string) =>
-  text.replace(/(?<=\d)(?=\p{L})|(?<=\p{L})(?=\d)/gu, WORD_JOINER);
-
-/**
- * A written date for a cell that can be narrower than it. Dates come in one piece, which such a cell
- * would cut just anywhere, so this one has a place to wrap: between the year and the rest.
- */
-export function wrappingDate(date: string): string {
-  // Chinese, Japanese, and Korean start with the year, and Japanese has no space after it
-  const [, year, space, rest] = /^(\d{4}\u00a0?[\u5e74\ub144])(\u00a0?)(.+)$/u.exec(date) ?? [];
-  if (year && rest) return `${glueUnits(year)}${space ? " " : "\u200b"}${glueUnits(rest)}`;
-  return date.replace(/\u00a0(?=(?:de\u00a0)?\d{4}$)/u, " ");
 }
 
 // A cell with a single number, which may have a sign, a currency symbol, or a unit such as % or K
@@ -2626,17 +2592,6 @@ export function monthAxis(
 /** Estimated width of an axis label in px: 12.5 for a CJK character, 6.8 for any other. */
 export function labelWidth(text: string): number {
   return [...text].reduce((sum, ch) => sum + (/[\u2e80-\uffff]/u.test(ch) ? 12.5 : 6.8), 0);
-}
-
-/** A label that fits into `width`, in the units of `labelWidth`: a longer one ends in an ellipsis. */
-export function fitLabel(text: string, width: number): string {
-  if (labelWidth(text) <= width) return text;
-  let cut = "";
-  for (const ch of text) {
-    if (labelWidth(`${cut}${ch}…`) > width) break;
-    cut += ch;
-  }
-  return `${cut.trimEnd()}…`;
 }
 
 /** The date of a reading, without its year when the research is from the same year. */

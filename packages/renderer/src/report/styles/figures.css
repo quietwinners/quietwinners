@@ -504,6 +504,13 @@
   color: var(--rq-ink);
 }
 
+/* With a date in every row there is often a column more. Columns may get as narrow as their longest
+   word (--rq-words, from Figures.tsx) before the table scrolls, and longer addresses break. */
+.rq-table[data-dated] :is(th, td):not([data-num]) {
+  min-width: var(--rq-words, 6.5em);
+  overflow-wrap: anywhere;
+}
+
 .rq-table tr[data-hl] td {
   background: var(--rq-data-soft);
 }
@@ -1218,11 +1225,18 @@
   color: var(--rq-ink);
 }
 
-.rq-pairs-head span {
+.rq-pairs-head > span {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   overflow-wrap: anywhere;
+}
+
+/* The result that all pairs share, above the lines between them */
+.rq-pairs-head > span:nth-child(2) {
+  justify-content: center;
+  font-size: 12.5px;
+  white-space: nowrap;
 }
 
 .rq-pairs-list {
@@ -1274,14 +1288,13 @@
 }
 
 .rq-pair-label {
-  display: none;
   font-size: 12px;
   font-weight: 700;
   color: var(--rq-ink-3);
 }
 
-.rq-pair[data-rest] .rq-pair-side:first-child .rq-pair-label {
-  display: block;
+.rq-pair-side > .rq-contrast-icon {
+  display: none;
 }
 
 /* A line from one side to the other, with the result on it */
@@ -1313,9 +1326,25 @@
   white-space: nowrap;
 }
 
+/* The sides of a pair are one below the other, and the names on top become a legend of the icons */
 @container (max-width: 560px) {
   .rq-pairs-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin-bottom: 12px;
+  }
+
+  .rq-pairs-head > span:empty {
     display: none;
+  }
+
+  .rq-pairs-head > span:nth-child(2) {
+    order: 1;
+  }
+
+  .rq-pairs-list {
+    gap: 16px;
   }
 
   .rq-pair {
@@ -1323,8 +1352,27 @@
     gap: 4px;
   }
 
-  .rq-pair-label {
+  .rq-pair-side {
+    grid-template-columns: 16px minmax(0, 1fr);
+    column-gap: 9px;
+  }
+
+  .rq-pair-side > p {
+    grid-column: 2;
+  }
+
+  .rq-pair-side > .rq-contrast-icon {
     display: block;
+    grid-area: 1 / 1;
+    margin-top: 3px;
+  }
+
+  /* Two options have the same icon: the second one is hollow */
+  :is(.rq-pairs-head > span, .rq-pair > .rq-pair-side):last-child
+    .rq-contrast-icon[data-kind="dot"] {
+    fill: none;
+    stroke: var(--rq-ink-3);
+    stroke-width: 1.8;
   }
 
   .rq-pair-link {
@@ -1338,6 +1386,11 @@
   .rq-pair-link:empty,
   .rq-pair-side[data-empty] {
     display: none;
+  }
+
+  /* Nothing to see between the sides */
+  .rq-pairs[data-shared] .rq-pair-link {
+    display: contents;
   }
 
   .rq-pair[data-rest] .rq-pair-side:first-child {
@@ -2009,6 +2062,11 @@
       overflow-wrap: anywhere;
     }
 
+    /* Dates wrap after the year, which leaves more room for the numbers */
+    .rq-table-scroll[data-phone="numbers"] .rq-table[data-dated] td:first-child {
+      white-space: normal;
+    }
+
     .rq-table-scroll[data-phone="numbers"] tr > :first-child {
       --rq-cell: var(--rq-fig-bg);
       position: sticky;
@@ -2504,9 +2562,8 @@
   overflow-wrap: anywhere;
 }
 
-/* A table that starts with dates, drawn as a timeline (Timeline.tsx): a strip with one lane per
-   column of events and a zone after the research date, then a list. Like line charts, the strip
-   comes in two widths. */
+/* A table with a date and an event in each row, drawn as a timeline (Timeline.tsx): a strip with a
+   zone after the research date, then a list. Like line charts, the strip comes in two widths. */
 .rq-tl {
   display: grid;
   gap: 16px;
@@ -2544,11 +2601,6 @@
   font: 500 11.5px var(--rq-sans);
   fill: var(--rq-ink-3);
   font-variant-numeric: tabular-nums;
-}
-
-.rq-tls-lane {
-  font: 500 12.5px var(--rq-sans);
-  fill: var(--rq-ink-2);
 }
 
 .rq-tls-asof-label {
@@ -2597,38 +2649,6 @@
   font-size: 15px;
 }
 
-.rq-tl-lane {
-  display: inline-block;
-  max-width: 100%;
-  margin-right: 8px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--kind) 14%, var(--rq-card));
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 1.6;
-  color: var(--rq-ink-2);
-  vertical-align: 1px;
-}
-
-.rq-tl-meta {
-  margin-top: 2px;
-  font-size: 13px;
-  color: var(--rq-ink-2);
-}
-
-.rq-tl-name,
-.rq-tl-meta > span:first-child {
-  font-weight: 600;
-  color: var(--rq-ink-3);
-}
-
-/* Only where the date stands right before it */
-.rq-tl-name {
-  display: none;
-  font-size: 13px;
-}
-
 @container (max-width: 520px) {
   .rq-tls[data-variant="wide"] {
     display: none;
@@ -2646,8 +2666,191 @@
     font-size: 15px;
   }
 
-  .rq-tl-name {
-    display: inline;
+  /* An event that starts with a number has the date on a line of its own */
+  .rq-tl .rq-timeline-item[data-number] .rq-timeline-date {
+    display: block;
+    margin-bottom: 6px;
+    line-height: 1.55;
+    text-align: left;
+  }
+}
+
+/* A table of numbers over time (DatedChart.tsx): a chart for each column of them, with its name and
+   unit on top, then what happened on each date. The names of the columns stand once, above the list. */
+.rq-series {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.rq-series-head {
+  margin-bottom: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--rq-ink-3);
+}
+
+.rq-series-head b {
+  font-weight: 600;
+  color: var(--rq-ink-2);
+}
+
+.rq-series-axis {
+  margin-top: -12px;
+  font-size: 12.5px;
+  text-align: center;
+  color: var(--rq-ink-3);
+}
+
+.rq-series-note {
+  font-weight: 400;
+  fill: var(--rq-ink-2);
+}
+
+/* A year or a number wider than its bar goes past it on both sides, and the bar keeps its width */
+.rq-series .rq-col {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Words in place of a bar, such as "not published" */
+.rq-col-value[data-empty] {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--rq-ink-3);
+  white-space: normal;
+}
+
+.rq-series-rows {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.rq-series-rows :is(th, td) {
+  padding: 7px 0;
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.rq-series-rows :is(th, td) + :is(th, td) {
+  padding-left: 18px;
+}
+
+.rq-series-rows thead :is(th, td) {
+  padding-block: 0 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--rq-ink-3);
+}
+
+.rq-series-rows tbody tr {
+  border-top: 1px solid var(--rq-rule);
+}
+
+.rq-series-rows tbody th {
+  width: 1%;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--rq-ink-3);
+  white-space: nowrap;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.rq-series-rows [data-num] {
+  text-align: right;
+}
+
+/* As narrow as the numbers, unless there are only numbers to share the width or one has a note */
+.rq-series-rows td[data-num] {
+  width: 1%;
+  font-variant-numeric: tabular-nums;
+}
+
+.rq-series-rows td[data-num] > span:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rq-series-rows td[data-num]:has(small) {
+  min-width: 11em;
+}
+
+.rq-series-rows[data-numbers] td[data-num] {
+  width: auto;
+}
+
+.rq-series-rows small {
+  margin-left: 6px;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--rq-ink-3);
+}
+
+/* A date can rest on many sources, which would widen the figure on one line. As boxes their numbers
+   may wrap between two of them; the height is that of the pills in running text. */
+:is(.rq-series-rows, .rq-table[data-dated]) .rq-cite-run:has(> :nth-child(4)) {
+  white-space: normal;
+}
+
+:is(.rq-series-rows, .rq-table[data-dated]) .rq-cite-run:has(> :nth-child(4)) .rq-cite {
+  display: inline-block;
+  line-height: 1.24;
+}
+
+/* Eight bars side by side leave little room for their dates */
+@container (max-width: 420px) {
+  .rq-series .rq-cols {
+    gap: 6px;
+  }
+
+  .rq-series .rq-col-label {
+    font-size: 12.5px;
+  }
+}
+
+/* On phones the words of a date go below its numbers */
+@container (max-width: 520px) {
+  .rq-series-rows :is(th, td) + :is(th, td) {
+    padding-left: 12px;
+  }
+
+  .rq-series-rows td[data-num]:has(small) {
+    min-width: 0;
+  }
+
+  .rq-series-rows[data-stack] {
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr) repeat(var(--rq-values), auto);
+  }
+
+  .rq-series-rows[data-stack] :is(thead, tbody, tr) {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+  }
+
+  .rq-series-rows[data-stack] tr {
+    align-items: baseline;
+    padding: 8px 0;
+  }
+
+  .rq-series-rows[data-stack] thead tr {
+    padding: 0 0 5px;
+  }
+
+  .rq-series-rows[data-stack] tr > * {
+    width: auto;
+    min-width: 0;
+    padding-block: 0;
+  }
+
+  /* Its text does not count for the widths of the columns above it */
+  .rq-series-rows[data-stack] tr > :is(th, td):last-child {
+    grid-column: 1 / -1;
+    padding: 2px 0 0;
+    contain: inline-size;
   }
 }
 
