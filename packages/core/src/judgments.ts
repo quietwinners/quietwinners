@@ -191,12 +191,12 @@ export function failedOnServer(
  * reads the finding. Every automatic input of a server judgment has its sentence here.
  */
 export const JUDGED_WITHOUT: Readonly<Record<string, string>> = {
-  "traffic.visits": "Monthly visits could not be collected, so nothing here rests on the site's traffic.",
+  "traffic.visits": "Monthly visits weren't available, so traffic couldn't be factored in.",
   "traffic.channels":
-    "Visits by channel could not be collected, so which channel brings the most visits was not measured.",
+    "Traffic by channel wasn't available, so the top source couldn't be confirmed.",
   "search.overview":
-    "Search data could not be collected, so whether people find the site by its name or by what it does is not settled.",
-  "ads.libraries": "The ad libraries could not be read, so whether the site runs ads now is not settled.",
+    "Search data wasn't available, so branded vs. non-branded search couldn't be checked.",
+  "ads.libraries": "Ad library data wasn't available, so active ads couldn't be checked.",
 };
 
 /** The sentences for the sources in `gaps` that the answer to `question` builds on; empty when there are none. */
@@ -213,7 +213,7 @@ export function judgedWithout(
   );
   return gaps
     .filter((id) => reads.has(id))
-    .map((id) => JUDGED_WITHOUT[id] ?? `\`${id}\` could not be collected.`)
+    .map((id) => JUDGED_WITHOUT[id] ?? `\`${id}\` wasn't available.`)
     .join(" ");
 }
 
@@ -240,7 +240,7 @@ export function notJudged(
   return [...questions].map(([question, level]) => ({
     question,
     level,
-    statement: `Not judged. ${judgedWithout(reg, question, level, gaps) || JUDGED_WITHOUT[gaps[0]!]}`,
+    statement: `Not enough data. ${judgedWithout(reg, question, level, gaps) || JUDGED_WITHOUT[gaps[0]!]}`,
   }));
 }
 

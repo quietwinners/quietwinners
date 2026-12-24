@@ -154,7 +154,7 @@ export const JA_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.knowledgeStatus.idea": "アイデア",
   "workspace.playbooks.knowledgeStatus.has_cases": "経験則",
   "workspace.playbooks.knowledgeStatus.proven": "実証済み",
-  "workspace.playbooks.knowledgeStatus.contested": "見解の相違あり",
+  "workspace.playbooks.knowledgeStatus.contested": "議論あり",
   "workspace.playbooks.knowledgeStatus.superseded": "差し替え済み",
   "workspace.playbooks.updatedOn": "{date}更新",
   "workspace.playbooks.listSeparator": "、",

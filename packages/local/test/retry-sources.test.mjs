@@ -303,7 +303,7 @@ describe("a judgment whose source failed", () => {
     assert.equal(out.type, "ok");
     assert.deepEqual([state.judged, state.charged, out.value.charged_credits], [[], [], 0]);
     const [primary] = out.value.findings;
-    assert.deepEqual([primary.status, primary.statement], ["uncertain", `Not judged. ${JUDGED_WITHOUT["traffic.channels"]}`]);
+    assert.deepEqual([primary.status, primary.statement], ["uncertain", `Not enough data. ${JUDGED_WITHOUT["traffic.channels"]}`]);
   });
 
   it("has a sentence for every source of the server's own that a judgment reads", () => {
