@@ -170,8 +170,7 @@ const INNER_CAPITAL = /\p{Ll}\p{Lu}/u;
 
 /**
  * An address or a name as a platform is best asked for it. Quotes ask for posts with exactly these
- * words. They go where a search without them mostly finds other things, and nowhere they would leave
- * out posts about the site.
+ * words. They go where they bring clearly more posts about the site, and not where they leave some out.
  */
 function queryFor(platform: MentionPlatform, by: MentionTerm, words: string): string {
   const quoted = `"${words}"`;
@@ -182,7 +181,7 @@ function queryFor(platform: MentionPlatform, by: MentionTerm, words: string): st
       if (by === "address") return quoted;
       return INNER_CAPITAL.test(words) ? words.toLowerCase() : words;
     case "tiktok":
-      // An address by itself finds few videos, most of them about something else. Names do as well either way
+      // Without quotes, few of the videos it finds give the address. Names do as well either way
       return by === "address" ? quoted : words;
     case "hacker_news":
       // A single word also finds longer words that start with it. In quotes, the words of a longer name

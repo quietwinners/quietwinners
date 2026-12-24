@@ -65,7 +65,10 @@ function ports({ posts = {}, down = {}, check = { isSite: true, first: null }, a
       },
       search: async (searches) => {
         asked.push(...searches.map(({ platform, by, words }) => `${platform} ${by} ${words}`));
-        for (const { platform, query } of searches) sent[platform].push(query);
+        for (const { platform, query, since } of searches) {
+          sent[platform].push(query);
+          assert.equal(since, SINCE);
+        }
         return searches.map(({ platform, words }) => {
           if (down[platform]) return { status: "failed", records: [], reason: down[platform] };
           const records = posts[`${platform} ${words}`] ?? [];
@@ -193,14 +196,14 @@ describe("searches for posts about the site", () => {
       const found = await collectSiteMentions(subjectOf("quimble.example", visitOf({ brand })), p, { since: SINCE });
       return { sent, found };
     };
-    const { sent, found } = await sentFor("QuimbleBox", { name: 'Deep "Focus": Timer', seller: "Jane McDoe" });
-    const terms = ["quimble.example", "QuimbleBox", "Deep Focus Timer", "Jane McDoe"];
+    const { sent, found } = await sentFor("QuimbleBox", { name: 'Deep "Focus": Timer', seller: "Ren\u00e9Acme \u201cLabels\u201d" });
+    const terms = ["quimble.example", "QuimbleBox", "Deep Focus Timer", "Ren\u00e9Acme Labels"];
     assert.deepEqual(sent, {
-      reddit: ['"quimble.example"', "quimblebox", "Deep Focus Timer", "jane mcdoe"],
+      reddit: ['"quimble.example"', "quimblebox", "Deep Focus Timer", "ren\u00e9acme labels"],
       x: terms,
       youtube: terms,
-      tiktok: ['"quimble.example"', "QuimbleBox", "Deep Focus Timer", "Jane McDoe"],
-      hacker_news: ["quimble.example", '"QuimbleBox"', "Deep Focus Timer", "Jane McDoe"],
+      tiktok: ['"quimble.example"', "QuimbleBox", "Deep Focus Timer", "Ren\u00e9Acme Labels"],
+      hacker_news: ["quimble.example", '"QuimbleBox"', "Deep Focus Timer", "Ren\u00e9Acme Labels"],
     });
     // The agent is told the words, the same for every platform
     assert.deepEqual(
@@ -209,7 +212,7 @@ describe("searches for posts about the site", () => {
     );
     assert.match(
       found.statement,
-      /for quimble\.example, the name QuimbleBox, the app name Deep Focus Timer and the seller Jane McDoe on Reddit, X, YouTube, TikTok and Hacker News\./,
+      /for quimble\.example, the name QuimbleBox, the app name Deep Focus Timer and the seller Ren\u00e9Acme Labels on Reddit, X, YouTube, TikTok and Hacker News\./,
     );
     // An app or seller of one word goes like a name of one word
     const short = (await sentFor("Deep Work", { name: "Quimble", seller: "NORTHWICK CO., LTD." })).sent;
