@@ -451,7 +451,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
       .map((q, idx) =>
         registry.questions.has(q)
           ? null
-          : { path: `questions[${idx}]`, problem: `unknown question id "${q}"` },
+          : { path: `questions[${idx}]`, problem: `unknown research item id "${q}"` },
       )
       .filter((p): p is { path: string; problem: string } => p !== null);
     if (unknownProblems.length > 0 || rawQuestions.length === 0) {
@@ -459,7 +459,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         fields:
           unknownProblems.length > 0
             ? unknownProblems
-            : [{ path: "questions", problem: "at least one question is required" }],
+            : [{ path: "questions", problem: "at least one research item is required" }],
       });
     }
 
@@ -538,7 +538,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
       const check = nextStep("CHECK_TASK", { task_id: routed.taskId });
       const msgParts: string[] = [check.message];
       if (completedCount > 0) {
-        msgParts.push(`${completedCount} answered question(s) are already saved to local site research.`);
+        msgParts.push("What the other providers answered is already saved to local site research.");
       }
       if (partialFailures.length > 0) {
         const failureSummary = partialFailures

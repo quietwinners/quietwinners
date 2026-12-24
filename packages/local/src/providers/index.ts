@@ -206,7 +206,7 @@ export async function routeQuestionsAcrossProviders(
       tier: "free",
       code: "INVALID_ARGUMENTS",
       retryable: false,
-      message: "At least one question is required to fetch site data.",
+      message: "At least one research item is required to fetch site data.",
     };
   }
 

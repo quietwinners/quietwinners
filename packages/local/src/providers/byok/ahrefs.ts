@@ -418,7 +418,7 @@ export class AhrefsProvider implements DataSourceProvider {
           question,
           status: "not_applicable",
           chargedCredits: 0,
-          summary: `${this.displayName} does not support question "${question}".`,
+          summary: `${this.displayName} does not support research item "${question}".`,
         });
       }
     }

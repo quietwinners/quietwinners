@@ -226,7 +226,7 @@ export function validateProviderQuestionOverrides(
     if (knownQuestions && !knownQuestions.has(question)) {
       problems.push({
         path: `questionOverrides.${question}`,
-        problem: `unknown question id "${question}"`,
+        problem: `unknown research item id "${question}"`,
       });
       continue;
     }
@@ -241,7 +241,7 @@ export function validateProviderQuestionOverrides(
     if (!target.supportsQuestion(question)) {
       problems.push({
         path: `questionOverrides.${question}`,
-        problem: `provider "${target.id}" (${target.displayName}) does not support question "${question}"`,
+        problem: `provider "${target.id}" (${target.displayName}) does not support research item "${question}"`,
       });
     }
   }
@@ -355,7 +355,7 @@ export async function routeProviderFetch(
       tier: "free",
       code: "INVALID_ARGUMENTS",
       retryable: false,
-      message: "At least one question is required to fetch site data.",
+      message: "At least one research item is required to fetch site data.",
     };
   }
 
@@ -374,7 +374,7 @@ export async function routeProviderFetch(
       code: "INVALID_ARGUMENTS",
       retryable: false,
       message:
-        "Requested questions resolve to different questionOverrides providers; group or split questions per provider using resolveProviderCandidates before calling routeProviderFetch.",
+        "The requested research items resolve to different questionOverrides providers; group or split them per provider using resolveProviderCandidates before calling routeProviderFetch.",
     };
   }
 
@@ -388,14 +388,14 @@ export async function routeProviderFetch(
         tier: "custom",
         code: "INVALID_ARGUMENTS",
         retryable: false,
-        message: `Explicit question override points to unknown provider "${sharedOverrideId}". Check the provider ID or remove the override in ${keysFile}.`,
+        message: `A provider override points to unknown provider "${sharedOverrideId}". Check the provider ID or remove the override in ${keysFile}.`,
       };
     }
     const unsupported = request.questions.filter((q) => !target.supportsQuestion(q));
     const refused = request.questions.filter((q) => !providerAnswers(target, q, request.params));
     if (refused.length > 0) {
       const what = unsupported.length
-        ? `question(s): ${unsupported.join(", ")}`
+        ? unsupported.join(", ")
         : `${refused.join(", ")} with ${Object.keys(request.params ?? {}).join(", ")}`;
       return {
         status: "error",
@@ -403,7 +403,7 @@ export async function routeProviderFetch(
         tier: target.tier,
         code: "INVALID_ARGUMENTS",
         retryable: false,
-        message: `Explicit question override "${target.id}" (${target.displayName}) does not support ${what}. Update or remove the override in ${keysFile}.`,
+        message: `Provider override "${target.id}" (${target.displayName}) does not support ${what}. Update or remove the override in ${keysFile}.`,
       };
     }
     if (!target.isConfigured()) {

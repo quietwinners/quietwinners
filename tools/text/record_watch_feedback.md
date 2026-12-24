@@ -55,7 +55,7 @@ Optional `diff_type` string (such as `pricing_promo_detected` or `sitemap_surge`
 
 ### scope_json.question
 
-Optional registry question id or `pricing` key to match.
+Optional research item id or `pricing` key to match.
 
 ### scope_json.min_impact_score
 

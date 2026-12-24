@@ -121,8 +121,9 @@ describe("required questions without an answer", () => {
     assert.deepEqual([checked.ok, checked.errors], [true, []]);
     const [first, ...others] = checked.warnings;
     assert.equal(first.code, "QUESTIONS_UNANSWERED");
-    assert.ok(first.problem.startsWith(`Required questions without a current answer: ${gaps.missing.length} of ${gaps.required} (`), first.problem);
-    assert.ok(first.problem.includes(gaps.missing[0]) && /and \d+ more\)/.test(first.problem), first.problem);
+    assert.ok(first.problem.startsWith(`Research items without a current answer: still open: ${gaps.missing[0]}`), first.problem);
+    assert.match(first.problem, /and \d+ more\./);
+    assert.doesNotMatch(first.problem, /\d+ of \d+/);
     assert.ok(!first.problem.includes("stack.fingerprint"), first.problem);
     const codes = others.map(({ code }) => code);
     assert.ok(codes.includes("SOFT_LIMIT_EXCEEDED") && !codes.includes("QUESTIONS_UNANSWERED"), codes.join());

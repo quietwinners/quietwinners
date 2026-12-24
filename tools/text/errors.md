@@ -94,11 +94,11 @@ This plan hit its credit cap; ask the user whether to raise it using `confirm_te
 
 ## QUESTION_NOT_IN_PLAN
 
-That question or judgment is outside this plan's scope; check `get_site_research` for the active scope or plan a wider teardown via `plan_teardown`.
+That research item or judgment is outside this plan's scope; check `get_site_research` for the active scope or plan a wider teardown via `plan_teardown`.
 
 ## ALREADY_ANSWERED
 
-This question already has an answer, shown in `current`. If yours is better, resend it with the `version` given there as `base_version` to replace that answer; otherwise drop yours.
+This research item already has an answer, shown in `current`. If yours is better, resend it with the `version` given there as `base_version` to replace that answer; otherwise drop yours.
 
 ## SOURCE_UNAVAILABLE
 
@@ -110,7 +110,7 @@ This automatic source was already retried as often as one plan allows (`items_li
 
 ## JUDGMENT_INPUTS_MISSING
 
-Answers this judgment needs from you are still missing, so nothing was charged. Record the questions in `missing` first, then call `run_site_judgment` again.
+Answers this judgment needs from you are still missing, so nothing was charged. Record the research items in `missing` first, then call `run_site_judgment` again.
 
 ## JUDGMENT_RUN_LIMIT_REACHED
 
@@ -182,7 +182,7 @@ Unlinking the last project on a non-pinned watch needs an explicit choice. Ask t
 
 ## WATCH_QUESTION_FREQUENCY_NOT_ALLOWED
 
-This question cannot run on the requested watch schedule. Check `watch_detect` and `max_frequency` in the error data; `host_ai_only` questions are checked by your own AI instead of recurring cloud schedules.
+This research item cannot run on the requested watch schedule. Check `watch_detect` and `max_frequency` in the error data; `host_ai_only` ones are checked by your own AI instead of recurring cloud schedules.
 
 ## WATCH_LOCAL_PROJECT_NOT_ALLOWED
 
