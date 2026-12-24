@@ -121,7 +121,7 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 107 questions, blocks, watch metadata, and 23 tools", () => {
     assert.equal(reg.questions.size, 107);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "9.0.0");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "8.0.0");
     assert.equal(MCP_CONTRACT.tools.length, 23);
     assert.equal(MCP_TOOL_NAMES.length, 23);
     assert.equal(MCP_ERROR_CODES.length, 46);
