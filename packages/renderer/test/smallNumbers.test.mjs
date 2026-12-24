@@ -4,7 +4,8 @@ import test from "node:test";
 
 import { amountText, compactNumber, joinAmount } from "../dist/report/coverModel.js";
 import { formatDecimal, formatMoney, fractionDigits } from "../dist/report/lib/format.js";
-import { purchaseRange, storePrice } from "../dist/report/model.js";
+import { formatShare, purchaseRange, storePrice } from "../dist/report/model.js";
+import { channelParts } from "../dist/report/Traffic.js";
 import { printed } from "./printed.mjs";
 
 const plain = (text) => text.replace(/\u00a0/g, " ");
@@ -154,4 +155,53 @@ test("prices in app stores stay as they are", () => {
   const app = (price_amount, extra) => ({ price_amount, currency: "USD", ...extra });
   assert.deepEqual([0, 0.99, 2.5, 4].map((price) => storePrice(app(price), "en")), ["Free", "$0.99", "$2.50", "$4"]);
   assert.equal(purchaseRange(app(null, { in_app_purchase_range: { low: 0.5, high: 99.99 } }), "en"), "$0.50\u2013$99.99 per item");
+});
+
+test("a share too small for one decimal is less than 0.1%, and only nothing at all is 0%", () => {
+  const shares = [0, 0.0001, 0.03, 0.0499, 0.05, 0.4, 1.6, 9.96, 57.6];
+  for (const [language, tiny, expected] of [
+    ["en", "<0.1%", ["0.1%", "0.4%", "1.6%", "10%", "58%"]],
+    ["zh-CN", "<0.1%", ["0.1%", "0.4%", "1.6%", "10%", "58%"]],
+    ["zh-TW", "<0.1%", ["0.1%", "0.4%", "1.6%", "10%", "58%"]],
+    ["ja", "<0.1%", ["0.1%", "0.4%", "1.6%", "10%", "58%"]],
+    ["ko", "<0.1%", ["0.1%", "0.4%", "1.6%", "10%", "58%"]],
+    ["es", "<0,1 %", ["0,1 %", "0,4 %", "1,6 %", "10 %", "58 %"]],
+    ["pt-BR", "<0,1%", ["0,1%", "0,4%", "1,6%", "10%", "58%"]],
+  ])
+    assert.deepEqual(
+      shares.map((share) => plain(formatShare(share, language))),
+      [language === "es" ? "0 %" : "0%", tiny, tiny, tiny, ...expected],
+      language,
+    );
+});
+
+test("the channel mix and a share figure keep their smallest parts", () => {
+  const mix = channelParts(
+    [
+      { channel: "direct", share: 0.61 },
+      { channel: "search", share: 0.36 },
+      { channel: "search_organic", share: 0.3597 },
+      { channel: "search_paid", share: 0.0003 },
+      { channel: "social", share: 0.002 },
+      { channel: "mail", share: 0.0001 },
+    ],
+    "en",
+  );
+  assert.deepEqual(
+    mix.map((part) => part.note),
+    [undefined, "Includes Organic search 36%, Paid search <0.1%", "Includes Social 0.2%, Email <0.1%"],
+  );
+
+  const stars = textOf({
+    type: "share",
+    fig_id: "stars",
+    title: "Stars",
+    status: "verified",
+    items: [
+      { label: "5 stars", share: 99.97, source: [] },
+      { label: "4 stars", share: 0.03, source: [] },
+      { label: "3 stars", share: 0, source: [] },
+    ],
+  });
+  assert.match(stars, /5 stars\|100%\|4 stars\|&lt;0\.1%\|3 stars\|0%/);
 });

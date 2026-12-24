@@ -2271,8 +2271,12 @@ export function shareForm(shares: readonly number[]): "donut" | "bar" {
   return shares.length >= 2 && shares.length <= DONUT_MAX_PARTS ? "donut" : "bar";
 }
 
-/** A percentage, whole from 10 on and with one decimal below: "55%", "1.6%". */
+/**
+ * A percentage, whole from 10 on and with one decimal below: "55%", "1.6%". What one decimal cannot
+ * hold is "<0.1%", so that only nothing at all is 0%.
+ */
 export function formatShare(percent: number, locale: ReportLocale): string {
+  if (percent > 0 && percent < 0.05) return `<${formatPercent(0.1, locale, 1)}`;
   const value = percent >= 10 ? Math.round(percent) : Math.round(percent * 10) / 10;
   return formatPercent(value, locale, 1);
 }
