@@ -156,7 +156,7 @@ Optional brief subtitle.
 
 ### content.proof
 
-Real-world sites, cases, or studies observed. Each row should stand alone and carry verbatim `quotes` from `sources`, or name the report it rests on in `data_sources`. Active `tactic` needs at least one such row unless `my_notes.runs` supplies own-run evidence.
+Real-world sites, cases, or studies observed. Each row should stand alone. Quote every public page it draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`. Active `tactic` needs at least one row with either, unless `my_notes.runs` supplies own-run evidence.
 
 ### content.proof[].subject
 
@@ -168,7 +168,7 @@ Observed site, product, or study name.
 
 ### content.proof[].metric
 
-Optional short metric specific to this tactic, never overall unrelated site traffic. Without a result, leave it out.
+Optional short result of this tactic, such as `Sign-ups +34% in six weeks`, never overall site traffic. Without one, leave it out; never write `Not measured`.
 
 ### content.proof[].takeaway
 

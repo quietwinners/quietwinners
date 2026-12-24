@@ -202,7 +202,7 @@ Proof outcome.
 
 ### patch.set_proof[].metric
 
-Tactic metric.
+Short result of this tactic. Without one, leave it out; never write `Not measured`.
 
 ### patch.set_proof[].takeaway
 

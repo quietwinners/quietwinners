@@ -88,13 +88,11 @@ Write as an experienced builder sharing practical notes with a peer who never sa
 | `title` | Standalone, reusable title drafted freshly from this language's body: one move (with scope, purpose, or boundary when helpful), or the targeted truth on a `claim_check` |
 | `summary` | Method and one observed result taken from `proof` (or `my_notes.runs`), or, when none is known, the method and who does it; on a `claim_check`, what to look at or do instead |
 | `at_a_glance` | `best_for` (required, one sentence) and optional `skip_if` (only when there is a clear cutoff; hidden on the page, used for matching) |
-| `conditions` | Extra cash, cadence, people, and time to results |
 | `proof` | What happened on real sites, studies, or platform rules (`reference` when no result was reported), with `quotes`, optional `when` (if the event date differs from `published_at`), and, for the few cases that need one, a `caveat` (see below) |
 | `claim_verdict` | `claim_check` only: `statement` (the common belief), `verdict`, `reasoning` (using only facts backed by `proof` or `comparison_table`), and optional `exceptions` (only when stated in the source) |
 | `how_to` | Optional `prerequisites` (only when specific tools, accounts, or permissions are required) and ordered `steps` (one step if one suffices; optional `caution` and optional `examples`) |
 | `why_it_works` | Optional; include only when the source explains why, paired with verbatim `why_it_works_quotes` |
 | `comparison_table` | Use it whenever one case, main or supporting, holds three or more pairs of numbers (before and after, version A and B, a site and its industry average; prices and terms count) or compares three or more options on two or more metrics: readers compare those far faster in a table than in a sentence. One table per entry, the longer list in rows. `summary`, `takeaway`, and `caveat` then name only the headline pair; every other number stays in the table. Skip it for one or two pairs, or for lifts with no baseline |
-| `flow` | Optional; only when the source lays out a real multi-stage funnel or loop |
 | `conflicts` | Optional; opposing sources on the tactic, with `side_a_quotes` and `side_b_quotes` |
 | `sources[].note` | AI-facing provenance notes only (such as commercial interest, a login wall, or how reliable the source is); never shown on the page |
 | `my_notes` | Separate personal layer (never in the body): project-tailored `step_notes`, user-product examples, `first_test`, and first-party `runs` |
@@ -122,11 +120,11 @@ Write as an experienced builder sharing practical notes with a peer who never sa
    - Write `why_it_works` only when the source explains why (with `why_it_works_quotes`).
    - Do not write `first_test` during intake; write `my_notes.first_test` only when the user asks to try the tactic on their product.
    - Omit a step's `detail` when its `title` already says enough.
-4. **Stay honest and self-contained**: credit a tactic for a number only when the source does; when metrics stayed flat or several changes ran together, report what happened before and after without claiming cause. Every `proof` row must stand on its own (who they are, what they did, and before/after merged per site, without internal version names like "v7"), and the sentence that reports something also says who said it and how many people. Put the year of a test in `when` if it is older than the post. No to-dos.
+4. **Stay honest and self-contained**: credit a tactic for a number only when the source does; when metrics stayed flat or several changes ran together, report what happened before and after without claiming cause. Every `proof` row must stand on its own (who they are, what they did, and before/after merged per site, without internal version names like "v7"), and the sentence that reports something also says who said it and how many people. No to-dos.
 
 ### `caveat`: one concrete fact, or nothing
 
-A reader who knows who did what, what the number was, and what else happened then can weigh a case without help: put all of that in `takeaway`. `caveat` is for one fact that changes how someone would use the tactic. Most cases have none, so leave it out.
+Put who did what, the number, and what else happened then in `takeaway`: a reader who has that can weigh the case. `caveat` is for one fact that changes how someone would use the tactic, and most cases have none.
 
 Never write a sentence, or the tail of one, that only says the evidence is thin, in `summary`, `takeaway`, `metric`, `caveat`, or anywhere else: a few people's own words, not true of everyone, cause unproven, effect not measured or published. The page already marks a `draft` as one. When a claim goes further than its source, reword the claim.
 
@@ -178,7 +176,7 @@ Write like a teammate, not a marketing deck:
 
 Grade the core conclusion, not the best source on the page. Keep pure `L5` tactics in `draft`. A `claim_check` with only `L4` or `L5` sources stays in `draft` until it has two of them.
 
-Each source needs a unique `ref`, `author`, `publisher`, `url` (or `null` with `locator`), `published_at` (or `null` with `date_note`), and `verified_at`. Readers see its `title`: copy it from the page (or the first line of a post that has none), leave it out when you cannot, and never make one up from the URL.
+Readers see a source's `title`: copy it from the page (or the first line of a post that has none), leave it out when you cannot, and never make one up from the URL.
 
 **Primary sources.** Cite where the evidence first appeared. An AI summary, a chat export, or notes about someone else's article point to that article: open it and cite it, never the summary. A published retelling (a digest, roundup, curated test library, or news write-up) points to an original: open it and take the numbers, quotes, and the author's own conclusions from there. Where the two differ, the original wins. If the original cannot be opened, cite the retelling at no higher than `L4` and name what it retells in `sources[].note`. The user's own results stay first-party sources in `my_notes.runs`.
 
@@ -320,7 +318,7 @@ Then open the source again for the last check:
    - it is no stronger than the page: `a few` stays a few, one site's story stays that site's story, and a guess (`I think`, `maybe`, `likely`) is told as a guess, with whose it is;
    - what the author advises is told as advice, never as something a site did or measured;
    - a result on the same page that points the other way is in the entry too;
-   - any official rule of a platform, card network, or app store states all conditions and exceptions completely (price increases vs. decreases, all duration options, monthly vs. annual billing, and eligibility restrictions);
-   - every quote's `ref` points to the exact page where that verbatim sentence appears, and a fact from another page has that page in `sources`.
+   - any official rule states every condition and exception;
+   - a fact from another page has that page in `sources`.
 
-   `examples` in the body have no source behind them, so they claim nothing about a real site and give the user's own product no figure the user did not supply. Sample figures belong to a made-up product; user-product examples belong in `my_notes`.
+   `examples` in the body have no source behind them, so they claim nothing about a real site and give the user's own product no figure the user did not supply.

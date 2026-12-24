@@ -148,7 +148,7 @@ Optional brief subtitle.
 
 ### content.proof
 
-Real-world proof rows with verbatim `quotes` from `sources`, or the report they rest on named in `data_sources`.
+Real-world proof rows. Quote every public page a row draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`.
 
 ### content.proof[].subject
 
@@ -160,7 +160,7 @@ Proof outcome.
 
 ### content.proof[].metric
 
-Tactic metric.
+Short result of this tactic. Without one, leave it out; never write `Not measured`.
 
 ### content.proof[].takeaway
 
