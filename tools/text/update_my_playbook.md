@@ -52,7 +52,7 @@ Current `base_version` from `get_my_playbooks`. Required for `evolve`, `rollback
 
 ### title
 
-Optional updated display title, drafted freshly from the body. Write it in the language the user is using in this chat.
+Optional updated display title, drafted freshly from the body. Write it in the language the playbook is already in; for a new fork, in the language the user is using in this chat.
 
 ### custom_tags
 
@@ -60,7 +60,7 @@ Optional replacement list of up to 20 personal custom tags.
 
 ### summary
 
-Optional updated plain-prose summary without raw source URLs. Write it in the language the user is using in this chat.
+Optional updated plain-prose summary without raw source URLs. Write it in the language the playbook is already in; for a new fork, in the language the user is using in this chat.
 
 ### applies_to
 
@@ -76,7 +76,7 @@ Optional list of BCP 47 language tags (such as en or zh-Hans).
 
 ### content
 
-Full rebuilt general playbook body for `fork` (alternative to `patch`). Never put private product details here; put those in `my_notes`. Write it in the language the user is using in this chat.
+Full rebuilt general playbook body for `fork` (alternative to `patch`). Never put private product details here; put those in `my_notes`. Write a new fork in the language the user is using in this chat, and a `fork` into an existing entry in the language that entry is already in.
 
 ### content.entry_kind
 
@@ -460,7 +460,7 @@ How the edit alters meaning, setting `version_label`: `wording` (keeps label), `
 
 ### change_reason
 
-Concise explanation in the user's language of why the playbook changed, appended to `content.history` and naming playbooks by title rather than id. Required for `evolve`, `archive`, and `fork` into an existing entry.
+Concise explanation of why the playbook changed, in the language the playbook is already in, appended to `content.history` and naming playbooks by title rather than id. Required for `evolve`, `archive`, and `fork` into an existing entry.
 
 ### patch
 

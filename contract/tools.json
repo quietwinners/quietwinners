@@ -13168,7 +13168,7 @@
               "minimum": 1
             },
             "title": {
-              "description": "Optional updated display title, drafted freshly from the body. Write it in the language the user is using in this chat.",
+              "description": "Optional updated display title, drafted freshly from the body. Write it in the language the playbook is already in; for a new fork, in the language the user is using in this chat.",
               "type": "string",
               "minLength": 1
             },
@@ -13184,7 +13184,7 @@
               }
             },
             "summary": {
-              "description": "Optional updated plain-prose summary without raw source URLs. Write it in the language the user is using in this chat.",
+              "description": "Optional updated plain-prose summary without raw source URLs. Write it in the language the playbook is already in; for a new fork, in the language the user is using in this chat.",
               "type": "string",
               "minLength": 1
             },
@@ -13216,7 +13216,7 @@
               "additionalProperties": false
             },
             "content": {
-              "description": "Full rebuilt general playbook body for `fork` (alternative to `patch`). Never put private product details here; put those in `my_notes`. Write it in the language the user is using in this chat.",
+              "description": "Full rebuilt general playbook body for `fork` (alternative to `patch`). Never put private product details here; put those in `my_notes`. Write a new fork in the language the user is using in this chat, and a `fork` into an existing entry in the language that entry is already in.",
               "type": "object",
               "properties": {
                 "entry_kind": {
@@ -14080,7 +14080,7 @@
               ]
             },
             "change_reason": {
-              "description": "Concise explanation in the user's language of why the playbook changed, appended to `content.history` and naming playbooks by title rather than id. Required for `evolve`, `archive`, and `fork` into an existing entry.",
+              "description": "Concise explanation of why the playbook changed, in the language the playbook is already in, appended to `content.history` and naming playbooks by title rather than id. Required for `evolve`, `archive`, and `fork` into an existing entry.",
               "type": "string",
               "minLength": 3
             },
