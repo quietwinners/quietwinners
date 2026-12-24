@@ -47,7 +47,7 @@
   line-clamp: 13;
 }
 
-.rq-flat .rq-src-trail .rq-pop-quote {
+.rq-flat .rq-src-trail .rq-pop-quote[data-post] {
   white-space: pre-line;
 }
 
