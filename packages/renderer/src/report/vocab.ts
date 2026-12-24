@@ -6,7 +6,6 @@ import { isReportMessage, type ReportMessage, reportText } from "./lib/copy.js";
 import { REPORT_LANGUAGES } from "./lib/langs.js";
 import type {
   ChapterKey,
-  CheckResult,
   FigureStatus,
   Qualifier,
   ReportDocument,
@@ -262,13 +261,6 @@ export const VERDICT_COPY: Record<VerdictLevel, Bilingual> = {
   none: b("verdict.none"),
   stopped: b("verdict.stopped"),
   not_tried: b("verdict.not_tried"),
-};
-
-/** Whether a claim held up when it was checked. */
-export const CHECK_COPY: Record<CheckResult, Bilingual> = {
-  match: b("check.match"),
-  mismatch: b("check.mismatch"),
-  untested: b("check.untested"),
 };
 
 /**

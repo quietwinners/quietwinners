@@ -6325,7 +6325,7 @@
                     "pattern": "^[a-z][a-z0-9-]{0,39}$"
                   },
                   "kind": {
-                    "description": "Figure type: `table`, `kpis` (metric cards), `bars` (horizontal bars), `line` (trend), `share` (2-7 parts ring chart), `change` (two-column before/after), `calc` (left-to-right arithmetic with 2-4 single-number `rows`, 1-3 `ops`, and figure-level `result`), `quotes` (quote cards via `refs`), `bull_bear` (two-column contrast via `relation`, optional row `result`), `probe_log` (hands-on log with row `result`), `build_plan` (roadmap of 3-8 rows with `step` and `time`, plus `not_in_first`), `screenshot` or `media` (saved images and files via `refs`), or `data_block` (server block via `block`).",
+                    "description": "Figure type: `table`, `kpis` (metric cards), `bars` (horizontal bars), `line` (trend), `share` (2-7 parts ring chart), `change` (two-column before/after), `calc` (left-to-right arithmetic with 2-4 single-number `rows`, 1-3 `ops`, and figure-level `result`), `quotes` (quote cards via `refs`), `bull_bear` (two-column contrast via `relation`), `probe_log` (hands-on steps, each with what came out), `build_plan` (roadmap of 3-8 rows with `step` and `time`, plus `not_in_first`), `screenshot` or `media` (saved images and files via `refs`), or `data_block` (server block via `block`).",
                     "type": "string",
                     "enum": [
                       "table",
@@ -6440,15 +6440,6 @@
                             "not_tried"
                           ]
                         },
-                        "result": {
-                          "description": "Outcome for each `probe_log` or `bull_bear` row (`match`, `mismatch`, or `untested`): whether the hands-on step matched the page claim in `probe_log`, or the check outcome for that pair in `bull_bear`. Omit for other kinds.",
-                          "type": "string",
-                          "enum": [
-                            "match",
-                            "mismatch",
-                            "untested"
-                          ]
-                        },
                         "step": {
                           "description": "Step type for each `build_plan` row: `work` (active implementation), `wait` (waiting period), or `gate` (approval or outside prerequisite). Omit for other kinds.",
                           "type": "string",
@@ -6498,7 +6489,7 @@
                     }
                   },
                   "relation": {
-                    "description": "Two-column contrast framing for `bull_bear` figures: `claim_vs_record`, `promise_vs_terms`, `for_vs_against`, `can_vs_cannot`, or `option_vs_option`. Omit for other kinds.",
+                    "description": "Two-column contrast framing for `bull_bear` figures: `claim_vs_record`, `promise_vs_terms`, `for_vs_against`, `can_vs_cannot`, or `option_vs_option`. Draw the first two only where the sides clash in several points: a claim that holds up, or a number that is nearly the same, needs no figure. Omit for other kinds.",
                     "type": "string",
                     "enum": [
                       "claim_vs_record",

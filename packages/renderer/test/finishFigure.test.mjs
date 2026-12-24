@@ -265,22 +265,23 @@ test("a header written for the row labels is one mistake of the figure, not one 
   assert.deepEqual(refused(draft("table", labelled.slice(0, 1))), ["figures[0].rows[0].cells FIGURE_CONTRACT"]);
 });
 
-test("a test log checks every step, and a contrast pairs its two sides row by row", () => {
+test("a test log is a table of steps, and a contrast pairs its two sides row by row", () => {
   const log = done(
-    draft("probe_log", [["Sign up", ["No card needed"], { result: "match" }], ["Export", ["Skipped"]]], {
+    draft("probe_log", [["Sign up", ["No card needed"]], ["Export", ["Needs a card"]]], {
       columns: ["What happened"],
     }),
   );
-  assert.deepEqual([log.steps, log.checks], [true, ["match", "untested"]]);
+  assert.deepEqual([log.type, log.steps], ["table", true]);
+  assert.deepEqual(log.rows, [["Sign up", "No card needed"], ["Export", "Needs a card"]]);
 
   const contrast = done(
-    draft("bull_bear", [["Price", ["Free forever", "Pro is $19"], { result: "mismatch" }]], {
+    draft("bull_bear", [["Price", ["Free forever", "Pro is $19"]]], {
       columns: ["Claim", "Record"],
       relation: "claim_vs_record",
     }),
   );
   assert.deepEqual([contrast.for[0].point, contrast.against[0].point], ["Free forever", "Pro is $19"]);
-  assert.deepEqual(contrast.pairs, [{ for: 0, against: [0], check: "mismatch" }]);
+  assert.deepEqual(contrast.pairs, [{ for: 0, against: [0] }]);
 });
 
 test("a build plan times its work, and a gate waits for a condition instead", () => {

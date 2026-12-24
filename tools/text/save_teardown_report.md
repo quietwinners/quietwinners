@@ -119,7 +119,7 @@ Chapter `key` where this figure belongs. That chapter can come in a later call; 
 
 ### figures[].kind
 
-Figure type: `table`, `kpis` (metric cards), `bars` (horizontal bars), `line` (trend), `share` (2-7 parts ring chart), `change` (two-column before/after), `calc` (left-to-right arithmetic with 2-4 single-number `rows`, 1-3 `ops`, and figure-level `result`), `quotes` (quote cards via `refs`), `bull_bear` (two-column contrast via `relation`, optional row `result`), `probe_log` (hands-on log with row `result`), `build_plan` (roadmap of 3-8 rows with `step` and `time`, plus `not_in_first`), `screenshot` or `media` (saved images and files via `refs`), or `data_block` (server block via `block`).
+Figure type: `table`, `kpis` (metric cards), `bars` (horizontal bars), `line` (trend), `share` (2-7 parts ring chart), `change` (two-column before/after), `calc` (left-to-right arithmetic with 2-4 single-number `rows`, 1-3 `ops`, and figure-level `result`), `quotes` (quote cards via `refs`), `bull_bear` (two-column contrast via `relation`), `probe_log` (hands-on steps, each with what came out), `build_plan` (roadmap of 3-8 rows with `step` and `time`, plus `not_in_first`), `screenshot` or `media` (saved images and files via `refs`), or `data_block` (server block via `block`).
 
 ### figures[].block
 
@@ -169,10 +169,6 @@ Evidence ids (such as e12) behind the `text` cells of this row. Give them on eve
 
 Optional badge for how something the site did turned out: `strong` (worked), `partial` (partly worked), `weak`, `none` (did not work), `stopped` (the site gave it up), or `not_tried` (the site never used it). For `table` rows, on every row or none. The page draws it above the text of the last column, moves that column next to the row labels and sorts the rows from best to worst, so put the result there and anything still unproven in an earlier column. Leave it out for ideas a newcomer could try: `stopped` beside one says that someone tried it and gave up.
 
-### figures[].rows[].result
-
-Outcome for each `probe_log` or `bull_bear` row (`match`, `mismatch`, or `untested`): whether the hands-on step matched the page claim in `probe_log`, or the check outcome for that pair in `bull_bear`. Omit for other kinds.
-
 ### figures[].rows[].step
 
 Step type for each `build_plan` row: `work` (active implementation), `wait` (waiting period), or `gate` (approval or outside prerequisite). Omit for other kinds.
@@ -195,7 +191,7 @@ Unit of both ends. The report draws `weeks` as days: 5 to a week on `work` rows,
 
 ### figures[].relation
 
-Two-column contrast framing for `bull_bear` figures: `claim_vs_record`, `promise_vs_terms`, `for_vs_against`, `can_vs_cannot`, or `option_vs_option`. Omit for other kinds.
+Two-column contrast framing for `bull_bear` figures: `claim_vs_record`, `promise_vs_terms`, `for_vs_against`, `can_vs_cannot`, or `option_vs_option`. Draw the first two only where the sides clash in several points: a claim that holds up, or a number that is nearly the same, needs no figure. Omit for other kinds.
 
 ### figures[].ops
 

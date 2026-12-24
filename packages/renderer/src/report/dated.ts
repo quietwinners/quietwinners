@@ -1,7 +1,7 @@
 // Tables whose rows are dates: which of them hold numbers that change over time, and which only
 // events. No React.
 
-import { emptyCell, leadsWithNumber, stripCitations } from "./cells.js";
+import { emptyCell, filledColumns, leadsWithNumber, stripCitations } from "./cells.js";
 import { formatDate, textPx, WORD_JOINER } from "./coverModel.js";
 import { type Quantity, quantityColumn } from "./lib/quantity.js";
 import { citedEvidence } from "./lib/refs.js";
@@ -184,14 +184,6 @@ export interface DatedSeries {
 
 // With more numbers than this a table compares them better than one chart below another
 const NUMBERS_MAX = 2;
-
-const filled = (rows: readonly (readonly string[])[], col: number) =>
-  rows.some((row) => !emptyCell(row[col] ?? ""));
-
-/** Columns after the first that have something to say. */
-function filledColumns({ columns, rows }: Pick<Table, "columns" | "rows">): number[] {
-  return columns.flatMap((_, col) => (col > 0 && filled(rows, col) ? [col] : []));
-}
 
 const NOTE_ONLY_RE = /^[(\uff08]([^()\uff08\uff09]+)[)\uff09]$/;
 

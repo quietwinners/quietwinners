@@ -121,7 +121,7 @@ test("rows of words take refs, and rows of numbers bring their sources with thei
   const words = [
     figure("table", [row("Pro", said("$12", "$9"), cited)], two),
     figure("bull_bear", [row("Pro", said("Free", "$9"), cited)], { ...two, relation: "claim_vs_record" }),
-    figure("probe_log", [row("Open", said("Free", "$9"), { ...cited, result: "match" })], two),
+    figure("probe_log", [row("Open", said("Free", "$9"), cited)], two),
   ];
   assert.deepEqual(figureShapeProblems(words), []);
   const value = [{ ref: "f:visits" }];

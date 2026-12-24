@@ -31,7 +31,6 @@ import {
   citePx,
   CLUSTER_BLOCK_ID,
   columnsWidth,
-  type ContrastRow,
   contrastRows,
   dateFirstTable,
   datedTableWidths,
@@ -76,7 +75,7 @@ import { RemovedMedia } from "./RemovedMedia.js";
 import { useChartEnv, useReport } from "./ReportContext.js";
 import { figureFoot, FootMark } from "./StatusMark.js";
 import { ProductFigures } from "./StoreCards.js";
-import { CheckMark, GroupedRows, StepsList } from "./TableForms.js";
+import { GroupedRows, StepsList } from "./TableForms.js";
 import { foldedRows, TableScroll } from "./TableScroll.js";
 import { TallImage } from "./TallImage.js";
 import { TableTimeline } from "./Timeline.js";
@@ -84,7 +83,6 @@ import { TrafficPanel } from "./Traffic.js";
 import type {
   Bars,
   Change,
-  CheckResult,
   ContrastRelation,
   Figure,
   FigureStatus,
@@ -401,18 +399,10 @@ const CONTRAST_SIDES: Record<ContrastRelation, readonly [ContrastSide, ContrastS
   ],
 };
 
-/** The result of all pairs when it is the same for each, or null. */
-function sharedCheck(rows: readonly ContrastRow[]): CheckResult | null {
-  const checks = rows.flatMap(({ left, check }) => (left === null ? [] : [check]));
-  const [first] = checks;
-  return first && checks.length > 1 && checks.every((check) => check === first) ? first : null;
-}
-
 /**
- * Comparison point by point: on the left a point, on the right those that answer it, and in between
- * whether they match, or a plain line when that is not given. A result that all pairs share stands
- * once, between the names of the sides. On phones the sides are one below the other, each with the
- * icon that its name has on top. Points on the right without a partner come last, as "Others".
+ * Comparison point by point: on the left a point, on the right those that answer it, with a line in
+ * between. On phones the sides are one below the other, each with the icon that its name has on top.
+ * Points on the right without a partner come last, as "Others".
  */
 function ContrastPairs({
   figure,
@@ -424,23 +414,20 @@ function ContrastPairs({
   const { locale } = useChartEnv();
   const t = reportText(locale);
   const [left, right] = sides;
-  const rows = contrastRows(figure);
-  const shared = sharedCheck(rows);
   return (
-    <div className="rq-pairs" data-relation={figure.relation} data-shared={shared ? "" : undefined}>
+    <div className="rq-pairs" data-relation={figure.relation}>
       <div className="rq-pairs-head" aria-hidden="true">
         <span>
           <ContrastIcon kind={left.icon} />
           {figure.for_label}
         </span>
-        <span>{shared && <CheckMark result={shared} />}</span>
         <span>
           <ContrastIcon kind={right.icon} />
           {figure.against_label}
         </span>
       </div>
       <ol className="rq-pairs-list">
-        {rows.map((row, i) => (
+        {contrastRows(figure).map((row, i) => (
           <li key={i} className="rq-pair" data-rest={row.left === null || undefined}>
             <div className="rq-pair-side" data-tone={left.tone}>
               {row.left === null ? (
@@ -454,13 +441,6 @@ function ContrastPairs({
                     <ItemCites refs={figure.for[row.left]?.source ?? []} />
                   </p>
                 </>
-              )}
-            </div>
-            <div className="rq-pair-link">
-              {row.check && (
-                <span className={shared ? "sr-only" : undefined}>
-                  <CheckMark result={row.check} />
-                </span>
               )}
             </div>
             <div

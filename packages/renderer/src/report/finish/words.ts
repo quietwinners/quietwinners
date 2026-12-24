@@ -5,7 +5,6 @@ import { planTimeOf, statesTime } from "@quietwinners/core/browser";
 
 import { fieldsOf } from "../lib/fields.js";
 import type {
-  CheckResult,
   ContrastPoint,
   ContrastRelation,
   PlanRow,
@@ -208,22 +207,12 @@ export function table(job: FinishJob): FigureOf<"table"> | null {
   };
 }
 
-/** A test log is a table of steps, each checked against what was claimed. */
+/** A test log is a table of steps. */
 export function probeLog(job: FinishJob): FigureOf<"table"> | null {
   const body = tableBody(job);
   if (!body) return null;
-  const { origins, ...cells } = body;
-  return {
-    ...job.base,
-    type: "table",
-    ...cells,
-    source: union(cells.row_sources),
-    steps: true,
-    checks: origins.map((origin) => {
-      const result = "row" in origin ? job.figure.rows?.[origin.row]?.result : undefined;
-      return (result as CheckResult | undefined) ?? "untested";
-    }),
-  };
+  const { origins: _origins, ...cells } = body;
+  return { ...job.base, type: "table", ...cells, source: union(cells.row_sources), steps: true };
 }
 
 /** Two sides that answer each other row by row. The row labels have no place on the page. */
@@ -231,7 +220,7 @@ export function contrast(job: FinishJob): FigureOf<"bull_bear"> | null {
   const { figure } = job;
   const left: ContrastPoint[] = [];
   const right: ContrastPoint[] = [];
-  const pairs: { for: number; against: number[]; check?: CheckResult }[] = [];
+  const pairs: { for: number; against: number[] }[] = [];
   const started = job.problems.length;
   (figure.rows ?? []).forEach((row, r) => {
     const sides = row.cells.slice(0, 2).flatMap((_, c) => {
@@ -246,11 +235,7 @@ export function contrast(job: FinishJob): FigureOf<"bull_bear"> | null {
     const own = rowSourcesOf(job, r);
     const bare = [a, b].filter(({ source }) => !source.length);
     for (const side of bare.length ? bare : [a, b]) side.source = union([side.source, own]);
-    pairs.push({
-      for: left.length,
-      against: [right.length],
-      ...(row.result ? { check: row.result as CheckResult } : {}),
-    });
+    pairs.push({ for: left.length, against: [right.length] });
     left.push({ point: a.text, source: a.source });
     right.push({ point: b.text, source: b.source });
   });

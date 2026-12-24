@@ -4,7 +4,7 @@
 
 import { codeBlocks, type CodeFence, openingFence } from "@quietwinners/core/markdown";
 
-import { emptyCell, NUMBER_CELL_MAX, stripCitations } from "./cells.js";
+import { columnShares, emptyCell, filledColumns, NUMBER_CELL_MAX, stripCitations } from "./cells.js";
 import {
   amountText,
   archivedPage,
@@ -63,7 +63,6 @@ import type {
   AdsNetwork,
   BuildPlan,
   ChapterKey,
-  CheckResult,
   ClusterBlockId,
   ClusterCard,
   Delta,
@@ -156,7 +155,7 @@ export {
   zhTitleRuns,
 };
 
-export { emptyCell, stripCitations };
+export { columnShares, emptyCell, filledColumns, stripCitations };
 export {
   dateFirstTable,
   monthPosition,
@@ -1124,14 +1123,19 @@ export function tableSeries(figure: TableShape, locale: ReportLocale): DatedSeri
   return hasDates(figure) ? datedSeries(figure, locale) : null;
 }
 
+// Steps and groups name their columns in a legend, which has a mark for each and four of them
+const LEGEND_MAX = 4;
+
 /**
  * Steps when the rows of a table follow one another, groups when they are grouped. With a date in
  * every row it is a chart for numbers over time, and a timeline when each date has one thing to say.
  * Anything else is a plain table, whose header names the columns once.
  */
 export function tableForm(figure: TableShape, locale: ReportLocale): TableForm {
-  if (figure.steps) return "steps";
-  if (figure.row_groups) return "groups";
+  if (figure.steps || figure.row_groups) {
+    const named = filledColumns(figure).length - (figure.steps ? 0 : 1);
+    return named > LEGEND_MAX ? "table" : figure.steps ? "steps" : "groups";
+  }
   const series = tableSeries(figure, locale);
   if (series) return series.form;
   return hasDates(figure) && eventColumn(figure) !== null ? "timeline" : "table";
@@ -3014,7 +3018,6 @@ export function pageVisibility(
 export interface ContrastRow {
   left: number | null;
   right: number[];
-  check: CheckResult | null;
 }
 
 /**
@@ -3030,10 +3033,9 @@ export function contrastRows(
   const rows: ContrastRow[] = figure.for.map((_, i) => ({
     left: i,
     right: [...(byLeft.get(i)?.against ?? [])],
-    check: byLeft.get(i)?.check ?? null,
   }));
   const rest = figure.against.map((_, j) => j).filter((j) => !used.has(j));
-  if (rest.length) rows.push({ left: null, right: rest, check: null });
+  if (rest.length) rows.push({ left: null, right: rest });
   return rows;
 }
 

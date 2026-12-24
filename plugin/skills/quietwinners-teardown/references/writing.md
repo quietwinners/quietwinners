@@ -235,10 +235,10 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose that recites a figure'
 | Multi-field details | `table` | Multi-column rows in a chart |
 | Milestones beyond the `timeline`; a number per month or date | `table` with the date as `row.label`, written `2026`, `2026-03` or `2026-03-14` in every language: the page words it. A column of events makes a timeline; a column of numbers makes a chart, with one of events listed below | Event names as labels; a number and its story in one cell |
 | Evaluated tactics or channels | `table` with row `verdict` (`strong`, `partial`, `weak`, `none`, `stopped`, `not_tried`) and the result in its last column | Leaving verdicts only in prose |
-| Conflicting or two-sided evidence | `bull_bear` with `relation`, 2 `columns` (left = first side of `relation`), row `result` | Tangling both sides in one paragraph |
+| Two sides that differ | `bull_bear` with `relation` and 2 `columns`. The site's claims against the facts only where several clash; one clash is a sentence in the text | Both sides in one paragraph; a claim beside proof that it holds or nearly the same number |
 | People's own words (reviews, posts, interviews) | `quotes` with evidence IDs in `refs` | Scattering unattributed excerpts |
 | Computed metrics (visits * conversion * price, annualization) | `calc` (2-4 single-number `rows`, 1-3 `ops` left to right, named `result`) | Computing silently in prose |
-| Hands-on product flow (input, output, paywall) | `probe_log`, one step per row with `result` (`match`, `mismatch`, `untested`); omit sign-up/login. Its key moments can also have a `screenshot` each | Screenshots in place of the steps, or in a row with no text between |
+| Hands-on product flow (input, output, paywall) | `probe_log`, one row per step: `label` says what you did, the cell what came out, broken promises and dead ends included; omit sign-up/login. Key moments can also have a `screenshot` each | A column of the site's claims; screenshots in place of the steps, or in a row with no text between |
 | Build roadmap | `build_plan`, one step per row with `step` (`work`, `wait`, `gate`) and its `time` (the person's own, never a coding assistant's hours); `not_in_first` for what the first version leaves out | Hours in `text` cells |
 | Screenshots or media saved as evidence (`has_media`) | `screenshot` or `media` with their evidence IDs in `refs` | Files that were never uploaded |
 | Search, page clusters, ads, or product panels | `data_block` (`seo-panel`, `cluster-panel`, `ads-panel`, `product-panel`) | Retyping panel data into a `table` |
@@ -252,8 +252,8 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose that recites a figure'
   - Bad: "Stage notes and basis" over six cells like "First month online (total revenue, per its payment processor)". Good: "What happened" over "First month online", and "Revenue per its payment processor." as the `takeaway`.
 - **One point per cell**, up to 200 characters, clear to someone who sees only the table.
   - Bad: "fast labels · no team/Android" under "Strengths and gaps". Good: "A label in under a minute" under "Good at", and "No team accounts, no Android app" under "Missing".
-- **A quote** (`e12`) prints as it stands, in its own language. Use one only where the wording is the point, such as a promise beside what happened.
-- **`verdict`** says how something the site did turned out. It is drawn above the text of the last column, so put the result there and anything still unproven in an earlier column. Ideas for a newcomer take none, since "Stopped" beside one reads as if someone had tried it and given up.
+- **A quote** (`e12`) prints as it stands, in its own language. Use one only where the wording is the point.
+- **`verdict`** says how something the site did turned out. Ideas for a newcomer take none, since "Stopped" beside one reads as if someone had tried it and given up.
 
 ### Figure text
 
