@@ -278,3 +278,12 @@ test("standalone.css gives a value to everything the report styles read from the
   assert.ok(needed.size > 60);
   assert.deepEqual([...needed].filter((name) => !defined.has(name)), []);
 });
+
+test("the list of sources cuts a long quote short only where its number opens the rest", () => {
+  const css = readFileSync(new URL("../dist/report.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const clamped = [...css.matchAll(/([^{}]+)\{[^{}]*line-clamp:\s*\d/g)].map(([, selector]) => selector.trim());
+  // An exported or printed report opens nothing
+  assert.deepEqual(clamped.filter((selector) => selector.includes(".rq-src-trail")), [
+    ".rq-src-trail .rq-pop-quote:not(.rq-flat *)",
+  ]);
+});
