@@ -3,6 +3,7 @@
 // becomes. Records stay with the query that returned them; only the ones a finding cites are stored
 // as evidence.
 import { APP_REVIEWS_QUESTION } from "./appReviews.js";
+import { closestPassage, passageOf, quotablePage } from "./quote/index.js";
 import { clip, shorten, storable } from "./text.js";
 
 /** The data question that searches communities for posts. */
@@ -39,7 +40,10 @@ export const hasTextRecords = (question: string): boolean => TEXT_QUESTIONS.has(
 /** Characters of a post kept with its query. */
 export const POST_TEXT_MAX_CHARS = 10_000;
 
-/** Characters a cited post is quoted with. Comments and reviews are quoted whole. */
+/**
+ * Characters shown of a long post that is cited without saying which words of it count. The evidence keeps
+ * all of it. Comments and reviews are shown whole.
+ */
 export const POST_QUOTE_CHARS = 1_000;
 
 /** Characters of each post in the answer to a search, whose posts are kept in full beside it. */
@@ -75,7 +79,7 @@ export function numberPosts(records: readonly unknown[], queryNo: number): PostR
       {
         ref: `s${queryNo}-${index + 1}`,
         ...fields,
-        ...(body ? { text: clip(body, POST_TEXT_MAX_CHARS) } : {}),
+        ...(body ? { text: shorten(body, POST_TEXT_MAX_CHARS) } : {}),
       },
     ];
   });
@@ -570,9 +574,12 @@ export interface PostExcerpt {
   cut: boolean;
 }
 
+/** All there is of a post. One that came already cut ends in an ellipsis. */
+const wholeText = (record: PostRecord): string => text(record.text) || text(record.title);
+
 /** The text of a post, or as many whole words of it as `max` characters hold. */
 export function postExcerpt(record: PostRecord, max = Infinity): PostExcerpt {
-  const whole = text(record.text) || text(record.title);
+  const whole = wholeText(record);
   // A text that came already cut ends in an ellipsis the post does not have
   const cameCut = whole.endsWith("…");
   const body = cameCut ? whole.slice(0, -1).trimEnd() : whole;
@@ -582,33 +589,67 @@ export function postExcerpt(record: PostRecord, max = Infinity): PostExcerpt {
   return { text: (lastBreak > 0 ? head.slice(0, lastBreak) : head).trimEnd(), cut: true };
 }
 
-/**
- * What a cited text is quoted as. The words a finding rests on can stand anywhere in it, so a comment
- * or a review is quoted whole; only a long post, or a stretch of a transcript, stops early. What a web
- * search showed of a page is a part of it, wherever it ends.
- */
-function quoted(record: PostRecord): PostExcerpt {
-  const isWhole = isReview(record) || (isComment(record) && !isTranscript(record));
-  const { text: words, cut } = postExcerpt(record, isWhole ? Infinity : POST_QUOTE_CHARS);
-  return { text: words, cut: cut || isSearchExcerpt(record) };
+/** The words of a post an evidence line shows, and the fields that say what it leaves out. */
+interface ShownWords {
+  quote: string;
+  /** The post goes on before the quote. */
+  quote_cut_before?: true;
+  /** The post goes on after it. */
+  quote_cut?: true;
+  /** The quote is what a finding names of the post, and not just its beginning. */
+  passage?: true;
+  /** All of the post, where the quote is only a part. */
+  whole_text?: string;
 }
 
 /**
- * The evidence line a cited record becomes. `quote_cut` marks a quote the text goes on after: the quote
- * itself keeps to the words of the post, and whoever shows it adds the ellipsis.
+ * What a text is shown as when it is cited without saying which words of it count. They can stand anywhere
+ * in it, so a comment or a review is quoted whole; only a long post, or a stretch of a transcript, stops
+ * early. What a web search showed of a page is a part of it, wherever it ends.
+ */
+function startOf(record: PostRecord): ShownWords {
+  const whole = postExcerpt(record);
+  const isShort = isReview(record) || (isComment(record) && !isTranscript(record));
+  const { text: quote, cut } = isShort ? whole : postExcerpt(record, POST_QUOTE_CHARS);
+  return {
+    quote,
+    ...(cut || isSearchExcerpt(record) ? { quote_cut: true } : {}),
+    ...(quote.length < whole.text.length ? { whole_text: wholeText(record) } : {}),
+  };
+}
+
+/** The words a finding quotes from a post, as the post has them; null when it does not have them. */
+function passageShown(record: PostRecord, words: string): ShownWords | null {
+  const passage = passageOf(wholeText(record), words);
+  if (!passage) return null;
+  if (!passage.before && !passage.after) return startOf(record);
+  return {
+    quote: passage.text,
+    ...(passage.before ? { quote_cut_before: true } : {}),
+    ...(passage.after ? { quote_cut: true } : {}),
+    passage: true,
+    whole_text: wholeText(record),
+  };
+}
+
+/**
+ * The evidence line a cited record becomes. The quote keeps to the words of the post: whoever shows it adds
+ * an ellipsis where the post goes on.
  */
 export function postEvidenceLine(
   record: PostRecord,
   { observedOn }: { observedOn: string },
 ): Record<string, unknown> {
+  return evidenceLine(record, startOf(record), observedOn);
+}
+
+function evidenceLine(record: PostRecord, shown: ShownWords, observedOn: string): Record<string, unknown> {
   const optional = (key: string, value: string) => (value ? { [key]: value } : {});
-  const { text: quote, cut } = quoted(record);
   // A comment has no title of its own: its page is that of the post or video it is on
   const page = isComment(record) ? text((record.on as { title?: unknown }).title) : "";
   return {
     kind: "quote",
-    quote,
-    ...(cut ? { quote_cut: true } : {}),
+    ...shown,
     verbatim: !isSearchExcerpt(record),
     ...optional("quote_lang", text(record.lang)),
     ...optional("title", text(record.title) || page),
@@ -618,6 +659,45 @@ export function postEvidenceLine(
     visibility: "public",
     ...optional("published_at", text(record.date)),
     observed_at: observedOn,
+  };
+}
+
+/** A quote an agent hands in: the ref it gave it, the address it is from, and the words. */
+export interface HandedQuote {
+  ref: string;
+  url: string;
+  quote: string;
+}
+
+/** Whether a quote can be from a post that was read for the site: it goes by the number or the address of one. */
+export const mayQuotePost = ({ ref, url }: Pick<HandedQuote, "ref" | "url">): boolean =>
+  isPostRef(ref) || postKeyOf(url) !== null;
+
+/**
+ * The post a quote is from, among those read for the site, and the evidence line of its words there; null
+ * when it is from none of them, so that it stands as it was sent. A quote that goes by the number of a post
+ * has to be in that post, or in what was read along with it: `problem` says when it is not.
+ */
+export function quotedPostLine<P extends PostRecord>(
+  given: HandedQuote,
+  posts: readonly P[],
+  { observedOn }: { observedOn: string },
+): { post: P; line: Record<string, unknown> } | { problem: string } | null {
+  const thread = threadOf(given.url);
+  // What a web search showed of a page is no text to look words up in
+  const read = posts.filter((post) => !isSearchExcerpt(post) && threadOfRecord(post) === thread);
+  const named = read.find((post) => post.ref === given.ref);
+  const address = addressKey(given.url);
+  const first = (post: P) => (post === named ? 0 : addressKey(text(post.url)) === address ? 1 : 2);
+  for (const post of [...read].sort((a, b) => first(a) - first(b))) {
+    const shown = passageShown(post, given.quote);
+    if (shown) return { post, line: evidenceLine(post, shown, observedOn) };
+  }
+  // A text that came cut may have the words further on
+  if (!named || wholeText(named).endsWith("\u2026")) return null;
+  const closest = closestPassage(quotablePage(wholeText(named)), given.quote);
+  return {
+    problem: `${given.ref} does not have these words. ${closest ? `It says: "${closest.text}". Copy the quote from there` : "Copy the quote from its text, which `query_data_source` gives whole by `refs`"}`,
   };
 }
 

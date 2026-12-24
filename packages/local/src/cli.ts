@@ -36,7 +36,7 @@ Usage:
   quietwinners status [--db <path>]
       Show the local SQLite path, record counts, and which data provider keys are set.
 
-Paid data questions use the keys in ~/.quietwinners/providers.json or environment variables
+Paid data uses the keys in ~/.quietwinners/providers.json or environment variables
 (SIMILARWEB_API_KEY, AHREFS_API_KEY, SEMRUSH_API_KEY, FIRECRAWL_API_KEY, TAVILY_API_KEY,
 QUIETWINNERS_API_KEY). Free public sources need no key.
 `;

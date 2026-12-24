@@ -67,15 +67,45 @@
   line-height: 1.75;
 }
 
-/* The date of the data, or when the report was saved */
+/* The date of the data, or when the report was saved. What the report lacks comes on lines below. */
 .rq-byline {
   margin-top: 16px;
+  max-width: 48em;
   font-size: 14px;
+  line-height: 1.6;
   color: var(--rq-ink-3);
+  text-wrap: pretty;
 }
 
 .rq-byline:lang(zh) {
   font-size: 13.5px;
+}
+
+.rq-byline + .rq-byline {
+  margin-top: 4px;
+}
+
+.rq-byline-more {
+  position: relative;
+  margin-inline-start: 8px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--rq-accent);
+}
+
+/* Tap area past the height of the line */
+.rq-byline-more::after {
+  content: "";
+  position: absolute;
+  inset: -12px -8px;
+}
+
+/* Touch screens would keep it after a tap */
+@media (hover: hover) {
+  .rq-byline-more:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 /* ---- Key facts (FactCard.tsx): numbers in a row, facts in words, a footnote ---- */

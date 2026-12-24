@@ -75,8 +75,6 @@ export interface SiteResearchPlanSummary {
   preset?: string | null;
   status: string;
   createdAt?: string | null;
-  questionCount?: number;
-  answeredCount?: number;
 }
 
 export interface SiteResearchData {

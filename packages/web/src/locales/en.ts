@@ -342,7 +342,7 @@ export const EN_WEB_MESSAGES = {
   "settings.updateError": "Could not update {provider}.",
   "settings.title": "Settings & Data Providers",
   "settings.subtitle":
-    "Free public sources need no key. Paid data questions use the keys you add here: your third-party keys answer first, a Quiet Winners data key last. Stored keys are never shown again.",
+    "Free public sources need no key. Paid data uses the keys you add here: your third-party keys answer first, a Quiet Winners data key last. Stored keys are never shown again.",
   "settings.loading": "Loading settings...",
   "settings.keysAria": "Data provider keys",
   "settings.keysHeading": "Data provider keys",

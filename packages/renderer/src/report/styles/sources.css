@@ -195,6 +195,11 @@
   margin-top: 0;
 }
 
+/* A post quoted whole keeps its paragraphs, as it does on a quote card */
+.rq-pop-items .rq-pop-quote {
+  white-space: pre-line;
+}
+
 /* ---- Source lists, one row for each page that is cited ---- */
 
 /* Hovering or opening a source never moves the rest of the page: a list keeps its height, and

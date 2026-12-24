@@ -85,7 +85,7 @@ import {
 } from "./draftParts.js";
 import { draftReminders, sentScreenshots } from "./draftReminders.js";
 import { checkResult, namedPaths, replyToCall } from "./draftReply.js";
-import { evidenceDetail } from "./evidenceDetail.js";
+import { askedDetail, askedEvidence, evidenceDetail, unknownEvidence, unknownEvidenceReminders } from "./evidenceDetail.js";
 import { hasSignIn, signInFields } from "./evidenceVisibility.js";
 import {
   type BlockData,
@@ -176,6 +176,7 @@ import {
   listPosts,
   postAnswer,
   postEvidenceLine,
+  quotedPostLine,
   type PostRecord,
   POSTS_QUESTION,
   mentionsNotCovered,
@@ -1400,9 +1401,10 @@ async function handleGetSiteResearch(
   };
   // The overview and a card carry the automatic data themselves, next to the answers it belongs with,
   // and a list of evidence has no use for it.
-  const listsSources = !["overview", "card", "evidence"].includes(String(args.detail));
+  const detail = askedDetail(args);
+  const listsSources = !["overview", "card", "evidence"].includes(detail);
 
-  const listsEvidence = args.detail === "evidence";
+  const listsEvidence = detail === "evidence";
   const value: Record<string, unknown> = {
     site: site.host,
     plan: plan
@@ -1453,9 +1455,22 @@ async function handleGetSiteResearch(
   };
 
   const warnings: DraftProblem[] = unknownQuestionReminders(unknown);
-  if (args.detail === "findings" || listsEvidence) {
+  if (detail === "findings" || listsEvidence) {
     const { list, searches } = findingsToRead(reg, findings, filter, plan?.mode ?? null);
-    if (listsEvidence) {
+    const named = listsEvidence ? askedEvidence(args) : null;
+    if (named) {
+      // By name, each comes with all of its text
+      const own = new Map(
+        (await ports.siteResearch.getEvidence(site.host)).flatMap((e) => (e.layer === "private" ? [[e.no, e] as const] : [])),
+      );
+      const unknown = unknownEvidence(named, new Set(own.keys()));
+      if (unknown.length === named.length) throw new McpToolError("INVALID_ARGUMENTS", { fields: unknown });
+      warnings.push(...unknownEvidenceReminders(unknown));
+      value.evidence = named.flatMap((no) => {
+        const e = own.get(no);
+        return e ? [evidenceDetail(e.no, { ...e.line, kind: e.kind, url: e.url }, { whole: true })] : [];
+      });
+    } else if (listsEvidence) {
       // Asked for some questions only, the evidence is what their answers rest on
       const behind = new Set(
         [...list, ...searches].flatMap((f) => [...f.evidenceNos, ...(f.subItems ?? []).flatMap((s) => s.evidence ?? [])]),
@@ -1476,10 +1491,10 @@ async function handleGetSiteResearch(
     }
   }
   if (warnings.length) value.warnings = warnings;
-  if (args.detail === "overview" || args.detail === "card") {
+  if (detail === "overview" || detail === "card") {
     if (!plan) {
       throw new McpToolError("INVALID_ARGUMENTS", {
-        fields: [{ path: "plan_id", problem: `needed for detail ${args.detail}: no teardown of this site is open` }],
+        fields: [{ path: "plan_id", problem: `needed for detail ${detail}: no teardown of this site is open` }],
       });
     }
     const board = {
@@ -1490,7 +1505,7 @@ async function handleGetSiteResearch(
       notes: foldNotes(plan.scope.notes),
       now,
     };
-    if (args.detail === "overview") {
+    if (detail === "overview") {
       value.overview = planOverview(ports, reg, board, { only, since: readMark(args.since) });
     } else {
       const card = await cardPack(ports, reg, board, args, only);
@@ -1880,6 +1895,17 @@ async function handleRecordFindings(
     const problem = kind === "quote" ? quoteProblem({ url, quote: rawEv.quote }) : null;
     if (problem) {
       reject(ref, problem);
+      continue;
+    }
+    // A quote from a post that was read keeps the whole post, who wrote it and when
+    const quoted = kind === "quote" ? quotedPostLine({ ref, url, quote: String(rawEv.quote) }, posts, { observedOn: asOfToday }) : null;
+    if (quoted && "problem" in quoted) {
+      reject(ref, quoted.problem);
+      continue;
+    }
+    if (quoted) {
+      const { line } = quoted;
+      store(ref, { kind, url: String(line.url), source: "host", line: { ...definedOf(evidenceContext(rawEv)), ...line } });
       continue;
     }
     store(ref, {
@@ -2285,6 +2311,10 @@ function recordingRank(reg: Registry, question: string): number {
   const q = reg.questions.get(question);
   return q?.kind === "host-judgment" ? 1 + q.order : 0;
 }
+
+/** The fields that say something. */
+const definedOf = (fields: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== null && value !== undefined));
 
 /** What the caller knows about where a quote or an observation comes from, as the evidence line keeps it. */
 function evidenceContext(raw: Record<string, unknown>): Record<string, unknown> {

@@ -2956,13 +2956,14 @@ function blockEdge(text: string, side: "start" | "end"): string {
 }
 
 /**
- * A quote as a text fragment. Only the passage before the first ellipsis counts, as what follows is
- * elsewhere on the page. Browsers look for a term within one block, so a passage over several lines
+ * A quote as a text fragment. An ellipsis stands for words left out, so only the first passage long
+ * enough to find counts. Browsers look for a term within one block, so a passage over several lines
  * or table cells (" | ") is given by its first and last words (`start,end`), leaving out blocks at
  * its start that are too short to find. Empty when the quote is too short.
  */
 function textDirective(quote: string): string {
-  const blocks = (quote.split(/…|\.\.\./)[0] ?? "")
+  const passages = quote.split(/…|\.\.\./);
+  const blocks = (passages.find((passage) => passage.trim().length >= TERM_MIN_CHARS) ?? "")
     .split(/\n| \| /)
     .map(blockText)
     .filter(Boolean);

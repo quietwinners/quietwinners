@@ -42,7 +42,6 @@ export const JA_MESSAGES: Readonly<Record<string, string>> = {
   "viewer.figuresCount": "図表{count}点",
   "viewer.sourcesCount": "出典{count}件",
   "viewer.freshUntil": "{date}まで最新",
-  "viewer.answeredRatio": "{answered}/{total}項目回答済み",
   "viewer.researchTitle": "サイト調査",
   "viewer.researchBack": "サイト一覧",
   "viewer.researchFindings": "項目別の調査結果",

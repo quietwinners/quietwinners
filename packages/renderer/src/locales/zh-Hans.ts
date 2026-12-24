@@ -41,7 +41,6 @@ export const ZH_HANS_MESSAGES: Readonly<Record<string, string>> = {
   "viewer.figuresCount": "{count} 张图表",
   "viewer.sourcesCount": "{count} 条出处",
   "viewer.freshUntil": "有效期至 {date}",
-  "viewer.answeredRatio": "已答 {answered}/{total}",
   "viewer.researchTitle": "网站调研",
   "viewer.researchBack": "全部网站",
   "viewer.researchFindings": "分模块发现",
