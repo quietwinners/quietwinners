@@ -3000,6 +3000,8 @@ export interface SourceExcerpt {
   text: string;
   /** Language of the original text, or null for a line in the language of the report. */
   lang: string | null;
+  /** The text is from a post, so its line breaks are the writer's own. */
+  post?: true;
 }
 
 /**
@@ -3009,9 +3011,9 @@ export interface SourceExcerpt {
  * listed unless the `heading` above says it already.
  */
 export function sourceExcerpt(
-  source: Pick<Source, "summary">,
+  source: Pick<Source, "summary" | "url">,
   line:
-    | Pick<ReportEvidence, "kind" | "quote" | "quote_lang" | "verbatim" | "title" | "collected">
+    | Pick<ReportEvidence, "kind" | "quote" | "quote_lang" | "verbatim" | "title" | "url" | "collected">
     | undefined,
   heading = "",
 ): SourceExcerpt | null {
@@ -3023,7 +3025,12 @@ export function sourceExcerpt(
   if (line?.kind === "observation" && line.collected === undefined) return written;
   const quote = line?.quote?.trim() ?? "";
   if (quote)
-    return { kind: line?.verbatim ? "quote" : "text", text: quote, lang: line?.quote_lang ?? null };
+    return {
+      kind: line?.verbatim ? "quote" : "text",
+      text: quote,
+      lang: line?.quote_lang ?? null,
+      ...(isPost(line?.url ?? source.url) ? { post: true } : {}),
+    };
   const image = line?.kind === "observation" && line.collected === false;
   const caption = image ? (line.title?.trim() ?? "") : "";
   return caption && caption !== heading ? { kind: "text", text: caption, lang: null } : written;
@@ -3161,6 +3168,12 @@ export function quoteAuthor(
   const context = page && ownTitle(page, platform);
   return { platform, name: said, handle: null, community: null, context };
 }
+
+const POSTED_ON: ReadonlySet<QuotePlatform> = new Set(["x", "reddit", "hn", "youtube"]);
+
+/** Whether an address leads to a post. On other pages a line break in a quote is only their layout. */
+const isPost = (url: string | null | undefined): boolean =>
+  POSTED_ON.has(quoteAuthor(url ?? null, undefined, undefined).platform);
 
 // Card for each platform a post can come from
 const POST_PLATFORM: Readonly<Record<QuotePost["platform"], QuotePlatform>> = {
