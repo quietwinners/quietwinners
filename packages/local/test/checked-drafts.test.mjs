@@ -340,7 +340,7 @@ describe("only a checked draft can be saved", () => {
   it("says which texts a one-page summary takes when it comes with others", async () => {
     const { one_pager, ...rest } = complete();
     const texts = ["intro", "how_it_grew", "what_it_earns", "build_your_own"];
-    const other = ["why_it_grew", "channels", "revenue", "time_to_build", "main_risk"];
+    const other = ["channels", "main_risk"];
     const unknown = Object.fromEntries(other.map((name) => [name, `Text [${evidenceId}].`]));
     const reply = await call("save_teardown_report", { ...rest, one_pager: { headline: one_pager.headline, ...unknown } });
     assert.deepEqual([reply.ok, reply.complete], [true, false]);

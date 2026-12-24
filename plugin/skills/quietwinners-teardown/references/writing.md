@@ -212,7 +212,7 @@ Use the column for the draft's `language`; `lengths` in the reply to a check is 
 | `demand` | 975 | 1130 | 1120 | 710 | 2780 | 2150 |
 | `growth` | 1040 | 1210 | 1200 | 760 | 2960 | 2290 |
 | `entry` | 975 | 1130 | 1120 | 710 | 2780 | 2150 |
-| `playbook` | 1690 | 1960 | 1940 | 1230 | 4820 | 3720 |
+| `playbook` | 1330 | 1540 | 1530 | 970 | 3790 | 2930 |
 | `build` (incl. starter prompt) | 2400 | 2780 | 2760 | 1750 | 6840 | 5280 |
 
 When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose that recites a figure's numbers; (2) defensive filler (Rule 5); (3) background that does not change the conclusion. Keep the analysis.

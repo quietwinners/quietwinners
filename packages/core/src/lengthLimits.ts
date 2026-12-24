@@ -16,8 +16,11 @@ export interface LengthLimits {
   chapters: Readonly<Record<string, number>>;
 }
 
-/** Chapter targets in English words. Every other row multiplies them by its `body` and rounds to ten. */
-const CHAPTERS = { overview: 900, demand: 975, growth: 1040, entry: 975, playbook: 1690, build: 2400 };
+/**
+ * Chapter targets in English words. Every other row multiplies them by its `body` and rounds to ten. They
+ * count prose only: the moves worth borrowing stand in a table, so `playbook` has less of it.
+ */
+const CHAPTERS = { overview: 900, demand: 975, growth: 1040, entry: 975, playbook: 1330, build: 2400 };
 
 // onePager and body follow how long the same content runs: one English word takes about 1.15 Spanish or
 // Portuguese words, 0.73 Korean words, 2.85 Japanese or 2.2 Chinese characters. Subtitles and headings follow
