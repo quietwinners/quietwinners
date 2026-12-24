@@ -1508,6 +1508,8 @@
 .qw-ui .qw-pb-status-badge {
   background: var(--qw-surface-muted, #f4f4f5);
   color: var(--qw-ink-muted, #6e6e77);
+  /* As tall as the category pill next to it. */
+  border: 1px solid transparent;
 }
 
 .qw-ui .qw-pb-status-badge[data-knowledge-status="has_cases"] {
@@ -1528,7 +1530,7 @@
 .qw-ui .qw-pb-status-badge[data-knowledge-status="superseded"] {
   background: var(--qw-risk-soft, #fef2f0);
   color: var(--qw-risk-text, #cf291c);
-  border: 1px solid var(--qw-risk-line, #f6c4be);
+  border-color: var(--qw-risk-line, #f6c4be);
 }
 
 .qw-ui .qw-pb-sample-badge {

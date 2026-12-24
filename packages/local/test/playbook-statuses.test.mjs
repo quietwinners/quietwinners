@@ -1,7 +1,7 @@
 // How far a playbook is proven, from the first save to the page: what each status asks for, which ones are
 // checked against their sources, and what an old or made-up status gets back.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -219,6 +219,18 @@ describe("how far a playbook is proven", () => {
       (await call("search_playbooks", { mode: "list", query })).playbooks.map((item) => item.title).filter((title) => title.startsWith("Streaks"));
     assert.deepEqual(await titles("idea"), []);
     assert.deepEqual(await titles("streaks"), ["Streaks bring players back"]);
+  });
+
+  it("reads a file with a status it does not know as an idea, and says what the status can be", async () => {
+    const { private_playbook_id: id } = await save("Hand-edited entry", CONTENT_AS("has_cases"));
+    const file = join(dir, "playbooks", `${id.replace(/^local_pb_/, "")}.yaml`);
+    const text = readFileSync(file, "utf8");
+    assert.match(text, /knowledge_status: has_cases/);
+    writeFileSync(file, text.replace("knowledge_status: has_cases", "knowledge_status: active"));
+    const listed = await call("get_my_playbooks", {});
+    assert.equal(listed.playbooks.find((item) => item.private_playbook_id === id).knowledge_status, "idea");
+    const { audit } = await call("get_my_playbooks", { mode: "audit" });
+    assert.match(JSON.stringify(audit.issues), /Invalid knowledge_status \\"active\\"; allowed values: idea, has_cases, proven, contested, superseded/);
   });
 
   it("shows the status in words on the page's data and in the exported text", async () => {
