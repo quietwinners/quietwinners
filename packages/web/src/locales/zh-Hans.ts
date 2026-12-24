@@ -284,7 +284,7 @@ export const ZH_HANS_WEB_MESSAGES: Readonly<Record<WebMessageKey, string>> = {
   "playbooks.audit.aria": "打法库健康检查",
   "playbooks.audit.title": "打法库健康检查",
   "playbooks.audit.idea": "思路：",
-  "playbooks.audit.has_cases": "有案例：",
+  "playbooks.audit.has_cases": "经验：",
   "playbooks.audit.proven": "已验证：",
   "playbooks.audit.contested": "有争议：",
   "playbooks.audit.stale": "超 180 天未核：",

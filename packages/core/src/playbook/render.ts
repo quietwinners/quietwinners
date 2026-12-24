@@ -142,7 +142,7 @@ function safeInlineMarkdown(value: unknown): string {
 /** Statuses as readers see them, in the words of the page's English pills. */
 const STATUS_NAMES: Readonly<Partial<Record<string, string>>> = {
   idea: "Idea",
-  has_cases: "Has examples",
+  has_cases: "From experience",
   proven: "Proven",
   contested: "Contested",
   superseded: "Superseded",
