@@ -17,7 +17,6 @@ const PAGE = {
   author: "Sam Example",
   publisher: "Example Weekly",
   url: "https://weekly.example/puzzle",
-  evidence_level: "L4",
   origin: "author_claim",
   published_at: "2026-11-03",
   verified_at: "2026-12-20",
@@ -29,7 +28,6 @@ const OURS = {
   publisher: "Quiet Winners Site Research",
   url: null,
   locator: "Signed-out browser test, evidence e12",
-  evidence_level: "L3",
   origin: "observed_external",
   published_at: "2026-12-20",
   verified_at: "2026-12-20",
@@ -46,8 +44,7 @@ const QUOTE = { ref: "R1", text: "Everyone gets the same round each day." };
 
 const tactic = (over = {}) => ({
   entry_kind: "tactic",
-  knowledge_status: "active",
-  evidence_level: "L3",
+  knowledge_status: "proven",
   tags: ["onboarding"],
   conditions: { budget: "zero_budget", cadence: "one_off", team_size: "solo", time_to_results: "short_term" },
   at_a_glance: { best_for: "Products whose first use takes a minute" },
@@ -63,7 +60,7 @@ const tactic = (over = {}) => ({
 /** Problems with the evidence of a playbook, by code and place. */
 const problems = (content, scope = "private") =>
   validatePlaybookContent(content, { title: "Play first, sign up later", summary: "One line.", scope })
-    .issues.filter((issue) => ["MISSING_QUOTES", "NO_SOURCES", "INCOMPLETE_ACTIVE_PLAYBOOK", "REQUIRED_FIELD"].includes(issue.code))
+    .issues.filter((issue) => ["MISSING_QUOTES", "NO_SOURCES", "INCOMPLETE_PLAYBOOK", "REQUIRED_FIELD"].includes(issue.code))
     .map((issue) => `${issue.code} ${issue.path}`);
 
 describe("the report a case rests on", () => {
@@ -123,12 +120,12 @@ describe("what a case on a report may leave out", () => {
     assert.deepEqual(problems(tactic({ proof: [bare] })), [
       "NO_SOURCES content.sources",
       "MISSING_QUOTES content.proof[0].quotes",
-      "INCOMPLETE_ACTIVE_PLAYBOOK content.proof",
+      "INCOMPLETE_PLAYBOOK content.proof",
     ]);
     // One case of two
     assert.deepEqual(problems(tactic({ proof: [{ ...CASE, quotes: [QUOTE] }, bare], sources: [PAGE] })), ["MISSING_QUOTES content.proof[1].quotes"]);
     const { issues } = validatePlaybookContent(tactic({ proof: [bare] }), { title: "T", summary: "S", scope: "private" });
-    assert.match(issues.find((issue) => issue.code === "MISSING_QUOTES").message, /verbatim quote in quotes, or site_research or official_report in data_sources/);
+    assert.match(issues.find((issue) => issue.code === "MISSING_QUOTES").message, /^A proven tactic needs at least 1 verbatim quote on every case, or site_research or official_report in data_sources/);
   });
 
   it("asks readers of an official playbook to take no one's own research on trust", () => {
@@ -139,7 +136,7 @@ describe("what a case on a report may leave out", () => {
     assert.deepEqual(problems(tactic({ proof: [quoted, official], sources: [PAGE] }), "public"), []);
     // A report alone does not make an official playbook
     assert.deepEqual(problems(tactic({ proof: [official], sources: [PAGE] }), "public"), [
-      "INCOMPLETE_ACTIVE_PLAYBOOK content.proof",
+      "INCOMPLETE_PLAYBOOK content.proof",
       "MISSING_QUOTES content.sources[0]",
     ]);
   });
@@ -154,9 +151,8 @@ describe("what a case on a report may leave out", () => {
         ...over,
       });
     assert.deepEqual(problems(claim({})), []);
-    assert.deepEqual(problems(claim({ evidence_level: "L4" })), ["INCOMPLETE_ACTIVE_PLAYBOOK content.sources"]);
     assert.deepEqual(problems(claim({ proof: [{ ...CASE, data_sources: undefined, quotes: [QUOTE] }], sources: [PAGE] })), [
-      "INCOMPLETE_ACTIVE_PLAYBOOK content.sources",
+      "INCOMPLETE_PLAYBOOK content.sources",
     ]);
   });
 });
@@ -165,7 +161,7 @@ describe("the text version", () => {
   it("does not print what kind of source each one is", () => {
     for (const origin of ["official_doc", "controlled_test", "first_party_internal", "observed_external", "author_claim", "synthesis"]) {
       const text = renderPlaybookMarkdown("T", "S", tactic({ proof: [{ ...CASE, quotes: [QUOTE] }], sources: [{ ...PAGE, origin }] }));
-      assert.match(text, /- \*\*\[R1\]\*\* How one puzzle grew - Sam Example \(Example Weekly, L4, published 2026-11-03, verified 2026-12-20\) \| https:/);
+      assert.match(text, /- \*\*\[R1\]\*\* How one puzzle grew - Sam Example \(Example Weekly, published 2026-11-03, verified 2026-12-20\) \| https:/);
       assert.ok(!text.includes(origin), origin);
     }
   });

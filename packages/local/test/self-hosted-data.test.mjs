@@ -686,7 +686,7 @@ describe("saved report links say how they open", () => {
       action: "create",
       title,
       summary: "Tell new users how many emails will come, so fewer of them leave.",
-      content: { entry_kind: "tactic", knowledge_status: "draft", evidence_level: "L5", notes: `Try it on the first email: ${title}.` },
+      content: { entry_kind: "tactic", knowledge_status: "idea", notes: `Try it on the first email: ${title}.` },
     });
     try {
       const checked = await runtime.dispatch("save_my_playbook", { ...draft("Say how many emails will come"), validate_only: true });
@@ -718,7 +718,7 @@ describe("saved report links say how they open", () => {
         action: "create",
         title: "List a new tool in free directories",
         summary: "Submit the tool to free directories in its first week.",
-        content: { entry_kind: "tactic", knowledge_status: "draft", evidence_level: "L5", how_to: { steps } },
+        content: { entry_kind: "tactic", knowledge_status: "idea", how_to: { steps } },
       });
     try {
       await assert.rejects(save([{ detail: "Pick directories with real visitors." }]), (error) => {

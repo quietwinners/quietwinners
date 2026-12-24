@@ -39,7 +39,6 @@ import {
   PLAYBOOK_CLAIM_VERDICTS,
   PLAYBOOK_DATA_ORIGINS,
   PLAYBOOK_ENTRY_KINDS,
-  PLAYBOOK_EVIDENCE_LEVELS,
   PLAYBOOK_HISTORY_ACTIONS,
   PLAYBOOK_OFFICIAL_RELATIONS,
   PLAYBOOK_KNOWLEDGE_STATUSES,
@@ -1450,7 +1449,7 @@ export interface ValidatePlaybookOptions {
   todayIso?: string;
   /**
    * True when the user's personal notes (`my_notes.runs`) already carry first-party test runs for
-   * this private playbook, satisfying the active tactic evidence requirement without external proof.
+   * this private playbook, which a proven tactic may rest on without an outside case.
    */
   hasOwnRunEvidence?: boolean;
   /** Step IDs that must not be reused when assigning new step IDs (for example removed steps). */
@@ -1521,9 +1520,11 @@ export function validatePlaybookContent(
 
   const rawStatus =
     typeof rawContent.knowledge_status === "string" ? rawContent.knowledge_status.trim() : "";
-  const knowledge_status = (PLAYBOOK_KNOWLEDGE_STATUSES as readonly string[]).includes(rawStatus)
+  let knowledge_status: PlaybookContent["knowledge_status"] = (
+    PLAYBOOK_KNOWLEDGE_STATUSES as readonly string[]
+  ).includes(rawStatus)
     ? (rawStatus as PlaybookContent["knowledge_status"])
-    : "draft";
+    : "idea";
   if (!(PLAYBOOK_KNOWLEDGE_STATUSES as readonly string[]).includes(rawStatus)) {
     issues.push({
       severity: "error",
@@ -1533,25 +1534,16 @@ export function validatePlaybookContent(
     });
   }
 
-  const rawEvidence =
-    typeof rawContent.evidence_level === "string" ? rawContent.evidence_level.trim() : "";
-  const evidence_level = (PLAYBOOK_EVIDENCE_LEVELS as readonly string[]).includes(rawEvidence)
-    ? (rawEvidence as PlaybookContent["evidence_level"])
-    : "L4";
-  if (!(PLAYBOOK_EVIDENCE_LEVELS as readonly string[]).includes(rawEvidence)) {
-    issues.push({
-      severity: "error",
-      code: "INVALID_ENUM",
-      path: "content.evidence_level",
-      message: `evidence_level must be one of: ${PLAYBOOK_EVIDENCE_LEVELS.join(", ")}.`,
-    });
-  }
+  // An entry has to be written out in full once it claims a result, records a dispute, or goes public.
+  // A private idea or case may still leave out steps, conditions or quotes.
+  const writtenOut =
+    knowledge_status === "proven" ||
+    knowledge_status === "contested" ||
+    (!isPrivateScope && knowledge_status === "has_cases");
+  const mayBeRough = isPrivateScope && (knowledge_status === "idea" || knowledge_status === "has_cases");
+  const requireClassification = !isPrivateScope || writtenOut;
 
-  const isPrivateDraft = isPrivateScope && knowledge_status === "draft";
-  const requireClassification =
-    !isPrivateScope || knowledge_status === "active" || knowledge_status === "contested";
-
-  // 2. Open-set catalog tags (1-3 ordered slugs; 0-3 on private drafts) & 4 structured conditions
+  // 2. Open-set catalog tags (1-3 ordered slugs; 0-3 on a private idea or case) & 4 structured conditions
   let tags: string[] = [];
   if (rawContent.tags !== undefined && rawContent.tags !== null) {
     if (!Array.isArray(rawContent.tags)) {
@@ -2038,7 +2030,7 @@ export function validatePlaybookContent(
         message: "At least 1 grounded source is required in content.sources.",
       });
     } else if (
-      (knowledge_status === "active" || knowledge_status === "contested") &&
+      writtenOut &&
       !hasOwnRunEvidence &&
       !proof.some((item) => caseRestsOnReport(item, scope))
     ) {
@@ -2146,41 +2138,12 @@ export function validatePlaybookContent(
         }
       }
 
-      const srcLevelRaw = typeof rawSrc.evidence_level === "string" ? rawSrc.evidence_level.trim() : "";
-      const srcLevel = (PLAYBOOK_EVIDENCE_LEVELS as readonly string[]).includes(srcLevelRaw)
-        ? (srcLevelRaw as PlaybookSource["evidence_level"])
-        : "L4";
-      if (!(PLAYBOOK_EVIDENCE_LEVELS as readonly string[]).includes(srcLevelRaw)) {
-        issues.push({
-          severity: "error",
-          code: "INVALID_ENUM",
-          path: `${p}.evidence_level`,
-          message: `Source evidence_level must be one of: ${PLAYBOOK_EVIDENCE_LEVELS.join(", ")}.`,
-        });
-      }
-
       if (!(PLAYBOOK_DATA_ORIGINS as readonly string[]).includes(originRaw)) {
         issues.push({
           severity: "error",
           code: "INVALID_ENUM",
           path: `${p}.origin`,
           message: `Source origin must be one of: ${PLAYBOOK_DATA_ORIGINS.join(", ")}.`,
-        });
-      }
-      if (srcLevel === "L1" && originRaw !== "official_doc") {
-        issues.push({
-          severity: "error",
-          code: "EVIDENCE_ORIGIN_MISMATCH",
-          path: `${p}.origin`,
-          message: 'L1 sources must have origin set to "official_doc".',
-        });
-      }
-      if (srcLevel === "L3" && originRaw !== "first_party_internal" && originRaw !== "observed_external") {
-        issues.push({
-          severity: "error",
-          code: "EVIDENCE_ORIGIN_MISMATCH",
-          path: `${p}.origin`,
-          message: 'L3 sources must have origin set to "first_party_internal" or "observed_external".',
         });
       }
 
@@ -2249,7 +2212,6 @@ export function validatePlaybookContent(
         publisher,
         url,
         ...(locator ? { locator } : {}),
-        evidence_level: srcLevel,
         origin: (PLAYBOOK_DATA_ORIGINS as readonly string[]).includes(originRaw)
           ? (originRaw as PlaybookSource["origin"])
           : "author_claim",
@@ -2540,10 +2502,21 @@ export function validatePlaybookContent(
 
   const notes = cleanOptionalString(rawContent.notes, "content.notes", issues);
 
+  // "Has cases" with no case in the entry says more than it shows: file it as the idea it is.
+  if (
+    isPrivateScope &&
+    knowledge_status === "has_cases" &&
+    proof.length === 0 &&
+    !comparison_table &&
+    !hasOwnRunEvidence
+  ) {
+    normalizations.push({ field: "content.knowledge_status", from: knowledge_status, to: "idea" });
+    knowledge_status = "idea";
+  }
+
   const content: PlaybookContent = {
     entry_kind,
     knowledge_status,
-    evidence_level,
     tags,
     ...(conditions ? { conditions } : {}),
     ...(at_a_glance ? { at_a_glance } : {}),
@@ -2585,8 +2558,8 @@ export function validatePlaybookContent(
     });
   }
 
-  // 8. Tier 1 body substance gate (private draft) & Active / contested completeness gates
-  if (isPrivateDraft) {
+  // 8. A rough private entry needs one thing in its body; one that is written out needs all its parts
+  if (mayBeRough) {
     const hasSubstance =
       why_it_works.length > 0 ||
       proof.length > 0 ||
@@ -2600,7 +2573,7 @@ export function validatePlaybookContent(
         code: "REQUIRED_FIELD",
         path: "content",
         message:
-          "Private draft playbooks require at least one body note or entry (why_it_works, proof, how_to.steps, claim_verdict, notes, or own test runs in my_notes).",
+          "A playbook needs at least one thing in its body: why_it_works, proof, how_to.steps, claim_verdict, notes, or your own test runs in my_notes.",
       });
     }
   }
@@ -2648,20 +2621,21 @@ export function validatePlaybookContent(
         severity: "error",
         code: "MISSING_QUOTES",
         path: `content.proof[${idx}].quotes`,
-        message: `Every proof entry on ${entry} requires at least 1 verbatim quote in quotes, or ${reports} in data_sources when it rests on our own research.`,
+        message: `${entry} needs at least 1 verbatim quote on every case, or ${reports} in data_sources when the case rests on our own research.`,
       });
     });
   };
   const anyCaseOnReport = proof.some((item) => caseRestsOnReport(item, scope));
 
-  if (knowledge_status === "active" || knowledge_status === "contested") {
+  if (writtenOut) {
+    const what = isPrivateScope ? `A ${knowledge_status} ${entry_kind}` : `A public ${entry_kind}`;
     if (entry_kind === "tactic") {
       if (!at_a_glance || !at_a_glance.best_for) {
         issues.push({
           severity: "error",
-          code: "INCOMPLETE_ACTIVE_PLAYBOOK",
+          code: "INCOMPLETE_PLAYBOOK",
           path: "content.at_a_glance",
-          message: "Active tactics require at_a_glance.best_for.",
+          message: `${what} needs at_a_glance.best_for.`,
         });
       }
       if (!conditions) {
@@ -2675,9 +2649,9 @@ export function validatePlaybookContent(
       if (steps.length === 0) {
         issues.push({
           severity: "error",
-          code: "INCOMPLETE_ACTIVE_PLAYBOOK",
+          code: "INCOMPLETE_PLAYBOOK",
           path: "content.how_to.steps",
-          message: "Active tactics require at least 1 concrete execution step in content.how_to.steps.",
+          message: `${what} needs at least 1 concrete step in content.how_to.steps.`,
         });
       }
       if (why_it_works.length > 0 && why_it_works_quotes.length === 0) {
@@ -2688,16 +2662,16 @@ export function validatePlaybookContent(
           message: "When why_it_works is provided, include verbatim source quotes in content.why_it_works_quotes (or omit why_it_works when the source does not explain why).",
         });
       }
-      checkProofQuotes("an active playbook");
+      checkProofQuotes(what);
       const hasQuotedProof = proof.some((item) => (item.quotes?.length ?? 0) > 0);
       if (!hasQuotedProof && !hasOwnRunEvidence && !(isPrivateScope && anyCaseOnReport)) {
         issues.push({
           severity: "error",
-          code: "INCOMPLETE_ACTIVE_PLAYBOOK",
+          code: "INCOMPLETE_PLAYBOOK",
           path: "content.proof",
           message: isPrivateScope
-            ? "Active tactics require at least 1 proof entry with source quotes or resting on a report (data_sources), or your own test run in my_notes.runs."
-            : "Active public tactics require at least 1 proof entry with source quotes.",
+            ? `${what} needs at least 1 case with source quotes or resting on a report (data_sources), or your own test run in my_notes.runs.`
+            : `${what} needs at least 1 case with source quotes.`,
         });
       }
       if (comparison_table && !comparison_table.quotes?.length && !anyCaseOnReport) {
@@ -2712,20 +2686,20 @@ export function validatePlaybookContent(
       if (!claim_verdict || !claim_verdict.statement || !claim_verdict.reasoning) {
         issues.push({
           severity: "error",
-          code: "INCOMPLETE_ACTIVE_PLAYBOOK",
+          code: "INCOMPLETE_PLAYBOOK",
           path: "content.claim_verdict",
-          message: "Active claim checks require claim_verdict with statement, verdict, and reasoning.",
+          message: `${what} needs claim_verdict with statement, verdict, and reasoning.`,
         });
       }
       if (proof.length === 0 && !comparison_table) {
         issues.push({
           severity: "error",
-          code: "INCOMPLETE_ACTIVE_PLAYBOOK",
+          code: "INCOMPLETE_PLAYBOOK",
           path: "content.proof",
-          message: "Active claim checks require at least 1 proof entry or a comparison_table as evidence.",
+          message: `${what} needs at least 1 case in proof, or a comparison_table, as evidence.`,
         });
       }
-      checkProofQuotes("an active claim_check");
+      checkProofQuotes(what);
       if (comparison_table && !comparison_table.quotes?.length && !anyCaseOnReport) {
         issues.push({
           severity: "error",
@@ -2787,25 +2761,17 @@ export function validatePlaybookContent(
     checkQuoteRefs(c.side_b_quotes, `content.conflicts[${idx}].side_b_quotes`);
   });
 
-  // Active claim_check corroborated-source check: based on each quoted source's own evidence_level
-  // and distinct normalized URLs (or locators), preventing single-author L4/L5 claims from bypassing
-  // the two-source bar by inflating top-level evidence_level or duplicating the same URL under R1/R2.
+  // One author's word does not prove a claim_check: it takes a rule, a test or an observation, or a second
+  // source. Sources count by distinct URL (or locator), so the same page listed as R1 and R2 is still one.
   if (
     entry_kind === "claim_check" &&
-    (knowledge_status === "active" || knowledge_status === "contested")
+    (knowledge_status === "proven" || knowledge_status === "contested")
   ) {
     const quotedSources = sources.filter((src) => (quotedCharsByRef.get(src.ref) ?? 0) > 0);
     const hasStrongQuotedSource = quotedSources.some(
-      (src) =>
-        src.evidence_level === "L1" ||
-        src.evidence_level === "L2" ||
-        src.evidence_level === "L3",
+      (src) => src.origin !== "author_claim" && src.origin !== "synthesis",
     );
-    if (
-      evidence_level === "L4" ||
-      evidence_level === "L5" ||
-      (!hasStrongQuotedSource && !anyCaseOnReport)
-    ) {
+    if (!hasStrongQuotedSource && !anyCaseOnReport) {
       const distinctQuotedKeys = new Set<string>();
       for (const src of quotedSources) {
         if (src.url) {
@@ -2818,10 +2784,9 @@ export function validatePlaybookContent(
       if (distinctQuotedKeys.size < 2) {
         issues.push({
           severity: "error",
-          code: "INCOMPLETE_ACTIVE_PLAYBOOK",
+          code: "INCOMPLETE_PLAYBOOK",
           path: "content.sources",
-          message:
-            "Active claim_check entries backed only by L4/L5 sources require at least 2 distinct quoted sources (different URLs); save as draft until corroborated by a second independent source or L1-L3 evidence.",
+          message: `A ${knowledge_status} claim_check that rests only on author claims or synthesis needs at least 2 distinct quoted sources (different URLs). With one, its status is has_cases.`,
         });
       }
     }
@@ -2830,7 +2795,7 @@ export function validatePlaybookContent(
   if (!isPrivateScope) {
     sources.forEach((src, idx) => {
       const totalChars = quotedCharsByRef.get(src.ref) ?? 0;
-      if (knowledge_status !== "draft" && src.url && src.origin !== "synthesis" && totalChars === 0) {
+      if (knowledge_status !== "idea" && src.url && src.origin !== "synthesis" && totalChars === 0) {
         issues.push({
           severity: "error",
           code: "MISSING_QUOTES",
@@ -2906,7 +2871,7 @@ export function validatePlaybookContent(
     }
   }
 
-  if (knowledge_status !== "draft") {
+  if (knowledge_status !== "idea" && !mayBeRough) {
     sources.forEach((src, idx) => {
       if (!usedRefs.has(src.ref)) {
         issues.push({
@@ -2934,31 +2899,31 @@ export function validatePlaybookContent(
   };
 }
 
+/** What a playbook is distilled from, first kind present wins: write-ups, then pages seen live, then the rest. */
+const DISTILLED_FROM: ReadonlyArray<ReadonlySet<string>> = [
+  new Set<PlaybookSource["origin"]>(["author_claim", "controlled_test"]),
+  new Set<PlaybookSource["origin"]>(["observed_external", "first_party_internal"]),
+];
+
 /**
- * Source URLs that say what a playbook was distilled from, for duplicate checks: articles, test
- * write-ups and published studies, plus any source graded at the playbook's own evidence level (the
- * one its core conclusion rests on). Official docs cited for a caution and live pages shown as
- * examples are shared by many different playbooks, so on their own they never mark a duplicate.
+ * Source URLs that say what a playbook was distilled from, for duplicate checks: the articles and test
+ * write-ups it cites or, when it cites none, the live pages it rests on. Next to an article, official docs
+ * cited for a caution and live pages shown as examples are shared by many different playbooks, so they never
+ * mark a duplicate.
  */
 export function playbookDedupeSourceUrls(content: unknown): string[] {
   if (!content || typeof content !== "object") return [];
-  const body = content as { evidence_level?: unknown; sources?: unknown };
-  const playbookLevel = typeof body.evidence_level === "string" ? body.evidence_level : null;
-  const sources = Array.isArray(body.sources) ? body.sources : [];
+  const body = content as { sources?: unknown };
+  const withUrl = (Array.isArray(body.sources) ? body.sources : []).filter(
+    (raw): raw is { url: string; origin?: unknown } =>
+      Boolean(raw) && typeof raw === "object" && typeof raw.url === "string" && raw.url.trim().length > 0,
+  );
+  const from = DISTILLED_FROM.map((kinds) => withUrl.filter((src) => kinds.has(String(src.origin)))).find(
+    (group) => group.length > 0,
+  );
   const urls: string[] = [];
   const seen = new Set<string>();
-  for (const raw of sources) {
-    if (!raw || typeof raw !== "object") continue;
-    const src = raw as { url?: unknown; origin?: unknown; evidence_level?: unknown };
-    if (typeof src.url !== "string" || !src.url.trim()) continue;
-    const origin = typeof src.origin === "string" ? src.origin : "";
-    const level = typeof src.evidence_level === "string" ? src.evidence_level : "";
-    const distilledFrom =
-      origin === "author_claim" ||
-      origin === "controlled_test" ||
-      (origin === "observed_external" && level === "L2") ||
-      (playbookLevel !== null && level === playbookLevel);
-    if (!distilledFrom) continue;
+  for (const src of from ?? withUrl) {
     const norm = normalizePlaybookSourceUrl(src.url) ?? src.url.trim();
     if (!seen.has(norm)) {
       seen.add(norm);
@@ -3054,8 +3019,7 @@ export function detectDuplicatePlaybook(
 function makeEmptyFallbackContent(): PlaybookContent {
   return {
     entry_kind: "tactic",
-    knowledge_status: "draft",
-    evidence_level: "L4",
+    knowledge_status: "idea",
     tags: [],
     why_it_works: [],
     proof: [],

@@ -243,7 +243,7 @@ export const PLAYBOOK_REVIEW_CHECKLIST: PlaybookReviewChecklist = {
     "Check every fact one-to-one against the verbatim quotes beside it, paying close attention to denominators, baselines, sample scope, who made the claim, and whether a claim is speculation. Whenever the draft states a formula or calculation, plug in concrete values for every case the draft covers (such as monthly vs. annual billing, or different plans and durations) and verify the result and units hold in every case.",
     "Fix only errors that would mislead a reader or cause wrong execution; do not add optional polish or bloat. Edit in place: a fixed field ends up about as long as it was, so swap a weaker point for a more important one instead of adding to it. Only an official rule the playbook relies on may grow, when a condition is missing. A condition counts as missing only when leaving it out would make a reader act wrongly. Put any other finding in that check's note in a few words: readers never see notes.",
     "Keep the writing rules while you edit. proof[].caveat holds one concrete fact that changes how a reader would use the tactic, such as another change the same week, and most cases have none. Never add a line that only says the evidence is thin (a few people's words, cause unproven, effect not published), and take out one you find: when a claim goes further than its source, reword the claim. Three or more pairs of numbers in one case go in comparison_table, and the case text names only the headline pair. Name sources in words, never by ref id (R1): readers never see those ids.",
-    "To submit, copy submit_template, set each verdict to ok or fixed, and write one short sentence in each note; a fixed q1 to q5 also needs source_evidence [{ ref, text }]. To change a case or a step, add patch.update_proof [{ index, only the changed fields }] (index counts from 0) or patch.update_steps [{ id, only the changed fields }]; never resend whole cases or steps for a small fix. Any other patch key is the field name with set_ in front, such as set_at_a_glance or set_comparison_table (evidence_level has no prefix); send set_why_it_works together with set_why_it_works_quotes.",
+    "To submit, copy submit_template, set each verdict to ok or fixed, and write one short sentence in each note; a fixed q1 to q5 also needs source_evidence [{ ref, text }]. To change a case or a step, add patch.update_proof [{ index, only the changed fields }] (index counts from 0) or patch.update_steps [{ id, only the changed fields }]; never resend whole cases or steps for a small fix. Any other patch key is the field name with set_ in front, such as set_at_a_glance or set_comparison_table (knowledge_status has no prefix); send set_why_it_works together with set_why_it_works_quotes.",
     "For every item in unmatched_quotes: when closest.text is the passage the draft meant and it supports the claim, put that item's path in accept_closest and the server copies the exact page text; never type a mismatched quote again. Otherwise quote another passage, correct ref, or remove the claim.",
     "A case whose data_sources names site_research or official_report may state facts without a quote: they come from the report on that site, which readers can open. Check them against any excerpts provided alongside the task, leave alone what those do not cover, and never turn an excerpt into a quote.",
     "Quotes marked from_image come from images, charts, or screenshots and will not appear in plain page text.",
@@ -265,7 +265,7 @@ export const PLAYBOOK_REVIEW_CHECKLIST: PlaybookReviewChecklist = {
     {
       question: "q3",
       prompt:
-        "Did the source itself attribute cause and credit, or did the draft connect them? Were other changes made at the same time?",
+        "Did the source itself attribute cause and credit, or did the draft connect them? Were other changes made at the same time? A playbook is proven only when a number in it is this move's own result: when none is, set patch.knowledge_status to has_cases.",
     },
     {
       question: "q4",
@@ -329,9 +329,12 @@ export function collectFetchableSourceUrls(sources: readonly PlaybookSource[] | 
   return out;
 }
 
-/** Drafts and one-line ideas skip post-save verification until promoted to active/contested/superseded. */
+/**
+ * A playbook that says its result is proven, or that sources disagree, is checked against them as soon as it
+ * is saved. The others stay as saved: whoever publishes one has it checked first.
+ */
 export function saveRequiresPlaybookVerification(knowledgeStatus: PlaybookKnowledgeStatus): boolean {
-  return knowledgeStatus !== "draft";
+  return knowledgeStatus === "proven" || knowledgeStatus === "contested";
 }
 
 const METADATA_ONLY_PATCH_KEYS: ReadonlySet<string> = new Set([
@@ -357,41 +360,42 @@ export interface PlaybookVerificationTriggerInput {
   patch?: PlaybookEvolutionPatch;
 }
 
+/** Whether an edit changed text that a check reads against the sources, and not only tags, status or links. */
+export function evolveChangesCheckedText(
+  input: Pick<PlaybookVerificationTriggerInput, "evolutionAction" | "titleChanged" | "summaryChanged" | "patch">,
+): boolean {
+  if (input.evolutionAction === "CHECK") return false;
+  if (input.titleChanged || input.summaryChanged) return true;
+  return Object.entries(input.patch ?? {}).some(
+    ([key, value]) => value !== undefined && !METADATA_ONLY_PATCH_KEYS.has(key),
+  );
+}
+
 /**
  * Decides whether an `update_my_playbook` call requires post-save verification:
- * - Archive, rollback, CHECK, drafts, and metadata-only edits skip verification.
- * - Non-draft forks, draft promotions, and substantive content edits require verification.
+ * - Archive, rollback, CHECK, and edits that change no checked text skip it, and so does any entry whose
+ *   status needs no check.
+ * - Forks, changed text, and an entry that moves up to a status that needs a check require it.
  */
 export function evolveRequiresPlaybookVerification(input: PlaybookVerificationTriggerInput): boolean {
   if (input.action === "archive" || input.action === "rollback") return false;
-  if (input.resultingArchived) return false;
-  if (input.action === "fork") {
-    return input.resultingStatus !== "draft";
-  }
+  if (input.resultingArchived || !saveRequiresPlaybookVerification(input.resultingStatus)) return false;
+  if (input.action === "fork") return true;
   if (input.evolutionAction === "CHECK") return false;
-  if (input.resultingStatus === "draft") return false;
-  if (input.previousStatus === "draft") return true;
-  if (input.titleChanged || input.summaryChanged) return true;
-  if (input.patch && typeof input.patch === "object") {
-    for (const [key, value] of Object.entries(input.patch)) {
-      if (value !== undefined && !METADATA_ONLY_PATCH_KEYS.has(key)) {
-        return true;
-      }
-    }
-  }
-  return false;
+  if (input.previousStatus && !saveRequiresPlaybookVerification(input.previousStatus)) return true;
+  return evolveChangesCheckedText(input);
 }
 
 /**
  * True when a private playbook's `url` must be withheld until verified or nudge cap is reached.
- * Non-draft, non-archived entries with no verification record yet are treated as unverified.
+ * An entry whose status needs a check and that has no verification record yet counts as unverified.
  */
 export function shouldWithholdPrivatePlaybookUrl(
   state: PlaybookVerificationStateRecord | null | undefined,
   knowledgeStatus: PlaybookKnowledgeStatus,
   archived: boolean,
 ): boolean {
-  if (archived || knowledgeStatus === "draft") return false;
+  if (archived || !saveRequiresPlaybookVerification(knowledgeStatus)) return false;
   if (!state) return true;
   return state.status === "unverified" && state.nudgeCount < PLAYBOOK_VERIFICATION_MAX_NUDGES;
 }

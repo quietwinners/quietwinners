@@ -69,8 +69,7 @@ function makeHtmlResponse(html, init = {}) {
 function makeActivePlaybookContent(overrides = {}) {
   return {
     entry_kind: "tactic",
-    knowledge_status: "active",
-    evidence_level: "L1",
+    knowledge_status: "proven",
     tags: ["pricing_packaging"],
     conditions: {
       budget: "zero_budget",
@@ -114,7 +113,6 @@ function makeActivePlaybookContent(overrides = {}) {
         author: "Docs Team",
         publisher: "Store Docs",
         url: "https://203.0.113.10/pricing",
-        evidence_level: "L1",
         origin: "official_doc",
         published_at: "2026-10-01",
         verified_at: "2026-12-20",
@@ -192,8 +190,7 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
         title: "Quick pricing draft idea",
         content: {
           entry_kind: "tactic",
-          knowledge_status: "draft",
-          evidence_level: "L4",
+          knowledge_status: "idea",
           tags: [],
           notes: "Test regional pricing next quarter.",
           sources: [],
@@ -540,7 +537,7 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
         change_type: "addition",
         change_reason: "Promote draft to active",
         patch: {
-          knowledge_status: "active",
+          knowledge_status: "proven",
           set_tags: ["pricing_packaging"],
           set_at_a_glance: { best_for: "Subscription apps." },
           set_conditions: {
@@ -773,8 +770,7 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
         title: "Later unrelated draft 1",
         content: {
           entry_kind: "tactic",
-          knowledge_status: "draft",
-          evidence_level: "L4",
+          knowledge_status: "idea",
           tags: [],
           notes: "Idea one.",
           sources: [],
@@ -807,8 +803,7 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
         title: "Separate newsletter onboarding draft",
         content: {
           entry_kind: "tactic",
-          knowledge_status: "draft",
-          evidence_level: "L4",
+          knowledge_status: "idea",
           tags: [],
           notes: "Idea two.",
           sources: [],
@@ -1026,7 +1021,6 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
               author: "Author",
               publisher: "Slow Blog",
               url: "https://203.0.113.11/article",
-              evidence_level: "L4",
               origin: "author_claim",
               published_at: "2026-11-01",
               verified_at: "2026-12-20",
@@ -1037,7 +1031,6 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
               author: "Author",
               publisher: "Blocked Site",
               url: "https://203.0.113.12/post",
-              evidence_level: "L4",
               origin: "author_claim",
               published_at: "2026-11-01",
               verified_at: "2026-12-20",
@@ -1049,7 +1042,6 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
               publisher: "Pasted text",
               url: null,
               locator: "Pasted podcast transcript",
-              evidence_level: "L4",
               origin: "author_claim",
               published_at: "2026-11-01",
               verified_at: "2026-12-20",
@@ -1210,7 +1202,6 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
               author: "Docs",
               publisher: "Portal",
               url: shellUrl,
-              evidence_level: "L1",
               origin: "official_doc",
               published_at: "2026-10-01",
               verified_at: "2026-12-20",

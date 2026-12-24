@@ -27,7 +27,6 @@ import type {
   PlaybookConditions,
   PlaybookContent,
   PlaybookEntryKind,
-  PlaybookEvidenceLevel,
   PlaybookEvolutionPatch,
   PlaybookKnowledgeStatus,
   PlaybookMyNotesInput,
@@ -579,7 +578,6 @@ export interface LocalPlaybookSummary {
   summary: string;
   entryKind: PlaybookEntryKind;
   knowledgeStatus: PlaybookKnowledgeStatus;
-  evidenceLevel: PlaybookEvidenceLevel;
   tags: string[];
   conditions: PlaybookConditions;
   bestFor: string | null;

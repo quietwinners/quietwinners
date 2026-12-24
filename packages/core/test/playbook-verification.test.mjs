@@ -11,6 +11,7 @@ import {
   collectFetchableSourceUrls,
   collectPlaybookQuotes,
   DEFAULT_SOURCE_PAGE_CHARS,
+  evolveChangesCheckedText,
   evolveRequiresPlaybookVerification,
   findQuote,
   hasEllipsis,
@@ -44,8 +45,7 @@ const REPO_ROOT = resolve(HERE, "../../..");
 function samplePlaybookContent(overrides = {}) {
   return {
     entry_kind: "tactic",
-    knowledge_status: "active",
-    evidence_level: "L1",
+    knowledge_status: "proven",
     tags: ["pricing_packaging"],
     conditions: {
       budget: "zero_budget",
@@ -83,7 +83,6 @@ function samplePlaybookContent(overrides = {}) {
         author: "Platform Docs",
         publisher: "Platform",
         url: "https://docs.example.com/pricing",
-        evidence_level: "L1",
         origin: "official_doc",
         published_at: "2026-10-01",
         verified_at: "2026-12-20",
@@ -213,37 +212,30 @@ describe("shared quote matcher (@quietwinners/core/quote)", () => {
 });
 
 describe("playbook verification engine (@quietwinners/core/playbook/review)", () => {
-  test("decides verification triggers accurately for creates, drafts, content edits, metadata edits, forks, archive, and rollback", () => {
-    assert.equal(saveRequiresPlaybookVerification("draft"), false);
-    assert.equal(saveRequiresPlaybookVerification("active"), true);
-    assert.equal(saveRequiresPlaybookVerification("contested"), true);
-    assert.equal(saveRequiresPlaybookVerification("superseded"), true);
+  test("checks a playbook on save only when it says it is proven or contested", () => {
+    const statuses = ["idea", "has_cases", "proven", "contested", "superseded"];
+    assert.deepEqual(statuses.filter(saveRequiresPlaybookVerification), ["proven", "contested"]);
+    assert.deepEqual(
+      statuses.filter((resultingStatus) => evolveRequiresPlaybookVerification({ action: "fork", resultingStatus })),
+      ["proven", "contested"],
+    );
+  });
 
-    // Archive, rollback, CHECK, draft saves, and metadata-only edits skip verification.
-    assert.equal(
-      evolveRequiresPlaybookVerification({ action: "archive", resultingStatus: "active", resultingArchived: true }),
-      false,
-    );
-    assert.equal(
-      evolveRequiresPlaybookVerification({ action: "rollback", resultingStatus: "active" }),
-      false,
-    );
-    assert.equal(
-      evolveRequiresPlaybookVerification({
-        action: "evolve",
-        evolutionAction: "CHECK",
-        previousStatus: "active",
-        resultingStatus: "active",
-        patch: { mark_official_checked: true },
-      }),
-      false,
-    );
-    assert.equal(
+  test("checks an edit when it changes the text of such a playbook, or raises one to that status", () => {
+    const edit = (over) =>
       evolveRequiresPlaybookVerification({
         action: "evolve",
         evolutionAction: "REFINE",
-        previousStatus: "active",
-        resultingStatus: "active",
+        previousStatus: "proven",
+        resultingStatus: "proven",
+        ...over,
+      });
+    // Archiving, rolling back, CHECK, and edits to tags, conditions or links leave the checked text alone.
+    assert.equal(edit({ action: "archive", resultingArchived: true }), false);
+    assert.equal(edit({ action: "rollback" }), false);
+    assert.equal(edit({ evolutionAction: "CHECK", patch: { mark_official_checked: true } }), false);
+    assert.equal(
+      edit({
         patch: {
           set_tags: ["pricing_packaging"],
           set_conditions: { budget: "zero_budget" },
@@ -252,67 +244,32 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
       }),
       false,
     );
-    assert.equal(
-      evolveRequiresPlaybookVerification({
-        action: "evolve",
-        evolutionAction: "SUPERSEDE",
-        previousStatus: "active",
-        resultingStatus: "superseded",
-        patch: { knowledge_status: "superseded", set_superseded: { at: "2026-12-20", reason: "Retired." } },
-      }),
-      false,
-    );
-    assert.equal(
-      evolveRequiresPlaybookVerification({
-        action: "evolve",
-        evolutionAction: "REFINE",
-        previousStatus: "draft",
-        resultingStatus: "draft",
-        titleChanged: true,
-        patch: { set_steps: [{ title: "Updated draft step" }] },
-      }),
-      false,
-    );
+    // The text changed.
+    assert.equal(edit({ titleChanged: true }), true);
+    assert.equal(edit({ summaryChanged: true }), true);
+    assert.equal(edit({ evolutionAction: "REINFORCE", patch: { append_proof: [] } }), true);
+    // Moving up asks for a check even when nothing else changed; moving down or retiring never does.
+    for (const previousStatus of ["idea", "has_cases"]) {
+      for (const resultingStatus of ["proven", "contested"]) {
+        assert.equal(edit({ previousStatus, resultingStatus, patch: { knowledge_status: resultingStatus } }), true);
+      }
+      assert.equal(
+        edit({ previousStatus, resultingStatus: "superseded", evolutionAction: "SUPERSEDE", patch: { knowledge_status: "superseded" } }),
+        false,
+      );
+    }
+    for (const resultingStatus of ["idea", "has_cases", "superseded"]) {
+      assert.equal(edit({ resultingStatus, titleChanged: true, patch: { set_steps: [{ title: "New step" }] } }), false, resultingStatus);
+    }
+  });
 
-    // Draft promotion, title/summary/body edits, and non-draft forks require verification.
-    assert.equal(
-      evolveRequiresPlaybookVerification({
-        action: "evolve",
-        evolutionAction: "REFINE",
-        previousStatus: "draft",
-        resultingStatus: "active",
-        patch: { knowledge_status: "active" },
-      }),
-      true,
-    );
-    assert.equal(
-      evolveRequiresPlaybookVerification({
-        action: "evolve",
-        evolutionAction: "REFINE",
-        previousStatus: "active",
-        resultingStatus: "active",
-        titleChanged: true,
-      }),
-      true,
-    );
-    assert.equal(
-      evolveRequiresPlaybookVerification({
-        action: "evolve",
-        evolutionAction: "REINFORCE",
-        previousStatus: "active",
-        resultingStatus: "active",
-        patch: { append_proof: [] },
-      }),
-      true,
-    );
-    assert.equal(
-      evolveRequiresPlaybookVerification({ action: "fork", resultingStatus: "active" }),
-      true,
-    );
-    assert.equal(
-      evolveRequiresPlaybookVerification({ action: "fork", resultingStatus: "draft" }),
-      false,
-    );
+  test("tells an edit of the text from one of tags, status or links", () => {
+    assert.equal(evolveChangesCheckedText({ patch: { set_steps: [{ title: "New step" }] } }), true);
+    assert.equal(evolveChangesCheckedText({ titleChanged: true }), true);
+    assert.equal(evolveChangesCheckedText({ patch: { knowledge_status: "has_cases", set_tags: ["seo"] } }), false);
+    assert.equal(evolveChangesCheckedText({ patch: { set_steps: undefined } }), false);
+    assert.equal(evolveChangesCheckedText({ evolutionAction: "CHECK", titleChanged: true }), false);
+    assert.equal(evolveChangesCheckedText({}), false);
   });
 
   test("enforces URL withholding, 2-nudge cap, batch-save grace, and read-loop cooldown", () => {
@@ -327,17 +284,17 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
       updatedAt: new Date(baseMs).toISOString(),
     };
 
-    assert.equal(shouldWithholdPrivatePlaybookUrl(freshUnverified, "active", false), true);
-    assert.equal(shouldWithholdPrivatePlaybookUrl(freshUnverified, "draft", false), false);
-    assert.equal(shouldWithholdPrivatePlaybookUrl(freshUnverified, "active", true), false);
-    // Missing verification record for non-draft, non-archived entries counts as unverified.
-    assert.equal(shouldWithholdPrivatePlaybookUrl(null, "active", false), true);
-    assert.equal(shouldWithholdPrivatePlaybookUrl(null, "draft", false), false);
-    assert.equal(shouldWithholdPrivatePlaybookUrl(null, "active", true), false);
+    // A link waits for the check only on the statuses that need one, whether or not there is a record of it yet.
+    for (const [status, waits] of Object.entries({ idea: false, has_cases: false, proven: true, contested: true, superseded: false })) {
+      for (const state of [freshUnverified, null]) {
+        assert.equal(shouldWithholdPrivatePlaybookUrl(state, status, false), waits, status);
+        assert.equal(shouldWithholdPrivatePlaybookUrl(state, status, true), false, `${status}, archived`);
+      }
+    }
     assert.equal(
       shouldWithholdPrivatePlaybookUrl(
         { ...freshUnverified, nudgeCount: PLAYBOOK_VERIFICATION_MAX_NUDGES },
-        "active",
+        "proven",
         false,
       ),
       false,
@@ -395,8 +352,7 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
       customTags: ["secret-custom-tag"],
       summary: "Check both increase and decrease rules.",
       entryKind: "tactic",
-      knowledgeStatus: "active",
-      evidenceLevel: "L1",
+      knowledgeStatus: "proven",
       conditions: content.conditions,
       bestFor: content.at_a_glance.best_for,
       skipIf: null,
@@ -601,7 +557,6 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
           author: "Docs",
           publisher: "Docs",
           url: "https://flaky.example.com/rules",
-          evidence_level: "L1",
           origin: "official_doc",
           published_at: "2026-10-01",
           verified_at: "2026-12-20",
@@ -612,7 +567,6 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
           author: "Docs",
           publisher: "Docs",
           url: "https://shell.example.com/rules",
-          evidence_level: "L1",
           origin: "official_doc",
           published_at: "2026-10-01",
           verified_at: "2026-12-20",
@@ -777,7 +731,7 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     assert.match(saving, /\*\*The move\*\* is the `title`/);
     assert.match(saving, /\*\*How the site did it\*\* is the case: `takeaway`/);
     assert.match(saving, /\*\*Who it suits\*\* is `at_a_glance\.best_for`/);
-    assert.match(saving, /`outcome` `reference` without a `metric` when no isolated result exists/);
+    assert.match(saving, /`has_cases`: `outcome` `reference` and no `metric`/);
 
     const method = read("plugin/skills/quietwinners-teardown/references/writing.md");
     const moves = method.slice(method.indexOf("### Moves worth borrowing"), method.indexOf("## Writing rules"));
@@ -925,7 +879,7 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
       "i",
     );
     // How to talk about it belongs to the skill; a tool description only says what the tool does.
-    const plainAnswer = /if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not/i;
+    const plainAnswer = /if the user asks, say plainly that playbooks marked as proven are checked against their original source when they are saved, and that you can check any other one too/i;
     for (const relPath of phrasingFiles) {
       const content = readFileSync(resolve(REPO_ROOT, relPath), "utf8");
       assert.doesNotMatch(

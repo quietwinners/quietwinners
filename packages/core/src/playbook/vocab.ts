@@ -6,7 +6,6 @@ import type {
   PlaybookClaimVerdict,
   PlaybookDataOrigin,
   PlaybookEntryKind,
-  PlaybookEvidenceLevel,
   PlaybookEvolutionAction,
   PlaybookHistoryAction,
   PlaybookKnowledgeStatus,
@@ -61,18 +60,11 @@ export const PLAYBOOK_ENTRY_KINDS: readonly PlaybookEntryKind[] = [
 ];
 
 export const PLAYBOOK_KNOWLEDGE_STATUSES: readonly PlaybookKnowledgeStatus[] = [
-  "draft",
-  "active",
+  "idea",
+  "has_cases",
+  "proven",
   "contested",
   "superseded",
-];
-
-export const PLAYBOOK_EVIDENCE_LEVELS: readonly PlaybookEvidenceLevel[] = [
-  "L1",
-  "L2",
-  "L3",
-  "L4",
-  "L5",
 ];
 
 export const PLAYBOOK_EVOLUTION_ACTIONS: readonly PlaybookEvolutionAction[] = [

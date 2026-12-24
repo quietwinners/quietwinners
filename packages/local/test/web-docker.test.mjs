@@ -640,7 +640,7 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
       assert.equal(pbList.items[0].slug, "seo-tools");
       assert.deepEqual(pbList.items[0].tags.map((t) => t.key), ["programmatic_seo"]);
       assert.ok(pbList.audit && pbList.audit.total_playbooks === 1);
-      assert.equal(pbList.audit.draft_count, 1);
+      assert.equal(pbList.audit.idea_count, 1);
 
       const pbDetail = await (await fetch(`${srv.url}/api/playbooks/seo-tools`)).json();
       assert.equal(pbDetail.playbook.title, "Free SEO Tools");
@@ -656,7 +656,7 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
       assert.equal(pbDetailByPrivateId.playbook.title, "Free SEO Tools");
 
       // A page names the playbooks it links to, the one that replaced it included, and only local ones.
-      const draft = { entry_kind: "tactic", knowledge_status: "draft", evidence_level: "L5", tags: [] };
+      const draft = { entry_kind: "tactic", knowledge_status: "idea", tags: [] };
       const successor = await rt.ports.privatePlaybooks.createPrivatePlaybook({
         title: "Calculator pages",
         summary: "Answer the query on the page.",
@@ -1148,8 +1148,7 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
         nowIso: "2026-12-12T10:00:00.000Z",
         content: {
           entry_kind: "tactic",
-          knowledge_status: "active",
-          evidence_level: "L3",
+          knowledge_status: "proven",
           tags: ["pricing", "billing_models"],
           conditions: {
             budget: "zero_budget",
@@ -1192,7 +1191,6 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
               publisher: "First-party log",
               url: null,
               locator: "Internal billing log 2026-Q4",
-              evidence_level: "L3",
               origin: "first_party_internal",
               published_at: "2026-11-10",
               verified_at: "2026-12-01",
@@ -1251,9 +1249,8 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
         assert.deepEqual(listJson.items[0].tags.map((t) => t.key), ["pricing", "billing_models"]);
         assert.deepEqual(listJson.items[0].customTags, ["annual"]);
         assert.equal(listJson.items[0].conditions.budget, "zero_budget");
-        assert.equal(listJson.items[0].evidenceLevel, "L3");
         assert.equal(listJson.items[0].stepsCount, 1);
-        assert.equal(listJson.audit.active_count, 1);
+        assert.equal(listJson.audit.proven_count, 1);
 
         const authedExport = await rawHttpRequest({
           hostname: "127.0.0.1",

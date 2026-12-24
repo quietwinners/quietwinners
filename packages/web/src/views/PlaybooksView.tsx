@@ -258,11 +258,14 @@ function PlaybookAuditBanner({
             <strong>{t("playbooks.audit.title")}</strong>
           </div>
           <div className="qw-audit-counts">
-            <span className="qw-audit-metric" data-audit-metric="active">
-              {t("playbooks.audit.active")} <strong>{audit.active_count}</strong>
+            <span className="qw-audit-metric" data-audit-metric="proven">
+              {t("playbooks.audit.proven")} <strong>{audit.proven_count}</strong>
             </span>
-            <span className="qw-audit-metric" data-audit-metric="draft">
-              {t("playbooks.audit.draft")} <strong>{audit.draft_count}</strong>
+            <span className="qw-audit-metric" data-audit-metric="has_cases">
+              {t("playbooks.audit.has_cases")} <strong>{audit.has_cases_count}</strong>
+            </span>
+            <span className="qw-audit-metric" data-audit-metric="idea">
+              {t("playbooks.audit.idea")} <strong>{audit.idea_count}</strong>
             </span>
             <span
               className={`qw-audit-metric ${audit.contested_count > 0 ? "qw-audit-metric--warn" : ""}`}

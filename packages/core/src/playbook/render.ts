@@ -1,5 +1,5 @@
 // Deterministic Markdown renderer and zero-dependency lossless YAML serializer/parser for playbooks.
-import type { PlaybookAppliesTo, PlaybookContent } from "./types.js";
+import type { PlaybookAppliesTo, PlaybookContent, PlaybookKnowledgeStatus } from "./types.js";
 
 function safeText(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
@@ -139,6 +139,15 @@ function safeInlineMarkdown(value: unknown): string {
   return escapeRawHtmlOutsideInlineCode(safeInlineText(value));
 }
 
+/** Statuses as readers see them, in the words of the page's English pills. */
+const STATUS_NAMES: Readonly<Partial<Record<string, string>>> = {
+  idea: "Idea",
+  has_cases: "Has examples",
+  proven: "Proven",
+  contested: "Contested",
+  superseded: "Superseded",
+} satisfies Record<PlaybookKnowledgeStatus, string>;
+
 /** Renders structured PlaybookContent v3 into clean, deterministic Markdown for reading, export, and Coding Agents. */
 export function renderPlaybookMarkdown(
   title: string,
@@ -162,7 +171,7 @@ export function renderPlaybookMarkdown(
   if (content?.conditions?.time_to_results) condParts.push(`horizon: ${safeInlineMarkdown(content.conditions.time_to_results)}`);
   const condSuffix = condParts.length > 0 ? ` | **Conditions:** ${condParts.join(", ")}` : "";
   lines.push(
-    `> **Tags:** ${tagsBadge}${condSuffix} | **Status:** ${safeInlineMarkdown(content?.knowledge_status)} | **Evidence:** ${safeInlineMarkdown(content?.evidence_level)}`,
+    `> **Tags:** ${tagsBadge}${condSuffix} | **Status:** ${STATUS_NAMES[content?.knowledge_status] ?? safeInlineMarkdown(content?.knowledge_status)}`,
   );
   lines.push("");
 
@@ -391,7 +400,7 @@ export function renderPlaybookMarkdown(
       const linkPart = urlText ? urlText : `locator: ${locatorText || "n/a"}`;
       const titlePart = safeInlineMarkdown(src?.title);
       lines.push(
-        `- **[${safeInlineMarkdown(src?.ref)}]** ${titlePart ? `${titlePart} - ` : ""}${safeInlineMarkdown(src?.author)} (${safeInlineMarkdown(src?.publisher)}, ${safeInlineMarkdown(src?.evidence_level)}, published ${dateStr}, verified ${safeInlineMarkdown(src?.verified_at)}) | ${linkPart}`,
+        `- **[${safeInlineMarkdown(src?.ref)}]** ${titlePart ? `${titlePart} - ` : ""}${safeInlineMarkdown(src?.author)} (${safeInlineMarkdown(src?.publisher)}, published ${dateStr}, verified ${safeInlineMarkdown(src?.verified_at)}) | ${linkPart}`,
       );
       const noteText = safeInlineMarkdown(src?.note);
       if (noteText) {

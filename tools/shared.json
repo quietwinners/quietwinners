@@ -178,20 +178,11 @@
     "playbook_knowledge_status": {
       "type": "string",
       "enum": [
-        "draft",
-        "active",
+        "idea",
+        "has_cases",
+        "proven",
         "contested",
         "superseded"
-      ]
-    },
-    "playbook_evidence_level": {
-      "type": "string",
-      "enum": [
-        "L1",
-        "L2",
-        "L3",
-        "L4",
-        "L5"
       ]
     },
     "playbook_evolution_action": {
@@ -467,14 +458,13 @@
         "publisher": { "type": ["string", "null"] },
         "url": { "type": ["string", "null"] },
         "locator": { "type": ["string", "null"] },
-        "evidence_level": { "$ref": "#/$defs/playbook_evidence_level" },
         "origin": { "$ref": "#/$defs/playbook_data_origin" },
         "published_at": { "type": ["string", "null"] },
         "date_note": { "type": ["string", "null"] },
         "verified_at": { "type": ["string", "null"] },
         "note": { "type": ["string", "null"] }
       },
-      "required": ["ref", "evidence_level", "origin"],
+      "required": ["ref", "origin"],
       "additionalProperties": false
     },
     "playbook_step_note": {
@@ -665,7 +655,6 @@
       "properties": {
         "entry_kind": { "$ref": "#/$defs/playbook_entry_kind" },
         "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
-        "evidence_level": { "$ref": "#/$defs/playbook_evidence_level" },
         "tags": {
           "type": "array",
           "maxItems": 3,
@@ -721,8 +710,7 @@
       },
       "required": [
         "entry_kind",
-        "knowledge_status",
-        "evidence_level"
+        "knowledge_status"
       ],
       "additionalProperties": false
     },
@@ -732,7 +720,6 @@
       "properties": {
         "entry_kind": { "$ref": "#/$defs/playbook_entry_kind" },
         "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
-        "evidence_level": { "$ref": "#/$defs/playbook_evidence_level" },
         "tags": {
           "type": "array",
           "items": { "type": "string" }
@@ -804,8 +791,7 @@
       },
       "required": [
         "entry_kind",
-        "knowledge_status",
-        "evidence_level"
+        "knowledge_status"
       ],
       "additionalProperties": true
     },
@@ -813,7 +799,6 @@
       "type": "object",
       "properties": {
         "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
-        "evidence_level": { "$ref": "#/$defs/playbook_evidence_level" },
         "set_tags": {
           "type": "array",
           "maxItems": 3,
@@ -936,7 +921,6 @@
               "author": { "type": "string" },
               "publisher": { "type": "string" },
               "locator": { "type": ["string", "null"] },
-              "evidence_level": { "$ref": "#/$defs/playbook_evidence_level" },
               "origin": { "$ref": "#/$defs/playbook_data_origin" },
               "published_at": { "type": ["string", "null"] },
               "date_note": { "type": ["string", "null"] },
@@ -1013,7 +997,6 @@
         "summary": { "type": "string" },
         "tags": { "type": "array", "items": { "type": "string" } },
         "knowledge_status": { "type": ["string", "null"] },
-        "evidence_level": { "type": ["string", "null"] },
         "why": { "type": "string" }
       },
       "required": ["id", "storage", "title", "summary", "why"],
@@ -1024,8 +1007,9 @@
       "properties": {
         "ok": { "type": "boolean" },
         "total_playbooks": { "type": "integer", "minimum": 0 },
-        "active_count": { "type": "integer", "minimum": 0 },
-        "draft_count": { "type": "integer", "minimum": 0 },
+        "idea_count": { "type": "integer", "minimum": 0 },
+        "has_cases_count": { "type": "integer", "minimum": 0 },
+        "proven_count": { "type": "integer", "minimum": 0 },
         "contested_count": { "type": "integer", "minimum": 0 },
         "superseded_count": { "type": "integer", "minimum": 0 },
         "archived_count": { "type": "integer", "minimum": 0 },
@@ -1054,8 +1038,9 @@
       "required": [
         "ok",
         "total_playbooks",
-        "active_count",
-        "draft_count",
+        "idea_count",
+        "has_cases_count",
+        "proven_count",
         "contested_count",
         "superseded_count",
         "archived_count",
@@ -1114,7 +1099,6 @@
         "summary": { "type": "string" },
         "entry_kind": { "$ref": "#/$defs/playbook_entry_kind" },
         "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
-        "evidence_level": { "$ref": "#/$defs/playbook_evidence_level" },
         "conditions": { "$ref": "#/$defs/playbook_conditions" },
         "best_for": { "type": ["string", "null"] },
         "applies_to": { "$ref": "#/$defs/playbook_applies_to" },
@@ -1154,7 +1138,6 @@
         "summary": { "type": "string" },
         "entry_kind": { "$ref": "#/$defs/playbook_entry_kind" },
         "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
-        "evidence_level": { "$ref": "#/$defs/playbook_evidence_level" },
         "conditions": { "$ref": "#/$defs/playbook_conditions" },
         "best_for": { "type": ["string", "null"] },
         "applies_to": { "$ref": "#/$defs/playbook_applies_to" },
@@ -1191,7 +1174,6 @@
         "summary",
         "entry_kind",
         "knowledge_status",
-        "evidence_level",
         "conditions",
         "source_urls",
         "related_ids",
@@ -1214,7 +1196,6 @@
         "summary": { "type": "string" },
         "entry_kind": { "$ref": "#/$defs/playbook_entry_kind" },
         "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
-        "evidence_level": { "$ref": "#/$defs/playbook_evidence_level" },
         "conditions": { "$ref": "#/$defs/playbook_conditions" },
         "best_for": { "type": ["string", "null"] },
         "source_urls": { "type": "array", "items": { "type": "string" } },
@@ -1231,7 +1212,6 @@
         "summary",
         "entry_kind",
         "knowledge_status",
-        "evidence_level",
         "conditions",
         "source_urls",
         "related_ids",

@@ -41,8 +41,7 @@ function makeActiveContent(overrides = {}) {
   const n = ++contentSeq;
   return {
     entry_kind: "tactic",
-    knowledge_status: "active",
-    evidence_level: "L3",
+    knowledge_status: "proven",
     tags: ["free_tools", "programmatic_seo"],
     conditions: {
       budget: "zero_budget",
@@ -95,7 +94,6 @@ function makeActiveContent(overrides = {}) {
         author: "Alex Builder",
         publisher: "Indie Growth Notes",
         url: `https://example.com/case-${n}`,
-        evidence_level: "L3",
         origin: "first_party_internal",
         published_at: "2026-10-01",
         verified_at: "2026-12-12",
@@ -113,8 +111,7 @@ function makeDraftContent(note = "Quick draft note.", urlSuffix = null) {
   const n = urlSuffix ?? ++contentSeq;
   return {
     entry_kind: "tactic",
-    knowledge_status: "draft",
-    evidence_level: "L4",
+    knowledge_status: "idea",
     tags: ["content_marketing"],
     why_it_works: [note],
     proof: [],
@@ -126,7 +123,6 @@ function makeDraftContent(note = "Quick draft note.", urlSuffix = null) {
         author: "Founder",
         publisher: "Notes",
         url: `https://example.com/draft-${n}`,
-        evidence_level: "L4",
         origin: "author_claim",
         published_at: "2026-12-01",
         verified_at: "2026-12-12",
@@ -535,7 +531,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
       const auditRes = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
       assert.equal(auditRes.audit.ok, true);
       assert.equal(auditRes.audit.total_playbooks, 1);
-      assert.equal(auditRes.audit.active_count, 1);
+      assert.equal(auditRes.audit.proven_count, 1);
 
       // 6. Soft-archive and restore.
       const archived = await callChecked(
@@ -627,7 +623,7 @@ ${longLooseTail}
         seq,
       );
       assert.equal(legacyRead.playbook.base_version, 1);
-      assert.equal(legacyRead.playbook.knowledge_status, "draft");
+      assert.equal(legacyRead.playbook.knowledge_status, "idea");
       assert.equal(legacyRead.playbook.revisions.length, 1);
 
       // Archiving and restoring a loose .md must NOT truncate or overwrite its raw Markdown body.
@@ -1000,7 +996,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
           action: "fork",
           change_type: "addition",
           source_playbook_id: sourceId,
-          content: { entry_kind: "tactic", knowledge_status: "draft", evidence_level: "L5", tags: [] },
+          content: { entry_kind: "tactic", knowledge_status: "idea", tags: [] },
           patch: { set_notes: "x" },
         },
         "INVALID_ARGUMENTS",
@@ -2212,7 +2208,6 @@ archived: false
 content:
   entry_kind: tactic
   knowledge_status: testing
-  evidence_level: L4
   tags:
     - invalid tag!
   why_it_works:
@@ -2227,7 +2222,6 @@ content:
       author: Bob
       publisher: Notes
       url: 12345
-      evidence_level: L4
       origin: author_claim
       published_at: 2026-12-01
       verified_at: 2026-12-10
@@ -2454,8 +2448,7 @@ content:
         "content:",
         "  entry_kind: tactic",
         "# column-0 comment inside content",
-        "  knowledge_status: draft",
-        "  evidence_level: L4",
+        "  knowledge_status: idea",
         "  tags:",
         "    - programmatic_seo",
         "  why_it_works:",
@@ -2466,7 +2459,6 @@ content:
         "      author: Alice",
         "      publisher: Blog",
         "      url: https://example.com/tricky",
-        "      evidence_level: L4",
         "      origin: author_claim",
         "      published_at: 2026-12-01",
         "      verified_at: 2026-12-12",
@@ -2494,8 +2486,7 @@ content:
         "  markets: [12345]",
         "content:",
         "  entry_kind: tactic",
-        "  knowledge_status: active",
-        "  evidence_level: L4",
+        "  knowledge_status: proven",
         "  tags: [seo, free_tools, content_marketing, pricing]",
         "  conditions:",
         "    budget: invalid_budget",
@@ -2588,8 +2579,7 @@ content:
       "updated_at: 2026-12-13T01:00:00.000Z",
       "content:",
       "  entry_kind: tactic",
-      "  knowledge_status: draft",
-      "  evidence_level: L4",
+      "  knowledge_status: idea",
       "  tags:",
       "    - programmatic_seo",
       "  why_it_works:",
@@ -2603,7 +2593,6 @@ content:
       "      author: Alice",
       "      publisher: Blog",
       "      url: https://example.com/bom-source",
-      "      evidence_level: L4",
       "      origin: author_claim",
       "      published_at: 2026-12-01",
       "      verified_at: 2026-12-13",
@@ -2623,14 +2612,14 @@ content:
     const flowYamlPath = join(playbooksDir, "flow-root.yaml");
     writeFileSync(
       flowYamlPath,
-      '{ private_playbook_id: "local_pb_flow-root", title: "Flow Root Card", summary: "Flow summary", custom_tags: ["seo"], custom_owner: "Eve", base_version: 1, archived: false, content: { entry_kind: "tactic", knowledge_status: "draft", evidence_level: "L4", tags: ["programmatic_seo"], why_it_works: ["Flow works [source](R1)"], sources: [{ ref: "R1", title: "Flow Ref", author: "Eve", publisher: "Blog", url: "https://example.com/flow", evidence_level: "L4", origin: "author_claim", published_at: "2026-12-01", verified_at: "2026-12-13" }], history: [{ at: "2026-12-13", action: "NEW", summary: "Init" }] } }\n',
+      '{ private_playbook_id: "local_pb_flow-root", title: "Flow Root Card", summary: "Flow summary", custom_tags: ["seo"], custom_owner: "Eve", base_version: 1, archived: false, content: { entry_kind: "tactic", knowledge_status: "idea", tags: ["programmatic_seo"], why_it_works: ["Flow works [source](R1)"], sources: [{ ref: "R1", title: "Flow Ref", author: "Eve", publisher: "Blog", url: "https://example.com/flow", origin: "author_claim", published_at: "2026-12-01", verified_at: "2026-12-13" }], history: [{ at: "2026-12-13", action: "NEW", summary: "Init" }] } }\n',
       "utf8",
     );
 
     const trailingJsonPath = join(playbooksDir, "trailing-json.yaml");
     writeFileSync(
       trailingJsonPath,
-      '{\n  "private_playbook_id": "local_pb_trailing-json",\n  "title": "Trailing Comma JSON",\n  "summary": "Trailing comma summary",\n  "custom_tags": ["seo",],\n  "base_version": 1,\n  "archived": false,\n  "content": {\n    "entry_kind": "tactic",\n    "knowledge_status": "draft",\n    "evidence_level": "L4",\n    "tags": ["programmatic_seo",],\n    "why_it_works": ["Trailing comma works [source](R1)",],\n    "sources": [{\n      "ref": "R1",\n      "title": "JSON Ref",\n      "author": "Bob",\n      "publisher": "Blog",\n      "url": "https://example.com/json",\n      "evidence_level": "L4",\n      "origin": "author_claim",\n      "published_at": "2026-12-01",\n      "verified_at": "2026-12-13",\n    },],\n    "history": [{ "at": "2026-12-13", "action": "NEW", "summary": "Init", },],\n  },\n}\n',
+      '{\n  "private_playbook_id": "local_pb_trailing-json",\n  "title": "Trailing Comma JSON",\n  "summary": "Trailing comma summary",\n  "custom_tags": ["seo",],\n  "base_version": 1,\n  "archived": false,\n  "content": {\n    "entry_kind": "tactic",\n    "knowledge_status": "idea",\n    \n    "tags": ["programmatic_seo",],\n    "why_it_works": ["Trailing comma works [source](R1)",],\n    "sources": [{\n      "ref": "R1",\n      "title": "JSON Ref",\n      "author": "Bob",\n      "publisher": "Blog",\n      "url": "https://example.com/json",\n      \n      "origin": "author_claim",\n      "published_at": "2026-12-01",\n      "verified_at": "2026-12-13",\n    },],\n    "history": [{ "at": "2026-12-13", "action": "NEW", "summary": "Init", },],\n  },\n}\n',
       "utf8",
     );
 
@@ -2646,8 +2635,7 @@ content:
         "  archived: false",
         "  content:",
         "    entry_kind: tactic",
-        "    knowledge_status: draft",
-        "    evidence_level: L4",
+        "    knowledge_status: idea",
         "    tags:",
         "      - programmatic_seo",
         "    why_it_works:",
@@ -2658,7 +2646,6 @@ content:
         "        author: Dana",
         "        publisher: Blog",
         "        url: https://example.com/indented",
-        "        evidence_level: L4",
         "        origin: author_claim",
         "        published_at: 2026-12-01",
         "        verified_at: 2026-12-13",
@@ -2887,8 +2874,7 @@ content:
         ...(overrides.appliesTo ?? []),
         "content:",
         "  entry_kind: tactic",
-        "  knowledge_status: draft",
-        "  evidence_level: L4",
+        "  knowledge_status: idea",
         "  tags:",
         "    - programmatic_seo",
         ...(overrides.whyItWorks ?? ["  why_it_works:", "    - Valid point [source](R1)"]),
@@ -2900,7 +2886,6 @@ content:
         "      author: Alice",
         "      publisher: Blog",
         "      url: https://example.com/" + overrides.id,
-        "      evidence_level: L4",
         "      origin: author_claim",
         "      published_at: 2026-12-01",
         "      verified_at: 2026-12-13",
@@ -3401,8 +3386,7 @@ content:
         "summary: Keeps ellipsis inside notes intact",
         "content:",
         "  entry_kind: tactic",
-        "  knowledge_status: draft",
-        "  evidence_level: L4",
+        "  knowledge_status: idea",
         "  tags:",
         "    - programmatic_seo",
         "  why_it_works:",
@@ -3413,7 +3397,6 @@ content:
         "      author: Alice",
         "      publisher: Blog",
         "      url: https://example.com/ellipsis",
-        "      evidence_level: L4",
         "      origin: author_claim",
         "      published_at: 2026-12-01",
         "      verified_at: 2026-12-13",
@@ -3452,8 +3435,7 @@ content:
       "archived: false",
       "content:",
       "  entry_kind: tactic",
-      "  knowledge_status: draft",
-      "  evidence_level: L4",
+      "  knowledge_status: idea",
       "  tags:",
       "    - referrals",
       "  why_it_works:",
@@ -3464,7 +3446,6 @@ content:
       "      author: Bob",
       "      publisher: Blog",
       "      url: https://example.com/referral",
-      "      evidence_level: L4",
       "      origin: author_claim",
       "      published_at: 2026-12-01",
       "      verified_at: 2026-12-13",
@@ -3505,7 +3486,6 @@ content:
         "content:",
         "  entry_kind: tactic",
         "  knowledge_status: superseded",
-        "  evidence_level: L4",
         "  tags:",
         "    - programmatic_seo",
         "  why_it_works:",
@@ -3517,7 +3497,6 @@ content:
         "      publisher: Blog",
         "      url: https://example.com/numeric",
         "      locator: 42",
-        "      evidence_level: L4",
         "      origin: author_claim",
         "      published_at: 2026-12-01",
         "      date_note: 2026",
@@ -3739,8 +3718,7 @@ content:
         "archived: false",
         "content:",
         "  entry_kind: tactic",
-        "  knowledge_status: draft",
-        "  evidence_level: L4",
+        "  knowledge_status: idea",
         "  tags:",
         "    - programmatic_seo",
         "  why_it_works: Single concise mechanism statement [source](R1)",
@@ -3750,7 +3728,6 @@ content:
         "      author: Alice",
         "      publisher: Blog",
         "      url: https://example.com/benign-source",
-        "      evidence_level: L4",
         "      origin: author_claim",
         "      published_at: 2026-12-01",
         "      verified_at: 2026-12-13",
@@ -3775,8 +3752,7 @@ content:
         "archived: false",
         "content:",
         "  entry_kind: tactic",
-        "  knowledge_status: draft",
-        "  evidence_level: L4",
+        "  knowledge_status: idea",
         "  tags:",
         "    - programmatic_seo",
         "  why_it_works:",
@@ -3787,7 +3763,6 @@ content:
         "      author: Bob",
         "      publisher: Blog",
         "      url: https://example.com/year-source",
-        "      evidence_level: L4",
         "      origin: author_claim",
         "      published_at: 2024-06-01",
         "      verified_at: 2026-12-13",
@@ -4044,7 +4019,7 @@ content:
     }
   });
 
-  it("supports Tier 1 minimal private draft inbox capture, Tier 2 private active evolution with first-party defaults, and blocks unclassified active writes", async () => {
+  it("takes a quick idea with nothing else, raises it to proven on the user's own run, and turns down a proven entry without tags", async () => {
     const tmpDir = makeTempDir("qw-private-pb-tiers-");
     const playbooksDir = join(tmpDir, "playbooks");
     mkdirSync(playbooksDir, { recursive: true });
@@ -4056,7 +4031,7 @@ content:
     const seq = { n: 0 };
 
     try {
-      // 1. Tier 1: minimal private draft without tags, sources, or history succeeds.
+      // 1. A quick idea needs no tags, sources, or history.
       const createdDraft = await callChecked(
         rt.dispatch,
         "save_my_playbook",
@@ -4065,8 +4040,7 @@ content:
           title: "Input and Output Moderation Before Launch",
           content: {
             entry_kind: "tactic",
-            knowledge_status: "draft",
-            evidence_level: "L4",
+            knowledge_status: "idea",
             notes: "Run moderation checks on both user prompts and generated media before opening public checkout.",
           },
         },
@@ -4074,7 +4048,7 @@ content:
       );
       assert.equal(createdDraft.created, true);
       assert.deepEqual(createdDraft.tags, []);
-      assert.equal(createdDraft.knowledge_status, "draft");
+      assert.equal(createdDraft.knowledge_status, "idea");
 
       const loadedDraft = await callChecked(
         rt.dispatch,
@@ -4089,9 +4063,9 @@ content:
 
       const draftAudit = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
       assert.equal(draftAudit.audit.ok, true);
-      assert.equal(draftAudit.audit.draft_count, 1);
+      assert.equal(draftAudit.audit.idea_count, 1);
 
-      // 2. Tier 2: evolve private draft to active with catalog tags & conditions and minimal first-party source.
+      // 2. Raised to proven, with catalog tags and conditions and a minimal first-party source.
       const promotedActive = await callChecked(
         rt.dispatch,
         "update_my_playbook",
@@ -4101,9 +4075,9 @@ content:
           base_version: 1,
           evolution_action: "REFINE",
           change_type: "addition",
-          change_reason: "Graduate launch moderation guardrail to active",
+          change_reason: "The staging run blocked every disallowed prompt",
           patch: {
-            knowledge_status: "active",
+            knowledge_status: "proven",
             set_tags: ["content_moderation", "payment_risk"],
             set_conditions: {
               budget: "zero_budget",
@@ -4134,7 +4108,6 @@ content:
                 ref: "R1",
                 title: "Launch Moderation Postmortem",
                 url: null,
-                evidence_level: "L4",
                 origin: "first_party_internal",
                 published_at: null,
               },
@@ -4159,7 +4132,7 @@ content:
       );
       assert.equal(promotedActive.status, "pending_verification");
       assert.equal(promotedActive.base_version, 2);
-      assert.equal(promotedActive.knowledge_status, "active");
+      assert.equal(promotedActive.knowledge_status, "proven");
 
       const loadedActive = await callChecked(
         rt.dispatch,
@@ -4194,8 +4167,7 @@ content:
           title: "Unclassified Active Playbook",
           content: {
             entry_kind: "tactic",
-            knowledge_status: "active",
-            evidence_level: "L4",
+            knowledge_status: "proven",
             at_a_glance: {
               best_for: "SaaS",
               skip_if: "None",
@@ -4232,7 +4204,6 @@ content:
       author: "Payments Docs",
       publisher: "Payments Platform",
       url: "https://docs.payments.example/trials",
-      evidence_level: "L1",
       origin: "official_doc",
       published_at: "2026-11-01",
       verified_at: "2026-12-18",

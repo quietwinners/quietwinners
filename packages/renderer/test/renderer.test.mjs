@@ -19,7 +19,7 @@ import {
   PlaybookCardView,
   RendererProvider,
 } from "../dist/index.js";
-import { getLocaleMessages, SUPPORTED_LOCALES } from "../dist/locales/index.js";
+import { getLocaleMessages, RENDERER_LOCALES, SUPPORTED_LOCALES } from "../dist/locales/index.js";
 import {
   DOCUMENT_SCRIPT_CSP_HASH,
   renderDashboardHtml,
@@ -223,8 +223,7 @@ test("browser entry dist/index.js is browser-safe with zero ssr or node:* import
 function buildStructuredPlaybookContent(overrides = {}) {
   return {
     entry_kind: "tactic",
-    knowledge_status: "active",
-    evidence_level: "L3",
+    knowledge_status: "proven",
     tags: ["free_tools", "programmatic_seo"],
     conditions: {
       budget: "zero_budget",
@@ -331,7 +330,6 @@ function buildStructuredPlaybookContent(overrides = {}) {
         author: "Editorial Team",
         url: "https://safe-source.example/converter-analysis",
         publisher: "Growth Archive",
-        evidence_level: "L3",
         origin: "observed_external",
         published_at: "2026-10-15",
         verified_at: "2026-12-01",
@@ -360,8 +358,7 @@ function buildStructuredPlaybookContent(overrides = {}) {
 function buildClaimCheckContent(overrides = {}) {
   return {
     entry_kind: "claim_check",
-    knowledge_status: "active",
-    evidence_level: "L2",
+    knowledge_status: "proven",
     tags: ["analytics"],
     at_a_glance: { best_for: "Teams that report page views as growth" },
     claim_verdict: {
@@ -394,8 +391,7 @@ const PLAYBOOK_SUMMARY = {
   source: "official",
   href: "/playbooks/free-tool-pages",
   entryKind: "tactic",
-  knowledgeStatus: "active",
-  evidenceLevel: "L3",
+  knowledgeStatus: "proven",
   tags: [
     { key: "free_tools", label: "Free tools", groupId: "acquisition" },
     { key: "programmatic_seo", label: "Programmatic SEO" },
@@ -429,9 +425,12 @@ function assertOrder(html, markers) {
   }
 }
 
+/** What readers see for each status, in English. */
+const STATUS_PILLS = { idea: "Idea", has_cases: "Has examples", proven: "Proven", contested: "Contested", superseded: "Superseded" };
+
 const visibleText = (html) => html.replace(/<[^>]+>/g, " ");
 
-test("PlaybookCardView list rows show tags, conditions and counts, and flag only drafts and replaced entries", () => {
+test("PlaybookCardView list rows show tags, conditions and counts, and say how far each playbook is proven", () => {
   const list = (overrides = {}) =>
     renderToString(
       createElement(
@@ -453,11 +452,40 @@ test("PlaybookCardView list rows show tags, conditions and counts, and flag only
   assert.match(html, /2 steps/);
   assert.match(html, /3 real examples/);
 
-  // Evidence grades and "contested" are for maintaining the library, not for readers.
-  assert.doesNotMatch(visibleText(html), /Observed|Active/);
-  assert.equal(list({ knowledgeStatus: "contested" }).includes("data-knowledge-status"), false);
-  assert.match(list({ knowledgeStatus: "draft" }), /data-knowledge-status="draft"[^>]*>Draft/);
-  assert.match(list({ knowledgeStatus: "superseded" }), /data-knowledge-status="superseded"[^>]*>Superseded/);
+  for (const [status, label] of Object.entries(STATUS_PILLS)) {
+    assert.match(list({ knowledgeStatus: status }), new RegExp(`data-knowledge-status="${status}"[^>]*>${label}<`));
+  }
+  assert.equal(list({ knowledgeStatus: null }).includes("data-knowledge-status"), false);
+});
+
+test("the single playbook page carries the same pill next to its categories, or the host's own", () => {
+  const content = { entry_kind: "tactic", tags: [], why_it_works: [], proof: [], how_to: { steps: [] }, sources: [] };
+  const page = (status, props = {}) =>
+    renderPlaybook({
+      playbook: { ...PLAYBOOK_SUMMARY, knowledgeStatus: status },
+      detail: { content: { ...content, knowledge_status: status } },
+      ...props,
+    });
+  for (const [status, label] of Object.entries(STATUS_PILLS)) {
+    const html = page(status);
+    assert.match(html, new RegExp(`data-tag="programmatic_seo".*data-knowledge-status="${status}"[^>]*>${label}<`), status);
+    assert.equal(html.match(/data-knowledge-status=/g).length, 1, status);
+  }
+  // Before the full text is open there is only the summary to go by.
+  assert.match(renderPlaybook({ playbook: { ...PLAYBOOK_SUMMARY, knowledgeStatus: "has_cases" } }), /data-knowledge-status="has_cases"/);
+  const own = page("proven", { statusBadgeSlot: createElement("b", null, "host pill") });
+  assert.match(own, /<b>host pill<\/b>/);
+  assert.equal(own.includes("data-knowledge-status"), false);
+});
+
+test("every language names the five statuses, each in its own words", () => {
+  const keys = Object.keys(STATUS_PILLS).map((status) => `workspace.playbooks.knowledgeStatus.${status}`);
+  for (const [locale, messages] of Object.entries(RENDERER_LOCALES)) {
+    const words = keys.map((key) => messages[key]);
+    assert.ok(words.every(Boolean), locale);
+    assert.equal(new Set(words).size, keys.length, locale);
+    assert.equal(messages["workspace.playbooks.knowledgeStatus.draft"], undefined, locale);
+  }
 });
 
 test("PlaybookCardView draws a tactic as overview, body and closing, with material kept inside its step", () => {
@@ -590,7 +618,6 @@ test("An evidence row opens the source it quotes or links, and stays plain text 
     title,
     author: "Author",
     publisher: "Publisher",
-    evidence_level: "L3",
     origin: "observed_external",
     published_at: "2026-10-01",
     verified_at: "2026-12-01",
@@ -706,11 +733,10 @@ test("PlaybookCardView pairs a belief with the facts on a claim check and leaves
   assert.equal(withSteps.includes('data-section-kind="first-test"'), false);
 });
 
-test("PlaybookCardView shows a draft's raw note until the body is written", () => {
+test("PlaybookCardView shows a quick idea's raw note until the body is written", () => {
   const draft = {
     entry_kind: "tactic",
-    knowledge_status: "draft",
-    evidence_level: "L4",
+    knowledge_status: "idea",
     tags: [],
     why_it_works: [],
     proof: [],
@@ -718,9 +744,9 @@ test("PlaybookCardView shows a draft's raw note until the body is written", () =
     sources: [],
     notes: "Ask returning readers to add the site.\n\n- Try the footer first",
   };
-  const playbook = { ...PLAYBOOK_SUMMARY, knowledgeStatus: "draft", tags: [], conditions: null };
+  const playbook = { ...PLAYBOOK_SUMMARY, knowledgeStatus: "idea", tags: [], conditions: null };
   const html = renderPlaybook({ playbook, detail: { content: draft } });
-  assert.match(html, /data-knowledge-status="draft"[^>]*>Draft/);
+  assert.match(html, /data-knowledge-status="idea"[^>]*>Idea/);
   assert.match(html, /data-section-kind="note"[\s\S]*<li>Try the footer first<\/li>/);
   assert.equal(html.includes('data-section-kind="sources"'), false);
   assert.equal(html.includes("data-tag="), false);
@@ -789,7 +815,6 @@ test("PlaybookCardView escapes untrusted text, drops unsafe links, and keeps its
         author: xss,
         url: "javascript:alert(5)",
         publisher: xss,
-        evidence_level: "L4",
         origin: "author_claim",
         published_at: null,
         date_note: xss,
@@ -803,7 +828,6 @@ test("PlaybookCardView escapes untrusted text, drops unsafe links, and keeps its
         author: "Author",
         url: "https://trusted.example/article",
         publisher: "Trusted",
-        evidence_level: "L2",
         origin: "controlled_test",
         published_at: "2026-11-01",
         verified_at: "2026-12-01",
@@ -860,8 +884,7 @@ test("PlaybookCardView renders hand-edited content with missing or malformed par
     detail: {
       content: {
         entry_kind: "tactic",
-        knowledge_status: "draft",
-        evidence_level: "L4",
+        knowledge_status: "idea",
         tags: [],
         at_a_glance: { best_for: 7, skip_if: null },
         why_it_works: ["Partial note without full nested arrays.", { bad: 1 }],
@@ -956,7 +979,6 @@ test("PlaybookCardView renders the year of a case, caveats, text-fragment quote 
   const v3Content = {
     entry_kind: "tactic",
     knowledge_status: "contested",
-    evidence_level: "L2",
     tags: ["pricing_page", "conversion"],
     conditions: {
       budget: "zero_budget",
@@ -1062,7 +1084,6 @@ test("PlaybookCardView renders the year of a case, caveats, text-fragment quote 
         author: "Research Team",
         publisher: "Growth Case Archive",
         url: "https://cases.example/leafnote-pricing",
-        evidence_level: "L2",
         origin: "controlled_test",
         published_at: "2020-05-12",
         verified_at: "2026-12-20",
@@ -1073,7 +1094,6 @@ test("PlaybookCardView renders the year of a case, caveats, text-fragment quote 
         author: "Jane Builder",
         publisher: "Founder Notes",
         url: "https://notes.example/thread#chart",
-        evidence_level: "L4",
         origin: "author_claim",
         published_at: "2025-03-01",
         verified_at: "2026-12-20",
@@ -1085,7 +1105,6 @@ test("PlaybookCardView renders the year of a case, caveats, text-fragment quote 
         publisher: "Audio Feed",
         url: null,
         locator: "Episode 42, 18:10",
-        evidence_level: "L4",
         origin: "official_doc",
         published_at: "2024-09-01",
         verified_at: "2026-12-20",
@@ -1096,7 +1115,6 @@ test("PlaybookCardView renders the year of a case, caveats, text-fragment quote 
         author: "Analyst",
         publisher: "MarketPulse",
         url: "https://marketpulse.example/pricing-study",
-        evidence_level: "L3",
         origin: "observed_external",
         published_at: "2023-08-01",
         verified_at: "2026-12-20",
@@ -1280,10 +1298,10 @@ test("PlaybookCardView renders the year of a case, caveats, text-fragment quote 
           slug: "pricing-grid",
           title: "Compare 3 plans in one table",
           summary: "Use a 3-plan grid to lift guide conversions.",
-          knowledgeStatus: "active",
+          knowledgeStatus: "proven",
         },
         detail: {
-          content: { ...v3Content, knowledge_status: "active" },
+          content: { ...v3Content, knowledge_status: "proven" },
           myNotes,
           examples: [],
         },
@@ -1385,7 +1403,6 @@ test("PlaybookCardView renders the year of a case, caveats, text-fragment quote 
             content: {
               entry_kind: "claim_check",
               knowledge_status: "contested",
-              evidence_level: "L2",
               tags: ["pricing_packaging"],
               claim_verdict: {
                 statement: "Requiring a card upfront always raises trial revenue.",
@@ -1465,7 +1482,6 @@ test("PlaybookCardView renders proof data_sources distinctly from cited external
         author: "Alex Host",
         publisher: "Indie Audio",
         url: "https://audio.example/ep19",
-        evidence_level: "L4",
         origin: "author_claim",
         published_at: "2025-04-10",
         verified_at: "2026-12-20",
@@ -1476,7 +1492,6 @@ test("PlaybookCardView renders proof data_sources distinctly from cited external
         author: "Sam Writer",
         publisher: "Growth Notes",
         url: "https://notes.example/annual",
-        evidence_level: "L3",
         origin: "first_party_internal",
         published_at: "2025-08-01",
         verified_at: "2026-12-20",

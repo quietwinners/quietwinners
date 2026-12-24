@@ -51,8 +51,12 @@ export interface PlaybookTagSummaryPage {
 }
 
 export type PlaybookEntryKind = "tactic" | "claim_check";
-export type PlaybookKnowledgeStatus = "draft" | "active" | "contested" | "superseded";
-export type PlaybookEvidenceLevel = "L1" | "L2" | "L3" | "L4" | "L5";
+/**
+ * How far a playbook is proven: `idea` is reasoned out, with no site on record doing it; `has_cases` means a
+ * real site does it, with no number for what this move did on its own; `proven` means it has a result of its
+ * own. `contested` (sources disagree about it) and `superseded` (replaced) stand in place of those three.
+ */
+export type PlaybookKnowledgeStatus = "idea" | "has_cases" | "proven" | "contested" | "superseded";
 export type PlaybookEvolutionAction = "NEW" | "REINFORCE" | "REFINE" | "CONFLICT" | "SUPERSEDE" | "CHECK";
 /** History also records archiving and restoring, which are not evolution actions. */
 export type PlaybookHistoryAction = PlaybookEvolutionAction | "ARCHIVE" | "RESTORE";
@@ -204,8 +208,7 @@ export interface PlaybookSource {
   publisher: string;
   url: string | null;
   locator?: string;
-  evidence_level: PlaybookEvidenceLevel;
-  /** What kind of evidence this is. Checks weigh `evidence_level` against it; readers never see it. */
+  /** What kind of evidence this is. Readers never see it. */
   origin: PlaybookDataOrigin;
   published_at: string | null;
   date_note?: string;
@@ -220,7 +223,6 @@ export interface PlaybookSourceUpdate {
   author?: string;
   publisher?: string;
   locator?: string | null;
-  evidence_level?: PlaybookEvidenceLevel;
   origin?: PlaybookDataOrigin;
   published_at?: string | null;
   date_note?: string | null;
@@ -361,8 +363,7 @@ export interface PlaybookOfficialRelation {
 export interface PlaybookContent {
   entry_kind: PlaybookEntryKind;
   knowledge_status: PlaybookKnowledgeStatus;
-  evidence_level: PlaybookEvidenceLevel;
-  /** 1-3 ordered catalog tag slugs (first = primary tag); 0-3 allowed on private drafts. */
+  /** 1-3 ordered catalog tag slugs (first = primary tag); 0-3 on a private `idea` or `has_cases`. */
   tags: string[];
   /** Four structured execution conditions (each optional/nullable when genuinely not applicable). */
   conditions?: PlaybookConditions;
@@ -382,7 +383,7 @@ export interface PlaybookContent {
   how_to: PlaybookHowTo;
   /** Grounded source records referenced by `quotes` or inline `[label](R#)` links. */
   sources: PlaybookSource[];
-  /** Required verdict record for active claim_check entries. */
+  /** Verdict record of a claim_check, required once it is written out in full. */
   claim_verdict?: PlaybookClaimVerdictRecord;
   /** Required conflicting evidence entries when knowledge_status is contested. */
   conflicts: PlaybookConflict[];
@@ -396,13 +397,12 @@ export interface PlaybookContent {
   related: PlaybookRelatedLink[];
   /** Append-only evolution history. */
   history: PlaybookHistoryItem[];
-  /** The owner's raw idea on a quick draft. The page shows it until why_it_works or claim_verdict is written. */
+  /** The owner's raw idea on a quick save. The page shows it until why_it_works or claim_verdict is written. */
   notes?: string;
 }
 
 export interface PlaybookEvolutionPatch {
   knowledge_status?: PlaybookKnowledgeStatus;
-  evidence_level?: PlaybookEvidenceLevel;
   set_tags?: string[];
   set_conditions?: PlaybookConditions | null;
   set_at_a_glance?: PlaybookAtAGlance | null;
@@ -484,8 +484,9 @@ export interface PlaybookAuditIssue {
 export interface PlaybookAuditReport {
   ok: boolean;
   total_playbooks: number;
-  active_count: number;
-  draft_count: number;
+  idea_count: number;
+  has_cases_count: number;
+  proven_count: number;
   contested_count: number;
   superseded_count: number;
   archived_count: number;
@@ -510,6 +511,5 @@ export interface PlaybookRelatedSummary {
   summary: string;
   tags: string[];
   knowledge_status: PlaybookKnowledgeStatus | null;
-  evidence_level: PlaybookEvidenceLevel | null;
   why: string;
 }

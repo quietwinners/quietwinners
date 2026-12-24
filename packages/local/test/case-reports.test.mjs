@@ -56,7 +56,7 @@ it("links each case to the teardown it was written from", async () => {
       createdAt,
     });
   const reportsOf = async (id) => (await buildPlaybookDetailPayload(runtime, id)).detail.caseReports;
-  const draft = (proof) => ({ entry_kind: "tactic", knowledge_status: "draft", evidence_level: "L3", tags: [], proof, sources: [] });
+  const draft = (proof) => ({ entry_kind: "tactic", knowledge_status: "idea", tags: [], proof, sources: [] });
   try {
     const { private_playbook_id: id } = await save(
       "Play first, sign up later",
@@ -83,7 +83,7 @@ it("links each case to the teardown it was written from", async () => {
     // A finished playbook may rest on the report alone
     const finished = await save("Let the first round open without an account", {
       ...draft([CASE]),
-      knowledge_status: "active",
+      knowledge_status: "proven",
       tags: ["onboarding"],
       at_a_glance: { best_for: "Products whose first use takes a minute" },
       how_to: { steps: [{ title: "Open the first round without an account" }] },

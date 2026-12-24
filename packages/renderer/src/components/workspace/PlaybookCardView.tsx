@@ -18,6 +18,7 @@ import {
   resolveEnumLabel,
 } from "./PlaybookCitedText.js";
 import { PlaybookDetailBody } from "./PlaybookDetailBody.js";
+import { PlaybookStatusBadge } from "./PlaybookStatusBadge.js";
 import { PlaybookStatsPanel } from "./PlaybookStatsPanel.js";
 import {
   joinClasses,
@@ -101,13 +102,10 @@ function PlaybookTaxonomyBadges({
   knowledgeStatus?: PlaybookKnowledgeStatus | null;
   isSample?: boolean;
 }) {
-  const { t, messages } = useRendererContext();
+  const { t } = useRendererContext();
   const safeTags = resolvePlaybookTags(tags);
   const safeCustomTags = asTextList(customTags);
-  // Evidence grades and "contested" help an assistant maintain the library; readers only need to know
-  // when an entry is unfinished or replaced.
-  const status =
-    knowledgeStatus === "draft" || knowledgeStatus === "superseded" ? knowledgeStatus : "";
+  const status = asTrimmedText(knowledgeStatus);
   const showRisingSites = typeof risingSitesCount === "number" && risingSitesCount > 0;
 
   const hasAny =
@@ -149,11 +147,7 @@ function PlaybookTaxonomyBadges({
         </span>
       ))}
 
-      {status ? (
-        <span className="qw-pb-status-badge" data-knowledge-status={status}>
-          {resolveEnumLabel(messages, t, "workspace.playbooks.knowledgeStatus", status)}
-        </span>
-      ) : null}
+      <PlaybookStatusBadge status={status} />
     </div>
   );
 }
@@ -182,6 +176,7 @@ export function PlaybookCardView({
   onPeek,
   projectFitSlot,
   headerActionsSlot,
+  statusBadgeSlot,
   statusSelectorSlot,
   actionBridgeSlot,
   accessNoticeSlot,
@@ -426,6 +421,7 @@ export function PlaybookCardView({
       onInspect={onInspect}
       projectFitSlot={projectFitSlot}
       headerActionsSlot={headerActionsSlot}
+      statusBadgeSlot={statusBadgeSlot}
       statusSelectorSlot={statusSelectorSlot}
       actionBridgeSlot={actionBridgeSlot}
       accessNoticeSlot={accessNoticeSlot}

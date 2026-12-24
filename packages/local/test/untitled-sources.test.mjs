@@ -14,7 +14,6 @@ const SOURCE = {
   author: "Sam Example",
   publisher: "Example Weekly",
   url: "https://weekly.example/game",
-  evidence_level: "L4",
   origin: "author_claim",
   published_at: "2026-12-01",
   verified_at: "2026-12-20",
@@ -43,8 +42,7 @@ it("keeps a source without a title all the way from the save to the page and the
       summary: "One line people paste into their group chats.",
       content: {
         entry_kind: "tactic",
-        knowledge_status: "draft",
-        evidence_level: "L4",
+        knowledge_status: "idea",
         tags: [],
         why_it_works: ["People paste their score into group chats."],
         sources: [SOURCE],

@@ -41,6 +41,7 @@ import {
   normalizePrivateCustomTags,
   parsePlaybookVersionLabel,
   parsePlaybookYamlWithError,
+  PLAYBOOK_KNOWLEDGE_STATUSES,
   playbookDedupeSourceUrls,
   playbookLeadText,
   renderPlaybookMarkdown,
@@ -122,7 +123,6 @@ const KNOWN_TOP_LEVEL_KEYS = new Set([
 const KNOWN_CONTENT_KEYS = new Set([
   "entry_kind",
   "knowledge_status",
-  "evidence_level",
   "tags",
   "conditions",
   "at_a_glance",
@@ -195,7 +195,6 @@ const KNOWN_SOURCE_KEYS = new Set([
   "publisher",
   "url",
   "locator",
-  "evidence_level",
   "origin",
   "published_at",
   "date_note",
@@ -212,8 +211,7 @@ const KNOWN_HISTORY_KEYS = new Set(["at", "action", "summary"]);
 const UTF8_BOM = "\uFEFF";
 
 const VALID_ENTRY_KINDS = new Set(["tactic", "claim_check"]);
-const VALID_KNOWLEDGE_STATUSES = new Set(["draft", "active", "contested", "superseded"]);
-const VALID_EVIDENCE_LEVELS = new Set(["L1", "L2", "L3", "L4", "L5"]);
+const VALID_KNOWLEDGE_STATUSES: ReadonlySet<string> = new Set(PLAYBOOK_KNOWLEDGE_STATUSES);
 
 function isSafeLocalId(id: string): boolean {
   return SAFE_ID.test(id) && !id.includes("..");
@@ -1017,31 +1015,17 @@ function coerceStructuredContent(
   const knowledgeStatus: PlaybookContent["knowledge_status"] =
     typeof rawStatus === "string" && VALID_KNOWLEDGE_STATUSES.has(rawStatus)
       ? (rawStatus as PlaybookContent["knowledge_status"])
-      : "active";
+      : "idea";
   if (rawStatus !== undefined && (typeof rawStatus !== "string" || !VALID_KNOWLEDGE_STATUSES.has(rawStatus))) {
     coercionIssues.push({
       severity: "error",
       code: "INVALID_ENUM",
       path: "content.knowledge_status",
-      message: `Invalid knowledge_status "${String(rawStatus)}"; allowed values: draft, active, contested, superseded.`,
+      message: `Invalid knowledge_status "${String(rawStatus)}"; allowed values: ${PLAYBOOK_KNOWLEDGE_STATUSES.join(", ")}.`,
     });
   }
 
-  const rawEvidence = rawContent.evidence_level;
-  const evidenceLevel: PlaybookContent["evidence_level"] =
-    typeof rawEvidence === "string" && VALID_EVIDENCE_LEVELS.has(rawEvidence)
-      ? (rawEvidence as PlaybookContent["evidence_level"])
-      : "L4";
-  if (rawEvidence !== undefined && (typeof rawEvidence !== "string" || !VALID_EVIDENCE_LEVELS.has(rawEvidence))) {
-    coercionIssues.push({
-      severity: "error",
-      code: "INVALID_ENUM",
-      path: "content.evidence_level",
-      message: `Invalid evidence_level "${String(rawEvidence)}"; allowed values: L1, L2, L3, L4, L5.`,
-    });
-  }
-
-  const requiresClassification = knowledgeStatus === "active" || knowledgeStatus === "contested";
+  const requiresClassification = knowledgeStatus === "proven" || knowledgeStatus === "contested";
 
   const tags: string[] = [];
   if (rawContent.tags !== undefined && rawContent.tags !== null && !Array.isArray(rawContent.tags)) {
@@ -1091,7 +1075,7 @@ function coerceStructuredContent(
       severity: "error",
       code: "REQUIRED_FIELD",
       path: "content.tags",
-      message: "content.tags requires at least 1 valid tag slug for active and contested playbooks.",
+      message: "content.tags requires at least 1 valid tag slug for proven and contested playbooks.",
     });
   }
 
@@ -1554,7 +1538,6 @@ function coerceStructuredContent(
     content: {
       entry_kind: entryKind,
       knowledge_status: knowledgeStatus,
-      evidence_level: evidenceLevel,
       tags,
       ...(conditions ? { conditions } : {}),
       ...(atAGlance ? { at_a_glance: atAGlance } : {}),
@@ -1643,8 +1626,7 @@ function buildDraftContentFromLooseFile(
 
   return {
     entry_kind: "tactic",
-    knowledge_status: "draft",
-    evidence_level: "L4",
+    knowledge_status: "idea",
     tags,
     ...(Object.keys(looseConditions).length > 0 ? { conditions: looseConditions } : {}),
     why_it_works: [],
@@ -1661,12 +1643,11 @@ function buildDraftContentFromLooseFile(
         publisher: "Local playbooks directory",
         url: null,
         locator: `Local file: ${fileName}`,
-        evidence_level: "L4",
         origin: "author_claim",
         published_at: null,
         date_note: "Imported from local file without explicit publication date.",
         verified_at: dayIso,
-        note: "Unstructured local note imported as draft; distill and cross-check before marking active.",
+        note: "Unstructured local note imported as an idea; distill it and check its sources before raising the status.",
       },
     ],
     conflicts: [],
@@ -1675,7 +1656,7 @@ function buildDraftContentFromLooseFile(
       {
         at: dayIso,
         action: "NEW",
-        summary: "Imported local note as draft.",
+        summary: "Imported local note as an idea.",
       },
     ],
     // The page shows the note as written until it is distilled into the other sections.
@@ -2078,7 +2059,6 @@ function toLocalSummary(record: ParsedLocalRecord): LocalPlaybookSummary {
     summary: record.summary,
     entryKind: meta.entry_kind,
     knowledgeStatus: meta.knowledge_status,
-    evidenceLevel: meta.evidence_level,
     tags: meta.tags,
     conditions: meta.conditions,
     bestFor: meta.best_for,
@@ -2115,7 +2095,6 @@ function toPrivateSummary(record: ParsedLocalRecord): StoredPrivatePlaybookSumma
     summary: record.summary,
     entryKind: meta.entry_kind,
     knowledgeStatus: meta.knowledge_status,
-    evidenceLevel: meta.evidence_level,
     conditions: meta.conditions,
     bestFor: meta.best_for,
     skipIf: meta.skip_if,
@@ -2322,7 +2301,6 @@ function dryRunSaveResult(params: {
       summary: params.summary,
       entryKind: meta.entry_kind,
       knowledgeStatus: meta.knowledge_status,
-      evidenceLevel: meta.evidence_level,
       conditions: meta.conditions,
       bestFor: meta.best_for,
       skipIf: meta.skip_if,
@@ -2719,8 +2697,10 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           .split(/\s+/)
           .map((t) => t.trim())
           .filter((t) => t.length >= 2);
+        // The text names the status in words, so without this "idea" would find every idea.
+        const body = item.bodyMarkdown.replace(/ \| \*\*Status:\*\* [^|\n]*/, "");
         const haystack =
-          `${item.basenameId} ${item.title} ${item.summary} ${item.content.tags.join(" ")} ${item.customTags.join(" ")} ${item.content.at_a_glance?.best_for ?? ""} ${item.bodyMarkdown}`.toLowerCase();
+          `${item.basenameId} ${item.title} ${item.summary} ${item.content.tags.join(" ")} ${item.customTags.join(" ")} ${item.content.at_a_glance?.best_for ?? ""} ${body}`.toLowerCase();
         if (terms.length > 0) {
           if (!terms.some((term) => haystack.includes(term))) return false;
         } else if (!haystack.includes(query.query.trim().toLowerCase())) {
@@ -3149,7 +3129,6 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       summary: cleanSummary,
       entryKind: meta.entry_kind,
       knowledgeStatus: meta.knowledge_status,
-      evidenceLevel: meta.evidence_level,
       conditions: meta.conditions,
       bestFor: meta.best_for,
       skipIf: meta.skip_if,
@@ -3416,7 +3395,6 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         summary: nextSummary,
         entryKind: meta.entry_kind,
         knowledgeStatus: meta.knowledge_status,
-        evidenceLevel: meta.evidence_level,
         conditions: meta.conditions,
         bestFor: meta.best_for,
         skipIf: meta.skip_if,
@@ -3637,7 +3615,6 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           summary: restoredSummary,
           entryKind: meta.entry_kind,
           knowledgeStatus: meta.knowledge_status,
-          evidenceLevel: meta.evidence_level,
           conditions: meta.conditions,
           bestFor: meta.best_for,
           skipIf: meta.skip_if,
@@ -3923,7 +3900,6 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         summary: nextSummary,
         entryKind: meta.entry_kind,
         knowledgeStatus: meta.knowledge_status,
-        evidenceLevel: meta.evidence_level,
         conditions: meta.conditions,
         bestFor: meta.best_for,
         skipIf: meta.skip_if,
@@ -4114,7 +4090,6 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         summary: nextSummary,
         entryKind: meta.entry_kind,
         knowledgeStatus: meta.knowledge_status,
-        evidenceLevel: meta.evidence_level,
         conditions: meta.conditions,
         bestFor: meta.best_for,
         skipIf: meta.skip_if,

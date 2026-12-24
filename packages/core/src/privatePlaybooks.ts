@@ -8,7 +8,6 @@ import type {
   PlaybookContent,
   PlaybookEntryKind,
   PlaybookOfficialRelationKind,
-  PlaybookEvidenceLevel,
   PlaybookKnowledgeStatus,
   PlaybookTeamSizeCondition,
   PlaybookTimeToResultsCondition,
@@ -38,7 +37,6 @@ export interface StoredPrivatePlaybookSummary {
   summary: string;
   entryKind: PlaybookEntryKind;
   knowledgeStatus: PlaybookKnowledgeStatus;
-  evidenceLevel: PlaybookEvidenceLevel;
   conditions: PlaybookConditions;
   bestFor: string | null;
   skipIf: string | null;
@@ -95,7 +93,6 @@ export interface PrivatePlaybookSearchHit {
   summary: string;
   entry_kind: PlaybookEntryKind;
   knowledge_status: PlaybookKnowledgeStatus;
-  evidence_level: PlaybookEvidenceLevel;
   conditions: PlaybookConditions;
   best_for: string | null;
   source_urls: string[];
@@ -297,7 +294,6 @@ export function toPrivatePlaybookSearchHit(
     | "summary"
     | "entryKind"
     | "knowledgeStatus"
-    | "evidenceLevel"
     | "conditions"
     | "bestFor"
     | "sourceUrls"
@@ -315,7 +311,6 @@ export function toPrivatePlaybookSearchHit(
     summary: item.summary,
     entry_kind: item.entryKind,
     knowledge_status: item.knowledgeStatus,
-    evidence_level: item.evidenceLevel,
     conditions: { ...item.conditions },
     best_for: item.bestFor,
     source_urls: [...item.sourceUrls],

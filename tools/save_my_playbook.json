@@ -44,7 +44,6 @@
           "summary": { "type": "string" },
           "entry_kind": { "$ref": "#/$defs/playbook_entry_kind" },
           "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
-          "evidence_level": { "$ref": "#/$defs/playbook_evidence_level" },
           "conditions": { "$ref": "#/$defs/playbook_conditions" },
           "best_for": { "type": ["string", "null"] },
           "base_version": { "type": "integer", "minimum": 1 },
@@ -94,7 +93,6 @@
           "summary",
           "entry_kind",
           "knowledge_status",
-          "evidence_level",
           "conditions",
           "base_version",
           "version_label",
@@ -193,7 +191,6 @@
           "summary": { "type": "string" },
           "entry_kind": { "$ref": "#/$defs/playbook_entry_kind" },
           "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
-          "evidence_level": { "$ref": "#/$defs/playbook_evidence_level" },
           "conditions": { "$ref": "#/$defs/playbook_conditions" },
           "best_for": { "type": ["string", "null"] },
           "same_source_playbooks": {

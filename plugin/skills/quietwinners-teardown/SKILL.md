@@ -59,8 +59,8 @@ Copy this checklist into your notes and tick it off:
      - Then call your interactive choice tool with three options: save all (say how many) / I'll pick some / read the report first, save nothing now. With a single move there are two: save it / read the report first, save nothing now. The message itself does not ask, but a list without this question is only half an offer.
      - Some clients cut or cover the message while the tool is open. So the question says the report is saved and names each move by number and short title, and your next message gives the report link again.
      - Without a choice tool, or after a `focus`-only answer (which must not be cut), ask in one plain line at the end of the message instead.
-     - If the user wants to pick, show the list again and ask for the numbers in one plain line. Hand the lines they picked to `quietwinners-playbook` whole.
-     - If nothing qualifies even as a draft, ask nothing and say so in one plain line.
+     - If the user wants to pick, show the numbered list once more, ask for the numbers in one plain line and go by them. Hand the lines they picked to `quietwinners-playbook` whole.
+     - If nothing qualifies, ask nothing and say so in one plain line; never leave it out silently.
 
 ## Split the work
 

@@ -301,8 +301,7 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
           source: "local",
           href: "/playbooks/free-tools",
           entryKind: "tactic",
-          knowledgeStatus: "active",
-          evidenceLevel: "L3",
+          knowledgeStatus: "proven",
           tags: [
             { key: "free_tools", label: "Free tools" },
             { key: "programmatic_seo", label: "Programmatic SEO" },
@@ -326,7 +325,6 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
           href: "/playbooks/annual-toggle",
           entryKind: "tactic",
           knowledgeStatus: "contested",
-          evidenceLevel: "L4",
           tags: [{ key: "pricing", label: "Pricing" }],
           customTags: [],
           conditions: {
@@ -345,8 +343,7 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
           source: "local",
           href: "/playbooks/draft-note",
           entryKind: "tactic",
-          knowledgeStatus: "draft",
-          evidenceLevel: "L5",
+          knowledgeStatus: "idea",
           tags: [],
           customTags: [],
           conditions: {},
@@ -398,8 +395,8 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
       const sampleAudit = {
         ok: true,
         total_playbooks: 2,
-        active_count: 1,
-        draft_count: 0,
+        proven_count: 1,
+        idea_count: 0,
         contested_count: 1,
         superseded_count: 0,
         archived_count: 0,
@@ -442,8 +439,7 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
       // Detail mode with editorial v3 PlaybookCardView and one-click YAML/MD export buttons
       const structuredContent = {
         entry_kind: "tactic",
-        knowledge_status: "active",
-        evidence_level: "L3",
+        knowledge_status: "proven",
         tags: ["free_tools", "programmatic_seo"],
         conditions: {
           budget: "zero_budget",
@@ -487,7 +483,6 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
             author: "Local Builder",
             url: "https://notes.example/tools",
             publisher: "Field Archive",
-            evidence_level: "L3",
             origin: "observed_external",
             published_at: "2026-11-01",
             verified_at: "2026-12-01",

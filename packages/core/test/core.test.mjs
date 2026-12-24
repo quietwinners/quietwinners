@@ -121,7 +121,7 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 107 questions, blocks, watch metadata, and 23 tools", () => {
     assert.equal(reg.questions.size, 107);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "8.0.0");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "9.0.0");
     assert.equal(MCP_CONTRACT.tools.length, 23);
     assert.equal(MCP_TOOL_NAMES.length, 23);
     assert.equal(MCP_ERROR_CODES.length, 46);
@@ -1128,8 +1128,7 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
 function makeSampleActiveContent() {
   return {
     entry_kind: "tactic",
-    knowledge_status: "active",
-    evidence_level: "L3",
+    knowledge_status: "proven",
     tags: ["programmatic_seo", "seo"],
     conditions: {
       budget: "zero_budget",
@@ -1181,7 +1180,6 @@ function makeSampleActiveContent() {
         author: "Alex Builder",
         publisher: "Example Growth",
         url: "https://example.com/blog/comparison-pages",
-        evidence_level: "L3",
         origin: "first_party_internal",
         published_at: "2026-10-01",
         verified_at: "2026-12-12",
@@ -1288,8 +1286,7 @@ describe("contract 1.7.0 structured private playbooks", () => {
         title: "Zero-Friction Private Draft",
         content: {
           entry_kind: "tactic",
-          knowledge_status: "draft",
-          evidence_level: "L4",
+          knowledge_status: "idea",
           tags: [],
           notes: "Quick inbox idea without sources or tags yet.",
         },
@@ -1327,8 +1324,7 @@ describe("contract 1.7.0 structured private playbooks", () => {
             custom_tags: ["bofu"],
             summary: "Short summary.",
             entry_kind: "tactic",
-            knowledge_status: "active",
-            evidence_level: "L3",
+            knowledge_status: "proven",
             conditions: {
               budget: "zero_budget",
               cadence: "one_off",
@@ -1360,8 +1356,7 @@ describe("contract 1.7.0 structured private playbooks", () => {
             custom_tags: [],
             summary: "Short summary.",
             entry_kind: "tactic",
-            knowledge_status: "active",
-            evidence_level: "L3",
+            knowledge_status: "proven",
             conditions: {},
             best_for: null,
             source_urls: [],
@@ -1382,8 +1377,7 @@ describe("contract 1.7.0 structured private playbooks", () => {
         title: "Bad proof data_sources type",
         content: {
           entry_kind: "tactic",
-          knowledge_status: "draft",
-          evidence_level: "L4",
+          knowledge_status: "idea",
           proof: [
             {
               subject: "example.com",
@@ -1413,7 +1407,7 @@ describe("contract 1.7.0 structured private playbooks", () => {
           customTags: ["Organic"],
           summary: "Technical audit guide.",
           conditions: { budget: "zero_budget", cadence: "weekly" },
-          knowledgeStatus: "active",
+          knowledgeStatus: "proven",
         },
         { query: "audit", tags: ["programmatic_seo"], customTags: ["organic"], budget: "zero_budget" },
       ),
@@ -1480,7 +1474,6 @@ describe("contract 1.7.0 structured private playbooks", () => {
           summary: input.summary ?? input.title,
           entryKind: meta.entry_kind,
           knowledgeStatus: meta.knowledge_status,
-          evidenceLevel: meta.evidence_level,
           conditions: meta.conditions,
           bestFor: meta.best_for,
           skipIf: meta.skip_if,
@@ -1545,7 +1538,6 @@ describe("contract 1.7.0 structured private playbooks", () => {
           title: input.title ?? rec.title,
           content: patched.content,
           knowledgeStatus: meta.knowledge_status,
-          evidenceLevel: meta.evidence_level,
           bodyMarkdown: browserEntry.renderPlaybookMarkdown(input.title ?? rec.title, rec.summary, patched.content),
           baseVersion: nextVersion,
           versionLabel: browserEntry.nextPlaybookVersionLabel(rec.versionLabel, input.changeType),
@@ -1817,7 +1809,7 @@ describe("contract 1.7.0 structured private playbooks", () => {
     const audited = await dispatch("get_my_playbooks", { mode: "audit" });
     assert.equal(audited.type, "ok");
     assert.equal(audited.value.audit.total_playbooks, 1);
-    assert.equal(audited.value.audit.active_count, 1);
+    assert.equal(audited.value.audit.proven_count, 1);
 
     // Second create hits PRIVATE_PLAYBOOK_LIMIT_REACHED.
     await assert.rejects(
@@ -2448,8 +2440,7 @@ describe("operator clues, watch estimates and the tools a self-hosted server off
 test("a playbook step without detail is written as its title alone", () => {
   const body = browserEntry.renderPlaybookMarkdown("List a new tool in free directories", "Submit it in its first week.", {
     entry_kind: "tactic",
-    knowledge_status: "draft",
-    evidence_level: "L5",
+    knowledge_status: "idea",
     tags: [],
     why_it_works: [],
     proof: [],
