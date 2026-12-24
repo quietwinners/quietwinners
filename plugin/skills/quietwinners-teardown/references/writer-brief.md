@@ -48,9 +48,11 @@ When your assignment names a draft to go on with, another writer began this repo
    - After that, use `questions` to reread single answers, and only those no longer in your context.
 3. For `quick`, skip figures and go straight to Step 2 with `one_pager` and `cover_lines` only.
 4. For other modes, plan every figure upfront, screenshots included (`id`, `chapter`, `kind`, takeaway-style `title`, columns/rows, optional `takeaway`) per `writing.md`: use `data_block` only for blocks in `available_blocks`; use `f:` / `b:` refs in numeric figures (plus positive `value` constants, `ops`, and `result` for `calc`; lists in figure-level `refs`), and in `table`, `bull_bear` and `probe_log` write what cells say as `text` in `{language}`, with `e12` only where a source's own wording is the point, and `refs` on every row whose words state a fact to check.
-   - The moves worth borrowing are one of these figures: a `table` in `playbook`, laid out in `writing.md`. A row holds one move. When a reader could take one part and skip the others, give each its own row:
+   - The moves worth borrowing are one of these figures: a `table` in `playbook`, laid out in `writing.md`. A row holds one move. When a reader could take one part and skip the others, give each its own row, even if the site did them together:
      - Bad: `A free first label, a watermark on free downloads, and half off the first year`
-     - Good, three rows: `Let visitors finish one result before asking for an account` / `Stamp free downloads with a watermark and sell the clean file on the same screen` / `Offer new customers half off the first year`
+     - Good, three rows: `Let visitors finish one result before asking for an account` / `Sell the clean file on the screen that shows the watermark` / `Offer new customers half off the first year`
+     - Bad: `Write comparison pages, and a holiday page with a how-to video`
+     - Good, three rows: `Write one comparison page per rival people search for` / `Put up a holiday page weeks before the day` / `Post a how-to video as the holiday nears`
 5. Call `save_teardown_report` with `figures` only (a call that carries a draft only checks it), read `figures` (`shows`) in the reply, and keep figures fixed while drafting. Keep its `draft_id`: everything after this is added to that draft. If the reply says that `rows` arrived without their content, write them as JSON text from here on (Step 3).
 
 ## Step 2: write the draft

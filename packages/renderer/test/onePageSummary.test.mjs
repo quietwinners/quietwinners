@@ -152,13 +152,23 @@ test("a report with none of these texts still opens, with its title, key facts a
   }
 });
 
-test("a report with a tagline has it first, then the introduction", () => {
-  inOrder(overview(SUMMARY, { title: "Label Baker", tagline: "Search pays the rent" }), [
-    "Label Baker</h1>",
-    "Search pays the rent",
-    "Label Baker turns a recipe",
-    'class="rq-byline"',
-  ]);
+test("one text stands under the title: the introduction, or the tagline of a report without one", () => {
+  const { intro: _gone, ...rest } = SUMMARY;
+  const texts = { title: "Label Baker", tagline: "Search pays the rent" };
+  const [both, tagline] = [overview(SUMMARY, texts), overview(rest, texts)];
+  inOrder(both, ["Label Baker</h1>", "Label Baker turns a recipe", 'class="rq-byline"']);
+  assert.equal(both.includes("Search pays the rent"), false);
+  inOrder(tagline, ["Label Baker</h1>", "Search pays the rent", 'class="rq-byline"']);
+  for (const html of [both, tagline]) assert.equal(html.split('class="rq-standfirst"').length, 2);
+});
+
+test("the headline is over the summary unless the top of the page has it", () => {
+  const { intro: _gone, ...rest } = SUMMARY;
+  const over = (summary, report) => /rq-summary-lead/.test(overview(summary, report));
+  assert.equal(over(SUMMARY, {}), false);
+  assert.equal(over(SUMMARY, { title: "Label Baker" }), true);
+  assert.equal(over(rest, { title: "Label Baker", tagline: SUMMARY.headline }), false);
+  assert.equal(over(SUMMARY, { title: "Label Baker", tagline: SUMMARY.headline }), true);
 });
 
 test("an exported report has the same texts in the same order", () => {
@@ -179,6 +189,7 @@ test("the three labels are there in every language, each its own", () => {
     const labels = labelsIn(overview(SUMMARY, { language: code }));
     assert.deepEqual(labels, LABELS.map((label) => t(label)), code);
     assert.equal(new Set(labels).size, 3, code);
+    if (code !== "en") assert.deepEqual(labels.filter((label) => LABELS.includes(label)), [], code);
     seen.set(code, labels.join());
   }
   assert.equal(new Set(seen.values()).size, REPORT_LANGUAGES.length, "none left in another language");

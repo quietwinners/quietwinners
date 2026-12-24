@@ -24,7 +24,7 @@ const SUMMARY_ROWS: readonly [Exclude<keyof OnePager, "headline" | "intro">, Rep
  */
 function summaryOf({ one_pager: page, title, tagline }: ReportDocument) {
   const headline = page?.headline.trim() ?? "";
-  const lead = [title, tagline].includes(headline) ? "" : headline;
+  const lead = headline === title || (!page?.intro && headline === tagline) ? "" : headline;
   const rows = SUMMARY_ROWS.flatMap(([key, label]) => {
     const text = page?.[key]?.trim();
     return text ? [{ key, label, text }] : [];
