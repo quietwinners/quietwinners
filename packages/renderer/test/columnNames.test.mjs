@@ -98,6 +98,9 @@ test("groups name the first text of a row nowhere and the small print once, on t
   // An empty cell leaves the marks of the others as they are
   assert.deepEqual(rows.map(marks), [[1, 2], [1], [2, 3]]);
   assert.match(rows[2], /\$10<span class="rq-cite-run">/);
+  // Behind the last line that a row has, wherever the row stops
+  assert.match(html, /You<span class="rq-cite-run">/);
+  assert.deepEqual(rows.map(numbers), [[], [2], [2]]);
 });
 
 test("more columns than there are marks make a plain table", () => {

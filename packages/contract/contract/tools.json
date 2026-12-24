@@ -6489,7 +6489,7 @@
                     }
                   },
                   "relation": {
-                    "description": "Two-column contrast framing for `bull_bear` figures: `claim_vs_record`, `promise_vs_terms`, `for_vs_against`, `can_vs_cannot`, or `option_vs_option`. Draw the first two only where the sides disagree: a claim that holds up needs no figure. Omit for other kinds.",
+                    "description": "Two-column contrast framing for `bull_bear` figures: `claim_vs_record`, `promise_vs_terms`, `for_vs_against`, `can_vs_cannot`, or `option_vs_option`. Draw the first two only where the sides clash in several points: a claim that holds up, or a number that is nearly the same, needs no figure. Omit for other kinds.",
                     "type": "string",
                     "enum": [
                       "claim_vs_record",

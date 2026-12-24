@@ -191,7 +191,7 @@ Unit of both ends. The report draws `weeks` as days: 5 to a week on `work` rows,
 
 ### figures[].relation
 
-Two-column contrast framing for `bull_bear` figures: `claim_vs_record`, `promise_vs_terms`, `for_vs_against`, `can_vs_cannot`, or `option_vs_option`. Draw the first two only where the sides disagree: a claim that holds up needs no figure. Omit for other kinds.
+Two-column contrast framing for `bull_bear` figures: `claim_vs_record`, `promise_vs_terms`, `for_vs_against`, `can_vs_cannot`, or `option_vs_option`. Draw the first two only where the sides clash in several points: a claim that holds up, or a number that is nearly the same, needs no figure. Omit for other kinds.
 
 ### figures[].ops
 
