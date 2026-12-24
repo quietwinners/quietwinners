@@ -10,7 +10,13 @@ import { reportText } from "./lib/copy.js";
 import { fieldsOf, listOf } from "./lib/fields.js";
 import { type Lang, uiLocaleOf } from "./lib/langs.js";
 import { type Panels, panelsOf } from "./lib/panels.js";
-import { figurePointers, ledgerNumbering, PRODUCT_STORES_ID, sourcePageKey } from "./lib/refs.js";
+import {
+  figurePointers,
+  isEvidenceId,
+  ledgerNumbering,
+  PRODUCT_STORES_ID,
+  sourcePageKey,
+} from "./lib/refs.js";
 import { REDDIT_HOST_RE } from "./lib/site.js";
 import type { Ledger } from "./model.js";
 import type {
@@ -58,6 +64,8 @@ export interface TeardownFigure {
   block?: string | null;
   /** Its rows as they were drafted, where a cell with words of others names the evidence. */
   rows?: unknown;
+  /** What the references in its rows point at. */
+  resolved?: unknown;
   /** The figure with its values filled in, ready to draw. A data block has none. */
   figure?: unknown;
 }
@@ -393,7 +401,7 @@ const DRAWN_TYPES: ReadonlySet<string> = new Set<Figure["type"]>([
 
 /** The finished figure under its id on the page, or null when it cannot be drawn. */
 function drawnFigure(
-  { figure: finished, rows, title }: TeardownFigure,
+  { figure: finished, rows, resolved, title }: TeardownFigure,
   id: string,
   quotes: ReadonlyMap<string, string | null>,
 ): Figure | null {
@@ -402,7 +410,8 @@ function drawnFigure(
   const figure = { ...fields, fig_id: id } as unknown as Figure;
   if (figure.type === "screenshot" || figure.type === "media")
     return typeof fieldsOf(figure.asset)?.path === "string" ? figure : null;
-  if (figure.type === "table") return { ...figure, quoted: quotedCells(rows, quotes) };
+  if (figure.type === "table")
+    return { ...figure, quoted: quotedCells(rows, quotes), cell_sources: cellSources(resolved) };
   if (figure.type !== "calc") return figure;
   // A calculation of one row is named after the figure, whose title says it already
   const [row, ...more] = figure.rows;
@@ -431,6 +440,21 @@ function quotedCells(
       return markdown ? [] : [[r, c + 1]];
     });
   });
+}
+
+/** What the cells of a finished table cite themselves, by the references of its draft. */
+function cellSources(resolved: unknown): [number, number, string[]][] {
+  const rows = fieldsOf(resolved)?.cells;
+  if (!Array.isArray(rows)) return [];
+  return rows.flatMap((row: unknown, r) =>
+    Array.isArray(row)
+      ? row.flatMap((cell: unknown, c): [number, number, string[]][] => {
+          const source = fieldsOf(cell)?.source;
+          // The label of the row stands in the first column
+          return typeof source === "string" && isEvidenceId(source) ? [[r, c + 1, [source]]] : [];
+        })
+      : [],
+  );
 }
 
 // ---- Sources ----

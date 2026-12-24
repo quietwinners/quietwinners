@@ -513,6 +513,8 @@ export interface Table extends FigureBase {
    * works them out from the draft, and no stored figure has them.
    */
   quoted?: [row: number, column: number][];
+  /** Sources of single cells, where the draft names them. `row_sources` has them as well. */
+  cell_sources?: [row: number, column: number, sources: string[]][];
   verdict_column?: number;
   verdict_levels?: VerdictLevel[];
   highlight_row?: number;

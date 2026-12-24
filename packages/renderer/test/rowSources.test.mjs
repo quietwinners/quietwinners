@@ -51,19 +51,27 @@ test("they come after those of the row's cells, each once; a row without any sta
   assert.deepEqual(parts(printed(figure), "<tr>.*?</tr>").slice(1), [[1, 2], [1, 2], []]);
 });
 
-test("the page draws them at the end of the row in every form a table takes, on a timeline behind the event", () => {
+test("the page draws them at the end of the row in every form a table takes, on a chart below it", () => {
   const rows = (first, more) => [[first[0], ["$12", "Up"], ["e1", "e2"], more], [first[1], ["$9", "Down"], undefined, more]];
   const two = { columns: ["Price", "Since"] };
   const forms = {
     table: [finish("table", rows(["Pro", "Free"]), two), "<tr>.*?</tr>", 1, "Up"],
     // The column with the verdict moves to the front
     verdicts: [finish("table", rows(["Pro", "Free"], { verdict: "strong" }), two), "<tr>.*?</tr>", 1, "$12"],
-    dates: [finish("table", rows(["2026-01", "2026-02"]), two), '<li class="rq-timeline-item".*?</li>', 0, "$12"],
+    dates: [finish("table", rows(["2026-01", "2026-02"]), two), "<tr>.*?</tr>", 1, "Up"],
+    events: [
+      finish("table", [["2026-01", ["Up"], ["e1", "e2"]], ["2026-02", ["Down"]]], { columns: ["What happened"] }),
+      '<li class="rq-timeline-item".*?</li>', 0, "Up",
+    ],
+    chart: [
+      finish("table", [["2026-01", ["$12", "Up"], ["e1", "e2"]], ["2026-02", ["$9", "Down"]], ["2026-03", ["$7", "Flat"]]], two),
+      "<tr>.*?</tr>", 1, "Up",
+    ],
     steps: [finish("probe_log", rows(["Open", "Pay"], { result: "match" }), two), '<li class="rq-step">.*?</li>', 0, "Up"],
   };
   for (const [name, [figure, element, head, last]] of Object.entries(forms)) {
     const html = printed(figure);
-    assert.deepEqual(parts(html, element).slice(head), [[1, 2], []], name);
+    assert.deepEqual(parts(html, element).slice(head, head + 2), [[1, 2], []], name);
     assert.ok(html.includes(`${last}<span class="rq-cite-run">`), `${name}: not behind ${last}`);
   }
 });
