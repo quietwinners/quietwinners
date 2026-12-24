@@ -292,11 +292,10 @@ describe("two conversations on one site", () => {
         language: "en",
         one_pager: {
           headline: "It sells labels to bakeries.",
-          why_it_grew: cited,
-          channels: cited,
-          revenue: cited,
-          time_to_build: cited,
-          main_risk: cited,
+          intro: cited,
+          how_it_grew: cited,
+          what_it_earns: cited,
+          build_your_own: cited,
         },
       });
       assert.equal(checked.value?.ok, true, JSON.stringify(checked));

@@ -6,7 +6,7 @@ Read an official teardown report
 
 ## Description
 
-Read an official Quiet Winners teardown report for a website, returning `one_pager` and the `chapters` list by default (`chapters[].available` shows whether each chapter is readable) or one `chapter` with cited evidence. Newer reports (`format_version` `v2_mcp`) also return structured `overview_findings` and public `overview_evidence` on overview and locked responses. Read-only and spends no credits.
+Read an official Quiet Winners teardown report for a website, returning `one_pager` (its `intro` says what the site is, before how it grew, what it earns, and what building one takes) and the `chapters` list by default (`chapters[].available` shows whether each chapter is readable) or one `chapter` with cited evidence. Newer reports (`format_version` `v2_mcp`) also return structured `overview_findings` and public `overview_evidence` on overview and locked responses. Read-only and spends no credits.
 
 Use when an official report exists (`rows[].report.exists` on the leaderboard or `official_report.exists` in `plan_teardown`). Read one `chapter` at a time; full reports are too large for one call. Use `get_site_research` for private research or in-progress findings; on `REPORT_NOT_FOUND`, offer a self-run teardown with `plan_teardown`.
 

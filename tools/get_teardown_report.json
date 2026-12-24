@@ -46,7 +46,17 @@
         },
         "required": ["purchased", "open_row", "price_credits", "balance_credits"]
       },
-      "one_pager": { "anyOf": [{ "$ref": "#/$defs/one_pager" }, { "type": "null" }] },
+      "one_pager": {
+        "type": "object",
+        "properties": {
+          "headline": { "type": "string" },
+          "intro": { "type": "string" },
+          "how_it_grew": { "type": ["string", "null"] },
+          "what_it_earns": { "type": ["string", "null"] },
+          "build_your_own": { "type": ["string", "null"] }
+        },
+        "required": ["headline", "intro"]
+      },
       "overview_findings": {
         "type": "array",
         "items": {

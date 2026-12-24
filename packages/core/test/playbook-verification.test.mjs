@@ -768,20 +768,30 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     assert.equal(fakeRes.unmatched_evidence[0].reason, "not_found");
   });
 
-  test("turns a teardown into playbooks from its findings, one move at a time, with no metric where there is no result", () => {
+  test("turns a teardown into playbooks as its report words each move, one at a time, with no metric where there is no result", () => {
     const read = (path) => readFileSync(resolve(REPO_ROOT, path), "utf8");
     const handoff = read("plugin/skills/quietwinners-playbook/references/teardown-handoff.md");
     const saving = handoff.slice(handoff.indexOf("## 2."), handoff.indexOf("## 3."));
     assert.match(saving, /`detail` `findings`, and again with `evidence`/);
-    assert.match(saving, /`statement` is what the case says/);
+    // The three cells a move has in the report are the ones a playbook is saved from
+    assert.match(saving, /\*\*The move\*\* is the `title`/);
+    assert.match(saving, /\*\*How the site did it\*\* is the case: `takeaway`/);
+    assert.match(saving, /\*\*Who it suits\*\* is `at_a_glance\.best_for`/);
     assert.match(saving, /`outcome` `reference` without a `metric` when no isolated result exists/);
+
+    const method = read("plugin/skills/quietwinners-teardown/references/writing.md");
+    const moves = method.slice(method.indexOf("### Moves worth borrowing"), method.indexOf("## Writing rules"));
+    assert.match(moves, /`label`: the move, worded for any product/);
+    assert.match(moves, /First column: how this site did it/);
+    assert.match(moves, /Second column: what kind of product it suits/);
 
     const writerBrief = read("plugin/skills/quietwinners-teardown/references/writer-brief.md");
     const report = writerBrief.slice(writerBrief.indexOf("## What to report back"));
-    assert.match(report, /When a reader could take one part and skip the others, give each its own line/);
+    assert.match(writerBrief, /When a reader could take one part and skip the others, give each its own row/);
+    assert.match(report, /One line a row: its three cells as they stand there/);
     // The main agent goes by the last line it reads, so nothing may follow it.
     assert.match(report.trimEnd(), /then ask with your choice tool which ones to save\."$/);
-    assert.match(read("plugin/agents/writer.md"), /a line of its own for each part a reader could take/);
+    assert.match(read("plugin/agents/writer.md"), /each with its three cells on a line of its own/);
 
     for (const tool of ["save_my_playbook", "update_my_playbook", "verify_my_playbook"]) {
       const metric = read(`tools/text/${tool}.md`).split(/\n(?=### )/).find((part) => /^### \S*proof\[\]\.metric\n/.test(part));

@@ -1,5 +1,7 @@
 import { Fragment } from "react";
 
+import { RichText } from "./Citations.js";
+import { CiteScope } from "./CiteScope.js";
 import { coverTitle, formatDate } from "./coverModel.js";
 import { reportText } from "./lib/copy.js";
 import { formatDecimal, writingScript } from "./lib/format.js";
@@ -25,7 +27,7 @@ function savedLine({ date, answered, total }: SavedDetails, locale: ReportLocale
     .join(" · ");
 }
 
-/** Top of the overview: title, tagline, and how recent the data is. */
+/** Top of the overview: title, tagline, what the site is, and how recent the data is. */
 export function CoverHead() {
   const { report, locale } = useReport();
   const t = reportText(locale);
@@ -52,6 +54,11 @@ export function CoverHead() {
         {text}
       </h1>
       {report.tagline && <p className="rq-standfirst">{report.tagline}</p>}
+      {report.one_pager?.intro && (
+        <CiteScope as="div" className="rq-standfirst">
+          <RichText markdown={report.one_pager.intro} />
+        </CiteScope>
+      )}
       <p className="rq-byline">
         {report.saved
           ? savedLine(report.saved, locale)

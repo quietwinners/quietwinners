@@ -6,7 +6,7 @@ export type LengthUnit = "words" | "chars";
 export interface LengthLimits {
   /** What the one-pager and chapter bodies are counted in: words split on whitespace, or characters. */
   unit: LengthUnit;
-  /** The headline and the five fields of the one-pager together. */
+  /** The headline, the introduction and the three paragraphs of the one-pager together. */
   onePager: number;
   /** Characters in a chapter subtitle, whatever the unit. */
   subtitle: number;
@@ -24,12 +24,12 @@ const CHAPTERS = { overview: 900, demand: 975, growth: 1040, entry: 975, playboo
 // the width of the characters, because the slot on the page is the same in every language; Chinese titles are kept
 // shorter than that, within 14 characters.
 const TABLE: Readonly<Record<string, Omit<LengthLimits, "chapters"> & { body: number }>> = {
-  en: { unit: "words", onePager: 200, body: 1, subtitle: 90, heading: 60 },
-  es: { unit: "words", onePager: 230, body: 1.16, subtitle: 90, heading: 60 },
-  ja: { unit: "chars", onePager: 570, body: 2.85, subtitle: 45, heading: 30 },
-  ko: { unit: "words", onePager: 150, body: 0.73, subtitle: 52, heading: 35 },
-  pt: { unit: "words", onePager: 230, body: 1.15, subtitle: 90, heading: 60 },
-  zh: { unit: "chars", onePager: 440, body: 2.2, subtitle: 14, heading: 14 },
+  en: { unit: "words", onePager: 260, body: 1, subtitle: 90, heading: 60 },
+  es: { unit: "words", onePager: 300, body: 1.16, subtitle: 90, heading: 60 },
+  ja: { unit: "chars", onePager: 740, body: 2.85, subtitle: 45, heading: 30 },
+  ko: { unit: "words", onePager: 190, body: 0.73, subtitle: 52, heading: 35 },
+  pt: { unit: "words", onePager: 300, body: 1.15, subtitle: 90, heading: 60 },
+  zh: { unit: "chars", onePager: 570, body: 2.2, subtitle: 14, heading: 14 },
 };
 
 const LIMITS = new Map<string, LengthLimits>(

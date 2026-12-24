@@ -1,6 +1,6 @@
 {
-  "interface_version": "7.3.0",
-  "registry_version": "7.3.0",
+  "interface_version": "8.0.0",
+  "registry_version": "8.0.0",
   "mcp_spec": "2026-07-28",
   "min_skill_version": "0.1.0",
   "versions_meta": "com.quietwinners/versions",
@@ -330,7 +330,7 @@
       "definition": {
         "name": "get_teardown_report",
         "title": "Read an official teardown report",
-        "description": "Read an official Quiet Winners teardown report for a website, returning `one_pager` and the `chapters` list by default (`chapters[].available` shows whether each chapter is readable) or one `chapter` with cited evidence. Newer reports (`format_version` `v2_mcp`) also return structured `overview_findings` and public `overview_evidence` on overview and locked responses. Read-only and spends no credits.\n\nUse when an official report exists (`rows[].report.exists` on the leaderboard or `official_report.exists` in `plan_teardown`). Read one `chapter` at a time; full reports are too large for one call. Use `get_site_research` for private research or in-progress findings; on `REPORT_NOT_FOUND`, offer a self-run teardown with `plan_teardown`.\n\nLong chapters split into whole-section parts under ~20,000 tokens: `chapter.part` gives index and total, and `chapter.next_cursor`, when present, is the `cursor` of the next part. Each part includes only evidence cited by its sections (overflowing evidence continues in the next part with empty `markdown`). For `observation` items, `evidence[].quote` is a reader-facing summary rather than verbatim page text. Quotes over ~800 chars trim cleanly and set `quote_truncated` (true) and `quote_length` (full length in Unicode code points); open `url` for the full text.\n\nWhen `access.purchased` is false, chapter prose and paid chapter subtitles are omitted (`chapters` lists standard chapter names and `section_count` only, alongside the site name and one-page summary), `cursor` is ignored, and `access` returns `price_credits`, `balance_credits`, and a `confirm_code` valid for 10 minutes. Buying takes the user's agreement to that price: `buy_teardown_report` with `confirm_code`.",
+        "description": "Read an official Quiet Winners teardown report for a website, returning `one_pager` (its `intro` says what the site is, before how it grew, what it earns, and what building one takes) and the `chapters` list by default (`chapters[].available` shows whether each chapter is readable) or one `chapter` with cited evidence. Newer reports (`format_version` `v2_mcp`) also return structured `overview_findings` and public `overview_evidence` on overview and locked responses. Read-only and spends no credits.\n\nUse when an official report exists (`rows[].report.exists` on the leaderboard or `official_report.exists` in `plan_teardown`). Read one `chapter` at a time; full reports are too large for one call. Use `get_site_research` for private research or in-progress findings; on `REPORT_NOT_FOUND`, offer a self-run teardown with `plan_teardown`.\n\nLong chapters split into whole-section parts under ~20,000 tokens: `chapter.part` gives index and total, and `chapter.next_cursor`, when present, is the `cursor` of the next part. Each part includes only evidence cited by its sections (overflowing evidence continues in the next part with empty `markdown`). For `observation` items, `evidence[].quote` is a reader-facing summary rather than verbatim page text. Quotes over ~800 chars trim cleanly and set `quote_truncated` (true) and `quote_length` (full length in Unicode code points); open `url` for the full text.\n\nWhen `access.purchased` is false, chapter prose and paid chapter subtitles are omitted (`chapters` lists standard chapter names and `section_count` only, alongside the site name and one-page summary), `cursor` is ignored, and `access` returns `price_credits`, `balance_credits`, and a `confirm_code` valid for 10 minutes. Buying takes the user's agreement to that price: `buy_teardown_report` with `confirm_code`.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -456,45 +456,25 @@
               "type": "object",
               "properties": {
                 "headline": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 200
+                  "type": "string"
                 },
-                "why_it_grew": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 600
+                "intro": {
+                  "type": "string"
                 },
-                "channels": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 600
+                "how_it_grew": {
+                  "type": "string"
                 },
-                "revenue": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 600
+                "what_it_earns": {
+                  "type": "string"
                 },
-                "time_to_build": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 600
-                },
-                "main_risk": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 600
+                "build_your_own": {
+                  "type": "string"
                 }
               },
               "required": [
                 "headline",
-                "why_it_grew",
-                "channels",
-                "revenue",
-                "time_to_build",
-                "main_risk"
-              ],
-              "additionalProperties": false
+                "intro"
+              ]
             },
             "overview_findings": {
               "type": "array",
@@ -6174,53 +6154,46 @@
               "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
             },
             "one_pager": {
-              "description": "One-page summary; a draft without it can be checked but not saved. Keep `headline` under 20 words and each of the five fields to one sentence of ~30 words (30/65 chars in Chinese, 50/80 in Japanese, 15/22 words in Korean). Combined cap, excluding bracketed evidence ids: 200 words (230 words in Spanish, 230 words in Portuguese, 150 words in Korean, 570 characters in Japanese, 440 characters in Chinese). Cite at least one evidence id (`[e12]`) per factual sentence in the five fields; leave ids out of `headline`, and never put `[fig:...]` tags in `one_pager`.",
+              "description": "One-page summary that opens the report; a draft without it can be checked but not saved. Keep `headline` under 20 words and each text below it to two or three sentences, about 50 words (30 and 110 characters in Chinese, 50 and 140 in Japanese, 15 and 37 words in Korean). Combined cap, excluding bracketed evidence ids: 260 words (300 words in Spanish, 300 words in Portuguese, 190 words in Korean, 740 characters in Japanese, 570 characters in Chinese). Cite at least one evidence id (`[e12]`) per factual sentence; leave ids out of `headline`, and never put `[fig:...]` tags here.",
               "type": "object",
               "properties": {
                 "headline": {
-                  "description": "One sentence saying what the site does and the main takeaway (hard length limit enforced). Leave evidence ids out here and back the facts in the five fields below.",
+                  "description": "One sentence saying what the site does and the main takeaway (hard length limit enforced). Leave evidence ids out here and back the facts in the texts below it.",
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 200
                 },
-                "why_it_grew": {
-                  "description": "One sentence on why the site gained traction.",
+                "intro": {
+                  "description": "What the site is, for someone who has never heard of it: what it does, who it is for, what it charges, who runs it, and when it launched. Write it from what site research already has and leave out what it does not say. Growth, revenue and risks come in the next three.",
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 600
+                  "maxLength": 900
                 },
-                "channels": {
-                  "description": "One sentence on the main acquisition channels.",
+                "how_it_grew": {
+                  "description": "Why the site took off, and which channels bring its visitors.",
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 600
+                  "maxLength": 900
                 },
-                "revenue": {
-                  "description": "One sentence on revenue and whether it is verified, self-reported, or estimated.",
+                "what_it_earns": {
+                  "description": "What the site earns, how that has moved, and whether the figure is verified, self-reported, or estimated. When no figure is known, say so and give what is, such as its prices.",
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 600
+                  "maxLength": 900
                 },
-                "time_to_build": {
-                  "description": "One sentence on the effort to ship a paid first version: how long a coding assistant works and how long the person does, as two times.",
+                "build_your_own": {
+                  "description": "What it takes to do the same: the effort to ship a paid first version (how long a coding assistant works and how long the person does, as two times), then the biggest dependency or risk.",
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 600
-                },
-                "main_risk": {
-                  "description": "One sentence on the biggest dependency or risk.",
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 600
+                  "maxLength": 900
                 }
               },
               "required": [
                 "headline",
-                "why_it_grew",
-                "channels",
-                "revenue",
-                "time_to_build",
-                "main_risk"
+                "intro",
+                "how_it_grew",
+                "what_it_earns",
+                "build_your_own"
               ],
               "additionalProperties": false
             },

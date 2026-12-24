@@ -52,7 +52,10 @@ const saved = (extra) => ({
   },
   one_pager: {
     headline: "Converter pages bring most visits.",
-    why_it_grew: "Long-tail pages answer searches [e1].",
+    intro: "Acme Tools converts recordings to text for journalists [e1].",
+    how_it_grew: "Long-tail pages answer searches [e1].",
+    what_it_earns: "The owner says $4,000 a month [e2].",
+    build_your_own: "Two weeks for one person. The biggest risk is one search engine [e2].",
   },
   key_facts: {
     "traffic.visits": [
@@ -158,7 +161,7 @@ test("text saved with a teardown is shown as text", () => {
   const html = exportTeardownHtml(
     saved({
       site: `evil.example"${attack}`,
-      one_pager: { headline: attack, why_it_grew: `${attack} [e1]` },
+      one_pager: { headline: attack, intro: `${attack} [e1]`, how_it_grew: `${attack} [e1]` },
       chapters: [
         {
           key: "growth",

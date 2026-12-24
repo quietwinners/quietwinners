@@ -51,31 +51,27 @@ Report language as a BCP 47 tag (such as en or zh-Hans). Write directly in the u
 
 ### one_pager
 
-One-page summary; a draft without it can be checked but not saved. Keep `headline` under 20 words and each of the five fields to one sentence of ~30 words (30/65 chars in Chinese, 50/80 in Japanese, 15/22 words in Korean). Combined cap, excluding bracketed evidence ids: 200 words (230 words in Spanish, 230 words in Portuguese, 150 words in Korean, 570 characters in Japanese, 440 characters in Chinese). Cite at least one evidence id (`[e12]`) per factual sentence in the five fields; leave ids out of `headline`, and never put `[fig:...]` tags in `one_pager`.
+One-page summary that opens the report; a draft without it can be checked but not saved. Keep `headline` under 20 words and each text below it to two or three sentences, about 50 words (30 and 110 characters in Chinese, 50 and 140 in Japanese, 15 and 37 words in Korean). Combined cap, excluding bracketed evidence ids: 260 words (300 words in Spanish, 300 words in Portuguese, 190 words in Korean, 740 characters in Japanese, 570 characters in Chinese). Cite at least one evidence id (`[e12]`) per factual sentence; leave ids out of `headline`, and never put `[fig:...]` tags here.
 
 ### one_pager.headline
 
-One sentence saying what the site does and the main takeaway (hard length limit enforced). Leave evidence ids out here and back the facts in the five fields below.
+One sentence saying what the site does and the main takeaway (hard length limit enforced). Leave evidence ids out here and back the facts in the texts below it.
 
-### one_pager.why_it_grew
+### one_pager.intro
 
-One sentence on why the site gained traction.
+What the site is, for someone who has never heard of it: what it does, who it is for, what it charges, who runs it, and when it launched. Write it from what site research already has and leave out what it does not say. Growth, revenue and risks come in the next three.
 
-### one_pager.channels
+### one_pager.how_it_grew
 
-One sentence on the main acquisition channels.
+Why the site took off, and which channels bring its visitors.
 
-### one_pager.revenue
+### one_pager.what_it_earns
 
-One sentence on revenue and whether it is verified, self-reported, or estimated.
+What the site earns, how that has moved, and whether the figure is verified, self-reported, or estimated. When no figure is known, say so and give what is, such as its prices.
 
-### one_pager.time_to_build
+### one_pager.build_your_own
 
-One sentence on the effort to ship a paid first version: how long a coding assistant works and how long the person does, as two times.
-
-### one_pager.main_risk
-
-One sentence on the biggest dependency or risk.
+What it takes to do the same: the effort to ship a paid first version (how long a coding assistant works and how long the person does, as two times), then the biggest dependency or risk.
 
 ### chapters
 

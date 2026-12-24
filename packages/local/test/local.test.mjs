@@ -567,11 +567,10 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         language: "en",
         one_pager: {
           headline: "Acme Metrics targets solo founders with $19/mo privacy-first analytics",
-          why_it_grew: `Simple positioning and zero-cookie analytics appeal to indie builders [${evId}].`,
-          channels: `Direct product pages and programmatic blog/tool pages drive discovery [${evId}].`,
-          revenue: `Starter plan starts at $19/month up to 100k pageviews; Pro is $49/month [${evId}].`,
-          time_to_build: `Core analytics MVP is buildable in 4 to 6 weeks with standard web tooling [${evId}].`,
-          main_risk: `Crowded lightweight analytics market with low switching costs [${evId}].`,
+          intro: `Acme Metrics counts visits without cookies for solo founders, from $19/month [${evId}].`,
+          how_it_grew: `Simple positioning and zero-cookie analytics appeal to indie builders, who find it on product and tool pages [${evId}].`,
+          what_it_earns: `Starter plan starts at $19/month up to 100k pageviews; Pro is $49/month [${evId}].`,
+          build_your_own: `Core analytics MVP is buildable in 4 to 6 weeks with standard web tooling, in a crowded market with low switching costs [${evId}].`,
         },
         chapters: [
           {
@@ -748,7 +747,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
           await fetch(`${httpSrv.url}/api/teardowns/${teardownId}`)
         ).json();
         assert.equal(read.site, "acmemetrics.example");
-        assert.equal(read.one_pager.headline, draftBase.one_pager.headline);
+        assert.deepEqual(read.one_pager, draftBase.one_pager, "every text as it was sent");
         assert.deepEqual(
           read.evidence.find((e) => e.id === evId),
           {

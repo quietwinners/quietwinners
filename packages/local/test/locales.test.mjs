@@ -42,6 +42,7 @@ function assertWordedIn(html, lang, where) {
   const tag = uiLocaleOf(resolveLocale(lang));
   assert.ok(html.includes(`<html lang="${tag}">`), `${where}: lang for ${lang}`);
   assert.ok(html.includes(t("One-page summary")), `${where}: summary for ${lang}`);
+  assert.ok(html.includes("Acme shows small shops their numbers"), `${where}: introduction for ${lang}`);
   // Recorded as not judged by this server, so an open question of the report
   assert.ok(html.includes(t("question.revenue.fact")), `${where}: gaps for ${lang}`);
   assert.ok(html.includes(getLocaleMessages(lang)["common.print"]), `${where}: buttons for ${lang}`);
@@ -121,11 +122,10 @@ describe("Local CLI export and HTTP viewer localization", () => {
           language: lang,
           one_pager: {
             headline: `Locale sample report (${lang})`,
-            why_it_grew: `Steady search growth [${evId}].`,
-            channels: `Organic discovery [${evId}].`,
-            revenue: `Starter plan is $19/month [${evId}].`,
-            time_to_build: `Two weeks MVP [${evId}].`,
-            main_risk: `Search competition [${evId}].`,
+            intro: `Acme shows small shops their numbers [${evId}].`,
+            how_it_grew: `Steady search growth [${evId}].`,
+            what_it_earns: `Starter plan is $19/month [${evId}].`,
+            build_your_own: `Two weeks MVP, against search competition [${evId}].`,
           },
           chapters: [
             {

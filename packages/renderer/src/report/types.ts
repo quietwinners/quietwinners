@@ -178,15 +178,14 @@ export interface GrowthPattern {
   };
 }
 
+/** The one-page summary. A text that is missing is empty, and the page leaves it out. */
 export interface OnePager {
   headline: string;
-  /** What the product is, for reports that say so apart from their headline. */
-  what_it_does?: string;
-  why_it_grew: string;
-  channels: string;
-  revenue: string;
-  time_to_build: string;
-  main_risk: string;
+  /** What the site is, for someone who has never heard of it. Printed under the title. */
+  intro: string;
+  how_it_grew: string;
+  what_it_earns: string;
+  build_your_own: string;
 }
 
 export interface ProductBrief {

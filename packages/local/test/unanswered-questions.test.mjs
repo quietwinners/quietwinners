@@ -87,11 +87,10 @@ describe("required questions without an answer", () => {
     language: "en",
     one_pager: {
       headline: "Acme sells a small tool.",
-      why_it_grew: "It is easy to find [e1].",
-      channels: "Search leads [e1].",
-      revenue: "Nothing is public [e1].",
-      time_to_build: "Weeks [e1].",
-      main_risk: "Search ranking [e1].",
+      intro: "Acme counts visits for small shops [e1].",
+      how_it_grew: "It is easy to find [e1].",
+      what_it_earns: "Nothing is public [e1].",
+      build_your_own: "Weeks, and it hangs on search ranking [e1].",
     },
     chapters: [{ key: "growth", title: "Growth", sections: [{ heading: "Traffic", body }] }],
   });

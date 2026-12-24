@@ -55,12 +55,12 @@ Copy this checklist into your notes and tick it off:
    - `focus` only: call `confirm_teardown_plan` (`action` `complete`), then answer in chat with numbers, calculations, source links, and quoted vs. actual `spent_credits`.
    - `mode`: dispatch the writer (see Split the work). Once you have the **My reports** `url` and `spent_credits`, reply in one screen: one line with the `url` and actual vs. quoted credits, then at most three one-line takeaways. Name a gap only when it limits the answer (such as a login wall); never retell the report.
    - **Reusable playbooks** (only when `quietwinners-playbook` is available, never on `quick`): in the same turn, offer the moves worth saving. Screen the leads the writer returned, or your own findings on runs without a writer, by the post-teardown offer in `quietwinners-playbook` (its `references/teardown-handoff.md`; if you cannot open it, offer them as they are), without calling playbook tools before delivering.
-     - Number them in the message after the takeaways, one line each.
+     - Number them in the message after the takeaways, one line each: the move in the writer's words, and its result.
      - Then call your interactive choice tool with three options: save all (say how many) / I'll pick some / read the report first, save nothing now. With a single move there are two: save it / read the report first, save nothing now. The message itself does not ask, but a list without this question is only half an offer.
      - Some clients cut or cover the message while the tool is open. So the question says the report is saved and names each move by number and short title, and your next message gives the report link again.
      - Without a choice tool, or after a `focus`-only answer (which must not be cut), ask in one plain line at the end of the message instead.
-     - If the user wants to pick, show the numbered list once more, ask for the numbers in one plain line and go by them. Hand what they picked to `quietwinners-playbook`.
-     - If nothing qualifies even as a draft, ask nothing and say so in one plain line; never leave it out silently.
+     - If the user wants to pick, show the list again and ask for the numbers in one plain line. Hand the lines they picked to `quietwinners-playbook` whole.
+     - If nothing qualifies even as a draft, ask nothing and say so in one plain line.
 
 ## Split the work
 

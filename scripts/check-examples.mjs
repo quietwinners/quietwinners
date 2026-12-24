@@ -62,7 +62,7 @@ const FIGURE_ONLY = /^(\s*\[fig:[a-z][a-z0-9-]*\]\s*)+$/;
 const stripRefs = (text) => text.replace(CITE, '').replace(FIG, '');
 const words = (text) => (stripRefs(text).match(/\S+/g) ?? []).length;
 const chars = (text) => [...stripRefs(text).replace(/\s+/g, '')].length;
-const ONE_PAGER = ['headline', 'why_it_grew', 'channels', 'revenue', 'time_to_build', 'main_risk'];
+const ONE_PAGER = ['headline', 'intro', 'how_it_grew', 'what_it_earns', 'build_your_own'];
 
 for (const name of folders) {
   const at = (file) => `examples/${name}/${file}`;

@@ -11,18 +11,16 @@ import { hasRadar, Radar, RadarHead } from "./Radar.js";
 import { useReport } from "./ReportContext.js";
 import type { OnePager, ReportDocument } from "./types.js";
 
-const SUMMARY_ROWS: readonly [Exclude<keyof OnePager, "headline">, ReportMessage][] = [
-  ["what_it_does", "What it does"],
-  ["why_it_grew", "Why it grew"],
-  ["channels", "Channels"],
-  ["revenue", "Revenue"],
-  ["time_to_build", "Time to build"],
-  ["main_risk", "Main risk"],
+const SUMMARY_ROWS: readonly [Exclude<keyof OnePager, "headline" | "intro">, ReportMessage][] = [
+  ["how_it_grew", "How it grew"],
+  ["what_it_earns", "What it earns"],
+  ["build_your_own", "If you build your own"],
 ];
 
 /**
  * What the one-page summary prints: its headline, unless the top of the page says it already, and
- * the answers. Null when there is nothing to print.
+ * the paragraphs it has. Its introduction stands under the title (CoverHead). Null when there is
+ * nothing to print.
  */
 function summaryOf({ one_pager: page, title, tagline }: ReportDocument) {
   const headline = page?.headline.trim() ?? "";

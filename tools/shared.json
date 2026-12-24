@@ -2267,39 +2267,33 @@
           "minLength": 1,
           "maxLength": 200
         },
-        "why_it_grew": {
+        "intro": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 600
+          "maxLength": 900
         },
-        "channels": {
+        "how_it_grew": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 600
+          "maxLength": 900
         },
-        "revenue": {
+        "what_it_earns": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 600
+          "maxLength": 900
         },
-        "time_to_build": {
+        "build_your_own": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 600
-        },
-        "main_risk": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 600
+          "maxLength": 900
         }
       },
       "required": [
         "headline",
-        "why_it_grew",
-        "channels",
-        "revenue",
-        "time_to_build",
-        "main_risk"
+        "intro",
+        "how_it_grew",
+        "what_it_earns",
+        "build_your_own"
       ],
       "additionalProperties": false
     },

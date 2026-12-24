@@ -4,7 +4,7 @@ A teardown report helps a founder, builder, or operator judge whether a site's d
 
 ## Contents
 
-- Report structure: one-page conclusion, cover lines and score basis, key moments, chapters
+- Report structure: one-page conclusion, cover lines and score basis, key moments, chapters, moves worth borrowing
 - Writing rules: 14 of them
 - Lengths: hard limits and chapter targets by language
 - Figures and how prose uses them
@@ -15,21 +15,18 @@ A teardown report helps a founder, builder, or operator judge whether a site's d
 
 ### One-page conclusion (`one_pager`)
 
-Required to save. `headline` and the five fields together must stay within the hard limit in Limits by language (**200 words** in English), evidence IDs not counted.
-
-Keep `headline` under 20 words and each field to one sentence of about 30 words (30 and 65 characters in Chinese, 50 and 80 in Japanese, 15 and 22 words in Korean):
+Required to save. `headline` is the report's title, `intro` stands under it, and three short paragraphs follow. Keep `headline` under 20 words and each of the others to two or three sentences, about 50 words (30 and 110 characters in Chinese, 50 and 140 in Japanese, 15 and 37 words in Korean). All of it together has the hard limit in Limits by language (**260 words** in English), evidence IDs not counted.
 
 | Field | What it covers | Source questions |
 |---|---|---|
-| `why_it_grew` | Main growth engine and time to traction | `engine.primary`, `traction.time` |
-| `channels` | Traffic scale and acquisition mix | `traffic.visits`, `traffic.channels` |
-| `revenue` | Revenue level and how well it is backed | `revenue.fact` |
-| `time_to_build` | Effort to ship a paid first version: how long a coding assistant works and how long the person does, never added up | `build_time.estimate` |
-| `main_risk` | Single biggest dependency or risk | `top_dependency.fact` |
+| `intro` | What the site is, for someone who has never heard of it: what it does, for whom, what it charges, who runs it, when it launched | `product.*`, `audience.job`, `pricing.plans`, `team.founders`, `origin.launch` |
+| `how_it_grew` | Main growth engine and time to traction, then the channels visitors come from | `engine.primary`, `traction.time`, `traffic.visits`, `traffic.channels` |
+| `what_it_earns` | Revenue, how it has moved, and its basis (verified, self-reported, or estimated), stated only here | `revenue.fact` |
+| `build_your_own` | Effort to ship a paid first version (how long a coding assistant works and how long the person does, never added up), then the single biggest dependency or risk | `build_time.estimate`, `top_dependency.fact` |
 
-- Cite every factual sentence in the five fields; leave IDs out of `headline` and `[fig:...]` out of `one_pager`.
-- Key numbers already sit beside `one_pager` on the web, so focus on *why* it grew, *which* channels worked, and *how firm* revenue is instead of reciting raw figures.
-- State revenue basis (verified, self-reported, or estimated) once, in `one_pager.revenue`.
+- Write `intro` from answers site research already has, and leave out what it does not say (example in Rule 1).
+- Leave IDs out of `headline` and `[fig:...]` out of `one_pager`.
+- Key numbers already sit beside it on the web, so say *why* it grew, *which* channels worked, and *how firm* revenue is instead of reciting figures.
 
 ### Words for key facts and scores (`cover_lines`, `score_basis`)
 
@@ -50,11 +47,11 @@ The report opens with key facts and, in `full`, the scorecard. Findings hold res
 
 ### Key moments (`timeline`)
 
-In `full` teardowns and whenever `overview` is written, pass 3-12 milestones in `timeline`, in order, each with a `date`, a `kind`, one sentence in `language` as its `event`, and `refs`. The page draws them at the top of `overview`, so do not repeat them in a table there.
+In `full` teardowns and whenever `overview` is written, pass 3-12 milestones in `timeline`, in order, with `refs`. The page draws them at the top of `overview`, so do not repeat them in a table there.
 
 ### The six chapters
 
-Use the standard `key` values, with the English `title` below or its equivalent in `language`. The page prints its own chapter names, and yours only as a headline when `subtitle` is missing, so point readers to "the next chapter" or to what a chapter covers, never to a title in quotes. Each chapter takes `key`, `title`, optional `subtitle`, and ordered `sections[]`. Each section takes a short `heading`, a `body` (paragraphs, bullet lists and bold only; no headings or tables), and an optional one-sentence `takeaway`.
+Use the standard `key` values, with the English `title` below or its equivalent in `language`. The page prints its own chapter names, and yours only as a headline when `subtitle` is missing, so point readers to "the next chapter" or to what a chapter covers, never to a title in quotes. Each section takes a short `heading`, a `body` (paragraphs, bullet lists and bold only; no headings or tables), and an optional one-sentence `takeaway`.
 
 | `key` | Title | Questions answered | Site research units / questions |
 |---|---|---|---|
@@ -76,10 +73,22 @@ Facts in a row leave the thinking to the reader. Besides answering its questions
 
 ### Fixed section order for `playbook` and `build`
 
-The labels below define section order, not literal heading text. Write every section `heading` so a reader scanning the page gets the point (Rule 8):
+These labels set the order, not the wording of the headings (Rule 8):
 
-- `playbook`: (1) Worth borrowing (tactics plus conditions); (2) Not worth borrowing (paths that failed or depend on hard-to-copy edges); (3) Other angles (ideas worth noting); (4) Where to enter (always last). Weigh the directions and make the final pick. Even when every broad direction is taken, compare the angles left in a `table`: who each serves, what the site and its rivals leave open there, and its main cost. Then give 3-5 steps to win the first 10-50 users and prove they pay, each with a channel, an action, and the bar to pass. End with one sentence naming the angle `build` carries out.
-- `build`: (1) Entry angle (what this version builds and how it differs; state it in the chapter `subtitle` and first sentence); (2) Starter prompt (written to an AI coding assistant in first person, `I`, whole in one fenced code block so readers can copy it with one click; no evidence IDs or figures inside, cite its facts in the prose around it); (3) Build steps; (4) Blockers; (5) First users (launch week only; the steps are in `playbook`).
+- `playbook`: (1) Worth borrowing (one `table` of moves, next section); (2) Not worth borrowing (paths that failed or depend on hard-to-copy edges); (3) Other angles (ideas worth noting); (4) Where to enter (always last). Weigh the directions and make the final pick. Even when every broad direction is taken, compare the angles left in a `table`: who each serves, what the site and its rivals leave open there, and its main cost. Then give 3-5 steps to win the first 10-50 users and prove they pay, each with a channel, an action, and the bar to pass. End with one sentence naming the angle `build` carries out.
+- `build`: (1) Entry angle (what this version builds and how it differs; state it in the chapter `subtitle` and first sentence); (2) Starter prompt (to an AI coding assistant, in first person, whole in one fenced code block; no evidence IDs or figures inside, cite its facts in the prose around it); (3) Build steps; (4) Blockers; (5) First users (launch week only; the steps are in `playbook`).
+
+### Moves worth borrowing
+
+One `table` at the start of `playbook`, best first, without `verdict`. A row is one move a reader could take on its own. Its three cells become the title, the case and the fit when the user saves it:
+
+- `label`: the move, worded for any product. The site's name, its events and its own terms stay out.
+- First column: how this site did it, with the feature, numbers, dates, `refs`, and what came of it when that is known.
+- Second column: what kind of product it suits, and what it takes.
+
+Bad: `Cap full free previews at 2 and promise the watermark goes without a re-render`. Two moves, in words only this site uses. Good: `Show the finished result before asking for payment` / `Six labels appear in full, two free to download with a watermark` / `Products whose result can be judged at a glance`, and in the next row `Sell the clean file on the screen that shows the watermark`.
+
+The text around the table says which move to try first and why, and never retells the rows.
 
 ## Writing rules
 
@@ -87,10 +96,10 @@ Judge edge cases by the reason a rule gives, not by rigid word matching.
 
 ### 1. Explain the site for a first-time reader
 
-- Rule: In the opening and `overview`, say what the site does and what output it produces before analyzing growth tactics. Keep only background needed to understand the product; skip broad industry essays.
-- Why: Most readers have never heard of the site, so tactics make no sense until they know what it sells.
-- Bad: "example.com wins commercial-kitchen searches with 1,200 programmatic allergen pages [e12]."
-- Good: "example.com lets small bakeries paste a recipe and print FDA-ready nutrition and allergen labels [e2]; it draws search traffic from 1,200 ingredient-specific label pages [e12]."
+- Rule: `intro` says what the site does and what output it produces before anything about growth, and `overview` goes deeper. Keep only background needed to understand the product; skip broad industry essays.
+- Why: Tactics make no sense until readers know what the site sells.
+- Bad (`intro`): "An open-source label maker that won commercial-kitchen searches with 1,200 programmatic pages [e12]."
+- Good (`intro`): "example.com lets small bakeries paste a recipe and print FDA-ready nutrition labels [e2]. Three labels are free, then it costs $9 a month [e5]. Two bakers launched it in March 2026 [e7]."
 
 ### 2. Cite changing facts; leave timeless common knowledge uncited
 
@@ -102,7 +111,7 @@ Judge edge cases by the reason a rule gives, not by rigid word matching.
 ### 3. Write only for the reader
 
 - Rule: Keep every sentence, and every cell of a figure, on the business or what the reader can act on. Leave out research-process notes ("blocked us", "could not log in", "not checked"), what an earlier reading got wrong, internal scoring rules, field names from a data source, and sampling mechanics ("in our crawl", "sample of 30", "top 30 results"). Put qualifiers directly on the number in plain words: "self-reported", "estimated", "no public data", or "at least 30".
-- Why: Readers want to understand the site, not read an investigator's work log.
+- Why: Readers want the site, not an investigator's work log.
 - Bad: "We were stopped by a signup wall before seeing export pricing, and our sample of the top 30 forum threads detected 17 refund complaints [e19]."
 - Good: "Export pricing appears only after account creation [e18]. Public forum threads mention at least 17 refund complaints [e19]."
 - Bad: "The app is free (`hasInAppPurchases` is false) [e9]." Good: "The app is free and sells nothing inside it [e9]."
@@ -110,16 +119,16 @@ Judge edge cases by the reason a rule gives, not by rigid word matching.
 
 ### 4. Headline: real contrast only, revenue no firmer than its evidence
 
-- Rule: Pair two facts that surprise together (often modest traffic beside steady revenue); otherwise state plainly what the site does and earns. Revenue the owner states or a record shows goes in plainly, its basis given once below. Revenue worked out from visits or users is an estimate: in a `headline`, `subtitle` or `heading`, either write "estimated" with the whole range or lead with a fact that holds. If the estimate clashes with another number about the site, such as the owner's user count, keep it out of the title and give both numbers in the body. Never invent numbers, confuse funding with revenue, pass monthly as annual, round up, attach unverified negative labels, or promise earnings.
-- Why: A headline earns the next sentence; hype gets skipped. It has no room to explain a doubt, so a bare number there reads as settled.
+- Rule: Pair two facts that surprise together; otherwise state plainly what the site does and earns. Revenue the owner states or a record shows goes in plainly, its basis given once below. Revenue worked out from visits or users is an estimate: in a `headline`, `subtitle` or `heading`, either write "estimated" with the whole range or lead with a fact that holds. If the estimate clashes with another number about the site, such as the owner's user count, keep it out of the title and give both numbers in the body. Never invent numbers, confuse funding with revenue, pass monthly as annual, round up, attach unverified negative labels, or promise earnings.
+- Why: Hype gets skipped, and a title has no room to explain a doubt, so a bare number there reads as settled.
 - Bad: "A hidden-gem ~$9K/mo passive-income machine anyone can clone effortlessly." Or "Nearly $6,000 a month from one invoice template", when that is the middle of an estimated $2,000-$10,000.
 - Good: "example.com turns family photos into funeral programs and earns $9,000 a month on 14,000 visits." (the owner's own figure) Or "One invoice template, an estimated $2,000-$10,000 a month", or "One invoice template draws 300,000 visits a month".
 
 ### 5. Cut defensive filler
 
 - Rule: Cut sentences written only to sound careful: pre-empting unlikely misreadings, repeating verification status after stating it once, calling estimates "for reference only", ending sections with "remains to be seen", or standalone lines saying only that data is missing. Mention a gap only when it changes the section's conclusion, in one brief clause: "no public X found" (searched and absent) or "X is currently unknown" (unverified). A sentence that explains, compares or draws a consequence is not filler.
-- Why: Hedging buries the point and slows down clear reading.
-- Bad: "It is worth noting that these earnings are only an estimate for reference purposes; exact bank records are unavailable, so actual revenue may vary and remains to be seen [e21]."
+- Why: Hedging buries the point.
+- Bad: "It is worth noting that these earnings are only an estimate for reference; actual revenue may vary and remains to be seen [e21]."
 - Good: "Estimated revenue is $11,000-$17,000/month based on visits and plan prices, though paid conversion is unknown [e21]."
 
 ### 6. Address the reader by chapter role
@@ -131,17 +140,17 @@ Judge edge cases by the reason a rule gives, not by rigid word matching.
 
 ### 7. Describe product experience as input, output, and paywall
 
-- Rule: Say what users put in, what they get back, how good the output is, how much is free, and where payment starts. Skip signup forms, email-confirmation waits, and click-by-click UI walkthroughs. Only mention an account requirement when requiring an email *is* the growth or pricing tactic, in one plain sentence.
+- Rule: Say what users put in, what they get back, how good the output is, how much is free, and where payment starts. Skip signup forms, email-confirmation waits, and click-by-click UI walkthroughs. Mention an account requirement only when requiring an email *is* the growth or pricing tactic.
 - Why: Readers care about what the product delivers and where it charges, not signup steps.
-- Bad: "After clicking Get Started, entering an email, confirming a verification link, and dismissing the onboarding tour, the editor loaded [e27]."
+- Bad: "After entering an email, confirming a link and closing the tour, the editor loaded [e27]."
 - Good: "Users upload a floor-plan PDF and receive a clean SVG layout in under a minute; two exports carry a watermark, and clean files start at $19/month [e27]."
 
 ### 8. Write headings and subtitles that read naturally in the target language
 
-- Rule: Every chapter `subtitle`, section `heading`, and figure `title` should tell a reader scanning the page what the point is, without vague topic labels ("Pricing overview", "Growth channels and monetization"), buzzwords, or metaphors. Follow each language's own natural heading habits — a short verb phrase, a compact noun phrase carrying the finding, or a plain spoken line — instead of forcing English clause order onto another language. Stay within the limits in Limits by language.
-- Why: Generic labels hide the point, and forced sentence shapes read like machine translation in other languages.
+- Rule: Every chapter `subtitle`, section `heading`, and figure `title` should tell a reader scanning the page what the point is, without vague topic labels ("Pricing overview", "Growth channels and monetization"), buzzwords, or metaphors. Follow each language's own natural heading habits — a short verb phrase, a compact noun phrase carrying the finding, or a plain spoken line — instead of forcing English clause order onto another language.
+- Why: Generic labels hide the point, and borrowed sentence shapes read like machine translation.
 - Bad: "Acquisition overview" / "Pricing and retention synergy"
-- Good: "Comparison pages bring half the sign-ups" / "Half of sign-ups via comparison pages"
+- Good: "Comparison pages bring half the sign-ups"
 
 ### 9. Rewrite ideas natively instead of translating line by line
 
@@ -152,10 +161,8 @@ Judge edge cases by the reason a rule gives, not by rigid word matching.
 
 ### 10. Draft directly in `language` from the facts
 
-- Rule: Most site research findings are stored in English. Pull out the verified facts and write directly in `language`; never draft an English version first and translate it sentence by sentence.
+- Rule: Most site research findings are stored in English. Take the facts and write directly in `language`; never draft in English first and translate.
 - Why: Translating finding notes line by line leaks research shorthand and sounds unnatural.
-- Bad: "Usage evidence shows recurring weekly workflow on Reddit with self-reported annual-plan billing friction [e16]."
-- Good: "Pet sitters on Reddit return to example.com every week for booking calendars, though several complain about surprise annual renewals [e16]."
 
 ### 11. Make numbers comparable
 
@@ -169,7 +176,7 @@ Judge edge cases by the reason a rule gives, not by rigid word matching.
 - Rule: On the first prose mention of an estimated number, note in one sentence that it is an estimate and how it was calculated. Do not repeat the caveat later in the chapter.
 - Why: Leaving the label off treats guesses as facts; repeating it clutters every paragraph (Rule 5).
 - Bad: "Revenue is $18,000/month [e20]."
-- Good: "Revenue is estimated at $14,000-$22,000/month from monthly visits, the $24 Pro plan, and typical self-serve conversion [e20]. Even the bottom of that range funds a solo maintainer."
+- Good: "Revenue is estimated at $14,000-$22,000/month from monthly visits, the $24 Pro plan, and typical self-serve conversion [e20]."
 
 ### 13. State causes only when the evidence shows them
 
@@ -190,7 +197,7 @@ Judge edge cases by the reason a rule gives, not by rigid word matching.
 ### Hard limits and chapter targets
 
 1. Hard limits (listed in `errors`): `one_pager` combined (excl. `[e...]`), `subtitle`, and `heading` block save.
-2. A chapter target is about what a full chapter runs to: one that answers its questions and explains the answers usually lands between 60% and 100% of it. Going over warns (`SOFT_LIMIT_EXCEEDED`; past 5x fails), and under half brings a reminder (`CHAPTER_SHORT`). When a chapter comes out well short, go back to its questions and the findings you have not used. If the research holds no more, leave it short and say so when you report back; never pad.
+2. Chapter targets: a chapter that answers its questions and explains the answers usually lands between 60% and 100%. Going over warns (`SOFT_LIMIT_EXCEEDED`; past 5x fails), and under half brings a reminder (`CHAPTER_SHORT`). When one comes out well short, go back to its questions and the findings you have not used. If the research holds no more, leave it short and say so when you report back; never pad.
 
 ### Limits by language
 
@@ -198,7 +205,7 @@ Use the column for the draft's `language`; `lengths` in the reply to a check is 
 
 | | English, others (words) | Spanish (words) | Portuguese (words) | Korean (words) | Japanese (chars) | Chinese (chars) |
 |---|---:|---:|---:|---:|---:|---:|
-| `one_pager` | 200 | 230 | 230 | 150 | 570 | 440 |
+| `one_pager` | 260 | 300 | 300 | 190 | 740 | 570 |
 | `subtitle` (chars) | 90 | 90 | 90 | 52 | 45 | 14 |
 | `heading` (chars) | 60 | 60 | 60 | 35 | 30 | 14 |
 | `overview` | 900 | 1040 | 1040 | 660 | 2570 | 1980 |
@@ -257,7 +264,7 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose that recites a figure'
 A figure is a step in the argument: the text leads into it and goes on from it.
 
 1. The paragraph before it says what it shows, with a key number or two, and links it inline with `[fig:id]`.
-2. The figure follows, placed once as a standalone `[fig:id]` paragraph in its `figures[].chapter` (missing, duplicate, or wrong-chapter placement errors).
+2. The figure follows, placed once as a standalone `[fig:id]` paragraph in its `figures[].chapter`.
 3. The text after it says why it is so and what it means for the conclusion, without reciting the rest of its numbers.
 
 - Bad: "Visits were 4,000 in March, 9,000 in April, 21,000 in May and 48,000 in June, see [fig:visits]." `[fig:visits]` (next topic)
@@ -267,12 +274,12 @@ Link a figure the same way wherever it comes up again. Readers see a link as a n
 
 ## Citing evidence
 
-- Syntax: `[e12]` or `[e12, e15]`, never `[e12][e15]`. Cite every factual sentence in chapters and the five `one_pager` fields (skip transitions and common knowledge per Rule 2).
-- The server checks structure, evidence IDs, figure placement, and lengths, and refuses a score without its `score_basis` or a starter prompt outside a code block. It cannot check the numbers in your prose and `text` cells: verify those against site research yourself.
+- Syntax: `[e12]` or `[e12, e15]`, never `[e12][e15]`. Cite every factual sentence in chapters and in `one_pager` (skip transitions and common knowledge per Rule 2).
+- The server cannot check the numbers in your prose and `text` cells: verify those against site research yourself.
 - In prose, paraphrase quotes into `language`.
 
 ## Language notes
 
 - English drafts: use standard money shorthand (`$53K/month`, `$1.2M/year`).
-- Chinese drafts: keep subtitles and headings within 14 characters using natural Chinese wording — no coined compounds, stiff four-character idioms, or translated clause patterns. Use standard ten-thousand and hundred-million units and full-width Chinese sentence punctuation.
-- All languages: follow the language's own register and punctuation, replace research shorthand from findings with everyday wording, and keep search terms and proper nouns (products, platforms, people) in their original spelling.
+- Chinese drafts: word subtitles and headings the way Chinese is spoken — no coined compounds, stiff four-character idioms, or translated clause patterns. Use standard ten-thousand and hundred-million units and full-width Chinese sentence punctuation.
+- All languages: follow the language's own register and punctuation, and keep search terms and proper nouns (products, platforms, people) in their original spelling.
