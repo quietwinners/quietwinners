@@ -1,6 +1,6 @@
 {
-  "interface_version": "7.2.1",
-  "registry_version": "7.2.1",
+  "interface_version": "7.3.0",
+  "registry_version": "7.3.0",
   "mcp_spec": "2026-07-28",
   "min_skill_version": "0.1.0",
   "versions_meta": "com.quietwinners/versions",
@@ -574,7 +574,6 @@
                 "required": [
                   "question",
                   "status",
-                  "value",
                   "statement",
                   "evidence_ids"
                 ]
@@ -11412,7 +11411,7 @@
                   }
                 },
                 "proof": {
-                  "description": "Real-world sites, cases, or studies observed. Each row should stand alone and carry verbatim `quotes` from `sources`, or name the report it rests on in `data_sources`. Active `tactic` needs at least one such row unless `my_notes.runs` supplies own-run evidence.",
+                  "description": "Real-world sites, cases, or studies observed. Each row should stand alone. Quote every public page it draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`. Active `tactic` needs at least one row with either, unless `my_notes.runs` supplies own-run evidence.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -11432,7 +11431,7 @@
                         ]
                       },
                       "metric": {
-                        "description": "Optional short metric specific to this tactic, never overall unrelated site traffic. Without a result, leave it out.",
+                        "description": "Optional short result of this tactic, such as `Sign-ups +34% in six weeks`, never overall site traffic. Without one, leave it out; never write `Not measured`.",
                         "type": [
                           "string",
                           "null"
@@ -13507,7 +13506,7 @@
                   }
                 },
                 "proof": {
-                  "description": "Real-world proof rows with verbatim `quotes` from `sources`, or the report they rest on named in `data_sources`.",
+                  "description": "Real-world proof rows. Quote every public page a row draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -13527,7 +13526,7 @@
                         ]
                       },
                       "metric": {
-                        "description": "Tactic metric.",
+                        "description": "Short result of this tactic. Without one, leave it out; never write `Not measured`.",
                         "type": [
                           "string",
                           "null"
@@ -17074,7 +17073,7 @@
                         ]
                       },
                       "metric": {
-                        "description": "Tactic metric.",
+                        "description": "Short result of this tactic. Without one, leave it out; never write `Not measured`.",
                         "type": [
                           "string",
                           "null"

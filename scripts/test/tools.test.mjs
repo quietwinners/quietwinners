@@ -292,6 +292,17 @@ test('a result names no null, except in what an agent copies back into a call', 
   }
 });
 
+test('a result does not require a field of any type, since null is left out of it too', () => {
+  const contract = JSON.parse(readFileSync(join(ROOT, 'contract', 'tools.json'), 'utf8'));
+  const anyType = (schema) => schema && Object.keys(schema).every((key) => key === 'description');
+  const wrong = (node, path = '') => {
+    if (!node || typeof node !== 'object') return [];
+    const here = Array.isArray(node.required) ? node.required.filter((key) => anyType(node.properties?.[key])) : [];
+    return [...here.map((key) => `${path}/${key}`), ...Object.entries(node).flatMap(([key, child]) => wrong(child, `${path}/${key}`))];
+  };
+  for (const { definition: d } of contract.tools) assert.deepEqual(wrong(d.outputSchema), [], d.name);
+});
+
 test('every result keeps its versions out of what the model reads', () => {
   const contract = JSON.parse(readFileSync(join(ROOT, 'contract', 'tools.json'), 'utf8'));
   for (const { definition: d } of contract.tools) assert.ok(!('versions' in d.outputSchema.properties), d.name);

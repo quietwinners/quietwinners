@@ -768,6 +768,27 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     assert.equal(fakeRes.unmatched_evidence[0].reason, "not_found");
   });
 
+  test("turns a teardown into playbooks from its findings, one move at a time, with no metric where there is no result", () => {
+    const read = (path) => readFileSync(resolve(REPO_ROOT, path), "utf8");
+    const handoff = read("plugin/skills/quietwinners-playbook/references/teardown-handoff.md");
+    const saving = handoff.slice(handoff.indexOf("## 2."), handoff.indexOf("## 3."));
+    assert.match(saving, /`detail` `findings`, and again with `evidence`/);
+    assert.match(saving, /`statement` is what the case says/);
+    assert.match(saving, /`outcome` `reference` without a `metric` when no isolated result exists/);
+
+    const writerBrief = read("plugin/skills/quietwinners-teardown/references/writer-brief.md");
+    const report = writerBrief.slice(writerBrief.indexOf("## What to report back"));
+    assert.match(report, /When a reader could take one part and skip the others, give each its own line/);
+    // The main agent goes by the last line it reads, so nothing may follow it.
+    assert.match(report.trimEnd(), /then ask with your choice tool which ones to save\."$/);
+    assert.match(read("plugin/agents/writer.md"), /a line of its own for each part a reader could take/);
+
+    for (const tool of ["save_my_playbook", "update_my_playbook", "verify_my_playbook"]) {
+      const metric = read(`tools/text/${tool}.md`).split(/\n(?=### )/).find((part) => /^### \S*proof\[\]\.metric\n/.test(part));
+      assert.match(metric ?? "", /Without one, leave it out; never write `Not measured`\./, tool);
+    }
+  });
+
   test("encodes source-URL quote matching, user chat language, and complete official rule conditions in checklist, agent, and skills", () => {
     // 1. Official rules condition completeness in checklist q5, rubric, and reviewer brief.
     const q5 = PLAYBOOK_REVIEW_CHECKLIST.questions.find((q) => q.question === "q5");
