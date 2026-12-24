@@ -84,7 +84,7 @@ function lookupProblems(params, where, section) {
 }
 
 function queryProblems(args, section) {
-  const selection = querySelectionProblems(args.question, args);
+  const selection = querySelectionProblems(reg, args.question, args);
   if (selection.length || !args.items) return selection.map(field);
   return [
     ...checkQueryItems(reg, args.question, args.items).map(field),

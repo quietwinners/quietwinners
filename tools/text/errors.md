@@ -110,7 +110,7 @@ This automatic source was already retried as often as one plan allows (`items_li
 
 ## JUDGMENT_INPUTS_MISSING
 
-Findings this judgment needs are still missing, so nothing was charged. Record the questions in `missing` first, then call `run_site_judgment` again.
+Answers this judgment needs from you are still missing, so nothing was charged. Record the questions in `missing` first, then call `run_site_judgment` again.
 
 ## JUDGMENT_RUN_LIMIT_REACHED
 

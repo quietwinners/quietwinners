@@ -227,13 +227,14 @@ test('a question in a fixed list must exist in the registry', () => {
   assert.match(out(r), /"nowhere" is not in the registry's units/);
 });
 
-test('query_data_source offers the on-demand questions and the automatic ones that take corrections', () => {
+test('query_data_source offers the on-demand questions and every automatic one a plan can fetch again', () => {
   const dir = copy();
   assert.equal(run(dir, 'build-tools.mjs').status, 0);
   const contract = JSON.parse(read(dir, 'contract/tools.json'));
   const values = contract.tools.find((t) => t.definition.name === 'query_data_source').definition.inputSchema.properties.question.enum;
-  for (const id of ['traffic.rivals', 'social.mentions', 'ads.libraries', 'store.metrics']) assert.ok(values.includes(id), id);
-  assert.ok(!values.includes('traffic.visits'));
+  for (const id of ['traffic.rivals', 'social.mentions', 'ads.libraries', 'store.metrics', 'traffic.visits', 'search.overview', 'peers.similar', 'timeline_data.page_changes', 'admission.identity']) assert.ok(values.includes(id), id);
+  // Outside plans only, settled for good at confirmation, and not data at all
+  for (const id of ['search.backlinks', 'search.rankings', 'admission.restricted', 'pricing.plans', 'engine.primary']) assert.ok(!values.includes(id), id);
 });
 
 test('query_data_source item fields must match the registry parameters', () => {

@@ -265,6 +265,7 @@
               "required": ["fact", "collected_by", "yours"]
             }
           },
+          "already_read": { "type": "array", "items": { "type": "string" } },
           "inputs": { "type": "array", "items": { "$ref": "#/$defs/finding_out" } },
           "answered": { "type": "array", "items": { "$ref": "#/$defs/finding_out" } },
           "unfinished": { "type": "array", "items": { "$ref": "#/$defs/unfinished" } },

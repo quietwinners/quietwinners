@@ -60,7 +60,7 @@ describe("what the site's own accounts posted", () => {
     assert.match(problem.problem, /leave items out .* by its url with social\.mentions/);
     assert.throws(
       () => readPosts([], null, { from: 0 }, { question: COMPANY_POSTS_QUESTION }),
-      (error) => /Read an account by its `url` with `social\.mentions`/.test(JSON.stringify(error.params ?? error.data ?? error)),
+      (error) => /this plan does not collect `social\.company_posts`: read an account by its `url` with `social\.mentions`/.test(error.data.fields[0].problem),
     );
   });
 

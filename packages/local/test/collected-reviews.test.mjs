@@ -106,6 +106,6 @@ describe("reviews collected when a plan is confirmed", () => {
 
   it("say so when nothing was collected", async () => {
     const none = await query({ question: "reviews_data.ratings" });
-    assert.match(none.failed, /nothing was fetched for this question yet/);
+    assert.match(none.failed, /`reviews_data\.ratings` was fetched and failed\. .* Or send `items` to look up/);
   });
 });
