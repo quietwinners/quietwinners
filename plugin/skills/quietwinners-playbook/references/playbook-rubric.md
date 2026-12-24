@@ -130,7 +130,7 @@ Never write a sentence, or the tail of one, that only says the evidence is thin,
 
 | What you know | Avoid | Write instead |
 |---|---|---|
-| Two users describe a habit | **Caveat:** `These are two players' own accounts and do not reflect overall retention.` | **Takeaway:** `In App Store reviews of Example Puzzle, a daily puzzle, one player says they play every morning, another that they compare scores with friends.` |
+| Two users describe a habit | **Caveat:** `These are two players' own accounts and do not reflect overall retention.` | **Takeaway:** `In App Store reviews of Example Puzzle, a daily game, one player says they play every morning, another that they compare scores with friends.` |
 | No result was published | **Summary:** `Example Puzzle lets visitors play first; it has not published any sign-up figures.` / **Metric:** `Not measured` | **Summary:** `Example Puzzle lets visitors finish a round before it asks for an account.` / `outcome` `reference`, no `metric` |
 | Two things happened at once | **Caveat:** `The link is inferred from timing, so the cause is not proven.` | **Caveat:** `Example Puzzle also cut its price from $9 to $5 that week.` |
 | A number counts something unusual | **Caveat:** `The figure is self-reported, so read it with care.` | **Caveat:** `Example Puzzle counts a player only when a score is submitted, so people who quit midway are missing.` |

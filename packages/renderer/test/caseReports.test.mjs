@@ -35,7 +35,7 @@ const CASE = {
   subject: "Example Puzzle",
   host: "puzzle.example",
   outcome: "reference",
-  takeaway: "Example Puzzle, a daily puzzle, lets a visitor finish the first round without an account.",
+  takeaway: "Example Puzzle, a daily game, lets a visitor finish the first round without an account.",
   verified_at: "2026-12-20",
 };
 const SAVED = { proof: 0, data_source: "site_research", host: "puzzle.example", path: "/library/teardowns/t1", date: "2026-12-21" };
