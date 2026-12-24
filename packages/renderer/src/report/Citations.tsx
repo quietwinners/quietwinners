@@ -954,10 +954,10 @@ function FigureRef({
   title?: string;
   children: ReactNode;
 }) {
-  const { report, figures } = useReport();
+  const { report, figures, locale } = useReport();
   const target = href ?? to ?? "";
   const id = target.slice(target.indexOf("#fig-") + "#fig-".length);
-  const mark = <FigureIcon icon={figureIconKey(figures.get(id), figureById(report, id))} />;
+  const mark = <FigureIcon icon={figureIconKey(figures.get(id), locale, figureById(report, id))} />;
   const joined = typeof children === "string" && children.startsWith(WORD_JOINER);
   const label = (
     <span className="rq-figref-in">

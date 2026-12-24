@@ -14,6 +14,7 @@ import {
 } from "./Charts.js";
 import { CellText } from "./CellText.js";
 import { Cites, RichText } from "./Citations.js";
+import { DatedChart, numbersListed, seriesNotes } from "./DatedChart.js";
 import { reportText } from "./lib/copy.js";
 import { ContrastIcon, type ContrastIconKind } from "./Marks.js";
 import {
@@ -25,11 +26,15 @@ import {
   barValueReserve,
   cardNamesWidth,
   changeWidth,
+  type ChartedTable,
   citeGroups,
   citePx,
   CLUSTER_BLOCK_ID,
   columnsWidth,
+  type ContrastRow,
   contrastRows,
+  dateFirstTable,
+  datedTableWidths,
   deltaText,
   displayUrl,
   emptyCell,
@@ -41,6 +46,7 @@ import {
   joinAmount,
   kpiRounding,
   kpiRows,
+  longestDateLine,
   mostlyNumbers,
   numberColumns,
   numberListWidth,
@@ -50,14 +56,17 @@ import {
   SEO_BLOCK_ID,
   shareForm,
   shareWidth,
+  shortDates,
   shortFirstColumn,
   stripCitations,
   tableForm,
+  tableSeries,
   tableWidth,
   textPx,
   TRAFFIC_BLOCK_ID,
   unitCaption,
   verdictOrder,
+  writtenDates,
 } from "./model.js";
 import { NumberList, type NumberRow } from "./NumberList.js";
 import { ItemCites, LiftedCites, Panel, subLine, useLiftedCites } from "./Panel.js";
@@ -75,6 +84,7 @@ import { TrafficPanel } from "./Traffic.js";
 import type {
   Bars,
   Change,
+  CheckResult,
   ContrastRelation,
   Figure,
   FigureStatus,
@@ -230,6 +240,10 @@ function VerdictMark({ level }: { level: VerdictLevel }) {
 // from the width of the figure.
 const CARDS_MEDIA = "(max-width: 599.98px)";
 
+/** The first cell of a row; a date in it is written out in tables that have one in every row. */
+const rowName = (row: readonly string[], dated: boolean, locale: ReportLocale): string =>
+  dated ? writtenDates(row[0] ?? "", locale) : (row[0] ?? "");
+
 /**
  * Plain table. With verdicts, their column moves up to second place and the rows are sorted from
  * best to worst; a verdict is written above the text of its cell.
@@ -240,6 +254,7 @@ const CARDS_MEDIA = "(max-width: 599.98px)";
  * for the highlighted row.
  */
 function TableBody({ figure }: { figure: Table }) {
+  const { locale } = useChartEnv();
   const levels = figure.verdict_column !== undefined ? figure.verdict_levels : undefined;
   const verdictColumn = levels ? figure.verdict_column : undefined;
   const order = levels ? verdictOrder(levels) : figure.rows.map((_, i) => i);
@@ -253,13 +268,29 @@ function TableBody({ figure }: { figure: Table }) {
       col !== verdictColumn &&
       numericColumn(figure.rows.map((row) => stripCitations(row[col] ?? ""))),
   );
+  // Dates are written for readers wherever a table has one in every row
+  const dated = dateFirstTable(figure.rows);
+  const names = figure.rows.map((row) => rowName(row, dated, locale));
   const numbers = mostlyNumbers(figure) ? numberColumns(figure) : null;
   const citeText = useCiteText(useLiftedCites());
   const widths =
     numbers &&
-    numberTableWidths(figure, numbers, (r, col) =>
-      col === shown.at(-1) ? citePx(citeText(figure.row_sources[r]), 14) : 0,
+    numberTableWidths(
+      // On phones a date takes two lines among numbers
+      dated
+        ? { ...figure, rows: figure.rows.map(([, ...cells], r) => [longestDateLine(names[r] ?? ""), ...cells]) }
+        : figure,
+      numbers,
+      (r, col) => (col === shown.at(-1) ? citePx(citeText(figure.row_sources[r]), 14) : 0),
     );
+  const wordWidths = dated ? datedTableWidths(figure, names) : null;
+  const columnStyle = (col: number) =>
+    widths || wordWidths
+      ? ({
+          ...(widths && { "--rq-col": `${widths[col]}px` }),
+          ...(wordWidths && { "--rq-words": `${wordWidths[col]}px` }),
+        } as CSSProperties)
+      : undefined;
   const cards = !numbers && columns.length > 2;
   const rest = foldedRows(numbers ? [] : order, (r) => r === figure.highlight_row);
   const narrow = useMedia(CARDS_MEDIA);
@@ -268,14 +299,15 @@ function TableBody({ figure }: { figure: Table }) {
       phone={numbers ? "numbers" : cards ? "cards" : undefined}
       namesWidth={cards ? cardNamesWidth(figure.columns) : undefined}
       folded={rest.size}
-      nowrapFirst={shortFirstColumn(figure.rows.map((row) => row[0] ?? ""))}
+      nowrapFirst={dated ? shortDates(names, columns.length) : shortFirstColumn(names)}
+      dated={dated}
     >
       <thead>
         <tr>
           {shown.map((col) => (
             <th
               key={col}
-              style={widths ? ({ "--rq-col": `${widths[col]}px` } as CSSProperties) : undefined}
+              style={columnStyle(col)}
               data-num={numeric[col] || undefined}
               data-compared={numbers?.includes(col) || undefined}
             >
@@ -319,6 +351,8 @@ function TableBody({ figure }: { figure: Table }) {
                           <CellText figure={figure} row={r} col={col} />
                         </span>
                       )
+                    ) : dated && col === 0 ? (
+                      <RichText markdown={names[r] ?? ""} inline />
                     ) : (
                       <CellText figure={figure} row={r} col={col} />
                     )}
@@ -367,10 +401,18 @@ const CONTRAST_SIDES: Record<ContrastRelation, readonly [ContrastSide, ContrastS
   ],
 };
 
+/** The result of all pairs when it is the same for each, or null. */
+function sharedCheck(rows: readonly ContrastRow[]): CheckResult | null {
+  const checks = rows.flatMap(({ left, check }) => (left === null ? [] : [check]));
+  const [first] = checks;
+  return first && checks.length > 1 && checks.every((check) => check === first) ? first : null;
+}
+
 /**
  * Comparison point by point: on the left a point, on the right those that answer it, and in between
- * whether they match, or a plain line when that is not given. Points on the right without a partner
- * come last, as "Others".
+ * whether they match, or a plain line when that is not given. A result that all pairs share stands
+ * once, between the names of the sides. On phones the sides are one below the other, each with the
+ * icon that its name has on top. Points on the right without a partner come last, as "Others".
  */
 function ContrastPairs({
   figure,
@@ -382,40 +424,52 @@ function ContrastPairs({
   const { locale } = useChartEnv();
   const t = reportText(locale);
   const [left, right] = sides;
+  const rows = contrastRows(figure);
+  const shared = sharedCheck(rows);
   return (
-    <div className="rq-pairs" data-relation={figure.relation}>
+    <div className="rq-pairs" data-relation={figure.relation} data-shared={shared ? "" : undefined}>
       <div className="rq-pairs-head" aria-hidden="true">
         <span>
           <ContrastIcon kind={left.icon} />
           {figure.for_label}
         </span>
-        <span />
+        <span>{shared && <CheckMark result={shared} />}</span>
         <span>
           <ContrastIcon kind={right.icon} />
           {figure.against_label}
         </span>
       </div>
       <ol className="rq-pairs-list">
-        {contrastRows(figure).map((row, i) => (
+        {rows.map((row, i) => (
           <li key={i} className="rq-pair" data-rest={row.left === null || undefined}>
             <div className="rq-pair-side" data-tone={left.tone}>
-              <span className="rq-pair-label">
-                {row.left === null ? t("Others") : figure.for_label}
-              </span>
-              {row.left !== null && (
-                <p>
-                  {figure.for[row.left]?.point}
-                  <ItemCites refs={figure.for[row.left]?.source ?? []} />
-                </p>
+              {row.left === null ? (
+                <span className="rq-pair-label">{t("Others")}</span>
+              ) : (
+                <>
+                  <span className="sr-only">{figure.for_label}</span>
+                  <ContrastIcon kind={left.icon} />
+                  <p>
+                    {figure.for[row.left]?.point}
+                    <ItemCites refs={figure.for[row.left]?.source ?? []} />
+                  </p>
+                </>
               )}
             </div>
-            <div className="rq-pair-link">{row.check && <CheckMark result={row.check} />}</div>
+            <div className="rq-pair-link">
+              {row.check && (
+                <span className={shared ? "sr-only" : undefined}>
+                  <CheckMark result={row.check} />
+                </span>
+              )}
+            </div>
             <div
               className="rq-pair-side"
               data-tone={right.tone}
               data-empty={!row.right.length || undefined}
             >
-              <span className="rq-pair-label">{figure.against_label}</span>
+              <span className="sr-only">{figure.against_label}</span>
+              <ContrastIcon kind={right.icon} />
               {row.right.map((j) => (
                 <p key={j}>
                   {figure.against[j]?.point}
@@ -586,12 +640,13 @@ function tableFigureWidth(figure: Table, cites: CiteText, locale: ReportLocale):
     verdictColumn !== undefined && verdictColumn > 0
       ? (shown.filter((col) => col !== 0 && col !== verdictColumn).at(-1) ?? verdictColumn)
       : shown.at(-1);
+  const dated = dateFirstTable(figure.rows);
   return tableWidth(
     figure.columns.map((head, col) => ({
       head,
       min: col === verdictColumn ? TABLE_VERDICT_MIN : numeric[col] ? 0 : TABLE_TEXT_MIN,
       cells: figure.rows.map((row, r) => {
-        const text = stripCitations(row[col] ?? "");
+        const text = stripCitations(col === 0 ? rowName(row, dated, locale) : (row[col] ?? ""));
         const level = levels?.[r];
         const cite = col === last ? citePx(cites(figure.row_sources[r] ?? []), 14) : 0;
         if (col === verdictColumn && level !== undefined) {
@@ -605,6 +660,12 @@ function tableFigureWidth(figure: Table, cites: CiteText, locale: ReportLocale):
     })),
   );
 }
+
+/** Bars with nothing below them take the width of upright bars; other charts fill the column. */
+const chartFigureWidth = ({ series, listed }: ChartedTable): number | undefined =>
+  series.form === "bars" && series.words === null && series.remark === null && !listed
+    ? columnsWidth(series.rows.length, seriesNotes(series))
+    : undefined;
 
 /** A line below a figure. */
 function Takeaway({ text }: { text: string | undefined }) {
@@ -633,7 +694,9 @@ class FigureGuard extends Component<{ children: ReactNode }, { failed: boolean }
 export function FigureBody({ figure }: { figure: Figure }) {
   const { locale, mediaUrl, mediaRemoved, numbers } = useChartEnv();
   const t = reportText(locale);
-  const { title: cites, lifted } = figureCiteLayout(figure, numbers);
+  const series = figure.type === "table" ? tableSeries(figure, locale) : null;
+  const chart = series ? { series, listed: numbersListed(series, locale) } : undefined;
+  const { title: cites, lifted } = figureCiteLayout(figure, numbers, chart);
   const frame = {
     id: figure.fig_id,
     title: figure.title,
@@ -772,14 +835,20 @@ export function FigureBody({ figure }: { figure: Figure }) {
       );
     }
     case "table": {
-      // Steps, groups, and dated events have forms of their own; the plain table is a switch away
-      const form = tableForm(figure);
+      // Steps, groups, and rows of dates have forms of their own; the plain table is a switch away
+      const form = tableForm(figure, locale);
       return (
         <Panel
           {...frame}
           icon={form}
           table={form === "table" ? undefined : <TableBody figure={figure} />}
-          width={form === "table" ? tableFigureWidth(figure, citeText, locale) : undefined}
+          width={
+            form === "table"
+              ? tableFigureWidth(figure, citeText, locale)
+              : chart
+                ? chartFigureWidth(chart)
+                : undefined
+          }
         >
           {form === "steps" ? (
             <StepsList figure={figure} />
@@ -787,6 +856,8 @@ export function FigureBody({ figure }: { figure: Figure }) {
             <GroupedRows figure={figure} />
           ) : form === "timeline" ? (
             <TableTimeline figure={figure} />
+          ) : chart ? (
+            <DatedChart figure={figure} {...chart} />
           ) : (
             <TableBody figure={figure} />
           )}

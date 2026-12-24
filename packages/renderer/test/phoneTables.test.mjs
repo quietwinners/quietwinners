@@ -115,15 +115,12 @@ test("tables of data blocks follow the same rules, with their number columns nam
   assert.deepEqual(form(["Item", "App Store", "Google Play"], [], 10), ["cards", true]);
 });
 
-test("in a table of dates, a number has the name of its column in front for phones", () => {
-  const names = (columns, cells) => {
-    const html = printed(table(["Month", ...columns], cells.map((row, i) => [`2026-0${i + 1}`, ...row])));
+test("in a timeline, an event that starts with a number leaves the line of its date on phones", () => {
+  const apart = (cells) => {
+    const html = printed(table(["Month", "What happened"], cells.map((cell, i) => [`2026-0${i + 1}`, cell])));
     assert.match(html, /class="rq-tl"/);
-    return [...html.matchAll(/<span class="rq-tl-name">(.*?)<\/span>/g)].map(([, name]) => name.trim());
+    assert.equal(html.includes("What happened"), false);
+    return [...html.matchAll(/<li class="rq-timeline-item"([^>]*)>/g)].map(([, attributes]) => attributes.includes("data-number"));
   };
-  assert.deepEqual(names(["Releases"], [["6"], ["$8"], ["71 photos"]]), ["Releases:", "Releases:", "Releases:"]);
-  const events = [["The site opens"], ["Version 2 is out"], ["3 of the 4 founders leave the company"]];
-  assert.deepEqual(names(["What happened"], events), []);
-  // Events in several columns have the name of theirs in front at every width
-  assert.deepEqual(names(["Releases", "Prices"], [["6", ""], ["", "$8"], ["7", ""]]), []);
+  assert.deepEqual(apart(["The site opens", "Version 2 is out", "3 of the 4 founders leave", "$8 a month from now on"]), [false, false, true, true]);
 });

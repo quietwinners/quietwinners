@@ -37,7 +37,7 @@ const NBSP = "\u00a0";
 const f = (n: number) => Math.round(n * 10) / 10;
 
 /** Date on the axis. The first label and the first one of each year carry the year. */
-function axisLabel(x: string, previous: string | undefined, locale: ReportLocale): string {
+export function axisLabel(x: string, previous: string | undefined, locale: ReportLocale): string {
   if (!previous || previous.slice(0, 4) !== x.slice(0, 4)) return formatDate(x, locale);
   return shortDate(x.length === 10 ? x : x.slice(0, 7), locale) || x;
 }
@@ -55,7 +55,7 @@ function tickWidth(text: string, locale: ReportLocale): number {
  * Labels that fit on the axis. A label that would touch its predecessor is left out, except for the
  * last one, which makes the others give way. Which labels have a year depends on those that remain.
  */
-function axisTicks(
+export function axisTicks(
   candidates: readonly { i: number; x: number; date: string }[],
   last: number,
   locale: ReportLocale,
@@ -95,7 +95,7 @@ function monthsUntil(from: string, until: number): string[] {
 }
 
 /** Range and round ticks of the vertical axis, which always includes 0. */
-function yScale(values: readonly number[]) {
+export function yScale(values: readonly number[]) {
   const hi = Math.max(...values, 0);
   const lo = Math.min(...values, 0);
   const base = niceTicks(hi - lo || 1);
@@ -108,7 +108,7 @@ function yScale(values: readonly number[]) {
   return { lo: start, hi: end, ticks };
 }
 
-interface Geometry {
+export interface Geometry {
   w: number;
   h: number;
   ml: number;
@@ -116,9 +116,9 @@ interface Geometry {
   maxLabels: number;
 }
 
-const WIDE: Geometry = { w: 680, h: 260, ml: 56, mr: 64, maxLabels: 8 };
-const MID: Geometry = { w: 570, h: 244, ml: 54, mr: 58, maxLabels: 6 };
-const NARROW: Geometry = { w: 360, h: 236, ml: 44, mr: 44, maxLabels: 4 };
+export const WIDE: Geometry = { w: 680, h: 260, ml: 56, mr: 64, maxLabels: 8 };
+export const MID: Geometry = { w: 570, h: 244, ml: 54, mr: 58, maxLabels: 6 };
+export const NARROW: Geometry = { w: 360, h: 236, ml: 44, mr: 44, maxLabels: 4 };
 
 /** A value and its date, `YYYY-MM` or `YYYY-MM-DD`. */
 export interface TimePoint {
@@ -526,6 +526,58 @@ export function HBars({ bars, label }: { bars: readonly HBar[]; label?: string }
   );
 }
 
+/** An upright bar. `share` and `high` are as in `HBar`; without a share its place stays empty. */
+export interface Column {
+  key: string;
+  /** The number on top. */
+  value: ReactNode;
+  share: number | null;
+  high?: number;
+  label: ReactNode;
+  /** Below the label, in small print. */
+  note?: ReactNode;
+  hl?: boolean;
+  muted?: boolean;
+}
+
+/** Upright bars that read from left to right, each with its number on top and its name below. */
+export function Columns({ columns, label }: { columns: readonly Column[]; label?: string }) {
+  const { active, bind } = useActiveItem();
+  return (
+    <ul className="rq-cols" aria-label={label}>
+      {columns.map(({ key, value, share, high, label: name, note, hl, muted }, i) => (
+        <li
+          key={key}
+          className="rq-col"
+          data-caveat={muted ? "" : undefined}
+          data-hl={hl || undefined}
+          data-active={active?.index === i || undefined}
+          {...bind(i, "mark")}
+        >
+          <span className="rq-col-track">
+            <span className="rq-col-value" data-empty={share === null || undefined}>
+              {value}
+            </span>
+            {share !== null && high !== undefined && high > share && (
+              <span
+                className="rq-col-range"
+                style={{ "--rq-p": high - share } as CSSProperties}
+              />
+            )}
+            {share !== null && (
+              <span className="rq-col-fill" style={{ "--rq-p": share } as CSSProperties} />
+            )}
+          </span>
+          <span className="rq-col-label">
+            {name}
+            {note && <small>{note}</small>}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * Bar figure. A few items in a given order with short labels, such as star ratings, are upright
  * columns that read from left to right; otherwise the bars lie flat. An item with a caveat is not
@@ -541,7 +593,6 @@ export function BarChart({
   shared: BarsShared;
 }) {
   const { locale } = useChartEnv();
-  const { active, bind } = useActiveItem();
   const items = barOrder(
     figure.items.map((item) => item.value),
     figure.order,
@@ -555,37 +606,23 @@ export function BarChart({
     )
   )
     return (
-      <ul className="rq-cols">
-        {items.map((item, i) => (
-          <li
-            key={`${item.label}-${i}`}
-            className="rq-col"
-            data-caveat={item.caveat ? "" : undefined}
-            data-hl={item.highlight || undefined}
-            data-active={active?.index === i || undefined}
-            {...bind(i, "mark")}
-          >
-            <span className="rq-col-track">
-              <span className="rq-col-value">{barValueText(item, figure, locale, shared)}</span>
-              {item.value_high !== undefined && share(item.value_high) > share(item.value) && (
-                <span
-                  className="rq-col-range"
-                  style={{ "--rq-p": share(item.value_high) - share(item.value) } as CSSProperties}
-                />
-              )}
-              <span
-                className="rq-col-fill"
-                style={{ "--rq-p": share(item.value) } as CSSProperties}
-              />
-            </span>
-            <span className="rq-col-label">
+      <Columns
+        columns={items.map((item, i) => ({
+          key: `${item.label}-${i}`,
+          value: barValueText(item, figure, locale, shared),
+          share: share(item.value),
+          high: item.value_high === undefined ? undefined : share(item.value_high),
+          label: (
+            <>
               {item.label}
               <FootMark layout={foot} status={item.status} locale={locale} />
-              {item.caveat && <small>{item.caveat}</small>}
-            </span>
-          </li>
-        ))}
-      </ul>
+            </>
+          ),
+          note: item.caveat,
+          hl: item.highlight,
+          muted: !!item.caveat,
+        }))}
+      />
     );
   return (
     <HBars

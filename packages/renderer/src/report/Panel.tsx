@@ -147,7 +147,7 @@ export function Panel({
           <h3 className="rq-fig-title" data-keep={zhTitle?.keep ? "" : undefined}>
             {no ? (
               <span className="rq-figno">
-                <FigureIcon icon={icon ?? figureIconKey(location)} />
+                <FigureIcon icon={icon ?? figureIconKey(location, locale)} />
                 {t(SERIES_LABEL_KEYS[location?.series ?? "figure"], { no })}
               </span>
             ) : null}
