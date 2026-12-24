@@ -89,7 +89,6 @@ export type Per =
 export type FigureStatus = "verified" | "self_reported" | "estimated";
 export type CompareTo = "previous_month" | "previous_year" | "launch" | "date";
 export type VerdictLevel = "strong" | "partial" | "weak" | "none" | "stopped" | "not_tried";
-export type CheckResult = "match" | "mismatch" | "untested";
 export type ContrastRelation =
   | "claim_vs_record"
   | "promise_vs_terms"
@@ -520,7 +519,6 @@ export interface Table extends FigureBase {
   verdict_levels?: VerdictLevel[];
   highlight_row?: number;
   steps?: boolean;
-  checks?: CheckResult[];
   row_groups?: string[];
 }
 
@@ -601,7 +599,7 @@ export interface Contrast extends FigureBase {
   for: ContrastPoint[];
   against: ContrastPoint[];
   /** Points that answer each other, by position in `for` and `against`. */
-  pairs?: { for: number; against: number[]; check?: CheckResult }[];
+  pairs?: { for: number; against: number[] }[];
 }
 
 export interface ContrastPoint {

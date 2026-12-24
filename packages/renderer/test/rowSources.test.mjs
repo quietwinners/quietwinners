@@ -67,7 +67,7 @@ test("the page draws them at the end of the row in every form a table takes, on 
       finish("table", [["2026-01", ["$12", "Up"], ["e1", "e2"]], ["2026-02", ["$9", "Down"]], ["2026-03", ["$7", "Flat"]]], two),
       "<tr>.*?</tr>", 1, "Up",
     ],
-    steps: [finish("probe_log", rows(["Open", "Pay"], { result: "match" }), two), '<li class="rq-step">.*?</li>', 0, "Up"],
+    steps: [finish("probe_log", rows(["Open", "Pay"]), two), '<li class="rq-step">.*?</li>', 0, "Up"],
   };
   for (const [name, [figure, element, head, last]] of Object.entries(forms)) {
     const html = printed(figure);

@@ -1209,13 +1209,16 @@
   color: var(--rq-ink-2);
 }
 
-/* Two sides compared pair by pair (ContrastPairs in Figures.tsx), with the result of the check in
-   between. The side that is evidence has a green background. */
+/* Two sides compared pair by pair (ContrastPairs in Figures.tsx), with a line in between. The side
+   that is evidence has a green background. */
 .rq-pairs-head,
 .rq-pair {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr);
-  gap: 0 6px;
+  grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1fr);
+}
+
+:is(.rq-pairs-head, .rq-pair) > :last-child {
+  grid-column: 3;
 }
 
 .rq-pairs-head {
@@ -1230,13 +1233,6 @@
   align-items: center;
   gap: 6px;
   overflow-wrap: anywhere;
-}
-
-/* The result that all pairs share, above the lines between them */
-.rq-pairs-head > span:nth-child(2) {
-  justify-content: center;
-  font-size: 12.5px;
-  white-space: nowrap;
 }
 
 .rq-pairs-list {
@@ -1277,10 +1273,6 @@
   visibility: hidden;
 }
 
-.rq-pair:has(.rq-pair-side[data-empty]) .rq-pair-link::before {
-  display: none;
-}
-
 .rq-pair[data-rest] .rq-pair-side:first-child {
   padding-left: 0;
   border: 0;
@@ -1297,33 +1289,16 @@
   display: none;
 }
 
-/* A line from one side to the other, with the result on it */
-.rq-pair-link {
-  position: relative;
-  display: grid;
-  place-items: center;
-}
-
-.rq-pair-link::before {
+.rq-pair::before {
   content: "";
-  position: absolute;
-  top: 50%;
-  right: 0;
-  left: 0;
+  grid-area: 1 / 2;
+  align-self: center;
+  margin-inline: 4px;
   border-top: 1px solid var(--rq-rule-strong);
 }
 
-.rq-pair[data-rest] .rq-pair-link::before {
+:is(.rq-pair[data-rest], .rq-pair:has(> [data-empty]))::before {
   display: none;
-}
-
-.rq-pair-link .rq-check {
-  position: relative;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--rq-fig-bg, var(--rq-card));
-  font-size: 12.5px;
-  white-space: nowrap;
 }
 
 /* The sides of a pair are one below the other, and the names on top become a legend of the icons */
@@ -1333,14 +1308,6 @@
     flex-wrap: wrap;
     gap: 4px 16px;
     margin-bottom: 12px;
-  }
-
-  .rq-pairs-head > span:empty {
-    display: none;
-  }
-
-  .rq-pairs-head > span:nth-child(2) {
-    order: 1;
   }
 
   .rq-pairs-list {
@@ -1375,22 +1342,13 @@
     stroke-width: 1.8;
   }
 
-  .rq-pair-link {
-    justify-items: start;
-  }
-
-  .rq-pair-link::before {
-    display: none;
-  }
-
-  .rq-pair-link:empty,
+  .rq-pair::before,
   .rq-pair-side[data-empty] {
     display: none;
   }
 
-  /* Nothing to see between the sides */
-  .rq-pairs[data-shared] .rq-pair-link {
-    display: contents;
+  :is(.rq-pairs-head, .rq-pair) > :last-child {
+    grid-column: auto;
   }
 
   .rq-pair[data-rest] .rq-pair-side:first-child {
@@ -2854,21 +2812,78 @@
   }
 }
 
-/* A table whose rows are steps, as a numbered list (StepsList in TableForms.tsx) */
-.rq-steps {
+/* Names of columns, written once above their rows (ColumnNames in TableForms.tsx). A legend: each name
+   has the mark that its lines have below. */
+.rq-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--rq-ink-3);
+}
+
+.rq-names > span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+
+/* A dot, a ring, a square, and a frame */
+.rq-mark {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-bottom: 1px;
+  border: 1.75px solid var(--rq-ink-3);
+  border-radius: 50%;
+  background: var(--rq-ink-3);
+}
+
+.rq-mark:is([data-mark="2"], [data-mark="4"]) {
+  background: none;
+}
+
+.rq-mark:is([data-mark="3"], [data-mark="4"]) {
+  border-radius: 1px;
+}
+
+/* A table whose rows are steps, as a numbered list (StepsList in TableForms.tsx). The cells of a step
+   stand below its title, each under the name of its column. */
+.rq-steps > .rq-names,
+.rq-step {
   display: grid;
+  grid-template-columns: 22px var(--rq-cols);
+  gap: 4px 18px;
+}
+
+.rq-steps > .rq-names {
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--rq-rule);
+}
+
+.rq-steps > .rq-names > span,
+.rq-step-cell {
+  grid-column: var(--rq-col);
+}
+
+.rq-steps :is(.rq-names, .rq-step-cell) > .rq-mark,
+.rq-steps > .rq-names .rq-mark {
+  display: none;
+}
+
+.rq-steps > ol {
   list-style: none;
 }
 
 .rq-step {
-  display: grid;
-  grid-template-columns: 30px minmax(0, 1fr);
-  gap: 10px;
   padding: 11px 0;
   border-bottom: 1px solid var(--rq-rule);
 }
 
-.rq-step:first-child {
+.rq-steps > ol:first-child > .rq-step:first-child {
   padding-top: 2px;
 }
 
@@ -2886,54 +2901,51 @@
 }
 
 .rq-step-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 12px;
+  grid-column: 2 / -1;
   font-size: 14.5px;
   line-height: 1.45;
 }
 
 .rq-step-title b {
-  min-width: 0;
   font-weight: 600;
 }
 
-.rq-step-line {
-  margin-top: 4px;
+.rq-step-cell {
+  min-width: 0;
   font-size: 13.5px;
   line-height: 1.55;
   color: var(--rq-ink-2);
+  overflow-wrap: anywhere;
 }
 
-.rq-step-label {
-  margin-right: 2px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--rq-ink-3);
+/* A step without a title starts with its first cell */
+.rq-step-n + .rq-step-cell {
+  color: var(--rq-ink);
 }
 
-/* Result of a check: a sign and a word */
-.rq-check {
-  font-size: 12.5px;
-  font-weight: 600;
-  white-space: nowrap;
-}
+/* There the cells are one below the other, and the names a legend */
+@container (max-width: 520px) {
+  .rq-steps > .rq-names {
+    display: flex;
+    gap: 4px 16px;
+    padding-left: 40px;
+  }
 
-.rq-check > span {
-  margin-right: 3px;
-}
+  .rq-step {
+    grid-template-columns: 22px minmax(0, 1fr);
+  }
 
-.rq-check[data-result="match"] {
-  color: var(--rq-data-text);
-}
+  .rq-step-cell {
+    grid-column: 2;
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+  }
 
-.rq-check[data-result="mismatch"] {
-  color: var(--rq-st-self);
-}
-
-.rq-check[data-result="untested"] {
-  color: var(--rq-ink-3);
+  .rq-steps > .rq-names .rq-mark,
+  .rq-steps .rq-step-cell > .rq-mark {
+    display: block;
+  }
 }
 
 /* A table whose rows are in groups, as one list for each (GroupedRows in TableForms.tsx) */
@@ -2990,13 +3002,16 @@
 }
 
 .rq-group-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
   margin-top: 3px;
   font-size: 12.5px;
 }
 
-.rq-group-meta > span:first-child {
-  font-weight: 600;
-  color: var(--rq-ink-3);
+.rq-group-meta > .rq-mark {
+  width: 7px;
+  height: 7px;
 }
 
 /* A line that moves in steps (StepChart in Charts.tsx). Labels have an outline in the background

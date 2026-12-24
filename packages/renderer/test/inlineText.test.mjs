@@ -50,7 +50,7 @@ test("a step says its number once, and a title with another number keeps that", 
   };
   assert.deepEqual(titles("1. Find users", "2) Sell first", "Build"), ["1 | Find users", "2 | Sell first", "3 | Build"]);
   assert.deepEqual(titles("0. Prepare", "1. Sell first", "2026. A year"), ["1 | 0. Prepare", "2 | 1. Sell first", "3 | 2026. A year"]);
-  assert.deepEqual(titles("1. **Find** users", "- Sell first", "3."), ["1 | <strong>Find</strong> users", "2 | - Sell first", "3 | 3."]);
+  assert.deepEqual(titles("1. **Find** users", "- Sell first"), ["1 | <strong>Find</strong> users", "2 | - Sell first"]);
 });
 
 test("texts that start as a list would stay words in every figure", () => {

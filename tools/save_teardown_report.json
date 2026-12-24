@@ -122,7 +122,6 @@
                     "items": { "type": "string", "pattern": "^(e[1-9][0-9]*|f:[A-Za-z0-9_-]{1,64}|b:[a-z][a-z_]*\\.[a-z][a-z_]*(\\.[a-z][a-z_]*)?)$" }
                   },
                   "verdict": { "type": "string", "enum": ["strong", "partial", "weak", "none", "stopped", "not_tried"] },
-                  "result": { "type": "string", "enum": ["match", "mismatch", "untested"] },
                   "step": { "type": "string", "enum": ["work", "wait", "gate"] },
                   "time": {
                     "type": "object",

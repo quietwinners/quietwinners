@@ -145,7 +145,7 @@ test("a quote in a cell is printed letter by letter, in every form a table takes
     "two columns": ["table", [["Plan", null]], ["Said"]],
     verdicts: ["table", [["Posts", "Daily", null]], ["What", "Result"], { verdict: "strong" }],
     dates: ["table", [["2026-01", null, "Ours"], ["2026-02", "Ours", null]], ["Said", "Seen"]],
-    steps: ["probe_log", [["Open the page", null, "It opens"]], ["Said", "Seen"], { result: "match" }],
+    steps: ["probe_log", [["Open the page", null, "It opens"]], ["Said", "Seen"]],
   };
   for (const [name, [kind, rows, columns, extra]] of Object.entries(forms))
     for (const quote of QUOTED) {

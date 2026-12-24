@@ -35,7 +35,6 @@ export interface DraftRow {
   /** What a row of words rests on, besides the sources its cells bring with them. */
   refs?: string[];
   verdict?: string;
-  result?: string;
   step?: string;
   /** How long a step of a build plan takes. */
   time?: DraftTime;
@@ -541,9 +540,6 @@ export function figureShapeProblems(figures: readonly DraftFigure[]): DraftProbl
       const rowPath = `rows[${r}]`;
       if (row.verdict !== undefined && figure.kind !== "table") {
         bad(`${rowPath}.verdict`, "verdict is only for table rows");
-      }
-      if (row.result !== undefined && figure.kind !== "probe_log" && figure.kind !== "bull_bear") {
-        bad(`${rowPath}.result`, "result is only for probe_log and bull_bear rows");
       }
       if (row.step !== undefined && figure.kind !== "build_plan") {
         bad(`${rowPath}.step`, "step is only for build_plan rows");

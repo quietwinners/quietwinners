@@ -341,22 +341,3 @@ test("what every row repeats is written once", () => {
   assert.equal(count(same, "Paying teams"), 1);
   assert.equal(list(same).length, 0);
 });
-
-test("a result that all pairs of a contrast share is seen once, and otherwise beside each", () => {
-  const contrast = (checks) => ({
-    type: "bull_bear", fig_id: "plans", title: "Two pages", relation: "claim_vs_record", for_label: "It says", against_label: "We saw",
-    for: checks.map((_, i) => ({ point: `Claim ${i}`, source: [] })),
-    against: checks.map((_, i) => ({ point: `Record ${i}`, source: [] })),
-    pairs: checks.map((check, i) => ({ for: i, against: [i], ...(check && { check }) })),
-  });
-  const marks = (checks) => {
-    const [head, pairs] = printed(contrast(checks)).split('<ol class="rq-pairs-list">');
-    const hidden = (pairs.match(/class="sr-only"><span class="rq-check"/g) ?? []).length;
-    return [count(head, "rq-check"), count(pairs, 'class="rq-check"') - hidden, hidden];
-  };
-  assert.deepEqual(marks(["mismatch", "mismatch", "mismatch"]), [1, 0, 3]);
-  assert.deepEqual(marks(["mismatch", "match", "mismatch"]), [0, 3, 0]);
-  assert.deepEqual(marks(["mismatch", undefined]), [0, 1, 0]);
-  assert.deepEqual(marks(["mismatch"]), [0, 1, 0]);
-  assert.deepEqual(marks([undefined, undefined]), [0, 0, 0]);
-});
