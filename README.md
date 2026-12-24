@@ -8,9 +8,9 @@ Quiet Winners connects your AI agent to growth data, structured research methods
 
 Ask a general-purpose AI to analyze a fast-growing website and it improvises. Without traffic history, search rankings, or ad libraries, it skips major angles and blends guesses with facts without showing where numbers came from.
 
-Quiet Winners splits the job. For each site you tear down, Quiet Winners maintains private **Site Research** holding evidence and structured findings organized by research question, visible only to your account. Your AI client searches the web, reads pages, records findings, and writes a **report** in your language from that site research; Quiet Winners supplies the question registry, research methods, and hosted growth data over MCP. Quotes are kept word for word with a link to their page, data queries return traceable evidence IDs, and missing facts are recorded as `not_found` with the sources checked instead of filled in by guesswork.
+Quiet Winners splits the job. For each site you tear down, Quiet Winners maintains private **Site Research** holding evidence and structured findings organized by research item, visible only to your account. Your AI client searches the web, reads pages, records findings, and writes a **report** in your language from that site research; Quiet Winners supplies the registry of research items, research methods, and hosted growth data over MCP. Quotes are kept word for word with a link to their page, data queries return traceable evidence IDs, and missing facts are recorded as `not_found` with the sources checked instead of filled in by guesswork.
 
-When you come back later with deeper questions about the same site, a follow-up **teardown** updates its site research on demand: fresh findings are reused at no extra charge, and only missing or expired questions are researched again. (Leaderboard sites also include baseline official data refreshed monthly.)
+When you come back later with deeper questions about the same site, a follow-up **teardown** updates its site research on demand: fresh findings are reused at no extra charge, and only what is missing or expired is researched again. (Leaderboard sites also include baseline official data refreshed monthly.)
 
 ## What you can do
 
@@ -26,7 +26,7 @@ Run a structured teardown on any website using Quiet Winners data and methods in
 
 - `full` (default): every research unit at deep coverage, six chapters, and a five-dimension scorecard.
 - `find-a-direction`: deep research on user voices, acquisition channels, revenue claims, rivals, entry directions, and build effort.
-- `quick`: one-page conclusion only, answering core questions at quick depth.
+- `quick`: one-page conclusion only, with the core research items at quick depth.
 
 For targeted questions, pass `focus` shortcuts (such as `how-much-it-makes`) without `mode` to research only those angles, store findings in private site research for reuse, answer directly in chat, and close the plan cleanly without saving a full report — or combine `focus` with `find-a-direction` or `full` (never `quick`). See [docs/tools.md](docs/tools.md) for every tool and parameter.
 
@@ -133,7 +133,7 @@ Per-client steps for connecting to the self-hosted server are in each guide unde
 
 #### Data providers in self-hosted mode
 
-Free public sources need no key. Paid data questions (traffic, search, ads, reviews, team, and similar) use the keys you set as environment variables or in `~/.quietwinners/providers.json` (permissions `0600`):
+Free public sources need no key. Paid data (traffic, search, ads, reviews, team, and similar) uses the keys you set as environment variables or in `~/.quietwinners/providers.json` (permissions `0600`):
 
 | Provider | Environment variable | Docs | Verification status |
 |---|---|---|---|
@@ -144,9 +144,9 @@ Free public sources need no key. Paid data questions (traffic, search, ads, revi
 | Semrush | `SEMRUSH_API_KEY` | [developer.semrush.com](https://developer.semrush.com/) | `experimental` (implemented against official docs, pending paid-plan live verification) |
 | Quiet Winners data | `QUIETWINNERS_API_KEY` | [`query_site_data`](docs/tools.md#query_site_data) | Same data tool as the cloud version; spends Quiet Winners credits |
 
-- When several keys can answer the same question, your own third-party keys answer first and the Quiet Winners data key last. Choose a provider for any question with `questionOverrides` in `providers.json`.
+- When several keys cover the same research item, your own third-party keys answer first and the Quiet Winners data key last. Choose a provider for any item with `questionOverrides` in `providers.json`.
 - A provider you configured that fails returns its error. Nothing switches to another provider, so nothing spends money with a provider you did not pick.
-- Teardowns use the same routing for automatic and on-demand data. A question no key covers is reported with the keys that would answer it, so your AI can research it itself or tell you which key to add.
+- Teardowns use the same routing for automatic and on-demand data. A research item no key covers is reported with the keys that would answer it, so your AI can research it itself or tell you which key to add.
 - A Quiet Winners data key is a token you create on [quietwinners.com](https://quietwinners.com) that can only fetch data. It spends credits only through `query_site_data` with a `max_credits` you approved: teardown collection never spends them and reports the price of any answer that would.
 - Revenue and growth-engine judgments are recorded as unjudged in self-hosted mode.
 - Custom providers: register your own `DataSourceProvider` plugins programmatically on the local runtime.
@@ -226,7 +226,7 @@ Running teardowns with your own AI requires a client that can install the Quiet 
 
 Quiet Winners follows an open-core model:
 
-- Open source (this repository): the research question registry (`registry/registry.json`), MCP tool definitions and generated contract (`tools/`, `contract/`, `docs/tools.md`), skills, research methods, the core teardown engine (`@quietwinners/core`), the React report renderer (`@quietwinners/renderer`), and the local self-hosted MCP server, SQLite site research store, free public collectors, web viewer, and HTML exporter (`quietwinners`).
+- Open source (this repository): the registry of research items (`registry/registry.json`), MCP tool definitions and generated contract (`tools/`, `contract/`, `docs/tools.md`), skills, research methods, the core teardown engine (`@quietwinners/core`), the React report renderer (`@quietwinners/renderer`), and the local self-hosted MCP server, SQLite site research store, free public collectors, web viewer, and HTML exporter (`quietwinners`).
 - Hosted service (closed source): hosted growth data, monthly leaderboard, official teardown reports, server-side revenue and growth-engine judgments, site monitoring and change alerts (coming soon), operator lookups (coming soon), hosted teardowns (coming soon), and the [quietwinners.com](https://quietwinners.com) web app.
 
 Roadmap:
@@ -254,7 +254,7 @@ import tools from '@quietwinners/contract/contract/tools.json' with { type: 'jso
 import registry from '@quietwinners/contract/registry/registry.json' with { type: 'json' };
 ```
 
-Each contract file keeps its repository path inside `@quietwinners/contract`. The contract only grows: a minor release adds tools, parameters, codes, or questions, a patch release changes wording, and nothing is renamed or removed. The plugins, skills, and workspace runtime packages keep their own version numbers.
+Each contract file keeps its repository path inside `@quietwinners/contract`. The contract only grows: a minor release adds tools, parameters, codes, or research items, a patch release changes wording, and nothing is renamed or removed. The plugins, skills, and workspace runtime packages keep their own version numbers.
 
 ## License and trademark
 

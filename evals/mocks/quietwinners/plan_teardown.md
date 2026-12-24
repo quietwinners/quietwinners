@@ -103,7 +103,7 @@
   "notices": [
     {
       "code": "HANDS_ON_SKIPPED",
-      "message": "Because `host_capabilities.browser` is false, `hands_on` questions were dropped from this plan and marked untested."
+      "message": "Because `host_capabilities.browser` is false, the `hands_on` research items were dropped from this plan and marked untested."
     }
   ]
 }

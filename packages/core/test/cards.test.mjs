@@ -110,7 +110,7 @@ const gaps = (required, findings, failed = []) => {
   return requirementGaps(levels, coverageOf(reg, findings, NOW), (id) => failed.includes(id));
 };
 const remind = (required, findings, failed = []) =>
-  openQuestionsReminder(reg, Object.keys(required).length, gaps(required, findings, failed), (id) => failed.includes(id));
+  openQuestionsReminder(reg, gaps(required, findings, failed), (id) => failed.includes(id));
 
 describe("cards by unit", () => {
   test("a full teardown gets one card per unit, in the order the registry's rules imply", () => {
@@ -948,16 +948,18 @@ describe("what a complete draft owes the research", () => {
     assert.deepEqual(readyIn({ pendingData: new Set(["search.overview"]) }), []);
   });
 
-  test("the reminder says how many questions are open, which ones, and that the report can be saved without them", () => {
+  test("the reminder names what is open, without counting, and says that the report can be saved without it", () => {
     const required = { "pricing.plans": "deep", "usage.voices": "deep", "traffic.visits": "quick", "stack.fingerprint": "quick", "scores.demand": "deep" };
     const [reminder, ...rest] = remind(required, [finding("pricing.plans"), finding("scores.demand", { asOf: "2024-01-01" })], ["stack.fingerprint"]);
     assert.deepEqual([reminder.code, reminder.path, rest], ["QUESTIONS_UNANSWERED", "plan_id", []]);
     assert.ok(
       reminder.problem.startsWith(
-        "Required questions without a current answer: 3 of 5 (still open: traffic.visits@quick, usage.voices@deep; answered too long ago: scores.demand@deep).",
+        "Research items without a current answer: still open: traffic.visits@quick, usage.voices@deep; answered too long ago: scores.demand@deep.",
       ),
       reminder.problem,
     );
+    // Agents pass "3 of 5" on to the user, who has no use for it
+    assert.doesNotMatch(reminder.problem, /\d+ of \d+/);
     assert.match(reminder.problem, /save as it is/);
     // An honest blank is an answer, and what the server failed to get is not the agent's to fill
     const blank = [
@@ -969,7 +971,7 @@ describe("what a complete draft owes the research", () => {
     assert.deepEqual(remind(required, blank, ["stack.fingerprint"]), []);
     // An answer that is only out of date is worth a word too
     const [old] = remind({ "scores.demand": "deep" }, [finding("scores.demand", { asOf: "2024-01-01" })]);
-    assert.match(old.problem, /: 1 of 1 \(answered too long ago: scores\.demand@deep\)/);
+    assert.match(old.problem, /current answer: answered too long ago: scores\.demand@deep\./);
     // Unless it is data the server failed to refresh
     const stale = finding("stack.fingerprint", { level: "quick", asOf: "2024-01-01" });
     assert.deepEqual(remind({ "stack.fingerprint": "quick" }, [stale], ["stack.fingerprint"]), []);

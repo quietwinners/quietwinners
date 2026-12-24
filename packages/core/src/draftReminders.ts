@@ -79,7 +79,7 @@ function shortChapters(
     {
       code: "CHAPTER_SHORT",
       path: "chapters",
-      problem: `under half of the target length: ${short.join(", ")}. Look for a question of the chapter left unanswered, a finding not used yet, or a fact without its explanation. When the research holds no more, leave the chapter short and say so when you report back. ${ONLY_A_REMINDER}`,
+      problem: `under half of the target length: ${short.join(", ")}. Look for a research item of the chapter left unanswered, a finding not used yet, or a fact without its explanation. When the research holds no more, leave the chapter short and say so when you report back. ${ONLY_A_REMINDER}`,
     },
   ];
 }

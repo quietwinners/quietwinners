@@ -24,7 +24,7 @@ When offering reusable playbooks right after delivering a teardown report or cha
 
 ## 2. After the user picks (or on a direct teardown extraction)
 
-1. **Read what the research concluded, then what to quote**: for the questions behind each move, call `get_site_research` with `detail` `findings`, and again with `evidence` (`get_teardown_report` for an official report). Do not draft from chat memory alone.
+1. **Read what the research concluded, then what to quote**: for the research items behind each move, call `get_site_research` with `detail` `findings`, and again with `evidence` (`get_teardown_report` for an official report). Do not draft from chat memory alone.
    - **A finding's `statement` is what the case says.** It is what the evidence adds up to: take it as it stands and put it in `takeaway`.
      - Finding: `One clip, a near miss on the last tile, drew 1.4 million views as daily players went from 900 to 6,200 in four days.`
      - Bad: `Example Puzzle posted five clips in a week, with 12,000 to 1.4 million views each, and daily players went from 900 to 6,200.` The clip that mattered is lost in a range.

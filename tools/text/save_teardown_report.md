@@ -10,7 +10,7 @@ Check a draft Quiet Winners teardown report, then save it to the user's private 
 
 Build it up on one draft: (1) `figures`, for refs and `shows`; (2) `one_pager`, for length; (3) the chapters; then clear `errors` with small changes and review `warnings`.
 
-Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept `f:` or `b:` `ref` only (plus positive `value` on `calc`; lists go in `refs`). In `table`, `bull_bear` and `probe_log`, write `text` in the report's language, or e12 to print a quote as it stands. Verify numbers in prose and `text` yourself. `one_pager`, subtitles, and headings have hard length caps; chapters warn (`SOFT_LIMIT_EXCEEDED`) and fail past 5x. Reminders (open questions, short chapters) never stop a save.
+Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept `f:` or `b:` `ref` only (plus positive `value` on `calc`; lists go in `refs`). In `table`, `bull_bear` and `probe_log`, write `text` in the report's language, or e12 to print a quote as it stands. Verify numbers in prose and `text` yourself. `one_pager`, subtitles, and headings have hard length caps; chapters warn (`SOFT_LIMIT_EXCEEDED`) and fail past 5x. Reminders (open research items, short chapters) never stop a save.
 
 Examples:
 ```json
@@ -151,11 +151,11 @@ Short label for the row (such as a metric, channel, step, or rival), in the repo
 
 ### figures[].rows[].cells
 
-Ordered cells for this row; each cell sets exactly one of `ref` (finding, data question, or quote evidence), `text` (words in the report's language; disallowed in numeric figures `kpis`, `bars`, `line`, `share`, `change`, or `calc`), or `value` (positive constant, allowed only in `calc` rows). A `build_plan` row takes one `text` cell, which says more about the step or gives the condition of a `gate`, and `ref` cells for its sources, which may be lists.
+Ordered cells for this row; each cell sets exactly one of `ref` (finding, data item, or quote evidence), `text` (words in the report's language; disallowed in numeric figures `kpis`, `bars`, `line`, `share`, `change`, or `calc`), or `value` (positive constant, allowed only in `calc` rows). A `build_plan` row takes one `text` cell, which says more about the step or gives the condition of a `gate`, and `ref` cells for its sources, which may be lists.
 
 ### figures[].rows[].cells[].ref
 
-Site research reference for a cell. Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept only finding ids (`f:finding_id`) or data questions (`b:<question id>` or `b:<question id>.<field>`, using registry field names); list-valued data questions go in figure-level `refs` instead. In a `table`, `bull_bear`, or `probe_log`, an evidence id (such as e12) prints its quote and a finding prints as it was recorded, each in the language it is in: use one where that wording is the point, and `text` for prices, counts and plain facts.
+Site research reference for a cell. Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept only finding ids (`f:finding_id`) or data items (`b:<question id>` or `b:<question id>.<field>`, using registry field names); list-valued ones go in figure-level `refs` instead. In a `table`, `bull_bear`, or `probe_log`, an evidence id (such as e12) prints its quote and a finding prints as it was recorded, each in the language it is in: use one where that wording is the point, and `text` for prices, counts and plain facts.
 
 ### figures[].rows[].cells[].text
 
@@ -167,7 +167,7 @@ Positive constant (> 0) for a `calc` row only (such as 12 for months in a year);
 
 ### figures[].rows[].refs
 
-Evidence ids (such as e12) behind the `text` cells of this row. Give them on every row that types a price, count, date or other fact to check; a cell with a `ref` brings its own. The ones readers can open become numbers at the end of the row. A finding (`f:finding_id`) or data question (`b:<question id>`) works too, even one that found nothing, but only its first evidence shows. Good: `{"label":"Pro","cells":[{"text":"$12 a month, paid yearly"}],"refs":["e12"]}`. Only for `table`, `probe_log`, `build_plan` and `bull_bear`; a `bull_bear` shows them on the side without a `ref`, or else on both.
+Evidence ids (such as e12) behind the `text` cells of this row. Give them on every row that types a price, count, date or other fact to check; a cell with a `ref` brings its own. The ones readers can open become numbers at the end of the row. A finding (`f:finding_id`) or data item (`b:<question id>`) works too, even one that found nothing, but only its first evidence shows. Good: `{"label":"Pro","cells":[{"text":"$12 a month, paid yearly"}],"refs":["e12"]}`. Only for `table`, `probe_log`, `build_plan` and `bull_bear`; a `bull_bear` shows them on the side without a `ref`, or else on both.
 
 ### figures[].rows[].verdict
 
@@ -219,7 +219,7 @@ Display unit for the computed number: `number` for plain counts, `people` or `vi
 
 ### figures[].refs
 
-Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verbatim quotes, screenshots captured via `record_findings` or sent with `prepare_evidence_upload`, or media collected with automatic data. List-valued data questions go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. In a `table` or `probe_log` such rows print the data's own field names, so write them yourself as `text`. Omit when not needed.
+Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verbatim quotes, screenshots captured via `record_findings` or sent with `prepare_evidence_upload`, or media collected with automatic data. List-valued data items go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. In a `table` or `probe_log` such rows print the data's own field names, so write them yourself as `text`. Omit when not needed.
 
 ### figures[].passages
 
@@ -255,7 +255,7 @@ How the site is funded, from `team.funding` (such as "Self-funded"). Omit it whe
 
 ### score_basis
 
-Why each dimension got its score, in one or two sentences for readers, shown with the scorecard. When `include_scorecard` is true, every dimension that has a score needs one. Give the facts behind the score with evidence ids (`[e12]`); leave out the score itself, rubric wording, question ids, and figures.
+Why each dimension got its score, in one or two sentences for readers, shown with the scorecard. When `include_scorecard` is true, every dimension that has a score needs one. Give the facts behind the score with evidence ids (`[e12]`); leave out the score itself, rubric wording, research item ids, and figures.
 
 ### score_basis.demand
 
@@ -305,4 +305,4 @@ Evidence ids (such as e12) backing this event.
 
 ### figures[].refs
 
-Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verbatim quotes, images sent with `prepare_evidence_upload`, or media collected with automatic data. List-valued data questions go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. In a `table` or `probe_log` such rows print the data's own field names, so write them yourself as `text`. Omit when not needed.
+Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verbatim quotes, images sent with `prepare_evidence_upload`, or media collected with automatic data. List-valued data items go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. In a `table` or `probe_log` such rows print the data's own field names, so write them yourself as `text`. Omit when not needed.

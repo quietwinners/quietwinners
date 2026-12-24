@@ -14,7 +14,7 @@ Act on a Quiet Winners teardown plan. `action` says what to do:
 
 For the main agent: research subagents never call this.
 
-Confirming returns `status` `collecting` with `plan_id`, `task_id`, `cards`, `agent_triggered_sources`, `reserved_credits`, and `max_credits`. A card is one short job: the questions of one unit, with the method files to follow. `waits_for` names the cards whose answers it builds on; `step` is the resulting order. Read the homepage and pricing page while data collects, call `get_task_result`, then hand out every card that waits for nothing at once, one subagent each when `runner` is `subagent`. A site that fails the admission check closes the plan at no charge (`SITE_NOT_ACCEPTED`). Failed automatic sources are free.
+Confirming returns `status` `collecting` with `plan_id`, `task_id`, `cards`, `agent_triggered_sources`, `reserved_credits`, and `max_credits`. A card is one short job: the research items of one unit, with the method files to follow. `waits_for` names the cards whose answers it builds on; `step` is the resulting order. Read the homepage and pricing page while data collects, call `get_task_result`, then hand out every card that waits for nothing at once, one subagent each when `runner` is `subagent`. A site that fails the admission check closes the plan at no charge (`SITE_NOT_ACCEPTED`). Failed automatic sources are free.
 
 It also ends the `unfinished` teardown the quote named: what that one had not collected is not charged, and its findings stay. If another conversation started or finished one since, you get `TEARDOWN_ELSEWHERE`.
 
@@ -37,7 +37,7 @@ Act on a Quiet Winners teardown plan on this self-hosted server. Spends no Quiet
 
 For the main agent: research subagents never call this.
 
-Confirming returns `status` `collecting` with `plan_id`, `task_id`, `cards`, and `agent_triggered_sources`. A card is one short job: the questions of one unit, with the method files to follow. `waits_for` names the cards whose answers it builds on; `step` is the resulting order. Read the homepage and pricing page while data collects, call `get_task_result`, then hand out every card that waits for nothing at once, one subagent each when `runner` is `subagent`. A site that fails the admission check closes the plan (`SITE_NOT_ACCEPTED`). The finished task lists each automatic source in `collected`; failed ones include a `note` (such as which keys supply it). Failed sources are gaps, not blockers: keep going.
+Confirming returns `status` `collecting` with `plan_id`, `task_id`, `cards`, and `agent_triggered_sources`. A card is one short job: the research items of one unit, with the method files to follow. `waits_for` names the cards whose answers it builds on; `step` is the resulting order. Read the homepage and pricing page while data collects, call `get_task_result`, then hand out every card that waits for nothing at once, one subagent each when `runner` is `subagent`. A site that fails the admission check closes the plan (`SITE_NOT_ACCEPTED`). The finished task lists each automatic source in `collected`; failed ones include a `note` (such as which keys supply it). Failed sources are gaps, not blockers: keep going.
 
 Confirming ends the `unfinished` teardown of the site that the quote named; its findings stay. When another conversation started or finished one after the quote, nothing happens and you get `TEARDOWN_ELSEWHERE`.
 

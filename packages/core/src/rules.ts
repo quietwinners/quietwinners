@@ -117,12 +117,12 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
   if (!q.levels.includes(LEVEL_RANK[f.level])) {
     add(
       ".level",
-      `this question is answered at ${q.levels.map((l) => (l === 2 ? "deep" : "quick")).join(" or ")} only`,
+      `this research item is answered at ${q.levels.map((l) => (l === 2 ? "deep" : "quick")).join(" or ")} only`,
     );
   }
 
   if (q.param && !f.param) add(".param", `required: record one finding per ${q.param}`);
-  if (!q.param && f.param !== undefined) add(".param", "this question has no parameter");
+  if (!q.param && f.param !== undefined) add(".param", "this research item takes no parameter");
 
   const hasValue = f.value !== undefined;
   const hasEvidence = (f.evidence?.length ?? 0) > 0;
@@ -189,7 +189,7 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
   }
   const scopeRequired = f.status === "not_found" || subNotFound;
   if (scopeRequired && !f.search_scope) {
-    const sources = q.sources.length ? `; this question requires checking ${q.sources.join(", ")}` : "";
+    const sources = q.sources.length ? `; this research item requires checking ${q.sources.join(", ")}` : "";
     method ||= q.sources.length > 0;
     add(
       ".search_scope",
@@ -204,7 +204,7 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
       method = true;
       add(
         ".search_scope.source_types",
-        `list every source type this question requires checking; missing ${skipped.join(", ")} (a type that could not be read goes in failed_source_types)`,
+        `list every source type this research item requires checking; missing ${skipped.join(", ")} (a type that could not be read goes in failed_source_types)`,
       );
     }
     // Not finding something takes a source that answered; an error, a block or a login wall is not one.
@@ -259,7 +259,7 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
 
   if (DIRECTION_PARAM_QUESTIONS.has(q.id) && f.param !== undefined) {
     if (!ctx.candidateIds) {
-      add(".param", "record directions.candidates before the per-direction questions");
+      add(".param", "record directions.candidates before the research items answered once per direction");
     } else if (!ctx.candidateIds.has(f.param)) {
       add(".param", "must equal the id of a candidate in directions.candidates");
     }
