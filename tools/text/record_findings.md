@@ -64,7 +64,7 @@ Ordered list of what you did and what the page showed, one step per item. Requir
 
 ### evidence[].screenshot
 
-Set true only when the report should display this public page as an image; each new capture costs credits (repeated requests for the same page reuse it free). Most quotes need none. For a screen only a browser can reach, the main agent uses `prepare_evidence_upload`. When the reply says `failed` or `skipped`, the evidence is still saved and `screenshot_note` gives the reason.
+Set true only when the report should display this public page as an image; each new capture costs credits (repeated requests for the same page reuse it free). Never set it for a page that shows nudity or sexual content. Most quotes need none. For a screen only a browser can reach, the main agent uses `prepare_evidence_upload`. When the reply says `failed` or `skipped`, the evidence is still saved and `screenshot_note` gives the reason.
 
 ### evidence[].logged_in
 

@@ -8,7 +8,7 @@ Get upload links for screenshots
 
 Get one-time links to add screenshots from your hands-on test to the user's private Quiet Winners report. Use it only for screens the server cannot capture itself: input turning into output, a result page, a paywall that popped up, or the workspace after sign-in. Set `screenshot` true in `record_findings` for a public page instead. Costs no credits.
 
-**Capture only the core feature area. Never upload email addresses, billing details, card numbers, API keys, personal settings, or other people's data.**
+**Capture only the core feature area. Never upload nudity or sexual content, email addresses, billing details, card numbers, API keys, personal settings, or other people's data.**
 
 Each link takes one PNG, JPEG, or WebP file up to 2 MB, works once, and expires after 10 minutes. A call takes up to 4 images and a plan up to 6. Send each file with one command:
 `curl -sS -X PUT -H "Content-Type: image/png" --data-binary @shot.png "<upload_url>"`
@@ -24,7 +24,7 @@ Example:
 
 Get one-time links to add screenshots from your hands-on test to a report on this self-hosted Quiet Winners server. The server takes no screenshots itself, so this is how the homepage, input turning into output, a paywall that popped up, or the workspace after sign-in get into the report. Images are stored on this machine only.
 
-**Capture only the core feature area. Never upload email addresses, billing details, card numbers, API keys, personal settings, or other people's data.**
+**Capture only the core feature area. Never upload nudity or sexual content, email addresses, billing details, card numbers, API keys, personal settings, or other people's data.**
 
 Each link takes one PNG, JPEG, or WebP file up to 2 MB, works once, and expires after 10 minutes. A call takes up to 4 images and a plan up to 6. Send each file with one command:
 `curl -sS -X PUT -H "Content-Type: image/png" --data-binary @shot.png "<upload_url>"`

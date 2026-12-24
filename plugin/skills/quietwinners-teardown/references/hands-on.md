@@ -13,7 +13,7 @@ This unit covers two `@deep`-only browser tests: `hands_on.core_flow` and `hands
 - **How to research**:
   1. Read `audience.job` and `product.core` (required prerequisites) via `get_site_research` (`detail: "findings"`) first.
   2. Pick **one** primary user role and its most common core task. Treat that role explicitly as a test hypothesis, never as real customer feedback.
-  3. Prepare realistic synthetic test input (never private user data) and decide upfront what counts as a first usable result (for instance, downloading a formatted PDF label, generating a clean export, or publishing a working preview).
+  3. Prepare realistic synthetic test input (never private user data, and nothing that asks for sexual content) and decide upfront what counts as a first usable result (for instance, downloading a formatted PDF label, generating a clean export, or publishing a working preview).
   4. Run **one** core flow by default. Finish every observable logged-out check first (landing page, public previews, pricing page). If the first try fails from a fixable input mistake on your side, fix the input and try once more. Stop once going on would show nothing new.
      - **When every round has a result of its own** (levels, matches, generated images), one round is a first usable output already. Go on only for a screen that comes at the very end, such as a final score or an offer, and only while that end is within reach. Without a browser subagent, stop after a round or two and say in `first_result` what you did not reach.
      - **When the result comes only after the last step** (a quiz, a setup questionnaire), the whole run is the core flow. Finish it while the end is within reach.
@@ -34,6 +34,9 @@ This unit covers two `@deep`-only browser tests: `hands_on.core_flow` and `hands
      - **Look at each image while its page is still open.** If a black or empty box, an ad or a cookie bar covers what the image is for, close it, scroll or wait, and take it again. If it stays covered, leave the image out.
        - Good: the sale box scrolled clear of the blank ad slot, then saved whole.
        - Bad: the sale box sent with its top half under a black block, and a note to the writer not to mention the block.
+     - **No nudity or sexual content**, signed in or not, whether it is real, drawn, generated or blurred: do not save such a screen or send it. Say in neutral words what the product did instead.
+       - Good, as a step: `It sent back a picture, blurred until you pick a paid plan.`
+       - Bad: the blurred picture itself, sent as the paywall screen.
      - **Nothing to save** when the plan has no `mode`, when your client cannot save images or run commands, or when the core action is out of reach: it takes payment, an account the user chose not to use, or a device or data you do not have. The written steps are enough then. Look for no substitute screen, and do not bring up missing images, not even to explain them.
      - **Send them** with `prepare_evidence_upload`: it costs no credits, and the images appear only in the user's own private report. Put the returned `evidence_id` values in the finding's `evidence`, next to the written steps, so that each image stays tied to its moment.
      - **Tell a browser subagent beforehand** which screens to save, to check each one as above, and to give you the file paths: by the time it reports, the pages are gone. Sending them is yours.

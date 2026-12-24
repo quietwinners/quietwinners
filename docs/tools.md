@@ -399,7 +399,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint true, ope
 | `evidence[].url` | string | yes | up to 2048 characters; pattern `^https?://\S+$` | Full URL of the page where the `quote` appears or the `observation` took place. |
 | `evidence[].quote` | string | no | up to 500 characters | **Copy the text word for word in the source page's original language; never translate or paraphrase it.** Required for `quote`. Open the page at `url` and copy from it, never from a search snippet. Keep to one short contiguous excerpt (up to 125 chars, or your fetch tool's verbatim limit if lower) without joining separate passages with ellipses. Of a post you read with `query_data_source`, copy the words that make your point, wherever they stand in it: the server keeps the whole post, adds who wrote it and when, and shows readers these words. Omit for `observation`. |
 | `evidence[].steps` | array of string | no | at most 12 items | Ordered list of what you did and what the page showed, one step per item. Required for `observation`; omit for `quote`. Readers see the steps word for word in the report's list of sources: write them in the report's language, for someone who was not there. Leave out who did the check or passed it on, tool names, window sizes, ids, and status codes (say "the page is gone" instead). Good: `["Opened the pricing page signed out.", "It lists three plans, the cheapest at $9 a month."]`. Bad: `["Main agent's browser check, 1280x800, passed on as notes.", "GET /pricing (HTTP 200), compared with e15."]`. |
-| `evidence[].screenshot` | boolean | no | default false | Set true only when the report should display this public page as an image; each new capture costs credits (repeated requests for the same page reuse it free). Most quotes need none. For a screen only a browser can reach, the main agent uses `prepare_evidence_upload`. When the reply says `failed` or `skipped`, the evidence is still saved and `screenshot_note` gives the reason. |
+| `evidence[].screenshot` | boolean | no | default false | Set true only when the report should display this public page as an image; each new capture costs credits (repeated requests for the same page reuse it free). Never set it for a page that shows nudity or sexual content. Most quotes need none. For a screen only a browser can reach, the main agent uses `prepare_evidence_upload`. When the reply says `failed` or `skipped`, the evidence is still saved and `screenshot_note` gives the reason. |
 | `evidence[].logged_in` | boolean | no |  | For an `observation`: true when anything in `steps` only shows after signing in to the site, false when all of it is visible signed out. The report tells readers which it was, so always say. |
 | `evidence[].source_name` | string | no | up to 80 characters | Name readers know the source by (such as Trustpilot or The Guardian). Omit when the page's domain says enough. |
 | `evidence[].title` | string | no | up to 300 characters | Title of the page, video or post, as it stands there, for an `observation` too. Readers see it in the list of sources: give it when you know it, leave it out when there is none, and never make one up, such as "Pricing page check". |
@@ -471,7 +471,7 @@ Per-item error codes: `INVALID_ARGUMENTS`, `QUESTION_NOT_IN_PLAN`, `ALREADY_ANSW
 
 Get one-time links to add screenshots from your hands-on test to the user's private Quiet Winners report. Use it only for screens the server cannot capture itself: input turning into output, a result page, a paywall that popped up, or the workspace after sign-in. Set `screenshot` true in `record_findings` for a public page instead. Costs no credits.
 
-**Capture only the core feature area. Never upload email addresses, billing details, card numbers, API keys, personal settings, or other people's data.**
+**Capture only the core feature area. Never upload nudity or sexual content, email addresses, billing details, card numbers, API keys, personal settings, or other people's data.**
 
 Each link takes one PNG, JPEG, or WebP file up to 2 MB, works once, and expires after 10 minutes. A call takes up to 4 images and a plan up to 6. Send each file with one command:
 `curl -sS -X PUT -H "Content-Type: image/png" --data-binary @shot.png "<upload_url>"`
@@ -487,7 +487,7 @@ On a self-hosted server the description reads:
 
 Get one-time links to add screenshots from your hands-on test to a report on this self-hosted Quiet Winners server. The server takes no screenshots itself, so this is how the homepage, input turning into output, a paywall that popped up, or the workspace after sign-in get into the report. Images are stored on this machine only.
 
-**Capture only the core feature area. Never upload email addresses, billing details, card numbers, API keys, personal settings, or other people's data.**
+**Capture only the core feature area. Never upload nudity or sexual content, email addresses, billing details, card numbers, API keys, personal settings, or other people's data.**
 
 Each link takes one PNG, JPEG, or WebP file up to 2 MB, works once, and expires after 10 minutes. A call takes up to 4 images and a plan up to 6. Send each file with one command:
 `curl -sS -X PUT -H "Content-Type: image/png" --data-binary @shot.png "<upload_url>"`
