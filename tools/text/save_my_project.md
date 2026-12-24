@@ -48,7 +48,7 @@ Optional one- or two-sentence summary of what the project does and who it serves
 
 ### matrix_columns
 
-Optional list of registry question ids (such as `traffic.visits` or `pricing.plans`) shown as columns in the comparison matrix.
+Optional list of research item ids (such as `traffic.visits` or `pricing.plans`) shown as columns in the comparison matrix.
 
 ### archived
 

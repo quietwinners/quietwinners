@@ -26,11 +26,11 @@ An earlier teardown of this site is not finished (`unfinished`): it stopped part
 
 ## HANDS_ON_SKIPPED
 
-Because `host_capabilities.browser` is false, `hands_on` questions were dropped from this plan and marked untested.
+Because `host_capabilities.browser` is false, the `hands_on` research items were dropped from this plan and marked untested.
 
 ## BACKGROUND_QUESTIONS_ADDED
 
-Extra background context questions were added for this preset; you may record them, though they are not needed to finish the plan.
+Extra background research items were added for this preset; you may record them, though they are not needed to finish the plan.
 
 ## LONG_RUN_WITHOUT_SUBAGENTS
 

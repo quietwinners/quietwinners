@@ -245,7 +245,7 @@ function citedFinding<F extends CitedFinding>(
   }
   const [, question = "", field = null] = DATA_REF_RE.exec(ref) ?? [];
   const info = ctx.reg.questions.get(question);
-  if (info?.kind !== "data") return { problem: `${question || ref} is not a data question` };
+  if (info?.kind !== "data") return { problem: `${question || ref} is not a data item` };
   if (info.paramMin !== null)
     return {
       problem: `${question} has one finding per item; cite the one you mean with f:<finding_id>`,

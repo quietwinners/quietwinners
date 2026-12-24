@@ -8,7 +8,7 @@ Record evidence and findings
 
 Save evidence and findings in your private Quiet Winners site research. For whoever works a card: a research subagent, or the main agent when it works alone. Charges only new screenshots (`usage_charges`) and skips them past the cap.
 
-Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back with a `reason_code`, and smaller parts that arrived broken are listed in `warnings`; the rest is saved: resend only those. Your own judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) go here too. Each question holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
+Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back with a `reason_code`, and smaller parts that arrived broken are listed in `warnings`; the rest is saved: resend only those. Your own judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) go here too. Each research item holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
 
 Returns a `summary`, `warnings`, the `evidence_id` of each evidence item, findings (`accepted`, or `rejected` with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), `progress` (the plan's counts and spend; `missing` lists what your `card` still owes), `suggested_queries`, and `charged_credits`.
 
@@ -22,7 +22,7 @@ Examples:
 
 Save evidence and findings in this self-hosted server's Quiet Winners site research. For whoever works a card: a research subagent, or the main agent when it works alone.
 
-Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back with a `reason_code`, and smaller parts that arrived broken are listed in `warnings`; the rest is saved: resend only those. Your own judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) go here too. Each question holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
+Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back with a `reason_code`, and smaller parts that arrived broken are listed in `warnings`; the rest is saved: resend only those. Your own judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) go here too. Each research item holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
 
 Returns a `summary`, `warnings`, the `evidence_id` of each evidence item, findings (`accepted`, or `rejected` with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), `progress` (the plan's counts; `missing` lists what your `card` still owes), and `suggested_queries`.
 
@@ -104,31 +104,31 @@ How that person is tied to the site, or what you checked.
 
 ### findings
 
-Question answers to save (up to 25 per call). Send each one as soon as it is settled, in the same turn as your next lookups: the first shows whether the format is right, and nothing is lost if you are cut off. Omit when registering `evidence` alone first.
+Answers to research items to save (up to 25 per call). Send each one as soon as it is settled, in the same turn as your next lookups: the first shows whether the format is right, and nothing is lost if you are cut off. Omit when registering `evidence` alone first.
 
 ### findings[].finding_id
 
-An id you choose. Reuse it when you send the same finding again after a timeout or a rejection. When another question already has it, the reply gives the finding a new one: cite the id in the reply. Never start with board- or d- (reserved for server-written findings).
+An id you choose. Reuse it when you send the same finding again after a timeout or a rejection. When another research item already has it, the reply gives the finding a new one: cite the id in the reply. Never start with board- or d- (reserved for server-written findings).
 
 ### findings[].base_version
 
-Version of the answer this one replaces, from `current` or `get_site_research`. The answer keeps its original `finding_id`. Omit for a question without an answer.
+Version of the answer this one replaces, from `current` or `get_site_research`. The answer keeps its original `finding_id`. Omit for a research item without an answer.
 
 ### findings[].question
 
-Registry question id in unit.name format (such as `usage.voices` or `pricing.plans`). Must be part of the active plan.
+Research item id in unit.name format (such as `usage.voices` or `pricing.plans`). Must be part of the active plan.
 
 ### findings[].param
 
-Parameter value for parameterized questions, such as a rival hostname or candidate angle id. Omit for non-parameterized questions.
+Parameter value for research items that take one, such as a rival hostname or candidate angle id. Omit for the others.
 
 ### findings[].level
 
-Depth answered: `quick` (main question answered) or `deep` (all required `sub_items` answered with evidence).
+Depth answered: `quick` (main answer only) or `deep` (all required `sub_items` answered with evidence).
 
 ### findings[].status
 
-Question outcome: `supported` (backed by evidence), `uncertain` (inconclusive; requires `derivation`), `refuted` (disproved by evidence), `not_found` (every required source was read and it is not there; requires `search_scope`), or `not_applicable` (does not apply; requires `reason`).
+Outcome: `supported` (backed by evidence), `uncertain` (inconclusive; requires `derivation`), `refuted` (disproved by evidence), `not_found` (every required source was read and it is not there; requires `search_scope`), or `not_applicable` (does not apply; requires `reason`).
 
 ### findings[].claim_type
 
@@ -136,7 +136,7 @@ Source basis: `verified` (independent or verifiable record), `self_reported` (op
 
 ### findings[].value
 
-Structured answer matching the question's registry format (date, enum, list, range, or text). Omit for `not_found` or `not_applicable`.
+Structured answer in the registry format of the research item (date, enum, list, range, or text). Omit for `not_found` or `not_applicable`.
 
 ### findings[].statement
 
@@ -148,11 +148,11 @@ Supporting permanent `evidence_id` values from earlier calls, same-call temporar
 
 ### findings[].sub_items
 
-Required when `level` is `deep` on questions with registry sub-items; include every required sub-item. Omit for `quick`.
+Required when `level` is `deep` on research items with registry sub-items; include every required sub-item. Omit for `quick`.
 
 ### findings[].sub_items[].id
 
-Registry sub-item id (snake_case) defined for this question.
+Registry sub-item id (snake_case) defined for this research item.
 
 ### findings[].sub_items[].status
 
@@ -176,11 +176,11 @@ Where you looked. Required when `status` or any sub-item is `not_found`; also se
 
 ### findings[].search_scope.source_types
 
-Registry source type ids from the question's sources (such as community, review_sites, our_data) that answered at least once, even with nothing in them.
+Registry source type ids from the research item's sources (such as community, review_sites, our_data) that answered at least once, even with nothing in them.
 
 ### findings[].search_scope.failed_source_types
 
-Source types you tried but could not read: an error, a timeout, a block, a login wall. While a required one is listed here, a question it leaves open is `uncertain`, not `not_found`.
+Source types you tried but could not read: an error, a timeout, a block, a login wall. While a required one is listed here, an item it leaves open is `uncertain`, not `not_found`.
 
 ### findings[].search_scope.queries
 
@@ -192,7 +192,7 @@ Set true when every sensible source has been checked and the basis is still thin
 
 ### findings[].reason
 
-Brief explanation of why this question does not apply. Required when `status` is `not_applicable`; omit otherwise.
+Brief explanation of why this research item does not apply. Required when `status` is `not_applicable`; omit otherwise.
 
 ### findings[].event_date
 
@@ -200,15 +200,15 @@ Optional YYYY-MM-DD date when the event, claim, or metric occurred. Omit if unkn
 
 ### wrap_up
 
-What a card leaves behind, sent once when it is done (with its last findings or alone); send {} when there is nothing. A later card on the same questions receives it.
+What a card leaves behind, sent once when it is done (with its last findings or alone); send {} when there is nothing. A later card on the same research items receives it.
 
 ### wrap_up.unfinished
 
-Questions that still miss something.
+Research items that still miss something.
 
 ### wrap_up.unfinished[].question
 
-Question id the gap belongs to.
+Id of the research item the gap belongs to.
 
 ### wrap_up.unfinished[].missing
 
@@ -220,7 +220,7 @@ How to get it: the page, the query, the person to look for.
 
 ### wrap_up.leads
 
-Things you came across outside your questions that could change the picture.
+Things you came across outside your research items that could change the picture.
 
 ### wrap_up.leads[].seen
 

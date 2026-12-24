@@ -59,7 +59,7 @@ export function validateForceRefreshQuestions(
     if (!q) {
       problems.push({
         path: `force_refresh_questions[${i}]`,
-        problem: `"${id}" is not a known question`,
+        problem: `"${id}" is not a known research item`,
       });
     } else if (!allowFree && isFreeQuestion(reg, id)) {
       problems.push({

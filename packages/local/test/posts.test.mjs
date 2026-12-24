@@ -389,7 +389,7 @@ describe("posts cited by their own number", () => {
       [{ items: [search], cursor: "nonsense" }, /not a cursor this server returned/],
       [{ cursor: "nonsense" }, /not a cursor this server returned/],
       [{ cursor: `${listed}.d-social-mentions-000000000000` }, /a lookup this plan has not made/],
-      [{ question: "traffic.rivals", items: [{ rival_site: "rival.example" }], cursor }, /a lookup this plan has not made for this question/],
+      [{ question: "traffic.rivals", items: [{ rival_site: "rival.example" }], cursor }, /a lookup this plan has not made for this `question`/],
       [{ question: "traffic.rivals", cursor: "nonsense" }, /not a cursor this server returned/],
       [{ question: "traffic.rivals", cursor: listed }, /not a cursor this server returned/],
       [{ refs: ["s1-1"], cursor }, /not a list of `refs`: send it without them/],
@@ -438,7 +438,7 @@ describe("posts cited by their own number", () => {
     const mixed = await read({ questions: ["usage.voices", "usage.monthly", "traffic.trend"] });
     assert.deepEqual(mixed.findings.map(({ question }) => question), ["usage.voices"]);
     assert.deepEqual(mixed.warnings.map(({ code, path }) => [code, path]), [["UNKNOWN_QUESTION", "questions[1]"], ["UNKNOWN_QUESTION", "questions[2]"]]);
-    assert.match(mixed.warnings[0].problem, /"usage\.monthly" is not a question id; `usage` has .*usage\.voices/);
+    assert.match(mixed.warnings[0].problem, /"usage\.monthly" is not a research item id; `usage` has .*usage\.voices/);
     // A card with such a question is handed out all the same
     const { card, warnings } = await read({ detail: "card", card: "voices-recheck", questions: ["usage.voices", "usage.monthly"] });
     assert.deepEqual([card.questions, warnings.length], [["usage.voices@deep"], 1]);

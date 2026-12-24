@@ -31,8 +31,8 @@ test("an id that does not exist is named with the ids of its unit, and the other
   assert.deepEqual(unknown.map(({ path }) => path), ["questions[1]", "questions[2]"]);
   const ids = [...reg.questions.keys()].filter((id) => id.startsWith("traffic."));
   assert.ok(ids.length > 2);
-  assert.equal(unknown[0].problem, `"traffic.monthly" is not a question id; \`traffic\` has ${ids.join(", ")}`);
-  assert.equal(unknown[1].problem, '"growth.engine" is not a question id, and there is no unit `growth`');
+  assert.equal(unknown[0].problem, `"traffic.monthly" is not a research item id; \`traffic\` has ${ids.join(", ")}`);
+  assert.equal(unknown[1].problem, '"growth.engine" is not a research item id, and there is no unit `growth`');
   // Views and units go on beside it
   assert.deepEqual(asked({ questions: ["traffic.trend"], units: ["pricing"] }).only, asked({ units: ["pricing"] }).only);
   assert.deepEqual(asked({ questions: ["traffic.trend"] }).only, []);

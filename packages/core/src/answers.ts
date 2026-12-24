@@ -42,7 +42,7 @@ export function answerConflict(
   if (!current) {
     return submitted.baseVersion === undefined
       ? null
-      : { path, problem: "this question has no answer yet; omit base_version" };
+      : { path, problem: "this research item has no answer yet; omit base_version" };
   }
   if (submitted.baseVersion === current.version) return null;
   if (submitted.baseVersion !== undefined) {
@@ -58,7 +58,7 @@ export function answerConflict(
   return stands
     ? {
         path,
-        problem: `this question is already answered (see current); send base_version ${current.version} to replace that answer, or drop yours`,
+        problem: `this research item is already answered (see current); send base_version ${current.version} to replace that answer, or drop yours`,
       }
     : null;
 }
@@ -95,7 +95,7 @@ export function rejectionsReminder(index: number, times: number, savedAs: number
     path: `findings[${index}]`,
     problem:
       savedAs === null
-        ? `this question has been rejected ${times} times in a row. Fix what \`problems\` names and keep the conclusion the evidence supports, unless \`problems\` asks for another \`status\`. If you cannot fix it, move on and say what is missing in \`wrap_up.unfinished\``
+        ? `this research item has been rejected ${times} times in a row. Fix what \`problems\` names and keep the conclusion the evidence supports, unless \`problems\` asks for another \`status\`. If you cannot fix it, move on and say what is missing in \`wrap_up.unfinished\``
         : `accepted after ${times} rejections in a row. If its status or wording no longer matches the evidence, send the answer that does, with \`base_version\` ${savedAs}`,
   };
 }

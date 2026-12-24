@@ -6,7 +6,7 @@ Plan and quote a site teardown
 
 ## Description
 
-Plan and price a Quiet Winners teardown of a website: its questions, research cards and automatic data. Read-only: nothing is spent until `confirm_teardown_plan`. For the main agent.
+Plan and price a Quiet Winners teardown of a website: its research items, cards and automatic data. Read-only: nothing is spent until `confirm_teardown_plan`. For the main agent.
 
 Use when the user asks to tear down a site, see how it grew or makes money, or decide whether to build one, also when one was started before: what is known is reused and only the rest priced. Default `mode` is `full`, or the scope of what is `unfinished`; set it only for entry angles (`find-a-direction`) or a fast check (`quick`). For traffic or age alone use `lookup_site_traffic`.
 
@@ -25,11 +25,11 @@ Examples:
 
 ## Local description
 
-Plan a Quiet Winners teardown of a website on this self-hosted server: the questions to answer, the research cards to hand out, and the data collected automatically. Read-only: creates no plan. For the main agent. A self-hosted server spends no Quiet Winners credits, so `quote.credits` is always 0 and balance fields do not apply.
+Plan a Quiet Winners teardown of a website on this self-hosted server: the research items to answer, the cards to hand out, and the data collected automatically. Read-only: creates no plan. For the main agent. A self-hosted server spends no Quiet Winners credits, so `quote.credits` is always 0 and balance fields do not apply.
 
 Use this when the user asks to tear down a site, see how it grew or makes money, or decide whether to build something similar, also when a teardown of it was started before: what is known is reused. Default `mode` is `full`, or the scope of what is `unfinished`; set it only when they ask for one.
 
-Returns `scope` (questions vs. reused local findings and `hands_on` status), `cards_preview` (provisional; the final `cards` come from `confirm_teardown_plan`), `auto_fetched_on_confirm` (free public sources plus configured user keys; do not query manually), `agent_triggered_sources`, `judgments`, `quote`, `host_effort` (rough `tokens_low`-`tokens_high` the user's AI reads, mostly cached, depends on the client; `minutes_low`-`minutes_high`; follow-ups add to both), and a `plan_token` valid for 30 minutes. `official_report` is always empty and `on_board` always false here.
+Returns `scope` (research items vs. reused local findings and `hands_on` status), `cards_preview` (provisional; the final `cards` come from `confirm_teardown_plan`), `auto_fetched_on_confirm` (free public sources plus configured user keys; do not query manually), `agent_triggered_sources`, `judgments`, `quote`, `host_effort` (rough `tokens_low`-`tokens_high` the user's AI reads, mostly cached, depends on the client; `minutes_low`-`minutes_high`; follow-ups add to both), and a `plan_token` valid for 30 minutes. `official_report` is always empty and `on_board` always false here.
 
 `unfinished` is set when an earlier teardown of this site is not finished: how far it got and how long ago it was last active. It stopped partway, or another conversation is running it. Confirming here ends it, so ask the user first. Otherwise call `confirm_teardown_plan` with `plan_token` right away: nothing needs approval. An automatic source with no covering key fails after confirming and names the keys that supply it.
 
@@ -52,11 +52,11 @@ Shortcuts for targeted questions: `who-built-it`, `how-much-it-makes`, `how-it-g
 
 ### force_refresh_questions
 
-Optional list of question ids to fetch fresh instead of reusing recent findings. Bypasses reuse and bills at current prices; free questions cannot be force-refreshed.
+Optional list of research item ids to fetch fresh instead of reusing recent findings. Bypasses reuse and bills at current prices; free ones cannot be force-refreshed.
 
 ### start_over
 
-True when the user wants nothing reused: every question in scope is looked up again at the full price, and earlier answers stay on file as older versions. Leave it out otherwise.
+True when the user wants nothing reused: everything in scope is looked up again at the full price, and earlier answers stay on file as older versions. Leave it out otherwise.
 
 ### max_credits
 
@@ -68,7 +68,7 @@ What your own environment can do. Decides whether `hands_on` is in scope and who
 
 ### host_capabilities.browser
 
-Whether your environment can open and test live pages in a browser. If false, `hands_on` questions are dropped and marked untested.
+Whether your environment can open and test live pages in a browser. If false, the `hands_on` research items are dropped and marked untested.
 
 ### host_capabilities.subagents
 
@@ -86,8 +86,8 @@ Ignored on a self-hosted server: its plans never spend credits, so the cap stays
 
 ### force_refresh_questions
 
-Optional list of question ids to fetch fresh instead of reusing recent findings. Any question can be refreshed at zero cost.
+Optional list of research item ids to fetch fresh instead of reusing recent findings. Any of them can be refreshed at zero cost.
 
 ### start_over
 
-True when the user wants nothing reused: every question in scope is looked up again, and earlier answers stay on file as older versions. Leave it out otherwise.
+True when the user wants nothing reused: everything in scope is looked up again, and earlier answers stay on file as older versions. Leave it out otherwise.

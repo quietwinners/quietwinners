@@ -55,12 +55,12 @@ export function formatLocalStatus(input: LocalStatusInput): string {
     a.localeCompare(b),
   );
   if (overrides.length > 0) {
-    lines.push("Question overrides:");
+    lines.push("Provider overrides:");
     for (const [question, providerId] of overrides) {
       lines.push(`  - ${question} -> ${providerId}`);
     }
   } else {
-    lines.push("Question overrides: none");
+    lines.push("Provider overrides: none");
   }
 
   return `${lines.join("\n")}\n`;

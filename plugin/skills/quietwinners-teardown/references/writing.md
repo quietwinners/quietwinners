@@ -19,7 +19,7 @@ Required to save. `headline` and the five fields together must stay within the h
 
 Keep `headline` under 20 words and each field to one sentence of about 30 words (30 and 65 characters in Chinese, 50 and 80 in Japanese, 15 and 22 words in Korean):
 
-| Field | What it covers | Source questions |
+| Field | What it covers | Source research items |
 |---|---|---|
 | `why_it_grew` | Main growth engine and time to traction | `engine.primary`, `traction.time` |
 | `channels` | Traffic scale and acquisition mix | `traffic.visits`, `traffic.channels` |
@@ -35,7 +35,7 @@ Keep `headline` under 20 words and each field to one sentence of about 30 words 
 
 The report opens with key facts and, in `full`, the scorecard. Findings hold research shorthand, so you supply the words, in `language`:
 
-| Field | What it says | Source question |
+| Field | What it says | Source research item |
 |---|---|---|
 | `cover_lines.growth_engine` | What brings most of the growth | `engine.primary` |
 | `cover_lines.top_dependency` | What the site depends on most | `top_dependency.fact` |
@@ -43,9 +43,9 @@ The report opens with key facts and, in `full`, the scorecard. Findings hold res
 | `cover_lines.team_size` | How many people run it | `team.shape` |
 | `score_basis.demand`, `growth`, `entry`, `playbook`, `build` | Why the dimension got its score | `scores.*` |
 
-- Cover lines: a few plain words (about 8, or 14 characters in Chinese and 25 in Japanese), not a sentence, no evidence IDs. Skip a line whose question has no answer.
+- Cover lines: a few plain words (about 8, or 14 characters in Chinese and 25 in Japanese), not a sentence, no evidence IDs. Skip a line whose research item has no answer.
   - Bad: "seo-led: programmatic tool pages (~76% organic)". Good: "Free converter pages that rank on Google".
-- Score basis: one or two cited sentences with the facts behind the score. Leave out rubric wording and question names, and never repeat a score, here or in prose.
+- Score basis: one or two cited sentences with the facts behind the score. Leave out rubric wording and the names of research items, and never repeat a score, here or in prose.
   - Bad: "Tier 4 on `usage.evidence`; persistence unverified [e20]." Good: "Bakeries pay for it and praise it on forums, but nothing public shows how many renew [e20, e28]."
 
 ### Key moments (`timeline`)
@@ -56,7 +56,7 @@ In `full` teardowns and whenever `overview` is written, pass 3-12 milestones in 
 
 Use the standard `key` values, with the English `title` below or its equivalent in `language`. The page prints its own chapter names, and yours only as a headline when `subtitle` is missing, so point readers to "the next chapter" or to what a chapter covers, never to a title in quotes. Each chapter takes `key`, `title`, optional `subtitle`, and ordered `sections[]`. Each section takes a short `heading`, a `body` (paragraphs, bullet lists and bold only; no headings or tables), and an optional one-sentence `takeaway`.
 
-| `key` | Title | Questions answered | Site research units / questions |
+| `key` | Title | Questions answered | Site research units / items |
 |---|---|---|---|
 | `overview` | Product and team | Launch, early reaction, pivot or inherited domain? Who built it, what edge they had, and can they keep shipping? | `origin`, `team` |
 | `demand` | Users and revenue | Who uses it and what it replaces? Real usage, user feedback, retention? Pricing, free limits, and revenue proof? | `audience`, `usage`, `pricing`, `revenue_claims`, `revenue` |
@@ -239,7 +239,7 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose that recites a figure'
 
 ### What goes in a cell
 
-- **Number figures** (`kpis`, `bars`, `line`, `share`, `change`, `calc`) take every number from a `ref`: a finding (`f:finding_id`) or a data question (`b:<question id>[.<field>]`). The server marks estimated and self-reported ones itself, so keep those words out of titles and labels. Outside `share`, a number without a unit in `shows` has none on the page: say what it counts, and per what, in the `takeaway` ("Google searches a month") or, in `kpis`, the row label. Use `calc` for derived numbers instead of asking for new findings; if it cannot express one, omit it and note the gap.
+- **Number figures** (`kpis`, `bars`, `line`, `share`, `change`, `calc`) take every number from a `ref`: a finding (`f:finding_id`) or a data item (`b:<question id>[.<field>]`). The server marks estimated and self-reported ones itself, so keep those words out of titles and labels. Outside `share`, a number without a unit in `shows` has none on the page: say what it counts, and per what, in the `takeaway` ("Google searches a month") or, in `kpis`, the row label. Use `calc` for derived numbers instead of asking for new findings; if it cannot express one, omit it and note the gap.
 - **Tables** (`table`, `bull_bear`, `probe_log`) are read like prose. Write row names (dates aside), column names and cells in `language`, the cells as `text`. Prices and counts too: keep the value exact, add its unit and thousands separators, and name its evidence in the row's `refs`, for readers to open. Mark estimated and self-reported ones in the column name or the cell.
   - Bad: the quote "Signups 2140" in a report not in English, or a number in a row without `refs`. Good: 2,140 sign-ups, in the report's language, in a row with `"refs": ["e12"]`.
 - **One point per cell**, up to 200 characters, clear to someone who sees only the table.

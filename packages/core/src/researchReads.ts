@@ -33,7 +33,7 @@ function unknownQuestion(reg: Registry, id: string, index: number): McpFieldProb
   const ids = [...reg.questions.values()].filter((q) => q.unit === unit).map((q) => q.id);
   return {
     path: `questions[${index}]`,
-    problem: `"${id}" is not a question id${ids.length ? `; \`${unit}\` has ${ids.join(", ")}` : `, and there is no unit \`${unit}\``}`,
+    problem: `"${id}" is not a research item id${ids.length ? `; \`${unit}\` has ${ids.join(", ")}` : `, and there is no unit \`${unit}\``}`,
   };
 }
 

@@ -493,7 +493,7 @@ export function pickCard(
   }
   if (!levels.size) {
     throw new McpToolError("INVALID_ARGUMENTS", {
-      fields: [{ path: "questions", problem: "none of these is a question an agent answers in this plan" }],
+      fields: [{ path: "questions", problem: "none of these is a research item an agent answers in this plan" }],
     });
   }
   return { card, levels };

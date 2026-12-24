@@ -375,11 +375,11 @@ export function cursorProblem(cursor: string, beside: "items" | "refs" | null): 
     return problem(
       beside === "refs"
         ? "continues a lookup, not a list of `refs`: send it without them"
-        : "belongs to a lookup this plan has not made for this question: send it with the `plan_id` and `question` it came with",
+        : "belongs to a lookup this plan has not made for this `question`: send it with the `plan_id` and `question` it came with",
     );
   }
   return beside === "items" && decodeCursor(cursor) !== null
-    ? problem("continues the list of everything fetched for this question: send it without `items`")
+    ? problem("continues the list of everything fetched for this `question`: send it without `items`")
     : UNKNOWN_CURSOR;
 }
 
@@ -2344,7 +2344,7 @@ export function querySelectionProblems(
     return [{ path: "refs", problem: "send either items to look up or refs of posts already returned, not both" }];
   }
   if (given.refs !== undefined && !hasTextRecords(question)) {
-    return [{ path: "refs", problem: `only texts have refs; use it with question ${textQuestions().join(" or ")}` }];
+    return [{ path: "refs", problem: `only texts have refs; use it with \`question\` ${textQuestions().join(" or ")}` }];
   }
   const names = given.items !== undefined || given.refs !== undefined || readLookupCursor(given.cursor) !== null;
   if (!names && !hasTextRecords(question)) {
@@ -2396,7 +2396,7 @@ export function readPosts(
         ? `no posts are in: the searches are still running or failed (\`auto_data\` in \`get_site_research\` says which). Search with \`${POSTS_QUESTION}\` instead`
         : question === COMPANY_POSTS_QUESTION
           ? `no posts are in: this plan does not collect them, or reading the accounts is still running or failed (\`auto_data\` in \`get_site_research\` says which). Read an account by its \`url\` with \`${POSTS_QUESTION}\` instead`
-          : "nothing was fetched for this question yet; send items to look up";
+          : "nothing was fetched for this `question` yet; send items to look up";
     throw new McpToolError("INVALID_ARGUMENTS", { fields: [{ path: "items", problem }] });
   }
   // Everything there is: a post that several searches found counts once, with all the comments read on it
@@ -2413,7 +2413,7 @@ export function readPosts(
   const indexOnly = shown.index !== undefined && !shown.records.length;
   const summary = [
     about ?? `${shown.total} texts fetched earlier for this site.`,
-    ...(indexOnly ? ["Pick the ones your questions need from `index` and read them by `refs`."] : []),
+    ...(indexOnly ? ["Pick the ones you need from `index` and read them by `refs`."] : []),
     ...(shown.untied ? [untiedNote(shown.untied)] : []),
   ].join(" ");
   return {
@@ -3052,7 +3052,7 @@ async function handleSaveTeardownReport(
   const ready = complete && !errors.length;
   if (ready) {
     const gaps = requirementGaps(required, coverage, notServed);
-    warnings.unshift(...openQuestionsReminder(reg, required.size, gaps, notServed));
+    warnings.unshift(...openQuestionsReminder(reg, gaps, notServed));
   }
   warnings.push(
     ...draftReminders(draft, {
@@ -6649,7 +6649,7 @@ async function handleSaveMyProject(
     args.matrix_columns.forEach((raw, idx) => {
       const q = String(raw);
       if (!reg.questions.has(q)) {
-        problems.push({ path: `matrix_columns[${idx}]`, problem: `unknown question id "${q}"` });
+        problems.push({ path: `matrix_columns[${idx}]`, problem: `unknown research item id "${q}"` });
       } else {
         matrixColumns!.push(q);
       }

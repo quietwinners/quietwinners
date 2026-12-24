@@ -3012,7 +3012,7 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
             version: 1,
             questionOverrides: { "traffic.visits": "ahrefs" },
           }),
-        /does not support question "traffic\.visits"/,
+        /does not support research item "traffic\.visits"/,
       );
       await assert.rejects(
         () =>
@@ -3353,7 +3353,7 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
           }),
         (err) => {
           assert.ok(err instanceof ProvidersConfigError);
-          assert.match(err.message, /"quietwinners" does not support question "pricing\.plans"/);
+          assert.match(err.message, /"quietwinners" does not support research item "pricing\.plans"/);
           return true;
         },
       );

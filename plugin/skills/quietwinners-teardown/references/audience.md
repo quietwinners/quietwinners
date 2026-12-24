@@ -2,7 +2,7 @@
 
 Quotes stay word for word. Write finding statements and sub-item answers in English by default.
 
-This unit covers five questions defining the real user base, job to be done, prior alternatives, payment motive, and buyer type: `audience.job`, `audience.replaced`, `audience.motive`, `audience.claimed_vs_actual`, and `audience.payer`. `find-a-direction` requires `audience.job@quick` and includes `audience.payer@quick` as free background context (recordable, not required to finish the plan); `full` deepens all five. Read existing findings via `get_site_research` (`detail: "findings"`, filtered by `units`) first, then inspect two to four pages across the homepage, pricing, community threads, and review profiles. Stop at `@quick` once the main question is answered from site research plus one or two pages; fill every sub-item with original-page evidence at `@deep`.
+This unit covers five research items defining the real user base, job to be done, prior alternatives, payment motive, and buyer type: `audience.job`, `audience.replaced`, `audience.motive`, `audience.claimed_vs_actual`, and `audience.payer`. `find-a-direction` requires `audience.job@quick` and includes `audience.payer@quick` as free background context (recordable, not required to finish the plan); `full` deepens all five. Read existing findings via `get_site_research` (`detail: "findings"`, filtered by `units`) first, then inspect two to four pages across the homepage, pricing, community threads, and review profiles. Stop at `@quick` once the main question is answered from site research plus one or two pages; fill every sub-item with original-page evidence at `@deep`.
 
 ## audience.job
 
