@@ -400,7 +400,8 @@ export function outdatedJudgments(
 
 /**
  * Judgments whose inputs are all in and that are not made yet, as `<question>@<level>`. Automatic data
- * that finished without an answer (`settledData`) no longer holds a judgment back.
+ * that finished without an answer (`settledData`) no longer holds a judgment back; data that is still
+ * being collected (`pendingData`) does.
  */
 export function readyJudgments(
   reg: Registry,
@@ -408,6 +409,7 @@ export function readyJudgments(
     required: Readonly<Record<string, LevelName>>;
     coverage: Pick<SiteResearchCoverage, "level">;
     settledData: ReadonlySet<string>;
+    pendingData?: ReadonlySet<string>;
     /** False when the server's runner reads no inputs (it records its judgments as unjudged). */
     serverReadsInputs?: boolean;
   },
@@ -420,7 +422,10 @@ export function readyJudgments(
     const needs = reg.rules.filter((r) => r.question === id && r.at <= level).flatMap((r) => r.targets);
     return needs.every(([target, l]) => has(target, l)) ? [id] : [];
   });
-  const served = judgmentsReadyToRun(reg, required, coverage, null, input.serverReadsInputs ?? true);
+  const served = judgmentsReadyToRun(reg, required, coverage, null, {
+    pending: input.pendingData,
+    inputsRequired: input.serverReadsInputs,
+  });
   const units = new Set<string>(served.map((j) => j.unit));
   const server = Object.keys(required).filter(
     (id) =>

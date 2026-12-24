@@ -106,10 +106,22 @@ import {
   judgmentReads,
   judgmentsReadyToRun,
   type JudgmentUnit,
-  missingInputs,
+  notJudged,
+  openInputs,
   plannedJudgmentQuestions,
   planJudgmentLevel,
+  withGaps,
 } from "./judgments.js";
+import {
+  alreadyReadLines,
+  collectedAccounts,
+  type LinkRead,
+  linkRead,
+  linksBeside,
+  postsOfAccount,
+  readLinks,
+  readNotes,
+} from "./linkReads.js";
 import {
   type McpNextStep,
   type McpNotice,
@@ -122,11 +134,21 @@ import {
   taskFailedOutcome,
 } from "./outcome.js";
 import { buildOverview, nextOverviewArgs, readMark } from "./overview.js";
-import { type CanonicalParams, canonicalParams, checkQueryItems, stableParamsJson } from "./params.js";
+import {
+  type CanonicalParams,
+  canonicalParams,
+  canRetry,
+  checkQueryItems,
+  isAutomatic,
+  queryKind,
+  retryHint,
+  stableParamsJson,
+} from "./params.js";
 import {
   agentQuestionCount,
   capRangeUnits,
   confirmPlanProblems,
+  dataQuestionUnits,
   type HostCaps,
   hostEffortMinutes,
   hostEffortTokens,
@@ -149,6 +171,7 @@ import {
   hasTextRecords,
   isCollectedPosts,
   isPostRef,
+  isQueryRef,
   listedValue,
   listPosts,
   postAnswer,
@@ -159,6 +182,7 @@ import {
   mentionsNotCovered,
   postPage,
   postsByRef,
+  type ReadNote,
   seenBefore,
   SITE_MENTIONS_QUESTION,
   textQuestions,
@@ -222,7 +246,9 @@ import {
 } from "./playbook/index.js";
 import type {
   AppendProjectLogInput,
+  CollectedSourceItem,
   CorePorts,
+  JudgmentRunResult,
   NewEvidenceInput,
   PlanTokenPayload,
   SavePrivatePlaybookResult,
@@ -434,6 +460,18 @@ function storedRecords(finding: StoredFinding): PostRecord[] {
 /** Every post, comment and other text the data questions have returned for a site. */
 function storedPosts(findings: readonly StoredFinding[]): PostRecord[] {
   return findings.filter((f) => hasTextRecords(f.question)).flatMap(storedRecords);
+}
+
+/** The links read for a site so far, from the lookups its findings keep. */
+function linksReadIn(findings: readonly StoredFinding[], now: Date): LinkRead[] {
+  return readLinks(
+    findings.flatMap((f) => {
+      if (f.question === COMPANY_POSTS_QUESTION) return collectedAccounts(f.value, storedRecords(f), f.asOf);
+      const url = f.question === POSTS_QUESTION && (f.extra?.params as CanonicalParams | undefined)?.url;
+      return url ? [linkRead(url, storedRecords(f), f.asOf)] : [];
+    }),
+    now,
+  );
 }
 
 function presentFinding(f: StoredFinding, reg: Registry, now: Date): Record<string, unknown> {
@@ -1123,71 +1161,26 @@ async function executeConfirmPlan(
         if (src.status === "reused") continue;
         const item = byQ.get(src.question);
         if (!item || item.status === "failed") {
-          const reason = item?.error ?? "source unavailable";
-          await ports.siteResearch.updatePlanSource(planId, src.question, {
-            status: "failed",
-            error: reason,
-          });
-          collected.set(src.question, collectedEntry(src.question, "failed", { note: reason }));
+          const note = failedSourceNote(reg, src.question, item);
+          await ports.siteResearch.updatePlanSource(planId, src.question, { status: "failed", error: note });
+          collected.set(src.question, collectedEntry(src.question, "failed", { note }));
           continue;
         }
-        const evRows = item.evidence?.length
-          ? await ports.siteResearch.storeEvidence(payload.host, item.evidence)
-          : [];
-        if (item.panel) {
-          await ports.siteResearch.savePanel(payload.host, item.panel.block, {
-            data: item.panel.data,
-            refs: evRows.map((e) => e.no),
-          });
-        }
-        if (item.visit) {
-          await ports.siteResearch.savePanel(payload.host, SITE_VISIT_PANEL, { data: item.visit, refs: [] });
-        }
-        const statusMap = {
-          ok: "supported",
-          not_found: "not_found",
-          not_applicable: "not_applicable",
-        } as const;
-        const texts = hasTextRecords(src.question) && !!item.records?.length;
-        await ports.siteResearch.writeFinding(payload.host, {
-          layer: "private",
-          findingId: dataFindingId(src.question, null),
-          question: src.question,
-          param: null,
-          level: "quick",
-          status: statusMap[item.status],
-          state: "valid",
-          claimType: item.status === "ok" ? (item.claimType ?? "verified") : null,
-          value: item.status === "ok" ? (item.value ?? null) : null,
-          statement: item.statement ?? `${src.question}: ${item.status}`,
-          subItems: null,
-          extra:
-            item.asOf || texts
-              ? {
-                  ...(item.asOf ? { data_as_of: item.asOf } : {}),
-                  ...(texts ? { records: item.records } : {}),
-                }
-              : null,
-          evidenceNos: evRows.map((e) => e.no),
-          source: "local",
-          planId,
-          assignmentId: null,
-          asOf: asOfToday,
-          registryVersion: reg.version,
-        });
-        await ports.siteResearch.updatePlanSource(planId, src.question, {
-          status: item.status,
-          asOf: asOfToday,
-          ...(item.note ? { error: item.note } : {}),
-        });
-        const charged = item.status === "ok" || item.status === "not_found" ? src.priceUnits : 0;
+        const booked = await bookCollected(
+          ports,
+          reg,
+          { id: planId, host: payload.host },
+          { ...item, status: item.status },
+          asOfToday,
+        );
+        const charged = isPaidFor(item) ? src.priceUnits : 0;
         spent += charged;
         // A source that answered "nothing found" still ran: the finding records not_found.
         collected.set(
           src.question,
           collectedEntry(src.question, item.status === "not_applicable" ? "not_applicable" : "ok", {
             units: charged,
-            evidenceId: evRows[0]?.no ?? null,
+            evidenceId: booked.evidenceNos[0] ?? null,
             note: item.note,
           }),
         );
@@ -1221,8 +1214,9 @@ async function executeConfirmPlan(
     const reason = error instanceof Error ? error.message : String(error);
     for (const src of planSources) {
       if (collected.has(src.question)) continue;
-      await ports.siteResearch.updatePlanSource(planId, src.question, { status: "failed", error: reason });
-      collected.set(src.question, collectedEntry(src.question, "failed", { note: reason }));
+      const note = failedSourceNote(reg, src.question, { error: reason });
+      await ports.siteResearch.updatePlanSource(planId, src.question, { status: "failed", error: note });
+      collected.set(src.question, collectedEntry(src.question, "failed", { note }));
     }
     await ports.siteResearch.updatePlan(planId, {
       status: "active",
@@ -1249,6 +1243,75 @@ async function executeConfirmPlan(
     next.push(nextStep("DISPATCH_CARDS", { site: payload.host, plan_id: planId }));
   }
   return okOutcome(responseValue, { next });
+}
+
+/** Why an automatic source has no answer, and how to have it fetched again where that can help. */
+function failedSourceNote(
+  reg: Registry,
+  question: string,
+  item: Pick<CollectedSourceItem, "error" | "final"> | undefined,
+): string {
+  const reason = (item?.error ?? "The source could not be reached").replace(/[.\s]*$/, ".");
+  return item?.final || !canRetry(reg, question) ? reason : `${reason} ${retryHint(question)}`;
+}
+
+/** An answer the source gave, "nothing found" included, is paid for; one that does not apply or did not come is not. */
+const isPaidFor = (item: Pick<CollectedSourceItem, "status">): boolean =>
+  item.status === "ok" || item.status === "not_found";
+
+/** Stores what an automatic source brought: its evidence, its data block, the finding and how the source fared. */
+async function bookCollected(
+  ports: CorePorts,
+  reg: Registry,
+  plan: Pick<StoredPlan, "id" | "host">,
+  item: CollectedSourceItem & { status: Exclude<CollectedSourceItem["status"], "failed"> },
+  asOfToday: string,
+): Promise<StoredFinding> {
+  const evRows = item.evidence?.length
+    ? await ports.siteResearch.storeEvidence(plan.host, item.evidence)
+    : [];
+  if (item.panel) {
+    await ports.siteResearch.savePanel(plan.host, item.panel.block, {
+      data: item.panel.data,
+      refs: evRows.map((e) => e.no),
+    });
+  }
+  if (item.visit) {
+    await ports.siteResearch.savePanel(plan.host, SITE_VISIT_PANEL, { data: item.visit, refs: [] });
+  }
+  const texts = hasTextRecords(item.question) && !!item.records?.length;
+  const finding = await ports.siteResearch.writeFinding(plan.host, {
+    layer: "private",
+    findingId: dataFindingId(item.question, null),
+    question: item.question,
+    param: null,
+    level: "quick",
+    status: item.status === "ok" ? "supported" : item.status,
+    state: "valid",
+    claimType: item.status === "ok" ? (item.claimType ?? "verified") : null,
+    value: item.status === "ok" ? (item.value ?? null) : null,
+    statement: item.statement ?? `${item.question}: ${item.status}`,
+    subItems: null,
+    extra:
+      item.asOf || texts
+        ? {
+            ...(item.asOf ? { data_as_of: item.asOf } : {}),
+            ...(texts ? { records: item.records } : {}),
+          }
+        : null,
+    evidenceNos: evRows.map((e) => e.no),
+    source: "local",
+    planId: plan.id,
+    assignmentId: null,
+    asOf: asOfToday,
+    registryVersion: reg.version,
+  });
+  await ports.siteResearch.updatePlanSource(plan.id, item.question, {
+    status: item.status,
+    asOf: asOfToday,
+    error: item.note ?? null,
+  });
+  return finding;
 }
 
 /** One automatic source in the finished collection task, as the contract gives it. */
@@ -1323,7 +1386,7 @@ async function handleGetSiteResearch(
   );
   const notTested = plan ? filteredReq(requirementFrom(plan.scope.not_tested), only) : new Map();
 
-  const notServed = plan ? await serverFailures(ports, reg, plan, coverage) : () => false;
+  const notServed = plan ? await serverFailures(ports, reg, plan) : () => false;
   const gaps = requirementGaps(target, coverage, notServed);
   const { answered, missing, failed, expired } = gaps;
   const planGaps = planTarget && only ? requirementGaps(planTarget, coverage, notServed) : gaps;
@@ -1484,6 +1547,7 @@ async function handleGetSiteResearch(
         next.push(nextStep("RECORD_MISSING_QUESTIONS", { plan_id: plan.id }));
       }
       const inputsRequired = !ports.judgmentRunner.unjudgedOnly;
+      const pending = new Set(sources.filter((s) => autoDataStatus(s) === "pending").map((s) => s.question));
       const planOpen = [...planGaps.missing.keys(), ...planGaps.expired.keys()];
       // A runner that reads no inputs could run at once; it is suggested once the plan's research
       // and hands-on questions are recorded, the order the skill follows.
@@ -1492,7 +1556,7 @@ async function handleGetSiteResearch(
         return kind === "research" || kind === "hands-on";
       });
       const suggestJudgments = inputsRequired || !researchOpen;
-      const readyJ = judgmentsReadyToRun(reg, plan.scope.required, coverage, only, inputsRequired);
+      const readyJ = judgmentsReadyToRun(reg, plan.scope.required, coverage, only, { pending, inputsRequired });
       const runnableReady: typeof readyJ = [];
       for (const item of readyJ) {
         const runs = await ports.siteResearch.countJudgmentRuns(plan.id, item.unit);
@@ -1511,7 +1575,7 @@ async function handleGetSiteResearch(
       }
       let hasPlanReadyJudgments = runnableReady.length > 0;
       if (!hasPlanReadyJudgments && only) {
-        for (const item of judgmentsReadyToRun(reg, plan.scope.required, coverage, null, inputsRequired)) {
+        for (const item of judgmentsReadyToRun(reg, plan.scope.required, coverage, null, { pending, inputsRequired })) {
           const runs = await ports.siteResearch.countJudgmentRuns(plan.id, item.unit);
           if (runs.succeeded < JUDGMENT_RUNS_LIMIT && runs.failed < JUDGMENT_FAILURES_LIMIT) {
             hasPlanReadyJudgments = true;
@@ -1647,6 +1711,7 @@ async function cardPack(
       (id) =>
         id in plan.scope.required || id in plan.scope.background || findings.some((f) => f.question === id),
     ),
+    already_read: alreadyReadLines(linksReadIn(findings, now), now),
     inputs: findings
       .filter((f) => inputs.has(f.question) && !own.has(f.question))
       .map((f) => asCardInput(presentFinding(f, reg, now))),
@@ -1674,7 +1739,6 @@ async function serverFailures(
   ports: CorePorts,
   reg: Registry,
   plan: StoredPlan,
-  coverage: Pick<SiteResearchCoverage, "level">,
 ): Promise<(question: string) => boolean> {
   const { failedHere } = await dataOutcomes(ports, plan);
   const answerable = await answerableData(ports, reg, Object.keys(plan.scope.required));
@@ -1683,10 +1747,9 @@ async function serverFailures(
     const runs = await ports.siteResearch.countJudgmentRuns(plan.id, unit);
     if (runs.succeeded >= JUDGMENT_RUNS_LIMIT || runs.failed >= JUDGMENT_FAILURES_LIMIT) judgments.add(unit);
   }
-  return failedOnServer(reg, plan.scope.required, coverage, {
+  return failedOnServer(reg, {
     data: (question) => failedHere.has(question) || !answerable(question),
     judgments,
-    inputsRequired: !ports.judgmentRunner.unjudgedOnly,
   });
 }
 
@@ -2186,7 +2249,7 @@ async function handleRecordFindings(
   const updatedFindings = (await ports.siteResearch.getFindings(plan.host)).filter((f) => f.state === "valid");
   const cov = coverageOf(reg, planFindings(plan, updatedFindings), now);
   const required = requirementFrom(plan.scope.required);
-  const { answered, missing } = requirementGaps(required, cov, await serverFailures(ports, reg, plan, cov));
+  const { answered, missing } = requirementGaps(required, cov, await serverFailures(ports, reg, plan));
   const own = openForCard(missing, plan.scope.cards, foldNotes(plan.scope.notes), card);
 
   const next: McpNextStep[] = [];
@@ -2363,12 +2426,13 @@ async function storeNotes(
 
 /**
  * What is wrong with how a call names what to read: new lookups, texts it already got by their numbers,
- * or the next page of a lookup by its cursor. With none of them, a question with text records gives
- * everything it brought so far.
+ * the next page of a lookup by its cursor, or an automatic source to fetch again. With none of them, a
+ * question with text records gives everything it brought so far.
  */
 export function querySelectionProblems(
+  reg: Registry,
   question: string,
-  given: { items: unknown; refs: unknown; cursor?: unknown },
+  given: { items?: unknown; refs?: unknown; cursor?: unknown; retry?: unknown },
 ): Array<{ path: string; problem: string }> {
   if (given.items !== undefined && given.refs !== undefined) {
     return [{ path: "refs", problem: "send either items to look up or refs of posts already returned, not both" }];
@@ -2376,19 +2440,34 @@ export function querySelectionProblems(
   if (given.refs !== undefined && !hasTextRecords(question)) {
     return [{ path: "refs", problem: `only texts have refs; use it with \`question\` ${textQuestions().join(" or ")}` }];
   }
+  if (isRetry(given)) {
+    if (canRetry(reg, question)) return [];
+    const problem = isAutomatic(reg, question)
+      ? `\`${question}\` is settled when the plan is confirmed and not fetched again`
+      : `\`${question}\` is looked up item by item: send its \`items\` again instead`;
+    return [{ path: "retry", problem }];
+  }
   const names = given.items !== undefined || given.refs !== undefined || readLookupCursor(given.cursor) !== null;
   if (!names && !hasTextRecords(question)) {
     // Nothing of such a question is listed as a whole, so a cursor that names no lookup is a broken one
-    return [given.cursor === undefined ? { path: "items", problem: "required" } : UNKNOWN_CURSOR];
+    if (given.cursor !== undefined) return [UNKNOWN_CURSOR];
+    const problem = canRetry(reg, question)
+      ? `nothing to list: the answer is in \`get_site_research\`. If the source failed, send \`retry\` true to have it fetched again${queryKind(reg, question) ? "; if it matched the wrong page or account, send `items` with the right one" : ""}`
+      : "required";
+    return [{ path: "items", problem }];
   }
   return [];
 }
+
+/** Whether a call asks for an automatic source once more; next to lookups, refs or a cursor `retry` says nothing. */
+export const isRetry = (given: { items?: unknown; refs?: unknown; cursor?: unknown; retry?: unknown }): boolean =>
+  given.retry === true && given.items === undefined && given.refs === undefined && given.cursor === undefined;
 
 /** One page of a search's posts as a result item carries them. */
 export function shownPosts(
   records: readonly PostRecord[],
   params: Readonly<Record<string, unknown>>,
-  page: { from: number; limit?: number; maxChars?: number },
+  page: { from: number; limit?: number; maxChars?: number; readBefore?: ReadNote },
 ): Record<string, unknown> {
   const shown = postPage(records, { ...page, index: true });
   const notCovered = mentionsNotCovered(params, records.length);
@@ -2406,6 +2485,27 @@ export function shownPosts(
 const untiedNote = (count: number): string =>
   `${count === 1 ? "1 of the posts has nothing that ties it to this site: `next_cursor` lists it." : `${count} of the posts have nothing that ties them to this site: \`next_cursor\` lists those.`} Look there for rivals and the need behind the product, not for what people say about this site.`;
 
+/** Where the automatic source of a question stands while it has no answer; `note` says why it failed. */
+export type AutomaticSourceState = { status: "pending" } | { status: "failed"; note: string };
+
+/** Why a question has no texts to list, and what gets some. */
+function nothingFetched(question: string, source: AutomaticSourceState | null): string {
+  // What brings texts in the meantime, or where the plan does not collect them by itself
+  const instead =
+    question === SITE_MENTIONS_QUESTION
+      ? `search with \`${POSTS_QUESTION}\``
+      : question === COMPANY_POSTS_QUESTION
+        ? `read an account by its \`url\` with \`${POSTS_QUESTION}\``
+        : "send `items` to look up";
+  if (source?.status === "pending") {
+    return `\`${question}\` is still being collected: ask again in a minute`;
+  }
+  if (source) return `\`${question}\` was fetched and failed. ${source.note} Or ${instead}`;
+  return isCollectedPosts(question)
+    ? `this plan does not collect \`${question}\`: ${instead}`
+    : `nothing was fetched for \`${question}\` yet; ${instead}`;
+}
+
 /**
  * The result item for texts a site's queries already brought: the ones with these numbers, or all of
  * them, which for many posts is their index alone.
@@ -2415,19 +2515,23 @@ export function readPosts(
   refs: readonly string[] | null,
   /** Without `from`, the first page. */
   page: { from?: number; limit?: number },
-  /** The question asked; with `about`, what its own answer says, when its texts came from one lookup. */
-  asked: { question: string; about?: string | null },
+  asked: {
+    question: string;
+    /** What the question's own answer says, when its texts came from one lookup. */
+    about?: string | null;
+    /** How the automatic source of the question stands, when nothing of it is in. */
+    source?: AutomaticSourceState | null;
+    /** The links read for the site so far, see `readLinks`. */
+    links?: readonly LinkRead[];
+    now?: Date;
+  },
 ): Record<string, unknown> {
-  const { question, about } = asked;
+  const { question, about, links = [], now = new Date() } = asked;
   // An answer that found nothing is still an answer
   if (!refs && !posts.length && !about) {
-    const problem =
-      question === SITE_MENTIONS_QUESTION
-        ? `no posts are in: the searches are still running or failed (\`auto_data\` in \`get_site_research\` says which). Search with \`${POSTS_QUESTION}\` instead`
-        : question === COMPANY_POSTS_QUESTION
-          ? `no posts are in: this plan does not collect them, or reading the accounts is still running or failed (\`auto_data\` in \`get_site_research\` says which). Read an account by its \`url\` with \`${POSTS_QUESTION}\` instead`
-          : "nothing was fetched for this `question` yet; send items to look up";
-    throw new McpToolError("INVALID_ARGUMENTS", { fields: [{ path: "items", problem }] });
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [{ path: "items", problem: nothingFetched(question, asked.source ?? null) }],
+    });
   }
   // Everything there is: a post that several searches found counts once, with all the comments read on it
   const { records, unknown } = postsByRef(posts, refs);
@@ -2439,7 +2543,13 @@ export function readPosts(
       })),
     });
   }
-  const shown = refs ? postPage(records, page) : listPosts(records, page);
+  const readBefore = readNotes(links);
+  const isWholeQuery = refs?.some(isQueryRef);
+  const shown = refs && !isWholeQuery
+    ? postPage(records, { ...page, readBefore })
+    : listPosts(records, { ...page, readBefore });
+  // Their own lines say so for the posts listed here
+  const beside = page.from ? [] : alreadyReadLines(linksBeside(links, records), now);
   const indexOnly = shown.index !== undefined && !shown.records.length;
   const summary = [
     about ?? `${shown.total} texts fetched earlier for this site.`,
@@ -2452,6 +2562,7 @@ export function readPosts(
     charged_credits: 0,
     evidence_id: null,
     summary,
+    ...(beside.length ? { already_read: beside } : {}),
     ...(shown.index ? { index: shown.index } : {}),
     records: shown.records,
     ...(shown.notShown.length ? { not_shown: shown.notShown } : {}),
@@ -2459,6 +2570,169 @@ export function readPosts(
     next_cursor: shown.next === null ? null : encodeCursor(shown.next),
     error_code: null,
   };
+}
+
+/** Stops a paid step that would take the plan past its cap, with the code that raises it once the user agrees. */
+async function stayWithinCap(ports: CorePorts, plan: StoredPlan, units: number): Promise<void> {
+  if (plan.spentUnits + units <= plan.maxUnits) return;
+  const proposed = proposedCapUnits(plan.maxUnits, units);
+  const cap = await ports.billing.issueCapCode(plan.id, proposed, ports.clock.now());
+  await ports.siteResearch.updatePlan(plan.id, { status: "awaiting_budget" });
+  throw new McpToolError(
+    "PLAN_CAP_REACHED",
+    {
+      plan_id: plan.id,
+      spent_credits: credits(plan.spentUnits),
+      max_credits: credits(plan.maxUnits),
+      proposed_max_credits: credits(proposed),
+      confirm_code: cap.code,
+      confirm_code_expires_at: cap.expiresAt.toISOString(),
+    },
+    [
+      nextStep("RAISE_CAP_AFTER_USER_AGREES", {
+        plan_id: plan.id,
+        action: "raise_cap",
+        confirm_code: cap.code,
+      }),
+    ],
+  );
+}
+
+/** Where the automatic source of a question stands in a plan while it has no answer; null when it is in or not asked for. */
+async function automaticSourceState(
+  ports: CorePorts,
+  plan: Pick<StoredPlan, "id">,
+  question: string,
+): Promise<AutomaticSourceState | null> {
+  const source = (await ports.siteResearch.getPlanSources(plan.id)).find((s) => s.question === question);
+  const status = source && AUTO_DATA_STATUS[source.status];
+  if (status === "pending") return { status };
+  return status === "failed" ? { status, note: source!.error ?? "The source could not be reached." } : null;
+}
+
+/** An automatic source as it stands after it was asked for again. */
+interface FetchedAgain {
+  /** The answer it has now, from this call or from an earlier one that got through first. */
+  finding: StoredFinding | null;
+  /** Whether this call fetched that answer. */
+  isNew: boolean;
+  /** Units charged for it in this call. */
+  units: number;
+  /** Why it still has no answer. */
+  note?: string;
+}
+
+/**
+ * Fetches automatic sources of a plan once more, the way confirming the plan did, and books what comes
+ * back. An answer costs what the plan was quoted for that source and stays within its cap; a source
+ * that fails again costs nothing. Calls for one plan wait for each other, so that a source several of
+ * them miss is fetched and paid for once.
+ */
+async function fetchAgain(
+  ports: CorePorts,
+  reg: Registry,
+  planId: string,
+  questions: readonly string[],
+): Promise<Map<string, FetchedAgain>> {
+  return oneAtATime(ports, `${planId} automatic sources`, async () => {
+    const plan = await ports.siteResearch.findPlanById(planId);
+    if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
+    if (!isOpenPlanStatus(plan.status)) throw planEnded(plan);
+    const now = ports.clock.now();
+    const known = planFindings(
+      plan,
+      (await ports.siteResearch.getFindings(plan.host)).filter((f) => f.state === "valid"),
+    );
+    const out = new Map<string, FetchedAgain>();
+    for (const question of questions) {
+      const finding = known.find((f) => f.question === question && findingIsFresh(reg, f, now));
+      if (finding) out.set(question, { finding, isNew: false, units: 0 });
+    }
+    const open = questions.filter((question) => !out.has(question));
+    if (!open.length) return out;
+
+    const sources = new Map((await ports.siteResearch.getPlanSources(plan.id)).map((s) => [s.question, s]));
+    const prices = await ports.billing.priceList(reg);
+    const priceOf = (question: string) => {
+      const source = sources.get(question);
+      return source && source.status !== "reused" ? source.priceUnits : dataQuestionUnits(reg, prices, question);
+    };
+    await stayWithinCap(
+      ports,
+      plan,
+      open.reduce((sum, question) => sum + priceOf(question), 0),
+    );
+    const visit = (await ports.siteResearch.getPanels(plan.host))[SITE_VISIT_PANEL]?.data as SiteVisit | undefined;
+    const { items } = await ports.dataFetcher.collectAuto(requireSite(plan.host), open, { visit: visit ?? null });
+    let spent = 0;
+    for (const question of open) {
+      const item = items.find((i) => i.question === question);
+      if (!item || item.status === "failed") {
+        const note = failedSourceNote(reg, question, item);
+        await ports.siteResearch.updatePlanSource(plan.id, question, { status: "failed", error: note });
+        out.set(question, { finding: null, isNew: false, units: 0, note });
+        continue;
+      }
+      const finding = await bookCollected(
+        ports,
+        reg,
+        plan,
+        { ...item, status: item.status },
+        now.toISOString().slice(0, 10),
+      );
+      const units = isPaidFor(item) ? priceOf(question) : 0;
+      if (units > 0) await ports.billing.charge(plan.id, units, `again:${plan.id}:${question}:${finding.version}`);
+      spent += units;
+      out.set(question, { finding, isNew: true, units });
+    }
+    if (spent > 0) await ports.siteResearch.updatePlan(plan.id, { spentUnits: plan.spentUnits + spent });
+    return out;
+  });
+}
+
+/** The reply to `retry`: the source as it stands now, in the shape of a lookup. */
+async function retriedSource(
+  ports: CorePorts,
+  reg: Registry,
+  plan: StoredPlan,
+  question: string,
+  limit: number | undefined,
+): Promise<McpToolOutcome> {
+  if (!(question in plan.scope.required || question in plan.scope.background)) {
+    throw new McpToolError("QUESTION_NOT_IN_PLAN", { question });
+  }
+  const state = await automaticSourceState(ports, plan, question);
+  if (state?.status === "pending") await getInFlightConfirms(ports).get(plan.tokenJti)?.catch(() => undefined);
+  const { finding, isNew, units, note } = (await fetchAgain(ports, reg, plan.id, [question])).get(question)!;
+  const after = (await ports.siteResearch.findPlanById(plan.id))!;
+  const records = finding ? storedRecords(finding) : [];
+  const listed = finding && hasTextRecords(question) && records.length
+    ? readPosts(records, null, { limit }, { question, about: finding.statement })
+    : { summary: finding?.statement ?? note, records: [], total_records: 0, next_cursor: null };
+  return okOutcome(
+    {
+      status: "done",
+      plan_id: plan.id,
+      question,
+      results: [
+        {
+          ...listed,
+          item: {},
+          status: !finding ? "failed" : isNew ? "ok" : "cached",
+          charged_credits: credits(units),
+          evidence_id: finding?.evidenceNos[0] ?? null,
+          error_code: finding ? null : "SOURCE_UNAVAILABLE",
+        },
+      ],
+      charged_credits: credits(units),
+      plan: {
+        spent_credits: credits(after.spentUnits),
+        max_credits: credits(after.maxUnits),
+        items_used: finding ? 1 : 0,
+      },
+    },
+    isNew ? {} : { notices: [notice(finding ? "CACHED_RESULT" : "PARTIAL_FAILURE")] },
+  );
 }
 
 async function handleQueryDataSource(
@@ -2470,7 +2744,7 @@ async function handleQueryDataSource(
   const question = String(args.question ?? "");
   const rawItems = (Array.isArray(args.items) ? args.items : []) as Array<Record<string, unknown>>;
   const refs = Array.isArray(args.refs) ? args.refs.map(String) : null;
-  const selection = querySelectionProblems(question, { items: args.items, refs: args.refs, cursor: args.cursor });
+  const selection = querySelectionProblems(reg, question, args);
   if (selection.length) throw new McpToolError("INVALID_ARGUMENTS", { fields: selection });
 
   const plan = await ports.siteResearch.findPlanById(planId);
@@ -2490,6 +2764,8 @@ async function handleQueryDataSource(
     throw new McpToolError("INVALID_ARGUMENTS", { fields: paramProblems });
   }
 
+  if (isRetry(args)) return retriedSource(ports, reg, plan, question, args.limit as number | undefined);
+
   if (args.items === undefined && !lookup) {
     const findings = await ports.siteResearch.getFindings(plan.host);
     // A number names a text whichever query brought it, one asked again since included; without
@@ -2497,11 +2773,21 @@ async function handleQueryDataSource(
     const own = findings.filter((f) => f.state === "valid" && f.question === question);
     const posts = storedPosts(refs ? findings : own);
     const about = !refs && isCollectedPosts(question) ? own[0]?.statement : null;
+    const source = refs || posts.length ? null : await automaticSourceState(ports, plan, question);
+    const now = ports.clock.now();
+    const links = linksReadIn(findings.filter((f) => f.state === "valid"), now);
     return okOutcome({
       status: "done",
       plan_id: plan.id,
       question,
-      results: [readPosts(posts, refs, { from: offset, limit: args.limit as number | undefined }, { question, about })],
+      results: [
+        readPosts(
+          posts,
+          refs,
+          { from: offset, limit: args.limit as number | undefined },
+          { question, about, source, links, now },
+        ),
+      ],
       charged_credits: 0,
       plan: { spent_credits: credits(plan.spentUnits), max_credits: credits(plan.maxUnits), items_used: 0 },
     });
@@ -2533,6 +2819,11 @@ async function handleQueryDataSource(
   const storedFindings = held.filter((f) => f.state === "valid" && f.question === question);
   // The addresses of every post here so far, to say how many of them a search brings again
   const known = new Set(question === POSTS_QUESTION ? storedPosts(held).map((post) => String(post.url)) : []);
+  const links = linksReadIn(held.filter((f) => f.state === "valid"), now);
+  const readBefore = readNotes(links);
+  // Whoever counts an account's followers often wants its posts next
+  const besideSummary = (summary: string, { url }: Readonly<CanonicalParams>) =>
+    [summary, question !== POSTS_QUESTION && url ? postsOfAccount(links, url) : null].filter(Boolean).join(" ");
   const answered = new Map(
     storedFindings
       .filter((f) => f.planId === plan.id && Array.isArray(f.extra?.records))
@@ -2549,29 +2840,7 @@ async function handleQueryDataSource(
   const prices = await ports.billing.priceList(reg);
   const unitPrice = qInfo.cost === "free" || qInfo.cost === "host" ? 0 : (prices.data[question] ?? 0);
   const estUnits = unitPrice * freshItems.length;
-  if (plan.spentUnits + estUnits > plan.maxUnits) {
-    const proposed = proposedCapUnits(plan.maxUnits, estUnits);
-    const cap = await ports.billing.issueCapCode(plan.id, proposed, now);
-    await ports.siteResearch.updatePlan(plan.id, { status: "awaiting_budget" });
-    throw new McpToolError(
-      "PLAN_CAP_REACHED",
-      {
-        plan_id: plan.id,
-        spent_credits: credits(plan.spentUnits),
-        max_credits: credits(plan.maxUnits),
-        proposed_max_credits: credits(proposed),
-        confirm_code: cap.code,
-        confirm_code_expires_at: cap.expiresAt.toISOString(),
-      },
-      [
-        nextStep("RAISE_CAP_AFTER_USER_AGREES", {
-          plan_id: plan.id,
-          action: "raise_cap",
-          confirm_code: cap.code,
-        }),
-      ],
-    );
-  }
+  await stayWithinCap(ports, plan, estUnits);
 
   const site = requireSite(plan.host);
   const fetched = freshItems.length
@@ -2589,6 +2858,7 @@ async function handleQueryDataSource(
           from: page.from,
           limit: args.limit as number | undefined,
           maxChars,
+          ...(params.query ? { readBefore } : {}),
         })
       : {
           records: records.slice(page.from, end),
@@ -2682,7 +2952,7 @@ async function handleQueryDataSource(
       status: resultStatus,
       charged_credits: credits(item.chargedUnits ?? 0),
       evidence_id: evidenceId,
-      summary: item.summary,
+      summary: besideSummary(item.summary, item.params),
       ...(again ? { seen_before: again } : {}),
       ...paged(records, item.params, resultStatus === "ok" || resultStatus === "cached"),
       error_code: item.errorCode,
@@ -2731,7 +3001,7 @@ async function handleRunSiteJudgment(
   const levelName = String(args.level ?? "quick") as LevelName;
   const level: Level = levelName === "deep" ? 2 : 1;
 
-  const plan = await ports.siteResearch.findPlanById(planId);
+  let plan = await ports.siteResearch.findPlanById(planId);
   if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
   if (!isOpenPlanStatus(plan.status)) throw planEnded(plan);
 
@@ -2742,19 +3012,28 @@ async function handleRunSiteJudgment(
   }
 
   const now = ports.clock.now();
-  const findings = planFindings(
-    plan,
-    (await ports.siteResearch.getFindings(plan.host)).filter((f) => f.state === "valid"),
-  );
-  const coverage = coverageOf(reg, findings, now);
-  const missing = missingInputs(reg, judgmentInputs(reg, judgment, level), coverage);
-  // A runner that only records unjudged findings does not read the inputs, so missing ones do not block it.
-  if (missing.length && !ports.judgmentRunner.unjudgedOnly) {
-    throw new McpToolError(
-      "JUDGMENT_INPUTS_MISSING",
-      { missing },
-      [nextStep("RECORD_MISSING_QUESTIONS", { plan_id: plan.id })],
-    );
+  const current = async (of: StoredPlan) =>
+    planFindings(of, (await ports.siteResearch.getFindings(of.host)).filter((f) => f.state === "valid"));
+  const needed = judgmentInputs(reg, judgment, level);
+  const openOf = (list: readonly StoredFinding[]) => openInputs(reg, needed, coverageOf(reg, list, now));
+  let findings = await current(plan);
+  let gaps: string[] = [];
+  // A runner that only records unjudged findings does not read the inputs, so missing ones do not matter to it.
+  if (!ports.judgmentRunner.unjudgedOnly) {
+    const { agent, automatic } = openOf(findings);
+    if (agent.length) {
+      throw new McpToolError("JUDGMENT_INPUTS_MISSING", { missing: agent }, [
+        nextStep("RECORD_MISSING_QUESTIONS", { plan_id: plan.id }),
+      ]);
+    }
+    if (automatic.length) {
+      // Only the server can bring these. What fails once more is left out, and the judgment says so.
+      await getInFlightConfirms(ports).get(plan.tokenJti)?.catch(() => undefined);
+      await fetchAgain(ports, reg, plan.id, automatic);
+      plan = (await ports.siteResearch.findPlanById(plan.id))!;
+      findings = await current(plan);
+      gaps = openOf(findings).automatic;
+    }
   }
 
   const reads = judgmentReads(reg, judgment, level);
@@ -2794,15 +3073,34 @@ async function handleRunSiteJudgment(
     ports.siteResearch.getPanels(plan.host),
   ]);
   const site = requireSite(plan.host);
-  const result = await ports.judgmentRunner.runJudgment({
-    site,
-    planId: plan.id,
-    judgment,
-    level: levelName,
-    inputs: relevantInputs,
-    evidence,
-    panels,
-  });
+  // With nothing at all to go by there is nothing to run, and nothing to pay for
+  const result: JudgmentRunResult =
+    gaps.length && !relevantInputs.length
+      ? {
+          status: "not_applicable",
+          findings: notJudged(reg, plannedJudgmentQuestions(reg, plan.scope.required, judgment), gaps).map(
+            ({ question, statement }) => ({
+              question,
+              param: null,
+              level: levelName,
+              status: "uncertain",
+              claimType: null,
+              value: null,
+              statement,
+              evidenceNos: [],
+            }),
+          ),
+        }
+      : await ports.judgmentRunner.runJudgment({
+          site,
+          planId: plan.id,
+          judgment,
+          level: levelName,
+          inputs: relevantInputs,
+          evidence,
+          panels,
+          gaps,
+        });
 
   if (result.status === "unavailable") {
     await ports.siteResearch.recordJudgmentRun({
@@ -2829,7 +3127,7 @@ async function handleRunSiteJudgment(
       state: "valid",
       claimType: f.claimType,
       value: f.value,
-      statement: f.statement,
+      statement: withGaps(reg, f, level, gaps),
       subItems: null,
       extra: { ...(f.extra ?? {}), inputs_sha: inputsSha },
       evidenceNos: f.evidenceNos,
@@ -3061,7 +3359,7 @@ async function handleSaveTeardownReport(
 
   const required = requirementFrom(plan.scope.required);
   const coverage = coverageOf(reg, planFindings(plan, validFindings), now);
-  const notServed = await serverFailures(ports, reg, plan, coverage);
+  const notServed = await serverFailures(ports, reg, plan);
 
   const warnings: DraftProblem[] = [
     ...namedPaths(draft, lengthCheck.soft),

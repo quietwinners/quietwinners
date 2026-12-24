@@ -199,7 +199,7 @@ describe("self-hosted data providers in teardowns", () => {
       // HOME is the test folder, so the providers.json this server reads shows as ~/providers.json.
       // The example entry names the first built-in provider that would answer.
       const where = (vars, id) =>
-        `in \`~/providers\\.json\` \\(for example \`\\{"version": 1, "byok": \\{"${id}": \\{"enabled": true, "apiKey": "\\.\\.\\."\\}\\}\\}\`\\) or on the Settings page of the local viewer \\(start it with \`quietwinners serve\`\\), which apply to the next call, or as an environment variable of this server \\(${vars}\\), which applies once the server restarts\\. Then plan the site again to collect it\\.`;
+        `in \`~/providers\\.json\` \\(for example \`\\{"version": 1, "byok": \\{"${id}": \\{"enabled": true, "apiKey": "\\.\\.\\."\\}\\}\\}\`\\) or on the Settings page of the local viewer \\(start it with \`quietwinners serve\`\\), which apply to the next call, or as an environment variable of this server \\(${vars}\\), which applies once the server restarts\\. To have it fetched again, call \`query_data_source\``;
       const expectations = {
         "traffic.visits": new RegExp(`Add a key for Similarweb or Quiet Winners data ${where("`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`", "similarweb")}`),
         "traffic.channels": new RegExp(`Add a key for Similarweb or Quiet Winners data ${where("`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`", "similarweb")}`),

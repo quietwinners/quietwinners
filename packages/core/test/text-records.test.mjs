@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  defaultRegistry,
   appReviewsAnswer,
   canonicalParams,
   hackerNewsSearchUrl,
@@ -16,6 +17,8 @@ import {
   textQuestions,
   youtubeVideoId,
 } from "../dist/index.js";
+
+const reg = defaultRegistry();
 
 const VIDEO = "https://www.youtube.com/watch?v=DXXhDS9tc00";
 const video = {
@@ -160,7 +163,7 @@ describe("asking for people's words", () => {
   });
 
   it("takes items or refs, or neither to read what is already there", () => {
-    const problems = (question, given) => querySelectionProblems(question, given).map((p) => p.path);
+    const problems = (question, given) => querySelectionProblems(reg, question, given).map((p) => p.path);
     assert.deepEqual(problems("store.reviews", {}), []);
     assert.deepEqual(problems("store.reviews", { refs: ["s1-1"] }), []);
     assert.deepEqual(problems("store.reviews", { items: [{}], refs: ["s1-1"] }), ["refs"]);

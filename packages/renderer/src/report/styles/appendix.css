@@ -37,13 +37,18 @@
   font-size: 14.5px;
 }
 
-/* Of a long post the list shows how it begins, about 1,000 characters. Its number opens all of it. */
-.rq-src-trail .rq-pop-quote {
+/* Of a long post the list shows how it begins, about 1,000 characters: its number opens all of it.
+   With every page under one another nothing opens, so there the list has it whole, paragraphs and all. */
+.rq-src-trail .rq-pop-quote:not(.rq-flat *) {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 13;
   line-clamp: 13;
+}
+
+.rq-flat .rq-src-trail .rq-pop-quote[data-post] {
+  white-space: pre-line;
 }
 
 /* What the research left open */
