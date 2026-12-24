@@ -192,7 +192,6 @@ export function toSiteResearchData(params: {
       preset: p.mode,
       status: p.status,
       createdAt: p.createdAt,
-      questionCount: Object.keys(p.scope.required).length,
     })),
     teardowns: params.teardowns.map((t) => ({
       id: t.id,

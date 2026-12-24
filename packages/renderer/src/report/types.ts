@@ -151,16 +151,14 @@ export interface DataBlock {
 export interface SavedDetails {
   /** `YYYY-MM-DD` */
   date: string;
-  answered: number;
-  total: number;
 }
 
 export interface ReportGaps {
-  /** Questions nobody answered, worded in the report's language. */
+  /** Research items nobody covered, by name in the report's language. */
   missing: string[];
-  /** Questions whose data could not be retrieved, worded the same way. That is not "looked and found nothing". */
+  /** Research items whose data could not be retrieved, named the same way. That is not "looked and found nothing". */
   failed: string[];
-  /** Questions whose answer was out of date when the report was saved, worded the same way. */
+  /** Research items whose answer was out of date when the report was saved, named the same way. */
   expired: string[];
   /** The product was not tried out, because the agent had no browser. */
   untested: boolean;

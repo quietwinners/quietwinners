@@ -616,7 +616,7 @@ test("gaps are named once, and a teardown without any has none", () => {
     expired: ["pricing.plans@deep"],
   };
   assert.deepEqual(teardownCoverage(coverage, "2026-12-22T05:47:34.702Z", "en"), {
-    saved: { date: "2026-12-22", answered: 94, total: 96 },
+    saved: { date: "2026-12-22" },
     gaps: {
       // A question newer than this package still reads as words
       missing: ["Monthly visits", "Ease of building", "made up one"],

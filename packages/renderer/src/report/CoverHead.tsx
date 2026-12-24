@@ -1,33 +1,61 @@
-import { Fragment } from "react";
+import { Fragment, useId, useState } from "react";
 
 import { RichText } from "./Citations.js";
 import { CiteScope } from "./CiteScope.js";
 import { coverTitle, formatDate } from "./coverModel.js";
 import { reportText } from "./lib/copy.js";
-import { formatDecimal, writingScript } from "./lib/format.js";
+import { formatList, writingScript } from "./lib/format.js";
 import { useReport } from "./ReportContext.js";
 import { SiteHead } from "./SiteHead.js";
-import type { SavedDetails } from "./types.js";
-import type { ReportLocale } from "./vocab.js";
+import type { ReportGaps } from "./types.js";
 
-/** When the report was saved, and how many of the planned questions its research answered. */
-function savedLine({ date, answered, total }: SavedDetails, locale: ReportLocale): string {
+// Names that stay when a long list folds. One more is not worth a button.
+const SHOWN_GAPS = 4;
+
+/**
+ * What the report lacks, by name; the appendix says why. An answer that was out of date when the
+ * report was saved is still in it, so only the appendix lists those.
+ */
+function CoverGaps({ gaps: { missing, failed, untested } }: { gaps: ReportGaps }) {
+  const { locale, flat } = useReport();
   const t = reportText(locale);
-  return [
-    t("Saved {date}", { date: formatDate(date, locale) }),
-    total > 0
-      ? t("{answered} of {total} questions answered", {
-          count: total,
-          answered: formatDecimal(answered, locale),
-          total: formatDecimal(total, locale),
-        })
-      : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const names = [...new Set([...missing, ...failed])];
+  const foldable = !flat && names.length > SHOWN_GAPS + 1;
+  const items =
+    foldable && !open
+      ? `${formatList(names.slice(0, SHOWN_GAPS), locale, "plain")}…`
+      : formatList(names, locale, "plain");
+  return (
+    <>
+      {names.length > 0 && (
+        <p className="rq-byline">
+          <span id={id}>{t("{count} items not covered: {items}", { count: names.length, items })}</span>
+          {foldable && (
+            <button
+              type="button"
+              className="rq-byline-more"
+              aria-expanded={open}
+              aria-controls={id}
+              onClick={() => setOpen(!open)}
+            >
+              {open ? t("Show less") : t("Show all")}
+            </button>
+          )}
+        </p>
+      )}
+      {untested && (
+        <p className="rq-byline">{t("Hands-on testing was skipped because your AI had no browser.")}</p>
+      )}
+    </>
+  );
 }
 
-/** Top of the overview: title, tagline, what the site is, and how recent the data is. */
+/**
+ * Top of the overview: title, tagline, what the site is, how recent the data is, and what the report
+ * lacks.
+ */
 export function CoverHead() {
   const { report, locale } = useReport();
   const t = reportText(locale);
@@ -61,9 +89,10 @@ export function CoverHead() {
       )}
       <p className="rq-byline">
         {report.saved
-          ? savedLine(report.saved, locale)
+          ? t("Saved {date}", { date: formatDate(report.saved.date, locale) })
           : t("Data as of {date}", { date: formatDate(report.run_date, locale) })}
       </p>
+      {report.gaps && <CoverGaps gaps={report.gaps} />}
     </header>
   );
 }
