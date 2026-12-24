@@ -37,6 +37,15 @@
   font-size: 14.5px;
 }
 
+/* Of a long post the list shows how it begins, about 1,000 characters. Its number opens all of it. */
+.rq-src-trail .rq-pop-quote {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 13;
+  line-clamp: 13;
+}
+
 /* What the research left open */
 .rq-gaps {
   color: var(--rq-ink-2);

@@ -4,7 +4,7 @@ import { isPostRef } from "./posts.js";
 import type { QuestionInfo } from "./registry.js";
 import { LEVEL_RANK } from "./registry.js";
 import type { McpFieldProblem } from "./schema.js";
-import { answerFormatProblems, SEND_ALONE } from "./takeWhatFits.js";
+import { answerFormatProblems, asJsonText } from "./takeWhatFits.js";
 
 export type FindingStatus = "supported" | "uncertain" | "refuted" | "not_found" | "not_applicable";
 export type ClaimType = "verified" | "self_reported" | "estimated";
@@ -170,7 +170,7 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
       method ||= !ctx.lostSubItems;
       add(
         ".sub_items",
-        `a deep answer needs every sub-item; missing ${missing.join(", ")}${ctx.lostSubItems ? `. The list arrived without its content: send this finding again ${SEND_ALONE}` : ""}`,
+        `a deep answer needs every sub-item; missing ${missing.join(", ")}${ctx.lostSubItems ? `. The list arrived without its content: ${asJsonText("sub_items")}` : ""}`,
       );
     }
   }

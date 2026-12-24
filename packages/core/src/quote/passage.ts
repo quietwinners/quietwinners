@@ -1,6 +1,6 @@
 // Locates a quote on a page, and when the wording differs, finds the passage it was most likely
 // copied from, so the caller can offer the exact page text instead of asking for another retype.
-import { findQuote } from "./match.js";
+import { findQuote, needle, splitEllipsisSegments } from "./match.js";
 import { type NormOffsetsResult, normWithOffsets, sourceWithOffsets } from "./textnorm.js";
 
 interface Token {
@@ -105,8 +105,8 @@ function passageText(page: QuotablePage, first: number, last: number): string {
   return originalText(page.text, page.haystack, tokens[first]!.start, end);
 }
 
-/** Start of a run of page tokens equal to all of `wanted`, or -1. */
-function findRun(page: QuotablePage, wanted: readonly Token[]): number {
+/** Start of a run of page tokens equal to all of `wanted`, not before `from` in the normalized text, or -1. */
+function findRun(page: QuotablePage, wanted: readonly Token[], from = 0): number {
   const { tokens, positions } = wordsOf(page);
   let rarest = 0;
   for (let i = 0; i < wanted.length; i += 1) {
@@ -116,7 +116,7 @@ function findRun(page: QuotablePage, wanted: readonly Token[]): number {
   }
   for (const hit of positions.get(wanted[rarest]!.value)!) {
     const start = hit - rarest;
-    if (start < 0 || start + wanted.length > tokens.length) continue;
+    if (start < 0 || start + wanted.length > tokens.length || tokens[start]!.start < from) continue;
     if (wanted.every((token, i) => tokens[start + i]!.value === token.value)) return start;
   }
   return -1;
@@ -134,6 +134,103 @@ export function locateQuote(page: QuotablePage, quote: string): LocatedQuote | n
     kind: "same_words",
     text: passageText(page, start, start + wanted.length - 1),
     start: page.haystack.offsets[wordsOf(page).tokens[start]!.start]!,
+  };
+}
+
+/** Words quoted from a longer text, as that text has them, and whether it goes on before and after them. */
+export interface Passage {
+  readonly text: string;
+  readonly before: boolean;
+  readonly after: boolean;
+}
+
+/** From and to, in the normalized text of a page. */
+type Span = readonly [number, number];
+
+/** Ends as a sentence does. */
+const CLOSED_RE = /[.!?\u3002\uff01\uff1f]$/;
+
+/** Something is said in it. An ellipsis stands for words that are not there. */
+const SAYS_SOMETHING = /[\p{L}\p{N}\u2026]/u;
+
+/** A letter or digit of a script that puts spaces between its words. */
+const WORD_CHAR = /[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{N}]/u;
+
+/** Whether a cut here goes through a word, or through a number such as 1,200. */
+const cutsWord = (text: string, at: number): boolean =>
+  (WORD_CHAR.test(text.charAt(at - 1)) && WORD_CHAR.test(text.charAt(at))) ||
+  (/\p{N}[.,]?$/u.test(text.slice(Math.max(0, at - 2), at)) && /^[.,]?\p{N}/u.test(text.slice(at, at + 2)));
+
+/** Where the page has these words letter by letter, the first time after `from`. */
+function findLetters(page: QuotablePage, wanted: string, from: number): Span | null {
+  const { text } = page.haystack;
+  for (let at = wanted ? text.indexOf(wanted, from) : -1; at >= 0; at = text.indexOf(wanted, at + 1)) {
+    if (!cutsWord(text, at) && !cutsWord(text, at + wanted.length)) return [at, at + wanted.length];
+  }
+  return null;
+}
+
+/** The same, or else word by word, where only punctuation and spacing differ. */
+function findSpan(page: QuotablePage, wanted: string, from: number): Span | null {
+  const letters = findLetters(page, wanted, from);
+  if (letters) return letters;
+  const words = tokenize(wanted);
+  const first = words.length ? findRun(page, words, from) : -1;
+  if (first < 0) return null;
+  const { tokens } = wordsOf(page);
+  let end = tokens[first + words.length - 1]!.end;
+  if (CLOSED_RE.test(wanted)) while (CLOSED_RE.test(page.haystack.text.charAt(end))) end += 1;
+  return [tokens[first]!.start, end];
+}
+
+/** Where the page has the words of one quote, with a place of its own for each part an ellipsis sets off. */
+function spansOf(page: QuotablePage, words: string): Span[] | null {
+  // An ellipsis can also be the author's own
+  const asWritten = findLetters(page, needle(words), 0);
+  if (asWritten) return [asWritten];
+  const spans: Span[] = [];
+  for (const part of splitEllipsisSegments(words)) {
+    const span = findSpan(page, part, spans.at(-1)?.[1] ?? 0) ?? findSpan(page, part, 0);
+    if (!span) return null;
+    spans.push(span);
+  }
+  return spans.length ? spans : null;
+}
+
+/** The page's own words for a span, with its Markdown unless the span cuts through it. */
+function wordsAt(page: QuotablePage, [from, to]: Span): string {
+  const { text, offsets, endOffsets } = page.haystack;
+  const asWritten = page.text.slice(offsets[from]!, endOffsets[to - 1]!);
+  return sourceWithOffsets(asWritten).text === text.slice(from, to).trim()
+    ? asWritten.trim()
+    : originalText(page.text, page.haystack, from, to);
+}
+
+/**
+ * The passage of a text that these words quote, or null when the text does not have them. Typography,
+ * punctuation and spacing may differ: what comes back reads as the text does. Several quotes, and the parts
+ * of one that an ellipsis sets off, become one passage in the order of the text, joined by an ellipsis.
+ */
+export function passageOf(text: string, words: string | readonly string[]): Passage | null {
+  const page = quotablePage(text);
+  const found: Span[] = [];
+  for (const quote of typeof words === "string" ? [words] : words) {
+    const spans = spansOf(page, quote);
+    if (!spans) return null;
+    found.push(...spans);
+  }
+  const spans: [number, number][] = [];
+  for (const [from, to] of found.sort((a, b) => a[0] - b[0])) {
+    const last = spans.at(-1);
+    if (last && !SAYS_SOMETHING.test(page.haystack.text.slice(last[1], from))) last[1] = Math.max(last[1], to);
+    else spans.push([from, to]);
+  }
+  const [first, last] = [spans[0], spans.at(-1)];
+  if (!first || !last) return null;
+  return {
+    text: spans.map((span) => wordsAt(page, span)).join(" \u2026 "),
+    before: SAYS_SOMETHING.test(page.text.slice(0, page.haystack.offsets[first[0]])),
+    after: SAYS_SOMETHING.test(page.text.slice(page.haystack.endOffsets[last[1] - 1])),
   };
 }
 

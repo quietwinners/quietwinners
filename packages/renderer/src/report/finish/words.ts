@@ -41,7 +41,7 @@ function hostOf(url: string | null): string | null {
 export function quotes(job: FinishJob): FigureOf<"quotes"> | null {
   const items: QuoteItem[] = [];
   const started = job.problems.length;
-  job.figure.resolved.refs.forEach(({ ref }, i) => {
+  job.figure.resolved.refs.forEach(({ ref, display }, i) => {
     const cited = isEvidenceId(ref);
     const line = cited ? job.context.evidence.get(ref) : undefined;
     if (line?.kind !== "quote" || !line.quote?.trim())
@@ -57,7 +57,7 @@ export function quotes(job: FinishJob): FigureOf<"quotes"> | null {
     const date = line.published_at;
     const site = hostOf(line.url);
     items.push({
-      text: line.quote,
+      text: display,
       source: [ref],
       ...(speaker ? { speaker } : {}),
       ...(date && QUOTE_DATE_RE.test(date) && realDate(date) ? { date } : {}),

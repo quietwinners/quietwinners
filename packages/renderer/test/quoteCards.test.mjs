@@ -318,6 +318,19 @@ test("a quote that stops early says so on the card, and its link still finds the
   }
 });
 
+test("a passage from the middle of a post shows on its card as it is, and its link finds it", () => {
+  const words = "most people make one label and never come back";
+  const [url, more] = ["https://x.com/acme/status/1", "as many people come from chatbots as from search"];
+  const [card] = cards([{ url, quote: `\u2026${words}\u2026` }]);
+  assert.match(card.said, /\u2026most people make one label and never come back\u2026/);
+  assert.equal(quoteLink(url, [`\u2026${words}\u2026`]), quoteLink(url, [words]));
+  assert.match(quoteLink(url, [words]), /#:~:text=most/);
+  // Of several, the first that is long enough to find
+  assert.equal(quoteLink(url, [`\u2026${more} \u2026 ${words}\u2026`]), quoteLink(url, [more]));
+  assert.equal(quoteLink(url, [`\u2026$1,201 \u2026 ${words}`]), quoteLink(url, [words]));
+  assert.equal(quoteLink(url, ["\u2026$1,201\u2026"]), url);
+});
+
 test("the link to a quote without spaces starts and ends at whole characters", () => {
   const LAUGH = "\u{1F923}";
   const linkOf = (quote) => quoteLink("https://acme.example/post", [quote]);

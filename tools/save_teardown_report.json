@@ -172,6 +172,7 @@
               "additionalProperties": false
             },
             "refs": { "type": "array", "maxItems": 20, "items": { "type": "string", "pattern": "^(e[1-9][0-9]*|f:[A-Za-z0-9_-]{1,64}|b:[a-z][a-z_]*\\.[a-z][a-z_]*(\\.[a-z][a-z_]*)?)$" } },
+            "passages": { "type": "array", "maxItems": 20, "items": { "type": "string", "minLength": 1, "maxLength": 1000 } },
             "not_in_first": { "type": "array", "maxItems": 8, "items": { "type": "string", "minLength": 1, "maxLength": 80} }
           },
           "required": ["id", "chapter", "kind", "title"],

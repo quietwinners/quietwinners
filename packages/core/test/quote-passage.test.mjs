@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { closestPassage, findQuote, locateQuote, quotablePage } from "../dist/index.js";
+import { closestPassage, findQuote, locateQuote, passageOf, quotablePage } from "../dist/index.js";
 
 const PAGE = quotablePage(`# How we priced the add-on
 
@@ -92,5 +92,81 @@ describe("closestPassage", () => {
     const near = closestPassage(long, "refunds stayed under 5.2% for a whole autumn season");
     assert.equal(near.text, "refunds stayed under 5.2% for the whole autumn season.");
     assert.ok(performance.now() - started < 5_000);
+  });
+});
+
+describe("passageOf", () => {
+  const UPDATE = `Acme update, three weeks in.
+
+MRR: from $454 to $1,201. Paying subscriptions: 82.
+
+- The first label is **free in full**. Before, people hit the limit halfway through and left.
+- A short survey at sign-up: \u201cas many people come from chatbots as from search\u201d.
+
+What still doesn't work: most people make one label and never come back. That's the next problem.`;
+  const at = (words) => passageOf(UPDATE, words);
+
+  test("finds words anywhere in a text, in the text's own writing, and says where it goes on", () => {
+    assert.deepEqual(at("Most people make one label and never come back"), {
+      text: "most people make one label and never come back",
+      before: true,
+      after: true,
+    });
+    assert.deepEqual(at("Acme update, three weeks in."), { text: "Acme update, three weeks in.", before: false, after: true });
+    assert.deepEqual(at("That's the next problem"), { text: "That's the next problem", before: true, after: false });
+    assert.deepEqual(at(UPDATE), { text: UPDATE, before: false, after: false });
+    // Straight quotation marks for curly ones, a line break for a space, punctuation left out
+    assert.equal(at('sign-up: "as many people come from chatbots as from search"').text, "sign-up: \u201cas many people come from chatbots as from search");
+    assert.equal(at("MRR from $454 to $1,201 Paying subscriptions 82").text, "MRR: from $454 to $1,201. Paying subscriptions: 82");
+  });
+
+  test("keeps the Markdown of a passage, and drops a mark the passage cuts in half", () => {
+    assert.equal(at("The first label is free in full. Before").text, "The first label is **free in full**. Before");
+    assert.equal(at("The first label is free").text, "The first label is free");
+    assert.equal(at("halfway through and left. - A short survey").text, "halfway through and left.\n- A short survey");
+  });
+
+  test("never takes another word or number for the one quoted", () => {
+    for (const wrong of [
+      "most people make one label and always come back",
+      "MRR: from $454 to $1,20",
+      "from $454 to $1",
+      "Paying subscriptions: 8",
+      "most people make one labe",
+      "ost people make one label",
+      "?!",
+      "",
+    ])
+      assert.equal(at(wrong), null, wrong);
+    // The number is there twice, once as a part of a longer one
+    assert.equal(passageOf("It was $120 at first and $12 later.", "$12").text, "$12");
+    assert.deepEqual(passageOf("It was $120 at first and $12 later.", "$12 later"), { text: "$12 later", before: true, after: false });
+    assert.equal(passageOf("It was $120 at first.", "$12"), null);
+    // Scripts without spaces between words have no word to cut
+    assert.equal(passageOf("\u591a\u6570\u4eba\u526a\u4e00\u6761\u5c31\u4e0d\u56de\u6765\u4e86", "\u526a\u4e00\u6761\u5c31\u4e0d\u56de\u6765").text, "\u526a\u4e00\u6761\u5c31\u4e0d\u56de\u6765");
+  });
+
+  test("joins several passages in the order of the text, however they are given", () => {
+    const joined = "from $454 to $1,201 \u2026 most people make one label and never come back";
+    for (const words of [
+      "from $454 to $1,201 ... most people make one label and never come back",
+      "most people make one label and never come back \u2026 from $454 to $1,201",
+      ["most people make one label and never come back", "from $454 to $1,201"],
+    ])
+      assert.deepEqual(at(words), { text: joined, before: true, after: true }, String(words));
+    // Next to each other or overlapping, they are one
+    assert.equal(at(["Paying subscriptions: 82.", "MRR: from $454 to $1,201."]).text, "MRR: from $454 to $1,201. Paying subscriptions: 82.");
+    assert.equal(at(["one label and never come back", "most people make one label"]).text, "most people make one label and never come back");
+    // One of them not there, and there is nothing to show
+    assert.equal(at("from $454 to $1,201 \u2026 nobody ever left"), null);
+    assert.equal(at(["from $454 to $1,201", "nobody ever left"]), null);
+    assert.equal(passageOf(UPDATE, []), null);
+  });
+
+  test("takes an ellipsis of the author for what it is, and one at the end for more to come", () => {
+    const text = "Tried it... hated it. Then the export broke, and I\u2026";
+    assert.deepEqual(passageOf(text, "Tried it... hated it"), { text: "Tried it... hated it", before: false, after: true });
+    // A text that was cut before it was read ends in one
+    assert.deepEqual(passageOf(text, "Then the export broke, and I"), { text: "Then the export broke, and I", before: true, after: true });
   });
 });

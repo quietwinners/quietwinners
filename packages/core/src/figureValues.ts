@@ -6,6 +6,7 @@ import { type DraftTime, planTimeOf, statesTime } from "./buildPlan.js";
 import { ANSWERS_SCHEMA } from "./contract.js";
 import { type CoverageFinding, findingIsFresh } from "./coverage.js";
 import type { DraftFigure, DraftProblem } from "./draft.js";
+import { closestPassage, passageOf, quotablePage } from "./quote/index.js";
 import type { ClaimType } from "./rules.js";
 import type { Registry } from "./registry.js";
 import { clip } from "./text.js";
@@ -86,6 +87,8 @@ export interface EvidenceInfo {
   title?: string | null;
   source_name?: string | null;
   url: string | null;
+  /** All of the text the quote is from, as far as the evidence has it. */
+  source_text?: string | null;
   /** Images and files the server saved with this evidence. */
   media_sha256?: string[];
 }
@@ -115,10 +118,23 @@ export const CELLS_ONLY_KINDS: ReadonlySet<string> = new Set<DraftFigure["kind"]
   "build_plan",
 ]);
 
-/** The quote of a stored evidence line as it is shown: with an ellipsis where its source goes on. */
+/** Words with an ellipsis where their source goes on. One after a full stop stands off from it. */
+function withEllipses(words: string, before: boolean, after: boolean): string {
+  return `${before ? "\u2026" : ""}${words}${after ? (/[.!?]$/.test(words) ? " \u2026" : "\u2026") : ""}`;
+}
+
+/** The quote of a stored evidence line as it is shown where there is room for a part of a long text. */
 export function shownQuote(line: Readonly<Record<string, unknown>>): string | null {
   if (typeof line.quote !== "string") return null;
-  return line.quote_cut === true ? `${line.quote}\u2026` : line.quote;
+  return withEllipses(line.quote, line.quote_cut_before === true, line.quote_cut === true);
+}
+
+/**
+ * What a list of sources shows of a stored evidence line: the words a finding names of a long text, or all
+ * of the text when nobody said which of them count.
+ */
+export function sourceQuote(line: Readonly<Record<string, unknown>>): string | null {
+  return line.passage !== true && typeof line.whole_text === "string" ? line.whole_text : shownQuote(line);
 }
 
 /** The part of a stored evidence line that figures read. An observation reads as its steps. */
@@ -135,6 +151,7 @@ export function evidenceInfo(line: Readonly<Record<string, unknown>>): EvidenceI
     title: text(line.title),
     source_name: text(line.source_name),
     url: text(line.url),
+    source_text: text(line.whole_text) ?? shownQuote(line),
     media_sha256: [
       ...new Set(media.filter((sha): sha is string => typeof sha === "string" && SHA256_RE.test(sha))),
     ],
@@ -269,16 +286,68 @@ function evidenceBehind<F extends CitedFinding>(
   return "problem" in cited ? cited : { source: ctx.numbersOf(cited.finding)[0] ?? null };
 }
 
+/** Evidence IDs a figure cites on its own and in its cells. */
+const evidenceCited = ({ refs = [], rows = [] }: DraftFigure): string[] => [
+  ...new Set(
+    [...refs, ...rows.flatMap(({ cells }) => cells.flatMap(({ ref }) => ref ?? []))].filter((ref) => EVIDENCE_ID_RE.test(ref)),
+  ),
+];
+
+/**
+ * The words `figures[k]` shows of the texts it quotes, by evidence ID, where its `passages` name them. Each
+ * is looked up in all of every text; one that stands in none of them goes to `problems`.
+ */
+function passagesShown<F extends CitedFinding>(
+  ctx: RefContext<F>,
+  figure: DraftFigure,
+  k: number,
+  problems: DraftProblem[],
+): Map<string, string> {
+  const shown = new Map<string, string>();
+  const { passages = [] } = figure;
+  if (!passages.length) return shown;
+  const cited = evidenceCited(figure);
+  const texts = cited.flatMap((ref) => {
+    const line = ctx.evidence.get(ref);
+    return line?.kind === "quote" && line.source_text ? [{ ref, text: line.source_text }] : [];
+  });
+  const placed = passages.map((words) => texts.filter(({ text }) => passageOf(text, words)));
+  for (const { ref, text } of texts) {
+    const passage = passageOf(text, passages.filter((_, i) => placed[i]!.some((source) => source.ref === ref)));
+    if (passage) shown.set(ref, withEllipses(passage.text, passage.before, passage.after));
+  }
+  // A reference that names nothing is a mistake of its own, and the words may well be from there
+  if (cited.every((ref) => ctx.evidence.has(ref))) {
+    placed.forEach((sources, i) => {
+      if (!sources.length) problems.push({ code: "UNRESOLVED_REF", path: `figures[${k}].passages[${i}]`, problem: notThere(passages[i]!, texts) });
+    });
+  }
+  return shown;
+}
+
+/** Why words cannot be shown: no text a figure quotes has them. Says what the nearest one has instead. */
+function notThere(words: string, texts: readonly { ref: string; text: string }[]): string {
+  if (!texts.length) return "this figure prints no quote; passages say which words of one to show";
+  const lead = `these words are not in ${texts.map(({ ref }) => ref).join(" or ")}`;
+  for (const { ref, text } of texts) {
+    const closest = closestPassage(quotablePage(text), words);
+    if (closest) return `${lead}. ${ref} says: "${closest.text}". Copy them from there`;
+  }
+  return `${lead}. Copy them from the text, which get_site_research gives whole by evidence_ids`;
+}
+
 /**
  * Resolves one reference. In a cell a list of one item reads as that item's number, the one its row
  * would be drawn at; a longer list is refused, since it takes a row per item. `statement` reads a
- * finding by its sentence instead of its value, for the two sides of a contrast.
+ * finding by its sentence instead of its value, for the two sides of a contrast. `passages` has the words
+ * to show of a text, by evidence ID.
  */
 export function resolveRef<F extends CitedFinding>(
   ctx: RefContext<F>,
   ref: string,
   inCell: boolean,
   statement = false,
+  passages: ReadonlyMap<string, string> = new Map(),
 ): RefResult {
   if (EVIDENCE_ID_RE.test(ref)) {
     const line = ctx.evidence.get(ref);
@@ -287,7 +356,7 @@ export function resolveRef<F extends CitedFinding>(
       ok: true,
       resolved: {
         ref,
-        display: line.quote ?? line.title ?? "(observation)",
+        display: passages.get(ref) ?? line.quote ?? line.title ?? "(observation)",
         value: null,
         claim_type: null,
         source: ref,
@@ -355,6 +424,7 @@ function resolveFigure<F extends CitedFinding>(
 ): { figure: ResolvedFigure; shows: ShownValue[] } {
   const shows: ShownValue[] = [];
   const rowRefs: string[][] = [];
+  const passages = passagesShown(ctx, figure, k, problems);
   const cells = (figure.rows ?? []).map((row, r) => {
     const values = row.cells.map((cell, c): ResolvedValue | null => {
       // A constant of a calculation is exact and has no source
@@ -364,7 +434,7 @@ function resolveFigure<F extends CitedFinding>(
       }
       if (cell.text !== undefined || !cell.ref) return null;
       // What a step cites is only its source unless it is a time, so a list serves as well as one value
-      const result = resolveRef(ctx, cell.ref, figure.kind !== "build_plan", figure.kind === "bull_bear");
+      const result = resolveRef(ctx, cell.ref, figure.kind !== "build_plan", figure.kind === "bull_bear", passages);
       if (!result.ok) {
         problems.push({
           code: "UNRESOLVED_REF",
@@ -399,7 +469,7 @@ function resolveFigure<F extends CitedFinding>(
     return values;
   });
   const refs = (figure.refs ?? []).flatMap((ref, i) => {
-    const result = resolveRef(ctx, ref, false);
+    const result = resolveRef(ctx, ref, false, false, passages);
     if (!result.ok) {
       problems.push({
         code: "UNRESOLVED_REF",

@@ -152,15 +152,15 @@ test("what is not said of a call was in order", () => {
   assert.deepEqual(recordIntake({ intake: before }, 2, 1), { ...before, lost: whole.lost });
 });
 
-test("the summary says to send one finding at a time once lists were lost, and only then", () => {
+test("the summary says how to write lists that were lost, and only then", () => {
   const counts = { evidence: { saved: 20, rejected: 0 }, findings: { saved: 0, rejected: 4 } };
-  const said = (lost) => /(?:Some findings|`wrap_up`) lost .*$/.exec(recordSummary({ ...counts, lost }))?.[0] ?? null;
-  const findings = "Some findings lost the content of their lists on the way: send each again in a call of its own, with saved evidence cited by its id";
+  const said = (lost) => /On the way.*$/.exec(recordSummary({ ...counts, lost }))?.[0] ?? null;
+  const again = "Send that again with each of these lists as JSON text, all of it in one string, and write them so in every later call.";
   assert.equal(said(undefined), null);
   assert.equal(said({ findings: false, wrapUp: false }), null);
-  assert.equal(said({ findings: true, wrapUp: false }), `${findings}.`);
-  assert.equal(said({ findings: true, wrapUp: true }), `${findings}, then \`wrap_up\` by itself.`);
-  assert.equal(said({ findings: false, wrapUp: true }), "`wrap_up` lost the content of its lists on the way: send it again by itself.");
+  assert.equal(said({ findings: true, wrapUp: false }), `On the way, lists in some findings lost what was in them. ${again} Cite saved evidence by its id.`);
+  assert.equal(said({ findings: true, wrapUp: true }), `On the way, lists in some findings and \`wrap_up\` lost what was in them. ${again} Cite saved evidence by its id.`);
+  assert.equal(said({ findings: false, wrapUp: true }), `On the way, lists in \`wrap_up\` lost what was in them. ${again}`);
 });
 
 test("a ref is taken for the evidence sent with it as long as it can mean no other", () => {

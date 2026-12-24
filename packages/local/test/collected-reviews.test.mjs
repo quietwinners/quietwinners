@@ -101,7 +101,9 @@ describe("reviews collected when a plan is confirmed", () => {
     const out = await call("record_findings", { plan_id: planId, card: "usage", evidence: [{ ref: "q1", kind: "quote", url: APP, quote: said }] });
     const evidence = await runtime.siteResearch.getEvidence("acme.example");
     assert.equal(evidence.length, before + 1);
-    assert.deepEqual([evidence.at(-1).no, evidence.at(-1).url, evidence.at(-1).line.quote], [out.evidence[0].evidence_id, APP, said]);
+    assert.deepEqual([evidence.at(-1).no, evidence.at(-1).line.quote], [out.evidence[0].evidence_id, said]);
+    // The review it is from says where it stands
+    assert.ok(evidence.at(-1).url.startsWith(APP), evidence.at(-1).url);
   });
 
   it("say so when nothing was collected", async () => {
