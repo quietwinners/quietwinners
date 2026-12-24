@@ -621,7 +621,7 @@ const messages: Readonly<Record<ReportMessage, string>> = {
   "per.million_tokens": "por 1 M tokens",
   "One-page summary": "Resumen ejecutivo",
   "How it grew": "Cómo creció",
-  "What it earns": "Cuánto gana",
+  "What it earns": "Cuánto factura",
   "If you build your own": "Si quieres crear tu versión",
   "Time to build": "Tiempo de creación",
   "Saved {date}": "Guardado el {date}",

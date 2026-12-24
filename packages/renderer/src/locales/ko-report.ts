@@ -630,7 +630,7 @@ const messages: Readonly<Record<ReportMessage, string>> = {
   "Not covered this time": "이번에 다루지 못한 항목",
   "Research items your AI didn't cover before saving.": "저장 시점에 내 AI가 채우지 못한 조사 항목이에요.",
   "Research items whose data couldn't be retrieved.": "데이터를 가져오지 못한 조사 항목이에요.",
-  "Research items whose data was outdated when saved.": "저장 시점에 데이터가 오래되어 갱신이 필요한 조사 항목이에요.",
+  "Research items whose data was outdated when saved.": "저장 시점에 데이터가 오래된 조사 항목이에요.",
   "Hands-on testing was skipped because your AI had no browser.": "내 AI에 브라우저가 없어 직접 제품 테스트 단계를 건너뛰었어요.",
   "Tested by your AI": "내 AI가 직접 테스트함",
   "Collected by Quiet Winners": "Quiet Winners 수집 데이터",
