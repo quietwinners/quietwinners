@@ -7,9 +7,31 @@ import { storable } from "./text.js";
 
 /** Said of a list or an object that came in as null or a bare number: what was in it is gone. */
 export const CONTENT_LOST = "its content did not arrive";
+/** The same of one that came in as something like `@{id=1}`, which nobody can read back. */
+const CONTENT_GARBLED = "its content arrived as text that is not JSON";
 
-/** How to send a finding again that lost something on the way. A ref ends with its call, so evidence goes by its id. */
-export const SEND_ALONE = "in a call of its own, with saved evidence cited by its id";
+export const isLost = ({ problem }: Pick<McpFieldProblem, "problem">): boolean =>
+  problem.includes(CONTENT_LOST) || problem.includes(CONTENT_GARBLED);
+
+/**
+ * How to get a field through that lost what was in it. A client that drops the content of a list inside a
+ * list drops it every time, while a text always arrives, so there is no point in trying once more.
+ */
+export const asJsonText = (field: string): string =>
+  `write \`${field}\` as JSON text instead, all of it in one string, now and in every later call`;
+
+/** The field to write that way for a path in a call: `rows` for `figures[0].rows[2].cells`. */
+function lostField(path: string): string {
+  const [first = "", second] = path.split(".");
+  return (second ?? first).replace(/\[.*$/, "");
+}
+
+/** The problems of a call, each mistake once, with the way to get through what was lost. */
+export function summarizeCallProblems(problems: readonly McpFieldProblem[]): McpFieldProblem[] {
+  return summarizeFieldProblems(problems).map((item) =>
+    isLost(item) ? { ...item, problem: `${item.problem}; ${asJsonText(lostField(item.path))}` } : item,
+  );
+}
 
 /** How far past its limit a text or a list is still taken, as a multiple of that limit. */
 export const LIMIT_STRETCH = 3;
@@ -104,8 +126,15 @@ export function takeWhatFits(
   if (types.length && !types.some((type) => isType(type, given))) {
     // Text in place of a list says what went wrong; the numbers a model leaves there only tell the entries apart
     const problems = validateSchema(s, given, root, path, { showValue: typeof given === "string" });
-    const lost = (given === null || typeof given === "number") && (types.includes("object") || types.includes("array"));
-    return { ok: false, problems: lost ? problems.map((p) => ({ ...p, problem: `${p.problem}: ${CONTENT_LOST}` })) : problems, ...none() };
+    const nested = types.includes("object") || types.includes("array");
+    const lost = !nested
+      ? null
+      : given === null || typeof given === "number"
+        ? CONTENT_LOST
+        : typeof given === "string" && /^\s*@?[{[]/.test(given)
+          ? CONTENT_GARBLED
+          : null;
+    return { ok: false, problems: lost ? problems.map((p) => ({ ...p, problem: `${p.problem}: ${lost}` })) : problems, ...none() };
   }
   if (Array.isArray(given)) return takeList(s, given, root, path, rules);
   if (typeof given === "object" && given !== null && s.properties) {
@@ -137,7 +166,12 @@ function takeList(s: Schema, items: readonly unknown[], root: Schema, path: stri
   const sized = (list: readonly unknown[]) =>
     validateSchema({ minItems: s.minItems, maxItems: s.maxItems }, list, root, path);
   for (const problem of sized(kept)) {
-    if (problem.code === "minItems") return { ok: false, problems: broken.length ? broken : [problem], ...none() };
+    if (problem.code === "minItems") {
+      // A list of objects that may not be empty was not empty when it was written
+      const emptied = !items.length && typesOf(resolved(s.items, root) ?? {}).includes("object");
+      const said = emptied ? { ...problem, problem: `${problem.problem}: ${CONTENT_LOST}` } : problem;
+      return { ok: false, problems: broken.length ? broken : [said], ...none() };
+    }
     const most = s.maxItems as number;
     if (kept.length <= most * LIMIT_STRETCH) parts.overLimit.push(problem);
     else {
@@ -191,7 +225,7 @@ export function stretchedProblems(
   path = "",
 ): McpFieldProblem[] {
   const taken = takeWhatFits(schema, value, root, path, { asSent: true });
-  return summarizeFieldProblems(taken.ok ? [...taken.leftOut, ...taken.empty] : taken.problems);
+  return summarizeCallProblems(taken.ok ? [...taken.leftOut, ...taken.empty] : taken.problems);
 }
 
 /** What is wrong with the answer to a question. */

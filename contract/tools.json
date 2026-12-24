@@ -1,6 +1,6 @@
 {
-  "interface_version": "7.3.0",
-  "registry_version": "7.3.0",
+  "interface_version": "7.4.0",
+  "registry_version": "7.4.0",
   "mcp_spec": "2026-07-28",
   "min_skill_version": "0.1.0",
   "versions_meta": "com.quietwinners/versions",
@@ -3173,7 +3173,7 @@
                 "type": "object",
                 "properties": {
                   "ref": {
-                    "description": "Temporary id unique within this call (such as q1); must not start with lowercase \"e\" so it never collides with permanent `evidence_id` values. Cite it inside this call; the server returns permanent `evidence_id` values.",
+                    "description": "Temporary id unique within this call (such as q1); must not start with lowercase \"e\" so it never collides with permanent `evidence_id` values. Cite it inside this call; the server returns permanent `evidence_id` values. To quote one passage of a post you read with `query_data_source`, use the number of the post (such as s3-7).",
                     "type": "string",
                     "pattern": "^[A-Za-df-z0-9_-][A-Za-z0-9_-]{0,31}$"
                   },
@@ -3192,7 +3192,7 @@
                     "maxLength": 2048
                   },
                   "quote": {
-                    "description": "**Copy the text word for word in the source page's original language; never translate or paraphrase it.** Required for `quote`. Open the page at `url` and copy from it, never from a search snippet. Keep to one short contiguous excerpt (up to 125 chars, or your fetch tool's verbatim limit if lower) without joining separate passages with ellipses. Omit for `observation`.",
+                    "description": "**Copy the text word for word in the source page's original language; never translate or paraphrase it.** Required for `quote`. Open the page at `url` and copy from it, never from a search snippet. Keep to one short contiguous excerpt (up to 125 chars, or your fetch tool's verbatim limit if lower) without joining separate passages with ellipses. Of a post you read with `query_data_source`, copy the words that make your point, wherever they stand in it: the server keeps the whole post, adds who wrote it and when, and shows readers these words. Omit for `observation`.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 500
@@ -3330,7 +3330,7 @@
                     ]
                   },
                   "value": {
-                    "description": "Structured answer in the registry format of the research item (date, enum, list, range, or text). Omit for `not_found` or `not_applicable`."
+                    "description": "Structured answer in the registry format of the research item (date, enum, list, range, or text). A list can also be sent as JSON text, all of it in one string. Omit for `not_found` or `not_applicable`."
                   },
                   "statement": {
                     "description": "One- or two-sentence factual conclusion summarizing the finding (required; aim for under 300 characters). Write in English by default; Chinese is allowed only when both the site and report language are Chinese.",
@@ -3339,7 +3339,7 @@
                     "maxLength": 500
                   },
                   "evidence": {
-                    "description": "Supporting permanent `evidence_id` values from earlier calls, same-call temporary `ref` ids, or the `ref` of a post from `query_data_source` (such as s3-7), which is saved as evidence here. Required for supported, refuted, or evidence-backed claims.",
+                    "description": "Supporting permanent `evidence_id` values from earlier calls, same-call temporary `ref` ids, or the `ref` of a post from `query_data_source` (such as s3-7), which is saved as evidence here. When one passage of a long post makes your point, register that passage under `evidence` with the same `ref`. Required for supported, refuted, or evidence-backed claims.",
                     "type": "array",
                     "maxItems": 50,
                     "items": {
@@ -3348,7 +3348,7 @@
                     }
                   },
                   "sub_items": {
-                    "description": "Required when `level` is `deep` on research items with registry sub-items; include every required sub-item. Omit for `quick`.",
+                    "description": "Required when `level` is `deep` on research items with registry sub-items; include every required sub-item. Omit for `quick`. The list can also be sent as JSON text, all of it in one string: `\"sub_items\": \"[{\\\"id\\\":\\\"outcomes\\\",\\\"answer\\\":\\\"...\\\"}]\"`. If a reply says that a list arrived without its content, send it this way at once and in every later call.",
                     "type": "array",
                     "maxItems": 12,
                     "items": {
@@ -3466,7 +3466,7 @@
               }
             },
             "wrap_up": {
-              "description": "What a card leaves behind, sent once when it is done (with its last findings or alone); send {} when there is nothing. A later card on the same research items receives it.",
+              "description": "What a card leaves behind, sent once when it is done (with its last findings or alone); send {} when there is nothing. A later card on the same research items receives it. Each of its lists can also be sent as JSON text, all of it in one string.",
               "type": "object",
               "properties": {
                 "unfinished": {
@@ -4617,7 +4617,7 @@
               "maxLength": 64
             },
             "detail": {
-              "description": "How much to return: `gaps` (default), `overview` (one line per research item plus what to do next), `card` (what one research card starts from; needs `card` or `questions`), `findings` (full findings, paginated) or `evidence` (your evidence by number, paginated: who said it, where and when, the words themselves with quotes up to 1,000 characters, `has_media` when the server saved an image, and `logged_in` when it only shows after signing in). Data the server collected has no words to quote. It covers your own research, not official reports.",
+              "description": "How much to return: `gaps` (default), `overview` (one line per research item plus what to do next), `card` (what one research card starts from; needs `card` or `questions`), `findings` (full findings, paginated) or `evidence` (your evidence by number, paginated: who said it, where and when, the words themselves up to 1,000 characters, with an ellipsis where a text goes on (`evidence_ids` reads it whole), `has_media` when the server saved an image, and `logged_in` when it only shows after signing in). Data the server collected has no words to quote. It covers your own research, not official reports.",
               "type": "string",
               "enum": [
                 "gaps",
@@ -4708,6 +4708,17 @@
               },
               "minItems": 1,
               "maxItems": 30,
+              "uniqueItems": true
+            },
+            "evidence_ids": {
+              "description": "Evidence ids (such as e12) to read in full instead of the list, up to 10. Where the quote is a part of a longer post, `whole_text` has all of the post. Use it when a quote starts or ends in an ellipsis and the point you want to make may stand in what is left out. No `detail` needed.",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^e[1-9][0-9]*$"
+              },
+              "minItems": 1,
+              "maxItems": 10,
               "uniqueItems": true
             },
             "since": {
@@ -5089,6 +5100,9 @@
                     "type": "string"
                   },
                   "quote": {
+                    "type": "string"
+                  },
+                  "whole_text": {
                     "type": "string"
                   },
                   "quote_lang": {
@@ -6249,7 +6263,7 @@
                     "maxLength": 120
                   },
                   "sections": {
-                    "description": "Ordered list of sections in the chapter; at least one section is required per chapter.",
+                    "description": "Ordered list of sections in the chapter; at least one section is required per chapter. The list can also be sent as JSON text, all of it in one string: `\"sections\": \"[{\\\"heading\\\":\\\"...\\\",\\\"body\\\":\\\"...\\\"}]\"`. If a reply says that a list arrived without its content, send it this way at once and in every later call.",
                     "type": "array",
                     "minItems": 1,
                     "maxItems": 12,
@@ -6362,7 +6376,7 @@
                     }
                   },
                   "rows": {
-                    "description": "Data rows for row-based figures (`table`, `kpis`, `bars`, `line`, `share`, `change`, `calc`, `bull_bear`, `probe_log`, `build_plan`). Omit for `quotes`, `screenshot`, `media`, and `data_block`.",
+                    "description": "Data rows for row-based figures (`table`, `kpis`, `bars`, `line`, `share`, `change`, `calc`, `bull_bear`, `probe_log`, `build_plan`). Omit for `quotes`, `screenshot`, `media`, and `data_block`. The list can also be sent as JSON text, all of it in one string: `\"rows\": \"[{\\\"label\\\":\\\"Pro\\\",\\\"cells\\\":[{\\\"text\\\":\\\"$12 a month\\\"}]}]\"`. If a reply says that a list arrived without its content, send it this way at once and in every later call.",
                     "type": "array",
                     "maxItems": 30,
                     "items": {
@@ -6554,6 +6568,16 @@
                     "items": {
                       "type": "string",
                       "pattern": "^(e[1-9][0-9]*|f:[A-Za-z0-9_-]{1,64}|b:[a-z][a-z_]*\\.[a-z][a-z_]*(\\.[a-z][a-z_]*)?)$"
+                    }
+                  },
+                  "passages": {
+                    "description": "Which words of a long post to show, copied from it exactly, one string for each passage. Without it a card shows a quote as `get_site_research` lists it, and of a long post that is mostly the opening. The server looks the words up in the whole of every quote in this figure, shows them there with an ellipsis for what is left out, and says so when no quote has them. Read a post whole with `evidence_ids` of `get_site_research`. For `quotes`, and for cells that print an evidence id. Good: `[\"most people make one label and never come back\"]`. Bad: a summary, or a translation.",
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
                     }
                   },
                   "not_in_first": {
@@ -21080,7 +21104,7 @@
     },
     {
       "code": "PARTS_LEFT_OUT",
-      "message": "Parts that arrived empty or misshapen were left out; the rest was taken. Send again what `warnings` lists first, or name a figure in `remove_figures` to drop it. A list that arrives empty twice gets through on its own, written as JSON text."
+      "message": "Parts that arrived empty or misshapen were left out; the rest was taken. Send again what `warnings` lists first, or name a figure in `remove_figures` to drop it. Write a list that arrived empty as JSON text, now and in every later call."
     },
     {
       "code": "POSTS_NOT_RECORDED",

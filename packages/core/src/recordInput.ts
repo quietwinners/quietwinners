@@ -3,8 +3,8 @@
 // else goes on: one lost line does not send back the forty that arrived.
 import { ANSWERS_SCHEMA, mcpToolDefinition, type McpToolName } from "./contract.js";
 import { normalizeHost } from "./host.js";
-import { type McpFieldProblem, summarizeFieldProblems, validateSchema } from "./schema.js";
-import { CONTENT_LOST, parsedText, stretchedProblems, takeWhatFits, type TakeRules } from "./takeWhatFits.js";
+import { type McpFieldProblem, validateSchema } from "./schema.js";
+import { isLost, parsedText, stretchedProblems, summarizeCallProblems, takeWhatFits, type TakeRules } from "./takeWhatFits.js";
 
 /** An item sent back: where it stood in the call, what names it, and what is wrong with it. */
 export interface MalformedEvidence {
@@ -44,7 +44,7 @@ export interface RecordIntake extends CallIntake {
   /** Findings, by their place in the call, that lost sub-items on the way. */
   partial: number[];
   /**
-   * What came in with bare values where the entries of its lists belong; a call of its own gets it
+   * What came in with bare values where the entries of its lists belong; written as JSON text it gets
    * through. `subItems` are those of `findings` whose sub-items were among what was lost.
    */
   lost: { findings: number[]; subItems: number[]; wrapUp: boolean };
@@ -90,12 +90,12 @@ function lostWrapUp(value: unknown): boolean {
   return !isObject(given) || Object.values(given).some(lostEntries);
 }
 
-/** A call with nothing usable in it, and a way to get a list through that came in empty. */
+/** A call with nothing usable in it. */
 function refused(problems: readonly McpFieldProblem[]): Checked {
-  const [first, ...others] = summarizeFieldProblems(problems);
-  const lost = first?.problem.includes(CONTENT_LOST);
-  const way = ". Nothing else in this call could be used, so nothing changed. Send this part again by itself; if it comes out empty once more, write the list as JSON text";
-  return { ok: false, problems: first ? [lost ? { ...first, problem: `${first.problem}${way}` } : first, ...others] : [] };
+  const [first, ...others] = summarizeCallProblems(problems);
+  if (!first) return { ok: false, problems: [] };
+  const problem = isLost(first) ? `${first.problem}. Nothing else in this call could be used, so nothing changed` : first.problem;
+  return { ok: false, problems: [{ ...first, problem }, ...others] };
 }
 
 /** The items of a list in the call, or none when it is not one. */
@@ -115,7 +115,7 @@ function itemsOf(list: string, schema: Fields & { properties: Fields }, args: Fi
 function takeRecordCall(args: Fields): Checked {
   const schema = inputSchema("record_findings");
   const outer = takeWhatFits({ ...schema, properties: { ...schema.properties, evidence: {}, findings: {} } }, args, schema, "", RULES);
-  if (!outer.ok) return { ok: false, problems: summarizeFieldProblems(outer.problems) };
+  if (!outer.ok) return { ok: false, problems: summarizeCallProblems(outer.problems) };
   const intake: RecordIntake = {
     leftOut: outer.leftOut,
     overLimit: outer.overLimit,
@@ -128,11 +128,17 @@ function takeRecordCall(args: Fields): Checked {
   const kept: { evidence: unknown[]; findings: Fields[] } = { evidence: [], findings: [] };
   const itemSchema = (list: "evidence" | "findings") =>
     (schema.properties[list] as { items: Fields & { properties: Fields } }).items;
+  /** Why nothing can be done with an item. */
+  const unusable = (list: "evidence" | "findings", item: unknown, index: number): McpFieldProblem[] => {
+    const at = `${list}[${index}]`;
+    const taken = isObject(item) ? null : takeWhatFits(itemSchema(list), item, schema, at);
+    return taken && !taken.ok ? taken.problems : validateSchema(itemSchema(list), item, schema, at, { showValue: true });
+  };
   /** The item as it can be used, or null once its problems are noted. */
   const take = (list: "evidence" | "findings", item: Fields, index: number, sendBack: (problems: McpFieldProblem[]) => void) => {
     const taken = takeWhatFits(itemSchema(list), item, schema, `${list}[${index}]`, RULES);
     if (!taken.ok) {
-      sendBack(summarizeFieldProblems(taken.problems));
+      sendBack(summarizeCallProblems(taken.problems));
       return null;
     }
     intake.leftOut.push(...taken.leftOut);
@@ -146,7 +152,7 @@ function takeRecordCall(args: Fields): Checked {
   const sentRefs = evidence.map((item) => (isObject(item) && fits(refSchema, item.ref) ? (item.ref as string) : null));
   evidence.forEach((item, index) => {
     if (!isObject(item)) {
-      intake.leftOut.push(...validateSchema(itemSchema("evidence"), item, schema, `evidence[${index}]`, { showValue: true }));
+      intake.leftOut.push(...unusable("evidence", item, index));
       return;
     }
     let ref = sentRefs[index]!;
@@ -166,8 +172,7 @@ function takeRecordCall(args: Fields): Checked {
     const fields = itemSchema("findings").properties;
     // Without its question there is nothing to say about a finding but where it stood
     if (!isObject(item) || !fits(fields.question, item.question)) {
-      const problems = validateSchema(itemSchema("findings"), item, schema, `findings[${index}]`, { showValue: true });
-      intake.leftOut.push(...summarizeFieldProblems(problems));
+      intake.leftOut.push(...unusable("findings", item, index));
       return;
     }
     const question = item.question as string;
@@ -192,7 +197,7 @@ function takeRecordCall(args: Fields): Checked {
     if (answer && finding.value !== undefined) {
       const value = takeWhatFits(answer, finding.value, ANSWERS_SCHEMA as unknown as Fields, `findings[${index}].value`);
       const said = value.ok ? value.leftOut : value.problems;
-      if (!lost && said.some(({ problem }) => problem.includes(CONTENT_LOST))) intake.lost.findings.push(index);
+      if (!lost && said.some(isLost)) intake.lost.findings.push(index);
       // An answer of the wrong shape stays as it is: the check of the finding says what it should be
       if (value.ok) {
         finding.value = value.value;
@@ -245,7 +250,7 @@ function named(problems: readonly McpFieldProblem[], args: Fields): McpFieldProb
 function takeDraftCall(args: Fields): Checked {
   const schema = inputSchema("save_teardown_report");
   const taken = takeWhatFits(schema, args, schema, "", RULES);
-  if (!taken.ok) return { ok: false, problems: summarizeFieldProblems(taken.problems) };
+  if (!taken.ok) return { ok: false, problems: summarizeCallProblems(taken.problems) };
   const left = taken.value as Fields;
   // With nothing usable in it, what is left of a change would read as the call that saves the report
   const lost = [...taken.leftOut, ...taken.empty];

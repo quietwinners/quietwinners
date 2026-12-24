@@ -222,7 +222,7 @@ describe("a batch of evidence and findings", () => {
     // Sent again as it was, it is still not whole
     const repeated = await deep([null, ...items.slice(1)]);
     assert.deepEqual([repeated.findings[0].result, repeated.warnings.length], ["accepted", 2]);
-    for (const { summary } of [brief, repeated]) assert.match(summary, /send each again in a call of its own, with saved evidence cited by its id\.$/);
+    for (const { summary } of [brief, repeated]) assert.match(summary, /lists in some findings lost what was in them\. .* as JSON text, .* Cite saved evidence by its id\.$/);
     // Neither is one that lost all of them
     const none = await deep([]);
     assert.deepEqual([none.findings[0].result, none.warnings.map(({ code }) => code)], ["accepted", ["SAVED_AS_QUICK"]]);
@@ -276,7 +276,7 @@ describe("a batch of evidence and findings", () => {
     assert.equal((await record("pricing.plans", [], [])).failed.code, "INVALID_ARGUMENTS");
   });
 
-  it("says to send one finding at a time when the lists inside them were lost on the way", async () => {
+  it("says to write the lists of a finding as text when they were lost on the way", async () => {
     // A question that is only ever answered in full, so that nothing of the answer can be saved
     const q = [...runtime.registry.questions.values()].find((item) => item.kind === "research" && !item.levels.includes(1) && item.subItems.length > 1 && !item.param);
     const items = q.subItems.map((id) => ({ id, answer: "Seen on the page.", evidence: ["q1"] }));
@@ -287,19 +287,23 @@ describe("a batch of evidence and findings", () => {
       const reply = await send(lost, { leads: [null] });
       const [{ result, problems, method_ref: method }] = reply.findings;
       assert.deepEqual([result, method], ["rejected", undefined], JSON.stringify(lost));
-      assert.match(problems[0].problem, /missing .*\. The list arrived without its content: send this finding again in a call of its own, with saved evidence cited by its id$/);
-      assert.match(reply.summary, /with saved evidence cited by its id, then `wrap_up` by itself\.$/);
+      assert.match(problems[0].problem, /missing .*\. The list arrived without its content: write `sub_items` as JSON text instead, all of it in one string, now and in every later call$/);
+      assert.match(reply.summary, /On the way, lists in some findings and `wrap_up` lost what was in them\. .* as JSON text, .* Cite saved evidence by its id\.$/);
     }
     // One left out by the writer was not lost, and its method says what it asks for
     const short = await send(items.slice(1));
-    assert.doesNotMatch(JSON.stringify([short.summary, short.findings]), /without its content|lost the content/);
+    assert.doesNotMatch(JSON.stringify([short.summary, short.findings]), /without its content|lost what was in them|JSON text/);
     assert.ok(short.findings[0].method_ref);
-    // Sent alone as it is told to, with the ids the reply gave, it is taken; a ref of another call leads nowhere
+    // Written as it is told to, with the ids the reply gave, it is taken; a ref of another call leads nowhere
     const lost = await send([null, null]);
-    const alone = (evidence) => call("record_findings", { plan_id: planId, card: q.unit, findings: [{ ...answer(items.map((item) => ({ ...item, evidence }))), evidence }] });
-    assert.match((await alone(["q1"])).findings[0].problems[0].problem, /no evidence with this ref in this call; cite evidence saved by an earlier call by its id, such as e12/);
-    const whole = await alone([lost.evidence[0].evidence_id]);
+    const asText = (evidence) => call("record_findings", { plan_id: planId, card: q.unit, findings: [{ ...answer(JSON.stringify(items.map((item) => ({ ...item, evidence })))), evidence }] });
+    assert.match((await asText(["q1"])).findings[0].problems[0].problem, /no evidence with this ref in this call; cite evidence saved by an earlier call by its id, such as e12/);
+    const no = lost.evidence[0].evidence_id;
+    const whole = await asText([no]);
     assert.equal(whole.findings[0].result, "accepted", JSON.stringify(whole.findings));
+    // What is stored is the list, not the text it came as
+    const { subItems } = (await runtime.siteResearch.getFindings("acme.example")).find((f) => f.question === q.id && f.state === "valid");
+    assert.deepEqual(subItems, items.map((item) => ({ ...item, evidence: [no] })));
   });
 
   it("does not blame the list of sub-items when it was the answer that lost its content", async () => {
@@ -309,7 +313,7 @@ describe("a batch of evidence and findings", () => {
     const told = reply.findings[0].problems.find(({ path }) => path === "findings[0].sub_items").problem;
     assert.equal(told, `a deep answer needs every sub-item; missing ${q.subItems[0]}`);
     assert.ok(reply.findings[0].method_ref);
-    assert.match(reply.summary, /lost the content of their lists/);
+    assert.match(reply.summary, /lists in some findings lost what was in them/);
   });
 
   it("takes an answer as it is however often its question came back, and says so", async () => {

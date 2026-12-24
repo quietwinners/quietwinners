@@ -16,10 +16,12 @@ import {
   mentionsNotCovered,
   postPage,
   postsByRef,
+  quotedPostLine,
   quotePlan,
   scopeRequirement,
   seenBefore,
   shownQuote,
+  sourceQuote,
   withOwnNumbers,
 } from "../dist/index.js";
 
@@ -285,6 +287,27 @@ describe("quotes from posts", () => {
     assert.equal(shownQuote({ kind: "observation", steps: ["Opened it"] }), null);
   });
 
+  it("keeps all of a long post beside the part it shows, and nothing twice of a short one", () => {
+    const long = `${sentences(60)}\n\nMost people make one label and never come back.`;
+    for (const record of [{ kind: "post", platform: "x" }, { ...under, kind: "transcript", platform: "youtube" }]) {
+      const line = postEvidenceLine(numberPosts([{ url: POST, ...record, text: long }], 1)[0], { observedOn: "2026-12-23" });
+      assert.equal(line.whole_text, long, record.kind);
+      assert.ok(line.quote.length <= 1_000 && line.passage === undefined, record.kind);
+      // Room for a part of it, and for all of it
+      assert.equal(shownQuote(line), `${line.quote}\u2026`);
+      assert.equal(sourceQuote(line), long);
+    }
+    for (const record of [{ kind: "post", platform: "x", text: sentences(29) }, { ...under, kind: "comment", platform: "reddit", text: long }]) {
+      const line = postEvidenceLine(numberPosts([{ url: POST, ...record }], 1)[0], { observedOn: "2026-12-23" });
+      assert.equal("whole_text" in line, false, record.kind);
+      assert.equal(sourceQuote(line), record.text);
+    }
+    // A post too long to keep says that it goes on
+    const [kept] = numberPosts([{ url: POST, platform: "reddit", text: "word ".repeat(3_000) }], 1);
+    assert.equal(kept.text.length, 10_000);
+    assert.ok(kept.text.endsWith("\u2026"));
+  });
+
   it("turns a cited record into an evidence line", () => {
     assert.deepEqual(postEvidenceLine(posts[1], { observedOn: "2026-12-23" }), {
       kind: "quote",
@@ -297,6 +320,86 @@ describe("quotes from posts", () => {
       published_at: "2026-11-03",
       observed_at: "2026-12-23",
     });
+  });
+});
+
+describe("quoting one passage of a post", () => {
+  const X = "https://x.com/acme/status/2135369220267610361";
+  const UPDATE = `Acme update. MRR: $1,201.\n\n${"Nothing much happened this week. ".repeat(40)}\n\nWhat still doesn't work: most people make one label and never come back. That's the next problem.`;
+  const read = numberPosts(
+    [
+      { platform: "x", kind: "post", text: UPDATE, url: X, author: "acme", date: "2026-10-14", title: "Acme on X" },
+      { platform: "reddit", kind: "post", title: "Is Acme worth it?", text: "Is Acme worth it?", url: POST, author: "someone" },
+      { platform: "reddit", kind: "comment", text: "They never refunded me, and I asked twice.", url: `${POST}p49gp3m/`, on: { url: POST, title: "Is Acme worth it?" }, author: "other" },
+      { platform: "reddit", kind: "post", text: "I moved to Bravo because", search_excerpt: true, url: "https://www.reddit.com/r/startups/comments/9zz9/bravo/" },
+      { platform: "x", kind: "post", text: "Acme is fine, but\u2026", url: "https://x.com/fan/status/7" },
+    ],
+    3,
+  );
+  const cite = (over) => quotedPostLine({ ref: "s3-1", url: X, quote: "most people make one label and never come back", ...over }, read, { observedOn: "2026-12-23" });
+
+  it("shows the words quoted from far down a long post, with all of the post behind them", () => {
+    assert.ok(UPDATE.indexOf("most people") > 1_000);
+    const { post, line } = cite();
+    assert.equal(post.ref, "s3-1");
+    assert.deepEqual(line, {
+      kind: "quote",
+      quote: "most people make one label and never come back",
+      quote_cut_before: true,
+      quote_cut: true,
+      passage: true,
+      whole_text: UPDATE,
+      verbatim: true,
+      title: "Acme on X",
+      author: "acme",
+      source_name: "x.com",
+      url: X,
+      visibility: "public",
+      published_at: "2026-10-14",
+      observed_at: "2026-12-23",
+    });
+    const shown = "\u2026most people make one label and never come back\u2026";
+    // Everywhere a reader or an agent meets it, it is these words
+    assert.deepEqual([shownQuote(line), sourceQuote(line), evidenceInfo(line).quote], [shown, shown, shown]);
+    assert.equal(evidenceInfo(line).source_text, UPDATE);
+    // At either end of the post only one side goes on
+    assert.equal(shownQuote(cite({ quote: "Acme update. MRR: $1,201." }).line), "Acme update. MRR: $1,201. \u2026");
+    assert.equal(shownQuote(cite({ quote: "That's the next problem." }).line), "\u2026That's the next problem.");
+  });
+
+  it("knows the post by its address as well, whatever the quote is called and however the link is written", () => {
+    for (const [ref, url] of [["q1", X], ["q1", "https://twitter.com/i/web/status/2135369220267610361?s=20"]]) {
+      const { post, line } = cite({ ref, url });
+      assert.deepEqual([post.ref, line.url, line.author], ["s3-1", X, "acme"], url);
+    }
+    // Words of a comment under the post, sent with the address of the post
+    for (const ref of ["q1", "s3-2"]) {
+      const { post, line } = cite({ ref, url: POST, quote: "They never refunded me" });
+      assert.deepEqual([post.ref, line.url, line.author, line.title], ["s3-3", `${POST}p49gp3m/`, "other", "Is Acme worth it?"], ref);
+    }
+  });
+
+  it("says that a post does not have the words, with what it does say", () => {
+    const { problem } = cite({ quote: "most people make two labels and never come back" });
+    assert.match(problem, /^s3-1 does not have these words\. It says: ".*most people make one label and never come back.*"\. Copy the quote from there$/);
+    assert.match(cite({ quote: "Everybody pays for the yearly plan" }).problem, /^s3-1 does not have these words\. Copy the quote from its text, which `query_data_source` gives whole by `refs`$/);
+  });
+
+  it("leaves a quote as it was sent where no post that was read can say anything about it", () => {
+    for (const [why, over] of [
+      ["the post was opened on its own, and may show more than was fetched", { ref: "q1", quote: "A reply nobody fetched" }],
+      ["a web page", { ref: "q1", url: "https://acme.example/pricing" }],
+      ["a number the agent gave to something else", { ref: "s3-1", url: "https://acme.example/pricing", quote: "Pro is $19" }],
+      ["a post nobody read", { ref: "q1", url: "https://x.com/fan/status/1" }],
+      ["only what a web search showed of it", { ref: "s3-4", url: "https://www.reddit.com/r/startups/comments/9zz9/bravo/", quote: "Bravo exports to PDF" }],
+      ["a text that came cut", { ref: "s3-5", url: "https://x.com/fan/status/7", quote: "but the export is slow" }],
+    ])
+      assert.equal(cite(over), null, why);
+  });
+
+  it("stores a post quoted whole like one cited by its number", () => {
+    const whole = quotedPostLine({ ref: "q1", url: `${POST}p49gp3m/`, quote: "They never refunded me, and I asked twice." }, read, { observedOn: "2026-12-23" });
+    assert.deepEqual(whole.line, postEvidenceLine(read[2], { observedOn: "2026-12-23" }));
   });
 });
 

@@ -46,7 +46,7 @@ Part of this request failed or was unavailable at no charge; the rest returned n
 
 ## PARTS_LEFT_OUT
 
-Parts that arrived empty or misshapen were left out; the rest was taken. Send again what `warnings` lists first, or name a figure in `remove_figures` to drop it. A list that arrives empty twice gets through on its own, written as JSON text.
+Parts that arrived empty or misshapen were left out; the rest was taken. Send again what `warnings` lists first, or name a figure in `remove_figures` to drop it. Write a list that arrived empty as JSON text, now and in every later call.
 
 ## POSTS_NOT_RECORDED
 

@@ -51,7 +51,7 @@ The plan this conversation confirmed with `confirm_teardown_plan`: `plan`, `cove
 
 ### detail
 
-How much to return: `gaps` (default), `overview` (one line per research item plus what to do next), `card` (what one research card starts from; needs `card` or `questions`), `findings` (full findings, paginated) or `evidence` (your evidence by number, paginated: who said it, where and when, the words themselves with quotes up to 1,000 characters, `has_media` when the server saved an image, and `logged_in` when it only shows after signing in). Data the server collected has no words to quote. It covers your own research, not official reports.
+How much to return: `gaps` (default), `overview` (one line per research item plus what to do next), `card` (what one research card starts from; needs `card` or `questions`), `findings` (full findings, paginated) or `evidence` (your evidence by number, paginated: who said it, where and when, the words themselves up to 1,000 characters, with an ellipsis where a text goes on (`evidence_ids` reads it whole), `has_media` when the server saved an image, and `logged_in` when it only shows after signing in). Data the server collected has no words to quote. It covers your own research, not official reports.
 
 ### card
 
@@ -68,6 +68,10 @@ Optional registry unit ids (such as `traffic`, `pricing`, `rivals`) limiting the
 ### questions
 
 Optional ids of research items (such as `pricing.terms`) to limit the answer to. Use it to read another card's answer in full, to list the `evidence` behind it, or to give a follow-up card its items. `warnings` names any id that does not exist; the others are answered.
+
+### evidence_ids
+
+Evidence ids (such as e12) to read in full instead of the list, up to 10. Where the quote is a part of a longer post, `whole_text` has all of the post. Use it when a quote starts or ends in an ellipsis and the point you want to make may stand in what is left out. No `detail` needed.
 
 ### since
 

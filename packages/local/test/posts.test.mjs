@@ -328,18 +328,20 @@ describe("posts cited by their own number", () => {
     assert.ok(cited.evidence[0].evidence_id);
   });
 
-  it("keeps a sentence quoted from a post as it was sent, whether a query returned that post or not", async () => {
+  it("says whose words a quoted sentence is when a query returned the post, and keeps any other as it was sent", async () => {
     const quote = (ref, url, text) => ({ ref, kind: "quote", url, quote: text });
     const evidence = [
       quote("q1", "https://old.reddit.com/r/startups/comments/1abc2de", "asked for a refund twice"),
-      quote("q2", "https://www.reddit.com/r/startups/comments/9zzz9zz/other/", "never seen"),
+      quote("q2", "https://old.reddit.com/r/startups/comments/1abc2de", "a comment no query returned"),
+      quote("q3", "https://www.reddit.com/r/startups/comments/9zzz9zz/other/", "never seen"),
     ];
     const out = await call("record_findings", { plan_id: planId, card: "usage", evidence });
     const stored = new Map((await runtime.siteResearch.getEvidence("acme.example")).map((e) => [e.no, e.line]));
-    assert.deepEqual(
-      out.evidence.map((e) => [e.ref, stored.get(e.evidence_id).url, stored.get(e.evidence_id).quote]),
-      evidence.map((e) => [e.ref, e.url, e.quote]),
-    );
+    const lines = out.evidence.map((e) => stored.get(e.evidence_id));
+    assert.deepEqual(lines.map((line) => line.quote), evidence.map((e) => e.quote));
+    // The words are a comment's, sent with the address of the post it stands under
+    assert.deepEqual([lines[0].url, lines[0].author, lines[0].whole_text], [`${POST}p49gp3m/`, "other", "I asked for a refund twice and never got one."]);
+    assert.deepEqual(lines.slice(1).map((line) => [line.url, line.author, line.whole_text]), evidence.slice(1).map((e) => [e.url, null, undefined]));
   });
 
   it("opens a post by the number it had, after a later plan asked the same again", async () => {
