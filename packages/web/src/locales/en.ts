@@ -298,7 +298,7 @@ export const EN_WEB_MESSAGES = {
   "playbooks.audit.aria": "Playbook library health audit",
   "playbooks.audit.title": "Library Health Audit",
   "playbooks.audit.idea": "Ideas:",
-  "playbooks.audit.has_cases": "With examples:",
+  "playbooks.audit.has_cases": "From experience:",
   "playbooks.audit.proven": "Proven:",
   "playbooks.audit.contested": "Contested:",
   "playbooks.audit.stale": "Stale (>180d):",

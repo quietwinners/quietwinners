@@ -152,7 +152,7 @@ export const JA_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.condition.timeToResults.mid_term": "中期",
   "workspace.playbooks.condition.timeToResults.long_term": "長期",
   "workspace.playbooks.knowledgeStatus.idea": "アイデア",
-  "workspace.playbooks.knowledgeStatus.has_cases": "実例あり",
+  "workspace.playbooks.knowledgeStatus.has_cases": "経験則",
   "workspace.playbooks.knowledgeStatus.proven": "実証済み",
   "workspace.playbooks.knowledgeStatus.contested": "見解の相違あり",
   "workspace.playbooks.knowledgeStatus.superseded": "差し替え済み",

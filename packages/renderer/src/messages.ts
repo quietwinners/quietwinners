@@ -152,7 +152,7 @@ export const DEFAULT_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.condition.timeToResults.mid_term": "Mid-term",
   "workspace.playbooks.condition.timeToResults.long_term": "Long-term",
   "workspace.playbooks.knowledgeStatus.idea": "Idea",
-  "workspace.playbooks.knowledgeStatus.has_cases": "Has examples",
+  "workspace.playbooks.knowledgeStatus.has_cases": "From experience",
   "workspace.playbooks.knowledgeStatus.proven": "Proven",
   "workspace.playbooks.knowledgeStatus.contested": "Contested",
   "workspace.playbooks.knowledgeStatus.superseded": "Superseded",

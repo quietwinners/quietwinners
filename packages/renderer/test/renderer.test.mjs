@@ -426,7 +426,7 @@ function assertOrder(html, markers) {
 }
 
 /** What readers see for each status, in English. */
-const STATUS_PILLS = { idea: "Idea", has_cases: "Has examples", proven: "Proven", contested: "Contested", superseded: "Superseded" };
+const STATUS_PILLS = { idea: "Idea", has_cases: "From experience", proven: "Proven", contested: "Contested", superseded: "Superseded" };
 
 const visibleText = (html) => html.replace(/<[^>]+>/g, " ");
 

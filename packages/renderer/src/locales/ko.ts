@@ -151,7 +151,7 @@ export const KO_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.condition.timeToResults.mid_term": "중기",
   "workspace.playbooks.condition.timeToResults.long_term": "장기",
   "workspace.playbooks.knowledgeStatus.idea": "아이디어",
-  "workspace.playbooks.knowledgeStatus.has_cases": "사례 있음",
+  "workspace.playbooks.knowledgeStatus.has_cases": "경험 기반",
   "workspace.playbooks.knowledgeStatus.proven": "검증됨",
   "workspace.playbooks.knowledgeStatus.contested": "이견 있음",
   "workspace.playbooks.knowledgeStatus.superseded": "대체됨",

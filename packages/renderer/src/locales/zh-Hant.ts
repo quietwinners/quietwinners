@@ -151,7 +151,7 @@ export const ZH_HANT_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.condition.timeToResults.mid_term": "中期",
   "workspace.playbooks.condition.timeToResults.long_term": "長期",
   "workspace.playbooks.knowledgeStatus.idea": "思路",
-  "workspace.playbooks.knowledgeStatus.has_cases": "有案例",
+  "workspace.playbooks.knowledgeStatus.has_cases": "經驗",
   "workspace.playbooks.knowledgeStatus.proven": "已驗證",
   "workspace.playbooks.knowledgeStatus.contested": "有爭議",
   "workspace.playbooks.knowledgeStatus.superseded": "已替代",

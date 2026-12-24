@@ -298,7 +298,7 @@ export const PT_BR_WEB_MESSAGES: Readonly<Record<WebMessageKey, string>> = {
   "playbooks.audit.aria": "Auditoria da biblioteca de playbooks",
   "playbooks.audit.title": "Auditoria da biblioteca",
   "playbooks.audit.idea": "Ideias:",
-  "playbooks.audit.has_cases": "Com exemplos:",
+  "playbooks.audit.has_cases": "Por experiência:",
   "playbooks.audit.proven": "Comprovados:",
   "playbooks.audit.contested": "Contestados:",
   "playbooks.audit.stale": "Sem revisão (>180 d):",

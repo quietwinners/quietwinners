@@ -151,7 +151,7 @@ export const ES_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.condition.timeToResults.mid_term": "Mediano plazo",
   "workspace.playbooks.condition.timeToResults.long_term": "Largo plazo",
   "workspace.playbooks.knowledgeStatus.idea": "Idea",
-  "workspace.playbooks.knowledgeStatus.has_cases": "Con ejemplos",
+  "workspace.playbooks.knowledgeStatus.has_cases": "Por experiencia",
   "workspace.playbooks.knowledgeStatus.proven": "Probado",
   "workspace.playbooks.knowledgeStatus.contested": "En disputa",
   "workspace.playbooks.knowledgeStatus.superseded": "Reemplazado",

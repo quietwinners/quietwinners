@@ -238,7 +238,7 @@ describe("how far a playbook is proven", () => {
     const page = await buildPlaybookDetailPayload(rt, id);
     assert.equal(page.playbook.knowledgeStatus, "has_cases");
     const exported = await exportLocalPlaybookPayload(rt, id, "md");
-    assert.match(JSON.stringify(exported), /\*\*Status:\*\* Has examples/);
+    assert.match(JSON.stringify(exported), /\*\*Status:\*\* From experience/);
     assert.doesNotMatch(JSON.stringify(exported), /\*\*Evidence:\*\*/);
   });
 });
