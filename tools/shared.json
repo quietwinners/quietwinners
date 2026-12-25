@@ -1013,6 +1013,15 @@
       "required": ["warnings"],
       "additionalProperties": false
     },
+    "playbook_see_also": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" }
+      },
+      "required": ["id", "title"],
+      "additionalProperties": false
+    },
     "playbook_evidence_voice": {
       "type": "object",
       "properties": {
@@ -1181,6 +1190,7 @@
         "applies_to": { "$ref": "#/$defs/playbook_applies_to" },
         "source_urls": { "type": "array", "items": { "type": "string" } },
         "related_ids": { "type": "array", "items": { "type": "string" } },
+        "see_also": { "type": "array", "items": { "$ref": "#/$defs/playbook_see_also" } },
         "base_version": { "type": "integer", "minimum": 1 },
         "version_label": { "$ref": "#/$defs/playbook_version_label" },
         "archived": { "type": "boolean" },
@@ -1279,6 +1289,7 @@
         "evidence": { "$ref": "#/$defs/playbook_evidence" },
         "source_urls": { "type": "array", "items": { "type": "string" } },
         "related_ids": { "type": "array", "items": { "type": "string" } },
+        "see_also": { "type": "array", "items": { "$ref": "#/$defs/playbook_see_also" } },
         "version_label": { "$ref": "#/$defs/playbook_version_label" },
         "updated_at": { "$ref": "#/$defs/datetime" }
       },

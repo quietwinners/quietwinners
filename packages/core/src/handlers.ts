@@ -224,6 +224,7 @@ import {
   type PlaybookTimeToResultsCondition,
   type PlaybookVerificationStateRecord,
   type StoredPlaybookMyNotes,
+  playbookSeeAlso,
   projectPlaybookContentFields,
   reconcileMyNotesStepIds,
   renderPlaybookMarkdown,
@@ -3885,6 +3886,23 @@ async function ownPlaybooksByLink(ports: CorePorts): Promise<Map<string, StoredP
 /** An archived playbook, or one another has replaced, is no longer worth following a link to. */
 const isCurrent = (item: StoredPrivatePlaybookSummary): boolean => !item.archived && item.knowledgeStatus !== "superseded";
 
+/** Names, next to each listed row, the playbooks it links to. Reads the library again only when a row links to any. */
+async function withSeeAlso(
+  ports: CorePorts,
+  items: ReadonlyArray<{ relatedIds: readonly string[] }>,
+  rows: ReadonlyArray<Record<string, unknown>>,
+): Promise<Array<Record<string, unknown>>> {
+  if (!items.some((item) => item.relatedIds.length > 0)) return [...rows];
+  const own = await ownPlaybooksByLink(ports);
+  const titles = new Map([...own.values()].filter(isCurrent).map((item) => [item.privatePlaybookId, item.title]));
+  return rows.map((row, at) => {
+    // A link may go by file name, and every tool opens the id
+    const linked = items[at]!.relatedIds.map((id) => own.get(id)?.privatePlaybookId ?? id);
+    const seeAlso = playbookSeeAlso(linked, titles);
+    return seeAlso.length > 0 ? { ...row, see_also: seeAlso } : row;
+  });
+}
+
 async function resolveLocalRelatedPlaybooks(
   ports: CorePorts,
   // An entry stored without the field links to nothing
@@ -4187,7 +4205,7 @@ async function handleSearchPlaybooks(
       catalog_size: localCatalogSize,
       total: allLocalMatched.length,
       next_cursor: nextCursor,
-      playbooks: localItems.map((item) => ({
+      playbooks: await withSeeAlso(ports, localItems, localItems.map((item) => ({
         playbook_id: item.playbookId,
         title: item.title,
         summary: item.summary,
@@ -4210,8 +4228,16 @@ async function handleSearchPlaybooks(
         version_label: item.versionLabel,
         updated_at: item.updatedAt,
         requires_membership: false,
-      })),
-      ...(privateHits !== undefined ? { private_playbooks: privateHits } : {}),
+      }))),
+      ...(privateHits !== undefined
+        ? {
+            private_playbooks: await withSeeAlso(
+              ports,
+              privateHits.map((hit) => ({ relatedIds: hit.related_ids })),
+              privateHits.map((hit) => ({ ...hit })),
+            ),
+          }
+        : {}),
       local_guidance: localGuidance,
     },
     next.length ? { next } : {},
@@ -4688,13 +4714,15 @@ async function handleGetMyPlaybooks(
 
   const sliced = rawItems.slice(offset, offset + limit);
   const withheldIds = isDedupMode ? new Set<string>() : await withheldPrivatePlaybookIds(ports, sliced);
-  const page = sliced.map((item) =>
-    isDedupMode
-      ? formatPrivatePlaybookDedupItem(item)
-      : formatPrivatePlaybookSummary(ports, item, {
-          withholdUrl: withheldIds.has(item.privatePlaybookId),
-        }),
-  );
+  const page = isDedupMode
+    ? sliced.map(formatPrivatePlaybookDedupItem)
+    : await withSeeAlso(
+        ports,
+        sliced,
+        sliced.map((item) =>
+          formatPrivatePlaybookSummary(ports, item, { withholdUrl: withheldIds.has(item.privatePlaybookId) }),
+        ),
+      );
   const nextCursor = offset + page.length < rawItems.length ? encodeCursor(offset + page.length) : null;
 
   return okOutcome({

@@ -89,6 +89,7 @@
             "adopted_count": { "type": ["integer", "null"], "minimum": 0 },
             "source_urls": { "type": "array", "items": { "type": "string" } },
             "related_ids": { "type": "array", "items": { "type": "string" } },
+            "see_also": { "type": "array", "items": { "$ref": "#/$defs/playbook_see_also" } },
             "steps_count": { "type": "integer", "minimum": 0 },
             "examples_count": { "type": "integer", "minimum": 0 },
             "version_label": { "$ref": "#/$defs/playbook_version_label" },
