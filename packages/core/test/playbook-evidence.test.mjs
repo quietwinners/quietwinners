@@ -180,6 +180,20 @@ describe("where the evidence of a playbook comes from", () => {
     assert.equal(practice([nameless({ host: "www.ski.example", product: "ski app" })]).line, "Cases: ski.example (ski app).");
     assert.equal(practice([nameless({ host: "ski.example" })]).line, "Cases: ski.example.");
     assert.deepEqual(practice([nameless({ product: "ski app" })]), { level: "has_cases", line: null });
+    // Nor is what nobody can name told as the owner's own runs
+    assert.deepEqual(playbookEvidence(entry({ proof: [nameless({ metric: "Trial starts +30%" })] })), { level: "proven", line: null });
+  });
+
+  test("a product that only does it is never told as what proves it", () => {
+    // The proof is elsewhere, as in the owner's own runs, which are kept apart from the entry
+    const using = aCase("Example Mail", { outcome: "reference", metric: undefined });
+    const facts = playbookEvidence(entry({ proof: [using] }));
+    assert.equal(facts.line, "Cases: Example Mail.");
+    assert.deepEqual(facts.cases, [{ subject: "Example Mail", outcome: "reference", origin: "author_claim", year: 2021 }]);
+    const rule = aCase("Store rules", { outcome: "reference", metric: undefined, quotes: quote("R2") });
+    const claim = playbookEvidence(entry({ entry_kind: "claim_check", proof: [rule], sources: [source("R1"), source("R2", { origin: "official_doc" })] }));
+    assert.equal(claim.line, "Official docs: Store rules.");
+    assert.equal(playbookEvidence(choice({ proof: [{ ...using, option: "before" }], sources: [source("R1")] })).line, "Ask before the first win: in use at Example Mail.");
   });
 
   test("a practice says who does it and how many", () => {
@@ -284,6 +298,19 @@ describe("where the evidence of a playbook comes from", () => {
     // The same writer telling of the case in another post
     const elsewhere = facts({ proof: [aCase("Example Browser", { outcome: "cautionary", quotes: quote("R3") })] }, [source("R3", { author: "Ben", publisher: "Podcast Hour" })]);
     assert.equal(elsewhere.line, line);
+    // An opponent who is also quoted on how it would work, and one who wrote for it before
+    const ben = "Ben (Ben's Notes) argues against it.";
+    const explains = facts({ proof: [], why_it_works: ["It helps."], why_it_works_quotes: quote("R2") });
+    assert.equal(explains.line, `Put forward by Ann (Ann's Letter). ${ben}`);
+    const sides = [{ side_a: "It helps.", side_b: "It does not.", side_a_quotes: [...quote("R1"), ...quote("R3")], side_b_quotes: quote("R2"), open_question: "For whom?" }];
+    const turned = facts({ proof: [], conflicts: sides }, [source("R3", { author: "Ben", publisher: "Podcast Hour" })]);
+    assert.equal(turned.line, `Put forward by Ann (Ann's Letter). ${ben}`);
+    // With nobody else to speak for it, both are told
+    const alone = facts({ proof: [], conflicts: [{ ...sides[0], side_a_quotes: quote("R3") }], sources: [source("R2", { author: "Ben", publisher: "Ben's Notes" }), source("R3", { author: "Ben", publisher: "Podcast Hour" })] });
+    assert.equal(alone.line, `Put forward by Ben (Podcast Hour). ${ben}`);
+    // Quoted on both sides, a writer weighs it up and is not against it
+    const weighs = facts({ proof: [], conflicts: [{ ...sides[0], side_a_quotes: quote("R1"), side_b_quotes: [...quote("R1"), ...quote("R2")] }] });
+    assert.equal(weighs.line, `Put forward by Ann (Ann's Letter). ${ben}`);
     // Who puts it forward and names a drawback too is still the one who puts it forward
     const both = facts({
       proof: [],

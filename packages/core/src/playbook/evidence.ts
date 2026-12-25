@@ -159,11 +159,12 @@ function factsOf(
 /**
  * The cases that make a playbook proven: the ones with a number of this move's own or, when none has one, the
  * ones that report a result. What settles a belief is as often a rule as a number, so there every result counts.
+ * A product that only does it proves nothing: with no other case, the proof lies outside the entry's cases.
  */
 function casesThatProve(content: PlaybookContent, proof: readonly PlaybookProofItem[]): readonly PlaybookProofItem[] {
   const results = proof.filter((item) => item.outcome !== "reference");
   const numbered = content.entry_kind === "claim_check" ? [] : results.filter(hasFigure);
-  return [numbered, results, proof].find((items) => items.length > 0) ?? [];
+  return numbered.length > 0 ? numbered : results;
 }
 
 /** Each name once per result: two tests on one product that agree are one case. */
@@ -303,24 +304,22 @@ function choiceLine(record: CasesOnRecord, options: readonly string[]): string {
 
 function ideaEvidence(content: PlaybookContent, sources: Sources): PlaybookEvidence {
   const conflicts = listOf(content.conflicts);
-  // Only `conflicts` says who is against it. A case says nothing on that: who tells of one that went wrong is often
-  // the one putting the idea forward, and whoever argues against it may tell of a case too
-  const inFavor = new Set([
-    ...refsOf(content.why_it_works_quotes),
-    ...conflicts.flatMap((conflict) => refsOf(conflict.side_a_quotes)),
-  ]);
-  const against = new Set(conflicts.flatMap((conflict) => refsOf(conflict.side_b_quotes)).filter((ref) => !inFavor.has(ref)));
-  const opposing = [...sources].flatMap(([ref, source]) => (against.has(ref) ? [source] : []));
-  // Someone against it in one post does not put it forward in another
-  const opponents = new Set(opposing.map((source) => nameKey(source.author)).filter(Boolean));
-  const behind = distilledFrom(
-    [...sources].flatMap(([ref, source]) =>
-      against.has(ref) || (opponents.has(nameKey(source.author)) && !inFavor.has(ref)) ? [] : [source],
-    ),
-  );
+  const quotedOn = (side: "side_a_quotes" | "side_b_quotes") =>
+    new Set(conflicts.flatMap((conflict) => refsOf(conflict[side])));
+  const [sideA, sideB, explained] = [quotedOn("side_a_quotes"), quotedOn("side_b_quotes"), new Set(refsOf(content.why_it_works_quotes))];
+  // Only `conflicts` says who is against it: whoever is quoted on the other side alone, whatever else they wrote.
+  // A case says nothing on that, and an opponent may well explain how the idea would work
+  const isAgainst = (ref: string) => sideB.has(ref) && !sideA.has(ref);
+  const listed = [...sources];
+  const opponents = new Set(listed.flatMap(([ref, source]) => (isAgainst(ref) ? [nameKey(source.author)] : [])).filter(Boolean));
+  let proposing = listed.filter(([ref, source]) => !isAgainst(ref) && !opponents.has(nameKey(source.author)));
+  // Nobody else speaks for it: then whoever puts it forward names its drawbacks too
+  if (proposing.length === 0) proposing = listed.filter(([ref]) => sideA.has(ref) || explained.has(ref));
+  const opposing = listed.filter((item) => isAgainst(item[0]) && !proposing.includes(item));
+  const behind = distilledFrom(proposing.map(([, source]) => source));
   const ofOwner = (source: PlaybookSource) => source.origin === "first_party_internal";
   const proposed = distinctVoices(behind.filter((source) => !ofOwner(source) && source.origin !== "synthesis")).map(voiceOf);
-  const opposed = distinctVoices(opposing).map(voiceOf);
+  const opposed = distinctVoices(opposing.map(([, source]) => source)).map(voiceOf);
   const fromOwner = behind.length > 0 ? behind.every(ofOwner) : words(content.notes) !== "";
   const names = (voices: readonly PlaybookEvidenceVoice[]) =>
     nameList(voices.slice(0, LISTED).map(voiceName), voices.length - LISTED);
@@ -369,8 +368,8 @@ export function playbookEvidence(content: PlaybookContent): PlaybookEvidence {
     proving = level === "proven" ? cases : [];
   }
   if (cases.length === 0) {
-    // What proves an entry without a case or a table is a run of the owner's own
-    return level === "proven" && !content.comparison_table
+    // What proves an entry without a case or a table is a run of the owner's own. A case nobody can name is not that
+    return level === "proven" && proof.length === 0 && !content.comparison_table
       ? { level, line: "The owner's own runs.", from_owner: true }
       : { level, line: null };
   }
