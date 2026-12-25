@@ -1508,7 +1508,6 @@
 .qw-ui .qw-pb-status-badge {
   background: var(--qw-surface-muted, #f4f4f5);
   color: var(--qw-ink-muted, #6e6e77);
-  /* As tall as the category pill next to it. */
   border: 1px solid transparent;
 }
 
@@ -1813,6 +1812,21 @@
   font-size: 15px;
   line-height: 1.6;
   color: var(--qw-ink, #171a24);
+}
+
+/* One fact per row: names line up on the left, however long each one runs */
+.qw-ui .qw-pb-facts--rows {
+  grid-template-columns: fit-content(11rem) minmax(0, 1fr);
+  gap: 10px 24px;
+  align-items: baseline;
+}
+
+.qw-ui .qw-pb-facts--rows > div {
+  display: contents;
+}
+
+.qw-ui .qw-pb-facts--rows dt {
+  margin: 0;
 }
 
 .qw-ui .qw-pb-overview .qw-pb-facts {
@@ -3740,6 +3754,20 @@
 @media (max-width: 559.98px) {
   .qw-ui .qw-pb-meta-line {
     flex-wrap: wrap;
+  }
+
+  /* No room beside the text: each name goes above its fact. */
+  .qw-ui .qw-pb-facts--rows {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .qw-ui .qw-pb-facts--rows > div {
+    display: block;
+  }
+
+  .qw-ui .qw-pb-facts--rows dt {
+    margin-bottom: 2px;
   }
 
   /* Tighter comparison tables, so four columns fit or the last one stays partly visible. */

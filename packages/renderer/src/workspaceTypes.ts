@@ -445,8 +445,6 @@ export interface PlaybookCardViewProps {
   onPeek?: (payload: WorkspacePeekPayload) => void;
   projectFitSlot?: ReactNode;
   headerActionsSlot?: ReactNode;
-  /** Replaces the status pill on the single playbook page, for a host that has a pill of its own. */
-  statusBadgeSlot?: ReactNode;
   statusSelectorSlot?: ReactNode;
   actionBridgeSlot?: ReactNode;
   accessNoticeSlot?: ReactNode;

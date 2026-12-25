@@ -176,7 +176,6 @@ export function PlaybookCardView({
   onPeek,
   projectFitSlot,
   headerActionsSlot,
-  statusBadgeSlot,
   statusSelectorSlot,
   actionBridgeSlot,
   accessNoticeSlot,
@@ -421,7 +420,6 @@ export function PlaybookCardView({
       onInspect={onInspect}
       projectFitSlot={projectFitSlot}
       headerActionsSlot={headerActionsSlot}
-      statusBadgeSlot={statusBadgeSlot}
       statusSelectorSlot={statusSelectorSlot}
       actionBridgeSlot={actionBridgeSlot}
       accessNoticeSlot={accessNoticeSlot}
