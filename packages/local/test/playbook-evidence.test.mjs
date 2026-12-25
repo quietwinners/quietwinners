@@ -224,4 +224,15 @@ describe("where the evidence of a playbook comes from, over the tools", () => {
     await call("update_my_playbook", { action: "evolve", private_playbook_id: replaced, base_version: 1, evolution_action: "SUPERSEDE", change_type: "correction", change_reason: "The yearly plan took its place.", patch: {} });
     assert.deepEqual(await linked(), [kept]);
   });
+
+  it("opens a linked playbook by the id the link gives", async () => {
+    const id = await save("Ask for one word", PLAIN);
+    writeFileSync(join(dir, "playbooks", "renamed.yaml"), "private_playbook_id: local_pb_named-in-the-file\ntitle: Named in the file\nsummary: Its file is called something else.\ncontent:\n  entry_kind: tactic\n  knowledge_status: idea\n  notes: Try it.\n");
+    for (const [open, title] of [[id, "Ask for one word"], ["local_pb_named-in-the-file", "Named in the file"]]) {
+      assert.equal((await call("get_playbook", { playbook_id: open })).playbook.title, title);
+      assert.deepEqual((await call("get_playbook", { playbook_ids: [open] })).playbooks.map((item) => item.playbook.title), [title]);
+    }
+    await assert.rejects(call("get_playbook", { playbook_id: "local_pb_gone" }), /PLAYBOOK_NOT_FOUND|was found in/);
+    assert.deepEqual((await call("get_playbook", { playbook_ids: [id, "local_pb_gone"] })).not_found_ids, ["local_pb_gone"]);
+  });
 });

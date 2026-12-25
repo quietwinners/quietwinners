@@ -250,6 +250,7 @@ import type {
   CollectedSourceItem,
   CorePorts,
   JudgmentRunResult,
+  LocalPlaybookDetail,
   NewEvidenceInput,
   PlanTokenPayload,
   SavePrivatePlaybookResult,
@@ -4217,6 +4218,15 @@ async function handleSearchPlaybooks(
   );
 }
 
+/** A playbook file opens by its own name, or by the id that links and `get_my_playbooks` use for it. */
+async function openLocalPlaybook(ports: CorePorts, id: string): Promise<LocalPlaybookDetail | null> {
+  if (!ports.playbooks) return null;
+  const byName = await ports.playbooks.getLocalPlaybook(id);
+  if (byName || !isLocalPrivatePlaybookId(id) || !ports.privatePlaybooks) return byName;
+  const location = (await ownPlaybooksByLink(ports)).get(id)?.location;
+  return location ? ports.playbooks.getLocalPlaybook(stripFileExtension(location)) : null;
+}
+
 async function handleGetPlaybook(
   ports: CorePorts,
   args: Record<string, unknown>,
@@ -4352,7 +4362,7 @@ async function handleGetPlaybook(
     const foundItems: Array<Record<string, unknown>> = [];
     const notFoundIds: string[] = [];
     for (const id of ids) {
-      const localPlaybook = ports.playbooks ? await ports.playbooks.getLocalPlaybook(id) : null;
+      const localPlaybook = await openLocalPlaybook(ports, id);
       if (localPlaybook) {
         foundItems.push(await formatLocalPlaybookPayload(localPlaybook));
       } else {
@@ -4393,9 +4403,7 @@ async function handleGetPlaybook(
     });
   };
 
-  const localPlaybook = ports.playbooks
-    ? await ports.playbooks.getLocalPlaybook(playbookId)
-    : null;
+  const localPlaybook = await openLocalPlaybook(ports, playbookId);
   if (localPlaybook) {
     return formatLocalOutcome(localPlaybook);
   }
