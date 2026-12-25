@@ -63,7 +63,7 @@ const MEASURED_BY: ReadonlyMap<PlaybookDataOrigin, string> = new Map([
   ["first_party_internal", "the owner's own data"],
   ["author_claim", "reported by the author"],
   ["observed_external", "seen from outside"],
-  ["official_doc", "official rule"],
+  ["official_doc", "official docs"],
   ["synthesis", "worked out from several sources"],
 ]);
 
@@ -71,7 +71,7 @@ const MEASURED_BY: ReadonlyMap<PlaybookDataOrigin, string> = new Map([
 const RESULTS: ReadonlyArray<readonly [PlaybookProofOutcome, tactic: string, claim: string]> = [
   ["positive", "positive", "for the belief"],
   ["mixed", "mixed", "mixed"],
-  ["cautionary", "negative", "against the belief"],
+  ["cautionary", "cautionary", "against the belief"],
   ["reference", "with no result given", "with no result given"],
 ];
 
@@ -210,50 +210,70 @@ const measuredCase = (item: PlaybookEvidenceCase, result?: string): string =>
   [caseName(item), result, item.origin && MEASURED_BY.get(item.origin), item.year].filter(Boolean).join(", ");
 
 /** The results of a choice only mean something option by option. */
-function choiceLine(facts: PlaybookEvidence, options: readonly string[]): string {
+function choiceLine(facts: PlaybookEvidence, all: readonly PlaybookEvidenceCase[], options: readonly string[]): string {
   const cases = facts.cases ?? [];
-  const more = facts.case_count! - cases.length;
-  const groups = [...options, undefined].flatMap((option) => {
-    const items = cases.filter((item) => item.option === option);
-    if (items.length === 0) return [];
-    const heading = option ?? (items.every((item) => item.outcome === "mixed") ? "No clear winner" : "Also tried by");
-    const named = facts.level === "proven" ? items.map((item) => measuredCase(item)).join("; ") : nameList(items.map(caseName));
-    return [`${heading}: ${named}.`];
-  });
-  return [...groups, ...(more > 0 ? [`${more} more on record.`] : [])].join(" ");
+  const without = (matches: (outcome?: PlaybookProofOutcome) => boolean) => cases.filter((item) => !item.option && matches(item.outcome));
+  const groups: Array<readonly [string, PlaybookEvidenceCase[]]> = [
+    ...options.map((option) => [option, cases.filter((item) => item.option === option)] as const),
+    ["No clear winner", without((outcome) => outcome === "mixed")],
+    ["Cautionary", without((outcome) => outcome === "cautionary")],
+    ["Other cases", without((outcome) => outcome !== "mixed" && outcome !== "cautionary")],
+  ];
+  const more = all.length - cases.length;
+  return [
+    ...groups.flatMap(([heading, items]) => {
+      if (items.length === 0) return [];
+      return [`${heading}: ${facts.level === "proven" ? items.map((item) => measuredCase(item)).join("; ") : nameList(items.map(caseName))}.`];
+    }),
+    ...(more > 0 ? [`${more} more on record.`] : []),
+  ].join(" ");
 }
 
-function casesLine(facts: PlaybookEvidence, isClaim: boolean): string {
-  const { cases = [], outcomes } = facts;
-  const more = facts.case_count! - cases.length;
-  const resultWords = new Map(RESULTS.map(([outcome, tactic, claim]) => [outcome, isClaim ? claim : tactic]));
-  const counts = outcomes && [...resultWords].flatMap(([outcome, word]) => (outcomes[outcome] ? [`${outcomes[outcome]} ${word}`] : [])).join(", ");
+function casesLine(facts: PlaybookEvidence, all: readonly PlaybookEvidenceCase[], isClaim: boolean): string {
+  const wordFor = new Map(RESULTS.map(([outcome, tactic, claim]) => [outcome, isClaim ? claim : tactic]));
+  /** How many came out which way, where they differ. */
+  const counted = (items: readonly PlaybookEvidenceCase[]): string => {
+    const counts = [...wordFor].flatMap(([outcome, word]) => {
+      const count = items.filter((item) => item.outcome === outcome).length;
+      return count > 0 ? [`${count} ${word}`] : [];
+    });
+    return counts.length > 1 ? ` (${counts.join(", ")})` : "";
+  };
   if (facts.level === "proven") {
-    const each = cases.map((item) => measuredCase(item, counts && item.outcome && resultWords.get(item.outcome)));
-    const all = [...each, ...(more > 0 ? [`and ${more} more`] : [])].join("; ");
-    return `${counts ? `${facts.case_count} cases (${counts}): ` : ""}${all}.`;
+    const cases = facts.cases ?? [];
+    const counts = counted(all);
+    const each = cases.map((item) => {
+      const says = counts || (item.outcome === "cautionary" && !isClaim);
+      return measuredCase(item, says && item.outcome ? wordFor.get(item.outcome) : undefined);
+    });
+    const more = all.length - cases.length;
+    return `${counts ? `${all.length} cases${counts}: ` : ""}${[...each, ...(more > 0 ? [`and ${more} more`] : [])].join("; ")}.`;
   }
-  const rules = cases.filter((item) => item.origin === "official_doc").map(caseName);
-  const others = cases.filter((item) => item.origin !== "official_doc").map(caseName);
-  const results = counts ? ` (${counts})` : "";
-  if (others.length === 0) return `Official rule from ${nameList(rules, more)}${results}.`;
-  const from = `${isClaim ? "Evidence from" : "Done by"} ${nameList(others, more)}${results}.`;
-  return rules.length > 0 ? `${from} Official rule from ${nameList(rules)}.` : from;
+  // A cautionary case is as often one that went without the move as one it went badly for, so it stands apart from the rest.
+  // A case can be a study as well as a product, so the line names them and leaves it at that
+  const isWarning = (item: PlaybookEvidenceCase) => !isClaim && item.outcome === "cautionary";
+  const docs = all.filter((item) => item.origin === "official_doc");
+  const rest = all.filter((item) => item.origin !== "official_doc");
+  const others = rest.filter((item) => !isWarning(item));
+  const sentence = (opening: string, items: readonly PlaybookEvidenceCase[], after = "") =>
+    items.length > 0 ? [`${opening} ${nameList(items.slice(0, LISTED).map(caseName), items.length - LISTED)}${after}.`] : [];
+  return [
+    ...sentence(isClaim ? "Evidence from" : "Cases:", others, counted(others)),
+    ...sentence("Cautionary:", rest.filter(isWarning)),
+    ...sentence("Official docs:", docs),
+  ].join(" ");
 }
 
 function ideaEvidence(content: PlaybookContent, sources: Sources): PlaybookEvidence {
   const proof = listOf(content.proof);
   const conflicts = listOf(content.conflicts);
-  const isAgainst = (item: PlaybookProofItem) => item.outcome === "cautionary";
+  // Who tells of a case that went wrong is often the one putting the idea forward: only `conflicts` says who is against it
   const inFavor = new Set([
     ...refsOf(content.why_it_works_quotes),
-    ...proof.filter((item) => !isAgainst(item)).flatMap((item) => refsOf(item.quotes)),
+    ...proof.flatMap((item) => refsOf(item.quotes)),
     ...conflicts.flatMap((conflict) => refsOf(conflict.side_a_quotes)),
   ]);
-  const against = new Set([
-    ...proof.filter(isAgainst).flatMap((item) => refsOf(item.quotes)),
-    ...conflicts.flatMap((conflict) => refsOf(conflict.side_b_quotes)),
-  ]);
+  const against = new Set(conflicts.flatMap((conflict) => refsOf(conflict.side_b_quotes)));
   const all = [...sources].map(([ref, source]) => ({ source, opposes: against.has(ref) && !inFavor.has(ref) }));
   const behind = distilledFrom(all.filter((item) => !item.opposes).map((item) => item.source));
   const ofOwner = (source: PlaybookSource) => source.origin === "first_party_internal";
@@ -320,6 +340,8 @@ export function playbookEvidence(content: PlaybookContent): PlaybookEvidence {
   const isChoice = cases.some((item) => item.option);
   return {
     ...facts,
-    line: isChoice ? choiceLine(facts, [...options.values()]) : casesLine(facts, content.entry_kind === "claim_check"),
+    line: isChoice
+      ? choiceLine(facts, cases, [...options.values()])
+      : casesLine(facts, cases, content.entry_kind === "claim_check"),
   };
 }

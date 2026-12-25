@@ -168,7 +168,7 @@ What the product is, in a few words the source supports, such as `ski tracking a
 
 ### content.proof[].outcome
 
-Proof outcome.
+How it came out: `positive`, `mixed`, `cautionary` (it went wrong, with the move or without it: `takeaway` says which), or `reference` (live example without reported results). On a `claim_check`, `positive` speaks for the belief and `cautionary` against it.
 
 ### content.proof[].supports_option
 
@@ -368,7 +368,7 @@ Only exceptions the source states.
 
 ### content.conflicts
 
-Required when `knowledge_status` is `contested`.
+Both sides of a disagreement. Required when `knowledge_status` is `contested`. An `idea` that a source argues against has it too: what the idea says in `side_a`, the objection in `side_b`.
 
 ### content.conflicts[].side_a
 
@@ -576,7 +576,7 @@ Optional replacement `claim_verdict` object, or null to clear. Same fields as `c
 
 ### patch.add_conflicts
 
-New conflict entries to append; required when `evolution_action` is `CONFLICT`. When a new source found something else, append its result to `proof` instead. Same fields as `content.conflicts`.
+New conflict entries to append; required when `evolution_action` is `CONFLICT`. When a new source found something else, append its result to `proof` instead; add one here only for a source that argues against an `idea`. Same fields as `content.conflicts`.
 
 ### patch.set_conflicts
 

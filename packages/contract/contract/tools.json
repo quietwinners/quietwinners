@@ -12285,7 +12285,7 @@
                         ]
                       },
                       "outcome": {
-                        "description": "`positive`, `mixed`, `cautionary`, or `reference` (live example without reported results).",
+                        "description": "How it came out: `positive`, `mixed`, `cautionary` (it went wrong, with the move or without it: `takeaway` says which), or `reference` (live example without reported results). On a `claim_check`, `positive` speaks for the belief and `cautionary` against it.",
                         "type": "string",
                         "enum": [
                           "positive",
@@ -12711,7 +12711,7 @@
                   "additionalProperties": false
                 },
                 "conflicts": {
-                  "description": "Required when `knowledge_status` is `contested`.",
+                  "description": "Both sides of a disagreement. Required when `knowledge_status` is `contested`. An `idea` that a source argues against has it too: what the idea says in `side_a`, the objection in `side_b`.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -14376,7 +14376,7 @@
                         ]
                       },
                       "outcome": {
-                        "description": "Proof outcome.",
+                        "description": "How it came out: `positive`, `mixed`, `cautionary` (it went wrong, with the move or without it: `takeaway` says which), or `reference` (live example without reported results). On a `claim_check`, `positive` speaks for the belief and `cautionary` against it.",
                         "type": "string",
                         "enum": [
                           "positive",
@@ -14802,7 +14802,7 @@
                   "additionalProperties": false
                 },
                 "conflicts": {
-                  "description": "Required when `knowledge_status` is `contested`.",
+                  "description": "Both sides of a disagreement. Required when `knowledge_status` is `contested`. An `idea` that a source argues against has it too: what the idea says in `side_a`, the objection in `side_b`.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -16137,7 +16137,7 @@
                   "additionalProperties": false
                 },
                 "add_conflicts": {
-                  "description": "New conflict entries to append; required when `evolution_action` is `CONFLICT`. When a new source found something else, append its result to `proof` instead. Same fields as `content.conflicts`.",
+                  "description": "New conflict entries to append; required when `evolution_action` is `CONFLICT`. When a new source found something else, append its result to `proof` instead; add one here only for a source that argues against an `idea`. Same fields as `content.conflicts`.",
                   "type": "array",
                   "items": {
                     "type": "object",

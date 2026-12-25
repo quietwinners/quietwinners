@@ -1009,7 +1009,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.proof` | array of object | no |  | Real-world sites, cases, or studies observed, whichever way they turned out. Each row should stand alone. Quote every public page it draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`. A `proven` `tactic` needs at least one row with either, unless `my_notes.runs` supplies own-run evidence; without any row, the entry is an `idea`. |
 | `content.proof[].subject` | string | yes |  | Observed site, product, or study name. |
 | `content.proof[].product` | string or null | no |  | What the product is, in a few words the source supports, such as `ski tracking app, subscription`: what it does and, when the source says so, how it charges or how big it is. Leave it out when the source does not say, or when `subject` is a study or a platform. |
-| `content.proof[].outcome` | one of `positive`, `mixed`, `cautionary`, `reference` | yes |  | `positive`, `mixed`, `cautionary`, or `reference` (live example without reported results). |
+| `content.proof[].outcome` | one of `positive`, `mixed`, `cautionary`, `reference` | yes |  | How it came out: `positive`, `mixed`, `cautionary` (it went wrong, with the move or without it: `takeaway` says which), or `reference` (live example without reported results). On a `claim_check`, `positive` speaks for the belief and `cautionary` against it. |
 | `content.proof[].supports_option` | string or null | no |  | On a playbook with `options`: the `id` of the option that came out ahead in this case. When a product tried one and went back, that is the one it went back to. Leave it out when none did better. |
 | `content.proof[].metric` | string or null | no |  | Optional short result of this tactic, such as `Sign-ups +34% in six weeks`, never overall site traffic. Without one, leave it out; never write `Not measured`. |
 | `content.proof[].takeaway` | string | yes |  | Standalone factual summary of who they are, what they did, and observed before/after numbers. For what people say, name who said it and how many. Report what happened, not what a site has not published. With three or more pairs of numbers, give only the headline pair here and put the rest in `comparison_table`. |
@@ -1062,7 +1062,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.claim_verdict.verdict` | one of `supported`, `partially_supported`, `contradicted`, `insufficient_evidence` | yes |  | `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`. |
 | `content.claim_verdict.reasoning` | string | yes |  | What is actually true and why the belief holds or fails. |
 | `content.claim_verdict.exceptions` | string or null | no |  | Only exceptions the source states. |
-| `content.conflicts` | array of object | no |  | Required when `knowledge_status` is `contested`. |
+| `content.conflicts` | array of object | no |  | Both sides of a disagreement. Required when `knowledge_status` is `contested`. An `idea` that a source argues against has it too: what the idea says in `side_a`, the objection in `side_b`. |
 | `content.conflicts[].side_a` | string | yes |  | First conflicting observation or source position. |
 | `content.conflicts[].side_b` | string | yes |  | Opposing observation or source position. |
 | `content.conflicts[].side_a_quotes` | array of object | no |  | Verbatim source quotes supporting `side_a`. Same fields as `content.proof[].quotes`. |
@@ -1214,7 +1214,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.proof` | array of object | no |  | Real-world proof rows. Quote every public page a row draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`. |
 | `content.proof[].subject` | string | yes |  | Site, product, or study. |
 | `content.proof[].product` | string or null | no |  | What the product is, in a few words the source supports, such as `ski tracking app, subscription`. Leave it out when the source does not say, or when `subject` is a study or a platform. |
-| `content.proof[].outcome` | one of `positive`, `mixed`, `cautionary`, `reference` | yes |  | Proof outcome. |
+| `content.proof[].outcome` | one of `positive`, `mixed`, `cautionary`, `reference` | yes |  | How it came out: `positive`, `mixed`, `cautionary` (it went wrong, with the move or without it: `takeaway` says which), or `reference` (live example without reported results). On a `claim_check`, `positive` speaks for the belief and `cautionary` against it. |
 | `content.proof[].supports_option` | string or null | no |  | On a playbook with `options`: the `id` of the option that came out ahead in this case. Leave it out when none did better. |
 | `content.proof[].metric` | string or null | no |  | Short result of this tactic. Without one, leave it out; never write `Not measured`. |
 | `content.proof[].takeaway` | string | yes |  | Standalone factual summary. |
@@ -1267,7 +1267,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.claim_verdict.verdict` | one of `supported`, `partially_supported`, `contradicted`, `insufficient_evidence` | yes |  | Claim verdict. |
 | `content.claim_verdict.reasoning` | string | yes |  | What is actually true and why. |
 | `content.claim_verdict.exceptions` | string or null | no |  | Only exceptions the source states. |
-| `content.conflicts` | array of object | no |  | Required when `knowledge_status` is `contested`. |
+| `content.conflicts` | array of object | no |  | Both sides of a disagreement. Required when `knowledge_status` is `contested`. An `idea` that a source argues against has it too: what the idea says in `side_a`, the objection in `side_b`. |
 | `content.conflicts[].side_a` | string | yes |  | Position A. |
 | `content.conflicts[].side_b` | string | yes |  | Position B. |
 | `content.conflicts[].side_a_quotes` | array of object | no |  | Quotes for `side_a`. Same fields as `content.proof[].quotes`. |
@@ -1450,7 +1450,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_claim_verdict.verdict` | one of `supported`, `partially_supported`, `contradicted`, `insufficient_evidence` | yes |  |  |
 | `patch.set_claim_verdict.reasoning` | string | yes |  |  |
 | `patch.set_claim_verdict.exceptions` | string or null | no |  |  |
-| `patch.add_conflicts` | array of object | no |  | New conflict entries to append; required when `evolution_action` is `CONFLICT`. When a new source found something else, append its result to `proof` instead. Same fields as `content.conflicts`. |
+| `patch.add_conflicts` | array of object | no |  | New conflict entries to append; required when `evolution_action` is `CONFLICT`. When a new source found something else, append its result to `proof` instead; add one here only for a source that argues against an `idea`. Same fields as `content.conflicts`. |
 | `patch.add_conflicts[].side_a` | string | yes |  |  |
 | `patch.add_conflicts[].side_b` | string | yes |  |  |
 | `patch.add_conflicts[].side_a_quotes` | array of object | no |  |  |

@@ -117,7 +117,7 @@ Write as an experienced builder sharing practical notes with a peer who never sa
 | `how_to` | Optional `prerequisites` (only when specific tools, accounts, or permissions are required) and ordered `steps` (one step if one suffices; optional `caution` and optional `examples`) |
 | `why_it_works` | Optional; include only when the source explains why, paired with verbatim `why_it_works_quotes` |
 | `comparison_table` | Use it whenever one case, main or supporting, holds three or more pairs of numbers (before and after, version A and B, a site and its industry average; prices and terms count) or compares three or more options on two or more metrics: readers compare those far faster in a table than in a sentence. One table per entry, the longer list in rows. `summary`, `takeaway`, and `caveat` then name only the headline pair; every other number stays in the table. Skip it for one or two pairs, or for lifts with no baseline |
-| `conflicts` | Only on an entry already `contested`: both sides, with `side_a_quotes` and `side_b_quotes`. A result that points the other way is a case in `proof` |
+| `conflicts` | Both sides, with `side_a_quotes` and `side_b_quotes`, on an entry already `contested` and on an `idea` that a source argues against. A result that points the other way is a case in `proof` |
 | `sources[].note` | AI-facing provenance notes only (such as commercial interest, a login wall, or how reliable the source is); never shown on the page |
 | `my_notes` | Separate personal layer (never in the body): project-tailored `step_notes`, user-product examples, `first_test`, and first-party `runs` |
 
@@ -184,7 +184,7 @@ Write like a teammate, not a marketing deck:
 
 ### Field notes
 
-- **`proof`**: results first, then `reference` rows. `metric` is a result of this tactic, never overall site traffic; without one, leave it out. Report what the site actually did, even if your steps improve on it. On a `claim_check`, `cautionary` speaks against the belief, `positive` for it, and one site is enough when the belief is market-wide.
+- **`proof`**: results first, then `reference` rows. `metric` is a result of this tactic, never overall site traffic; without one, leave it out. Report what the site actually did, even if your steps improve on it. A `cautionary` case is one that went wrong, with the move or without it, and `takeaway` says which. On a `claim_check`, `cautionary` speaks against the belief, `positive` for it, and one site is enough when the belief is market-wide.
 - **`claim_verdict`**: `statement` uses the words people say; `verdict` must be one of `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`; `reasoning` explains what is true and adds to the title (never just "false", since the page shows both side by side); `exceptions` appears only when the source gives one. `at_a_glance.best_for` names who tends to make this mistake.
 
 ## 5. Evidence and sources

@@ -97,7 +97,7 @@ describe("where the evidence of a playbook comes from", () => {
     const line = (origin) => playbookEvidence(entry({ sources: [source("R1", { origin })] })).line;
     assert.equal(line("author_claim"), "Example Ski, reported by the author, 2021.");
     assert.equal(line("observed_external"), "Example Ski, seen from outside, 2021.");
-    assert.equal(line("official_doc"), "Example Ski, official rule, 2021.");
+    assert.equal(line("official_doc"), "Example Ski, official docs, 2021.");
     assert.equal(line("first_party_internal"), "Example Ski, the owner's own data, 2021.");
     // A case that quotes an author and a live page rests on what the author said
     const both = entry({
@@ -137,7 +137,7 @@ describe("where the evidence of a playbook comes from", () => {
     assert.deepEqual(facts.outcomes, { positive: 3, cautionary: 1 });
     assert.equal(
       facts.line,
-      "4 cases (3 positive, 1 negative): Example Ski, positive, reported by the author, 2021; Example Calc, positive, reported by the author, 2021; Example Shop, negative, reported by the author, 2021; and 1 more.",
+      "4 cases (3 positive, 1 cautionary): Example Ski, positive, reported by the author, 2021; Example Calc, positive, reported by the author, 2021; Example Shop, cautionary, reported by the author, 2021; and 1 more.",
     );
     // All ending the same way: nothing to count
     assert.equal(playbookEvidence(entry({ proof: [aCase("A"), aCase("B")] })).outcomes, undefined);
@@ -162,17 +162,42 @@ describe("where the evidence of a playbook comes from", () => {
           ...(sources ? { sources } : {}),
         }),
       );
-    assert.equal(doing(["Example Puzzle"]).line, "Done by Example Puzzle.");
-    assert.equal(doing(["A", "B"]).line, "Done by A and B.");
-    assert.deepEqual([doing(["A", "B", "C", "D", "E"]).line, doing(["A", "B", "C", "D", "E"]).case_count], ["Done by A, B, C and 2 more.", 5]);
-    assert.equal(doing(["App store rules"], [source("R1", { origin: "official_doc" })]).line, "Official rule from App store rules.");
+    assert.equal(doing(["Example Puzzle"]).line, "Cases: Example Puzzle.");
+    assert.equal(doing(["A", "B"]).line, "Cases: A and B.");
+    assert.deepEqual([doing(["A", "B", "C", "D", "E"]).line, doing(["A", "B", "C", "D", "E"]).case_count], ["Cases: A, B, C and 2 more.", 5]);
+    assert.equal(doing(["App store rules"], [source("R1", { origin: "official_doc" })]).line, "Official docs: App store rules.");
+  });
+
+  test("a case that went wrong is not told as one that did the move, whichever way it went", () => {
+    const practice = (proof, over = {}) =>
+      playbookEvidence(
+        entry({ knowledge_status: "has_cases", proof, sources: [source("R1"), source("R2", { origin: "official_doc" })], ...over }),
+      );
+    const wrong = (name, over) => aCase(name, { outcome: "cautionary", metric: undefined, ...over });
+    // One company priced its car last and it flopped: that speaks for pricing first
+    const facts = practice([
+      aCase("Example Pricing", { outcome: "reference", metric: undefined }),
+      aCase("Example Mail"),
+      wrong("Example Motors"),
+      aCase("Example Store help", { outcome: "reference", metric: undefined, quotes: quote("R2") }),
+    ]);
+    assert.equal(facts.line, "Cases: Example Pricing and Example Mail (1 positive, 1 with no result given). Cautionary: Example Motors. Official docs: Example Store help.");
+    assert.deepEqual([facts.case_count, facts.outcomes], [4, { positive: 1, cautionary: 1, reference: 2 }]);
+    assert.equal(practice([wrong("Example Motors"), wrong("Example Cards")]).line, "Cautionary: Example Motors and Example Cards.");
+    // With a number of its own it still says which way it points, also when it is the only one
+    const one = playbookEvidence(entry({ proof: [aCase("Example Cards", { outcome: "cautionary", metric: "36 double charges" })] }));
+    assert.equal(one.line, "Example Cards, cautionary, reported by the author, 2021.");
+    // On a choice it is neither a win for an option nor a draw
+    const settled = choice({ knowledge_status: "has_cases" });
+    settled.proof = [...settled.proof, wrong("Example Motors", { quotes: quote("R1") })];
+    assert.match(playbookEvidence(settled).line, /Ask after it: Example Puzzle \(daily word game\)\. Cautionary: Example Motors\.$/);
   });
 
   test("an idea says who put it forward, each voice once, and who disagrees", () => {
     const facts = playbookEvidence(
       entry({
         knowledge_status: "idea",
-        proof: [aCase("Carl", { outcome: "cautionary", metric: undefined, quotes: quote("R5") })],
+        conflicts: [{ side_a: "It helps.", side_b: "It does not.", side_a_quotes: quote("R1"), side_b_quotes: quote("R5"), open_question: "For whom?" }],
         sources: [
           source("R1", { author: "Ann", publisher: "Ann's Letter" }),
           source("R2", { author: "Ben", publisher: "Founder Review" }),
@@ -195,6 +220,22 @@ describe("where the evidence of a playbook comes from", () => {
       opposed_by: [{ author: "Carl", publisher: "Carl's Blog" }],
       opposed_count: 1,
     });
+  });
+
+  test("whoever tells of a case that went wrong is not against the idea", () => {
+    // Often the very author who puts it forward: look at this page, it asks people things they cannot know
+    for (const entry_kind of ["tactic", "claim_check"]) {
+      const facts = playbookEvidence(
+        entry({
+          entry_kind,
+          knowledge_status: "idea",
+          proof: [aCase("Example Browser", { outcome: "cautionary", metric: undefined })],
+          sources: [source("R1", { author: "Dan", publisher: "Dan's Teardowns" })],
+        }),
+      );
+      assert.equal(facts.line, "Put forward by Dan (Dan's Teardowns).", entry_kind);
+      assert.equal("opposed_by" in facts, false);
+    }
   });
 
   test("an idea counts people on one network apart, and never lists more than three", () => {

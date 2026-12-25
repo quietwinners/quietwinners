@@ -85,7 +85,7 @@ describe("where the evidence of a playbook comes from, over the tools", () => {
     const id = await save("Let visitors play first", PLAIN);
     const evidence = {
       level: "has_cases",
-      line: "Done by Example Puzzle.",
+      line: "Cases: Example Puzzle.",
       cases: [{ subject: "Example Puzzle", outcome: "reference", origin: "controlled_test", year: 2021 }],
       case_count: 1,
     };
@@ -130,6 +130,43 @@ describe("where the evidence of a playbook comes from, over the tools", () => {
     await edit({ set_options: null });
     const plain = await read();
     assert.deepEqual([plain.content.options, plain.content.proof[0].supports_option], [undefined, undefined]);
-    assert.equal(plain.evidence.line, "Done by Example Ski (ski app).");
+    assert.equal(plain.evidence.line, "Cases: Example Ski (ski app).");
+  });
+
+  it("says who argues against an idea once that is on record, and keeps it an idea", async () => {
+    const quotes = (ref, text) => [{ ref, text }];
+    const id = await save("Add a streak counter", {
+      entry_kind: "tactic",
+      knowledge_status: "idea",
+      tags: ["retention"],
+      why_it_works: ["People come back so they do not lose a run they have built up."],
+      why_it_works_quotes: quotes("R1", "Nobody wants to lose a streak."),
+      sources: [{ ...source, author: "Ann", publisher: "Ann's Letter", origin: "author_claim" }],
+    });
+    const read = async () => (await call("get_my_playbooks", { private_playbook_id: id })).playbook;
+    assert.equal((await read()).evidence.line, "Put forward by Ann (Ann's Letter).");
+    await call("update_my_playbook", {
+      action: "evolve",
+      private_playbook_id: id,
+      base_version: 1,
+      evolution_action: "REINFORCE",
+      change_type: "addition",
+      change_reason: "Read a post that disagrees.",
+      patch: {
+        append_sources: [{ ...source, ref: "R2", author: "Ben", publisher: "Ben's Notes", url: "https://ben.example/streaks", origin: "author_claim" }],
+        add_conflicts: [
+          {
+            side_a: "A streak brings people back.",
+            side_b: "A broken streak drives them away.",
+            side_a_quotes: quotes("R1", "Nobody wants to lose a streak."),
+            side_b_quotes: quotes("R2", "The day the streak broke was the day I left."),
+            open_question: "Do more people stay for the streak than leave when it breaks?",
+          },
+        ],
+      },
+    });
+    const after = await read();
+    assert.deepEqual([after.knowledge_status, after.evidence.line], ["idea", "Put forward by Ann (Ann's Letter). Ben (Ben's Notes) argues against it."]);
+    assert.deepEqual([after.evidence.proposed_count, after.evidence.opposed_count], [1, 1]);
   });
 });
