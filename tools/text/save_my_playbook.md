@@ -448,7 +448,7 @@ Evidence-backed explanation.
 
 ### content.related
 
-Optional links to related official or private playbooks (`id` and `why`).
+Optional links to related official or private playbooks (`id`, `why`, and a `relation` when one fits).
 
 ### content.related[].id
 
@@ -457,6 +457,10 @@ Related playbook id.
 ### content.related[].why
 
 How the linked playbook relates to this one.
+
+### content.related[].relation
+
+What the linked playbook is to this one, when one of these fits: `prerequisite` (do that one first), `next_step` (do it after this one), `same_source` (split from the same article), or `see_also` (worth reading with this one). On the other side of the link, `prerequisite` becomes `next_step`.
 
 ### content.history
 
@@ -614,7 +618,7 @@ Name the Quiet Winners data this row draws on, if any: `site_research` (a teardo
 
 ### content.related
 
-Optional links to your other local playbooks (`id` and `why`).
+Optional links to your other local playbooks (`id`, `why`, and a `relation` when one fits).
 
 ### playbook_id
 

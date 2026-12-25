@@ -17,6 +17,7 @@ import type {
   PlaybookValidationIssue,
 } from "./types.js";
 import { type PlaybookEvidence, playbookEvidence } from "./evidence.js";
+import { type PlaybookLink, playbookLinks } from "./seeAlso.js";
 import { assignPlaybookStepIds, parsePlaybookOfficialRelations, STEP_ID_RE } from "./validate.js";
 import { normalizePlaybookSourceUrl } from "./vocab.js";
 
@@ -767,6 +768,9 @@ export function applyPlaybookEvolutionPatch(
       if (!existingIds.has(relId)) {
         existingIds.add(relId);
         next.related.push({ ...rel, id: relId });
+      } else if (rel.relation) {
+        // Linked already: its `why` stays, and it now says what the other one is to it
+        next.related.find((r) => r.id === relId)!.relation = rel.relation;
       }
     }
   }
@@ -951,6 +955,8 @@ export function extractPlaybookContentMeta(content: PlaybookContent): {
   skip_if: string | null;
   source_urls: string[];
   related_ids: string[];
+  /** The same links with what each is to this playbook, what comes first at the top. */
+  links: PlaybookLink[];
   upstream: { playbook_id: string; version: number } | null;
   official_relations: Array<Pick<PlaybookOfficialRelation, "playbook_id" | "version" | "relation">>;
   /** Where the evidence comes from. */
@@ -1004,6 +1010,7 @@ export function extractPlaybookContentMeta(content: PlaybookContent): {
     skip_if: skipIf,
     source_urls: sourceUrls,
     related_ids: relatedIds,
+    links: playbookLinks(content),
     upstream:
       content?.upstream && typeof content.upstream.playbook_id === "string" && typeof content.upstream.version === "number"
         ? { playbook_id: content.upstream.playbook_id, version: content.upstream.version }

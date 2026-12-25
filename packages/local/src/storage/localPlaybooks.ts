@@ -211,7 +211,7 @@ const KNOWN_CONFLICT_KEYS = new Set(["side_a", "side_b", "side_a_quotes", "side_
 const KNOWN_SUPERSEDED_KEYS = new Set(["at", "by", "reason"]);
 const KNOWN_UPSTREAM_KEYS = new Set(["playbook_id", "version"]);
 const KNOWN_OFFICIAL_RELATION_KEYS = new Set(["playbook_id", "version", "relation", "reason"]);
-const KNOWN_RELATED_KEYS = new Set(["id", "why"]);
+const KNOWN_RELATED_KEYS = new Set(["id", "why", "relation"]);
 const KNOWN_HISTORY_KEYS = new Set(["at", "action", "summary"]);
 const UTF8_BOM = "\uFEFF";
 
@@ -2082,6 +2082,7 @@ function toLocalSummary(record: ParsedLocalRecord): LocalPlaybookSummary {
     appliesTo: record.appliesTo,
     sourceUrls: meta.source_urls,
     relatedIds: meta.related_ids,
+    links: meta.links,
     evidence: meta.evidence,
     stepsCount: record.content.how_to.steps.length,
     versionLabel: record.versionLabel,
@@ -2118,6 +2119,7 @@ function toPrivateSummary(record: ParsedLocalRecord): StoredPrivatePlaybookSumma
     appliesTo: record.appliesTo,
     sourceUrls: meta.source_urls,
     relatedIds: meta.related_ids,
+    links: meta.links,
     evidence: meta.evidence,
     upstream: meta.upstream,
     officialRelations: meta.official_relations,

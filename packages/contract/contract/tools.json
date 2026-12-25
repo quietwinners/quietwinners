@@ -7940,6 +7940,15 @@
                         },
                         "title": {
                           "type": "string"
+                        },
+                        "relation": {
+                          "type": "string",
+                          "enum": [
+                            "prerequisite",
+                            "next_step",
+                            "same_source",
+                            "see_also"
+                          ]
                         }
                       },
                       "required": [
@@ -8286,6 +8295,15 @@
                         },
                         "title": {
                           "type": "string"
+                        },
+                        "relation": {
+                          "type": "string",
+                          "enum": [
+                            "prerequisite",
+                            "next_step",
+                            "same_source",
+                            "see_also"
+                          ]
                         }
                       },
                       "required": [
@@ -8561,7 +8579,7 @@
               "default": true
             },
             "include_related": {
-              "description": "Include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default). One of them may change how you use this one, so read them before you advise. Set `false` for this playbook alone.",
+              "description": "Include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), those to do first (`relation` `prerequisite`) at the top. One of them may change how you use this one, so read them before you advise. Set `false` for this playbook alone.",
               "type": "boolean",
               "default": true
             },
@@ -9854,6 +9872,15 @@
                         "knowledge_status": {
                           "type": "string"
                         },
+                        "relation": {
+                          "type": "string",
+                          "enum": [
+                            "prerequisite",
+                            "next_step",
+                            "same_source",
+                            "see_also"
+                          ]
+                        },
                         "why": {
                           "type": "string"
                         }
@@ -9999,6 +10026,15 @@
                   "knowledge_status": {
                     "type": "string"
                   },
+                  "relation": {
+                    "type": "string",
+                    "enum": [
+                      "prerequisite",
+                      "next_step",
+                      "same_source",
+                      "see_also"
+                    ]
+                  },
                   "why": {
                     "type": "string"
                   }
@@ -10143,7 +10179,7 @@
       "definition": {
         "name": "get_my_playbooks",
         "title": "Read, list, or audit private playbooks",
-        "description": "List, read, or audit the user's private Quiet Winners playbooks. Read-only and spends no credits.\n\nIn `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `tags`, `custom_tags`, `conditions`, `best_for`, `evidence`, `source_urls`, `related_ids`, and up to 3 linked titles in `see_also`) without full bodies. `evidence` says who tried it, on what product, how it was measured and when, or who put it forward. Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), plus `related_playbooks` (the title, summary and link reason of every playbook it links to), with optional `fields` and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries and entries unverified for > 180 days).\n\nA `proven` or `contested` entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one, and link the title to it when you name the entry. Name versions by `version_label` (such as 2.1); saves take integer `base_version`. Copies on an official playbook carry `upstream` (`version`, `behind`, `current_version`, `withdrawn`). `official_relations` lists official playbooks an entry replaces, disproves, or duplicates. Archived entries carry `archive_note` and, after a merge, `merged_into` (plus `merged_into_withdrawn`). `audit` also returns `upstream_behind_ids`, `upstream_withdrawn_ids`, `align_candidate_ids`, and `relation_recheck_ids`.",
+        "description": "List, read, or audit the user's private Quiet Winners playbooks. Read-only and spends no credits.\n\nIn `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `tags`, `custom_tags`, `conditions`, `best_for`, `evidence`, `source_urls`, `related_ids`, and up to 3 linked titles in `see_also`) without full bodies. `evidence` says who tried it, on what product, how it was measured and when, or who put it forward. Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), plus `related_playbooks` (the title, summary, `relation` and link reason of every playbook it links to), with optional `fields` and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries and entries unverified for > 180 days).\n\nA `proven` or `contested` entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one, and link the title to it when you name the entry. Name versions by `version_label` (such as 2.1); saves take integer `base_version`. Copies on an official playbook carry `upstream` (`version`, `behind`, `current_version`, `withdrawn`). `official_relations` lists official playbooks an entry replaces, disproves, or duplicates. Archived entries carry `archive_note` and, after a merge, `merged_into` (plus `merged_into_withdrawn`). `audit` also returns `upstream_behind_ids`, `upstream_withdrawn_ids`, `align_candidate_ids`, and `relation_recheck_ids`.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -10253,7 +10289,7 @@
               "default": false
             },
             "include_related": {
-              "description": "With `private_playbook_id`, include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default). One of them may change how you use this one, so read them before you advise. Set `false` for this playbook alone.",
+              "description": "With `private_playbook_id`, include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), those to do first (`relation` `prerequisite`) at the top. One of them may change how you use this one, so read them before you advise. Set `false` for this playbook alone.",
               "type": "boolean",
               "default": true
             },
@@ -10581,6 +10617,15 @@
                         },
                         "title": {
                           "type": "string"
+                        },
+                        "relation": {
+                          "type": "string",
+                          "enum": [
+                            "prerequisite",
+                            "next_step",
+                            "same_source",
+                            "see_also"
+                          ]
                         }
                       },
                       "required": [
@@ -11817,6 +11862,15 @@
                   "knowledge_status": {
                     "type": "string"
                   },
+                  "relation": {
+                    "type": "string",
+                    "enum": [
+                      "prerequisite",
+                      "next_step",
+                      "same_source",
+                      "see_also"
+                    ]
+                  },
                   "why": {
                     "type": "string"
                   }
@@ -12050,7 +12104,7 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "List, read, or audit the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder, with `local_pb_<slug>` ids). Read-only and spends no credits.\n\nIn `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `tags`, `custom_tags`, `conditions`, `best_for`, `evidence`, `source_urls`, `related_ids`, and up to 3 linked titles in `see_also`) without full bodies. `evidence` says who tried it, on what product, how it was measured and when, or who put it forward. Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), plus `related_playbooks` (the title, summary and link reason of every playbook it links to), with optional `fields` and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries and entries unverified for > 180 days). Official playbooks and forks live in the Quiet Winners cloud version. A `proven` or `contested` entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one, and link the title to it when you name the entry. Name versions to people by `version_label` (such as 2.1); updates take integer `base_version`.",
+        "local_description": "List, read, or audit the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder, with `local_pb_<slug>` ids). Read-only and spends no credits.\n\nIn `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `tags`, `custom_tags`, `conditions`, `best_for`, `evidence`, `source_urls`, `related_ids`, and up to 3 linked titles in `see_also`) without full bodies. `evidence` says who tried it, on what product, how it was measured and when, or who put it forward. Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), plus `related_playbooks` (the title, summary, `relation` and link reason of every playbook it links to), with optional `fields` and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries and entries unverified for > 180 days). Official playbooks and forks live in the Quiet Winners cloud version. A `proven` or `contested` entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one, and link the title to it when you name the entry. Name versions to people by `version_label` (such as 2.1); updates take integer `base_version`.",
         "local_parameters": {
           "tags": "Optional list of tag slugs to filter the user's playbooks in `list` or `dedup` mode.",
           "private_playbook_id": "Optional playbook id (`local_pb_<slug>`). Returns structured `content`, `my_notes`, and optional `revisions`; `body_markdown` too when the file was written or edited by hand and its text differs from `content`.",
@@ -12956,7 +13010,7 @@
                   }
                 },
                 "related": {
-                  "description": "Optional links to related official or private playbooks (`id` and `why`).",
+                  "description": "Optional links to related official or private playbooks (`id`, `why`, and a `relation` when one fits).",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -12968,6 +13022,16 @@
                       "why": {
                         "description": "How the linked playbook relates to this one.",
                         "type": "string"
+                      },
+                      "relation": {
+                        "description": "What the linked playbook is to this one, when one of these fits: `prerequisite` (do that one first), `next_step` (do it after this one), `same_source` (split from the same article), or `see_also` (worth reading with this one). On the other side of the link, `prerequisite` becomes `next_step`.",
+                        "type": "string",
+                        "enum": [
+                          "prerequisite",
+                          "next_step",
+                          "same_source",
+                          "see_also"
+                        ]
                       }
                     },
                     "required": [
@@ -14139,7 +14203,7 @@
           "content.upstream": "Not used on a self-hosted server: official bases live in the Quiet Winners cloud version.",
           "content.tags": "Ordered list of 1 to 3 lowercase underscore tag slugs (0 to 3 on an `idea` or `has_cases`; first is primary). Reuse tags from `get_my_playbooks` where they fit.",
           "content.proof[].data_sources": "Name the Quiet Winners data this row draws on, if any: `site_research` (a teardown or Site Research of the site) or `site_diffs`. With `site_research` and a `site`, the page links the row to the report saved on that site, so your research needs no entry in `sources`.",
-          "content.related": "Optional links to your other local playbooks (`id` and `why`).",
+          "content.related": "Optional links to your other local playbooks (`id`, `why`, and a `relation` when one fits).",
           "playbook_id": "Target local playbook id (`local_pb_<slug>`) when `action` is `note`.",
           "private_playbook_id": "Target local playbook id (`local_pb_<slug>`) when `action` is `note`. Omit for `create`.",
           "import_key": "Not used on a self-hosted server."
@@ -15046,7 +15110,7 @@
                   }
                 },
                 "related": {
-                  "description": "Optional links to related official or private playbooks.",
+                  "description": "Optional links to related official or private playbooks (`id`, `why`, and a `relation` when one fits).",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -15058,6 +15122,16 @@
                       "why": {
                         "description": "Relation note.",
                         "type": "string"
+                      },
+                      "relation": {
+                        "description": "What the linked playbook is to this one, when one of these fits: `prerequisite` (do that one first), `next_step` (do it after this one), `same_source` (split from the same article), or `see_also` (worth reading with this one). On the other side of the link, `prerequisite` becomes `next_step`.",
+                        "type": "string",
+                        "enum": [
+                          "prerequisite",
+                          "next_step",
+                          "same_source",
+                          "see_also"
+                        ]
                       }
                     },
                     "required": [
@@ -16357,7 +16431,7 @@
                   }
                 },
                 "append_related": {
-                  "description": "New related playbook links (`id` and `why`) to append. Same fields as `content.related`.",
+                  "description": "New related playbook links to append. Same fields as `content.related`. Naming a linked id again changes only its `relation`.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -16367,6 +16441,15 @@
                       },
                       "why": {
                         "type": "string"
+                      },
+                      "relation": {
+                        "type": "string",
+                        "enum": [
+                          "prerequisite",
+                          "next_step",
+                          "same_source",
+                          "see_also"
+                        ]
                       }
                     },
                     "required": [
@@ -16387,6 +16470,15 @@
                       },
                       "why": {
                         "type": "string"
+                      },
+                      "relation": {
+                        "type": "string",
+                        "enum": [
+                          "prerequisite",
+                          "next_step",
+                          "same_source",
+                          "see_also"
+                        ]
                       }
                     },
                     "required": [
@@ -17585,7 +17677,7 @@
           "private_playbook_id": "Existing local playbook id (`local_pb_<slug>`). Required for `evolve`, `rollback`, or `archive`.",
           "content.proof[].data_sources": "Optional Quiet Winners data sources (`site_research` or `site_diffs` on a self-hosted server).",
           "content.upstream": "Not used on a self-hosted server.",
-          "content.related": "Optional links to your other local playbooks (`id` and `why`).",
+          "content.related": "Optional links to your other local playbooks (`id`, `why`, and a `relation` when one fits).",
           "patch.set_upstream": "Not used on a self-hosted server.",
           "change_reason": "Concise explanation of why the playbook is changing. Required for `evolve` and `archive`. An `evolve` appends it to `content.history`. Archiving and restoring keep it in the file header instead (`archive_note: <reason>` while archived and `restore_note: <reason>` after restore)."
         },

@@ -16,7 +16,7 @@ A playbook says what others tried and on what product. Whether it fits does not 
 5. **Say which it is, with the condition that decides it**: it fits as it stands (`good_fit`), it fits once something changes (`conditional_fit`, and what), or it does not fit (`poor_fit`).
 6. **Give the smallest test**: one change, who sees it, the number to watch, the line where it counts as working, and the line where they stop. Offer to keep it in `my_notes.first_test`.
 
-A read also brings the playbooks it links to (`related_playbooks`). Look at them before you answer: one may have to come first, or change how this one is used.
+A read also brings the playbooks it links to (`related_playbooks`). Look at them before you answer: one may have to come first (`relation` `prerequisite`), or change how this one is used.
 
 On a playbook about a choice (`options`), use the conditions to say which option to try first. The option with more cases is not the better one for this product.
 

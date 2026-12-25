@@ -224,6 +224,10 @@ import {
   type PlaybookTimeToResultsCondition,
   type PlaybookVerificationStateRecord,
   type StoredPlaybookMyNotes,
+  inReadingOrder,
+  isPlaybookLinkRelation,
+  type PlaybookLink,
+  type PlaybookRelatedLink,
   playbookSeeAlso,
   projectPlaybookContentFields,
   reconcileMyNotesStepIds,
@@ -3889,15 +3893,15 @@ const isCurrent = (item: StoredPrivatePlaybookSummary): boolean => !item.archive
 /** Names, next to each listed row, the playbooks it links to. Reads the library again only when a row links to any. */
 async function withSeeAlso(
   ports: CorePorts,
-  items: ReadonlyArray<{ relatedIds: readonly string[] }>,
+  items: ReadonlyArray<{ links?: readonly PlaybookLink[] }>,
   rows: ReadonlyArray<Record<string, unknown>>,
 ): Promise<Array<Record<string, unknown>>> {
-  if (!items.some((item) => item.relatedIds.length > 0)) return [...rows];
+  if (!items.some((item) => item.links?.length)) return [...rows];
   const own = await ownPlaybooksByLink(ports);
   const titles = new Map([...own.values()].filter(isCurrent).map((item) => [item.privatePlaybookId, item.title]));
   return rows.map((row, at) => {
     // A link may go by file name, and every tool opens the id
-    const linked = items[at]!.relatedIds.map((id) => own.get(id)?.privatePlaybookId ?? id);
+    const linked = (items[at]!.links ?? []).map((link) => ({ ...link, id: own.get(link.id)?.privatePlaybookId ?? link.id }));
     const seeAlso = playbookSeeAlso(linked, titles);
     return seeAlso.length > 0 ? { ...row, see_also: seeAlso } : row;
   });
@@ -3906,12 +3910,13 @@ async function withSeeAlso(
 async function resolveLocalRelatedPlaybooks(
   ports: CorePorts,
   // An entry stored without the field links to nothing
-  related: ReadonlyArray<{ id: string; why: string }> | undefined,
+  related: readonly PlaybookRelatedLink[] | undefined,
 ): Promise<Array<Record<string, unknown>>> {
   if (!related?.length) return [];
   const own = await ownPlaybooksByLink(ports);
   const out: Array<Record<string, unknown>> = [];
-  for (const rel of related) {
+  for (const rel of inReadingOrder(related)) {
+    const relation = isPlaybookLinkRelation(rel.relation) ? { relation: rel.relation } : {};
     const priv = own.get(rel.id);
     if (priv) {
       if (!isCurrent(priv)) continue;
@@ -3922,6 +3927,7 @@ async function resolveLocalRelatedPlaybooks(
         summary: priv.summary,
         tags: [...priv.tags],
         knowledge_status: priv.knowledgeStatus,
+        ...relation,
         why: rel.why,
       });
       continue;
@@ -3936,6 +3942,7 @@ async function resolveLocalRelatedPlaybooks(
           summary: local.summary,
           tags: [...local.tags],
           knowledge_status: local.knowledgeStatus,
+          ...relation,
           why: rel.why,
         });
       }
@@ -4233,7 +4240,7 @@ async function handleSearchPlaybooks(
         ? {
             private_playbooks: await withSeeAlso(
               ports,
-              privateHits.map((hit) => ({ relatedIds: hit.related_ids })),
+              privateHits.map((hit) => localPrivateRaw.find((item) => item.privatePlaybookId === hit.private_playbook_id)!),
               privateHits.map((hit) => ({ ...hit })),
             ),
           }

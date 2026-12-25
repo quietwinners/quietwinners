@@ -86,7 +86,7 @@ Include site `examples` alongside the playbook (`true` by default). Set `false` 
 
 ### include_related
 
-Include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default). One of them may change how you use this one, so read them before you advise. Set `false` for this playbook alone.
+Include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), those to do first (`relation` `prerequisite`) at the top. One of them may change how you use this one, so read them before you advise. Set `false` for this playbook alone.
 
 ### version
 

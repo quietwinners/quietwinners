@@ -440,7 +440,7 @@ Evidence-backed explanation.
 
 ### content.related
 
-Optional links to related official or private playbooks.
+Optional links to related official or private playbooks (`id`, `why`, and a `relation` when one fits).
 
 ### content.related[].id
 
@@ -449,6 +449,10 @@ Playbook id.
 ### content.related[].why
 
 Relation note.
+
+### content.related[].relation
+
+What the linked playbook is to this one, when one of these fits: `prerequisite` (do that one first), `next_step` (do it after this one), `same_source` (split from the same article), or `see_also` (worth reading with this one). On the other side of the link, `prerequisite` becomes `next_step`.
 
 ### content.history
 
@@ -584,7 +588,7 @@ Replacement list of conflict entries (or empty array once settled). Same fields 
 
 ### patch.append_related
 
-New related playbook links (`id` and `why`) to append. Same fields as `content.related`.
+New related playbook links to append. Same fields as `content.related`. Naming a linked id again changes only its `relation`.
 
 ### patch.set_related
 
@@ -810,7 +814,7 @@ Not used on a self-hosted server.
 
 ### content.related
 
-Optional links to your other local playbooks (`id` and `why`).
+Optional links to your other local playbooks (`id`, `why`, and a `relation` when one fits).
 
 ### patch.set_upstream
 

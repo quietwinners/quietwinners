@@ -9,6 +9,7 @@ import type {
   PlaybookEvolutionAction,
   PlaybookHistoryAction,
   PlaybookKnowledgeStatus,
+  PlaybookLinkRelation,
   PlaybookOfficialRelationKind,
   PlaybookProofOutcome,
   PlaybookRunOutcome,
@@ -87,6 +88,13 @@ export const PLAYBOOK_OFFICIAL_RELATIONS: readonly PlaybookOfficialRelationKind[
   "replaces",
   "disproves",
   "duplicates",
+];
+
+export const PLAYBOOK_LINK_RELATIONS: readonly PlaybookLinkRelation[] = [
+  "prerequisite",
+  "next_step",
+  "same_source",
+  "see_also",
 ];
 
 export const PLAYBOOK_DATA_ORIGINS: readonly PlaybookDataOrigin[] = [

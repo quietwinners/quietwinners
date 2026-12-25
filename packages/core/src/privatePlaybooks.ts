@@ -13,6 +13,7 @@ import type {
   PlaybookTimeToResultsCondition,
 } from "./playbook/types.js";
 import type { PlaybookEvidence } from "./playbook/evidence.js";
+import type { PlaybookLink } from "./playbook/seeAlso.js";
 import { stripCitationTags } from "./playbook/validate.js";
 
 const UTF8_ENCODER = new TextEncoder();
@@ -44,6 +45,8 @@ export interface StoredPrivatePlaybookSummary {
   appliesTo: PlaybookAppliesTo;
   sourceUrls: string[];
   relatedIds: string[];
+  /** The same links with what each is to this playbook, what comes first at the top. */
+  links?: PlaybookLink[];
   /** Where the evidence comes from. */
   evidence?: PlaybookEvidence;
   /** Official playbook and version this private copy started from or was last aligned to. */

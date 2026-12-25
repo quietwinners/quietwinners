@@ -1,5 +1,14 @@
 // Deterministic Markdown renderer and zero-dependency lossless YAML serializer/parser for playbooks.
-import type { PlaybookAppliesTo, PlaybookContent, PlaybookKnowledgeStatus } from "./types.js";
+import { inReadingOrder, isPlaybookLinkRelation } from "./seeAlso.js";
+import type { PlaybookAppliesTo, PlaybookContent, PlaybookKnowledgeStatus, PlaybookLinkRelation } from "./types.js";
+
+/** What a linked playbook is to this one, next to its id. */
+const LINK_WORDS: Record<PlaybookLinkRelation, string> = {
+  prerequisite: "do this first",
+  next_step: "do this next",
+  same_source: "same source",
+  see_also: "see also",
+};
 
 function safeText(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
@@ -426,8 +435,9 @@ export function renderPlaybookMarkdown(
   if (related.length > 0) {
     lines.push("## Related playbooks");
     lines.push("");
-    for (const rel of related) {
-      lines.push(`- ${safeInlineCode(rel?.id)}: ${safeInlineMarkdown(rel?.why)}`);
+    for (const rel of inReadingOrder(related)) {
+      const relation = isPlaybookLinkRelation(rel?.relation) ? ` (${LINK_WORDS[rel.relation]})` : "";
+      lines.push(`- ${safeInlineCode(rel?.id)}${relation}: ${safeInlineMarkdown(rel?.why)}`);
     }
     lines.push("");
   }

@@ -626,11 +626,16 @@
       "required": ["playbook_id", "version", "version_label", "current_version", "current_version_label", "behind", "withdrawn"],
       "additionalProperties": false
     },
+    "playbook_link_relation": {
+      "type": "string",
+      "enum": ["prerequisite", "next_step", "same_source", "see_also"]
+    },
     "playbook_related_link": {
       "type": "object",
       "properties": {
         "id": { "type": "string" },
-        "why": { "type": "string" }
+        "why": { "type": "string" },
+        "relation": { "$ref": "#/$defs/playbook_link_relation" }
       },
       "required": ["id", "why"],
       "additionalProperties": false
@@ -1017,7 +1022,8 @@
       "type": "object",
       "properties": {
         "id": { "type": "string" },
-        "title": { "type": "string" }
+        "title": { "type": "string" },
+        "relation": { "$ref": "#/$defs/playbook_link_relation" }
       },
       "required": ["id", "title"],
       "additionalProperties": false
@@ -1082,6 +1088,7 @@
         "summary": { "type": "string" },
         "tags": { "type": "array", "items": { "type": "string" } },
         "knowledge_status": { "type": ["string", "null"] },
+        "relation": { "$ref": "#/$defs/playbook_link_relation" },
         "why": { "type": "string" }
       },
       "required": ["id", "storage", "title", "summary", "why"],

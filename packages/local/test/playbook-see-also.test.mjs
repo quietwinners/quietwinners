@@ -1,6 +1,6 @@
 // A list names the playbooks each row links to, so the other half of a pair is not missed.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -60,6 +60,48 @@ describe("linked playbooks in a list", () => {
     for (const [where, row] of await rows(before)) assert.equal("see_also" in row, false, where);
     const [{ id }] = (await rows(after))[0][1].see_also;
     assert.equal((await call("get_playbook", { playbook_id: id })).playbook.title, "Ask before the first win", "its id opens it");
+  });
+
+  it("says what each one is, and puts the one to do first at the top", async () => {
+    const receipt = await save("Send the receipt right away");
+    const thanks = await save("Say thanks in the app");
+    const review = await save("Ask for a review a week later", {
+      related: [
+        { id: thanks, why: "Split from the same post.", relation: "same_source" },
+        { id: receipt, why: "Its receipt is where the request goes.", relation: "prerequisite" },
+      ],
+    });
+    const seen = [[receipt, "prerequisite"], [thanks, "same_source"]];
+    for (const [where, row] of await rows(review)) assert.deepEqual(row.see_also.map((item) => [item.id, item.relation]), seen, where);
+    const opened = review.replace(/^local_pb_/, "");
+    for (const [tool, args] of [["get_my_playbooks", { private_playbook_id: review }], ["get_playbook", { playbook_id: opened }]]) {
+      assert.deepEqual((await call(tool, args)).related_playbooks.map((item) => [item.id, item.relation]), seen, tool);
+    }
+    assert.match(readFileSync(join(dir, "playbooks", `${opened}.yaml`), "utf8"), /relation: prerequisite/);
+
+    // Told later what an old link is, nothing else about it changes
+    const { playbook } = await call("get_my_playbooks", { private_playbook_id: review });
+    await call("update_my_playbook", {
+      action: "evolve",
+      private_playbook_id: review,
+      base_version: playbook.base_version,
+      evolution_action: "REINFORCE",
+      change_type: "wording",
+      change_reason: "Said which one comes next.",
+      patch: { append_related: [{ id: thanks, why: "Not read.", relation: "next_step" }] },
+    });
+    const after = (await call("get_my_playbooks", { private_playbook_id: review })).playbook.content.related;
+    assert.deepEqual(after[0], { id: thanks, why: "Split from the same post.", relation: "next_step" });
+  });
+
+  it("reads a file whose link says a word it does not know", async () => {
+    const receipt = "local_pb_send-the-receipt-right-away";
+    writeFileSync(join(dir, "playbooks", "odd-link.yaml"), `title: Odd link\nsummary: Written by hand.\ncontent:\n  entry_kind: tactic\n  knowledge_status: idea\n  notes: Try it.\n  related:\n    - id: ${receipt}\n      why: It comes first.\n      relation: before\n`);
+    for (const [where, row] of await rows("local_pb_odd-link")) {
+      assert.deepEqual(row.see_also, [{ id: receipt, title: "Send the receipt right away" }], where);
+    }
+    const [linked] = (await call("get_playbook", { playbook_id: "odd-link" })).related_playbooks;
+    assert.deepEqual([linked.id, linked.why, "relation" in linked], [receipt, "It comes first.", false]);
   });
 
   it("names a playbook that the same search left out, and no archived one", async () => {

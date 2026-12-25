@@ -35,12 +35,14 @@ import type {
 } from "./types.js";
 import { clip } from "../text.js";
 import { caseRestsOnReport } from "./caseReports.js";
+import { isPlaybookLinkRelation } from "./seeAlso.js";
 import {
   MAX_PLAYBOOK_CATALOG_TAGS,
   PLAYBOOK_CLAIM_VERDICTS,
   PLAYBOOK_DATA_ORIGINS,
   PLAYBOOK_ENTRY_KINDS,
   PLAYBOOK_HISTORY_ACTIONS,
+  PLAYBOOK_LINK_RELATIONS,
   PLAYBOOK_OFFICIAL_RELATIONS,
   PLAYBOOK_KNOWLEDGE_STATUSES,
   PLAYBOOK_PROOF_OUTCOMES,
@@ -2499,7 +2501,17 @@ export function validatePlaybookContent(
         issues.push({ severity: "error", code: "REQUIRED_FIELD", path: p, message: "Each related link requires id and why." });
         return;
       }
-      related.push({ id, why });
+      const relation = r.relation ?? undefined;
+      if (relation !== undefined && !isPlaybookLinkRelation(relation)) {
+        issues.push({
+          severity: "error",
+          code: "INVALID_ENUM",
+          path: `${p}.relation`,
+          message: `relation says what the linked playbook is to this one: ${PLAYBOOK_LINK_RELATIONS.join(", ")}.`,
+        });
+        return;
+      }
+      related.push({ id, why, ...(relation ? { relation } : {}) });
     });
   }
 

@@ -860,7 +860,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `context_override.exclusions.site_types` | array of string | no | at most 20 items | Optional site or product types to skip. |
 | `context_override.exclusions.notes` | array of string | no | at most 20 items | Optional short plain-language exclusion notes. |
 | `include_examples` | boolean | no | default true | Include site `examples` alongside the playbook (`true` by default). Set `false` for the guide and stats only. |
-| `include_related` | boolean | no | default true | Include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default). One of them may change how you use this one, so read them before you advise. Set `false` for this playbook alone. |
+| `include_related` | boolean | no | default true | Include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), those to do first (`relation` `prerequisite`) at the top. One of them may change how you use this one, so read them before you advise. Set `false` for this playbook alone. |
 | `version` | integer | no | min 1 | Optional earlier official version to read, such as the base version a private copy was forked from (`upstream` in `get_my_playbooks`). Works with `playbook_id` only; returns `latest_version` and `latest_version_label` under the same access rules. |
 | `changes_since` | integer | no | min 1 | Optional version to list changes from, such as `upstream.version` or `official_relations[].version`. Works with `playbook_id` only; returns `changes` with each later official version's `version_label`, `change_type` (`new`, `wording`, `addition`, `correction`, `scope`, or `withdrawal`), and `note`. |
 | `fields` | array of string | no | at most 20 items | Optional list of top-level `content` sections (`at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `how_to`, `sources`) to keep while dropping the rest to save tokens. |
@@ -883,7 +883,7 @@ List, read, or audit the user's private Quiet Winners playbooks. Read-only and s
 
 In `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `tags`, `custom_tags`, `conditions`, `best_for`, `evidence`, `source_urls`, `related_ids`, and up to 3 linked titles in `see_also`) without full bodies. `evidence` says who tried it, on what product, how it was measured and when, or who put it forward. Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.
 
-Pass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), plus `related_playbooks` (the title, summary and link reason of every playbook it links to), with optional `fields` and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries and entries unverified for > 180 days).
+Pass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), plus `related_playbooks` (the title, summary, `relation` and link reason of every playbook it links to), with optional `fields` and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries and entries unverified for > 180 days).
 
 A `proven` or `contested` entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one, and link the title to it when you name the entry. Name versions by `version_label` (such as 2.1); saves take integer `base_version`. Copies on an official playbook carry `upstream` (`version`, `behind`, `current_version`, `withdrawn`). `official_relations` lists official playbooks an entry replaces, disproves, or duplicates. Archived entries carry `archive_note` and, after a merge, `merged_into` (plus `merged_into_withdrawn`). `audit` also returns `upstream_behind_ids`, `upstream_withdrawn_ids`, `align_candidate_ids`, and `relation_recheck_ids`.
 
@@ -893,7 +893,7 @@ List, read, or audit the user's own Quiet Winners playbooks on this self-hosted 
 
 In `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `tags`, `custom_tags`, `conditions`, `best_for`, `evidence`, `source_urls`, `related_ids`, and up to 3 linked titles in `see_also`) without full bodies. `evidence` says who tried it, on what product, how it was measured and when, or who put it forward. Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.
 
-Pass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), plus `related_playbooks` (the title, summary and link reason of every playbook it links to), with optional `fields` and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries and entries unverified for > 180 days). Official playbooks and forks live in the Quiet Winners cloud version. A `proven` or `contested` entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one, and link the title to it when you name the entry. Name versions to people by `version_label` (such as 2.1); updates take integer `base_version`.
+Pass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), plus `related_playbooks` (the title, summary, `relation` and link reason of every playbook it links to), with optional `fields` and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries and entries unverified for > 180 days). Official playbooks and forks live in the Quiet Winners cloud version. A `proven` or `contested` entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one, and link the title to it when you name the entry. Name versions to people by `version_label` (such as 2.1); updates take integer `base_version`.
 
 Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, openWorldHint false.
 
@@ -912,7 +912,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `include_archived` | boolean | no | default false | When true, include archived items in the returned list. Defaults to false. |
 | `include_superseded` | boolean | no | default false | Include entries with `knowledge_status` `superseded` in `list` or `dedup` mode. Defaults to false. |
 | `include_revisions` | boolean | no | default false | When true with `private_playbook_id`, returns up to five recent revisions (`revisions`) so the user can review history or pick a `rollback_to_version`. Each revision carries its `version_label` and the `change_type` that produced it, when one was recorded. Defaults to false. |
-| `include_related` | boolean | no | default true | With `private_playbook_id`, include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default). One of them may change how you use this one, so read them before you advise. Set `false` for this playbook alone. |
+| `include_related` | boolean | no | default true | With `private_playbook_id`, include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), those to do first (`relation` `prerequisite`) at the top. One of them may change how you use this one, so read them before you advise. Set `false` for this playbook alone. |
 | `fields` | array of string | no | at most 20 items | Optional list of `content` sections (`at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `how_to`, `sources`) to keep in detail mode to save tokens. |
 | `limit` | integer | no | default 20; min 1; max 50 | Maximum items to return per page. Defaults and caps vary by tool; omit for the default. |
 | `cursor` | string | no | up to 512 characters | Opaque `next_cursor` token from the previous call. Pass it unchanged for the next page; omit on the first call. |
@@ -1086,9 +1086,10 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.official_relations[].version` | integer | yes | min 1 | Official version reviewed. |
 | `content.official_relations[].relation` | one of `replaces`, `disproves`, `duplicates` | yes |  | `disproves` (it does not hold where it says it holds), `replaces` (yours does the same thing better, shown in the same situation), or `duplicates`. A different result on another product, or another way of making the same decision, is none of these: fork the official playbook and add it there. |
 | `content.official_relations[].reason` | string | yes |  | Evidence-backed explanation. |
-| `content.related` | array of object | no |  | Optional links to related official or private playbooks (`id` and `why`). |
+| `content.related` | array of object | no |  | Optional links to related official or private playbooks (`id`, `why`, and a `relation` when one fits). |
 | `content.related[].id` | string | yes |  | Related playbook id. |
 | `content.related[].why` | string | yes |  | How the linked playbook relates to this one. |
+| `content.related[].relation` | one of `prerequisite`, `next_step`, `same_source`, `see_also` | no |  | What the linked playbook is to this one, when one of these fits: `prerequisite` (do that one first), `next_step` (do it after this one), `same_source` (split from the same article), or `see_also` (worth reading with this one). On the other side of the link, `prerequisite` becomes `next_step`. |
 | `content.history` | array of object | no |  | Optional chronological evolution log (`at`, `action`, `summary`); auto-filled on private creates. |
 | `content.history[].at` | string | yes |  | YYYY-MM-DD date of the event. |
 | `content.history[].action` | one of `NEW`, `REINFORCE`, `REFINE`, `CONFLICT`, `SUPERSEDE`, `CHECK`, `ARCHIVE`, `RESTORE` | yes |  | `NEW`, `REINFORCE`, `REFINE`, `CONFLICT`, or `SUPERSEDE`. |
@@ -1130,7 +1131,7 @@ On a self-hosted server these parameters read:
 - `content.upstream`: Not used on a self-hosted server: official bases live in the Quiet Winners cloud version.
 - `content.tags`: Ordered list of 1 to 3 lowercase underscore tag slugs (0 to 3 on an `idea` or `has_cases`; first is primary). Reuse tags from `get_my_playbooks` where they fit.
 - `content.proof[].data_sources`: Name the Quiet Winners data this row draws on, if any: `site_research` (a teardown or Site Research of the site) or `site_diffs`. With `site_research` and a `site`, the page links the row to the report saved on that site, so your research needs no entry in `sources`.
-- `content.related`: Optional links to your other local playbooks (`id` and `why`).
+- `content.related`: Optional links to your other local playbooks (`id`, `why`, and a `relation` when one fits).
 - `playbook_id`: Target local playbook id (`local_pb_<slug>`) when `action` is `note`.
 - `private_playbook_id`: Target local playbook id (`local_pb_<slug>`) when `action` is `note`. Omit for `create`.
 - `import_key`: Not used on a self-hosted server.
@@ -1291,9 +1292,10 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.official_relations[].version` | integer | yes | min 1 | Official version reviewed. |
 | `content.official_relations[].relation` | one of `replaces`, `disproves`, `duplicates` | yes |  | `disproves` (it does not hold where it says it holds), `replaces` (yours does the same thing better, shown in the same situation), or `duplicates`. A different result on another product, or another way of making the same decision, is none of these: fork the official playbook and add it there. |
 | `content.official_relations[].reason` | string | yes |  | Evidence-backed explanation. |
-| `content.related` | array of object | no |  | Optional links to related official or private playbooks. |
+| `content.related` | array of object | no |  | Optional links to related official or private playbooks (`id`, `why`, and a `relation` when one fits). |
 | `content.related[].id` | string | yes |  | Playbook id. |
 | `content.related[].why` | string | yes |  | Relation note. |
+| `content.related[].relation` | one of `prerequisite`, `next_step`, `same_source`, `see_also` | no |  | What the linked playbook is to this one, when one of these fits: `prerequisite` (do that one first), `next_step` (do it after this one), `same_source` (split from the same article), or `see_also` (worth reading with this one). On the other side of the link, `prerequisite` becomes `next_step`. |
 | `content.history` | array of object | no |  | Chronological evolution log (`at`, `action`, `summary`). |
 | `content.history[].at` | string | yes |  | YYYY-MM-DD date of the event. |
 | `content.history[].action` | one of `NEW`, `REINFORCE`, `REFINE`, `CONFLICT`, `SUPERSEDE`, `CHECK`, `ARCHIVE`, `RESTORE` | yes |  | History action. |
@@ -1474,12 +1476,14 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_conflicts[].side_b_quotes[].text` | string | yes |  |  |
 | `patch.set_conflicts[].side_b_quotes[].from_image` | boolean | no |  |  |
 | `patch.set_conflicts[].open_question` | string | yes |  |  |
-| `patch.append_related` | array of object | no |  | New related playbook links (`id` and `why`) to append. Same fields as `content.related`. |
+| `patch.append_related` | array of object | no |  | New related playbook links to append. Same fields as `content.related`. Naming a linked id again changes only its `relation`. |
 | `patch.append_related[].id` | string | yes |  |  |
 | `patch.append_related[].why` | string | yes |  |  |
+| `patch.append_related[].relation` | one of `prerequisite`, `next_step`, `same_source`, `see_also` | no |  |  |
 | `patch.set_related` | array of object | no |  | Replacement list of related links (or empty array to clear). Same fields as `content.related`. |
 | `patch.set_related[].id` | string | yes |  |  |
 | `patch.set_related[].why` | string | yes |  |  |
+| `patch.set_related[].relation` | one of `prerequisite`, `next_step`, `same_source`, `see_also` | no |  |  |
 | `patch.set_superseded` | object or null | no |  | Optional tombstone (`at`, `by`, `reason`); auto-filled from `change_reason` when `evolution_action` is `SUPERSEDE`. |
 | `patch.set_superseded.at` | string | yes |  | YYYY-MM-DD date retired. |
 | `patch.set_superseded.by` | string or null | no |  | Optional replacement playbook id, or null. |
@@ -1541,7 +1545,7 @@ On a self-hosted server these parameters read:
 - `private_playbook_id`: Existing local playbook id (`local_pb_<slug>`). Required for `evolve`, `rollback`, or `archive`.
 - `content.proof[].data_sources`: Optional Quiet Winners data sources (`site_research` or `site_diffs` on a self-hosted server).
 - `content.upstream`: Not used on a self-hosted server.
-- `content.related`: Optional links to your other local playbooks (`id` and `why`).
+- `content.related`: Optional links to your other local playbooks (`id`, `why`, and a `relation` when one fits).
 - `patch.set_upstream`: Not used on a self-hosted server.
 - `change_reason`: Concise explanation of why the playbook is changing. Required for `evolve` and `archive`. An `evolve` appends it to `content.history`. Archiving and restoring keep it in the file header instead (`archive_note: <reason>` while archived and `restore_note: <reason>` after restore).
 

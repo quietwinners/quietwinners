@@ -348,9 +348,13 @@ export interface PlaybookSuperseded {
   reason: string;
 }
 
+/** What a linked playbook is to the one that links to it: done before it, done after it, from the same source, or worth reading with it. */
+export type PlaybookLinkRelation = "prerequisite" | "next_step" | "same_source" | "see_also";
+
 export interface PlaybookRelatedLink {
   id: string;
   why: string;
+  relation?: PlaybookLinkRelation;
 }
 
 export interface PlaybookHistoryItem {
@@ -535,5 +539,6 @@ export interface PlaybookRelatedSummary {
   summary: string;
   tags: string[];
   knowledge_status: PlaybookKnowledgeStatus | null;
+  relation?: PlaybookLinkRelation;
   why: string;
 }
