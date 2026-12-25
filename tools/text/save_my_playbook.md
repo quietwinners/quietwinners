@@ -124,7 +124,7 @@ Who the playbook fits. `best_for` is required on `proven` entries and worth writ
 
 ### content.at_a_glance.best_for
 
-Short phrase naming the product or team it fits best (or who tends to hold the belief on a `claim_check`). It reaches no further than the cases in `proof`: one test on a subscription app does not speak for every product.
+Short phrase naming the product or team it fits best (or who tends to hold the belief on a `claim_check`). It reaches no further than the cases in `proof`: name the kind of product and the situation they share. Without a case, it goes no further than what the source argues for.
 
 ### content.at_a_glance.skip_if
 
@@ -228,7 +228,7 @@ Name the Quiet Winners data this row draws on, if any: `site_research` (a teardo
 
 ### content.comparison_table
 
-Optional table for benchmarks, tiers, or trade-offs from sources. A phone fits about 4 columns; leave out rows that do not help the reader decide. Use it whenever one case, main or supporting, holds three or more pairs of numbers (before and after, version A and B, a site and its industry average; prices and terms count) or compares three or more options on two or more metrics; `summary` and `proof` then name only the headline pair. Skip it for one or two pairs, or for lifts with no baseline.
+Optional table for benchmarks, tiers, or trade-offs from sources. A phone fits about 4 columns; leave out rows that do not help the reader decide. Use it whenever one case, main or supporting, holds three or more pairs of numbers (before and after, version A and B, a site and its industry average; prices and terms count) or compares three or more options on two or more metrics; `summary` and `proof` then name only the headline pair. Skip it for one or two pairs, or for lifts with no baseline, except on a playbook with `options`, where each product with a result gets a row.
 
 ### content.comparison_table.caption
 

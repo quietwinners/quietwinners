@@ -255,7 +255,7 @@ export const PLAYBOOK_REVIEW_CHECKLIST: PlaybookReviewChecklist = {
     {
       question: "q1",
       prompt:
-        "Does the source really say this without overstating it? Do steps add strategies or prerequisites the source never mentioned? Do the title, the summary, or best_for reach further than the cases, such as a result from one kind of product told as if it held for every product?",
+        "Does the source really say this without overstating it? Do steps add strategies or prerequisites the source never mentioned? On a playbook with options, the steps on telling which one suits a product and on testing it are our own reading of what sets the cases apart: check that they follow from the cases, and leave them in. Do the title, the summary, or best_for reach further than the cases (without a case, than what the source argues for), such as a result from one kind of product told as if it held for every product?",
     },
     {
       question: "q2",

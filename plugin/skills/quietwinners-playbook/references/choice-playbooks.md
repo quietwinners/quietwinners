@@ -24,9 +24,9 @@ Ask whether a builder could do both at the same time, for the same people.
 | `summary` | What each way did, and on what product. When nobody reported a result: who does it which way |
 | `options` | The ways, each with a short `id` and a `label` of a few words, all worded alike |
 | `proof` | One case per product. `product` says what it is, `option` names the way it went with, and `outcome` says how that went (see below) |
-| `comparison_table` | From two products on, one row each: the product, what it is, the way that came out ahead, the result |
+| `comparison_table` | From two products with a result on, one row each: the product, what it is, the way it went with, the result |
 | `at_a_glance` | `best_for` names who faces this decision. Which way suits whom belongs in the steps |
-| `how_to.steps` | First, how readers tell which way suits their product: a question about their own users, drawn from what sets the cases apart. Then the smallest test of it: what to change, which number to watch, when to stop |
+| `how_to.steps` | First, how readers tell which way suits their product: a question about their own users, drawn from what sets the cases apart (quote what each case says about its users). It is your own reading, so word it as a question, never as something a source found. Then the smallest test of it: what to change, which number to watch, when to stop |
 
 The status goes by the strongest result on record, whichever way it favors.
 
@@ -44,7 +44,7 @@ Never tell a way that is only in use as one that did better.
 ## Example
 
 - **Title:** Ask for payment before or after the first use
-- **Summary:** Example Ski, a ski tracking app, got 30% more trials by asking before the first run. Example Puzzle, a daily word game, got 12% more subscribers by waiting until a round was finished.
+- **Summary:** Example Ski, a ski tracking app, got 30% more trials by asking before the first run. Example Puzzle, a daily word game, moved the paywall to the end of the first round and had 12% more subscribers a month later.
 
 ```json
 {
@@ -60,19 +60,25 @@ Never tell a way that is only in use as one that did better.
     {
       "subject": "Example Ski", "site": "ski.example", "product": "ski tracking app, subscription",
       "outcome": "positive", "option": "before", "metric": "Trial starts +30%",
-      "takeaway": "Example Ski split new users for four weeks. Of those who saw the paywall before their first run, 30% more started a trial.",
-      "quotes": [{ "ref": "R1", "text": "Half of new users saw the paywall before their first run, and 30% more of them started a trial." }]
+      "takeaway": "Example Ski split its new users. Of those who saw the paywall before their first run, 30% more started a trial. Most install the app the night before a trip.",
+      "quotes": [
+        { "ref": "R1", "text": "Half of new users saw the paywall before their first run, and 30% more of them started a trial." },
+        { "ref": "R1", "text": "Most people install it the night before a ski trip." }
+      ]
     },
     {
       "subject": "Example Puzzle", "site": "puzzle.example", "product": "daily word game, subscription",
       "outcome": "positive", "option": "after", "metric": "Subscribers +12%",
-      "takeaway": "In its blog post, Example Puzzle reported moving the paywall from the first screen to the end of the first round. Subscribers rose 12% over the next month.",
-      "quotes": [{ "ref": "R2", "text": "We moved the paywall to the end of the first round, and subscribers were up 12% a month later." }]
+      "takeaway": "In its blog post, Example Puzzle reported moving the paywall to the end of the first round. Subscribers were up 12% a month later. Most players come from a puzzle a friend sent them.",
+      "quotes": [
+        { "ref": "R2", "text": "We moved the paywall to the end of the first round, and subscribers were up 12% a month later." },
+        { "ref": "R2", "text": "Most players come from a puzzle a friend sent them." }
+      ]
     }
   ],
   "comparison_table": {
     "caption": "Where each app asked, and what came of it",
-    "columns": ["App", "What it is", "Came out ahead", "Result"],
+    "columns": ["App", "What it is", "Where it asks", "Result"],
     "rows": [
       { "cells": ["Example Ski", "Ski tracking", "Before the first use", "Trial starts +30%"] },
       { "cells": ["Example Puzzle", "Daily word game", "After the first use", "Subscribers +12%"] }
@@ -85,8 +91,8 @@ Never tell a way that is only in use as one that did better.
   "how_to": {
     "steps": [
       {
-        "title": "Ask yourself whether people arrive knowing what they want from it",
-        "detail": "If they installed it for something they already meant to do, try asking first. If they find out what they like by using it, let them use it first."
+        "title": "Ask yourself whether new users already know what they want it for",
+        "detail": "If they do, like people packing for a trip, try asking first. If they come to see what it is, let them use it first."
       },
       {
         "title": "Show half of new users the paywall in the other place",

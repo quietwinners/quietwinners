@@ -476,7 +476,7 @@ Evolution classification when `action` is `evolve`: `REINFORCE`, `REFINE`, `CONF
 
 ### change_type
 
-How the edit alters meaning, setting `version_label`: `wording` (keeps label), `addition` (new evidence, examples, options or steps, a result from another product that points the other way included; bumps minor, e.g. 2.1 to 2.2), `correction` (an earlier point does not hold where it was said to hold) or `scope` (who it fits changed; both bump major, e.g. 2.1 to 3.0). Required for `evolve` (except `CHECK`) and `fork`.
+How the edit alters meaning, setting `version_label`: `wording` (keeps label), `addition` (new evidence, examples or steps, a result from another product that points the other way included; bumps minor, e.g. 2.1 to 2.2), `correction` (an earlier point does not hold where it was said to hold) or `scope` (who it fits changed, also when it becomes a playbook about a choice; both bump major, e.g. 2.1 to 3.0). Required for `evolve` (except `CHECK`) and `fork`.
 
 ### change_reason
 
@@ -576,7 +576,7 @@ Optional replacement `claim_verdict` object, or null to clear. Same fields as `c
 
 ### patch.add_conflicts
 
-New conflict entries to append; required when `evolution_action` is `CONFLICT`. When a new source found something else, append its result to `proof` instead; add one here only for a source that argues against an `idea`. Same fields as `content.conflicts`.
+New conflict entries to append. For a source that argues against an `idea`, use `evolution_action` `REFINE`, so that it stays an idea; `CONFLICT` requires an entry here and marks the playbook contested. When a new source found something else, append its result to `proof` instead. Same fields as `content.conflicts`.
 
 ### patch.set_conflicts
 

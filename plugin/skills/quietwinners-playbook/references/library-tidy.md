@@ -4,13 +4,13 @@ Use this when the user asks to tidy up, merge, or go through their playbooks. It
 
 ## 1. Read before you change anything
 
-- List the entries one tag at a time: `get_my_playbooks` (`mode` `list`, `tags`, `limit` 50), following `next_cursor` to the end. An edit moves an entry to the front of the list and shifts the pages, so change nothing until every page is read.
-- Most entries carry two or three tags. Compare an entry with everything that shares one of them, and put it in one group only.
+- Take one tag at a time, and list its entries by title and summary alone: `get_my_playbooks` (`mode` `dedup`, `tags`, `limit` 50), following `next_cursor` to the end. An edit moves an entry to the front of the list and shifts the pages, so change nothing until every page is read.
+- Compare the entries under that tag with each other. When one looks as if its match sits under another tag, look with one `query` search. Put an entry in one group only.
 - In a library of hundreds, start with the one or two tags the user cares about and show them that table first. Where your client has subagents, give each tag to one that only reads and reports.
 
 ## 2. Find what belongs together
 
-Look for groups by title, `summary` and `evidence`, then open every entry of a group in full before deciding. For each pair ask: is it the same move? Could a builder do both at the same time? If so, does one change how the other is used?
+Look for groups by title and summary, then open every entry of a group in full before deciding. For each pair ask: is it the same move? Could a builder do both at the same time? If so, does one change how the other is used?
 
 | What you find | What to do with it |
 |---|---|
@@ -23,7 +23,7 @@ Look for groups by title, `summary` and `evidence`, then open every entry of a g
 
 - What you move keeps its quotes word for word and gets the next free `ref` in the entry it joins. Everything else is written in the language that entry is in.
 - Leave out a case the kept entry already has. When a merged entry would run over the size limit, keep the cases that add a product or a result.
-- Before you mark an entry replaced, copy the user's own `my_notes` from it to the one you keep (`save_my_playbook`, `action` `note`).
+- Before you mark an entry replaced, copy the user's own `my_notes` from it to the one you keep (`save_my_playbook`, `action` `note`). Where a project is `testing` or `working` with the replaced one, log the same state for the one you keep (`save_my_project`, `append_logs`), since it does not move by itself, and say so in the table.
 
 ## 3. One table, one yes
 
