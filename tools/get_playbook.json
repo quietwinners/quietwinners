@@ -20,7 +20,7 @@
       "project_id": { "$ref": "#/$defs/project_id" },
       "context_override": { "$ref": "#/$defs/context_override" },
       "include_examples": { "type": "boolean", "default": true },
-      "include_related": { "type": "boolean", "default": false },
+      "include_related": { "type": "boolean", "default": true },
       "version": { "type": "integer", "minimum": 1 },
       "changes_since": { "type": "integer", "minimum": 1 },
       "fields": {

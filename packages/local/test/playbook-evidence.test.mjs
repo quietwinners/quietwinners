@@ -177,4 +177,51 @@ describe("where the evidence of a playbook comes from, over the tools", () => {
     assert.deepEqual([after.knowledge_status, after.evidence.line], ["idea", "Put forward by Ann (Ann's Letter). Ben (Ben's Notes) argues against it."]);
     assert.deepEqual([after.evidence.proposed_count, after.evidence.opposed_count], [1, 1]);
   });
+
+  it("brings the playbooks a playbook links to along with every read, unless told not to", async () => {
+    const first = await save("Send the receipt right away", PLAIN);
+    const second = await save("Ask for a review a week later", {
+      ...PLAIN,
+      related: [
+        { id: first, why: "Its receipt is where the request goes." },
+        { id: "local_pb_gone", why: "Not there any more." },
+      ],
+    });
+    const linked = { id: first, storage: "local", title: "Send the receipt right away", summary: "Send the receipt right away.", tags: ["onboarding"], knowledge_status: "has_cases", why: "Its receipt is where the request goes." };
+    const opened = second.replace(/^local_pb_/, "");
+    assert.deepEqual((await call("get_my_playbooks", { private_playbook_id: second })).related_playbooks, [linked]);
+    assert.deepEqual((await call("get_playbook", { playbook_id: opened })).related_playbooks, [linked]);
+    assert.deepEqual((await call("get_playbook", { playbook_ids: [opened] })).playbooks[0].related_playbooks, [linked]);
+    assert.deepEqual((await call("get_my_playbooks", { private_playbook_id: first })).related_playbooks, []);
+    // A file written by hand without the field links to nothing
+    writeFileSync(join(dir, "playbooks", "by-hand.yaml"), "title: By hand\nsummary: Written by hand.\ncontent:\n  entry_kind: tactic\n  knowledge_status: idea\n  notes: Try it.\n");
+    assert.deepEqual((await call("get_playbook", { playbook_id: "by-hand" })).related_playbooks, []);
+    for (const [tool, args] of [["get_my_playbooks", { private_playbook_id: second }], ["get_playbook", { playbook_id: opened }]]) {
+      assert.equal("related_playbooks" in (await call(tool, { ...args, include_related: false })), false, tool);
+    }
+  });
+
+  it("follows a link by file name too, and none to a playbook that was archived or replaced", async () => {
+    const kept = await save("Offer a yearly plan", PLAIN);
+    const archived = await save("Offer a weekly plan", PLAIN);
+    const replaced = await save("Offer a lifetime plan", PLAIN);
+    const id = await save("Show the plans side by side", {
+      ...PLAIN,
+      related: [
+        { id: kept.replace(/^local_pb_/, ""), why: "One of the plans to show." },
+        { id: archived, why: "Another one." },
+        { id: replaced, why: "A third." },
+      ],
+    });
+    const linked = async () => {
+      const mine = await call("get_my_playbooks", { private_playbook_id: id });
+      const opened = await call("get_playbook", { playbook_id: id.replace(/^local_pb_/, "") });
+      assert.deepEqual(opened.related_playbooks, mine.related_playbooks);
+      return mine.related_playbooks.map((item) => item.id);
+    };
+    assert.deepEqual(await linked(), [kept, archived, replaced]);
+    await call("update_my_playbook", { action: "archive", private_playbook_id: archived, base_version: 1, archived: true, change_reason: "Tried it once." });
+    await call("update_my_playbook", { action: "evolve", private_playbook_id: replaced, base_version: 1, evolution_action: "SUPERSEDE", change_type: "correction", change_reason: "The yearly plan took its place.", patch: {} });
+    assert.deepEqual(await linked(), [kept]);
+  });
 });

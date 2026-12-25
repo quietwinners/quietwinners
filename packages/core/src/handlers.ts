@@ -3873,22 +3873,29 @@ function formatPrivatePlaybookDetail(
   };
 }
 
+/** The user's own playbooks, by everything a link can call them: their id, and the name of their file. */
+async function ownPlaybooksByLink(ports: CorePorts): Promise<Map<string, StoredPrivatePlaybookSummary>> {
+  const own = (await ports.privatePlaybooks?.listPrivatePlaybooks({ includeArchived: true, includeSuperseded: true })) ?? [];
+  const byLink = new Map(own.map((item) => [stripFileExtension(item.location ?? ""), item]));
+  for (const item of own) byLink.set(item.privatePlaybookId, item);
+  return byLink;
+}
+
+/** An archived playbook, or one another has replaced, is no longer worth following a link to. */
+const isCurrent = (item: StoredPrivatePlaybookSummary): boolean => !item.archived && item.knowledgeStatus !== "superseded";
+
 async function resolveLocalRelatedPlaybooks(
   ports: CorePorts,
-  related: ReadonlyArray<{ id: string; why: string }>,
+  // An entry stored without the field links to nothing
+  related: ReadonlyArray<{ id: string; why: string }> | undefined,
 ): Promise<Array<Record<string, unknown>>> {
-  if (related.length === 0) return [];
-  const privateList = ports.privatePlaybooks
-    ? await ports.privatePlaybooks.listPrivatePlaybooks({
-        includeArchived: true,
-        includeSuperseded: true,
-      })
-    : [];
-  const byPrivateId = new Map(privateList.map((p) => [p.privatePlaybookId, p]));
+  if (!related?.length) return [];
+  const own = await ownPlaybooksByLink(ports);
   const out: Array<Record<string, unknown>> = [];
   for (const rel of related) {
-    const priv = byPrivateId.get(rel.id);
+    const priv = own.get(rel.id);
     if (priv) {
+      if (!isCurrent(priv)) continue;
       out.push({
         id: priv.privatePlaybookId,
         storage: priv.storage,
@@ -4258,7 +4265,7 @@ async function handleGetPlaybook(
   }
 
   const fields = Array.isArray(args.fields) ? args.fields.map(String) : undefined;
-  const includeRelated = args.include_related === true;
+  const includeRelated = args.include_related !== false;
 
   const formatLocalPlaybookPayload = async (
     localMatch: NonNullable<Awaited<ReturnType<NonNullable<CorePorts["playbooks"]>["getLocalPlaybook"]>>>,
@@ -4422,7 +4429,7 @@ async function handleGetMyPlaybooks(
         ? "detail"
         : "list";
   const includeRevisions = args.include_revisions === true;
-  const includeRelated = args.include_related === true;
+  const includeRelated = args.include_related !== false;
   const fields = Array.isArray(args.fields) ? args.fields.map(String) : undefined;
   const filterProjectId =
     typeof args.project_id === "string" && args.project_id.trim() ? args.project_id.trim() : undefined;

@@ -34,7 +34,7 @@
       "include_archived": { "type": "boolean", "default": false },
       "include_superseded": { "type": "boolean", "default": false },
       "include_revisions": { "type": "boolean", "default": false },
-      "include_related": { "type": "boolean", "default": false },
+      "include_related": { "type": "boolean", "default": true },
       "fields": {
         "type": "array",
         "maxItems": 20,

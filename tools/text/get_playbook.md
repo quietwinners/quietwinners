@@ -6,7 +6,7 @@ Read one or more founder playbooks
 
 ## Description
 
-Read the full Quiet Winners founder playbook for one `playbook_id`, or a batch of up to 10 shortlisted playbooks via `playbook_ids`, including structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), monthly stats, and site examples. Read-only and spends no credits.
+Read the full Quiet Winners founder playbook for one `playbook_id`, or a batch of up to 10 shortlisted playbooks via `playbook_ids`, including structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), the playbooks it links to (`related_playbooks`), monthly stats, and site examples. Read-only and spends no credits.
 
 Call this only for the 1 to 5 playbooks shortlisted via `search_playbooks` for the current question; do not bulk-export the library. Pass `project_id` or `context_override` so site examples match the user's product and stage; `project_id` also filters returned `my_notes` (omit to see all personal notes with `project_name`).
 
@@ -16,7 +16,7 @@ Hosted playbooks return structured `content`, monthly adoption/tracking `stats` 
 
 ## Local description
 
-Read one Quiet Winners playbook from the user's local files on this self-hosted server by `playbook_id`, or a batch of up to 10 via `playbook_ids`, including its structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources) and attached personal notes (`my_notes`). Read-only and spends no credits.
+Read one Quiet Winners playbook from the user's local files on this self-hosted server by `playbook_id`, or a batch of up to 10 via `playbook_ids`, including its structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), and the playbooks it links to (`related_playbooks`). Read-only and spends no credits.
 
 Call this only for playbooks shortlisted via `search_playbooks` for the current question. `evidence` says who tried it, on what product, how it was measured and when, or who put it forward: when you recommend one, say that (`line` in `evidence`), which condition it relied on that the user's product may not meet (or that it meets them all), and what to try first.
 
@@ -86,7 +86,7 @@ Include site `examples` alongside the playbook (`true` by default). Set `false` 
 
 ### include_related
 
-When true, include compact summaries (`related_playbooks`) for one-hop linked entries in `content.related`. Defaults to false.
+Include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default). One of them may change how you use this one, so read them before you advise. Set `false` for this playbook alone.
 
 ### version
 
