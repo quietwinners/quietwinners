@@ -27,6 +27,7 @@ import type {
   PlaybookConditions,
   PlaybookContent,
   PlaybookEntryKind,
+  PlaybookEvidence,
   PlaybookEvolutionPatch,
   PlaybookKnowledgeStatus,
   PlaybookMyNotesInput,
@@ -585,6 +586,8 @@ export interface LocalPlaybookSummary {
   appliesTo: PlaybookAppliesTo;
   sourceUrls: string[];
   relatedIds: string[];
+  /** Where the evidence comes from. */
+  evidence: PlaybookEvidence;
   stepsCount: number;
   /** Version label of the file's current version, such as 2.1. */
   versionLabel: string;

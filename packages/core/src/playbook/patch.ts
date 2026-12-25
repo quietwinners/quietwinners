@@ -7,6 +7,7 @@ import type {
   PlaybookFlowStep,
   PlaybookHistoryAction,
   PlaybookOfficialRelation,
+  PlaybookOption,
   PlaybookProofItem,
   PlaybookQuote,
   PlaybookProofUpdate,
@@ -15,6 +16,7 @@ import type {
   PlaybookStep,
   PlaybookValidationIssue,
 } from "./types.js";
+import { type PlaybookEvidence, playbookEvidence } from "./evidence.js";
 import { assignPlaybookStepIds, parsePlaybookOfficialRelations, STEP_ID_RE } from "./validate.js";
 import { normalizePlaybookSourceUrl } from "./vocab.js";
 
@@ -164,6 +166,7 @@ const ALLOWED_PATCH_KEYS: ReadonlySet<string> = new Set<keyof PlaybookEvolutionP
   "append_why_it_works_quotes",
   "set_why_it_works_quotes",
   "set_flow",
+  "set_options",
   "append_proof",
   "set_proof",
   "update_proof",
@@ -213,15 +216,17 @@ const SOURCE_UPDATE_KEYS: ReadonlySet<string> = new Set<keyof PlaybookSourceUpda
 /** What `update_proof` may change on one case, and which of those fields null removes. */
 const PROOF_UPDATE_KEYS: ReadonlySet<string> = new Set<keyof PlaybookProofUpdate>([
   "subject",
+  "product",
   "host",
   "outcome",
+  "supports_option",
   "metric",
   "takeaway",
   "when",
   "caveat",
   "quotes",
 ]);
-const CLEARABLE_PROOF_KEYS: ReadonlySet<string> = new Set(["host", "metric", "when", "caveat"]);
+const CLEARABLE_PROOF_KEYS: ReadonlySet<string> = new Set(["product", "host", "supports_option", "metric", "when", "caveat"]);
 /** What `update_steps` may change on one step, and which of those fields null removes. */
 const STEP_UPDATE_KEYS: ReadonlySet<string> = new Set<keyof PlaybookStepUpdate>(["title", "detail", "caution", "examples"]);
 const CLEARABLE_STEP_KEYS: ReadonlySet<string> = new Set(["detail", "caution", "examples"]);
@@ -543,6 +548,15 @@ export function applyPlaybookEvolutionPatch(
       if (items.length > 0) next.flow = items;
       else delete next.flow;
     }
+  }
+
+  if (patch.set_options === null) {
+    delete next.options;
+    // A mark on a case means nothing once the options are gone
+    for (const item of next.proof) delete item.supports_option;
+  } else if (patch.set_options !== undefined) {
+    const items = checkObjectArrayField<PlaybookOption>(patch.set_options, "patch.set_options", issues);
+    if (items) next.options = items;
   }
 
   if (!conflictedSets.has("set_proof")) {
@@ -939,6 +953,8 @@ export function extractPlaybookContentMeta(content: PlaybookContent): {
   related_ids: string[];
   upstream: { playbook_id: string; version: number } | null;
   official_relations: Array<Pick<PlaybookOfficialRelation, "playbook_id" | "version" | "relation">>;
+  /** Where the evidence comes from. */
+  evidence: PlaybookEvidence;
 } {
   const sourceUrls: string[] = [];
   const seenUrls = new Set<string>();
@@ -997,6 +1013,7 @@ export function extractPlaybookContentMeta(content: PlaybookContent): {
           .filter((item) => item && typeof item.playbook_id === "string" && typeof item.version === "number")
           .map((item) => ({ playbook_id: item.playbook_id, version: item.version, relation: item.relation }))
       : [],
+    evidence: playbookEvidence(content),
   };
 }
 

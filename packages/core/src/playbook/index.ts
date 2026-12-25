@@ -1,6 +1,7 @@
 export * from "./audit.js";
 export * from "./caseReports.js";
 export * from "./caseSite.js";
+export * from "./evidence.js";
 export * from "./patch.js";
 export * from "./render.js";
 export * from "./review.js";

@@ -7758,6 +7758,145 @@
                   "skip_if": {
                     "type": "string"
                   },
+                  "evidence": {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "string",
+                        "enum": [
+                          "idea",
+                          "has_cases",
+                          "proven"
+                        ]
+                      },
+                      "line": {
+                        "type": "string"
+                      },
+                      "cases": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "subject": {
+                              "type": "string"
+                            },
+                            "product": {
+                              "type": "string"
+                            },
+                            "outcome": {
+                              "type": "string",
+                              "enum": [
+                                "positive",
+                                "mixed",
+                                "cautionary",
+                                "reference"
+                              ]
+                            },
+                            "origin": {
+                              "type": "string",
+                              "enum": [
+                                "official_doc",
+                                "controlled_test",
+                                "first_party_internal",
+                                "observed_external",
+                                "author_claim",
+                                "synthesis"
+                              ]
+                            },
+                            "year": {
+                              "type": "integer"
+                            },
+                            "option": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "subject"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "case_count": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "outcomes": {
+                        "type": "object",
+                        "properties": {
+                          "positive": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "mixed": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "cautionary": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "reference": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "proposed_by": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "author": {
+                              "type": "string"
+                            },
+                            "publisher": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "author",
+                            "publisher"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "proposed_count": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "opposed_by": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "author": {
+                              "type": "string"
+                            },
+                            "publisher": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "author",
+                            "publisher"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "opposed_count": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "from_owner": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "level"
+                    ],
+                    "additionalProperties": false
+                  },
                   "is_sample": {
                     "type": "boolean"
                   },
@@ -7960,6 +8099,145 @@
                   },
                   "best_for": {
                     "type": "string"
+                  },
+                  "evidence": {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "string",
+                        "enum": [
+                          "idea",
+                          "has_cases",
+                          "proven"
+                        ]
+                      },
+                      "line": {
+                        "type": "string"
+                      },
+                      "cases": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "subject": {
+                              "type": "string"
+                            },
+                            "product": {
+                              "type": "string"
+                            },
+                            "outcome": {
+                              "type": "string",
+                              "enum": [
+                                "positive",
+                                "mixed",
+                                "cautionary",
+                                "reference"
+                              ]
+                            },
+                            "origin": {
+                              "type": "string",
+                              "enum": [
+                                "official_doc",
+                                "controlled_test",
+                                "first_party_internal",
+                                "observed_external",
+                                "author_claim",
+                                "synthesis"
+                              ]
+                            },
+                            "year": {
+                              "type": "integer"
+                            },
+                            "option": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "subject"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "case_count": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "outcomes": {
+                        "type": "object",
+                        "properties": {
+                          "positive": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "mixed": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "cautionary": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "reference": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "proposed_by": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "author": {
+                              "type": "string"
+                            },
+                            "publisher": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "author",
+                            "publisher"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "proposed_count": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "opposed_by": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "author": {
+                              "type": "string"
+                            },
+                            "publisher": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "author",
+                            "publisher"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "opposed_count": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "from_owner": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "level"
+                    ],
+                    "additionalProperties": false
                   },
                   "source_urls": {
                     "type": "array",
@@ -8337,6 +8615,145 @@
                   },
                   "additionalProperties": false
                 },
+                "evidence": {
+                  "type": "object",
+                  "properties": {
+                    "level": {
+                      "type": "string",
+                      "enum": [
+                        "idea",
+                        "has_cases",
+                        "proven"
+                      ]
+                    },
+                    "line": {
+                      "type": "string"
+                    },
+                    "cases": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "subject": {
+                            "type": "string"
+                          },
+                          "product": {
+                            "type": "string"
+                          },
+                          "outcome": {
+                            "type": "string",
+                            "enum": [
+                              "positive",
+                              "mixed",
+                              "cautionary",
+                              "reference"
+                            ]
+                          },
+                          "origin": {
+                            "type": "string",
+                            "enum": [
+                              "official_doc",
+                              "controlled_test",
+                              "first_party_internal",
+                              "observed_external",
+                              "author_claim",
+                              "synthesis"
+                            ]
+                          },
+                          "year": {
+                            "type": "integer"
+                          },
+                          "option": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "subject"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "case_count": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "outcomes": {
+                      "type": "object",
+                      "properties": {
+                        "positive": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "mixed": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "cautionary": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "reference": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "proposed_by": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "author": {
+                            "type": "string"
+                          },
+                          "publisher": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "author",
+                          "publisher"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "proposed_count": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "opposed_by": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "author": {
+                            "type": "string"
+                          },
+                          "publisher": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "author",
+                          "publisher"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "opposed_count": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "from_owner": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "level"
+                  ],
+                  "additionalProperties": false
+                },
                 "content": {
                   "type": "object",
                   "properties": {
@@ -8389,6 +8806,25 @@
                       "items": {
                         "type": "object",
                         "additionalProperties": true
+                      }
+                    },
+                    "options": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "proof": {
@@ -8782,6 +9218,145 @@
                         },
                         "additionalProperties": false
                       },
+                      "evidence": {
+                        "type": "object",
+                        "properties": {
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "idea",
+                              "has_cases",
+                              "proven"
+                            ]
+                          },
+                          "line": {
+                            "type": "string"
+                          },
+                          "cases": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "subject": {
+                                  "type": "string"
+                                },
+                                "product": {
+                                  "type": "string"
+                                },
+                                "outcome": {
+                                  "type": "string",
+                                  "enum": [
+                                    "positive",
+                                    "mixed",
+                                    "cautionary",
+                                    "reference"
+                                  ]
+                                },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": [
+                                    "official_doc",
+                                    "controlled_test",
+                                    "first_party_internal",
+                                    "observed_external",
+                                    "author_claim",
+                                    "synthesis"
+                                  ]
+                                },
+                                "year": {
+                                  "type": "integer"
+                                },
+                                "option": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "subject"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "case_count": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "outcomes": {
+                            "type": "object",
+                            "properties": {
+                              "positive": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "mixed": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "cautionary": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "reference": {
+                                "type": "integer",
+                                "minimum": 1
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          "proposed_by": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "author": {
+                                  "type": "string"
+                                },
+                                "publisher": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "author",
+                                "publisher"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "proposed_count": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "opposed_by": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "author": {
+                                  "type": "string"
+                                },
+                                "publisher": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "author",
+                                "publisher"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "opposed_count": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "from_owner": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "level"
+                        ],
+                        "additionalProperties": false
+                      },
                       "content": {
                         "type": "object",
                         "properties": {
@@ -8834,6 +9409,25 @@
                             "items": {
                               "type": "object",
                               "additionalProperties": true
+                            }
+                          },
+                          "options": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "label"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "proof": {
@@ -9749,6 +10343,145 @@
                   "best_for": {
                     "type": "string"
                   },
+                  "evidence": {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "string",
+                        "enum": [
+                          "idea",
+                          "has_cases",
+                          "proven"
+                        ]
+                      },
+                      "line": {
+                        "type": "string"
+                      },
+                      "cases": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "subject": {
+                              "type": "string"
+                            },
+                            "product": {
+                              "type": "string"
+                            },
+                            "outcome": {
+                              "type": "string",
+                              "enum": [
+                                "positive",
+                                "mixed",
+                                "cautionary",
+                                "reference"
+                              ]
+                            },
+                            "origin": {
+                              "type": "string",
+                              "enum": [
+                                "official_doc",
+                                "controlled_test",
+                                "first_party_internal",
+                                "observed_external",
+                                "author_claim",
+                                "synthesis"
+                              ]
+                            },
+                            "year": {
+                              "type": "integer"
+                            },
+                            "option": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "subject"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "case_count": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "outcomes": {
+                        "type": "object",
+                        "properties": {
+                          "positive": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "mixed": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "cautionary": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "reference": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "proposed_by": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "author": {
+                              "type": "string"
+                            },
+                            "publisher": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "author",
+                            "publisher"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "proposed_count": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "opposed_by": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "author": {
+                              "type": "string"
+                            },
+                            "publisher": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "author",
+                            "publisher"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "opposed_count": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "from_owner": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "level"
+                    ],
+                    "additionalProperties": false
+                  },
                   "applies_to": {
                     "type": "object",
                     "properties": {
@@ -10036,6 +10769,145 @@
                 "best_for": {
                   "type": "string"
                 },
+                "evidence": {
+                  "type": "object",
+                  "properties": {
+                    "level": {
+                      "type": "string",
+                      "enum": [
+                        "idea",
+                        "has_cases",
+                        "proven"
+                      ]
+                    },
+                    "line": {
+                      "type": "string"
+                    },
+                    "cases": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "subject": {
+                            "type": "string"
+                          },
+                          "product": {
+                            "type": "string"
+                          },
+                          "outcome": {
+                            "type": "string",
+                            "enum": [
+                              "positive",
+                              "mixed",
+                              "cautionary",
+                              "reference"
+                            ]
+                          },
+                          "origin": {
+                            "type": "string",
+                            "enum": [
+                              "official_doc",
+                              "controlled_test",
+                              "first_party_internal",
+                              "observed_external",
+                              "author_claim",
+                              "synthesis"
+                            ]
+                          },
+                          "year": {
+                            "type": "integer"
+                          },
+                          "option": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "subject"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "case_count": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "outcomes": {
+                      "type": "object",
+                      "properties": {
+                        "positive": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "mixed": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "cautionary": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "reference": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "proposed_by": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "author": {
+                            "type": "string"
+                          },
+                          "publisher": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "author",
+                          "publisher"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "proposed_count": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "opposed_by": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "author": {
+                            "type": "string"
+                          },
+                          "publisher": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "author",
+                          "publisher"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "opposed_count": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "from_owner": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "level"
+                  ],
+                  "additionalProperties": false
+                },
                 "applies_to": {
                   "type": "object",
                   "properties": {
@@ -10124,6 +10996,25 @@
                       "items": {
                         "type": "object",
                         "additionalProperties": true
+                      }
+                    },
+                    "options": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "proof": {
@@ -10663,6 +11554,25 @@
                             "items": {
                               "type": "object",
                               "additionalProperties": true
+                            }
+                          },
+                          "options": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "label"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "proof": {
@@ -11334,6 +12244,29 @@
                     "additionalProperties": false
                   }
                 },
+                "options": {
+                  "description": "Only when the playbook is about one choice and its ways cannot be done at the same time, such as asking for payment before or after the first win: the 2 to 5 ways of making it. Each case then names the one that came out ahead in `supports_option`. Leave it out of every other playbook.",
+                  "type": "array",
+                  "maxItems": 5,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "description": "Short key for the option (before or after, say) that cases name in `supports_option`.",
+                        "type": "string"
+                      },
+                      "label": {
+                        "description": "The option in a few words, as readers see it.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
                 "proof": {
                   "description": "Real-world sites, cases, or studies observed. Each row should stand alone. Quote every public page it draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`. A `proven` `tactic` needs at least one row with either, unless `my_notes.runs` supplies own-run evidence; without any row, the entry is an `idea`.",
                   "type": "array",
@@ -11344,6 +12277,13 @@
                         "description": "Observed site, product, or study name.",
                         "type": "string"
                       },
+                      "product": {
+                        "description": "What the product is, in a few words the source supports, such as `ski tracking app, subscription`: what it does and, when the source says so, how it charges or how big it is. Leave it out when the source does not say, or when `subject` is a study or a platform.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "outcome": {
                         "description": "`positive`, `mixed`, `cautionary`, or `reference` (live example without reported results).",
                         "type": "string",
@@ -11352,6 +12292,13 @@
                           "mixed",
                           "cautionary",
                           "reference"
+                        ]
+                      },
+                      "supports_option": {
+                        "description": "On a playbook with `options`: the `id` of the option that came out ahead in this case. When a product tried one and went back, that is the one it went back to. Leave it out when none did better.",
+                        "type": [
+                          "string",
+                          "null"
                         ]
                       },
                       "metric": {
@@ -13388,6 +14335,29 @@
                     "additionalProperties": false
                   }
                 },
+                "options": {
+                  "description": "Only on a playbook about one choice: the 2 to 5 ways of making it that cannot be done at the same time.",
+                  "type": "array",
+                  "maxItems": 5,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "description": "Short key that cases name in `supports_option`.",
+                        "type": "string"
+                      },
+                      "label": {
+                        "description": "The option in a few words, as readers see it.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
                 "proof": {
                   "description": "Real-world proof rows. Quote every public page a row draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`.",
                   "type": "array",
@@ -13398,6 +14368,13 @@
                         "description": "Site, product, or study.",
                         "type": "string"
                       },
+                      "product": {
+                        "description": "What the product is, in a few words the source supports, such as `ski tracking app, subscription`. Leave it out when the source does not say, or when `subject` is a study or a platform.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "outcome": {
                         "description": "Proof outcome.",
                         "type": "string",
@@ -13406,6 +14383,13 @@
                           "mixed",
                           "cautionary",
                           "reference"
+                        ]
+                      },
+                      "supports_option": {
+                        "description": "On a playbook with `options`: the `id` of the option that came out ahead in this case. Leave it out when none did better.",
+                        "type": [
+                          "string",
+                          "null"
                         ]
                       },
                       "metric": {
@@ -14285,6 +15269,30 @@
                     "additionalProperties": false
                   }
                 },
+                "set_options": {
+                  "description": "Replacement list of options, or null to remove them along with every case's `supports_option`. Mark the cases already listed with `update_proof` in the same call. Same fields as `content.options`.",
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "maxItems": 5,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
                 "append_proof": {
                   "description": "Cases to add to `proof`. Same fields as `content.proof`.",
                   "type": "array",
@@ -14294,6 +15302,12 @@
                       "subject": {
                         "type": "string"
                       },
+                      "product": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "outcome": {
                         "type": "string",
                         "enum": [
@@ -14301,6 +15315,12 @@
                           "mixed",
                           "cautionary",
                           "reference"
+                        ]
+                      },
+                      "supports_option": {
+                        "type": [
+                          "string",
+                          "null"
                         ]
                       },
                       "metric": {
@@ -14394,6 +15414,12 @@
                       "subject": {
                         "type": "string"
                       },
+                      "product": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "outcome": {
                         "type": "string",
                         "enum": [
@@ -14401,6 +15427,12 @@
                           "mixed",
                           "cautionary",
                           "reference"
+                        ]
+                      },
+                      "supports_option": {
+                        "type": [
+                          "string",
+                          "null"
                         ]
                       },
                       "metric": {
@@ -14499,6 +15531,12 @@
                       "subject": {
                         "type": "string"
                       },
+                      "product": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "site": {
                         "type": [
                           "string",
@@ -14512,6 +15550,12 @@
                           "mixed",
                           "cautionary",
                           "reference"
+                        ]
+                      },
+                      "supports_option": {
+                        "type": [
+                          "string",
+                          "null"
                         ]
                       },
                       "metric": {
@@ -16872,6 +17916,32 @@
                     "additionalProperties": false
                   }
                 },
+                "set_options": {
+                  "description": "Corrected list of options, on a playbook about one choice, or null to remove them along with every case's `supports_option`.",
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "maxItems": 5,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "description": "Short key that cases name in `supports_option`. Keep the ids the draft has.",
+                        "type": "string"
+                      },
+                      "label": {
+                        "description": "The option in a few words, as readers see it.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
                 "set_proof": {
                   "description": "Replacement list of proof rows (cannot combine with `update_proof`).",
                   "type": "array",
@@ -16882,6 +17952,13 @@
                         "description": "Site, product, or study.",
                         "type": "string"
                       },
+                      "product": {
+                        "description": "What the product is, in a few words the source supports, such as `ski tracking app, subscription`. Add it when the draft leaves it out and the source says.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "outcome": {
                         "description": "Proof outcome.",
                         "type": "string",
@@ -16890,6 +17967,13 @@
                           "mixed",
                           "cautionary",
                           "reference"
+                        ]
+                      },
+                      "supports_option": {
+                        "description": "On a playbook with `options`: the `id` of the option that came out ahead in this case. Leave it out when none did better.",
+                        "type": [
+                          "string",
+                          "null"
                         ]
                       },
                       "metric": {
@@ -16999,6 +18083,12 @@
                       "subject": {
                         "type": "string"
                       },
+                      "product": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "site": {
                         "type": [
                           "string",
@@ -17012,6 +18102,12 @@
                           "mixed",
                           "cautionary",
                           "reference"
+                        ]
+                      },
+                      "supports_option": {
+                        "type": [
+                          "string",
+                          "null"
                         ]
                       },
                       "metric": {
@@ -18072,6 +19168,25 @@
                                 "items": {
                                   "type": "object",
                                   "additionalProperties": true
+                                }
+                              },
+                              "options": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "label"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               },
                               "proof": {

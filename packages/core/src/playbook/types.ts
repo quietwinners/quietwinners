@@ -131,9 +131,24 @@ export interface PlaybookComparisonTable {
   quotes?: PlaybookQuote[];
 }
 
+/**
+ * One way of making the decision a playbook is about, when doing one rules out the others: the paywall
+ * before the first win, or after it.
+ */
+export interface PlaybookOption {
+  /** Short key that cases name in `supports_option` (for example "before"). */
+  id: string;
+  /** The option in a few words, as readers see it. */
+  label: string;
+}
+
 export interface PlaybookProofItem {
   subject: string;
+  /** What the product is, in a few words the source supports (for example "ski tracking app, subscription"). */
+  product?: string;
   outcome: PlaybookProofOutcome;
+  /** Id of the option in `content.options` that came out ahead in this case. */
+  supports_option?: string;
   metric?: string;
   takeaway: string;
   host?: string;
@@ -234,8 +249,10 @@ export interface PlaybookSourceUpdate {
 export interface PlaybookProofUpdate {
   index: number;
   subject?: string;
+  product?: string | null;
   host?: string | null;
   outcome?: PlaybookProofOutcome;
+  supports_option?: string | null;
   metric?: string | null;
   takeaway?: string;
   when?: string | null;
@@ -375,6 +392,8 @@ export interface PlaybookContent {
   why_it_works_quotes?: PlaybookQuote[];
   /** Optional 2-6 node process/funnel flow diagram rendered when the tactic has a clear multi-stage pipeline. */
   flow?: PlaybookFlowStep[];
+  /** 2-5 ways of making the same decision, when the playbook is about a choice. Tactics only. */
+  options?: PlaybookOption[];
   /** Real-world site, rule, or empirical evidence with source quotes. */
   proof: PlaybookProofItem[];
   /** Optional 2-6 row x 2-4 col benchmark or option comparison table when genuine numeric/structured data exists. */
@@ -411,6 +430,8 @@ export interface PlaybookEvolutionPatch {
   append_why_it_works_quotes?: PlaybookQuote[];
   set_why_it_works_quotes?: PlaybookQuote[] | null;
   set_flow?: PlaybookFlowStep[] | null;
+  /** Replaces the options, or clears them (with every case's `supports_option`) with null. */
+  set_options?: PlaybookOption[] | null;
   append_proof?: PlaybookProofItem[];
   set_proof?: PlaybookProofItem[];
   update_proof?: PlaybookProofUpdate[];

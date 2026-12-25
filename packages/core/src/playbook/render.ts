@@ -245,6 +245,15 @@ export function renderPlaybookMarkdown(
   }
 
   const proofList = Array.isArray(content?.proof) ? content.proof : [];
+  const options = (Array.isArray(content?.options) ? content.options : []).filter((option) => safeText(option?.label));
+  if (options.length > 0) {
+    lines.push("## Options", "");
+    for (const option of options) {
+      const ahead = proofList.filter((item) => item?.supports_option === option.id).map((item) => safeInlineMarkdown(item.subject));
+      lines.push(`- **${safeInlineMarkdown(option.label)}**${ahead.length > 0 ? `: came out ahead at ${ahead.join(", ")}` : ""}`);
+    }
+    lines.push("");
+  }
   const table = content?.comparison_table;
   const tableCols = Array.isArray(table?.columns) ? table.columns.map(safeText).filter(Boolean) : [];
   const tableRows = Array.isArray(table?.rows)
@@ -265,6 +274,7 @@ export function renderPlaybookMarkdown(
     };
     for (const item of proofList) {
       const facts = [
+        item?.product,
         item?.when,
         item?.outcome,
         item?.metric,

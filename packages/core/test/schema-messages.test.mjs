@@ -18,7 +18,7 @@ describe("argument errors", () => {
       "checks[0].source_evidence[0]": "must be an object { ref, text, from_image? }, got null",
       "patch.proof": "is not a parameter here; did you mean set_proof, update_proof?",
       "patch.update_proof[0]":
-        "must be an object { index, subject?, site?, outcome?, metric?, takeaway?, when?, caveat?, quotes? }, got null",
+        "must be an object { index, subject?, product?, site?, outcome?, supports_option?, metric?, takeaway?, when?, caveat?, quotes? }, got null",
     });
     const board = problems("search_leaderboard", { issue: "Dec 2026", limit: 500, sites: "example.com" });
     assert.match(board.issue, /^must match the pattern .*, got "Dec 2026"\. .*YYYY-MM/);

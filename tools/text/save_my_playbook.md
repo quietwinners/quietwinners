@@ -150,6 +150,18 @@ Short step name, a few words.
 
 Optional brief subtitle.
 
+### content.options
+
+Only when the playbook is about one choice and its ways cannot be done at the same time, such as asking for payment before or after the first win: the 2 to 5 ways of making it. Each case then names the one that came out ahead in `supports_option`. Leave it out of every other playbook.
+
+### content.options[].id
+
+Short key for the option (before or after, say) that cases name in `supports_option`.
+
+### content.options[].label
+
+The option in a few words, as readers see it.
+
 ### content.proof
 
 Real-world sites, cases, or studies observed. Each row should stand alone. Quote every public page it draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`. A `proven` `tactic` needs at least one row with either, unless `my_notes.runs` supplies own-run evidence; without any row, the entry is an `idea`.
@@ -158,9 +170,17 @@ Real-world sites, cases, or studies observed. Each row should stand alone. Quote
 
 Observed site, product, or study name.
 
+### content.proof[].product
+
+What the product is, in a few words the source supports, such as `ski tracking app, subscription`: what it does and, when the source says so, how it charges or how big it is. Leave it out when the source does not say, or when `subject` is a study or a platform.
+
 ### content.proof[].outcome
 
 `positive`, `mixed`, `cautionary`, or `reference` (live example without reported results).
+
+### content.proof[].supports_option
+
+On a playbook with `options`: the `id` of the option that came out ahead in this case. When a product tried one and went back, that is the one it went back to. Leave it out when none did better.
 
 ### content.proof[].metric
 

@@ -188,6 +188,18 @@ Short step name.
 
 Optional brief subtitle.
 
+### patch.set_options
+
+Corrected list of options, on a playbook about one choice, or null to remove them along with every case's `supports_option`.
+
+### patch.set_options[].id
+
+Short key that cases name in `supports_option`. Keep the ids the draft has.
+
+### patch.set_options[].label
+
+The option in a few words, as readers see it.
+
 ### patch.set_proof
 
 Replacement list of proof rows (cannot combine with `update_proof`).
@@ -196,9 +208,17 @@ Replacement list of proof rows (cannot combine with `update_proof`).
 
 Site, product, or study.
 
+### patch.set_proof[].product
+
+What the product is, in a few words the source supports, such as `ski tracking app, subscription`. Add it when the draft leaves it out and the source says.
+
 ### patch.set_proof[].outcome
 
 Proof outcome.
+
+### patch.set_proof[].supports_option
+
+On a playbook with `options`: the `id` of the option that came out ahead in this case. Leave it out when none did better.
 
 ### patch.set_proof[].metric
 

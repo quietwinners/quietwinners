@@ -1,0 +1,135 @@
+// Where a playbook's evidence comes from, as every tool that lists or opens a playbook says it, and the
+// fields behind it (what product a case is about, the options of a choice) kept in the user's own files.
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, describe, it } from "node:test";
+
+import { validateToolArguments, validateToolResult } from "@quietwinners/core";
+
+import { createLocalRuntime } from "../dist/index.js";
+
+const source = {
+  ref: "R1",
+  title: "Where we ask for payment",
+  author: "Example team",
+  publisher: "Example Ski",
+  url: "https://ski.example/paywall",
+  origin: "controlled_test",
+  published_at: "2021-03-02",
+  verified_at: "2026-12-20",
+};
+const PLAIN = {
+  entry_kind: "tactic",
+  knowledge_status: "has_cases",
+  tags: ["onboarding"],
+  proof: [
+    {
+      subject: "Example Puzzle",
+      outcome: "reference",
+      takeaway: "Example Puzzle lets visitors finish a round before it asks for an account.",
+      quotes: [{ ref: "R1", text: "Visitors can finish a round first." }],
+    },
+  ],
+  sources: [source],
+};
+const CHOICE = {
+  entry_kind: "tactic",
+  knowledge_status: "has_cases",
+  tags: ["paywall"],
+  options: [
+    { id: "before", label: "Ask before the first win" },
+    { id: "after", label: "Ask after it" },
+  ],
+  proof: [
+    {
+      subject: "Example Ski",
+      site: "ski.example",
+      product: "ski tracking app, subscription",
+      outcome: "positive",
+      supports_option: "before",
+      takeaway: "Example Ski asked for payment before the first run and more people started a trial.",
+      quotes: [{ ref: "R1", text: "More people started a trial." }],
+    },
+  ],
+  sources: [source],
+};
+
+describe("where the evidence of a playbook comes from, over the tools", () => {
+  const dir = mkdtempSync(join(tmpdir(), "qw-evidence-"));
+  let rt;
+  before(() => {
+    rt = createLocalRuntime({
+      dbPath: join(dir, "quietwinners.db"),
+      playbooksDir: join(dir, "playbooks"),
+      now: () => new Date("2026-12-26T08:00:00.000Z"),
+    });
+  });
+  after(() => {
+    rt.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const call = async (tool, args) => {
+    assert.equal(validateToolArguments(tool, args), null, `${tool}: ${JSON.stringify(validateToolArguments(tool, args))}`);
+    const { value } = await rt.dispatch(tool, args);
+    assert.equal(validateToolResult(tool, value), null, JSON.stringify(validateToolResult(tool, value)));
+    return value;
+  };
+  const save = async (title, content) =>
+    (await call("save_my_playbook", { action: "create", title, summary: `${title}.`, content })).private_playbook_id;
+  const file = (id) => readFileSync(join(dir, "playbooks", `${id.replace(/^local_pb_/, "")}.yaml`), "utf8");
+
+  it("comes with every list, search and read, the same each time", async () => {
+    const id = await save("Let visitors play first", PLAIN);
+    const evidence = {
+      level: "has_cases",
+      line: "Done by Example Puzzle.",
+      cases: [{ subject: "Example Puzzle", outcome: "reference", origin: "controlled_test", year: 2021 }],
+      case_count: 1,
+    };
+    const mine = (value) => value.find((item) => item.private_playbook_id === id);
+    const listed = await call("get_my_playbooks", {});
+    assert.deepEqual(mine(listed.playbooks).evidence, evidence);
+    const read = await call("get_my_playbooks", { private_playbook_id: id });
+    assert.deepEqual([read.playbook.evidence, read.playbooks[0].evidence], [evidence, evidence]);
+    const found = await call("search_playbooks", { mode: "list", include_private: true });
+    assert.deepEqual(mine(found.private_playbooks).evidence, evidence);
+    const official = await call("search_playbooks", { mode: "list" });
+    assert.deepEqual(official.playbooks[0].evidence, evidence);
+    const opened = await call("get_playbook", { playbook_id: official.playbooks[0].playbook_id, fields: ["how_to"] });
+    assert.deepEqual(opened.playbook.evidence, evidence, "a trimmed read still says it");
+    const dedup = await call("get_my_playbooks", { mode: "dedup" });
+    assert.equal("evidence" in mine(dedup.playbooks), false, "the short list for duplicates stays short");
+  });
+
+  it("keeps the product of a case and the options of a choice in the file, and changes them one by one", async () => {
+    const id = await save("When to ask for payment", CHOICE);
+    assert.match(file(id), /product: "?ski tracking app, subscription/);
+    assert.match(file(id), /supports_option: before/);
+    const read = async () => (await call("get_my_playbooks", { private_playbook_id: id })).playbook;
+    const first = await read();
+    assert.deepEqual(first.content.options, CHOICE.options);
+    assert.equal(first.content.proof[0].product, "ski tracking app, subscription");
+    assert.equal(first.evidence.line, "Ask before the first win: Example Ski (ski tracking app, subscription).");
+
+    const edit = async (patch) =>
+      call("update_my_playbook", {
+        action: "evolve",
+        private_playbook_id: id,
+        base_version: (await read()).base_version,
+        evolution_action: "REFINE",
+        change_type: "correction",
+        change_reason: "Read the post again.",
+        patch,
+      });
+    await edit({ update_proof: [{ index: 0, product: "ski app", supports_option: "after" }] });
+    assert.equal((await read()).evidence.line, "Ask after it: Example Ski (ski app).");
+    await assert.rejects(edit({ set_options: [{ id: "early", label: "Early" }, { id: "late", label: "Late" }] }), /UNKNOWN_OPTION/);
+    await edit({ set_options: null });
+    const plain = await read();
+    assert.deepEqual([plain.content.options, plain.content.proof[0].supports_option], [undefined, undefined]);
+    assert.equal(plain.evidence.line, "Done by Example Ski (ski app).");
+  });
+});

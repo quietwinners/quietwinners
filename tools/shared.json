@@ -386,11 +386,22 @@
       "required": ["columns", "rows"],
       "additionalProperties": false
     },
+    "playbook_option": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "label": { "type": "string" }
+      },
+      "required": ["id", "label"],
+      "additionalProperties": false
+    },
     "playbook_proof_item": {
       "type": "object",
       "properties": {
         "subject": { "type": "string" },
+        "product": { "type": ["string", "null"] },
         "outcome": { "$ref": "#/$defs/playbook_proof_outcome" },
+        "supports_option": { "type": ["string", "null"] },
         "metric": { "type": ["string", "null"] },
         "takeaway": { "type": "string" },
         "site": { "type": ["string", "null"] },
@@ -675,6 +686,11 @@
           "minItems": 2,
           "items": { "$ref": "#/$defs/playbook_flow_step" }
         },
+        "options": {
+          "type": "array",
+          "maxItems": 5,
+          "items": { "$ref": "#/$defs/playbook_option" }
+        },
         "proof": {
           "type": "array",
           "items": { "$ref": "#/$defs/playbook_proof_item" }
@@ -743,6 +759,10 @@
         "flow": {
           "type": "array",
           "items": { "type": "object", "additionalProperties": true }
+        },
+        "options": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/playbook_option" }
         },
         "proof": {
           "type": "array",
@@ -849,6 +869,11 @@
           "type": ["array", "null"],
           "items": { "$ref": "#/$defs/playbook_flow_step" }
         },
+        "set_options": {
+          "type": ["array", "null"],
+          "maxItems": 5,
+          "items": { "$ref": "#/$defs/playbook_option" }
+        },
         "append_proof": { "type": "array", "items": { "$ref": "#/$defs/playbook_proof_item" } },
         "set_proof": { "type": "array", "items": { "$ref": "#/$defs/playbook_proof_item" } },
         "update_proof": {
@@ -858,8 +883,10 @@
             "properties": {
               "index": { "type": "integer", "minimum": 0 },
               "subject": { "type": "string" },
+              "product": { "type": ["string", "null"] },
               "site": { "type": ["string", "null"] },
               "outcome": { "$ref": "#/$defs/playbook_proof_outcome" },
+              "supports_option": { "type": ["string", "null"] },
               "metric": { "type": ["string", "null"] },
               "takeaway": { "type": "string" },
               "when": { "type": ["string", "null"] },
@@ -988,6 +1015,56 @@
       "required": ["warnings"],
       "additionalProperties": false
     },
+    "playbook_evidence_voice": {
+      "type": "object",
+      "properties": {
+        "author": { "type": "string" },
+        "publisher": { "type": "string" }
+      },
+      "required": ["author", "publisher"],
+      "additionalProperties": false
+    },
+    "playbook_evidence": {
+      "type": "object",
+      "properties": {
+        "level": { "type": "string", "enum": ["idea", "has_cases", "proven"] },
+        "line": { "type": ["string", "null"] },
+        "cases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "subject": { "type": "string" },
+              "product": { "type": "string" },
+              "outcome": { "$ref": "#/$defs/playbook_proof_outcome" },
+              "origin": { "$ref": "#/$defs/playbook_data_origin" },
+              "year": { "type": "integer" },
+              "option": { "type": "string" }
+            },
+            "required": ["subject"],
+            "additionalProperties": false
+          }
+        },
+        "case_count": { "type": "integer", "minimum": 1 },
+        "outcomes": {
+          "type": "object",
+          "properties": {
+            "positive": { "type": "integer", "minimum": 1 },
+            "mixed": { "type": "integer", "minimum": 1 },
+            "cautionary": { "type": "integer", "minimum": 1 },
+            "reference": { "type": "integer", "minimum": 1 }
+          },
+          "additionalProperties": false
+        },
+        "proposed_by": { "type": "array", "items": { "$ref": "#/$defs/playbook_evidence_voice" } },
+        "proposed_count": { "type": "integer", "minimum": 1 },
+        "opposed_by": { "type": "array", "items": { "$ref": "#/$defs/playbook_evidence_voice" } },
+        "opposed_count": { "type": "integer", "minimum": 1 },
+        "from_owner": { "type": "boolean" }
+      },
+      "required": ["level", "line"],
+      "additionalProperties": false
+    },
     "playbook_related_summary": {
       "type": "object",
       "properties": {
@@ -1101,6 +1178,7 @@
         "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
         "conditions": { "$ref": "#/$defs/playbook_conditions" },
         "best_for": { "type": ["string", "null"] },
+        "evidence": { "$ref": "#/$defs/playbook_evidence" },
         "applies_to": { "$ref": "#/$defs/playbook_applies_to" },
         "source_urls": { "type": "array", "items": { "type": "string" } },
         "related_ids": { "type": "array", "items": { "type": "string" } },
@@ -1140,6 +1218,7 @@
         "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
         "conditions": { "$ref": "#/$defs/playbook_conditions" },
         "best_for": { "type": ["string", "null"] },
+        "evidence": { "$ref": "#/$defs/playbook_evidence" },
         "applies_to": { "$ref": "#/$defs/playbook_applies_to" },
         "source_urls": { "type": "array", "items": { "type": "string" } },
         "related_ids": { "type": "array", "items": { "type": "string" } },
@@ -1198,6 +1277,7 @@
         "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
         "conditions": { "$ref": "#/$defs/playbook_conditions" },
         "best_for": { "type": ["string", "null"] },
+        "evidence": { "$ref": "#/$defs/playbook_evidence" },
         "source_urls": { "type": "array", "items": { "type": "string" } },
         "related_ids": { "type": "array", "items": { "type": "string" } },
         "version_label": { "$ref": "#/$defs/playbook_version_label" },

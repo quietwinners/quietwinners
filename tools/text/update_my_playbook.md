@@ -142,6 +142,18 @@ Short step name, a few words.
 
 Optional brief subtitle.
 
+### content.options
+
+Only on a playbook about one choice: the 2 to 5 ways of making it that cannot be done at the same time.
+
+### content.options[].id
+
+Short key that cases name in `supports_option`.
+
+### content.options[].label
+
+The option in a few words, as readers see it.
+
 ### content.proof
 
 Real-world proof rows. Quote every public page a row draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`.
@@ -150,9 +162,17 @@ Real-world proof rows. Quote every public page a row draws on (`quotes`, from `s
 
 Site, product, or study.
 
+### content.proof[].product
+
+What the product is, in a few words the source supports, such as `ski tracking app, subscription`. Leave it out when the source does not say, or when `subject` is a study or a platform.
+
 ### content.proof[].outcome
 
 Proof outcome.
+
+### content.proof[].supports_option
+
+On a playbook with `options`: the `id` of the option that came out ahead in this case. Leave it out when none did better.
 
 ### content.proof[].metric
 
@@ -501,6 +521,10 @@ Required on `proven` entries whenever `why_it_works` is present (replacement lis
 ### patch.set_flow
 
 Only when the source lays out a real multi-stage funnel or loop (or null to remove). Same fields as `content.flow`.
+
+### patch.set_options
+
+Replacement list of options, or null to remove them along with every case's `supports_option`. Mark the cases already listed with `update_proof` in the same call. Same fields as `content.options`.
 
 ### patch.append_proof
 

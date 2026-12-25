@@ -16,6 +16,7 @@ import type {
   PlaybookFlowStep,
   PlaybookHistoryItem,
   PlaybookMyNotesInput,
+  PlaybookOption,
   PlaybookPersonalRun,
   PlaybookProofItem,
   PlaybookQualityReport,
@@ -60,6 +61,8 @@ const PARTIAL_DATE_RE = /^\d{4}-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?$/;
 const REF_ID_RE = /^R[1-9]\d*$/;
 export const STEP_ID_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 export const MAX_PUBLIC_SOURCE_QUOTES_CHARS = 400;
+/** More ways than this of making one decision are several decisions. */
+export const MAX_PLAYBOOK_OPTIONS = 5;
 // `[R1]`, `[R1, R2]`, `[R1 02:08]` (legacy bracket refs) and prose links to a source: `[their policy](R2)`.
 const STRICT_BRACKET_REF_RE = /\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)*)\]/g;
 const INLINE_REF_RE =
@@ -626,6 +629,57 @@ function parseQuotes(
         ...(fromImage ? { from_image: true } : {}),
       });
     }
+  });
+  return out;
+}
+
+/** Option keys are short and matched without regard to case, so "A" and "a" are one option. */
+const optionKey = (value: string): string => value.trim().toLowerCase();
+
+function parseOptions(
+  raw: unknown,
+  issues: PlaybookValidationIssue[],
+): PlaybookOption[] | undefined {
+  const path = "content.options";
+  if (raw === undefined || raw === null) return undefined;
+  if (!Array.isArray(raw)) {
+    issues.push({ severity: "error", code: "INVALID_TYPE", path, message: `${path} must be an array of { id, label } options.` });
+    return undefined;
+  }
+  if (raw.length === 0) return undefined;
+  if (raw.length < 2 || raw.length > MAX_PLAYBOOK_OPTIONS) {
+    issues.push({
+      severity: "error",
+      code: raw.length < 2 ? "TOO_FEW_ITEMS" : "TOO_MANY_ITEMS",
+      path,
+      message: `${path} lists 2 to ${MAX_PLAYBOOK_OPTIONS} ways of making one decision; leave it out when there is no choice to make.`,
+    });
+  }
+  const out: PlaybookOption[] = [];
+  raw.forEach((item, idx) => {
+    const p = `${path}[${idx}]`;
+    if (!isPlainObject(item)) {
+      issues.push({ severity: "error", code: "INVALID_TYPE", path: p, message: "Each option must be an object with id and label." });
+      return;
+    }
+    const id = optionKey(cleanOptionalString(item.id, `${p}.id`, issues) ?? "");
+    const label = cleanOptionalString(item.label, `${p}.label`, issues) ?? "";
+    if (!STEP_ID_RE.test(id)) {
+      issues.push({
+        severity: "error",
+        code: id ? "INVALID_VALUE" : "REQUIRED_FIELD",
+        path: `${p}.id`,
+        message: "Option id must be 1 to 32 lowercase letters, digits, hyphens, or underscores starting with a letter or digit.",
+      });
+    } else if (out.some((option) => option.id === id)) {
+      issues.push({ severity: "error", code: "DUPLICATE_ITEM", path: `${p}.id`, message: `Duplicate option id "${id}"; each option needs its own.` });
+    }
+    if (!label) {
+      issues.push({ severity: "error", code: "REQUIRED_FIELD", path: `${p}.label`, message: "option.label is required." });
+    } else if (out.some((option) => option.label.toLowerCase() === label.toLowerCase())) {
+      issues.push({ severity: "error", code: "DUPLICATE_ITEM", path: `${p}.label`, message: `Two options are both called "${label}"; name what sets them apart.` });
+    }
+    out.push({ id, label });
   });
   return out;
 }
@@ -1382,8 +1436,10 @@ function collectStatements(
     pushStr(`content.flow[${idx}].label`, node.label, false);
     pushStr(`content.flow[${idx}].sub`, node.sub, false);
   });
+  content.options?.forEach((option, idx) => pushPlain(`content.options[${idx}].label`, option.label));
   content.proof.forEach((item, idx) => {
     pushPlain(`content.proof[${idx}].subject`, item.subject);
+    pushPlain(`content.proof[${idx}].product`, item.product);
     pushStr(`content.proof[${idx}].metric`, item.metric, false);
     pushStr(`content.proof[${idx}].takeaway`, item.takeaway, false);
     pushStr(`content.proof[${idx}].when`, item.when, false);
@@ -1709,6 +1765,8 @@ export function validatePlaybookContent(
     }
   }
 
+  const choiceOptions = parseOptions(rawContent.options, issues);
+
   const proof: PlaybookProofItem[] = [];
   if (rawContent.proof !== undefined && rawContent.proof !== null && !Array.isArray(rawContent.proof)) {
     issues.push({
@@ -1725,7 +1783,9 @@ export function validatePlaybookContent(
         return;
       }
       const subject = cleanOptionalString(item.subject, `${p}.subject`, issues) ?? "";
+      const product = cleanOptionalString(item.product, `${p}.product`, issues);
       const outcome = typeof item.outcome === "string" ? item.outcome.trim() : "";
+      const supports_option = optionKey(cleanOptionalString(item.supports_option, `${p}.supports_option`, issues) ?? "");
       const takeaway = cleanOptionalString(item.takeaway, `${p}.takeaway`, issues) ?? "";
       const metric = cleanOptionalString(item.metric, `${p}.metric`, issues);
       const rawHost = cleanOptionalString(item.host, `${p}.host`, issues);
@@ -1779,9 +1839,11 @@ export function validatePlaybookContent(
 
       proof.push({
         subject,
+        ...(product ? { product } : {}),
         outcome: (PLAYBOOK_PROOF_OUTCOMES as readonly string[]).includes(outcome)
           ? (outcome as PlaybookProofItem["outcome"])
           : "mixed",
+        ...(supports_option ? { supports_option } : {}),
         ...(metric ? { metric } : {}),
         takeaway,
         ...(host ? { host } : {}),
@@ -2523,6 +2585,7 @@ export function validatePlaybookContent(
     why_it_works,
     ...(why_it_works_quotes.length > 0 ? { why_it_works_quotes } : {}),
     ...(flow ? { flow } : {}),
+    ...(choiceOptions ? { options: choiceOptions } : {}),
     proof,
     ...(comparison_table ? { comparison_table } : {}),
     how_to: {
@@ -2558,22 +2621,21 @@ export function validatePlaybookContent(
     });
   }
 
-  // 8. A rough private entry needs one thing in its body; one that is written out needs all its parts
-  if (mayBeRough) {
+  // 8. A rough entry, such as an idea, needs one thing in its body; one that is written out needs all its parts
+  if (mayBeRough || knowledge_status === "idea") {
     const hasSubstance =
       why_it_works.length > 0 ||
       proof.length > 0 ||
       steps.length > 0 ||
       Boolean(claim_verdict) ||
-      Boolean(notes) ||
+      (isPrivateScope && Boolean(notes)) ||
       hasOwnRunEvidence;
     if (!hasSubstance) {
       issues.push({
         severity: "error",
         code: "REQUIRED_FIELD",
         path: "content",
-        message:
-          "A playbook needs at least one thing in its body: why_it_works, proof, how_to.steps, claim_verdict, notes, or your own test runs in my_notes.",
+        message: `A playbook needs at least one thing in its body: why_it_works, proof, how_to.steps, ${isPrivateScope ? "claim_verdict, notes, or your own test runs in my_notes" : "or claim_verdict"}.`,
       });
     }
   }
@@ -2586,6 +2648,7 @@ export function validatePlaybookContent(
           ["why_it_works", why_it_works.length > 0],
           ["why_it_works_quotes", why_it_works_quotes.length > 0],
           ["flow", Boolean(flow)],
+          ["options", Boolean(choiceOptions)],
           ["how_to", steps.length > 0 || Boolean(prerequisites)],
           ["at_a_glance.skip_if", Boolean(at_a_glance?.skip_if)],
         ]
@@ -2602,6 +2665,29 @@ export function validatePlaybookContent(
           : "Tactics have no claim_verdict: describe the tactic in how_to and proof. For a belief to correct, create a claim_check instead; a saved entry keeps its type, so archive the old one.",
     });
   }
+
+  const optionIds = (choiceOptions ?? []).map((option) => option.id);
+  proof.forEach((item, idx) => {
+    const path = `content.proof[${idx}].supports_option`;
+    if (item.supports_option) {
+      if (optionIds.includes(item.supports_option)) return;
+      issues.push({
+        severity: "error",
+        code: "UNKNOWN_OPTION",
+        path,
+        message: optionIds.length > 0
+          ? `"${item.supports_option}" is not the id of an option in content.options (${optionIds.join(", ")}).`
+          : "This playbook lists no options in content.options; list them, or leave supports_option out.",
+      });
+    } else if (optionIds.length > 0 && (item.outcome === "positive" || item.outcome === "cautionary")) {
+      issues.push({
+        severity: "warning",
+        code: "MISSING_OPTION",
+        path,
+        message: `Name the option that came out ahead in this case (${optionIds.join(", ")}), so readers can see where each one worked. Leave it out only when none did.`,
+      });
+    }
+  });
 
   if (why_it_works.length === 0 && why_it_works_quotes.length > 0) {
     issues.push({
@@ -2906,10 +2992,18 @@ const DISTILLED_FROM: ReadonlyArray<ReadonlySet<string>> = [
 ];
 
 /**
- * Source URLs that say what a playbook was distilled from, for duplicate checks: the articles and test
- * write-ups it cites or, when it cites none, the live pages it rests on. Next to an article, official docs
- * cited for a caution and live pages shown as examples are shared by many different playbooks, so they never
- * mark a duplicate.
+ * The sources a playbook was distilled from: the articles and test write-ups it cites or, when it cites none,
+ * the live pages it rests on. Next to an article, official docs cited for a caution and live pages shown as
+ * examples only support it.
+ */
+export function distilledFrom<T extends { origin?: unknown }>(sources: readonly T[]): readonly T[] {
+  const groups = DISTILLED_FROM.map((kinds) => sources.filter((src) => kinds.has(String(src.origin))));
+  return groups.find((group) => group.length > 0) ?? sources;
+}
+
+/**
+ * Source URLs that say what a playbook was distilled from, for duplicate checks. The other sources are shared
+ * by many different playbooks, so they never mark a duplicate.
  */
 export function playbookDedupeSourceUrls(content: unknown): string[] {
   if (!content || typeof content !== "object") return [];
@@ -2918,12 +3012,9 @@ export function playbookDedupeSourceUrls(content: unknown): string[] {
     (raw): raw is { url: string; origin?: unknown } =>
       Boolean(raw) && typeof raw === "object" && typeof raw.url === "string" && raw.url.trim().length > 0,
   );
-  const from = DISTILLED_FROM.map((kinds) => withUrl.filter((src) => kinds.has(String(src.origin)))).find(
-    (group) => group.length > 0,
-  );
   const urls: string[] = [];
   const seen = new Set<string>();
-  for (const src of from ?? withUrl) {
+  for (const src of distilledFrom(withUrl)) {
     const norm = normalizePlaybookSourceUrl(src.url) ?? src.url.trim();
     if (!seen.has(norm)) {
       seen.add(norm);

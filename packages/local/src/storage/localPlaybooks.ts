@@ -71,6 +71,7 @@ import {
   type PlaybookContent,
   type PlaybookExampleArtifact,
   type PlaybookFlowStep,
+  type PlaybookOption,
   type PlaybookQualityReport,
   type PlaybookQuote,
   type PlaybookSameSourceMatch,
@@ -129,6 +130,7 @@ const KNOWN_CONTENT_KEYS = new Set([
   "why_it_works",
   "why_it_works_quotes",
   "flow",
+  "options",
   "proof",
   "comparison_table",
   "how_to",
@@ -170,12 +172,15 @@ function localPlaybookBaseSlug(title: string, tags: readonly string[]): string {
 const KNOWN_CONDITIONS_KEYS = new Set(["budget", "cadence", "team_size", "time_to_results"]);
 const KNOWN_AT_A_GLANCE_KEYS = new Set(["best_for", "skip_if"]);
 const KNOWN_FLOW_STEP_KEYS = new Set(["label", "sub"]);
+const KNOWN_OPTION_KEYS = new Set(["id", "label"]);
 const KNOWN_QUOTE_KEYS = new Set(["ref", "text", "from_image"]);
 const KNOWN_COMPARISON_TABLE_KEYS = new Set(["caption", "columns", "rows", "quotes"]);
 const KNOWN_COMPARISON_ROW_KEYS = new Set(["cells"]);
 const KNOWN_PROOF_KEYS = new Set([
   "subject",
+  "product",
   "outcome",
+  "supports_option",
   "metric",
   "takeaway",
   "host",
@@ -1276,12 +1281,22 @@ function coerceStructuredContent(
     return items;
   };
 
+  const options = collectObjectArray<PlaybookOption>(
+    rawContent.options,
+    "content.options",
+    KNOWN_OPTION_KEYS,
+    (obj, itemPath) => {
+      for (const key of KNOWN_OPTION_KEYS) checkOptionalStr(obj[key], `${itemPath}.${key}`);
+    },
+  );
   const proof = collectObjectArray<PlaybookContent["proof"][number]>(
     rawContent.proof,
     "content.proof",
     KNOWN_PROOF_KEYS,
     (obj, itemPath) => {
       checkOptionalStr(obj.subject, `${itemPath}.subject`);
+      checkOptionalStr(obj.product, `${itemPath}.product`);
+      checkOptionalStr(obj.supports_option, `${itemPath}.supports_option`);
       checkOptionalStr(obj.metric, `${itemPath}.metric`);
       checkOptionalStr(obj.takeaway, `${itemPath}.takeaway`);
       checkOptionalStr(obj.host, `${itemPath}.host`);
@@ -1544,6 +1559,7 @@ function coerceStructuredContent(
       why_it_works: whyItWorks,
       ...(whyItWorksQuotes.length > 0 ? { why_it_works_quotes: whyItWorksQuotes } : {}),
       ...(flow ? { flow } : {}),
+      ...(options.length > 0 ? { options } : {}),
       proof,
       ...(comparisonTable ? { comparison_table: comparisonTable } : {}),
       how_to: {
@@ -2066,6 +2082,7 @@ function toLocalSummary(record: ParsedLocalRecord): LocalPlaybookSummary {
     appliesTo: record.appliesTo,
     sourceUrls: meta.source_urls,
     relatedIds: meta.related_ids,
+    evidence: meta.evidence,
     stepsCount: record.content.how_to.steps.length,
     versionLabel: record.versionLabel,
     updatedAt: record.updatedAt,
@@ -2101,6 +2118,7 @@ function toPrivateSummary(record: ParsedLocalRecord): StoredPrivatePlaybookSumma
     appliesTo: record.appliesTo,
     sourceUrls: meta.source_urls,
     relatedIds: meta.related_ids,
+    evidence: meta.evidence,
     upstream: meta.upstream,
     officialRelations: meta.official_relations,
     baseVersion: record.baseVersion,
@@ -2307,6 +2325,7 @@ function dryRunSaveResult(params: {
       appliesTo: params.appliesTo,
       sourceUrls: meta.source_urls,
       relatedIds: meta.related_ids,
+      evidence: meta.evidence,
       upstream: meta.upstream,
       officialRelations: meta.official_relations,
       baseVersion: params.baseVersion,
@@ -3135,6 +3154,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       appliesTo: normalizedAppliesTo,
       sourceUrls: meta.source_urls,
       relatedIds: meta.related_ids,
+      evidence: meta.evidence,
       upstream: meta.upstream,
       officialRelations: meta.official_relations,
       baseVersion: 1,
@@ -3401,6 +3421,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         appliesTo: normalizedAppliesTo,
         sourceUrls: meta.source_urls,
         relatedIds: meta.related_ids,
+        evidence: meta.evidence,
         upstream: meta.upstream,
         officialRelations: meta.official_relations,
         baseVersion: nextVersion,
@@ -3621,6 +3642,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           appliesTo: restoredAppliesTo,
           sourceUrls: meta.source_urls,
           relatedIds: meta.related_ids,
+          evidence: meta.evidence,
           upstream: meta.upstream,
           officialRelations: meta.official_relations,
           baseVersion: nextVersion,
@@ -3906,6 +3928,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         appliesTo: finalAppliesTo,
         sourceUrls: meta.source_urls,
         relatedIds: meta.related_ids,
+        evidence: meta.evidence,
         upstream: meta.upstream,
         officialRelations: meta.official_relations,
         baseVersion: nextVersion,
@@ -4096,6 +4119,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         appliesTo: normalizedAppliesTo,
         sourceUrls: meta.source_urls,
         relatedIds: meta.related_ids,
+        evidence: meta.evidence,
         upstream: meta.upstream,
         officialRelations: meta.official_relations,
         baseVersion: record.baseVersion,
