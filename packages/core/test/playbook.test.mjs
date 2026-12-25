@@ -223,8 +223,8 @@ describe("@quietwinners/core/playbook engine", () => {
     const slimRes = validatePlaybookContent(slimActive, { title: "Slim Active Tactic" });
     assert.equal(slimRes.ok, true, JSON.stringify(slimRes.issues));
 
-    // Public draft playbooks do not require quotes or trigger ORPHAN_SOURCE on synthesis notes.
-    const publicDraft = {
+    // A public idea takes a source readers can open. It need not be quoted, and notes next to it are no orphan.
+    const publicIdea = {
       entry_kind: "tactic",
       knowledge_status: "idea",
       tags: ["programmatic_seo"],
@@ -233,6 +233,16 @@ describe("@quietwinners/core/playbook engine", () => {
       proof: [],
       how_to: { steps: [{ title: "List exact tasks" }] },
       sources: [
+        {
+          ref: "R2",
+          title: "Run the calculator in the browser",
+          author: "Ann Author",
+          publisher: "Example Blog",
+          url: "https://blog.example/calculators",
+          origin: "author_claim",
+          published_at: "2026-06-01",
+          verified_at: "2026-12-20",
+        },
         {
           ref: "R1",
           title: "Internal research notes",
@@ -250,9 +260,9 @@ describe("@quietwinners/core/playbook engine", () => {
       related: [],
       history: [{ at: "2026-12-20", action: "NEW", summary: "Draft created." }],
     };
-    const publicDraftRes = validatePlaybookContent(publicDraft, { title: "Public Draft", scope: "public" });
-    assert.equal(publicDraftRes.ok, true, JSON.stringify(publicDraftRes.issues));
-    assert.deepEqual(publicDraftRes.quality_report.warnings, []);
+    const publicIdeaRes = validatePlaybookContent(publicIdea, { title: "Public idea", scope: "public" });
+    assert.equal(publicIdeaRes.ok, true, JSON.stringify(publicIdeaRes.issues));
+    assert.deepEqual(publicIdeaRes.quality_report.warnings, []);
   });
 
   test("rejects dangling [R#] refs, orphan sources, missing date_note/locator, and secrets", () => {

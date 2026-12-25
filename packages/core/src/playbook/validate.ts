@@ -1604,6 +1604,8 @@ export function validatePlaybookContent(
     knowledge_status === "contested" ||
     (!isPrivateScope && knowledge_status === "has_cases");
   const mayBeRough = isPrivateScope && (knowledge_status === "idea" || knowledge_status === "has_cases");
+  // A public idea may leave out cases, steps and conditions, but whatever it does state stands on its source.
+  const publicIdea = !isPrivateScope && knowledge_status === "idea";
   const requireClassification = !isPrivateScope || writtenOut;
 
   // 2. Open-set catalog tags (1-3 ordered slugs; 0-3 on a private idea or case) & 4 structured conditions
@@ -2091,7 +2093,7 @@ export function validatePlaybookContent(
   }
   const rawSources = Array.isArray(rawContent.sources) ? rawContent.sources : [];
   if (rawSources.length === 0) {
-    if (!isPrivateScope) {
+    if (!isPrivateScope && !publicIdea) {
       issues.push({
         severity: "error",
         code: "REQUIRED_FIELD",
@@ -2610,6 +2612,16 @@ export function validatePlaybookContent(
     ...(notes ? { notes } : {}),
   };
 
+  // Nobody is on record doing it, so all a reader can check is who argues for it
+  if (publicIdea && !sources.some((src) => src.url)) {
+    issues.push({
+      severity: "error",
+      code: "REQUIRED_FIELD",
+      path: "content.sources",
+      message: "A public idea needs at least 1 source readers can open: a page with its http(s) url.",
+    });
+  }
+
   // 7. Lifecycle status invariants
   if (knowledge_status === "contested" && conflicts.length === 0) {
     issues.push({
@@ -2719,7 +2731,31 @@ export function validatePlaybookContent(
     });
   };
   const anyCaseOnReport = proof.some((item) => caseRestsOnReport(item, scope));
+  const checkTableQuotes = () => {
+    if (!comparison_table || comparison_table.quotes?.length || anyCaseOnReport) return;
+    issues.push({
+      severity: "error",
+      code: "MISSING_QUOTES",
+      path: "content.comparison_table.quotes",
+      message: "comparison_table requires at least 1 verbatim quote from content.sources in comparison_table.quotes.",
+    });
+  };
+  const checkVerdict = (entry: string) => {
+    if (claim_verdict?.statement && claim_verdict.reasoning) return;
+    issues.push({
+      severity: "error",
+      code: "INCOMPLETE_PLAYBOOK",
+      path: "content.claim_verdict",
+      message: `${entry} needs claim_verdict with statement, verdict, and reasoning.`,
+    });
+  };
 
+  if (publicIdea) {
+    const what = `A public ${entry_kind} at idea`;
+    checkProofQuotes(what);
+    checkTableQuotes();
+    if (entry_kind === "claim_check") checkVerdict(what);
+  }
   if (writtenOut) {
     const what = isPrivateScope ? `A ${knowledge_status} ${entry_kind}` : `A public ${entry_kind}`;
     if (entry_kind === "tactic") {
@@ -2767,23 +2803,9 @@ export function validatePlaybookContent(
             : `${what} needs at least 1 case with source quotes.`,
         });
       }
-      if (comparison_table && !comparison_table.quotes?.length && !anyCaseOnReport) {
-        issues.push({
-          severity: "error",
-          code: "MISSING_QUOTES",
-          path: "content.comparison_table.quotes",
-          message: "comparison_table requires at least 1 verbatim quote from content.sources in comparison_table.quotes.",
-        });
-      }
+      checkTableQuotes();
     } else if (entry_kind === "claim_check") {
-      if (!claim_verdict || !claim_verdict.statement || !claim_verdict.reasoning) {
-        issues.push({
-          severity: "error",
-          code: "INCOMPLETE_PLAYBOOK",
-          path: "content.claim_verdict",
-          message: `${what} needs claim_verdict with statement, verdict, and reasoning.`,
-        });
-      }
+      checkVerdict(what);
       if (proof.length === 0 && !comparison_table) {
         issues.push({
           severity: "error",
@@ -2793,15 +2815,10 @@ export function validatePlaybookContent(
         });
       }
       checkProofQuotes(what);
-      if (comparison_table && !comparison_table.quotes?.length && !anyCaseOnReport) {
-        issues.push({
-          severity: "error",
-          code: "MISSING_QUOTES",
-          path: "content.comparison_table.quotes",
-          message: "comparison_table requires at least 1 verbatim quote from content.sources in comparison_table.quotes.",
-        });
-      }
+      checkTableQuotes();
     }
+  }
+  if (writtenOut || publicIdea) {
     conflicts.forEach((conflict, idx) => {
       if (!conflict.side_a_quotes || conflict.side_a_quotes.length === 0) {
         issues.push({

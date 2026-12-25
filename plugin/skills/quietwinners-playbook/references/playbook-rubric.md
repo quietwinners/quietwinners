@@ -18,9 +18,9 @@ A playbook holds one move a reader can try on their own product, and what came o
 
 - **Private `idea`**: save it as it is; this section is advice.
 - **Private `has_cases` or `proven`**: say what looks weak (fluff, missing baseline, survivorship bias) and suggest skipping it, then respect the user's choice. A move seen on one product is no weakness: write down what product that was.
-- **Public**: an `idea`, a `has_cases`, and a `proven` entry alike, once checked against its sources. It must pass all three baselines and at least one addition, with no red flags, and an `idea` needs a source readers can open. An idea with none stays private.
+- **Public**: an `idea`, a `has_cases`, and a `proven` entry alike, once checked against its sources. It must pass all three baselines and at least one addition, with no red flags. An `idea` needs a source readers can open, and quotes for every case, table or objection it holds; one without such a source stays private.
 
-**Baselines**: (1) it changes what a builder runs, skips or stops; (2) it rests on something inspectable (docs, live pages, metrics, first-party logs); (3) it is one move that readers can decide on by itself and try on their own product.
+**Baselines**: (1) it changes what a builder runs, skips or stops; (2) it rests on something inspectable (a page readers can open where someone argues for it, docs, live pages, metrics, first-party logs); (3) it is one move that readers can decide on by itself and try on their own product.
 
 **Additions** (at least one): overturns an assumption or shows where it fails; explains a cause that transfers; names a costly trap or a stop-loss; brings an official rule, a test, a measurement, a verified site or a counter-example.
 
@@ -202,7 +202,7 @@ Check every outside source for these six issues and record what you find in `sou
 3. Mixed attribution: undisclosed ads, seeding, or press; check the author's other posts only when SKILL.md Step 1's follow-up check applies.
 4. Commercial interest: sells a tool, course, agency, or slot.
 5. Missing denominators: relative lifts or gross revenue without baseline, churn, refunds, or spend.
-6. Age and drift: open the official page the source cites; when it changed after publication, write the steps to the current version. A tactic that depends on a platform's ranking, ad auction, store review, or policy needs a source from the last two years or the platform's current page; with neither, skip it or keep it as an `idea`.
+6. Age and drift: open the official page the source cites; when it changed after publication, write the steps to the current version. A tactic that depends on a platform's ranking, ad auction, store review, or policy needs a source from the last two years or the platform's current page; with neither, skip it, or keep it private if the user wants it.
 
 ## 6. Examples
 

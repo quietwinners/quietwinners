@@ -540,9 +540,41 @@ describe("ideas in the public library", () => {
 
   test("need a source, a tag and a body", () => {
     assert.deepEqual(errors(idea({ sources: [] }), "public"), ["REQUIRED_FIELD content.sources"]);
+    // A source nobody can open is no source to check, next to one that opens it may stay
+    const offline = source("R1", { url: null, locator: "Interview notes" });
+    assert.deepEqual(errors(idea({ sources: [offline] }), "public"), ["REQUIRED_FIELD content.sources"]);
+    assert.deepEqual(errors(idea({ sources: [offline, source("R2")] }), "public"), []);
+    assert.deepEqual(errors(idea({ sources: [offline] }), "private"), []);
     assert.deepEqual(errors(idea({ tags: [] }), "public"), ["REQUIRED_FIELD content.tags"]);
     // The owner's raw notes stay private, so they are no body for readers
     assert.deepEqual(errors(idea({ why_it_works: [], notes: "Try streaks." }), "public"), ["REQUIRED_FIELD content"]);
     assert.deepEqual(errors(idea({ why_it_works: [], notes: "Try streaks." }), "private"), []);
+  });
+
+  test("quote the source of every case, table and objection they hold, as any other entry does", () => {
+    const bare = { proof: [aCase("Example Ski", { quotes: undefined })] };
+    assert.deepEqual(errors(idea(bare), "public"), ["MISSING_QUOTES content.proof[0].quotes"]);
+    assert.deepEqual(errors(idea({ proof: [aCase("Example Ski")] }), "public"), []);
+    assert.deepEqual(errors(idea({ proof: [aCase("Example Ski", { quotes: undefined, data_sources: ["official_report"] })] }), "public"), []);
+    assert.deepEqual(errors(idea({ proof: [aCase("Example Ski", { quotes: undefined, data_sources: ["site_research"] })] }), "public"), ["MISSING_QUOTES content.proof[0].quotes"]);
+    const table = { columns: ["Page", "Sign-ups"], rows: [{ cells: ["A", "94"] }, { cells: ["B", "96"] }] };
+    assert.deepEqual(errors(idea({ comparison_table: table }), "public"), ["MISSING_QUOTES content.comparison_table.quotes"]);
+    const objection = { side_a: "It helps.", side_b: "It does not.", side_a_quotes: quote("R1"), open_question: "For whom?" };
+    assert.deepEqual(errors(idea({ conflicts: [objection] }), "public"), ["MISSING_QUOTES content.conflicts[0].side_b_quotes"]);
+    assert.deepEqual(errors(idea({ conflicts: [{ ...objection, side_b_quotes: quote("R1") }] }), "public"), []);
+    for (const over of [bare, { comparison_table: table }, { conflicts: [objection] }]) assert.deepEqual(errors(idea(over), "private"), []);
+    // Calling a case without a quote an idea does not get it in
+    const practice = entry({ ...bare, knowledge_status: "has_cases" });
+    assert.ok(errors(practice, "public").includes("MISSING_QUOTES content.proof[0].quotes"));
+    assert.ok(errors({ ...practice, knowledge_status: "idea" }, "public").includes("MISSING_QUOTES content.proof[0].quotes"));
+  });
+
+  test("on a belief say what is true", () => {
+    const belief = (over = {}) =>
+      idea({ entry_kind: "claim_check", how_to: { steps: [] }, why_it_works: [], proof: [aCase("Example Ski")], ...over });
+    assert.deepEqual(errors(belief(), "public"), ["INCOMPLETE_PLAYBOOK content.claim_verdict"]);
+    assert.deepEqual(errors(belief(), "private"), []);
+    const claim_verdict = { statement: "Ask early.", verdict: "contradicted", reasoning: "It depends on the product." };
+    assert.deepEqual(errors(belief({ claim_verdict }), "public"), []);
   });
 });
