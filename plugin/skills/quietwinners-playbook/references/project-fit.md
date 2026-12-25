@@ -25,7 +25,7 @@ Answer in that order, in plain words: the verdict, the conditions one line each 
 Say three things with every one you name, without being asked, in a sentence or two:
 
 - **where its evidence comes from**: `line` in `evidence`, put into the user's language;
-- **which condition it relied on that the user's product may not meet**;
+- **which condition it relied on that the user's product may not meet**, or that it meets them all;
 - **what to try first**.
 
 Example, to the maker of an invoicing tool: `Put a working calculator on the landing page. Example Calc, a freelance invoicing app, says its organic sign-ups rose 34% in six weeks. It already had 40,000 newsletter readers to send there, and you start from search alone, so begin with one calculator for the query you already rank for and give it a month.`

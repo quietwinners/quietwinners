@@ -25,19 +25,20 @@ Ask whether a builder could do both at the same time, for the same people.
 | `options` | The ways, each with a short `id` and a `label` of a few words, all worded alike |
 | `proof` | One case per product. `product` says what it is, `option` names the way it went with, and `outcome` says how that went (see below) |
 | `comparison_table` | From two products with a result on, one row each: the product, what it is, the way it went with, the result |
-| `at_a_glance` | `best_for` names who faces this decision. Which way suits whom belongs in the steps |
+| `at_a_glance` | `best_for` names the kind of product in the cases and the decision it faces, such as `Subscription apps deciding where the paywall goes`. Which way suits whom belongs in the steps |
 | `how_to.steps` | First, how readers tell which way suits their product: a question about their own users, drawn from what sets the cases apart (quote what each case says about its users). It is your own reading, so word it as a question, never as something a source found. Then the smallest test of it: what to change, which number to watch, when to stop |
 
 The status goes by the strongest result on record, whichever way it favors.
 
-What a case says about the options is in two fields together:
+`option` says which way a case went with, and `outcome` how it went with that way, whether or not the ways were compared:
 
-| What the product did | `option` | `outcome` |
+| What the case shows | `option` | `outcome` |
 |---|---|---|
-| Compared them, and one came out ahead. Trying one and going back counts: that is the one it went back to | The one that came out ahead | `positive` |
-| Does it one way, and nothing was compared | The way it does it | `reference`, or `positive` when it reported a good result |
-| Tried one way and it went wrong | The one it tried | `cautionary` |
-| Compared them, and none did better | Leave it out | `mixed` |
+| It compared them, and one came out ahead. Trying one and going back counts: that is the one it went back to | The one that came out ahead | `positive` |
+| It does it one way, and nothing was compared | The way it does it | `positive` when it reported a good result, `reference` when it reported none |
+| It tried one way, and that went wrong | The one it tried | `cautionary` |
+| It compared them, and none did better | Leave it out | `mixed` |
+| It is about none of them, such as a platform's rule | Leave it out | `reference` |
 
 Never tell a way that is only in use as one that did better.
 

@@ -7,7 +7,7 @@
 1. `mode` `catalog` shows the live tags. Never guess a tag.
 2. `mode` `list` filters by `tags`, `group`, `budget`, `cadence`, `team_size`, `time_to_results`, `site_only` or `query`; add `project_id` or `context_override` for picks that fit the user's product. `mode` `summary` gives one tag's overview.
 3. `get_playbook` opens the 1 to 5 that fit (`playbook_id`, or `playbook_ids` for several). Full guides need Pro or Max; on `PLAYBOOK_READ_LIMIT_REACHED`, share `resets_at`.
-4. A playbook records what others tried. With every one you recommend, say where its evidence comes from (`line` in `evidence`), which condition it relied on that the user's product may not meet, and what to try first. To work out whether one fits, switch to `quietwinners-playbook`.
+4. A playbook records what others tried. With every one you recommend, say where its evidence comes from (`line` in `evidence`), which condition it relied on that the user's product may not meet (or that it meets them all), and what to try first. To work out whether one fits, switch to `quietwinners-playbook`.
 
 A self-hosted server reads the user's own playbook files instead, and says so in `local_guidance`.
 

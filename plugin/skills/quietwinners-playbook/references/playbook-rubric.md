@@ -281,7 +281,7 @@ A tactic (`title` and `summary` are top-level arguments; the JSON below is `cont
 
 A claim check (`title` and `summary` are top-level arguments; the JSON below is `content`):
 
-- **Title:** Rising page views often show visitor confusion rather than growth
+- **Title:** More page views do not always mean growth: they can rise while sign-ups fall
 - **Summary:** Track sign-ups and completed tasks instead of raw page views when judging whether a redesign helped.
 
 ```json

@@ -116,7 +116,7 @@ Audience fit (`best_for`, optional `skip_if`).
 
 ### content.at_a_glance.best_for
 
-Short phrase naming who it fits best, reaching no further than the cases in `proof`.
+Short phrase naming who it fits best, reaching no further than the cases in `proof` or, without a case, than what the source argues for.
 
 ### content.at_a_glance.skip_if
 
@@ -172,7 +172,7 @@ How it came out: `positive`, `mixed`, `cautionary` (it went wrong, with the move
 
 ### content.proof[].option
 
-On a playbook with `options`: the `id` of the one this case went with, which is the one that came out ahead where it compared them and otherwise the one it used or tried. `outcome` says how that went. Leave it out when none did better.
+On a playbook with `options`: the `id` of the one this case went with, which is the one that came out ahead where it compared them and otherwise the one it used or tried. `outcome` says how that went. Leave it out when it compared them and none did better, or when it is about none of them, such as a platform's rule.
 
 ### content.proof[].metric
 
@@ -432,7 +432,7 @@ Official version reviewed.
 
 ### content.official_relations[].relation
 
-Official relation kind.
+`disproves` (it does not hold where it says it holds), `replaces` (yours does the same thing better, shown in the same situation), or `duplicates`. A different result on another product, or another way of making the same decision, is none of these: fork the official playbook and add it there.
 
 ### content.official_relations[].reason
 
@@ -476,7 +476,7 @@ Evolution classification when `action` is `evolve`: `REINFORCE`, `REFINE`, `CONF
 
 ### change_type
 
-How the edit alters meaning, setting `version_label`: `wording` (keeps label), `addition` (new evidence, examples or steps, a result from another product that points the other way included; bumps minor, e.g. 2.1 to 2.2), `correction` (an earlier point does not hold where it was said to hold) or `scope` (who it fits changed, also when it becomes a playbook about a choice; both bump major, e.g. 2.1 to 3.0). Required for `evolve` (except `CHECK`) and `fork`.
+How the edit alters meaning, setting `version_label`: `wording` (keeps label), `addition` (new evidence, examples or steps, one more option on a playbook about a choice, or a result from another product, good or bad; bumps minor, e.g. 2.1 to 2.2), `correction` (an earlier point does not hold where it was said to hold) or `scope` (who it fits changed, also when it becomes a playbook about a choice; both bump major, e.g. 2.1 to 3.0). Required for `evolve` (except `CHECK`) and `fork`.
 
 ### change_reason
 

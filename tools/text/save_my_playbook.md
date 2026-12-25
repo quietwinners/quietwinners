@@ -180,7 +180,7 @@ How it came out: `positive`, `mixed`, `cautionary` (it went wrong, with the move
 
 ### content.proof[].option
 
-On a playbook with `options`: the `id` of the one this case went with; `outcome` says how that went. Where it compared them, that is the one that came out ahead (`positive`), and a product that tried one and went back compared them too. Where it only does it one way, that way (`reference` when it reported no result). Where one was tried and went wrong, that one (`cautionary`). Leave it out when none did better (`mixed`), or when the case is about none of them, such as a platform's rule.
+On a playbook with `options`: the `id` of the one this case went with. Where it compared them, that is the one that came out ahead, and a product that tried one and went back compared them too. Otherwise it is the one it uses or tried. `outcome` says how it went with that option: `positive` for a good result, whether or not they were compared; `reference` when it is only in use; `cautionary` when it went wrong. Leave it out when it compared them and none did better (`mixed`), or when it is about none of them, such as a platform's rule.
 
 ### content.proof[].metric
 
@@ -440,7 +440,7 @@ Official version reviewed.
 
 ### content.official_relations[].relation
 
-`replaces`, `disproves`, or `duplicates`.
+`disproves` (it does not hold where it says it holds), `replaces` (yours does the same thing better, shown in the same situation), or `duplicates`. A different result on another product, or another way of making the same decision, is none of these: fork the official playbook and add it there.
 
 ### content.official_relations[].reason
 

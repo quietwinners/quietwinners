@@ -218,7 +218,7 @@ Proof outcome.
 
 ### patch.set_proof[].option
 
-Only on a playbook with `options`: the `id` of the one this case went with, which is the one that came out ahead where it compared them and otherwise the one it used or tried. Leave it out when none did better.
+Only on a playbook with `options`: the `id` of the one this case went with, which is the one that came out ahead where it compared them and otherwise the one it used or tried. Leave it out when it compared them and none did better, or when it is about none of them, such as a platform's rule.
 
 ### patch.set_proof[].metric
 

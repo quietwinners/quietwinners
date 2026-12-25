@@ -7248,7 +7248,7 @@
       "definition": {
         "name": "search_playbooks",
         "title": "Search founder playbooks",
-        "description": "Search Quiet Winners founder playbooks in three steps: browse live tags (`mode` `catalog`), filter paginated lists (`mode` `list`), or read a one-page topic overview (`mode` `summary`). Read-only and spends no credits.\n\nPass the user's `language` on every call. Call `mode` `catalog` first to see live two-level tags, groups, counts, and notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, and `query` (or `project_id` / `context_override` for project-matched picks); page with `cursor` and `limit`. Call `mode` `summary` with `tag` for a one-page topic overview.\n\nIn `list` mode, returns `catalog_size`, `total`, `next_cursor` while there is more, and compact summaries (`playbook_id`, `url`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `evidence`, `rising_sites_count`, `is_sample`, `fit_reason`, `version_label`, `updated_at`, `requires_membership`) so you can pick 1 to 5 before calling `get_playbook`. `knowledge_status` says how far one is proven: `idea` (reasoned out), `has_cases` (real sites do it), or `proven` (it has a result of its own). `evidence` says whose: who tried it, on what product, how it was measured and when, or who put it forward. When you recommend one, link its title to its `url` and say where its evidence comes from (`line` in `evidence`), which condition it relied on that the user's product may not meet, and what to try first. Free samples (`is_sample` true) open on any tier; other hosted bodies need Pro or Max (`MEMBERSHIP_REQUIRED`). With `include_private` true, also returns `private_playbooks` metadata only for local selection and never sends private playbook body content to external models; call `get_my_playbooks` for full bodies. Signed-in rows also include `my_version` and `invalidated_for_me`: open their version instead and skip invalidated ones.",
+        "description": "Search Quiet Winners founder playbooks in three steps: browse live tags (`mode` `catalog`), filter paginated lists (`mode` `list`), or read a one-page topic overview (`mode` `summary` with `tag`). Read-only and spends no credits.\n\nPass the user's `language` on every call. Call `mode` `catalog` first to see live two-level tags, groups, counts, and notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, and `query` (or `project_id` / `context_override` for project-matched picks); page with `cursor` and `limit`.\n\nIn `list` mode, returns `catalog_size`, `total`, `next_cursor` while there is more, and compact summaries (`playbook_id`, `url`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `evidence`, `rising_sites_count`, `is_sample`, `fit_reason`, `version_label`, `updated_at`, `requires_membership`) so you can pick 1 to 5 before calling `get_playbook`. `knowledge_status` says how far one is proven: `idea` (reasoned out), `has_cases` (real sites do it), or `proven` (it has a result of its own). `evidence` says whose: who tried it, on what product, how it was measured and when, or who put it forward. When you recommend one, link its title to its `url` and say where its evidence comes from (`line` in `evidence`), which condition it relied on that the user's product may not meet (or that it meets them all), and what to try first. Free samples (`is_sample` true) open on any tier; other hosted bodies need Pro or Max (`MEMBERSHIP_REQUIRED`). With `include_private` true, also returns `private_playbooks` metadata only for local selection and never sends private playbook body content to external models; call `get_my_playbooks` for full bodies. Signed-in rows also include `my_version` and `invalidated_for_me`: open their version instead and skip invalidated ones.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -8359,7 +8359,7 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "Search the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder). Read-only and spends no credits.\n\nCall `mode` `list` with `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), and `query` (or `project_id` / `context_override`); page with `cursor` and `limit`. The official tag catalog (`catalog`), topic overviews (`summary`), and official library live in the Quiet Winners cloud version; here those modes return no entries plus `local_guidance`.\n\nIn `list` mode, returns `total`, `next_cursor` while there is more, compact summaries (`playbook_id`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `evidence`, `version_label`, `updated_at`), and `local_guidance`; call `get_playbook` with a returned `playbook_id` to read one. `evidence` says who tried it, on what product, how it was measured and when, or who put it forward: when you recommend one, say that (`line` in `evidence`), which condition it relied on that the user's product may not meet, and what to try first. With `include_private` true, also returns `private_playbooks` metadata only; call `get_my_playbooks` with `private_playbook_id` for the full body.",
+        "local_description": "Search the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder). Read-only and spends no credits.\n\nCall `mode` `list` with `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), and `query` (or `project_id` / `context_override`); page with `cursor` and `limit`. The official tag catalog (`catalog`), topic overviews (`summary`), and official library live in the Quiet Winners cloud version; here those modes return no entries plus `local_guidance`.\n\nIn `list` mode, returns `total`, `next_cursor` while there is more, compact summaries (`playbook_id`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `evidence`, `version_label`, `updated_at`), and `local_guidance`; call `get_playbook` with a returned `playbook_id` to read one. `evidence` says who tried it, on what product, how it was measured and when, or who put it forward: when you recommend one, say that (`line` in `evidence`), which condition it relied on that the user's product may not meet (or that it meets them all), and what to try first. With `include_private` true, also returns `private_playbooks` metadata only; call `get_my_playbooks` with `private_playbook_id` for the full body.",
         "local_parameters": {
           "mode": "Lookup mode: `list` (default) searches the user's own playbook files. `catalog` and `summary` live in the Quiet Winners cloud version and return no entries on a self-hosted server.",
           "tags": "Optional list of up to 10 tag slugs matching tags already carried by the user's own playbooks (see `get_my_playbooks`).",
@@ -8381,7 +8381,7 @@
       "definition": {
         "name": "get_playbook",
         "title": "Read one or more founder playbooks",
-        "description": "Read the full Quiet Winners founder playbook for one `playbook_id`, or a batch of up to 10 shortlisted playbooks via `playbook_ids`, including structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), monthly stats, and site examples. Read-only and spends no credits.\n\nCall this only for the 1 to 5 playbooks shortlisted via `search_playbooks` for the current question; do not bulk-export the library. Pass `project_id` or `context_override` so site examples match the user's product and stage; `project_id` also filters returned `my_notes` (omit to see all personal notes with `project_name`).\n\nA playbook records what others tried, and `evidence` says who, on what product, how it was measured and when, or who put it forward. When you recommend one, say that (`line` in `evidence`), which condition it relied on that the user's product may not meet, and what to try first.\n\nHosted playbooks return structured `content`, monthly adoption/tracking `stats` (no causal win-rate claims), and `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free samples (`is_sample` true) open on any tier; other hosted playbooks need Pro or Max (`MEMBERSHIP_REQUIRED`). Signed-in users also get `my_version` (their copy and whether it is behind) and `invalidated_for_me` (an entry of theirs replaces or disproves it): advise from their copy and skip invalidated ones. Name versions to people by `version_label` (and `latest_version_label` on single reads).",
+        "description": "Read the full Quiet Winners founder playbook for one `playbook_id`, or a batch of up to 10 shortlisted playbooks via `playbook_ids`, including structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), monthly stats, and site examples. Read-only and spends no credits.\n\nCall this only for the 1 to 5 playbooks shortlisted via `search_playbooks` for the current question; do not bulk-export the library. Pass `project_id` or `context_override` so site examples match the user's product and stage; `project_id` also filters returned `my_notes` (omit to see all personal notes with `project_name`).\n\nA playbook records what others tried, and `evidence` says who, on what product, how it was measured and when, or who put it forward. When you recommend one, say that (`line` in `evidence`), which condition it relied on that the user's product may not meet (or that it meets them all), and what to try first.\n\nHosted playbooks return structured `content`, monthly adoption/tracking `stats` (no causal win-rate claims), and `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free samples (`is_sample` true) open on any tier; other hosted playbooks need Pro or Max (`MEMBERSHIP_REQUIRED`). Signed-in users also get `my_version` (their copy and whether it is behind) and `invalidated_for_me` (an entry of theirs replaces or disproves it): advise from their copy and skip invalidated ones. Name versions to people by `version_label` (and `latest_version_label` on single reads).",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -10089,7 +10089,7 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "Read one Quiet Winners playbook from the user's local files on this self-hosted server by `playbook_id`, or a batch of up to 10 via `playbook_ids`, including its structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources) and attached personal notes (`my_notes`). Read-only and spends no credits.\n\nCall this only for playbooks shortlisted via `search_playbooks` for the current question. `evidence` says who tried it, on what product, how it was measured and when, or who put it forward: when you recommend one, say that (`line` in `evidence`), which condition it relied on that the user's product may not meet, and what to try first.\n\nReads matching Markdown or YAML files from the local playbooks folder and returns `PLAYBOOK_NOT_FOUND` for any other id. Name versions to people by `version_label` (such as 2.1). Official playbooks, monthly stats, and site examples live in the Quiet Winners cloud version.",
+        "local_description": "Read one Quiet Winners playbook from the user's local files on this self-hosted server by `playbook_id`, or a batch of up to 10 via `playbook_ids`, including its structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources) and attached personal notes (`my_notes`). Read-only and spends no credits.\n\nCall this only for playbooks shortlisted via `search_playbooks` for the current question. `evidence` says who tried it, on what product, how it was measured and when, or who put it forward: when you recommend one, say that (`line` in `evidence`), which condition it relied on that the user's product may not meet (or that it meets them all), and what to try first.\n\nReads matching Markdown or YAML files from the local playbooks folder and returns `PLAYBOOK_NOT_FOUND` for any other id. Name versions to people by `version_label` (such as 2.1). Official playbooks, monthly stats, and site examples live in the Quiet Winners cloud version.",
         "local_parameters": {
           "include_examples": "Ignored on a self-hosted server: site examples and monthly stats live in the Quiet Winners cloud version, and a local playbook returns its own content only.",
           "version": "Not used on a self-hosted server: earlier versions of official playbooks live in the Quiet Winners cloud version."
@@ -12312,7 +12312,7 @@
                         ]
                       },
                       "option": {
-                        "description": "On a playbook with `options`: the `id` of the one this case went with; `outcome` says how that went. Where it compared them, that is the one that came out ahead (`positive`), and a product that tried one and went back compared them too. Where it only does it one way, that way (`reference` when it reported no result). Where one was tried and went wrong, that one (`cautionary`). Leave it out when none did better (`mixed`), or when the case is about none of them, such as a platform's rule.",
+                        "description": "On a playbook with `options`: the `id` of the one this case went with. Where it compared them, that is the one that came out ahead, and a product that tried one and went back compared them too. Otherwise it is the one it uses or tried. `outcome` says how it went with that option: `positive` for a good result, whether or not they were compared; `reference` when it is only in use; `cautionary` when it went wrong. Leave it out when it compared them and none did better (`mixed`), or when it is about none of them, such as a platform's rule.",
                         "type": [
                           "string",
                           "null"
@@ -12875,7 +12875,7 @@
                         "minimum": 1
                       },
                       "relation": {
-                        "description": "`replaces`, `disproves`, or `duplicates`.",
+                        "description": "`disproves` (it does not hold where it says it holds), `replaces` (yours does the same thing better, shown in the same situation), or `duplicates`. A different result on another product, or another way of making the same decision, is none of these: fork the official playbook and add it there.",
                         "type": "string",
                         "enum": [
                           "replaces",
@@ -14277,7 +14277,7 @@
                   "type": "object",
                   "properties": {
                     "best_for": {
-                      "description": "Short phrase naming who it fits best, reaching no further than the cases in `proof`.",
+                      "description": "Short phrase naming who it fits best, reaching no further than the cases in `proof` or, without a case, than what the source argues for.",
                       "type": "string"
                     },
                     "skip_if": {
@@ -14402,7 +14402,7 @@
                         ]
                       },
                       "option": {
-                        "description": "On a playbook with `options`: the `id` of the one this case went with, which is the one that came out ahead where it compared them and otherwise the one it used or tried. `outcome` says how that went. Leave it out when none did better.",
+                        "description": "On a playbook with `options`: the `id` of the one this case went with, which is the one that came out ahead where it compared them and otherwise the one it used or tried. `outcome` says how that went. Leave it out when it compared them and none did better, or when it is about none of them, such as a platform's rule.",
                         "type": [
                           "string",
                           "null"
@@ -14965,7 +14965,7 @@
                         "minimum": 1
                       },
                       "relation": {
-                        "description": "Official relation kind.",
+                        "description": "`disproves` (it does not hold where it says it holds), `replaces` (yours does the same thing better, shown in the same situation), or `duplicates`. A different result on another product, or another way of making the same decision, is none of these: fork the official playbook and add it there.",
                         "type": "string",
                         "enum": [
                           "replaces",
@@ -15070,7 +15070,7 @@
               ]
             },
             "change_type": {
-              "description": "How the edit alters meaning, setting `version_label`: `wording` (keeps label), `addition` (new evidence, examples or steps, a result from another product that points the other way included; bumps minor, e.g. 2.1 to 2.2), `correction` (an earlier point does not hold where it was said to hold) or `scope` (who it fits changed, also when it becomes a playbook about a choice; both bump major, e.g. 2.1 to 3.0). Required for `evolve` (except `CHECK`) and `fork`.",
+              "description": "How the edit alters meaning, setting `version_label`: `wording` (keeps label), `addition` (new evidence, examples or steps, one more option on a playbook about a choice, or a result from another product, good or bad; bumps minor, e.g. 2.1 to 2.2), `correction` (an earlier point does not hold where it was said to hold) or `scope` (who it fits changed, also when it becomes a playbook about a choice; both bump major, e.g. 2.1 to 3.0). Required for `evolve` (except `CHECK`) and `fork`.",
               "type": "string",
               "enum": [
                 "wording",
@@ -17984,7 +17984,7 @@
                         ]
                       },
                       "option": {
-                        "description": "Only on a playbook with `options`: the `id` of the one this case went with, which is the one that came out ahead where it compared them and otherwise the one it used or tried. Leave it out when none did better.",
+                        "description": "Only on a playbook with `options`: the `id` of the one this case went with, which is the one that came out ahead where it compared them and otherwise the one it used or tried. Leave it out when it compared them and none did better, or when it is about none of them, such as a platform's rule.",
                         "type": [
                           "string",
                           "null"
