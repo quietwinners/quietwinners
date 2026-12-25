@@ -809,7 +809,12 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     assert.match(reviewerBriefMd, /## Reviewer instructions/);
     assert.match(skillMd, /Clients with generic subagents|generic subagents.*Antigravity/i);
 
-    // 6. Splitting rule (item #5) and same-source split linking rule in rubric & SKILL.md.
+    // 6. Splitting rule (item #5) and same-source split linking rule in rubric & SKILL.md. Ways that cannot be
+    // done at the same time are one decision, so they share an entry.
+    for (const text of [rubricMd, skillMd]) {
+      assert.match(text, /do both at the same time/i);
+      assert.match(text, /choice-playbooks\.md/);
+    }
     assert.match(rubricMd, /would a builder adopt just one of them/i);
     assert.match(rubricMd, /can its effect be observed separately/i);
     assert.match(rubricMd, /guest checkout.*removing optional form fields.*showing total cost/i);
@@ -830,6 +835,12 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     // and substitutes concrete cases (such as monthly and annual billing) into formulas in q4.
     const q4 = PLAYBOOK_REVIEW_CHECKLIST.questions.find((q) => q.question === "q4");
     assert.ok(q4);
+    // 9. No claim reaches further than the cases (q1), and every case says what product and option it speaks for (q2).
+    const promptOf = (id) => PLAYBOOK_REVIEW_CHECKLIST.questions.find((q) => q.question === id).prompt;
+    assert.match(promptOf("q1"), /reach further than the cases/i);
+    assert.match(promptOf("q2"), /product.*supports_option/i);
+    assert.match(reviewerBriefMd, /reach no further than the cases.*\(`q1`\).*`supports_option`.*\(`q2`\)/i);
+    assert.equal(PLAYBOOK_REVIEW_CHECKLIST.questions.length, 9);
     assert.match(q4.prompt, /formula or calculation/i);
     assert.match(q4.prompt, /monthly and annual/i);
     assert.match(q5.prompt, /cross-check every condition/i);

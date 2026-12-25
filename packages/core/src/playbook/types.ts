@@ -132,8 +132,8 @@ export interface PlaybookComparisonTable {
 }
 
 /**
- * One way of making the decision a playbook is about, when doing one rules out the others: the paywall
- * before the first win, or after it.
+ * One way of making the decision a playbook is about, when doing one rules out the others: asking for
+ * payment before the first use, or after it.
  */
 export interface PlaybookOption {
   /** Short key that cases name in `supports_option` (for example "before"). */

@@ -2,7 +2,7 @@
 
 Section 4 is what readers see on the page; read it before drafting any field.
 
-A playbook holds one reusable move for the reader's own product. Never save a brand case study, and never audit one product's numbers in a `claim_check`. What happened on a named site goes in `proof`.
+A playbook holds one move a reader can try on their own product, and what came of it for those who tried. It is no promise that the move works everywhere: `proof` says on what product it was tried and with what result. Never save a brand case study, and never audit one product's numbers in a `claim_check`.
 
 ## Contents
 
@@ -17,16 +17,16 @@ A playbook holds one reusable move for the reader's own product. Never save a br
 ## 1. Is it worth saving?
 
 - **Private `idea`**: save it as it is; this section is advice.
-- **Private `has_cases` or `proven`**: say what looks weak (fluff, missing baseline, tied to one brand, survivorship bias) and suggest generalizing or skipping, then respect the user's choice.
-- **Public**: only `has_cases` or `proven`, once checked against its sources, and it must pass all three baselines and at least one addition, with no red flags.
+- **Private `has_cases` or `proven`**: say what looks weak (fluff, missing baseline, survivorship bias) and suggest skipping it, then respect the user's choice. A move seen on one product is no weakness: write down what product that was.
+- **Public**: an `idea`, a `has_cases`, and a `proven` entry alike, once checked against its sources. It must pass all three baselines and at least one addition, with no red flags, and an `idea` needs a source readers can open. An idea with none stays private.
 
-**Baselines**: (1) it changes what a builder runs, skips or stops; (2) it rests on something inspectable (docs, live pages, metrics, first-party logs); (3) it is one tactic that works on any reader's product.
+**Baselines**: (1) it changes what a builder runs, skips or stops; (2) it rests on something inspectable (docs, live pages, metrics, first-party logs); (3) it is one move that readers can decide on by itself and try on their own product.
 
 **Additions** (at least one): overturns an assumption or shows where it fails; explains a cause that transfers; names a costly trap or a stop-loss; brings an official rule, a test, a measurement, a verified site or a counter-example.
 
-**Red flags** (advise skipping, unless correcting a market-wide belief or stashing an `idea`): generic listicle; big causal claim from one spike or revenue screenshot; restatement with nothing new; disguised pitch; illegal, harmful, account-killing or dead methods.
+**Red flags** (advise skipping, unless correcting a market-wide belief or stashing a private `idea`): generic listicle; big causal claim from one spike or revenue screenshot; restatement with nothing new; disguised pitch; illegal, harmful, account-killing or dead methods.
 
-**A test that found no clear difference** does not support the tactic, even when its write-up claims a gain. Leave it out and tell the user why, unless it corrects a market-wide belief (a claim check) or they want it kept anyway: then it is `has_cases`, with the flat numbers in `takeaway`.
+**A test that found no clear difference** does not support the tactic, even when its write-up claims a gain. When the library already has the tactic, add the test to it as a `mixed` case: where a move made no difference is worth knowing. Otherwise leave it out and tell the user why, unless it corrects a market-wide belief (a claim check) or they want it kept anyway: then it is `has_cases`, with the flat numbers in `takeaway`.
 
 ### Risk, in proportion
 
@@ -53,8 +53,9 @@ Never invent steps to fill out a claim check. When the source also gives a real 
 Extract every independent tactic the source supports; never pad.
 
 1. Strip brand specifics before listing candidates.
-2. **One playbook = one move a builder can independently decide to adopt or skip, carry out alone, and observe its effect separately.** Test every pair A and B with two questions: *would a builder adopt just one of them?* and *can its effect be observed separately once shipped?*
-   - If both answers are yes, save them as separate playbooks.
+2. **One playbook = one move a builder can independently decide to adopt or skip, carry out alone, and observe its effect separately.** Test every pair A and B with three questions: *could a builder do both at the same time?*, *would a builder adopt just one of them?*, and *can its effect be observed separately once shipped?*
+   - If they cannot be done at the same time (ask for payment before the first use, or after it), they are ways of making one decision: save one playbook with both in `options` ([choice-playbooks.md](choice-playbooks.md)). The same goes for one move that did well on one product and badly on another: one playbook, both results.
+   - If all three answers are yes, save them as separate playbooks.
    - Keep changes that ship together and are measured together in one playbook (such as several changes bundled into a single test), and never split sequential sub-steps of one tactic. Merge candidates that would give the reader the same advice (such as one belief told from two sides).
    - Put only the cases and numbers that prove that entry's own move in each playbook — never pile another tactic's evidence into it.
    - Link entries split from the same source in `related` rather than merging them into one broad entry.
@@ -81,7 +82,7 @@ Extract every independent tactic the source supports; never pad.
 
 - Most moves from a teardown are `has_cases`: a site's growth comes from everything it did.
 - An official rule quoted in `proof` counts as a case. On a `claim_check` it settles the belief, which makes the entry `proven`.
-- `contested` is for sources that disagree about the tactic as written. When you rewrite around the disputed part, use the status its evidence supports.
+- Sources that disagree do not lower the status. Put each result in `proof` with the product it came from, and go by the strongest one. `contested` is for entries that already have it, never for a new source.
 - You set the status: do not ask the user about it or explain it in the entry.
 
 ## 3. Tags and conditions
@@ -108,14 +109,15 @@ Write as an experienced builder sharing practical notes with a peer who never sa
 | Field | Role |
 |---|---|
 | `title` | Standalone, reusable title drafted freshly from this language's body: one move (with scope, purpose, or boundary when helpful), or the targeted truth on a `claim_check` |
-| `summary` | Method and one observed result taken from `proof` (or `my_notes.runs`), or, when none is known, the method and who does it; on a `contested` entry, both results; on a `claim_check`, what to look at or do instead |
-| `at_a_glance` | `best_for` (required, one sentence) and optional `skip_if` (only when there is a clear cutoff; hidden on the page, used for matching) |
-| `proof` | What happened on real sites, studies, or platform rules (`reference` when no result was reported), with `quotes`, optional `when` (if the event date differs from `published_at`), and, for the few cases that need one, a `caveat` (see below) |
+| `summary` | Method and one observed result taken from `proof` (or `my_notes.runs`), or, when none is known, the method and who does it; when cases ended differently, both results, each with its product; on a `claim_check`, what to look at or do instead |
+| `at_a_glance` | `best_for` (required, one sentence) and optional `skip_if` (only when there is a clear cutoff; hidden on the page, used for matching). Neither reaches further than the cases: a test on one subscription app speaks for subscription apps, not for every product |
+| `options` | Only on a playbook about one choice: the ways that cannot be done at the same time ([choice-playbooks.md](choice-playbooks.md)) |
+| `proof` | What happened on real sites, studies, or platform rules (`reference` when no result was reported), with `product` (what the product is, in a few words, when the source says), `quotes`, optional `when` (if the event date differs from `published_at`), and, for the few cases that need one, a `caveat` (see below) |
 | `claim_verdict` | `claim_check` only: `statement` (the common belief), `verdict`, `reasoning` (using only facts backed by `proof` or `comparison_table`), and optional `exceptions` (only when stated in the source) |
 | `how_to` | Optional `prerequisites` (only when specific tools, accounts, or permissions are required) and ordered `steps` (one step if one suffices; optional `caution` and optional `examples`) |
 | `why_it_works` | Optional; include only when the source explains why, paired with verbatim `why_it_works_quotes` |
 | `comparison_table` | Use it whenever one case, main or supporting, holds three or more pairs of numbers (before and after, version A and B, a site and its industry average; prices and terms count) or compares three or more options on two or more metrics: readers compare those far faster in a table than in a sentence. One table per entry, the longer list in rows. `summary`, `takeaway`, and `caveat` then name only the headline pair; every other number stays in the table. Skip it for one or two pairs, or for lifts with no baseline |
-| `conflicts` | Optional; opposing sources on the tactic, with `side_a_quotes` and `side_b_quotes` |
+| `conflicts` | Only on an entry already `contested`: both sides, with `side_a_quotes` and `side_b_quotes`. A result that points the other way is a case in `proof` |
 | `sources[].note` | AI-facing provenance notes only (such as commercial interest, a login wall, or how reliable the source is); never shown on the page |
 | `my_notes` | Separate personal layer (never in the body): project-tailored `step_notes`, user-product examples, `first_test`, and first-party `runs` |
 
@@ -229,7 +231,7 @@ A tactic (`title` and `summary` are top-level arguments; the JSON below is `cont
   ],
   "proof": [
     {
-      "subject": "Example Calc", "site": "example-calc.com", "outcome": "positive",
+      "subject": "Example Calc", "site": "example-calc.com", "product": "freelance invoicing app", "outcome": "positive",
       "metric": "Organic sign-ups +34% in six weeks",
       "takeaway": "In its blog post, Example Calc, a freelance invoicing app, reported replacing static tax guides with interactive calculators. Organic sign-ups rose 34% in six weeks while paid conversion stayed flat.",
       "when": "2026-08",
@@ -294,7 +296,7 @@ A claim check (`title` and `summary` are top-level arguments; the JSON below is 
   },
   "proof": [
     {
-      "subject": "Example App", "site": "example-app.com", "outcome": "cautionary",
+      "subject": "Example App", "site": "example-app.com", "product": "project tracker", "outcome": "cautionary",
       "metric": "Views +60%, sign-ups -4%",
       "takeaway": "Example App, a project tracker, tested splitting one pricing page into five sub-pages. Page views rose 60% the same week while sign-ups fell 4%.",
       "quotes": [
@@ -327,6 +329,7 @@ Then open the source again for the last check:
 
 6. **True to the source**: Check every claim and number in `title`, `summary`, `proof`, `why_it_works`, `comparison_table`, `conflicts`, `claim_verdict`, and any figures or rules in `how_to.steps` and `caution` against verbatim `quotes` copied directly from the page rather than recalled (for a case that rests on Site Research or a report, against that). If the page does not say it, remove it or omit the field. (Practical traps that prevent real loss may be written in `caution` from general experience without a source quote, but any number, limit, or claim attributed to the source or platform must come from a platform rule or a quote in `proof`.) Then check each quote against the prose beside it:
    - a percentage keeps what it is a share of: `18% of shoppers surveyed have abandoned an order over X` is not `18% of abandoned orders come from X`, and figures from two different counts are never nested in each other;
+   - `title`, `summary`, `best_for`, and `skip_if` reach no further than the cases, and each case says what product it was when the source does;
    - a sentence about two groups, sites, versions, or periods holds for each of them;
    - it is no stronger than the page: `a few` stays a few, one site's story stays that site's story, and a guess (`I think`, `maybe`, `likely`) is told as a guess, with whose it is;
    - what the author advises is told as advice, never as something a site did or measured;

@@ -13,8 +13,8 @@ Run it when an entry shows `behind` `true` (the audit lists these in `upstream_b
 
 1. Read what changed: `get_playbook` with `playbook_id` and `changes_since` set to `upstream.version`. Each item of `changes` carries the official `version_label`, a `change_type` that says how to sync, and a `note` that says why:
    - `wording`: nothing to merge.
-   - `addition`: new evidence, examples or steps. Bring them in; they rarely conflict.
-   - `correction`: an earlier point no longer holds. First find every part of the copy that relies on it, and fix or remove it.
+   - `addition`: new evidence, examples or steps, results that point the other way included. Bring them in; they rarely conflict.
+   - `correction`: an earlier point does not hold where it was said to hold. First find every part of the copy that relies on it, and fix or remove it.
    - `scope`: who it fits changed. Recheck the copy's `conditions`, `skip_if` and `applies_to`.
 2. Read three versions:
    - the official base: `get_playbook` with `version` set to `upstream.version`;
@@ -79,7 +79,8 @@ An entry the user archived into an official playbook (`merged_into`) shows again
 
 - **The whole tactic fails for them**, with evidence (their own runs, or a primary source): record `disproves` in `content.official_relations` on the entry that holds the evidence, with the official `version` you read and a `reason` that cites it. The official playbook then counts as invalid for this user only.
 - **Their entry is the better approach for the same job**: record `replaces` on their entry.
-- **Only part fails, or the evidence is not conclusive**: fork the official playbook and remove that part, or record the conflict (`CONFLICT` with `patch.add_conflicts`).
+- **Only part of it fails**: fork the official playbook and change that part.
+- **It went differently on their product**: that is one more result, and the playbook still stands for the products it names. Log it in `my_notes.runs`, and advise from it.
 - **It failed in one project**: that is about the project, not the playbook. Record it in the project with `save_my_project` (`playbook_status` `dropped`, with the reason).
 
 Advise from the user's own version, and say where the official playbook disagrees with their results.

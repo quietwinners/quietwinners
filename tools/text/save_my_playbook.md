@@ -14,12 +14,12 @@ To edit, fork, roll back, or archive one, call `update_my_playbook`.
 
 Ask the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A `proven` or `contested` playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. The others and `note` return their `url` directly.
 
-Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. Keep the body general and shareable; put the user's product details, project examples, `first_test`, and `runs` in `my_notes`.
+Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. The body says what to do and, in `proof`, who tried it on what product; the user's details, examples, `first_test`, and `runs` go in `my_notes`.
 
 Write in the user's language, like a builder sharing notes with a peer:
 - Draft every field natively, and write `title` from the finished body (never translate the source's title).
 - Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.
-- State who did what and what happened, and stop there. No line that only says the evidence is thin.
+- State who did what and what happened. No line that only says the evidence is thin.
 - A `proven` `tactic` needs `proof` with either of those, or `my_notes.runs`; a `proven` `claim_check` resting on author claims alone needs 2. `why_it_works`, `skip_if`, and `examples` are optional.
 
 Saves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Several tactics from one URL return `same_source_playbooks`.
@@ -34,12 +34,12 @@ To edit, fork, roll back, or archive one, call `update_my_playbook`.
 
 Ask the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A `proven` or `contested` playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. The others and `note` return their `url` directly.
 
-Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. Keep the body general and shareable; put the user's product details, project examples, `first_test`, and `runs` in `my_notes`.
+Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. The body says what to do and, in `proof`, who tried it on what product; the user's details, examples, `first_test`, and `runs` go in `my_notes`.
 
 Write in the user's language, like a builder sharing notes with a peer:
 - Draft every field natively, and write `title` from the finished body (never translate the source's title).
 - Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.
-- State who did what and what happened, and stop there. No line that only says the evidence is thin.
+- State who did what and what happened. No line that only says the evidence is thin.
 - A `proven` `tactic` needs `proof` with either of those, or `my_notes.runs`; a `proven` `claim_check` resting on author claims alone needs 2. `why_it_works`, `skip_if`, and `examples` are optional.
 
 Saves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Several tactics from one URL return `same_source_playbooks`.
@@ -60,7 +60,7 @@ Target private playbook identifier when `action` is `note` (`local_pb_<slug>` lo
 
 ### title
 
-Display title naming one reusable mechanism (or targeted truth on `claim_check`), drafted freshly from the body. Write it in the language the user is using in this chat. Required for `create`.
+Display title naming one move (the decision, when the playbook has `options`; the targeted truth on a `claim_check`), drafted freshly from the body. Write it in the language the user is using in this chat. Required for `create`.
 
 ### custom_tags
 
@@ -84,15 +84,15 @@ Optional list of BCP 47 language tags (such as en or zh-Hans).
 
 ### content
 
-General, shareable playbook body (never put the user's private product details here; put those in `my_notes`). Write it in the language the user is using in this chat. Required for `create`.
+Shareable playbook body (never put the user's private product details here; put those in `my_notes`). Write it in the language the user is using in this chat. Required for `create`.
 
 ### content.entry_kind
 
-Entry type: `tactic` (reusable action a builder can run) or `claim_check` (market or platform belief that needs checking, with no conditions or steps).
+Entry type: `tactic` (an action a builder can try) or `claim_check` (market or platform belief that needs checking, with no conditions or steps).
 
 ### content.knowledge_status
 
-How far the playbook is proven. `idea`: reasoned out, no site known to do it. `has_cases`: a real site does it and its case is in `proof`, but no number says what this move did on its own. `proven`: this move has its own result: a controlled test, published before-and-after numbers, or the user's own run (on a `claim_check`: a test or official rule settles it). Ask which number in `proof` this move brought about; a site's total traffic, revenue, or page count is not one. `contested` (requires `conflicts`): sources disagree about it. `superseded` (requires `superseded`): replaced or retired.
+How far it is proven. `idea`: reasoned out, no site known to do it. `has_cases`: a real site does it (its case is in `proof`), and no number says what this move did on its own. `proven`: this move has its own result: a controlled test, published before-and-after numbers, or the user's own run (on a `claim_check`: a test or official rule). Ask which number in `proof` this move brought about; a site's total traffic or revenue is not one. `contested`: only on entries that have it already; what a new source found goes in `proof`. `superseded` (requires `superseded`): replaced or retired.
 
 ### content.tags
 
@@ -124,7 +124,7 @@ Who the playbook fits. `best_for` is required on `proven` entries and worth writ
 
 ### content.at_a_glance.best_for
 
-Short phrase naming the product or team it fits best (or who tends to hold the belief on a `claim_check`).
+Short phrase naming the product or team it fits best (or who tends to hold the belief on a `claim_check`). It reaches no further than the cases in `proof`: one test on a subscription app does not speak for every product.
 
 ### content.at_a_glance.skip_if
 
@@ -152,7 +152,7 @@ Optional brief subtitle.
 
 ### content.options
 
-Only when the playbook is about one choice and its ways cannot be done at the same time, such as asking for payment before or after the first win: the 2 to 5 ways of making it. Each case then names the one that came out ahead in `supports_option`. Leave it out of every other playbook.
+Only when the playbook is about one choice and its ways cannot be done at the same time, such as asking for payment before or after the first use: the 2 to 5 ways of making it. Each case then names the one that came out ahead in `supports_option`. Leave it out of every other playbook.
 
 ### content.options[].id
 
@@ -164,7 +164,7 @@ The option in a few words, as readers see it.
 
 ### content.proof
 
-Real-world sites, cases, or studies observed. Each row should stand alone. Quote every public page it draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`. A `proven` `tactic` needs at least one row with either, unless `my_notes.runs` supplies own-run evidence; without any row, the entry is an `idea`.
+Real-world sites, cases, or studies observed, whichever way they turned out. Each row should stand alone. Quote every public page it draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`. A `proven` `tactic` needs at least one row with either, unless `my_notes.runs` supplies own-run evidence; without any row, the entry is an `idea`.
 
 ### content.proof[].subject
 

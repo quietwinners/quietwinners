@@ -1,0 +1,40 @@
+# Tidying the library
+
+Use this when the user asks to tidy up, merge, or go through their playbooks. It brings together what belongs together: the same move saved twice, two entries that say the opposite, ways of doing one thing that cannot be done at the same time. For broken or outdated entries, run the health audit instead ([editing-playbooks.md](editing-playbooks.md)).
+
+## 1. Read before you change anything
+
+- List the entries one tag at a time: `get_my_playbooks` (`mode` `list`, `tags`, `limit` 50), following `next_cursor` to the end. An edit moves an entry to the front of the list and shifts the pages, so change nothing until every page is read.
+- Most entries carry two or three tags. Compare an entry with everything that shares one of them, and put it in one group only.
+- In a library of hundreds, start with the one or two tags the user cares about and show them that table first. Where your client has subagents, give each tag to one that only reads and reports.
+
+## 2. Find what belongs together
+
+Look for groups by title, `summary` and `evidence`, then open every entry of a group in full before deciding. For each pair ask: is it the same move? Could a builder do both at the same time? If so, does one change how the other is used?
+
+| What you find | What to do with it |
+|---|---|
+| The same move, saved twice, often in two languages | Keep the entry with the strongest evidence and add what the others have: cases with their sources, steps and cautions it lacks (`evolve`, `REINFORCE`, `addition`). Mark the others replaced by it (`SUPERSEDE`, with `patch.set_superseded.by` naming the one you kept) |
+| The same move with different results, on different products | The same: every result stays, with its `product` and its own `outcome` |
+| Ways that cannot be done at the same time | Turn one entry into a playbook about that choice ([choice-playbooks.md](choice-playbooks.md)), move the cases of the others into it, and mark those replaced by it |
+| Different moves, where one changes how the other is used | Link them both ways in `related` |
+| An entry a platform rule or a newer entry has overtaken | Correct it, or mark it replaced and say by what |
+| Only the tag in common | Leave them alone |
+
+- What you move keeps its quotes word for word and gets the next free `ref` in the entry it joins. Everything else is written in the language that entry is in.
+- Leave out a case the kept entry already has. When a merged entry would run over the size limit, keep the cases that add a product or a result.
+- Before you mark an entry replaced, copy the user's own `my_notes` from it to the one you keep (`save_my_playbook`, `action` `note`).
+
+## 3. One table, one yes
+
+Show one table in the user's chat language, a row per group: what the entries say, what you would do, and what will be left. Link the titles, and leave out ids, statuses and tool names. Say how many entries stay as they are. Then wait: they may strike a row or change one. Their yes covers every row it names.
+
+## 4. Do it group by group
+
+- Update the entry you keep first, check it, then mark the others. If a step fails, leave the rest of that group as it is, go on with the next one, and report it.
+- When an update comes back with `VERIFY_PLAYBOOK`, check the entry against its sources ([reviewer-brief.md](reviewer-brief.md)).
+- Nothing is deleted. A replaced entry can be read with `include_superseded` and brought back, and `rollback` returns an earlier text.
+
+## 5. Report once
+
+How many entries there were and are now, the merged ones as linked titles with a word on what went into each, and anything that still needs the user. Leave out how you went about it.

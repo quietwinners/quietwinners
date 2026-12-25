@@ -1,0 +1,93 @@
+# Playbooks about one choice
+
+Some things can only be done one way at a time: ask for payment before the first use or after it, keep onboarding short or make it long, select the yearly plan or the monthly one by default. Two sources that favor different ways are not two tactics, and neither has to be wrong. They are cases for one playbook about that decision, which shows what each way did and on what product.
+
+## Is it one choice?
+
+Ask whether a builder could do both at the same time, for the same people.
+
+- **No**: one playbook. List the ways in `options`, 2 to 5 of them. More than five means there are several decisions in there: take them apart.
+- **Yes**: two playbooks. When one changes how the other is used, link them both ways in `related`.
+- Doing one of the ways well (its wording, its layout, its timing) is still a playbook of its own. Link it.
+
+## How to write it
+
+| Field | What goes in |
+|---|---|
+| `title` | The decision, not the way that did better: `Ask for payment before or after the first use` |
+| `summary` | What each way did, and on what product |
+| `options` | The ways, each with a short `id` and a `label` of a few words, all worded alike |
+| `proof` | One case per product. `product` says what it is, and `supports_option` names the way that came out ahead there. When a product tried one and went back, that is the one it went back to. When none did better, `outcome` is `mixed` and `supports_option` stays out |
+| `comparison_table` | From two products on, one row each: the product, what it is, the way that came out ahead, the result |
+| `at_a_glance` | `best_for` names who faces this decision. Which way suits whom belongs in the steps |
+| `how_to.steps` | First, how readers tell which way suits their product: a question about their own users, drawn from what sets the cases apart. Then the smallest test of it: what to change, which number to watch, when to stop |
+
+The status goes by the strongest result on record, whichever way it favors. Never name one way as the best for everyone.
+
+## Example
+
+- **Title:** Ask for payment before or after the first use
+- **Summary:** Example Ski, a ski tracking app, got 30% more trials by asking before the first run. Example Puzzle, a daily word game, got 12% more subscribers by waiting until a round was finished.
+
+```json
+{
+  "entry_kind": "tactic", "knowledge_status": "proven",
+  "tags": ["paywall"],
+  "conditions": { "budget": "zero_budget", "cadence": "one_off", "team_size": "solo", "time_to_results": "mid_term" },
+  "at_a_glance": { "best_for": "Subscription apps deciding where the paywall goes" },
+  "options": [
+    { "id": "before", "label": "Before the first use" },
+    { "id": "after", "label": "After the first use" }
+  ],
+  "proof": [
+    {
+      "subject": "Example Ski", "site": "ski.example", "product": "ski tracking app, subscription",
+      "outcome": "positive", "supports_option": "before", "metric": "Trial starts +30%",
+      "takeaway": "Example Ski split new users for four weeks. Of those who saw the paywall before their first run, 30% more started a trial.",
+      "quotes": [{ "ref": "R1", "text": "Half of new users saw the paywall before their first run, and 30% more of them started a trial." }]
+    },
+    {
+      "subject": "Example Puzzle", "site": "puzzle.example", "product": "daily word game, subscription",
+      "outcome": "positive", "supports_option": "after", "metric": "Subscribers +12%",
+      "takeaway": "In its blog post, Example Puzzle reported moving the paywall from the first screen to the end of the first round. Subscribers rose 12% over the next month.",
+      "quotes": [{ "ref": "R2", "text": "We moved the paywall to the end of the first round, and subscribers were up 12% a month later." }]
+    }
+  ],
+  "comparison_table": {
+    "caption": "Where each app asked, and what came of it",
+    "columns": ["App", "What it is", "Came out ahead", "Result"],
+    "rows": [
+      { "cells": ["Example Ski", "Ski tracking", "Before the first use", "Trial starts +30%"] },
+      { "cells": ["Example Puzzle", "Daily word game", "After the first use", "Subscribers +12%"] }
+    ],
+    "quotes": [
+      { "ref": "R1", "text": "30% more of them started a trial" },
+      { "ref": "R2", "text": "subscribers were up 12% a month later" }
+    ]
+  },
+  "how_to": {
+    "steps": [
+      {
+        "title": "Ask yourself whether people arrive knowing what they want from it",
+        "detail": "If they installed it for something they already meant to do, try asking first. If they find out what they like by using it, let them use it first."
+      },
+      {
+        "title": "Show half of new users the paywall in the other place",
+        "detail": "Keep the price and the page the same, compare paying users per install once a full trial has passed, and stop if fewer people come back the next day."
+      }
+    ]
+  },
+  "sources": [
+    {
+      "ref": "R1", "title": "Our paywall test", "author": "Example team", "publisher": "Example Ski",
+      "url": "https://ski.example/paywall", "origin": "controlled_test",
+      "published_at": "2026-03-02", "verified_at": "2026-12-01"
+    },
+    {
+      "ref": "R2", "title": "Where we ask for money", "author": "Example team", "publisher": "Example Puzzle",
+      "url": "https://puzzle.example/paywall", "origin": "author_claim",
+      "published_at": "2026-06-11", "verified_at": "2026-12-01"
+    }
+  ]
+}
+```

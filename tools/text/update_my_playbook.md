@@ -16,7 +16,7 @@ To create a playbook, or save notes on one, call `save_my_playbook`.
 
 Ask the user before applying changes; never call from scheduled or automated runs. Content edits to a `proven` or `contested` playbook, raising one to that status, and forking one come back as `pending_verification`, without a `url`: run `verify_my_playbook` to check the text against its source and get the `url`. Tags, `my_notes`, `CHECK`, `archive`, `rollback`, and edits to any other playbook skip that and return `saved`.
 
-Keep the playbook body general and shareable; put user-specific step notes, project-tailored examples, `first_test`, and `runs` inside `my_notes`. Step ids (`id`, such as s1, s2) stay the same across edits, so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
+The body says what to do and, in `proof`, who tried it on what product; user-specific step notes, project-tailored examples, `first_test`, and `runs` go in `my_notes`. Step ids (`id`, such as s1, s2) stay the same across edits, so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
 
 ## Local description
 
@@ -30,7 +30,7 @@ To create a playbook, or save notes on one, call `save_my_playbook`.
 
 Ask the user before applying changes; never call from scheduled or automated runs. Content edits to a `proven` or `contested` playbook, raising one to that status, and forking one come back as `pending_verification`, without a `url`: run `verify_my_playbook` to check the text against its source and get the `url`. Tags, `my_notes`, `CHECK`, `archive`, `rollback`, and edits to any other playbook skip that and return `saved`.
 
-Keep the playbook body general and shareable; put user-specific step notes, project-tailored examples, `first_test`, and `runs` inside `my_notes`. Step ids (`id`, such as s1, s2) stay the same across edits, so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
+The body says what to do and, in `proof`, who tried it on what product; user-specific step notes, project-tailored examples, `first_test`, and `runs` go in `my_notes`. Step ids (`id`, such as s1, s2) stay the same across edits, so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
 
 ## Parameters
 
@@ -76,7 +76,7 @@ Optional list of BCP 47 language tags (such as en or zh-Hans).
 
 ### content
 
-Full rebuilt general playbook body for `fork` (alternative to `patch`). Never put private product details here; put those in `my_notes`. Write a new fork in the language the user is using in this chat, and a `fork` into an existing entry in the language that entry is already in.
+Full rebuilt playbook body for `fork` (alternative to `patch`). Never put private product details here; put those in `my_notes`. Write a new fork in the language the user is using in this chat, and a `fork` into an existing entry in the language that entry is already in.
 
 ### content.entry_kind
 
@@ -116,7 +116,7 @@ Audience fit (`best_for`, optional `skip_if`).
 
 ### content.at_a_glance.best_for
 
-Short phrase naming who it fits best.
+Short phrase naming who it fits best, reaching no further than the cases in `proof`.
 
 ### content.at_a_glance.skip_if
 
@@ -476,7 +476,7 @@ Evolution classification when `action` is `evolve`: `REINFORCE`, `REFINE`, `CONF
 
 ### change_type
 
-How the edit alters meaning, setting `version_label`: `wording` (keeps label), `addition` (bumps minor, e.g. 2.1 to 2.2), `correction` or `scope` (bumps major, e.g. 2.1 to 3.0). Required for `evolve` (except `CHECK`) and `fork`.
+How the edit alters meaning, setting `version_label`: `wording` (keeps label), `addition` (new evidence, examples, options or steps, a result from another product that points the other way included; bumps minor, e.g. 2.1 to 2.2), `correction` (an earlier point does not hold where it was said to hold) or `scope` (who it fits changed; both bump major, e.g. 2.1 to 3.0). Required for `evolve` (except `CHECK`) and `fork`.
 
 ### change_reason
 
@@ -576,7 +576,7 @@ Optional replacement `claim_verdict` object, or null to clear. Same fields as `c
 
 ### patch.add_conflicts
 
-New conflict entries to append; required when `evolution_action` is `CONFLICT`. Same fields as `content.conflicts`.
+New conflict entries to append; required when `evolution_action` is `CONFLICT`. When a new source found something else, append its result to `proof` instead. Same fields as `content.conflicts`.
 
 ### patch.set_conflicts
 

@@ -1,6 +1,7 @@
 // Where a playbook's evidence comes from (packages/core/src/playbook/evidence.ts), and the fields it reads:
 // what product a case is about, and which option of a choice came out ahead.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 
 import {
@@ -11,7 +12,9 @@ import {
   projectPlaybookContentFields,
   renderPlaybookMarkdown,
   serializePlaybookYaml,
+  storedCaseArgs,
   validatePlaybookContent,
+  validateToolArguments,
 } from "../dist/browser.js";
 
 const source = (ref, over = {}) => ({
@@ -364,6 +367,24 @@ describe("what product a case is about, and the options of a choice", () => {
     const renamed = patched({ set_options: [{ id: "early", label: "Early" }, { id: "after", label: "After" }] });
     assert.deepEqual(errors(renamed.content), ["UNKNOWN_OPTION content.proof[0].supports_option"]);
     assert.equal(patched({ set_options: "before" }).ok, false);
+  });
+
+  test("the example the skill gives can be saved as it stands, and published", () => {
+    const guide = new URL("../../../plugin/skills/quietwinners-playbook/references/choice-playbooks.md", import.meta.url);
+    const [example, ...others] = [...readFileSync(guide, "utf8").matchAll(/```json\n([\s\S]*?)\n```/g)].map((match) => JSON.parse(match[1]));
+    assert.equal(others.length, 0);
+    const args = { action: "create", title: "Ask for payment before or after the first use", summary: "What each did.", content: example };
+    assert.equal(validateToolArguments("save_my_playbook", args), null);
+    const { content } = storedCaseArgs("save_my_playbook", args);
+    for (const scope of ["private", "public"]) {
+      const history = [{ at: "2026-12-01", action: "NEW", summary: "Created." }];
+      const res = validatePlaybookContent({ ...content, history }, { title: args.title, summary: args.summary, scope });
+      assert.deepEqual(res.issues, [], scope);
+      assert.equal(
+        playbookEvidence(res.content).line,
+        "Before the first use: Example Ski (ski tracking app, subscription), controlled test, 2026. After the first use: Example Puzzle (daily word game, subscription), reported by the author, 2026.",
+      );
+    }
   });
 
   test("the options stay with a trimmed read, since the cases name them", () => {
