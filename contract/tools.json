@@ -7806,6 +7806,9 @@
                             "year": {
                               "type": "integer"
                             },
+                            "has_figure": {
+                              "type": "boolean"
+                            },
                             "option": {
                               "type": "string"
                             }
@@ -8147,6 +8150,9 @@
                             },
                             "year": {
                               "type": "integer"
+                            },
+                            "has_figure": {
+                              "type": "boolean"
                             },
                             "option": {
                               "type": "string"
@@ -8662,6 +8668,9 @@
                           },
                           "year": {
                             "type": "integer"
+                          },
+                          "has_figure": {
+                            "type": "boolean"
                           },
                           "option": {
                             "type": "string"
@@ -9265,6 +9274,9 @@
                                 },
                                 "year": {
                                   "type": "integer"
+                                },
+                                "has_figure": {
+                                  "type": "boolean"
                                 },
                                 "option": {
                                   "type": "string"
@@ -10391,6 +10403,9 @@
                             "year": {
                               "type": "integer"
                             },
+                            "has_figure": {
+                              "type": "boolean"
+                            },
                             "option": {
                               "type": "string"
                             }
@@ -10816,6 +10831,9 @@
                           },
                           "year": {
                             "type": "integer"
+                          },
+                          "has_figure": {
+                            "type": "boolean"
                           },
                           "option": {
                             "type": "string"
@@ -12245,14 +12263,13 @@
                   }
                 },
                 "options": {
-                  "description": "Only when the playbook is about one choice and its ways cannot be done at the same time, such as asking for payment before or after the first use: the 2 to 5 ways of making it. Each case then names the one that came out ahead in `supports_option`. Leave it out of every other playbook.",
+                  "description": "Only when the playbook is about one choice and its ways cannot be done at the same time, such as asking for payment before or after the first use: the ways of making it, usually two or three. Each case then names the one it went with in `option`. Leave it out of every other playbook.",
                   "type": "array",
-                  "maxItems": 5,
                   "items": {
                     "type": "object",
                     "properties": {
                       "id": {
-                        "description": "Short key for the option (before or after, say) that cases name in `supports_option`.",
+                        "description": "Short key for the option (before or after, say) that cases name in `option`.",
                         "type": "string"
                       },
                       "label": {
@@ -12294,8 +12311,8 @@
                           "reference"
                         ]
                       },
-                      "supports_option": {
-                        "description": "On a playbook with `options`: the `id` of the option that came out ahead in this case. When a product tried one and went back, that is the one it went back to. Leave it out when none did better.",
+                      "option": {
+                        "description": "On a playbook with `options`: the `id` of the one this case went with; `outcome` says how that went. Where it compared them, that is the one that came out ahead (`positive`), and a product that tried one and went back compared them too. Where it only does it one way, that way (`reference` when it reported no result). Where one was tried and went wrong, that one (`cautionary`). Leave it out when none did better (`mixed`), or when the case is about none of them, such as a platform's rule.",
                         "type": [
                           "string",
                           "null"
@@ -14336,14 +14353,13 @@
                   }
                 },
                 "options": {
-                  "description": "Only on a playbook about one choice: the 2 to 5 ways of making it that cannot be done at the same time.",
+                  "description": "Only on a playbook about one choice: the ways of making it that cannot be done at the same time.",
                   "type": "array",
-                  "maxItems": 5,
                   "items": {
                     "type": "object",
                     "properties": {
                       "id": {
-                        "description": "Short key that cases name in `supports_option`.",
+                        "description": "Short key that cases name in `option`.",
                         "type": "string"
                       },
                       "label": {
@@ -14385,8 +14401,8 @@
                           "reference"
                         ]
                       },
-                      "supports_option": {
-                        "description": "On a playbook with `options`: the `id` of the option that came out ahead in this case. Leave it out when none did better.",
+                      "option": {
+                        "description": "On a playbook with `options`: the `id` of the one this case went with, which is the one that came out ahead where it compared them and otherwise the one it used or tried. `outcome` says how that went. Leave it out when none did better.",
                         "type": [
                           "string",
                           "null"
@@ -15270,12 +15286,11 @@
                   }
                 },
                 "set_options": {
-                  "description": "Replacement list of options, or null to remove them along with every case's `supports_option`. Mark the cases already listed with `update_proof` in the same call. Same fields as `content.options`.",
+                  "description": "Replacement list of options, or null to remove them along with every case's `option`. Mark the cases already listed with `update_proof` in the same call. Same fields as `content.options`.",
                   "type": [
                     "array",
                     "null"
                   ],
-                  "maxItems": 5,
                   "items": {
                     "type": "object",
                     "properties": {
@@ -15317,7 +15332,7 @@
                           "reference"
                         ]
                       },
-                      "supports_option": {
+                      "option": {
                         "type": [
                           "string",
                           "null"
@@ -15429,7 +15444,7 @@
                           "reference"
                         ]
                       },
-                      "supports_option": {
+                      "option": {
                         "type": [
                           "string",
                           "null"
@@ -15552,7 +15567,7 @@
                           "reference"
                         ]
                       },
-                      "supports_option": {
+                      "option": {
                         "type": [
                           "string",
                           "null"
@@ -17917,17 +17932,16 @@
                   }
                 },
                 "set_options": {
-                  "description": "Corrected list of options, on a playbook about one choice, or null to remove them along with every case's `supports_option`.",
+                  "description": "Corrected list of options, on a playbook about one choice, or null to remove them along with every case's `option`.",
                   "type": [
                     "array",
                     "null"
                   ],
-                  "maxItems": 5,
                   "items": {
                     "type": "object",
                     "properties": {
                       "id": {
-                        "description": "Short key that cases name in `supports_option`. Keep the ids the draft has.",
+                        "description": "Short key that cases name in `option`. Keep the ids the draft has.",
                         "type": "string"
                       },
                       "label": {
@@ -17969,8 +17983,8 @@
                           "reference"
                         ]
                       },
-                      "supports_option": {
-                        "description": "On a playbook with `options`: the `id` of the option that came out ahead in this case. Leave it out when none did better.",
+                      "option": {
+                        "description": "Only on a playbook with `options`: the `id` of the one this case went with, which is the one that came out ahead where it compared them and otherwise the one it used or tried. Leave it out when none did better.",
                         "type": [
                           "string",
                           "null"
@@ -18104,7 +18118,7 @@
                           "reference"
                         ]
                       },
-                      "supports_option": {
+                      "option": {
                         "type": [
                           "string",
                           "null"

@@ -1,5 +1,5 @@
 // Where a playbook's evidence comes from (packages/core/src/playbook/evidence.ts), and the fields it reads:
-// what product a case is about, and which option of a choice came out ahead.
+// what product a case is about, and which option of a choice it went with.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
@@ -58,8 +58,8 @@ const choice = (over = {}) =>
       { id: "after", label: "Ask after it" },
     ],
     proof: [
-      aCase("Example Ski", { product: "ski tracking app", supports_option: "before" }),
-      aCase("Example Puzzle", { product: "daily word game", supports_option: "after", quotes: quote("R2") }),
+      aCase("Example Ski", { product: "ski tracking app", option: "before" }),
+      aCase("Example Puzzle", { product: "daily word game", option: "after", quotes: quote("R2") }),
     ],
     sources: [source("R1", { origin: "controlled_test" }), source("R2", { published_at: "2019-02-10" })],
     ...over,
@@ -87,6 +87,7 @@ describe("where the evidence of a playbook comes from", () => {
           outcome: "positive",
           origin: "controlled_test",
           year: 2021,
+          has_figure: true,
         },
       ],
       case_count: 1,
@@ -114,13 +115,13 @@ describe("where the evidence of a playbook comes from", () => {
     assert.equal(year({ when: "from late 2018 to March 2019" }), 2019);
     assert.equal(year({ when: "last spring" }), 2021);
     assert.equal(year({}, { published_at: null, date_note: "No date on the page." }), undefined);
+    // The day we checked a case is not when it happened
     const own = entry({ proof: [aCase("Example Ski", { quotes: undefined, data_sources: ["site_research"], verified_at: "2026-11-02" })] });
-    assert.deepEqual(playbookEvidence(own).cases, [
-      { subject: "Example Ski", outcome: "positive", origin: "observed_external", year: 2026 },
-    ]);
+    assert.equal(playbookEvidence(own).line, "Example Ski, seen from outside.");
+    assert.equal("year" in playbookEvidence(own).cases[0], false);
   });
 
-  test("rests a proven one on the cases that carry a result, and counts how they differ", () => {
+  test("tells the cases with a number of their own first, and counts how they differ", () => {
     const facts = playbookEvidence(
       entry({
         proof: [
@@ -133,24 +134,52 @@ describe("where the evidence of a playbook comes from", () => {
         ],
       }),
     );
-    assert.equal(facts.case_count, 4);
-    assert.deepEqual(facts.outcomes, { positive: 3, cautionary: 1 });
+    assert.equal(facts.case_count, 6);
+    assert.deepEqual(facts.outcomes, { positive: 4, cautionary: 1, reference: 1 });
     assert.equal(
       facts.line,
-      "4 cases (3 positive, 1 cautionary): Example Ski, positive, reported by the author, 2021; Example Calc, positive, reported by the author, 2021; Example Shop, cautionary, reported by the author, 2021; and 1 more.",
+      "4 cases (3 positive, 1 cautionary): Example Ski, positive, reported by the author, 2021; Example Calc, positive, reported by the author, 2021; Example Shop, cautionary, reported by the author, 2021; and 1 more. Other cases: Example Photo and Example Notes (1 positive, 1 with no result given).",
     );
+    assert.deepEqual(facts.cases.map((item) => [item.subject, item.has_figure]), [["Example Ski", true], ["Example Shop", true], ["Example Photo", undefined]]);
     // All ending the same way: nothing to count
     assert.equal(playbookEvidence(entry({ proof: [aCase("A"), aCase("B")] })).outcomes, undefined);
     // Without a number of its own on any case, the ones that report a result stand in
     const unnumbered = entry({ proof: [aCase("Example Photo", { outcome: "reference", metric: undefined }), aCase("Example Notes", { metric: undefined })] });
-    assert.deepEqual(playbookEvidence(unnumbered).cases.map((item) => item.subject), ["Example Notes"]);
+    assert.equal(playbookEvidence(unnumbered).line, "Example Notes, reported by the author, 2021. Other cases: Example Photo.");
+  });
+
+  test("a result without a number is never left out behind one that has a number", () => {
+    const facts = playbookEvidence(
+      entry({ proof: [aCase("Example Motors", { outcome: "cautionary", metric: undefined }), aCase("Example Ski"), aCase("Example Mail", { metric: undefined })] }),
+    );
+    assert.equal(facts.line, "Example Ski, reported by the author, 2021. Other cases: Example Mail. Cautionary: Example Motors.");
+    assert.deepEqual([facts.case_count, facts.outcomes], [3, { positive: 2, cautionary: 1 }]);
+    assert.deepEqual(facts.cases.map((item) => [item.subject, item.outcome, item.has_figure]), [
+      ["Example Ski", "positive", true],
+      ["Example Motors", "cautionary", undefined],
+      ["Example Mail", "positive", undefined],
+    ]);
+    // Only a proven one says which cases have a number: elsewhere a number may be the whole site's
+    assert.equal("has_figure" in playbookEvidence(entry({ knowledge_status: "has_cases" })).cases[0], false);
   });
 
   test("takes two tests on one product that agree as one case, and keeps two that do not", () => {
-    const twice = (outcome) =>
-      playbookEvidence(entry({ proof: [aCase("Example Ski", { host: "www.ski.example" }), aCase("Example Ski app", { host: "ski.example", outcome })] }));
-    assert.equal(twice("positive").case_count, 1);
-    assert.deepEqual(twice("cautionary").outcomes, { positive: 1, cautionary: 1 });
+    const two = (first, second) => playbookEvidence(entry({ proof: [aCase(...first), aCase(...second)] }));
+    // One of them names the site, the other does not
+    assert.equal(two(["Example Ski", { host: "ski.example" }], ["example ski", {}]).case_count, 1);
+    assert.deepEqual(two(["Example Ski", {}], ["Example Ski", { outcome: "cautionary" }]).outcomes, { positive: 1, cautionary: 1 });
+    // Two products of one company share its site
+    assert.equal(two(["Example Ads", { host: "example.com" }], ["Example Play", { host: "example.com" }]).case_count, 2);
+    // Of two that agree, the one with a number is the one told
+    assert.equal(two(["Example Ski", { metric: undefined }], ["Example Ski", {}]).cases[0].has_figure, true);
+  });
+
+  test("a case in a file written by hand goes by its site when it names nobody, and is skipped when it has neither", () => {
+    const practice = (proof) => playbookEvidence(entry({ knowledge_status: "has_cases", proof }));
+    const nameless = (over) => aCase(undefined, { takeaway: "It changed its paywall.", metric: undefined, ...over });
+    assert.equal(practice([nameless({ host: "www.ski.example", product: "ski app" })]).line, "Cases: ski.example (ski app).");
+    assert.equal(practice([nameless({ host: "ski.example" })]).line, "Cases: ski.example.");
+    assert.deepEqual(practice([nameless({ product: "ski app" })]), { level: "has_cases", line: null });
   });
 
   test("a practice says who does it and how many", () => {
@@ -187,10 +216,10 @@ describe("where the evidence of a playbook comes from", () => {
     // With a number of its own it still says which way it points, also when it is the only one
     const one = playbookEvidence(entry({ proof: [aCase("Example Cards", { outcome: "cautionary", metric: "36 double charges" })] }));
     assert.equal(one.line, "Example Cards, cautionary, reported by the author, 2021.");
-    // On a choice it is neither a win for an option nor a draw
+    // On a choice, one that went with none of the options is told apart from those that did
     const settled = choice({ knowledge_status: "has_cases" });
     settled.proof = [...settled.proof, wrong("Example Motors", { quotes: quote("R1") })];
-    assert.match(playbookEvidence(settled).line, /Ask after it: Example Puzzle \(daily word game\)\. Cautionary: Example Motors\.$/);
+    assert.match(playbookEvidence(settled).line, /Ask after it: Example Puzzle \(daily word game\), positive\. Cautionary: Example Motors\.$/);
   });
 
   test("an idea says who put it forward, each voice once, and who disagrees", () => {
@@ -238,6 +267,34 @@ describe("where the evidence of a playbook comes from", () => {
     }
   });
 
+  test("whoever argues against an idea is not said to put it forward, also when they tell of a case", () => {
+    const facts = (over = {}, sources = []) =>
+      playbookEvidence(
+        entry({
+          knowledge_status: "idea",
+          proof: [aCase("Example Browser", { outcome: "cautionary", metric: undefined, quotes: quote("R2") })],
+          conflicts: [{ side_a: "It helps.", side_b: "It does not.", side_a_quotes: quote("R1"), side_b_quotes: quote("R2"), open_question: "For whom?" }],
+          sources: [source("R1", { author: "Ann", publisher: "Ann's Letter" }), source("R2", { author: "Ben", publisher: "Ben's Notes" }), ...sources],
+          ...over,
+        }),
+      );
+    const line = "Put forward by Ann (Ann's Letter). Ben (Ben's Notes) argues against it.";
+    assert.equal(facts().line, line);
+    assert.deepEqual([facts().proposed_count, facts().opposed_count], [1, 1]);
+    // The same writer telling of the case in another post
+    const elsewhere = facts({ proof: [aCase("Example Browser", { outcome: "cautionary", quotes: quote("R3") })] }, [source("R3", { author: "Ben", publisher: "Podcast Hour" })]);
+    assert.equal(elsewhere.line, line);
+    // Who puts it forward and names a drawback too is still the one who puts it forward
+    const both = facts({
+      proof: [],
+      why_it_works: ["It helps."],
+      why_it_works_quotes: quote("R1"),
+      conflicts: [{ side_a: "It helps.", side_b: "It costs time.", side_b_quotes: quote("R1"), open_question: "How much?" }],
+      sources: [source("R1", { author: "Ann", publisher: "Ann's Letter" })],
+    });
+    assert.equal(both.line, "Put forward by Ann (Ann's Letter).");
+  });
+
   test("an idea counts people on one network apart, and never lists more than three", () => {
     const post = (n) => source(`R${n}`, { author: `@maker${n}`, publisher: "X", url: `https://x.com/maker${n}/status/${n}` });
     const facts = playbookEvidence(entry({ knowledge_status: "idea", proof: [], sources: [1, 2, 3, 4, 5].map(post) }));
@@ -262,19 +319,45 @@ describe("where the evidence of a playbook comes from", () => {
     const facts = playbookEvidence(choice());
     assert.equal(
       facts.line,
-      "Ask before the first win: Example Ski (ski tracking app), controlled test, 2021. Ask after it: Example Puzzle (daily word game), reported by the author, 2019.",
+      "Ask before the first win: Example Ski (ski tracking app), positive, controlled test, 2021. Ask after it: Example Puzzle (daily word game), positive, reported by the author, 2019.",
     );
     assert.deepEqual(facts.cases.map((item) => item.option), ["Ask before the first win", "Ask after it"]);
+    // One side has a number and the other does not: both are told, and only the first with how it was measured
+    const uneven = choice();
+    delete uneven.proof[1].metric;
+    const both = playbookEvidence(uneven);
+    assert.equal(both.line, "Ask before the first win: Example Ski (ski tracking app), positive, controlled test, 2021. Ask after it: Example Puzzle (daily word game), positive.");
+    assert.deepEqual(both.cases.map((item) => [item.option, item.has_figure]), [["Ask before the first win", true], ["Ask after it", undefined]]);
+    assert.equal(both.case_count, 2);
     const many = choice({
       proof: [
-        ...["A", "B", "C", "D"].map((name) => aCase(name, { supports_option: "before" })),
-        aCase("Example Puzzle", { supports_option: "after" }),
+        ...["A", "B", "C", "D"].map((name) => aCase(name, { option: "before" })),
+        aCase("Example Puzzle", { option: "after" }),
         aCase("Example Mail", { outcome: "mixed" }),
       ],
     });
     const listed = playbookEvidence(many);
     assert.deepEqual(listed.cases.map((item) => item.subject), ["A", "Example Puzzle", "Example Mail"]);
-    assert.match(listed.line, /No clear winner: Example Mail, controlled test, 2021\. 3 more on record\.$/);
+    assert.equal(
+      listed.line,
+      "Ask before the first win: A, positive, controlled test, 2021; B, positive, controlled test, 2021; C, positive, controlled test, 2021; and 1 more. Ask after it: Example Puzzle, positive, controlled test, 2021. No clear winner: Example Mail, controlled test, 2021.",
+    );
+  });
+
+  test("a choice never says that a way in use came out ahead", () => {
+    const using = (name, option) => aCase(name, { option, outcome: "reference", metric: undefined });
+    const line = (proof, knowledge_status = "has_cases") => playbookEvidence(choice({ knowledge_status, proof, sources: [source("R1")] })).line;
+    assert.equal(line([using("Example Ski", "before"), using("Example Mail", "before"), using("Example Puzzle", "after")]), "Ask before the first win: in use at Example Ski and Example Mail. Ask after it: in use at Example Puzzle.");
+    // Next to one that went well and one that went badly, on the same option
+    assert.equal(
+      line([aCase("Example Ski", { option: "before" }), using("Example Mail", "before"), aCase("Example Photo", { option: "before", outcome: "cautionary", metric: undefined }), using("Example Puzzle", "after")], "proven"),
+      "Ask before the first win: Example Ski, positive, reported by the author, 2021; Example Photo, cautionary; in use at Example Mail. Ask after it: in use at Example Puzzle.",
+    );
+    const many = line([..."ABCDE"].map((name) => using(name, "before")));
+    assert.equal(many, "Ask before the first win: in use at A, B, C and 2 more.");
+    // A platform's rule goes with no option
+    const rule = playbookEvidence(choice({ knowledge_status: "has_cases", proof: [using("Example Ski", "before"), aCase("Store rules", { outcome: "reference", metric: undefined, quotes: quote("R2") })], sources: [source("R1"), source("R2", { origin: "official_doc" })] }));
+    assert.equal(rule.line, "Ask before the first win: in use at Example Ski. Official docs: Store rules.");
   });
 
   test("a claim check says what speaks for and against the belief, and may rest on a table", () => {
@@ -285,6 +368,9 @@ describe("where the evidence of a playbook comes from", () => {
     );
     const table = { columns: ["Page", "Sign-ups"], rows: [{ cells: ["A", "94"] }, { cells: ["B", "96"] }], quotes: quote("R1") };
     assert.equal(claim({ proof: [], comparison_table: table }).line, "Ann Author (Example Blog), reported by the author, 2021.");
+    // A belief is settled by a rule as well as by a number, so neither is told as the lesser case
+    const settled = claim({ proof: [aCase("Store rules", { outcome: "cautionary", metric: undefined, quotes: quote("R2") }), aCase("A")], sources: [source("R1"), source("R2", { origin: "official_doc" })] });
+    assert.equal(settled.line, "2 cases (1 for the belief, 1 against the belief): Store rules, against the belief, official docs, 2021; A, for the belief, reported by the author, 2021.");
   });
 
   test("a contested or replaced entry gets the level its cases show", () => {
@@ -293,6 +379,8 @@ describe("where the evidence of a playbook comes from", () => {
       assert.equal(level([aCase("A")]), "proven");
       assert.equal(level([aCase("A", { outcome: "reference" })]), "has_cases");
       assert.equal(level([]), "idea");
+      const table = { columns: ["Page", "Sign-ups"], rows: [{ cells: ["A", "94"] }, { cells: ["B", "96"] }], quotes: quote("R1") };
+      assert.equal(playbookEvidence(entry({ knowledge_status, proof: [], comparison_table: table })).level, "has_cases");
     }
   });
 
@@ -326,11 +414,11 @@ describe("what product a case is about, and the options of a choice", () => {
       const res = validatePlaybookContent(choice(), { title: "When to ask", summary: "Two places to ask.", scope });
       assert.deepEqual(res.issues.filter((issue) => issue.severity === "error"), [], scope);
       assert.deepEqual(res.content.options, choice().options);
-      assert.deepEqual(res.content.proof.map((item) => [item.product, item.supports_option]), [["ski tracking app", "before"], ["daily word game", "after"]]);
+      assert.deepEqual(res.content.proof.map((item) => [item.product, item.option]), [["ski tracking app", "before"], ["daily word game", "after"]]);
       const yaml = serializePlaybookYaml({ title: "When to ask", summary: "Two places.", content: res.content });
       assert.deepEqual(parsePlaybookYaml(yaml).content, JSON.parse(JSON.stringify(res.content)));
       const markdown = renderPlaybookMarkdown("When to ask", "Two places.", res.content);
-      assert.match(markdown, /## Options\n\n- \*\*Ask before the first win\*\*: came out ahead at Example Ski\n- \*\*Ask after it\*\*: came out ahead at Example Puzzle/);
+      assert.match(markdown, /## Options\n\n- \*\*Ask before the first win\*\*: Example Ski \(positive\)\n- \*\*Ask after it\*\*: Example Puzzle \(positive\)/);
       assert.match(markdown, /\*\*Example Ski\*\* \(ski tracking app, positive/);
     }
   });
@@ -339,21 +427,28 @@ describe("what product a case is about, and the options of a choice", () => {
     const res = validatePlaybookContent(
       choice({
         options: [{ id: " A ", label: "Before" }, { id: "B", label: "After" }],
-        proof: [aCase("Example Ski", { supports_option: "A" }), aCase("Example Puzzle", { supports_option: "b", quotes: quote("R2") })],
+        proof: [aCase("Example Ski", { option: "A" }), aCase("Example Puzzle", { option: "b", quotes: quote("R2") })],
       }),
       { title: "When to ask", scope: "private" },
     );
     assert.equal(res.ok, true, JSON.stringify(res.issues));
-    assert.deepEqual(res.content.proof.map((item) => item.supports_option), ["a", "b"]);
+    assert.deepEqual(res.content.proof.map((item) => item.option), ["a", "b"]);
   });
 
-  test("a choice takes two to five options, each with its own id and name", () => {
+  test("a choice takes two options or more, each with its own id and name", () => {
     const options = (list) => errors(choice({ options: list, proof: [aCase("Example Ski")], sources: [source("R1")] }));
     const named = (...ids) => ids.map((id) => ({ id, label: `Way ${id}` }));
     assert.deepEqual(options(named("a", "b", "c", "d", "e")), []);
     assert.deepEqual(options([]), []);
     assert.deepEqual(options(named("a")), ["TOO_FEW_ITEMS content.options"]);
-    assert.deepEqual(options(named("a", "b", "c", "d", "e", "f")), ["TOO_MANY_ITEMS content.options"]);
+    // A long list is saved, with a word on what it may hide
+    const long = (...ids) =>
+      validatePlaybookContent(choice({ options: named(...ids), proof: [aCase("Example Ski", { option: "a" })], sources: [source("R1")] }), { title: "When to ask", scope: "private" });
+    assert.deepEqual([long(..."abcdef").ok, long(..."abcdef").content.options.length], [true, 6]);
+    const reminded = (res) => res.quality_report.warnings.some((issue) => `${issue.code} ${issue.path}` === "TOO_MANY_ITEMS content.options");
+    assert.deepEqual([reminded(long(..."abcdef")), reminded(long(..."abcde"))], [true, false]);
+    const args = (count) => ({ action: "create", title: "When to ask", summary: "Many ways.", content: { ...choice({ options: named(..."abcdefghijkl".slice(0, count)), proof: [] }), knowledge_status: "idea" } });
+    assert.equal(validateToolArguments("save_my_playbook", args(12)), null);
     assert.deepEqual(options([{ id: "a", label: "One" }, { id: "A", label: "Two" }]), ["DUPLICATE_ITEM content.options[1].id"]);
     assert.deepEqual(options([{ id: "a", label: "One" }, { id: "b", label: "one" }]), ["DUPLICATE_ITEM content.options[1].label"]);
     assert.deepEqual(options([{ id: "a", label: "One" }, { id: "not a key", label: "" }]), ["INVALID_VALUE content.options[1].id", "REQUIRED_FIELD content.options[1].label"]);
@@ -361,17 +456,18 @@ describe("what product a case is about, and the options of a choice", () => {
     assert.deepEqual(options(["before", "after"]), ["INVALID_TYPE content.options[0]", "INVALID_TYPE content.options[1]"]);
   });
 
-  test("a case names an option the entry lists, and is asked for one when it reports a result", () => {
-    assert.deepEqual(errors(choice({ proof: [aCase("Example Ski", { supports_option: "later" })], sources: [source("R1")] })), ["UNKNOWN_OPTION content.proof[0].supports_option"]);
-    assert.deepEqual(errors(entry({ proof: [aCase("Example Ski", { supports_option: "before" })] })), ["UNKNOWN_OPTION content.proof[0].supports_option"]);
+  test("a case names an option the entry lists, and is asked for one unless it found no difference", () => {
+    assert.deepEqual(errors(choice({ proof: [aCase("Example Ski", { option: "later" })], sources: [source("R1")] })), ["UNKNOWN_OPTION content.proof[0].option"]);
+    assert.deepEqual(errors(entry({ proof: [aCase("Example Ski", { option: "before" })] })), ["UNKNOWN_OPTION content.proof[0].option"]);
     const unmarked = validatePlaybookContent(
       choice({ proof: ["positive", "cautionary", "mixed", "reference"].map((outcome) => aCase(`Example ${outcome}`, { outcome })), sources: [source("R1")] }),
       { title: "When to ask", scope: "private" },
     );
     assert.equal(unmarked.ok, true);
     assert.deepEqual(unmarked.quality_report.warnings.map((issue) => `${issue.code} ${issue.path}`).filter((issue) => issue.startsWith("MISSING_OPTION")), [
-      "MISSING_OPTION content.proof[0].supports_option",
-      "MISSING_OPTION content.proof[1].supports_option",
+      "MISSING_OPTION content.proof[0].option",
+      "MISSING_OPTION content.proof[1].option",
+      "MISSING_OPTION content.proof[3].option",
     ]);
     assert.deepEqual(errors(entry({ proof: [aCase("Example Ski", { product: 7 })] })), ["INVALID_TYPE content.proof[0].product"]);
   });
@@ -387,26 +483,26 @@ describe("what product a case is about, and the options of a choice", () => {
   test("single fields of a case and the whole list of options can be changed in place", () => {
     const patched = (patch, content = choice()) =>
       applyPlaybookEvolutionPatch(content, patch, { action: "REFINE", changeReason: "Checked the products.", todayIso: "2026-12-26" });
-    const added = patched({ update_proof: [{ index: 0, product: "ski app, paid yearly" }, { index: 1, product: null, supports_option: null }] });
+    const added = patched({ update_proof: [{ index: 0, product: "ski app, paid yearly" }, { index: 1, product: null, option: null }] });
     assert.equal(added.ok, true, JSON.stringify(added.issues));
     assert.equal(added.content.proof[0].product, "ski app, paid yearly");
-    assert.deepEqual(["product" in added.content.proof[1], "supports_option" in added.content.proof[1]], [false, false]);
+    assert.deepEqual(["product" in added.content.proof[1], "option" in added.content.proof[1]], [false, false]);
 
     const made = patched(
-      { set_options: choice().options, update_proof: [{ index: 0, supports_option: "after" }] },
+      { set_options: choice().options, update_proof: [{ index: 0, option: "after" }] },
       entry(),
     );
-    assert.deepEqual([made.content.options.length, made.content.proof[0].supports_option], [2, "after"]);
+    assert.deepEqual([made.content.options.length, made.content.proof[0].option], [2, "after"]);
     assert.deepEqual(errors(made.content), []);
 
     // Without options a mark means nothing, so it goes with them
     const cleared = patched({ set_options: null });
     assert.equal("options" in cleared.content, false);
-    assert.deepEqual(cleared.content.proof.map((item) => item.supports_option), [undefined, undefined]);
+    assert.deepEqual(cleared.content.proof.map((item) => item.option), [undefined, undefined]);
     assert.deepEqual(errors(cleared.content), []);
     // Dropping one option that a case still names is caught when the entry is checked
     const renamed = patched({ set_options: [{ id: "early", label: "Early" }, { id: "after", label: "After" }] });
-    assert.deepEqual(errors(renamed.content), ["UNKNOWN_OPTION content.proof[0].supports_option"]);
+    assert.deepEqual(errors(renamed.content), ["UNKNOWN_OPTION content.proof[0].option"]);
     assert.equal(patched({ set_options: "before" }).ok, false);
   });
 
@@ -423,7 +519,7 @@ describe("what product a case is about, and the options of a choice", () => {
       assert.deepEqual(res.issues, [], scope);
       assert.equal(
         playbookEvidence(res.content).line,
-        "Before the first use: Example Ski (ski tracking app, subscription), controlled test, 2026. After the first use: Example Puzzle (daily word game, subscription), reported by the author, 2026.",
+        "Before the first use: Example Ski (ski tracking app, subscription), positive, controlled test, 2026. After the first use: Example Puzzle (daily word game, subscription), positive, reported by the author, 2026.",
       );
     }
   });

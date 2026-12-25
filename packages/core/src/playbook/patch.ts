@@ -219,14 +219,14 @@ const PROOF_UPDATE_KEYS: ReadonlySet<string> = new Set<keyof PlaybookProofUpdate
   "product",
   "host",
   "outcome",
-  "supports_option",
+  "option",
   "metric",
   "takeaway",
   "when",
   "caveat",
   "quotes",
 ]);
-const CLEARABLE_PROOF_KEYS: ReadonlySet<string> = new Set(["product", "host", "supports_option", "metric", "when", "caveat"]);
+const CLEARABLE_PROOF_KEYS: ReadonlySet<string> = new Set(["product", "host", "option", "metric", "when", "caveat"]);
 /** What `update_steps` may change on one step, and which of those fields null removes. */
 const STEP_UPDATE_KEYS: ReadonlySet<string> = new Set<keyof PlaybookStepUpdate>(["title", "detail", "caution", "examples"]);
 const CLEARABLE_STEP_KEYS: ReadonlySet<string> = new Set(["detail", "caution", "examples"]);
@@ -553,7 +553,7 @@ export function applyPlaybookEvolutionPatch(
   if (patch.set_options === null) {
     delete next.options;
     // A mark on a case means nothing once the options are gone
-    for (const item of next.proof) delete item.supports_option;
+    for (const item of next.proof) delete item.option;
   } else if (patch.set_options !== undefined) {
     const items = checkObjectArrayField<PlaybookOption>(patch.set_options, "patch.set_options", issues);
     if (items) next.options = items;

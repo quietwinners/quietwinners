@@ -838,8 +838,8 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     // 9. No claim reaches further than the cases (q1), and every case says what product and option it speaks for (q2).
     const promptOf = (id) => PLAYBOOK_REVIEW_CHECKLIST.questions.find((q) => q.question === id).prompt;
     assert.match(promptOf("q1"), /reach further than the cases/i);
-    assert.match(promptOf("q2"), /product.*supports_option/i);
-    assert.match(reviewerBriefMd, /reach no further than the cases.*\(`q1`\).*`supports_option`.*\(`q2`\)/i);
+    assert.match(promptOf("q2"), /product.*On a playbook with options, does each case's option/i);
+    assert.match(reviewerBriefMd, /reach no further than the cases.*\(`q1`\).*only on a playbook with `options`, an `option`.*\(`q2`\)/i);
     assert.equal(PLAYBOOK_REVIEW_CHECKLIST.questions.length, 9);
     assert.match(q4.prompt, /formula or calculation/i);
     assert.match(q4.prompt, /monthly and annual/i);

@@ -249,8 +249,10 @@ export function renderPlaybookMarkdown(
   if (options.length > 0) {
     lines.push("## Options", "");
     for (const option of options) {
-      const ahead = proofList.filter((item) => item?.supports_option === option.id).map((item) => safeInlineMarkdown(item.subject));
-      lines.push(`- **${safeInlineMarkdown(option.label)}**${ahead.length > 0 ? `: came out ahead at ${ahead.join(", ")}` : ""}`);
+      const went = proofList
+        .filter((item) => item?.option === option.id)
+        .map((item) => `${safeInlineMarkdown(item.subject)} (${item.outcome === "reference" ? "in use" : item.outcome})`);
+      lines.push(`- **${safeInlineMarkdown(option.label)}**${went.length > 0 ? `: ${went.join(", ")}` : ""}`);
     }
     lines.push("");
   }

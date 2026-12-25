@@ -260,7 +260,7 @@ export const PLAYBOOK_REVIEW_CHECKLIST: PlaybookReviewChecklist = {
     {
       question: "q2",
       prompt:
-        "Who said it, and whose result is it (author, third party, specific site, or user segment)? Does each case's product match what the source says it is, and does its supports_option name the option that came out ahead there? Add the product where the draft leaves it out and the source says it.",
+        "Who said it, and whose result is it (author, third party, specific site, or user segment)? Does each case's product match what the source says it is? Add it where the draft leaves it out and the source says it. On a playbook with options, does each case's option name the one it went with: the one that came out ahead where it compared them, otherwise the one it used or tried?",
     },
     {
       question: "q3",

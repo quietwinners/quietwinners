@@ -180,7 +180,7 @@ const KNOWN_PROOF_KEYS = new Set([
   "subject",
   "product",
   "outcome",
-  "supports_option",
+  "option",
   "metric",
   "takeaway",
   "host",
@@ -1296,7 +1296,7 @@ function coerceStructuredContent(
     (obj, itemPath) => {
       checkOptionalStr(obj.subject, `${itemPath}.subject`);
       checkOptionalStr(obj.product, `${itemPath}.product`);
-      checkOptionalStr(obj.supports_option, `${itemPath}.supports_option`);
+      checkOptionalStr(obj.option, `${itemPath}.option`);
       checkOptionalStr(obj.metric, `${itemPath}.metric`);
       checkOptionalStr(obj.takeaway, `${itemPath}.takeaway`);
       checkOptionalStr(obj.host, `${itemPath}.host`);
@@ -1659,7 +1659,7 @@ function buildDraftContentFromLooseFile(
         publisher: "Local playbooks directory",
         url: null,
         locator: `Local file: ${fileName}`,
-        origin: "author_claim",
+        origin: "first_party_internal",
         published_at: null,
         date_note: "Imported from local file without explicit publication date.",
         verified_at: dayIso,

@@ -401,7 +401,7 @@
         "subject": { "type": "string" },
         "product": { "type": ["string", "null"] },
         "outcome": { "$ref": "#/$defs/playbook_proof_outcome" },
-        "supports_option": { "type": ["string", "null"] },
+        "option": { "type": ["string", "null"] },
         "metric": { "type": ["string", "null"] },
         "takeaway": { "type": "string" },
         "site": { "type": ["string", "null"] },
@@ -688,7 +688,6 @@
         },
         "options": {
           "type": "array",
-          "maxItems": 5,
           "items": { "$ref": "#/$defs/playbook_option" }
         },
         "proof": {
@@ -871,7 +870,6 @@
         },
         "set_options": {
           "type": ["array", "null"],
-          "maxItems": 5,
           "items": { "$ref": "#/$defs/playbook_option" }
         },
         "append_proof": { "type": "array", "items": { "$ref": "#/$defs/playbook_proof_item" } },
@@ -886,7 +884,7 @@
               "product": { "type": ["string", "null"] },
               "site": { "type": ["string", "null"] },
               "outcome": { "$ref": "#/$defs/playbook_proof_outcome" },
-              "supports_option": { "type": ["string", "null"] },
+              "option": { "type": ["string", "null"] },
               "metric": { "type": ["string", "null"] },
               "takeaway": { "type": "string" },
               "when": { "type": ["string", "null"] },
@@ -1039,6 +1037,7 @@
               "outcome": { "$ref": "#/$defs/playbook_proof_outcome" },
               "origin": { "$ref": "#/$defs/playbook_data_origin" },
               "year": { "type": "integer" },
+              "has_figure": { "type": "boolean" },
               "option": { "type": "string" }
             },
             "required": ["subject"],

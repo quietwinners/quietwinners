@@ -61,8 +61,8 @@ const PARTIAL_DATE_RE = /^\d{4}-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?$/;
 const REF_ID_RE = /^R[1-9]\d*$/;
 export const STEP_ID_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 export const MAX_PUBLIC_SOURCE_QUOTES_CHARS = 400;
-/** More ways than this of making one decision are several decisions. */
-export const MAX_PLAYBOOK_OPTIONS = 5;
+/** A longer list of options than this is worth a second look: it may hold more than one decision. */
+const USUAL_OPTIONS = 5;
 // `[R1]`, `[R1, R2]`, `[R1 02:08]` (legacy bracket refs) and prose links to a source: `[their policy](R2)`.
 const STRICT_BRACKET_REF_RE = /\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)*)\]/g;
 const INLINE_REF_RE =
@@ -647,12 +647,19 @@ function parseOptions(
     return undefined;
   }
   if (raw.length === 0) return undefined;
-  if (raw.length < 2 || raw.length > MAX_PLAYBOOK_OPTIONS) {
+  if (raw.length < 2) {
     issues.push({
       severity: "error",
-      code: raw.length < 2 ? "TOO_FEW_ITEMS" : "TOO_MANY_ITEMS",
+      code: "TOO_FEW_ITEMS",
       path,
-      message: `${path} lists 2 to ${MAX_PLAYBOOK_OPTIONS} ways of making one decision; leave it out when there is no choice to make.`,
+      message: `${path} lists at least 2 ways of making one decision; leave it out when there is no choice to make.`,
+    });
+  } else if (raw.length > USUAL_OPTIONS) {
+    issues.push({
+      severity: "warning",
+      code: "TOO_MANY_ITEMS",
+      path,
+      message: `${raw.length} options may hold a second decision, which would be a playbook of its own. If they are all ways of making the same one, leave them.`,
     });
   }
   const out: PlaybookOption[] = [];
@@ -1785,7 +1792,7 @@ export function validatePlaybookContent(
       const subject = cleanOptionalString(item.subject, `${p}.subject`, issues) ?? "";
       const product = cleanOptionalString(item.product, `${p}.product`, issues);
       const outcome = typeof item.outcome === "string" ? item.outcome.trim() : "";
-      const supports_option = optionKey(cleanOptionalString(item.supports_option, `${p}.supports_option`, issues) ?? "");
+      const option = optionKey(cleanOptionalString(item.option, `${p}.option`, issues) ?? "");
       const takeaway = cleanOptionalString(item.takeaway, `${p}.takeaway`, issues) ?? "";
       const metric = cleanOptionalString(item.metric, `${p}.metric`, issues);
       const rawHost = cleanOptionalString(item.host, `${p}.host`, issues);
@@ -1843,7 +1850,7 @@ export function validatePlaybookContent(
         outcome: (PLAYBOOK_PROOF_OUTCOMES as readonly string[]).includes(outcome)
           ? (outcome as PlaybookProofItem["outcome"])
           : "mixed",
-        ...(supports_option ? { supports_option } : {}),
+        ...(option ? { option } : {}),
         ...(metric ? { metric } : {}),
         takeaway,
         ...(host ? { host } : {}),
@@ -2668,23 +2675,23 @@ export function validatePlaybookContent(
 
   const optionIds = (choiceOptions ?? []).map((option) => option.id);
   proof.forEach((item, idx) => {
-    const path = `content.proof[${idx}].supports_option`;
-    if (item.supports_option) {
-      if (optionIds.includes(item.supports_option)) return;
+    const path = `content.proof[${idx}].option`;
+    if (item.option) {
+      if (optionIds.includes(item.option)) return;
       issues.push({
         severity: "error",
         code: "UNKNOWN_OPTION",
         path,
         message: optionIds.length > 0
-          ? `"${item.supports_option}" is not the id of an option in content.options (${optionIds.join(", ")}).`
-          : "This playbook lists no options in content.options; list them, or leave supports_option out.",
+          ? `"${item.option}" is not the id of an option in content.options (${optionIds.join(", ")}).`
+          : "This playbook lists no options in content.options; list them, or leave option out.",
       });
-    } else if (optionIds.length > 0 && (item.outcome === "positive" || item.outcome === "cautionary")) {
+    } else if (optionIds.length > 0 && item.outcome !== "mixed") {
       issues.push({
         severity: "warning",
         code: "MISSING_OPTION",
         path,
-        message: `Name the option that came out ahead in this case (${optionIds.join(", ")}), so readers can see where each one worked. Leave it out only when none did.`,
+        message: `Name the option this case went with (${optionIds.join(", ")}): the one that came out ahead where it compared them, otherwise the one it used. Leave it out when none did better, or when the case is about none of them, such as a platform's rule.`,
       });
     }
   });

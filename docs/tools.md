@@ -1003,14 +1003,14 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.flow` | array of object | no | at least 2 items | Only when the source lays out a real multi-stage funnel or loop. |
 | `content.flow[].label` | string | yes |  | Short step name, a few words. |
 | `content.flow[].sub` | string or null | no |  | Optional brief subtitle. |
-| `content.options` | array of object | no | at most 5 items | Only when the playbook is about one choice and its ways cannot be done at the same time, such as asking for payment before or after the first use: the 2 to 5 ways of making it. Each case then names the one that came out ahead in `supports_option`. Leave it out of every other playbook. |
-| `content.options[].id` | string | yes |  | Short key for the option (before or after, say) that cases name in `supports_option`. |
+| `content.options` | array of object | no |  | Only when the playbook is about one choice and its ways cannot be done at the same time, such as asking for payment before or after the first use: the ways of making it, usually two or three. Each case then names the one it went with in `option`. Leave it out of every other playbook. |
+| `content.options[].id` | string | yes |  | Short key for the option (before or after, say) that cases name in `option`. |
 | `content.options[].label` | string | yes |  | The option in a few words, as readers see it. |
 | `content.proof` | array of object | no |  | Real-world sites, cases, or studies observed, whichever way they turned out. Each row should stand alone. Quote every public page it draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`. A `proven` `tactic` needs at least one row with either, unless `my_notes.runs` supplies own-run evidence; without any row, the entry is an `idea`. |
 | `content.proof[].subject` | string | yes |  | Observed site, product, or study name. |
 | `content.proof[].product` | string or null | no |  | What the product is, in a few words the source supports, such as `ski tracking app, subscription`: what it does and, when the source says so, how it charges or how big it is. Leave it out when the source does not say, or when `subject` is a study or a platform. |
 | `content.proof[].outcome` | one of `positive`, `mixed`, `cautionary`, `reference` | yes |  | How it came out: `positive`, `mixed`, `cautionary` (it went wrong, with the move or without it: `takeaway` says which), or `reference` (live example without reported results). On a `claim_check`, `positive` speaks for the belief and `cautionary` against it. |
-| `content.proof[].supports_option` | string or null | no |  | On a playbook with `options`: the `id` of the option that came out ahead in this case. When a product tried one and went back, that is the one it went back to. Leave it out when none did better. |
+| `content.proof[].option` | string or null | no |  | On a playbook with `options`: the `id` of the one this case went with; `outcome` says how that went. Where it compared them, that is the one that came out ahead (`positive`), and a product that tried one and went back compared them too. Where it only does it one way, that way (`reference` when it reported no result). Where one was tried and went wrong, that one (`cautionary`). Leave it out when none did better (`mixed`), or when the case is about none of them, such as a platform's rule. |
 | `content.proof[].metric` | string or null | no |  | Optional short result of this tactic, such as `Sign-ups +34% in six weeks`, never overall site traffic. Without one, leave it out; never write `Not measured`. |
 | `content.proof[].takeaway` | string | yes |  | Standalone factual summary of who they are, what they did, and observed before/after numbers. For what people say, name who said it and how many. Report what happened, not what a site has not published. With three or more pairs of numbers, give only the headline pair here and put the rest in `comparison_table`. |
 | `content.proof[].site` | string or null | no |  | Website the case is about, such as example.com. Leave it out when the source names none. |
@@ -1208,14 +1208,14 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.flow` | array of object | no | at least 2 items | Only when the source lays out a real multi-stage funnel or loop. |
 | `content.flow[].label` | string | yes |  | Short step name, a few words. |
 | `content.flow[].sub` | string or null | no |  | Optional brief subtitle. |
-| `content.options` | array of object | no | at most 5 items | Only on a playbook about one choice: the 2 to 5 ways of making it that cannot be done at the same time. |
-| `content.options[].id` | string | yes |  | Short key that cases name in `supports_option`. |
+| `content.options` | array of object | no |  | Only on a playbook about one choice: the ways of making it that cannot be done at the same time. |
+| `content.options[].id` | string | yes |  | Short key that cases name in `option`. |
 | `content.options[].label` | string | yes |  | The option in a few words, as readers see it. |
 | `content.proof` | array of object | no |  | Real-world proof rows. Quote every public page a row draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`. |
 | `content.proof[].subject` | string | yes |  | Site, product, or study. |
 | `content.proof[].product` | string or null | no |  | What the product is, in a few words the source supports, such as `ski tracking app, subscription`. Leave it out when the source does not say, or when `subject` is a study or a platform. |
 | `content.proof[].outcome` | one of `positive`, `mixed`, `cautionary`, `reference` | yes |  | How it came out: `positive`, `mixed`, `cautionary` (it went wrong, with the move or without it: `takeaway` says which), or `reference` (live example without reported results). On a `claim_check`, `positive` speaks for the belief and `cautionary` against it. |
-| `content.proof[].supports_option` | string or null | no |  | On a playbook with `options`: the `id` of the option that came out ahead in this case. Leave it out when none did better. |
+| `content.proof[].option` | string or null | no |  | On a playbook with `options`: the `id` of the one this case went with, which is the one that came out ahead where it compared them and otherwise the one it used or tried. `outcome` says how that went. Leave it out when none did better. |
 | `content.proof[].metric` | string or null | no |  | Short result of this tactic. Without one, leave it out; never write `Not measured`. |
 | `content.proof[].takeaway` | string | yes |  | Standalone factual summary. |
 | `content.proof[].site` | string or null | no |  | Website the case is about, such as example.com. Leave it out when the source names none. |
@@ -1326,14 +1326,14 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_flow` | array or null | no |  | Only when the source lays out a real multi-stage funnel or loop (or null to remove). Same fields as `content.flow`. |
 | `patch.set_flow[].label` | string | yes |  |  |
 | `patch.set_flow[].sub` | string or null | no |  |  |
-| `patch.set_options` | array or null | no | at most 5 items | Replacement list of options, or null to remove them along with every case's `supports_option`. Mark the cases already listed with `update_proof` in the same call. Same fields as `content.options`. |
+| `patch.set_options` | array or null | no |  | Replacement list of options, or null to remove them along with every case's `option`. Mark the cases already listed with `update_proof` in the same call. Same fields as `content.options`. |
 | `patch.set_options[].id` | string | yes |  |  |
 | `patch.set_options[].label` | string | yes |  |  |
 | `patch.append_proof` | array of object | no |  | Cases to add to `proof`. Same fields as `content.proof`. |
 | `patch.append_proof[].subject` | string | yes |  |  |
 | `patch.append_proof[].product` | string or null | no |  |  |
 | `patch.append_proof[].outcome` | one of `positive`, `mixed`, `cautionary`, `reference` | yes |  |  |
-| `patch.append_proof[].supports_option` | string or null | no |  |  |
+| `patch.append_proof[].option` | string or null | no |  |  |
 | `patch.append_proof[].metric` | string or null | no |  |  |
 | `patch.append_proof[].takeaway` | string | yes |  |  |
 | `patch.append_proof[].site` | string or null | no |  |  |
@@ -1349,7 +1349,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_proof[].subject` | string | yes |  |  |
 | `patch.set_proof[].product` | string or null | no |  |  |
 | `patch.set_proof[].outcome` | one of `positive`, `mixed`, `cautionary`, `reference` | yes |  |  |
-| `patch.set_proof[].supports_option` | string or null | no |  |  |
+| `patch.set_proof[].option` | string or null | no |  |  |
 | `patch.set_proof[].metric` | string or null | no |  |  |
 | `patch.set_proof[].takeaway` | string | yes |  |  |
 | `patch.set_proof[].site` | string or null | no |  |  |
@@ -1367,7 +1367,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.update_proof[].product` | string or null | no |  |  |
 | `patch.update_proof[].site` | string or null | no |  |  |
 | `patch.update_proof[].outcome` | one of `positive`, `mixed`, `cautionary`, `reference` | no |  |  |
-| `patch.update_proof[].supports_option` | string or null | no |  |  |
+| `patch.update_proof[].option` | string or null | no |  |  |
 | `patch.update_proof[].metric` | string or null | no |  |  |
 | `patch.update_proof[].takeaway` | string | no |  |  |
 | `patch.update_proof[].when` | string or null | no |  |  |
@@ -1621,14 +1621,14 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_flow` | array or null | no |  | Optional replacement funnel or loop steps, or null to remove. |
 | `patch.set_flow[].label` | string | yes |  | Short step name. |
 | `patch.set_flow[].sub` | string or null | no |  | Optional brief subtitle. |
-| `patch.set_options` | array or null | no | at most 5 items | Corrected list of options, on a playbook about one choice, or null to remove them along with every case's `supports_option`. |
-| `patch.set_options[].id` | string | yes |  | Short key that cases name in `supports_option`. Keep the ids the draft has. |
+| `patch.set_options` | array or null | no |  | Corrected list of options, on a playbook about one choice, or null to remove them along with every case's `option`. |
+| `patch.set_options[].id` | string | yes |  | Short key that cases name in `option`. Keep the ids the draft has. |
 | `patch.set_options[].label` | string | yes |  | The option in a few words, as readers see it. |
 | `patch.set_proof` | array of object | no |  | Replacement list of proof rows (cannot combine with `update_proof`). |
 | `patch.set_proof[].subject` | string | yes |  | Site, product, or study. |
 | `patch.set_proof[].product` | string or null | no |  | What the product is, in a few words the source supports, such as `ski tracking app, subscription`. Add it when the draft leaves it out and the source says. |
 | `patch.set_proof[].outcome` | one of `positive`, `mixed`, `cautionary`, `reference` | yes |  | Proof outcome. |
-| `patch.set_proof[].supports_option` | string or null | no |  | On a playbook with `options`: the `id` of the option that came out ahead in this case. Leave it out when none did better. |
+| `patch.set_proof[].option` | string or null | no |  | Only on a playbook with `options`: the `id` of the one this case went with, which is the one that came out ahead where it compared them and otherwise the one it used or tried. Leave it out when none did better. |
 | `patch.set_proof[].metric` | string or null | no |  | Short result of this tactic. Without one, leave it out; never write `Not measured`. |
 | `patch.set_proof[].takeaway` | string | yes |  | Standalone factual summary. |
 | `patch.set_proof[].site` | string or null | no |  | Website the case is about, such as example.com. Leave it out when the source names none. |
@@ -1646,7 +1646,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.update_proof[].product` | string or null | no |  |  |
 | `patch.update_proof[].site` | string or null | no |  |  |
 | `patch.update_proof[].outcome` | one of `positive`, `mixed`, `cautionary`, `reference` | no |  |  |
-| `patch.update_proof[].supports_option` | string or null | no |  |  |
+| `patch.update_proof[].option` | string or null | no |  |  |
 | `patch.update_proof[].metric` | string or null | no |  |  |
 | `patch.update_proof[].takeaway` | string | no |  |  |
 | `patch.update_proof[].when` | string or null | no |  |  |

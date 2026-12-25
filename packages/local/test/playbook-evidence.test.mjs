@@ -1,7 +1,7 @@
 // Where a playbook's evidence comes from, as every tool that lists or opens a playbook says it, and the
 // fields behind it (what product a case is about, the options of a choice) kept in the user's own files.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -48,7 +48,7 @@ const CHOICE = {
       site: "ski.example",
       product: "ski tracking app, subscription",
       outcome: "positive",
-      supports_option: "before",
+      option: "before",
       takeaway: "Example Ski asked for payment before the first run and more people started a trial.",
       quotes: [{ ref: "R1", text: "More people started a trial." }],
     },
@@ -107,12 +107,12 @@ describe("where the evidence of a playbook comes from, over the tools", () => {
   it("keeps the product of a case and the options of a choice in the file, and changes them one by one", async () => {
     const id = await save("When to ask for payment", CHOICE);
     assert.match(file(id), /product: "?ski tracking app, subscription/);
-    assert.match(file(id), /supports_option: before/);
+    assert.match(file(id), /option: before/);
     const read = async () => (await call("get_my_playbooks", { private_playbook_id: id })).playbook;
     const first = await read();
     assert.deepEqual(first.content.options, CHOICE.options);
     assert.equal(first.content.proof[0].product, "ski tracking app, subscription");
-    assert.equal(first.evidence.line, "Ask before the first win: Example Ski (ski tracking app, subscription).");
+    assert.equal(first.evidence.line, "Ask before the first win: Example Ski (ski tracking app, subscription), positive.");
 
     const edit = async (patch) =>
       call("update_my_playbook", {
@@ -124,13 +124,21 @@ describe("where the evidence of a playbook comes from, over the tools", () => {
         change_reason: "Read the post again.",
         patch,
       });
-    await edit({ update_proof: [{ index: 0, product: "ski app", supports_option: "after" }] });
-    assert.equal((await read()).evidence.line, "Ask after it: Example Ski (ski app).");
+    await edit({ update_proof: [{ index: 0, product: "ski app", option: "after" }] });
+    assert.equal((await read()).evidence.line, "Ask after it: Example Ski (ski app), positive.");
     await assert.rejects(edit({ set_options: [{ id: "early", label: "Early" }, { id: "late", label: "Late" }] }), /UNKNOWN_OPTION/);
     await edit({ set_options: null });
     const plain = await read();
-    assert.deepEqual([plain.content.options, plain.content.proof[0].supports_option], [undefined, undefined]);
+    assert.deepEqual([plain.content.options, plain.content.proof[0].option], [undefined, undefined]);
     assert.equal(plain.evidence.line, "Cases: Example Ski (ski app).");
+  });
+
+  it("a note without any structure is the owner's own idea", async () => {
+    writeFileSync(join(dir, "playbooks", "streaks.md"), "---\ntitle: Try a streak counter\ntags: [retention]\n---\n\nPeople may come back so they do not lose a run.\n");
+    const found = await call("search_playbooks", { mode: "list" });
+    const row = found.playbooks.find((item) => item.playbook_id === "streaks");
+    assert.deepEqual(row.evidence, { level: "idea", line: "The owner's own idea.", from_owner: true });
+    rmSync(join(dir, "playbooks", "streaks.md"));
   });
 
   it("says who argues against an idea once that is on record, and keeps it an idea", async () => {

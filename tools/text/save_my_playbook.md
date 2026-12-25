@@ -152,11 +152,11 @@ Optional brief subtitle.
 
 ### content.options
 
-Only when the playbook is about one choice and its ways cannot be done at the same time, such as asking for payment before or after the first use: the 2 to 5 ways of making it. Each case then names the one that came out ahead in `supports_option`. Leave it out of every other playbook.
+Only when the playbook is about one choice and its ways cannot be done at the same time, such as asking for payment before or after the first use: the ways of making it, usually two or three. Each case then names the one it went with in `option`. Leave it out of every other playbook.
 
 ### content.options[].id
 
-Short key for the option (before or after, say) that cases name in `supports_option`.
+Short key for the option (before or after, say) that cases name in `option`.
 
 ### content.options[].label
 
@@ -178,9 +178,9 @@ What the product is, in a few words the source supports, such as `ski tracking a
 
 How it came out: `positive`, `mixed`, `cautionary` (it went wrong, with the move or without it: `takeaway` says which), or `reference` (live example without reported results). On a `claim_check`, `positive` speaks for the belief and `cautionary` against it.
 
-### content.proof[].supports_option
+### content.proof[].option
 
-On a playbook with `options`: the `id` of the option that came out ahead in this case. When a product tried one and went back, that is the one it went back to. Leave it out when none did better.
+On a playbook with `options`: the `id` of the one this case went with; `outcome` says how that went. Where it compared them, that is the one that came out ahead (`positive`), and a product that tried one and went back compared them too. Where it only does it one way, that way (`reference` when it reported no result). Where one was tried and went wrong, that one (`cautionary`). Leave it out when none did better (`mixed`), or when the case is about none of them, such as a platform's rule.
 
 ### content.proof[].metric
 

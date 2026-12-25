@@ -136,7 +136,7 @@ export interface PlaybookComparisonTable {
  * payment before the first use, or after it.
  */
 export interface PlaybookOption {
-  /** Short key that cases name in `supports_option` (for example "before"). */
+  /** Short key that cases name in `option` (for example "before"). */
   id: string;
   /** The option in a few words, as readers see it. */
   label: string;
@@ -147,8 +147,11 @@ export interface PlaybookProofItem {
   /** What the product is, in a few words the source supports (for example "ski tracking app, subscription"). */
   product?: string;
   outcome: PlaybookProofOutcome;
-  /** Id of the option in `content.options` that came out ahead in this case. */
-  supports_option?: string;
+  /**
+   * On a playbook about a choice, the id of the option this case went with: the one that came out ahead where it
+   * compared them, otherwise the one it used. `outcome` says how that went.
+   */
+  option?: string;
   metric?: string;
   takeaway: string;
   host?: string;
@@ -252,7 +255,7 @@ export interface PlaybookProofUpdate {
   product?: string | null;
   host?: string | null;
   outcome?: PlaybookProofOutcome;
-  supports_option?: string | null;
+  option?: string | null;
   metric?: string | null;
   takeaway?: string;
   when?: string | null;
@@ -392,7 +395,7 @@ export interface PlaybookContent {
   why_it_works_quotes?: PlaybookQuote[];
   /** Optional 2-6 node process/funnel flow diagram rendered when the tactic has a clear multi-stage pipeline. */
   flow?: PlaybookFlowStep[];
-  /** 2-5 ways of making the same decision, when the playbook is about a choice. Tactics only. */
+  /** Two or more ways of making the same decision, when the playbook is about a choice. Tactics only. */
   options?: PlaybookOption[];
   /** Real-world site, rule, or empirical evidence with source quotes. */
   proof: PlaybookProofItem[];
@@ -430,7 +433,7 @@ export interface PlaybookEvolutionPatch {
   append_why_it_works_quotes?: PlaybookQuote[];
   set_why_it_works_quotes?: PlaybookQuote[] | null;
   set_flow?: PlaybookFlowStep[] | null;
-  /** Replaces the options, or clears them (with every case's `supports_option`) with null. */
+  /** Replaces the options, or clears them (with every case's `option`) with null. */
   set_options?: PlaybookOption[] | null;
   append_proof?: PlaybookProofItem[];
   set_proof?: PlaybookProofItem[];

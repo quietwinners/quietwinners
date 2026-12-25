@@ -144,11 +144,11 @@ Optional brief subtitle.
 
 ### content.options
 
-Only on a playbook about one choice: the 2 to 5 ways of making it that cannot be done at the same time.
+Only on a playbook about one choice: the ways of making it that cannot be done at the same time.
 
 ### content.options[].id
 
-Short key that cases name in `supports_option`.
+Short key that cases name in `option`.
 
 ### content.options[].label
 
@@ -170,9 +170,9 @@ What the product is, in a few words the source supports, such as `ski tracking a
 
 How it came out: `positive`, `mixed`, `cautionary` (it went wrong, with the move or without it: `takeaway` says which), or `reference` (live example without reported results). On a `claim_check`, `positive` speaks for the belief and `cautionary` against it.
 
-### content.proof[].supports_option
+### content.proof[].option
 
-On a playbook with `options`: the `id` of the option that came out ahead in this case. Leave it out when none did better.
+On a playbook with `options`: the `id` of the one this case went with, which is the one that came out ahead where it compared them and otherwise the one it used or tried. `outcome` says how that went. Leave it out when none did better.
 
 ### content.proof[].metric
 
@@ -524,7 +524,7 @@ Only when the source lays out a real multi-stage funnel or loop (or null to remo
 
 ### patch.set_options
 
-Replacement list of options, or null to remove them along with every case's `supports_option`. Mark the cases already listed with `update_proof` in the same call. Same fields as `content.options`.
+Replacement list of options, or null to remove them along with every case's `option`. Mark the cases already listed with `update_proof` in the same call. Same fields as `content.options`.
 
 ### patch.append_proof
 
