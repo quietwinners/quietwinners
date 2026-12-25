@@ -367,6 +367,8 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
           update_proof: [
             {
               index: 0,
+              // The draft left out what the product is, and the source says it
+              product: "app store with paid subscriptions",
               takeaway:
                 "Existing subscribers must consent to price increases in applicable regions, while price decreases automatically renew at the lower price.",
               quotes: [
@@ -429,6 +431,8 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
       const [caseAfter] = afterFixDetail.value.playbook.content.proof;
       assert.match(caseAfter.takeaway, /renew at the lower price/);
       assert.deepEqual([caseAfter.subject, caseAfter.outcome], [caseBefore.subject, caseBefore.outcome]);
+      assert.deepEqual([caseBefore.product, caseAfter.product], [undefined, "app store with paid subscriptions"]);
+      assert.equal(afterFixDetail.value.playbook.evidence.cases[0].product, "app store with paid subscriptions");
       assert.ok(
         afterFixDetail.value.playbook.my_notes.some((n) =>
           n.step_notes.some((sn) => sn.note?.includes("PulseBill")),
