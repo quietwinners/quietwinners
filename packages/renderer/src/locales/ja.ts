@@ -177,6 +177,7 @@ export const JA_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.supersededTitle": "このプレイブックは差し替え済みです",
   "workspace.playbooks.secWhy": "有効な理由",
   "workspace.playbooks.secHowTo": "手順",
+  "workspace.playbooks.secHowToOne": "やり方",
   "workspace.playbooks.secSources": "出典",
   "workspace.playbooks.atAGlance.bestFor": "向いているケース",
   "workspace.playbooks.atAGlance.skipIf": "向かないケース",

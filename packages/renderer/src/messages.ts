@@ -177,6 +177,7 @@ export const DEFAULT_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.supersededTitle": "Superseded playbook",
   "workspace.playbooks.secWhy": "Why it works",
   "workspace.playbooks.secHowTo": "Steps",
+  "workspace.playbooks.secHowToOne": "How to do it",
   "workspace.playbooks.secSources": "Sources",
   "workspace.playbooks.atAGlance.bestFor": "Best for",
   "workspace.playbooks.atAGlance.skipIf": "Not for",

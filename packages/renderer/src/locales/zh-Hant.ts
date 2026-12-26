@@ -176,6 +176,7 @@ export const ZH_HANT_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.supersededTitle": "這則打法已被替代",
   "workspace.playbooks.secWhy": "有效原因",
   "workspace.playbooks.secHowTo": "執行步驟",
+  "workspace.playbooks.secHowToOne": "具體做法",
   "workspace.playbooks.secSources": "參考來源",
   "workspace.playbooks.atAGlance.bestFor": "適用情境",
   "workspace.playbooks.atAGlance.skipIf": "不適用情境",

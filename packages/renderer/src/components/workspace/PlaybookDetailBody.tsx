@@ -159,6 +159,9 @@ export function PlaybookDetailBody({
   const TitleTag = headingLevel === 2 ? "h2" : "h1";
   const SectionTag = headingLevel === 2 ? "h3" : "h2";
   const StepTag = headingLevel === 2 ? "h4" : "h3";
+  /** One step is a way to do it, not a list of steps. */
+  const howToHeading = (count: number) =>
+    t(count === 1 ? "workspace.playbooks.secHowToOne" : "workspace.playbooks.secHowTo");
   const section = (kind: string, heading: string, children: ReactNode) => (
     <section className="qw-pb-section" data-section-kind={kind}>
       <SectionTag className="qw-pb-h2">{heading}</SectionTag>
@@ -555,7 +558,7 @@ export function PlaybookDetailBody({
           {steps.length > 0
             ? section(
                 "how-to",
-                t("workspace.playbooks.secHowTo"),
+                howToHeading(steps.length),
                 <>
                   {prerequisites ? (
                     <p className="qw-pb-text qw-pb-need" data-subsection="prerequisites">
@@ -638,7 +641,7 @@ export function PlaybookDetailBody({
           {flat.prerequisites.length > 0 || flat.steps.length > 0
             ? section(
                 "flat-steps",
-                t("workspace.playbooks.secHowTo"),
+                howToHeading(flat.steps.length),
                 <>
                   {flat.prerequisites.length > 0 ? (
                     <p className="qw-pb-text qw-pb-need">
@@ -648,10 +651,15 @@ export function PlaybookDetailBody({
                   ) : null}
                   <ol className="qw-pb-marked-list qw-pb-steps">
                     {flat.steps.map((step, idx) => (
-                      <li key={`flat-step-${idx}`} className="qw-pb-item-row-marked">
-                        <span className="qw-pb-marker" aria-hidden="true">
-                          {idx + 1}
-                        </span>
+                      <li
+                        key={`flat-step-${idx}`}
+                        className={flat.steps.length > 1 ? "qw-pb-item-row-marked" : undefined}
+                      >
+                        {flat.steps.length > 1 ? (
+                          <span className="qw-pb-marker" aria-hidden="true">
+                            {idx + 1}
+                          </span>
+                        ) : null}
                         <div className="qw-pb-item-content">
                           <StepTag className="qw-pb-step-title">{step.title}</StepTag>
                           <div className="qw-pb-prose">

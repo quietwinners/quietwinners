@@ -222,7 +222,8 @@ export function PlaybookCardView({
                   : "workspace.playbooks.sourceOfficial";
               const hasStats = Boolean(item.latestStats);
               const countBadges: string[] = [];
-              if (typeof item.stepsCount === "number" && item.stepsCount > 0) {
+              // Counting starts at two: a single step is not a list of steps
+              if (typeof item.stepsCount === "number" && item.stepsCount > 1) {
                 countBadges.push(
                   t("workspace.playbooks.stepsCount", { count: item.stepsCount }),
                 );

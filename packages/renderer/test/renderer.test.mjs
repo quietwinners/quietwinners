@@ -448,6 +448,7 @@ test("PlaybookCardView list rows show tags, conditions and counts, and say how f
   assert.match(html, /Zero budget/);
   assert.match(html, /Mid-term/);
   assert.match(html, /2 steps/);
+  assert.doesNotMatch(list({ stepsCount: 1 }), /\d steps?\b/);
   assert.match(html, /3 real examples/);
 
   for (const [status, label] of Object.entries(STATUS_PILLS)) {

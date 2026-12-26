@@ -685,6 +685,7 @@ export function MyNoteCard({
   );
 }
 
+/** The steps in order. One that stands alone gets no number: there is nothing to count. */
 export function StepList({
   steps,
   cite,
@@ -697,6 +698,7 @@ export function StepList({
   stepNotesByStepId?: ReadonlyMap<string, readonly StepNoteAttachment[]>;
 }) {
   const { t } = useRendererContext();
+  const numbered = steps.length > 1;
   return (
     <ol className="qw-pb-marked-list qw-pb-steps" data-subsection="steps">
       {steps.map((step, idx) => {
@@ -709,12 +711,14 @@ export function StepList({
           <PlaybookCitedBlock
             as="li"
             key={stepId || `step-${idx}`}
-            className="qw-pb-item-row-marked"
+            className={numbered ? "qw-pb-item-row-marked" : undefined}
             data-step-id={stepId || undefined}
           >
-            <span className="qw-pb-marker" aria-hidden="true">
-              {idx + 1}
-            </span>
+            {numbered ? (
+              <span className="qw-pb-marker" aria-hidden="true">
+                {idx + 1}
+              </span>
+            ) : null}
             <div className="qw-pb-item-content">
               {title ? (
                 <HeadingTag className="qw-pb-step-title">

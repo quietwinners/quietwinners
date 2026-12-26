@@ -176,6 +176,7 @@ export const KO_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.supersededTitle": "대체된 플레이북이에요",
   "workspace.playbooks.secWhy": "효과가 나는 이유",
   "workspace.playbooks.secHowTo": "실행 단계",
+  "workspace.playbooks.secHowToOne": "실행 방법",
   "workspace.playbooks.secSources": "출처",
   "workspace.playbooks.atAGlance.bestFor": "추천 대상",
   "workspace.playbooks.atAGlance.skipIf": "비추천 대상",

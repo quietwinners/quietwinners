@@ -176,6 +176,7 @@ export const ES_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.supersededTitle": "Playbook reemplazado",
   "workspace.playbooks.secWhy": "Por qué funciona",
   "workspace.playbooks.secHowTo": "Pasos",
+  "workspace.playbooks.secHowToOne": "Cómo hacerlo",
   "workspace.playbooks.secSources": "Fuentes",
   "workspace.playbooks.atAGlance.bestFor": "Ideal para",
   "workspace.playbooks.atAGlance.skipIf": "No recomendado para",
