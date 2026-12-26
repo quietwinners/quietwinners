@@ -3,6 +3,7 @@
 
 import {
   caseRestsOnReport,
+  normalizeHost,
   type PlaybookCaseReport,
   type PlaybookComparisonTable,
   type PlaybookExampleArtifact,
@@ -182,6 +183,12 @@ function CaseDataSources({
   );
 }
 
+/** The site a case is named after, when its name is an address and nothing else, such as `Example.com`. */
+function hostOfName(name: string): string {
+  const host = normalizeHost(name);
+  return host && host === name.toLowerCase().replace(/^www\./, "") ? host : "";
+}
+
 /** One evidence row: the site's logo, its name, what it is and the year, the number that matters, and what happened. */
 function CaseRow({
   host,
@@ -270,7 +277,8 @@ export function EvidenceList({
   if (proof.length === 0 && examples.length === 0) return null;
 
   const caseRow = (item: PlaybookProofItem, idx: number) => {
-    const host = asTrimmedText(item.host);
+    const name = plainPlaybookText(asTrimmedText(item.subject));
+    const host = asTrimmedText(item.host) || hostOfName(name);
     const takeaway = asTrimmedText(item.takeaway);
     const metric = asTrimmedText(item.metric);
     const caveat = asTrimmedText(item.caveat);
@@ -311,7 +319,7 @@ export function EvidenceList({
       <CaseRow
         key={`proof-${idx}`}
         host={host}
-        name={plainPlaybookText(asTrimmedText(item.subject)) || host}
+        name={name || host}
         product={plainPlaybookText(asTrimmedText(item.product))}
         // Only when the source tells when it happened: the date of the article is with the sources.
         meta={yearOf(asTrimmedText(item.when), t) || undefined}
@@ -936,7 +944,7 @@ export function SourceList({
           data-source-report={report.data_source}
         >
           <span className="qw-pb-marker">
-            <MarginSourceIcon host="quietwinners.com" />
+            <MarginSourceIcon host={report.host} />
           </span>
           <div className="qw-pb-item-content">
             <p className="qw-pb-source-title">
