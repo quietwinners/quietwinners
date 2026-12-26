@@ -2538,7 +2538,7 @@ export function validatePlaybookContent(
       severity: "warning",
       code: "IDEA_WITH_CASES",
       path: "content.proof",
-      message: "Nobody has done an idea, so readers see no cases on one. When a real site does this, set knowledge_status to has_cases. When proof only tells what someone advises, say who in basis and leave the case out.",
+      message: "Nobody has done an idea, so readers see no cases on one. When a real site does this, set knowledge_status to has_cases. When proof only tells what someone advises, say who in basis and leave the case out. An official rule goes in the step it governs, with a link to its source.",
     });
   }
 
@@ -2834,15 +2834,20 @@ export function validatePlaybookContent(
     }
   }
 
+  const statements = collectStatements(options.title, options.summary, content);
+
   if (!isPrivateScope) {
+    // A step has no quotes, so the official rule it follows is linked there instead
+    const linkedRefs = new Set(statements.flatMap((stmt) => extractSourceLinkRefs(stmt.text)));
     sources.forEach((src, idx) => {
       const totalChars = quotedCharsByRef.get(src.ref) ?? 0;
-      if (knowledge_status !== "idea" && src.url && src.origin !== "synthesis" && totalChars === 0) {
+      const linkedRule = src.origin === "official_doc" && linkedRefs.has(src.ref);
+      if (knowledge_status !== "idea" && src.url && src.origin !== "synthesis" && totalChars === 0 && !linkedRule) {
         issues.push({
           severity: "error",
           code: "MISSING_QUOTES",
           path: `content.sources[${idx}]`,
-          message: `Public playbooks require at least 1 verbatim quote for outside source ${src.ref} in proof, why_it_works_quotes, comparison_table, or objections.`,
+          message: `Public playbooks require at least 1 verbatim quote for outside source ${src.ref} in proof, why_it_works_quotes, comparison_table, or objections. The official rule a step follows needs none: link it there, as in [the store's rules](${src.ref}).`,
         });
       }
       if (totalChars > MAX_PUBLIC_SOURCE_QUOTES_CHARS) {
@@ -2855,8 +2860,6 @@ export function validatePlaybookContent(
       }
     });
   }
-
-  const statements = collectStatements(options.title, options.summary, content);
 
   for (const stmt of statements) {
     const isExampleField = stmt.path.includes(".examples[");

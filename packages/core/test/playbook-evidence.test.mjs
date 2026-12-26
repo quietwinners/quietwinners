@@ -263,6 +263,46 @@ describe("ideas in the public library", () => {
   });
 });
 
+describe("an official rule that a step follows", () => {
+  const rules = (over = {}) => source("R2", { publisher: "Example Store", origin: "official_doc", ...over });
+  const step = (caution) => ({ how_to: { steps: [{ id: "s1", title: "Build the paywall", caution }] } });
+  const LINKED = step("Show the full price and how to cancel: [the store's subscription rules](R2) ask for both.");
+  const checked = (content, scope) => validatePlaybookContent(content, { title: "When to ask for payment", summary: "Two places to ask.", scope });
+
+  test("is linked there and needs no quote, in both libraries", () => {
+    for (const status of ["has_cases", "proven"]) {
+      for (const scope of ["private", "public"]) {
+        const res = checked(entry({ ...LINKED, knowledge_status: status, sources: [source("R1"), rules()] }), scope);
+        assert.deepEqual(res.issues.filter((issue) => issue.code !== "MISSING_BASIS" && issue.code !== "MISSING_CONDITIONS"), [], `${status} ${scope}`);
+        assert.deepEqual(res.content.sources.map((item) => item.ref), ["R1", "R2"]);
+      }
+    }
+    // Next to a real case it takes nothing away, and alone it leaves an idea
+    assert.deepEqual(errors(entry({ ...LINKED, knowledge_status: "idea", proof: [], sources: [rules()] }), "public"), []);
+    assert.equal(checked(entry({ ...LINKED, knowledge_status: "has_cases", proof: [], sources: [rules()] }), "private").content.knowledge_status, "idea");
+  });
+
+  test("is all that gets by without one: an article, or a rule that nothing links to, still has to be quoted", () => {
+    const missing = "MISSING_QUOTES content.sources[1]";
+    assert.deepEqual(errors(entry({ ...LINKED, sources: [source("R1"), rules({ origin: "author_claim" })] }), "public"), [missing]);
+    assert.deepEqual(errors(entry({ sources: [source("R1"), rules()] }), "public"), [missing, "ORPHAN_SOURCE content.sources[1]"]);
+    // Between backticks it is code, not a link
+    assert.deepEqual(errors(entry({ ...step("Write `[the rules](R2)`."), sources: [source("R1"), rules()] }), "public"), [missing, "ORPHAN_SOURCE content.sources[1]"]);
+    const said = checked(entry({ sources: [source("R1"), rules()] }), "public").issues.find((issue) => issue.code === "MISSING_QUOTES");
+    assert.match(said.message, /The official rule a step follows needs none: link it there, as in \[the store's rules\]\(R2\)\.$/);
+  });
+
+  test("settles a belief from among the cases, with its words", () => {
+    const belief = (over = {}) => entry({
+      entry_kind: "claim_check", how_to: { steps: [] },
+      claim_verdict: { statement: "A price in small print is enough.", verdict: "contradicted", reasoning: "The store asks for it next to the button." },
+      proof: [aCase("Example Store", { outcome: "cautionary", metric: undefined, takeaway: "Its rules ask for the full price next to the button.", quotes: quote("R2") })],
+      sources: [rules()], ...over,
+    });
+    for (const scope of ["private", "public"]) assert.deepEqual(errors(belief(), scope), [], scope);
+  });
+});
+
 describe("who argues against a playbook", () => {
   const ben = source("R2", { author: "Ben Cole", publisher: "Ben's Notes" });
   const against = { by: "Ben Cole", says: "People buy when they need it, whatever the first screen shows.", quotes: quote("R2") };

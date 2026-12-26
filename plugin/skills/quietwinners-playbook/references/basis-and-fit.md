@@ -14,8 +14,9 @@ Readers see this sentence next to the status. It tells them who tried the move, 
 | Two products that went different ways | `Results were mixed.` | `A word game gained subscribers from it, and a photo editor lost some.` |
 | Three or more cases | `A ski tracker and a word game gained, a photo editor lost ratings, an email client saw no difference, and a notes app only does it.` It recites the cases | `Five apps tried it, and it went both ways.` |
 | Done long ago, told later | `Example Cards did this in 2026.` That is when the interview came out | `The founder of Example Cards, a bingo card maker, told of it in a 2026 interview.` |
-| A platform's rule, or a study | `Example Store and Example Lab both do this.` Neither is a product that does it | `Example Store's own rules say so, and a 2025 study of 400 shops looked at it.` |
+| A platform's own numbers, or a study | `Example Billing and Example Lab both do this.` Neither is a product that does it | `Example Billing compared the apps on its own platform in 2025, and Example Lab studied 400 shops.` |
 | An `idea` | `Suggested by several experts.` | `Ann Lee suggested it in her newsletter in 2026.` |
+| An `idea` that comes from a platform's rules or help pages | `Example Store does this.` It tells others how to | `Example Store recommends it in its help pages for sellers.` |
 | A `claim_check` | `App store rules, controlled test, 2026` A list is no sentence | `The app store's own rules say so, and Example App saw it in a test in 2026.` |
 
 ## `best_for` and `skip_if`: where the move carries over
@@ -48,6 +49,8 @@ Asking on the cancel page why people leave is a move with nothing more to say: `
 | Nobody can start without it, such as an account, a permission, or customers to ask | `how_to.prerequisites`, as a state readers can hold their own product against: `Steady traffic from search every month`, not `Do SEO first` |
 | It can be done, but does nothing or backfires | `skip_if` |
 | What goes wrong along the way | the `caution` of that step |
+| How an official rule says it has to be done | the `caution` or `detail` of the step it governs, linked to the rule, or `best_for` or `skip_if` when it decides who can use the move at all ([playbook-rubric.md](playbook-rubric.md) §4). It is no case, except on a `claim_check` |
+| What a platform, a survey or a study counted | a case in `proof`, named after whoever published it |
 | Something special about one case, such as a price cut the same week | the `caveat` of that case: it is a fact, with its quote |
 | It went the other way for someone | one more case in `proof`, with its `product` and its own `outcome` |
 | Someone argues against it, with nothing tried | `objections`: who says it, what they say, and their own words. Where you can tell for which products they are right, that is in `best_for` and `skip_if` |

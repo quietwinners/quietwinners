@@ -92,7 +92,7 @@ Entry type: `tactic` (an action a builder can try) or `claim_check` (market or p
 
 ### content.knowledge_status
 
-How far it is proven. `idea`: reasoned out, no site known to do it. `has_cases`: a real site does it (its case is in `proof`), and no number says what this move did on its own. `proven`: this move has its own result: a controlled test, published before-and-after numbers, or the user's own run (on a `claim_check`: a test or official rule). Ask which number in `proof` this move brought about; a site's total traffic or revenue is not one. Results that disagree all go in `proof` and do not lower it. `superseded` (requires `superseded`): replaced or retired.
+How far it is proven. `idea`: reasoned out, no site known to do it. `has_cases`: a real site does it (its case is in `proof`), and no number says what this move did on its own. `proven`: this move has its own result: a controlled test, published before-and-after numbers, or the user's own run (on a `claim_check`: a test or official rule). Ask which number in `proof` this move brought about; a site's total traffic or revenue is not one, nor is a comparison of different products. Results that disagree all go in `proof` and do not lower it. `superseded` (requires `superseded`): replaced or retired.
 
 ### content.tags
 
@@ -132,7 +132,7 @@ Only when there are products the tactic does nothing for or works against: which
 
 ### content.basis
 
-Where the evidence comes from, in one short sentence that readers see next to the status, with a verb: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.` With no number of its own: who does it, or did. On an `idea`: who suggested it. With three or more cases, tell of them as a whole, such as `Five apps tried it, and it went both ways.` Call a platform's rule or a study what it is, not a product that does this. The year an article came out is when something was published, not when it was done. Write it from `proof` and `sources` once they are done, leave out what they do not say, keep the result itself in `summary`, and never remark on how good the evidence is. Up to 300 characters, and far fewer in most entries.
+Where the evidence comes from, in one short sentence that readers see next to the status, with a verb: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.` With no number of its own: who does it, or did. On an `idea`: who suggested it, or whose rules or help pages it comes from. With three or more cases, tell of them as a whole, such as `Five apps tried it, and it went both ways.` Call a platform's own numbers or a study what they are, not a product that does this. The year an article came out is when something was published, not when it was done. Write it from `proof` and `sources` once they are done, leave out what they do not say, keep the result itself in `summary`, and never remark on how good the evidence is. Up to 300 characters, and far fewer in most entries.
 
 ### content.why_it_works
 
@@ -156,15 +156,15 @@ Optional brief subtitle.
 
 ### content.proof
 
-Real-world sites, cases, or studies observed, whichever way they turned out. What someone only advises is no case: say who in `basis`. Each row should stand alone. Quote every public page it draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`. A `proven` `tactic` needs at least one row with either, unless `my_notes.runs` supplies own-run evidence; without any row, the entry is an `idea`, and an `idea` has none.
+What someone tried or counted, whichever way it turned out: real sites, studies, a platform's own numbers. What someone only advises is no case: say who in `basis`. Nor is an official rule on a `tactic`, such as a platform's policy, help page or review guideline that tells others how: put it in the step it governs, linked to its source. On a `claim_check` it is evidence and belongs here. Each row should stand alone. Quote every public page it draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`. A `proven` `tactic` needs at least one row with either, unless `my_notes.runs` supplies own-run evidence; without any row, the entry is an `idea`, and an `idea` has none.
 
 ### content.proof[].subject
 
-The name alone, such as `Example Ski`. What it is goes in `product`; what it did, and who reported it, in `takeaway`. When the source names nobody, say what it was, such as `A furniture shop`.
+The name alone, such as `Example Ski`. What it is goes in `product`; what it did, and who reported it, in `takeaway`. For a report, a survey, or a platform's own numbers, the name of whoever published it: `Example Billing`, not `Example Billing app report`. When the source names nobody, say what it was, such as `A furniture shop`.
 
 ### content.proof[].product
 
-What the product is, in a few words the source supports, such as `ski tracking app, subscription`: what it does and, when the source says so, how it charges or how big it is. Leave it out when the source does not say, or when `subject` is a study or a platform.
+What the product is, in a few words the source supports, such as `ski tracking app, subscription`: what it does and, when the source says so, how it charges or how big it is. For whoever published a report or its own numbers, what they are, such as `billing service for subscription apps`. Leave it out when the source does not say.
 
 ### content.proof[].outcome
 
@@ -184,7 +184,7 @@ The website of the product or company in `subject`, such as example.com. The pag
 
 ### content.proof[].when
 
-When it happened, as the source tells it, written as `2021`, `2021-03` or `2019-2021`. Leave it out when the source does not say: the page then shows no year, since the day an article came out is not when the thing was done.
+When it happened, as the source tells it: `2021`, `2021-02` when it tells the month, or `2021-2022` when it ran across years, such as a winter season or a two-year study, with both years in full. For a report, the time its numbers cover. Leave it out when the source does not say: the page then shows no year, since the day an article came out is not when the thing was done.
 
 ### content.proof[].caveat
 
@@ -264,7 +264,7 @@ Optional implementation detail; omit when the title already says enough.
 
 ### content.how_to.steps[].caution
 
-Only a trap the source names or a mistake that causes real loss. Numbers must come from a platform rule or a proof quote.
+Only an official rule this step has to follow, a trap the source names, or a mistake that causes real loss. Link a rule to its source on its name, such as `[the store's subscription rules](R2)`, and give every condition. Numbers must come from a platform rule or a proof quote.
 
 ### content.how_to.steps[].examples
 

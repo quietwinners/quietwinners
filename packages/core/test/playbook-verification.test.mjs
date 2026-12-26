@@ -835,7 +835,28 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     assert.match(promptOf("q1"), /Does the summary name a company or a person\?/i);
     // The day an article came out is no year for a case, and advice nobody followed is no case.
     assert.match(promptOf("q2"), /subject the name alone.*when the time it happened, not the day the article came out.*An idea has no cases.*patch\.set_proof \[\]/i);
-    assert.match(reviewerBriefMd, /`title` and `summary` that reach no further than the cases.*names no company or person \(`q1`\).*a `when`, written as `2021` or `2021-02`, where the source says when it happened, never the day the article came out.*an `idea` has no cases and no `time_to_results`.*\(`q2`\)/i);
+    assert.match(reviewerBriefMd, /`title` and `summary` that reach no further than the cases.*names no company or person \(`q1`\).*a `when`, written as `2021`, `2021-02` or, for something that ran across years, `2021-2022`, where the source says when it happened, never the day the article came out.*an `idea` has no cases and no `time_to_results`.*\(`q2`\)/i);
+    // An official rule tells how, and nobody tried it: on a tactic it goes with the step it governs, the status goes
+    // by the cases that are left, and what a platform counted is one of those. On a claim check the rule is the evidence.
+    assert.match(promptOf("q2"), /On a tactic, is an official rule listed as a case, such as a platform's policy.*Nobody tried it there.*into the step it governs \(patch\.update_steps\).*with a link on its name.*patch\.set_proof, and set the status by those\..*Somebody who did the move stays a case, also when a company tells of its own product on its own pages, and so does what a platform counted.*On a claim_check a rule stays in proof/);
+    assert.match(reviewerBriefMd, /take official rules out of the cases as part of `q2`.*nobody tried it there.*Somebody who did the move is one, also when a company tells of its own product on its own pages.*`patch\.update_steps`.*`\[the store's subscription rules\]\(R2\)`.*`patch\.set_proof`.*With none left it is an `idea`.*What a platform counted on its own customers is a case too.*On a `claim_check` an official rule is the evidence: leave it in `proof`/s);
+    assert.match(rubricMd, /An official rule is no case on a `tactic`, and what a platform counted is one.*On a `claim_check` an official rule settles the belief/);
+    assert.match(rubricMd, /\]\(#official-rules-reports-and-a-platforms-own-numbers\)/);
+    assert.match(rubricMd, /\n### Official rules, reports, and a platform's own numbers\n[\s\S]*Somebody did it: a case.*[\s\S]*It tells others how: an official rule, and no case[\s\S]*Somebody counted it: a case/);
+    // An official rule holds no number, and still settles a belief: a reviewer looking for one leaves that status alone.
+    assert.match(promptOf("q3"), /A tactic is proven only when a number in it is this move's own result.*A claim_check stays proven without a number when a test or an official rule settles the belief\./);
+    assert.match(reviewerBriefMd, /on a `proven` tactic, which number is this move's own result.*while a `claim_check` stays `proven` without a number when a test or an official rule settles the belief \(`q3`\)/);
+    assert.match(readFileSync(resolve(REPO_ROOT, "tools/text/verify_my_playbook.md"), "utf8"), /A `claim_check` stays `proven` when a test or an official rule settles the belief\./);
+    // A report goes by the name of whoever published it, and what ran across years has both of them.
+    for (const text of [promptOf("q2"), reviewerBriefMd]) assert.match(text, /the name alone \(for a report, a survey or a platform's own numbers, whoever published it/);
+    for (const tool of ["save_my_playbook", "update_my_playbook", "verify_my_playbook"]) {
+      const parts = readFileSync(resolve(REPO_ROOT, `tools/text/${tool}.md`), "utf8").split(/\n(?=### )/);
+      const field = (name) => parts.find((part) => new RegExp(`^### \\S*proof\\[\\]\\.${name}\\n`).test(part)) ?? "";
+      assert.match(field("subject"), /whoever published it: `Example Billing`, not `Example Billing app report`/, tool);
+      assert.match(field("when"), /`2021`, `2021-02`.* `2021-2022` when it ran across years.*For a report, the time its numbers cover/s, tool);
+      assert.doesNotMatch(field("product"), /when `subject` is a study or a platform/, tool);
+      assert.match(parts.find((part) => /^### \S*steps\[\]\.caution\n/.test(part)) ?? "", /Only an official rule this step has to follow/, tool);
+    }
     // However old the source, the question is whether a builder can still do it (q5).
     assert.match(promptOf("q5"), /Can a builder still do this today, however old the source\?/i);
     assert.match(reviewerBriefMd, /whether a builder can still do this today, however old the source/i);

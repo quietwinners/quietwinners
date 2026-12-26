@@ -148,15 +148,15 @@ Optional brief subtitle.
 
 ### content.proof
 
-Real-world proof rows. Quote every public page a row draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`.
+What someone tried or counted. On a `tactic`, an official rule is no case: it goes in the step it governs, linked to its source. Quote every public page a row draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`.
 
 ### content.proof[].subject
 
-The name alone, such as `Example Ski`: what it is goes in `product`, and the rest in `takeaway`.
+The name alone, such as `Example Ski`: what it is goes in `product`, and the rest in `takeaway`. For a report, a survey, or a platform's own numbers, whoever published it: `Example Billing`, not `Example Billing app report`.
 
 ### content.proof[].product
 
-What the product is, in a few words the source supports, such as `ski tracking app, subscription`. Leave it out when the source does not say, or when `subject` is a study or a platform.
+What the product is, in a few words the source supports, such as `ski tracking app, subscription`, or `billing service for subscription apps` for whoever published a report. Leave it out when the source does not say.
 
 ### content.proof[].outcome
 
@@ -176,7 +176,7 @@ The website of the product or company in `subject`, such as example.com, for the
 
 ### content.proof[].when
 
-When it happened, as the source tells it; left out when the source does not say.
+When it happened, as the source tells it: `2021`, `2021-02`, or `2021-2022` when it ran across years. For a report, the time its numbers cover. Left out when the source does not say.
 
 ### content.proof[].caveat
 
@@ -256,7 +256,7 @@ Optional detail.
 
 ### content.how_to.steps[].caution
 
-Only a source-named trap or costly mistake; numbers from platform rules or proof quotes.
+Only an official rule this step has to follow, linked to its source as in `[the store's rules](R2)`, a source-named trap, or a costly mistake; numbers from platform rules or proof quotes.
 
 ### content.how_to.steps[].examples
 

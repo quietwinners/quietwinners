@@ -130,7 +130,7 @@ Optional fixes to the text, applied in place during `submit` without changing `b
 
 ### patch.knowledge_status
 
-Corrected status, when the source does not bear out the one saved: `proven` drops to `has_cases` when no number on the page is this move's own result.
+Corrected status, when the source does not bear out the one saved: a `proven` `tactic` drops to `has_cases` when no number on the page is this move's own result, and a `tactic` left without a case is an `idea`. A `claim_check` stays `proven` when a test or an official rule settles the belief.
 
 ### patch.set_tags
 
@@ -194,15 +194,15 @@ Optional brief subtitle.
 
 ### patch.set_proof
 
-Replacement list of proof rows (cannot combine with `update_proof`).
+Replacement list of proof rows (cannot combine with `update_proof`). To take a case out, such as an official rule listed on a `tactic`, send the others unchanged, or `[]`.
 
 ### patch.set_proof[].subject
 
-The name alone, such as `Example Ski`: what it is goes in `product`, and the rest in `takeaway`.
+The name alone, such as `Example Ski`: what it is goes in `product`, and the rest in `takeaway`. For a report, a survey, or a platform's own numbers, whoever published it: `Example Billing`, not `Example Billing app report`.
 
 ### patch.set_proof[].product
 
-What the product is, in a few words the source supports, such as `ski tracking app, subscription`. Add it when the draft leaves it out and the source says.
+What the product is, in a few words the source supports, such as `ski tracking app, subscription`, or `billing service for subscription apps` for whoever published a report. Add it when the draft leaves it out and the source says.
 
 ### patch.set_proof[].outcome
 
@@ -222,7 +222,7 @@ The website of the product or company in `subject`, such as example.com, for the
 
 ### patch.set_proof[].when
 
-When it happened, as the source tells it; left out when the source does not say. The day the article came out is no stand-in.
+When it happened, as the source tells it: `2021`, `2021-02`, or `2021-2022` when it ran across years. For a report, the time its numbers cover. Left out when the source does not say: the day the article came out is no stand-in.
 
 ### patch.set_proof[].caveat
 
@@ -306,7 +306,7 @@ Optional detail.
 
 ### patch.set_steps[].caution
 
-Only a source-named trap or costly mistake; numbers from platform rules or proof quotes.
+Only an official rule this step has to follow, linked to its source as in `[the store's rules](R2)`, a source-named trap, or a costly mistake; numbers from platform rules or proof quotes.
 
 ### patch.set_steps[].examples
 
