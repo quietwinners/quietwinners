@@ -228,7 +228,7 @@ Write like a teammate, not a marketing deck:
 
 ## 5. Evidence and sources
 
-`origin` says what kind of evidence a source is. A founder writing about their own product is an `author_claim`: `first_party_internal` is only the user's own unpublished data. A tactic that rests only on `synthesis` is an `idea`. A `claim_check` that rests only on `author_claim` and `synthesis` needs two such sources to be `proven`.
+`origin` says what kind of evidence a source is. `first_party_internal` is only the user's own unpublished data, such as their analytics, and nothing that stands on a public page: a founder's post on the numbers of their own app is an `author_claim`, or a `controlled_test` when it reports one. A tactic that rests only on `synthesis` is an `idea`. A `claim_check` that rests only on `author_claim` and `synthesis` needs two such sources to be `proven`.
 
 Readers see a source's `title`: copy it from the page (or the first line of a post that has none), leave it out when you cannot, and never make one up from the URL.
 

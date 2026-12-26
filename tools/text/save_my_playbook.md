@@ -324,7 +324,7 @@ Human-readable location for a non-URL source.
 
 ### content.sources[].origin
 
-What kind of evidence this is: `official_doc` (a platform's own rules or docs), `controlled_test`, `first_party_internal` (the user's own unpublished data, such as their analytics), `observed_external` (seen live or measured from outside), `author_claim` (what an author says, also a founder writing about their own product), or `synthesis` (deduced from several sources).
+What kind of evidence this is: `official_doc` (a platform's own rules or docs), `controlled_test` (the page reports a test against a control group), `first_party_internal` (the user's own unpublished data, such as their analytics), `observed_external` (seen live or measured from outside), `author_claim` (what an author says), or `synthesis` (deduced from several sources). What stands on a public page is never `first_party_internal`. Right: `author_claim` for a founder's post on the numbers of their own app, or `controlled_test` when the post reports one. Wrong: `first_party_internal` for that post, since the numbers are the founder's, not the user's.
 
 ### content.sources[].published_at
 

@@ -850,8 +850,10 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     // The quote behind a fix goes inside the check it backs: every place that asks for it says so.
     assert.match(PLAYBOOK_REVIEW_CHECKLIST.method.join(" "), /source_evidence \[\{ ref, text \}\] inside that same check, next to its note/);
     for (const text of [reviewerBriefMd, reviewerAgentMd]) assert.match(text, /It goes inside that check, never beside `checks` or in `patch`: `\{ "question": "q2", "verdict": "fixed"[^`]*"source_evidence": \[\{ "ref"/);
-    // A founder writing about their own product is an author, not the user whose library this is.
-    assert.match(rubricMd, /A founder writing about their own product is an `author_claim`: `first_party_internal` is only the user's own unpublished data\./);
+    // First-party data is the user's own and unpublished. A founder writing about their own app is an author, and a review
+    // that took the two for one would let a single author settle a belief.
+    assert.match(rubricMd, /`first_party_internal` is only the user's own unpublished data.*nothing that stands on a public page: a founder's post .* is an `author_claim`, or a `controlled_test` when it reports one\./);
+    for (const text of [reviewerBriefMd, reviewerAgentMd]) assert.match(text, /Leave the `origin` of a source as it is unless it is plainly wrong.*never `first_party_internal`, which is the user's own unpublished data\./);
     // A report goes by the name of whoever published it, and what ran across years has both of them.
     for (const text of [promptOf("q2"), reviewerBriefMd]) assert.match(text, /the name alone \(for a report, a survey or a platform's own numbers, whoever published it/);
     for (const tool of ["save_my_playbook", "update_my_playbook", "verify_my_playbook"]) {
@@ -860,7 +862,7 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
       assert.match(field("subject"), /whoever published it: `Example Billing`, not `Example Billing app report`/, tool);
       assert.match(field("when"), /`2021`, `2021-02`.* `2021-2022` when it ran across years.*For a report, the time its numbers cover/s, tool);
       assert.doesNotMatch(field("product"), /when `subject` is a study or a platform/, tool);
-      assert.match(parts.find((part) => /^### \S*sources\[\]\.origin\n/.test(part)) ?? "", /`first_party_internal` \(the user's own unpublished data.*`author_claim` \(what an author says, also a founder writing about their own product\)/, tool);
+      assert.match(parts.find((part) => /^### \S*sources\[\]\.origin\n/.test(part)) ?? "", /`first_party_internal` \(the user's own unpublished data.*What stands on a public page is never `first_party_internal`\. Right: `author_claim` for a founder's post.*or `controlled_test` when the post reports one\. Wrong: `first_party_internal`/, tool);
       assert.match(parts.find((part) => /^### \S*steps\[\]\.caution\n/.test(part)) ?? "", /Only an official rule this step has to follow/, tool);
     }
     // However old the source, the question is whether a builder can still do it (q5).
