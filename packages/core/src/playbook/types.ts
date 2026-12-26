@@ -108,9 +108,13 @@ export interface PlaybookQuote {
   from_image?: boolean;
 }
 
+/**
+ * Which products a playbook suits and which it does not. On a tactic this is the author's judgment, drawn from
+ * the cases and from why the move works, and may reach further than the cases. Readers see it marked as one.
+ */
 export interface PlaybookAtAGlance {
   best_for: string;
-  /** Optional: who should not use it. */
+  /** Optional: which products the move does nothing for or works against, and what happens there. Tactics only. */
   skip_if?: string;
 }
 
@@ -129,14 +133,6 @@ export interface PlaybookComparisonTable {
   rows: PlaybookComparisonTableRow[];
   /** Verbatim original-language quotes from `content.sources` backing this table. */
   quotes?: PlaybookQuote[];
-}
-
-/** The author's own reading of a tactic, kept apart from what the sources say. Readers see it marked as analysis. */
-export interface PlaybookAnalysis {
-  /** The chain of cause and effect the move rests on. Left out when `why_it_works` tells it from the source. */
-  mechanism?: string;
-  /** What has to be true of a product for that chain to hold, each a condition to check against one's own. */
-  assumptions: string[];
 }
 
 /**
@@ -399,7 +395,7 @@ export interface PlaybookContent {
   tags: string[];
   /** Four structured execution conditions (each optional/nullable when genuinely not applicable). */
   conditions?: PlaybookConditions;
-  /** Who it fits, who it does not, and what it takes. */
+  /** Which products it suits, and which it does not. */
   at_a_glance?: PlaybookAtAGlance;
   /**
    * Where the evidence comes from, in one sentence for readers: who tried it, on what product, how it was
@@ -410,8 +406,6 @@ export interface PlaybookContent {
   why_it_works: string[];
   /** Verbatim original-language quotes from `content.sources` backing `why_it_works`. */
   why_it_works_quotes?: PlaybookQuote[];
-  /** What makes the move work and what that takes, in the author's own reading. Tactics only. */
-  analysis?: PlaybookAnalysis;
   /** Optional 2-6 node process/funnel flow diagram rendered when the tactic has a clear multi-stage pipeline. */
   flow?: PlaybookFlowStep[];
   /** Two or more ways of making the same decision, when the playbook is about a choice. Tactics only. */
@@ -452,7 +446,6 @@ export interface PlaybookEvolutionPatch {
   set_why_it_works?: string[];
   append_why_it_works_quotes?: PlaybookQuote[];
   set_why_it_works_quotes?: PlaybookQuote[] | null;
-  set_analysis?: PlaybookAnalysis | null;
   set_flow?: PlaybookFlowStep[] | null;
   /** Replaces the options, or clears them (with every case's `option`) with null. */
   set_options?: PlaybookOption[] | null;

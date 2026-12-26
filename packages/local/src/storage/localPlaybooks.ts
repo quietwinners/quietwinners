@@ -128,7 +128,6 @@ const KNOWN_CONTENT_KEYS = new Set([
   "conditions",
   "at_a_glance",
   "basis",
-  "analysis",
   "why_it_works",
   "why_it_works_quotes",
   "flow",
@@ -173,7 +172,6 @@ function localPlaybookBaseSlug(title: string, tags: readonly string[]): string {
 }
 const KNOWN_CONDITIONS_KEYS = new Set(["budget", "cadence", "team_size", "time_to_results"]);
 const KNOWN_AT_A_GLANCE_KEYS = new Set(["best_for", "skip_if"]);
-const KNOWN_ANALYSIS_KEYS = new Set(["mechanism", "assumptions"]);
 const KNOWN_FLOW_STEP_KEYS = new Set(["label", "sub"]);
 const KNOWN_OPTION_KEYS = new Set(["id", "label"]);
 const KNOWN_QUOTE_KEYS = new Set(["ref", "text", "from_image"]);
@@ -1169,22 +1167,6 @@ function coerceStructuredContent(
 
   const whyItWorks = strictStrList(rawContent, "why_it_works", "content.why_it_works", coercionIssues);
 
-  const analysisRaw = asRecord(rawContent.analysis);
-  let analysis: PlaybookContent["analysis"];
-  if (rawContent.analysis !== undefined && rawContent.analysis !== null && !analysisRaw) {
-    coercionIssues.push({
-      severity: "error",
-      code: "INVALID_TYPE",
-      path: "content.analysis",
-      message: "content.analysis must be an object.",
-    });
-  } else if (analysisRaw) {
-    checkUnknownKeys(analysisRaw, KNOWN_ANALYSIS_KEYS, "content.analysis", coercionIssues);
-    const mechanism = checkOptionalStr(analysisRaw.mechanism, "content.analysis.mechanism");
-    const assumptions = strictStrList(analysisRaw, "assumptions", "content.analysis.assumptions", coercionIssues);
-    if (mechanism || assumptions.length > 0) analysis = { ...(mechanism ? { mechanism } : {}), assumptions };
-  }
-
   const collectQuotes = (rawField: unknown, fieldPath: string): PlaybookQuote[] => {
     if (rawField === undefined || rawField === null) return [];
     if (!Array.isArray(rawField)) {
@@ -1579,7 +1561,6 @@ function coerceStructuredContent(
       ...(basis ? { basis } : {}),
       why_it_works: whyItWorks,
       ...(whyItWorksQuotes.length > 0 ? { why_it_works_quotes: whyItWorksQuotes } : {}),
-      ...(analysis ? { analysis } : {}),
       ...(flow ? { flow } : {}),
       ...(options.length > 0 ? { options } : {}),
       proof,

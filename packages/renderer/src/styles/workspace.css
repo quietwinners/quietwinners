@@ -1838,25 +1838,11 @@
   color: var(--qw-ink-muted, #646975);
 }
 
-.qw-ui .qw-pb-analysis-note {
-  margin: 0 0 6px;
+.qw-ui .qw-pb-fit-note {
+  margin: 4px 0 0;
   font-size: 13px;
-  line-height: 1.85;
+  line-height: 1.6;
   color: var(--qw-ink-muted, #646975);
-}
-
-.qw-ui .qw-pb-assumptions {
-  margin: 0;
-  padding: 0 0 0 18px;
-  list-style: disc;
-}
-
-.qw-ui .qw-pb-assumptions > li + li {
-  margin-top: 6px;
-}
-
-.qw-ui .qw-pb-assumptions > li::marker {
-  color: var(--qw-ink-faint, #959bad);
 }
 
 .qw-ui .qw-pb-links {

@@ -1,12 +1,11 @@
 // Single playbook page in three layers: an overview band that answers "is this for me", the body
 // (how to do it, or the evidence when the entry corrects a belief, plus any conflicting findings
 // and the user's own project notes), and a closing part with related playbooks and sources.
-// Fields that only help an AI assistant or a list filter (who it is not for, budget and cadence,
-// history) stay hidden; draft notes stand in for the body only until it is written.
+// Fields that only help an AI assistant or a list filter (budget and cadence, history) stay hidden;
+// draft notes stand in for the body only until it is written.
 
 import {
   ownResearchRefs,
-  type PlaybookAnalysis,
   type PlaybookAtAGlance,
   type PlaybookClaimVerdictRecord,
   type PlaybookComparisonTable,
@@ -184,6 +183,22 @@ export function PlaybookDetailBody({
 
   const fact = (key: string, label: string, text: string): FactItem | null =>
     text ? { key, label: t(label), value: cited(text, `fact-${key}`) } : null;
+  // Which products it suits is the author's judgment, not something the evidence shows: said once, below both.
+  const suits = asTrimmedText(glance?.best_for);
+  const suitsNot = asTrimmedText(glance?.skip_if);
+  const fitFact = (key: string, label: string, text: string, last: boolean): FactItem | null =>
+    text
+      ? {
+          key,
+          label: t(label),
+          value: (
+            <>
+              {cited(text, `fact-${key}`)}
+              {last ? <p className="qw-pb-fit-note">{t("workspace.playbooks.atAGlance.note")}</p> : null}
+            </>
+          ),
+        }
+      : null;
   const horizon = asTrimmedText(conditions?.time_to_results);
   // How far it is proven, and the entry's own sentence on where that comes from: never one that would fit
   // any entry of its status. A superseded playbook says so in its own banner.
@@ -204,35 +219,14 @@ export function PlaybookDetailBody({
         ),
       }
     : null;
-  // The author's own reading, said to be one wherever it shows: what the move depends on, for readers to hold
-  // against their own product, and in the body what makes it work.
-  const analysis = isClaim ? null : record<PlaybookAnalysis>(content?.analysis);
-  const mechanism = asTrimmedText(analysis?.mechanism);
-  const assumptions = asTextList(analysis?.assumptions);
-  const dependsFact: FactItem | null =
-    assumptions.length > 0
-      ? {
-          key: "depends",
-          label: t("workspace.playbooks.facts.depends"),
-          value: (
-            <>
-              <p className="qw-pb-analysis-note">{t("workspace.playbooks.analysis.note")}</p>
-              <ul className="qw-pb-assumptions">
-                {assumptions.map((text, idx) => (
-                  <li key={`depends-${idx}`}>{cited(text, `depends-${idx}`)}</li>
-                ))}
-              </ul>
-            </>
-          ),
-        }
-      : null;
   const overviewFacts = isClaim
     ? [
         fact("claim", claimLabel, asTrimmedText(claim?.statement)),
         fact("reality", "workspace.playbooks.facts.reality", asTrimmedText(claim?.reasoning)),
       ]
     : [
-        fact("best-for", "workspace.playbooks.atAGlance.bestFor", asTrimmedText(glance?.best_for)),
+        fitFact("best-for", "workspace.playbooks.atAGlance.bestFor", suits, !suitsNot),
+        fitFact("skip-if", "workspace.playbooks.atAGlance.skipIf", suitsNot, true),
         fact(
           "time",
           "workspace.playbooks.facts.time",
@@ -395,7 +389,6 @@ export function PlaybookDetailBody({
   const facts = [
     ...overviewFacts,
     evidenceFact,
-    dependsFact,
     ...linkFact("prerequisite", "do-first", "workspace.playbooks.facts.doFirst"),
     ...linkFact("next_step", "do-next", "workspace.playbooks.facts.doNext"),
   ].filter((item): item is FactItem => item !== null);
@@ -545,18 +538,12 @@ export function PlaybookDetailBody({
               : null
           ) : (
             <>
-              {reasons.length > 0 || mechanism || flow.length >= 2
+              {reasons.length > 0 || flow.length >= 2
                 ? section(
                     "why",
                     t("workspace.playbooks.secWhy"),
                     <>
                       {reasons.map((text, idx) => paragraph(text, `why-${idx}`))}
-                      {mechanism ? (
-                        <PlaybookCitedBlock as="p" className="qw-pb-text" data-subsection="analysis">
-                          <strong>{t("workspace.playbooks.analysis.label")}</strong>
-                          {cited(mechanism, "mechanism")}
-                        </PlaybookCitedBlock>
-                      ) : null}
                       <FlowStrip steps={flow} cite={cite} />
                     </>,
                   )

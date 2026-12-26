@@ -7248,7 +7248,7 @@
       "definition": {
         "name": "search_playbooks",
         "title": "Search founder playbooks",
-        "description": "Search Quiet Winners founder playbooks in three steps: browse live tags (`mode` `catalog`), filter paginated lists (`mode` `list`), or read a one-page topic overview (`mode` `summary` with `tag`). Read-only and spends no credits.\n\nPass the user's `language` on every call. Call `mode` `catalog` first to see live two-level tags, groups, counts, and notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, and `query` (or `project_id` / `context_override` for project-matched picks); page with `cursor` and `limit`.\n\nIn `list` mode, returns `catalog_size`, `total`, `next_cursor` while there is more, and compact summaries (`playbook_id`, `url`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `basis`, `evidence`, `rising_sites_count`, `is_sample`, `fit_reason`, `version_label`, `updated_at`, `see_also`, `requires_membership`) so you can pick 1 to 5 for `get_playbook`. `see_also` names up to 3 linked playbooks that may change the pick. `knowledge_status` says how far one is proven: `idea` (reasoned out), `has_cases` (real sites do it), or `proven` (it has a result of its own). `basis` says who tried it, on what product, how it was measured and when, or who suggested it (else see `evidence`). To recommend one, read it with `get_playbook`, link its title to its `url`, and give its `basis`, which `assumptions` in its `analysis` the user's product may not meet (or that it meets them all), and what to try first. Free samples (`is_sample` true) open on any tier; other hosted bodies need Pro or Max (`MEMBERSHIP_REQUIRED`). With `include_private` true, also returns `private_playbooks` metadata only for local selection and never sends private playbook body content to external models; call `get_my_playbooks` for full bodies. Signed-in rows also include `my_version` and `invalidated_for_me`: open their version instead and skip invalidated ones.",
+        "description": "Search Quiet Winners founder playbooks in three steps: browse live tags (`mode` `catalog`), filter paginated lists (`mode` `list`), or read a one-page topic overview (`mode` `summary` with `tag`). Read-only and spends no credits.\n\nPass the user's `language` on every call. Call `mode` `catalog` first to see live two-level tags, groups, counts, and notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, and `query` (or `project_id` / `context_override` for project-matched picks); page with `cursor` and `limit`.\n\nIn `list` mode, returns `catalog_size`, `total`, `next_cursor` while there is more, and compact summaries (`playbook_id`, `url`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `basis`, `evidence`, `rising_sites_count`, `is_sample`, `fit_reason`, `version_label`, `updated_at`, `see_also`, `requires_membership`) so you can pick 1 to 5 for `get_playbook`. `see_also` names up to 3 linked ones that may change the pick. `knowledge_status` says how far one is proven: `idea` (reasoned out), `has_cases` (real sites do it), or `proven` (it has a result of its own). `basis` says who tried it, on what product, how it was measured and when, or who suggested it (else see `evidence`). `best_for` and `skip_if` are a judgment of whom it suits. To recommend one, read it with `get_playbook`, link its title to its `url`, and give its `basis`, whether it suits this user and why, and what to try first. Free samples (`is_sample` true) open on any tier; other hosted bodies need Pro or Max (`MEMBERSHIP_REQUIRED`). With `include_private` true, also returns `private_playbooks` metadata only for local selection and never sends private playbook body content to external models; call `get_my_playbooks` for full bodies. Signed-in rows also include `my_version` and `invalidated_for_me`: open their version instead and skip invalidated ones.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -8413,7 +8413,7 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "Search the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder). Read-only and spends no credits.\n\nCall `mode` `list` with `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), and `query` (or `project_id` / `context_override`); page with `cursor` and `limit`. The official tag catalog (`catalog`), topic overviews (`summary`), and official library live in the Quiet Winners cloud version; here those modes return no entries plus `local_guidance`.\n\nIn `list` mode, returns `total`, `next_cursor` while there is more, compact summaries (`playbook_id`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `basis`, `evidence`, `version_label`, `updated_at`, `see_also`), and `local_guidance`; call `get_playbook` with a returned `playbook_id` to read one. `see_also` names up to 3 linked playbooks that may change the pick. `basis` says who tried it, on what product, how it was measured and when, or who suggested it (else see `evidence`). To recommend one, read it with `get_playbook`, then give its `basis`, which `assumptions` in its `analysis` the user's product may not meet (or that it meets them all), and what to try first. With `include_private` true, also returns `private_playbooks` metadata only; call `get_my_playbooks` with `private_playbook_id` for the full body.",
+        "local_description": "Search the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder). Read-only and spends no credits.\n\nCall `mode` `list` with `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), and `query` (or `project_id` / `context_override`); page with `cursor` and `limit`. The official tag catalog (`catalog`), topic overviews (`summary`), and official library live in the Quiet Winners cloud version; here those modes return no entries plus `local_guidance`.\n\nIn `list` mode, returns `total`, `next_cursor` while there is more, compact summaries (`playbook_id`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `basis`, `evidence`, `version_label`, `updated_at`, `see_also`), and `local_guidance`; call `get_playbook` with a returned `playbook_id` to read one. `see_also` names up to 3 linked ones that may change the pick. `basis` says who tried it, on what product, how it was measured and when, or who suggested it (else see `evidence`). `best_for` and `skip_if` are a judgment of whom it suits. To recommend one, read it with `get_playbook`, then give its `basis`, whether it suits this user and why, and what to try first. With `include_private` true, also returns `private_playbooks` metadata only; call `get_my_playbooks` with `private_playbook_id` for the full body.",
         "local_parameters": {
           "mode": "Lookup mode: `list` (default) searches the user's own playbook files. `catalog` and `summary` live in the Quiet Winners cloud version and return no entries on a self-hosted server.",
           "tags": "Optional list of up to 10 tag slugs matching tags already carried by the user's own playbooks (see `get_my_playbooks`).",
@@ -8435,7 +8435,7 @@
       "definition": {
         "name": "get_playbook",
         "title": "Read one or more founder playbooks",
-        "description": "Read the full Quiet Winners founder playbook for one `playbook_id`, or a batch of up to 10 shortlisted playbooks via `playbook_ids`, including structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), the playbooks it links to (`related_playbooks`), monthly stats, and site examples. Read-only and spends no credits.\n\nCall this only for the 1 to 5 playbooks shortlisted via `search_playbooks` for the current question; do not bulk-export the library. Pass `project_id` or `context_override` so site examples match the user's product and stage; `project_id` also filters returned `my_notes` (omit to see all personal notes with `project_name`).\n\nA playbook records what others tried. `basis` in `content` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it (when absent, `evidence` has the facts). The `assumptions` in its `analysis` say what has to be true of a product for the move to work. When you recommend one, give its `basis`, the assumption the user's product may not meet (or that it meets them all), and what to try first.\n\nHosted playbooks return structured `content`, monthly adoption/tracking `stats` (no causal win-rate claims), and `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free samples (`is_sample` true) open on any tier; other hosted playbooks need Pro or Max (`MEMBERSHIP_REQUIRED`). Signed-in users also get `my_version` (their copy and whether it is behind) and `invalidated_for_me` (an entry of theirs replaces or disproves it): advise from their copy and skip invalidated ones. Name versions to people by `version_label` (and `latest_version_label` on single reads).",
+        "description": "Read the full Quiet Winners founder playbook for one `playbook_id`, or a batch of up to 10 shortlisted playbooks via `playbook_ids`, including structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), the playbooks it links to (`related_playbooks`), monthly stats, and site examples. Read-only and spends no credits.\n\nCall this only for the 1 to 5 playbooks shortlisted via `search_playbooks` for the current question; do not bulk-export the library. Pass `project_id` or `context_override` so site examples match the user's product and stage; `project_id` also filters returned `my_notes` (omit to see all personal notes with `project_name`).\n\nA playbook records what others tried. `basis` in `content` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it (when absent, `evidence` has the facts). `best_for` and `skip_if` are a judgment of which products it suits, and which it does nothing for or works against. When you recommend one, give its `basis`, say whether it suits the user's product and why, and what to try first.\n\nHosted playbooks return structured `content`, monthly adoption/tracking `stats` (no causal win-rate claims), and `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free samples (`is_sample` true) open on any tier; other hosted playbooks need Pro or Max (`MEMBERSHIP_REQUIRED`). Signed-in users also get `my_version` (their copy and whether it is behind) and `invalidated_for_me` (an entry of theirs replaces or disproves it): advise from their copy and skip invalidated ones. Name versions to people by `version_label` (and `latest_version_label` on single reads).",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -8862,10 +8862,6 @@
                         "type": "object",
                         "additionalProperties": true
                       }
-                    },
-                    "analysis": {
-                      "type": "object",
-                      "additionalProperties": true
                     },
                     "flow": {
                       "type": "array",
@@ -9471,10 +9467,6 @@
                               "type": "object",
                               "additionalProperties": true
                             }
-                          },
-                          "analysis": {
-                            "type": "object",
-                            "additionalProperties": true
                           },
                           "flow": {
                             "type": "array",
@@ -10167,7 +10159,7 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "Read one Quiet Winners playbook from the user's local files on this self-hosted server by `playbook_id`, or a batch of up to 10 via `playbook_ids`, including its structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), and the playbooks it links to (`related_playbooks`). Read-only and spends no credits.\n\nCall this only for playbooks shortlisted via `search_playbooks` for the current question. `basis` in `content` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it (when absent, `evidence` has the facts). The `assumptions` in its `analysis` say what has to be true of a product for the move to work. When you recommend one, give its `basis`, the assumption the user's product may not meet (or that it meets them all), and what to try first.\n\nReads matching Markdown or YAML files from the local playbooks folder and returns `PLAYBOOK_NOT_FOUND` for any other id. Name versions to people by `version_label` (such as 2.1). Official playbooks, monthly stats, and site examples live in the Quiet Winners cloud version.",
+        "local_description": "Read one Quiet Winners playbook from the user's local files on this self-hosted server by `playbook_id`, or a batch of up to 10 via `playbook_ids`, including its structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), and the playbooks it links to (`related_playbooks`). Read-only and spends no credits.\n\nCall this only for playbooks shortlisted via `search_playbooks` for the current question. `basis` in `content` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it (when absent, `evidence` has the facts). `best_for` and `skip_if` are a judgment of which products it suits, and which it does nothing for or works against. When you recommend one, give its `basis`, say whether it suits the user's product and why, and what to try first.\n\nReads matching Markdown or YAML files from the local playbooks folder and returns `PLAYBOOK_NOT_FOUND` for any other id. Name versions to people by `version_label` (such as 2.1). Official playbooks, monthly stats, and site examples live in the Quiet Winners cloud version.",
         "local_parameters": {
           "include_examples": "Ignored on a self-hosted server: site examples and monthly stats live in the Quiet Winners cloud version, and a local playbook returns its own content only.",
           "version": "Not used on a self-hosted server: earlier versions of official playbooks live in the Quiet Winners cloud version."
@@ -11115,10 +11107,6 @@
                         "additionalProperties": true
                       }
                     },
-                    "analysis": {
-                      "type": "object",
-                      "additionalProperties": true
-                    },
                     "flow": {
                       "type": "array",
                       "items": {
@@ -11678,10 +11666,6 @@
                               "type": "object",
                               "additionalProperties": true
                             }
-                          },
-                          "analysis": {
-                            "type": "object",
-                            "additionalProperties": true
                           },
                           "flow": {
                             "type": "array",
@@ -12295,15 +12279,15 @@
                   "additionalProperties": false
                 },
                 "at_a_glance": {
-                  "description": "Who the playbook fits. `best_for` is required on `proven` entries and worth writing on the others; `skip_if` is optional on `tactic` and omitted on `claim_check`.",
+                  "description": "Which products the playbook suits and which it does not. On a `tactic` this is your own judgment, and the page marks it as one: think through what makes the move work and for which products that is missing or turned around, then write down where that led you. It may reach further than the cases in `proof`, but never tells a judgment as something a product did. `best_for` is required on `proven` entries and worth writing on the others; `skip_if` is optional on `tactic` and omitted on `claim_check`.",
                   "type": "object",
                   "properties": {
                     "best_for": {
-                      "description": "Short phrase naming the product or team it fits best (or who tends to hold the belief on a `claim_check`). It reaches no further than the cases in `proof`: name the kind of product and the situation they share. Without a case, it goes no further than what the source argues for.",
+                      "description": "One sentence naming the products and the situation it suits, with a few words on why where readers would not see it themselves (or who tends to hold the belief on a `claim_check`). On a playbook with `options`, who faces the decision.",
                       "type": "string"
                     },
                     "skip_if": {
-                      "description": "Optional short phrase naming who should skip this tactic.",
+                      "description": "Only when there are products the tactic does nothing for or works against: which they are, and what happens there, such as `Products in season, such as Christmas gifts: everyone bids for the same buyers, so ads only cost more`. Leave out a line that would fit any playbook. What nobody can start without goes in `content.how_to.prerequisites`, and what goes wrong along the way in the step's `caution`.",
                       "type": [
                         "string",
                         "null"
@@ -12351,31 +12335,6 @@
                     ],
                     "additionalProperties": false
                   }
-                },
-                "analysis": {
-                  "description": "Your own reading of a `tactic`, apart from what the sources say: what makes the move work, and what has to be true of a product for it to. The page marks it as analysis, and the status does not count it. Use the cases and common knowledge of how the thing works. Bring in no number, and no fact about a product, that the sources do not give. Omit on a `claim_check`.",
-                  "type": "object",
-                  "properties": {
-                    "mechanism": {
-                      "description": "The chain of cause and effect, link by link, in two to four sentences: what you do, who reacts and why, and how that moves the number. Omit when `why_it_works` already tells it in the source's own words.",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "assumptions": {
-                      "description": "Three to six conditions a reader can check against their own product. Ask of each link in that chain what has to be true for it to hold, such as `The companies that bid for your buyers cut their budgets in those weeks.` Where it turns around for some kind of product, say so in that line. Leave out what `conditions`, `prerequisites` or `best_for` already say. On a playbook with `options`, each line says which option it speaks for.",
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    }
-                  },
-                  "required": [
-                    "assumptions"
-                  ],
-                  "additionalProperties": false
                 },
                 "flow": {
                   "description": "Only when the source lays out a real multi-stage funnel or loop.",
@@ -14419,15 +14378,15 @@
                   "additionalProperties": false
                 },
                 "at_a_glance": {
-                  "description": "Audience fit (`best_for`, optional `skip_if`).",
+                  "description": "Which products it suits (`best_for`) and which it does not (optional `skip_if`): on a `tactic` your own judgment, which the page marks as one. See `content.at_a_glance` on `save_my_playbook`.",
                   "type": "object",
                   "properties": {
                     "best_for": {
-                      "description": "Short phrase naming who it fits best, reaching no further than the cases in `proof` or, without a case, than what the source argues for.",
+                      "description": "One sentence naming the products and the situation it suits.",
                       "type": "string"
                     },
                     "skip_if": {
-                      "description": "Optional short phrase naming who should skip it.",
+                      "description": "Only when there are products it does nothing for or works against: which they are, and what happens there.",
                       "type": [
                         "string",
                         "null"
@@ -14475,31 +14434,6 @@
                     ],
                     "additionalProperties": false
                   }
-                },
-                "analysis": {
-                  "description": "Your own reading of a `tactic`, which the page marks as analysis: what makes the move work, and what has to be true of a product for it to. See `content.analysis` on `save_my_playbook`.",
-                  "type": "object",
-                  "properties": {
-                    "mechanism": {
-                      "description": "The chain of cause and effect, link by link, in two to four sentences: what you do, who reacts and why, and how that moves the number. Omit when `why_it_works` already tells it.",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "assumptions": {
-                      "description": "Three to six conditions a reader can check against their own product. Ask of each link in that chain what has to be true for it to hold, such as `The companies that bid for your buyers cut their budgets in those weeks.` Where it turns around for some kind of product, say so in that line.",
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    }
-                  },
-                  "required": [
-                    "assumptions"
-                  ],
-                  "additionalProperties": false
                 },
                 "flow": {
                   "description": "Only when the source lays out a real multi-stage funnel or loop.",
@@ -15351,7 +15285,7 @@
                   "additionalProperties": false
                 },
                 "set_at_a_glance": {
-                  "description": "Optional replacement `at_a_glance` object (`best_for`, optional `skip_if`), or null to clear. Same fields as `content.at_a_glance`.",
+                  "description": "Replacement `at_a_glance` object, or null to clear. It replaces both fields, so send `best_for` along with `skip_if`. Same fields as `content.at_a_glance`.",
                   "type": [
                     "object",
                     "null"
@@ -15447,34 +15381,6 @@
                     ],
                     "additionalProperties": false
                   }
-                },
-                "set_analysis": {
-                  "description": "New `analysis`, or null to clear it. It replaces the whole of it, so send `mechanism` and every one of the `assumptions`. Written like `content.analysis`.",
-                  "type": [
-                    "object",
-                    "null"
-                  ],
-                  "properties": {
-                    "mechanism": {
-                      "description": "The chain of cause and effect, link by link, in two to four sentences: what you do, who reacts and why, and how that moves the number. Omit when `why_it_works` already tells it.",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "assumptions": {
-                      "description": "Three to six conditions a reader can check against their own product. Ask of each link in that chain what has to be true for it to hold, such as `The companies that bid for your buyers cut their budgets in those weeks.` Where it turns around for some kind of product, say so in that line.",
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    }
-                  },
-                  "required": [
-                    "assumptions"
-                  ],
-                  "additionalProperties": false
                 },
                 "set_flow": {
                   "description": "Only when the source lays out a real multi-stage funnel or loop (or null to remove). Same fields as `content.flow`.",
@@ -18075,18 +17981,18 @@
                   "additionalProperties": false
                 },
                 "set_at_a_glance": {
-                  "description": "Optional replacement `at_a_glance` object (`best_for`, optional `skip_if`), or null to clear.",
+                  "description": "Replacement `at_a_glance` object, or null to clear: which products the playbook suits and which it does not. On a tactic that is a judgment, which the page marks as one. It replaces both fields, so send `best_for` along with `skip_if`.",
                   "type": [
                     "object",
                     "null"
                   ],
                   "properties": {
                     "best_for": {
-                      "description": "Replacement short phrase naming who it fits best.",
+                      "description": "One sentence naming the products and the situation it suits.",
                       "type": "string"
                     },
                     "skip_if": {
-                      "description": "Optional replacement short phrase naming who should skip it, or null.",
+                      "description": "Only when there are products it does nothing for or works against: which they are, and what happens there. Null or left out clears it.",
                       "type": [
                         "string",
                         "null"
@@ -18140,34 +18046,6 @@
                     ],
                     "additionalProperties": false
                   }
-                },
-                "set_analysis": {
-                  "description": "The writer's own reading of a tactic, which the page marks as analysis: what makes the move work, and what has to be true of a product for it to. Write it when a tactic has none. Otherwise change only what goes against the source or a case, and any number or fact about a product that the sources do not give. It replaces the whole of it, so send `mechanism` and every one of the `assumptions`; null clears it.",
-                  "type": [
-                    "object",
-                    "null"
-                  ],
-                  "properties": {
-                    "mechanism": {
-                      "description": "The chain of cause and effect, link by link, in two to four sentences: what you do, who reacts and why, and how that moves the number. Omit when `why_it_works` already tells it in the source's own words.",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "assumptions": {
-                      "description": "Three to six conditions a reader can check against their own product. Ask of each link in that chain what has to be true for it to hold, such as `The companies that bid for your buyers cut their budgets in those weeks.` Where it turns around for some kind of product, say so in that line. On a playbook with `options`, each line says which option it speaks for.",
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    }
-                  },
-                  "required": [
-                    "assumptions"
-                  ],
-                  "additionalProperties": false
                 },
                 "set_flow": {
                   "description": "Optional replacement funnel or loop steps, or null to remove.",
@@ -19444,10 +19322,6 @@
                                   "type": "object",
                                   "additionalProperties": true
                                 }
-                              },
-                              "analysis": {
-                                "type": "object",
-                                "additionalProperties": true
                               },
                               "flow": {
                                 "type": "array",

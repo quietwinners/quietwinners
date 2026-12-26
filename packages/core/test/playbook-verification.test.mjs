@@ -839,15 +839,18 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     // On a choice, the step that tells which option suits a product is not taken out as something the source never said.
     assert.match(promptOf("q1"), /On a playbook with options, .* leave them in/i);
     assert.match(promptOf("q2"), /product.*On a playbook with options, does each case's option.*none ahead.*has no option: leave it that way/i);
-    assert.match(reviewerBriefMd, /reach no further than the cases.*are our own reading.*\(`q1`\).*only on a playbook with `options`, an `option`.*has no `option`, so leave it that way.*\(`q2`\)/i);
+    assert.match(reviewerBriefMd, /`title` and `summary` that reach no further than the cases.*are our own reading.*\(`q1`\).*only on a playbook with `options`, an `option`.*has no `option`, so leave it that way.*\(`q2`\)/i);
     // The sentence readers see next to the status is read against the cases too (q2), and written when there is none.
     assert.match(promptOf("q2"), /Does basis, .* tell of the same products as the cases.*how many went which way.*Write it when the draft has none/i);
     assert.match(reviewerBriefMd, /`basis`, .*tells of the same products as the cases.*write it when the draft has none.*`patch\.set_basis` \(`q2`\)/i);
-    assert.match(PLAYBOOK_REVIEW_CHECKLIST.method.join(" "), /filled in when the draft lacks them: a case's product.*basis, and, on a tactic, analysis\./i);
-    // The writer's own reading of what a move depends on stays, though no source says it (q3), and q1 leaves it to q3.
-    assert.match(promptOf("q1"), /prerequisites the source never mentioned\? \(What the move depends on belongs in analysis, which q3 checks\.\)/i);
-    assert.match(promptOf("q3"), /analysis is the writer's own reading.*Never take a point out or weaken it because the source does not say it.*a number or a fact about a product that the sources do not give.*link of the chain.*when the draft has none/i);
-    assert.match(reviewerBriefMd, /never take a point out or weaken it because the source does not say it.*Where the draft has none, work it out with `patch\.set_analysis`.*\(`q3`\)/i);
+    assert.match(PLAYBOOK_REVIEW_CHECKLIST.method.join(" "), /filled in when the draft lacks them: a case's product.*and basis\./i);
+    // Which products a tactic suits is a judgment (q1): it stays though no source says it, unless it goes against
+    // one, and gains what is plainly missing, but never a line for the sake of having one.
+    assert.match(promptOf("q1"), /best_for and skip_if are a judgment, not evidence.*never take a point out or weaken it because no source says it.*go against the source or a case.*as something a product did.*plainly turns around.*Add it.*Take out a line that would fit any playbook, and add none/i);
+    assert.doesNotMatch(promptOf("q1"), /the summary, or best_for reach/i);
+    assert.match(reviewerBriefMd, /go over `best_for` and `skip_if` as part of `q1`.*never take a point out or weaken it because no source says it/i);
+    assert.match(reviewerBriefMd, /take out a line that would fit any playbook.*never add one for the sake of having it/i);
+    for (const text of [reviewerBriefMd, PLAYBOOK_REVIEW_CHECKLIST.method.join(" ")]) assert.match(text, /set_at_a_glance`? \(?(?:it )?replaces/i);
     assert.match(reviewerBriefMd, /Completing older entries.*you are the first to check them/i);
     assert.equal(PLAYBOOK_REVIEW_CHECKLIST.questions.length, 9);
     assert.match(q4.prompt, /formula or calculation/i);

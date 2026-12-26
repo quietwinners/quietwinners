@@ -224,14 +224,7 @@ export function renderPlaybookMarkdown(
   const flowList = Array.isArray(content?.flow)
     ? content.flow.filter((step) => Boolean(safeText(step?.label)))
     : [];
-  const mechanism = safeText(content?.analysis?.mechanism);
-  const assumptions = safeStringList(content?.analysis?.assumptions);
-  if (assumptions.length > 0) {
-    lines.push("## What it depends on", "", "Analysis: hold each one against your own product.", "");
-    for (const line of assumptions) lines.push(`- ${safeInlineMarkdown(line)}`);
-    lines.push("");
-  }
-  if (whyItWorks.length > 0 || mechanism || flowList.length > 0) {
+  if (whyItWorks.length > 0 || flowList.length > 0) {
     lines.push("## Why it works");
     lines.push("");
     for (const para of whyItWorks) {
@@ -247,7 +240,6 @@ export function renderPlaybookMarkdown(
       }
     }
     if (whyQuotes.length > 0) lines.push("");
-    if (mechanism) lines.push(`**Analysis:** ${escapeRawHtmlInMultilineMarkdown(mechanism)}`, "");
     if (flowList.length > 0) {
       lines.push(
         flowList

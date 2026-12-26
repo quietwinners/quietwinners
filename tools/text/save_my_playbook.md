@@ -120,15 +120,15 @@ Time until meaningful results appear: `short_term` (under 2 weeks), `mid_term` (
 
 ### content.at_a_glance
 
-Who the playbook fits. `best_for` is required on `proven` entries and worth writing on the others; `skip_if` is optional on `tactic` and omitted on `claim_check`.
+Which products the playbook suits and which it does not. On a `tactic` this is your own judgment, and the page marks it as one: think through what makes the move work and for which products that is missing or turned around, then write down where that led you. It may reach further than the cases in `proof`, but never tells a judgment as something a product did. `best_for` is required on `proven` entries and worth writing on the others; `skip_if` is optional on `tactic` and omitted on `claim_check`.
 
 ### content.at_a_glance.best_for
 
-Short phrase naming the product or team it fits best (or who tends to hold the belief on a `claim_check`). It reaches no further than the cases in `proof`: name the kind of product and the situation they share. Without a case, it goes no further than what the source argues for.
+One sentence naming the products and the situation it suits, with a few words on why where readers would not see it themselves (or who tends to hold the belief on a `claim_check`). On a playbook with `options`, who faces the decision.
 
 ### content.at_a_glance.skip_if
 
-Optional short phrase naming who should skip this tactic.
+Only when there are products the tactic does nothing for or works against: which they are, and what happens there, such as `Products in season, such as Christmas gifts: everyone bids for the same buyers, so ads only cost more`. Leave out a line that would fit any playbook. What nobody can start without goes in `content.how_to.prerequisites`, and what goes wrong along the way in the step's `caution`.
 
 ### content.basis
 
@@ -141,18 +141,6 @@ Only the reason the source itself gives. Omit when the source does not explain w
 ### content.why_it_works_quotes
 
 Required on `proven` entries whenever `why_it_works` is present. Same fields as `content.proof[].quotes`.
-
-### content.analysis
-
-Your own reading of a `tactic`, apart from what the sources say: what makes the move work, and what has to be true of a product for it to. The page marks it as analysis, and the status does not count it. Use the cases and common knowledge of how the thing works. Bring in no number, and no fact about a product, that the sources do not give. Omit on a `claim_check`.
-
-### content.analysis.mechanism
-
-The chain of cause and effect, link by link, in two to four sentences: what you do, who reacts and why, and how that moves the number. Omit when `why_it_works` already tells it in the source's own words.
-
-### content.analysis.assumptions
-
-Three to six conditions a reader can check against their own product. Ask of each link in that chain what has to be true for it to hold, such as `The companies that bid for your buyers cut their budgets in those weeks.` Where it turns around for some kind of product, say so in that line. Leave out what `conditions`, `prerequisites` or `best_for` already say. On a playbook with `options`, each line says which option it speaks for.
 
 ### content.flow
 

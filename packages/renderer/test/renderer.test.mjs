@@ -514,6 +514,44 @@ test("the single playbook page says how far it is proven and where that comes fr
   assert.equal(row(summaryOnly), "From experience Example Puzzle does this.");
 });
 
+test("the overview says which products a tactic suits and which not, and once that this is a judgment", () => {
+  const note = "Who it suits is a judgment: check it against your own product";
+  const page = (at_a_glance, over = {}) =>
+    renderPlaybook({ playbook: PLAYBOOK_SUMMARY, detail: { content: buildStructuredPlaybookContent({ at_a_glance, ...over }) } });
+  const fact = (html, key) => new RegExp(`data-fact="${key}"><dt>([^<]*)</dt><dd>(.*?)</dd>`).exec(html)?.slice(1).map((part) => visibleText(part).replace(/\s+/g, " ").trim());
+  const notes = (html) => html.split('class="qw-pb-fit-note"').length - 1;
+  const best = "Products that have little to do with [Christmas](R1)";
+  const skip = "Christmas gifts: ads only cost more";
+
+  const both = page({ best_for: best, skip_if: skip });
+  assertOrder(both, ['data-fact="best-for"', 'data-fact="skip-if"', 'data-fact="time"', 'data-fact="evidence"']);
+  assert.deepEqual(fact(both, "best-for"), ["Best for", "Products that have little to do with Christmas"]);
+  assert.match(both, /data-fact="skip-if"><dt>Not for<\/dt><dd>Christmas gifts: ads only cost more<p class="qw-pb-fit-note">Who it suits is a judgment: check it against your own product<\/p><\/dd>/);
+  assert.equal(notes(both), 1);
+  // A link to a source works there as it does in the rest of the text.
+  assert.match(both, /data-fact="best-for"><dt>Best for<\/dt><dd>[^<]*<a[^>]*href="https:\/\/safe-source\.example\/converter-analysis"/);
+
+  // Nobody to warn off: no row for it, and the note goes below the one there is.
+  for (const glance of [{ best_for: skip }, { best_for: skip, skip_if: "  " }]) {
+    const one = page(glance);
+    assert.equal(fact(one, "skip-if"), undefined);
+    assert.match(one, new RegExp(`data-fact="best-for"><dt>Best for</dt><dd>${skip}<p class="qw-pb-fit-note">${note}</p></dd>`));
+    assert.equal(notes(one), 1);
+  }
+  assert.equal(/data-fact="(?:best-for|skip-if)"|qw-pb-fit-note/.test(page({})), false);
+  // Before the full text is open, the summary has both.
+  const summaryOnly = renderPlaybook({ playbook: { ...PLAYBOOK_SUMMARY, atAGlance: { best_for: "Invoicing tools", skip_if: skip } } });
+  assert.deepEqual([fact(summaryOnly, "best-for"), notes(summaryOnly)], [["Best for", "Invoicing tools"], 1]);
+  assert.equal(fact(summaryOnly, "skip-if")[0], "Not for");
+  // A claim check has nothing to carry over to another product.
+  const claim = page({ best_for: "Teams that report page views" }, { entry_kind: "claim_check", claim_verdict: { statement: "Longer is better.", verdict: "contradicted", reasoning: "It is not." } });
+  assert.equal(/data-fact="(?:best-for|skip-if)"/.test(claim) || notes(claim) > 0, false);
+  const keys = ["bestFor", "skipIf", "note"].map((key) => `workspace.playbooks.atAGlance.${key}`);
+  for (const [locale, messages] of Object.entries(RENDERER_LOCALES)) {
+    assert.equal(new Set(keys.map((key) => messages[key]).filter(Boolean)).size, keys.length, locale);
+  }
+});
+
 test("every language names the four statuses, each in its own words", () => {
   const keys = Object.keys(STATUS_PILLS).map((status) => `workspace.playbooks.knowledgeStatus.${status}`);
   for (const [locale, messages] of Object.entries(RENDERER_LOCALES)) {
@@ -569,6 +607,7 @@ test("PlaybookCardView draws a tactic as overview, body and closing, with materi
     "Single-Purpose Free Tool Pages</h1>",
     'class="qw-pb-lead"',
     'data-fact="best-for"',
+    'data-fact="skip-if"',
     'data-fact="time"',
     'data-section-kind="my-runs"',
     'data-section-kind="why"',
@@ -584,9 +623,9 @@ test("PlaybookCardView draws a tactic as overview, body and closing, with materi
   assert.match(html, /href="\/playbooks"/);
   assert.match(html, /data-export-btn="yaml"/);
 
-  // Who it is not for and what it takes stay in the data, for assistants and the list filters.
-  assert.doesNotMatch(html, /data-fact="(?:not-for|requirements)"/);
-  assert.doesNotMatch(visibleText(html), /heavy server GPUs|Zero budget|1-2 weeks build/);
+  // What it takes stays in the data, for assistants and the list filters.
+  assert.doesNotMatch(html, /data-fact="requirements"/);
+  assert.doesNotMatch(visibleText(html), /Zero budget|1-2 weeks build/);
   assert.match(html, /data-fact="time"><dt>Time to results<\/dt><dd>2 weeks to 3 months<\/dd>/);
   assert.equal(visibleText(html).includes("Solo"), false);
 
@@ -914,44 +953,6 @@ test("what to do before a playbook and after it goes ahead of the text, the rest
   // With nothing left for the end, the closing part has no such section.
   const aheadOnly = page([{ id: "pb_first", why, relation: "prerequisite" }]);
   assert.equal(aheadOnly.includes('data-section-kind="related"'), false);
-});
-
-test("what a playbook depends on is in the overview, said to be analysis, and apart from the source's own reason", () => {
-  const analysis = {
-    mechanism: "A fuller list has more to search.",
-    assumptions: ["People come to look something up.", "[The list](R1) grows by itself."],
-  };
-  const page = (over, playbook = {}) =>
-    renderPlaybook({
-      playbook: { ...PLAYBOOK_SUMMARY, ...playbook },
-      detail: { content: buildStructuredPlaybookContent({ analysis, flow: undefined, ...over }) },
-    });
-  const html = page({ why_it_works: ["The post says so."], why_it_works_quotes: undefined });
-  assertOrder(html, [
-    'data-fact="evidence"',
-    'data-fact="depends"><dt>What it depends on</dt>',
-    "Analysis: check each one against your product",
-    "People come to look something up.",
-    'data-section-kind="why"',
-    "The post says so.",
-    'data-subsection="analysis"><strong>Analysis</strong>',
-    "A fuller list has more to search.",
-    'data-section-kind="examples"',
-  ]);
-  // Links to a source work in it as they do elsewhere in the text.
-  assert.match(html, /<li><a[^>]*href="https:\/\/safe-source\.example\/converter-analysis"[^>]*>The list<\/a> grows by itself\.<\/li>/);
-
-  // Without a reason from the source, the section holds the analysis alone; without either there is none.
-  assert.match(page({ why_it_works: [] }), /data-section-kind="why"><h2[^>]*>Why it works<\/h2><p [^>]*data-subsection="analysis"/);
-  const bare = page({ why_it_works: [], analysis: undefined });
-  assert.equal(/data-section-kind="why"|data-fact="depends"/.test(bare), false);
-
-  // A claim check has no move to analyze.
-  const claim = page(
-    { entry_kind: "claim_check", claim_verdict: { statement: "Longer is better.", verdict: "contradicted", reasoning: "It is not." } },
-    { entryKind: "claim_check" },
-  );
-  assert.equal(/data-fact="depends"|data-subsection="analysis"/.test(claim), false);
 });
 
 test("PlaybookCardView escapes untrusted text, drops unsafe links, and keeps its styles and wording clean", () => {
@@ -1450,9 +1451,8 @@ test("PlaybookCardView renders the year of a case, caveats, text-fragment quote 
     });
     assert.match(html, /data-conflict-side="a"[\s\S]*Showing prices directly on cards[\s\S]*data-conflict-side="b"[\s\S]*Hiding card prices until click/, status);
   }
-  // 10. Never shows skip_if or dismissive boilerplate
+  // 10. Never shows dismissive boilerplate
   const plainEn = visibleText(htmlEn);
-  assert.equal(plainEn.includes("Single flat-price products"), false);
   assert.equal(/no evidence|for reference only/i.test(plainEn), false);
 
   // Verify all 7 supported locales render cleanly without missing keys, raw placeholders, or em-dashes

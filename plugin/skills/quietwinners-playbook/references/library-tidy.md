@@ -12,13 +12,13 @@ Use this when the user asks to tidy up, merge, or go through their playbooks. It
 
 Look for groups by title and summary, then open every entry of a group in full before deciding. For each pair ask: is it the same move? Could a builder do both at the same time? If so, does one change how the other is used?
 
-Go by what the entries rest on, the `product` of each case and `analysis`, more than by how they are worded:
+Go by what the entries have people do and why that works, more than by how they are worded. The cases with their `product`, `why_it_works`, `best_for` and `skip_if` tell you:
 
-- The same chain of cause and effect, resting on the same assumptions, is the same move.
-- The same move with opposite results usually means that an assumption holds for one product and not for the other. That is one entry with both results, and `analysis` says what sets the two apart.
-- Entries that solve one problem through different chains are different moves.
+- The same thing done, working for the same reason, is the same move.
+- The same move with opposite results usually means that the reason holds for one product and not for the other. That is one entry with both results, and `best_for` and `skip_if` say which products are on which side.
+- Entries that solve one problem for different reasons are different moves.
 
-An entry with no `basis` in the list, unless it is a quick idea of the user's own, was saved before its evidence and `analysis` were written down. Complete the entries of a group before you compare them: check them against their sources ([reviewer-brief.md](reviewer-brief.md)), which corrects them and fills in what is missing. The rest of the library can stay as it is. Where the sources can no longer be read, compare what there is.
+An entry with no `basis` in the list, unless it is a quick idea of the user's own, was saved before its evidence was written down. Complete the entries of a group before you compare them: check them against their sources ([reviewer-brief.md](reviewer-brief.md)), which corrects them and fills in what is missing. The rest of the library can stay as it is. Where the sources can no longer be read, compare what there is.
 
 | What you find | What to do with it |
 |---|---|
@@ -30,7 +30,7 @@ An entry with no `basis` in the list, unless it is a quick idea of the user's ow
 | Only the tag in common | Leave them alone |
 
 - What you move keeps its quotes word for word and gets the next free `ref` in the entry it joins. Everything else is written in the language that entry is in.
-- Write `basis` and `analysis` again for a merged entry: every product it now holds, and what they show together about each assumption.
+- Write `basis` again for a merged entry, to tell of every product it now holds, and go over `best_for` and `skip_if` with all the cases side by side: one that went the other way often shows whom the move does not suit.
 - Leave out a case the kept entry already has. When a merged entry would run over the size limit, keep the cases that add a product or a result.
 - Before you mark an entry replaced, copy the user's own `my_notes` from it to the one you keep (`save_my_playbook`, `action` `note`). Where a project is `testing` or `working` with the replaced one, log the same state for the one you keep (`save_my_project`, `append_logs`), since it does not move by itself, and say so in the table.
 

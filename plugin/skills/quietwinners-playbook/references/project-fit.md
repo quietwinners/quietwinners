@@ -6,8 +6,8 @@ A playbook says what others tried and on what product. Whether it fits does not 
 
 ## Work it out
 
-1. **What makes it work.** Read `why_it_works`, which is the source's reason, and `analysis.mechanism`, which is the playbook's own. When it has neither, work it out from the cases and say that it is your reading.
-2. **What has to be true for that.** Start from `analysis.assumptions`. Add only what this user's product brings up on top, from the cases (`product`, how it charges, what people had just done, how much traffic it had), `skip_if`, `conditions`, `prerequisites`, each step's `caution`, and `sources[].note`. When the playbook has no `analysis`, list the conditions yourself, usually three to six. On an entry of the user's own, offer to keep them there (`patch.set_analysis`), without anything about their product.
+1. **What makes it work.** Take the reason from `why_it_works`. When the source gives none, work it out from the cases and say that it is your reading.
+2. **What has to be true for that.** Start from `best_for` and `skip_if`: the playbook's own judgment of which products it suits, and which it does nothing for or works against. Whoever wrote it did not have this product in mind, so go on to the conditions that decide it here. Read them off the cases (`product`, how it charges, what people had just done, how much traffic it had), `conditions`, `prerequisites`, each step's `caution`, and `sources[].note`.
 3. **Check each one against the user's product**: met, not met, or not known. Look up what you can (`get_my_projects`, the workspace, their site, their own numbers) and ask one short question about what is left and matters. Never guess.
 4. **Look at it from three sides**, and keep what changes the answer:
    - *The product*: where it would sit, what it interrupts, what it clashes with.
@@ -18,7 +18,9 @@ A playbook says what others tried and on what product. Whether it fits does not 
 
 A read also brings the playbooks it links to (`related_playbooks`). Look at them before you answer: one may have to come first (`relation` `prerequisite`), or change how this one is used.
 
-On a playbook about a choice (`options`), each assumption speaks for one of them: the ones that hold for this product say which to try first. The option with more cases is not the better one for this product.
+On a playbook about a choice (`options`), the first step says which option suits whom. Go by it and by the conditions to say which to try first. The option with more cases is not the better one for this product.
+
+When you find a kind of product that a playbook of the user's own works against and that its `skip_if` leaves out, offer to add it (`patch.set_at_a_glance`), without anything about their product.
 
 Answer in that order, in plain words: the verdict, the conditions one line each with where they stand, then the test. Leave the names of fields and ratings out. The rating belongs to this user's product, so it never goes into the playbook itself.
 
@@ -27,7 +29,7 @@ Answer in that order, in plain words: the verdict, the conditions one line each 
 Say three things with every one you name, without being asked, in a sentence or two:
 
 - **where its evidence comes from**: `basis`, put into the user's language. When it has none, say the same from the facts in `evidence`: who tried it, on what product, how it was measured and when;
-- **which of its assumptions the user's product may not meet** (`analysis`), or that it meets them all;
+- **whether it suits the user's product, and why**: which side of `best_for` and `skip_if` it is on, and the condition it may not meet, or that it meets them all;
 - **what to try first**.
 
 Example, to the maker of an invoicing tool: `Put a working calculator on the landing page. Example Calc, a freelance invoicing app, says its organic sign-ups rose 34% in six weeks. It already had 40,000 newsletter readers to send there, and you start from search alone, so begin with one calculator for the query you already rank for and give it a month.`

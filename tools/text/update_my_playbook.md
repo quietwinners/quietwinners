@@ -112,15 +112,15 @@ Time to results.
 
 ### content.at_a_glance
 
-Audience fit (`best_for`, optional `skip_if`).
+Which products it suits (`best_for`) and which it does not (optional `skip_if`): on a `tactic` your own judgment, which the page marks as one. See `content.at_a_glance` on `save_my_playbook`.
 
 ### content.at_a_glance.best_for
 
-Short phrase naming who it fits best, reaching no further than the cases in `proof` or, without a case, than what the source argues for.
+One sentence naming the products and the situation it suits.
 
 ### content.at_a_glance.skip_if
 
-Optional short phrase naming who should skip it.
+Only when there are products it does nothing for or works against: which they are, and what happens there.
 
 ### content.basis
 
@@ -133,18 +133,6 @@ Only the reason the source itself gives. Omit when the source does not explain w
 ### content.why_it_works_quotes
 
 Required on `proven` entries whenever `why_it_works` is present. Same fields as `content.proof[].quotes`.
-
-### content.analysis
-
-Your own reading of a `tactic`, which the page marks as analysis: what makes the move work, and what has to be true of a product for it to. See `content.analysis` on `save_my_playbook`.
-
-### content.analysis.mechanism
-
-The chain of cause and effect, link by link, in two to four sentences: what you do, who reacts and why, and how that moves the number. Omit when `why_it_works` already tells it.
-
-### content.analysis.assumptions
-
-Three to six conditions a reader can check against their own product. Ask of each link in that chain what has to be true for it to hold, such as `The companies that bid for your buyers cut their budgets in those weeks.` Where it turns around for some kind of product, say so in that line.
 
 ### content.flow
 
@@ -520,7 +508,7 @@ Optional replacement conditions object (`budget`, `cadence`, `team_size`, `time_
 
 ### patch.set_at_a_glance
 
-Optional replacement `at_a_glance` object (`best_for`, optional `skip_if`), or null to clear. Same fields as `content.at_a_glance`.
+Replacement `at_a_glance` object, or null to clear. It replaces both fields, so send `best_for` along with `skip_if`. Same fields as `content.at_a_glance`.
 
 ### patch.set_basis
 
@@ -541,18 +529,6 @@ New verbatim quotes to append to `why_it_works_quotes` (required when appending 
 ### patch.set_why_it_works_quotes
 
 Required on `proven` entries whenever `why_it_works` is present (replacement list, or null to clear when `why_it_works` is empty). Same fields as `content.why_it_works_quotes`.
-
-### patch.set_analysis
-
-New `analysis`, or null to clear it. It replaces the whole of it, so send `mechanism` and every one of the `assumptions`. Written like `content.analysis`.
-
-### patch.set_analysis.mechanism
-
-The chain of cause and effect, link by link, in two to four sentences: what you do, who reacts and why, and how that moves the number. Omit when `why_it_works` already tells it.
-
-### patch.set_analysis.assumptions
-
-Three to six conditions a reader can check against their own product. Ask of each link in that chain what has to be true for it to hold, such as `The companies that bid for your buyers cut their budgets in those weeks.` Where it turns around for some kind of product, say so in that line.
 
 ### patch.set_flow
 

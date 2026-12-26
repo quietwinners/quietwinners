@@ -26,9 +26,8 @@ Ask whether a builder could do both at the same time, for the same people.
 | `proof` | One case per product. `product` says what it is, `option` names the way it went with, and `outcome` says how that went (see below) |
 | `comparison_table` | From two products with a result on, one row each: the product, what it is, the way it went with, the result |
 | `basis` | Every product that reported a result, whichever way it went, and how each was measured |
-| `at_a_glance` | `best_for` names the kind of product in the cases and the decision it faces, such as `Subscription apps deciding where the paywall goes`. Which way suits whom belongs in the steps |
-| `analysis` | What decides which way does better, drawn from what sets the cases apart (quote what each case says about its users). `mechanism` says why, and each line of `assumptions` is one condition with the option it speaks for |
-| `how_to.steps` | First, how readers find out which of those conditions holds for their users: what to ask them, or where to look. Then the smallest test of it: what to change, which number to watch, when to stop |
+| `at_a_glance` | `best_for` names who faces the decision, such as `Subscription apps deciding where the paywall goes`. Which way suits whom is in the first step, so leave it out here |
+| `how_to.steps` | First, which way suits which product, and how readers find out which one theirs is: what to ask their users, or where to look. Draw it from what sets the cases apart (quote what each case says about its users). It is your own reading, so never tell it as something a source found. Then the smallest test of it: what to change, which number to watch, when to stop |
 
 The status goes by the strongest result on record, whichever way it favors.
 
@@ -56,14 +55,6 @@ Never tell a way that is only in use as one that did better.
   "conditions": { "budget": "zero_budget", "cadence": "one_off", "team_size": "solo", "time_to_results": "mid_term" },
   "at_a_glance": { "best_for": "Subscription apps deciding where the paywall goes" },
   "basis": "Example Ski, a ski tracking app, ran a controlled test in 2026, and Example Puzzle, a daily word game, reported its own numbers the same year.",
-  "analysis": {
-    "mechanism": "People pay once they expect the app to do what they came for. Someone who installs it for a job they already have expects that before opening it. Someone who came to look around has to see it work first.",
-    "assumptions": [
-      "New users install it for a job they already have, like a trip the next day: ask before the first use.",
-      "New users come to see what it is, sent by a friend or an ad: ask after the first use.",
-      "The first use shows what the app is worth. When that takes days, asking after the first use comes too early as well: ask after the first week instead."
-    ]
-  },
   "options": [
     { "id": "before", "label": "Before the first use" },
     { "id": "after", "label": "After the first use" }
@@ -104,7 +95,7 @@ Never tell a way that is only in use as one that did better.
     "steps": [
       {
         "title": "Find out why new users install the app",
-        "detail": "Ask ten of them, or read the store searches that brought them. A job they have to do now speaks for asking before, curiosity for asking after."
+        "detail": "Ask ten of them, or read the store searches that brought them. If they come for a job they already have, like a trip the next day, ask before the first use. If they come to see what it is, let them use it first."
       },
       {
         "title": "Show half of new users the paywall in the other place",

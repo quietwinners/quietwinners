@@ -158,15 +158,15 @@ Time to results, or null.
 
 ### patch.set_at_a_glance
 
-Optional replacement `at_a_glance` object (`best_for`, optional `skip_if`), or null to clear.
+Replacement `at_a_glance` object, or null to clear: which products the playbook suits and which it does not. On a tactic that is a judgment, which the page marks as one. It replaces both fields, so send `best_for` along with `skip_if`.
 
 ### patch.set_at_a_glance.best_for
 
-Replacement short phrase naming who it fits best.
+One sentence naming the products and the situation it suits.
 
 ### patch.set_at_a_glance.skip_if
 
-Optional replacement short phrase naming who should skip it, or null.
+Only when there are products it does nothing for or works against: which they are, and what happens there. Null or left out clears it.
 
 ### patch.set_basis
 
@@ -179,18 +179,6 @@ Replacement list of source-backed reasons (`[]` with `set_why_it_works_quotes` n
 ### patch.set_why_it_works_quotes
 
 Replacement list of verbatim quotes backing `why_it_works`, or null to clear when `why_it_works` is empty. Same fields as `patch.set_proof[].quotes`.
-
-### patch.set_analysis
-
-The writer's own reading of a tactic, which the page marks as analysis: what makes the move work, and what has to be true of a product for it to. Write it when a tactic has none. Otherwise change only what goes against the source or a case, and any number or fact about a product that the sources do not give. It replaces the whole of it, so send `mechanism` and every one of the `assumptions`; null clears it.
-
-### patch.set_analysis.mechanism
-
-The chain of cause and effect, link by link, in two to four sentences: what you do, who reacts and why, and how that moves the number. Omit when `why_it_works` already tells it in the source's own words.
-
-### patch.set_analysis.assumptions
-
-Three to six conditions a reader can check against their own product. Ask of each link in that chain what has to be true for it to hold, such as `The companies that bid for your buyers cut their budgets in those weeks.` Where it turns around for some kind of product, say so in that line. On a playbook with `options`, each line says which option it speaks for.
 
 ### patch.set_flow
 

@@ -15,7 +15,7 @@ Run it when an entry shows `behind` `true` (the audit lists these in `upstream_b
    - `wording`: nothing to merge.
    - `addition`: new evidence, examples or steps, results that point the other way included. Bring them in; they rarely conflict.
    - `correction`: an earlier point does not hold where it was said to hold. First find every part of the copy that relies on it, and fix or remove it.
-   - `scope`: who it fits changed. Recheck the copy's `conditions`, `skip_if` and `applies_to`. When the playbook became one about a choice (`options`), also reread the copy's title, summary and steps: what it tells the user to do is now one of the options.
+   - `scope`: who it fits changed. Recheck the copy's `conditions`, `best_for`, `skip_if` and `applies_to`. When the playbook became one about a choice (`options`), also reread the copy's title, summary and steps: what it tells the user to do is now one of the options.
 2. Read three versions:
    - the official base: `get_playbook` with `version` set to `upstream.version`;
    - the current official version: `get_playbook` without `version`;
