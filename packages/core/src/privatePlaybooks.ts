@@ -103,6 +103,7 @@ export interface PrivatePlaybookSearchHit {
   knowledge_status: PlaybookKnowledgeStatus;
   conditions: PlaybookConditions;
   best_for: string | null;
+  skip_if: string | null;
   basis: string | null;
   evidence?: PlaybookEvidence;
   source_urls: string[];
@@ -306,6 +307,7 @@ export function toPrivatePlaybookSearchHit(
     | "knowledgeStatus"
     | "conditions"
     | "bestFor"
+    | "skipIf"
     | "basis"
     | "evidence"
     | "sourceUrls"
@@ -325,6 +327,7 @@ export function toPrivatePlaybookSearchHit(
     knowledge_status: item.knowledgeStatus,
     conditions: { ...item.conditions },
     best_for: item.bestFor,
+    skip_if: item.skipIf,
     basis: item.basis ?? null,
     ...(item.evidence ? { evidence: item.evidence } : {}),
     source_urls: [...item.sourceUrls],

@@ -1332,6 +1332,7 @@ describe("contract 1.7.0 structured private playbooks", () => {
               time_to_results: "mid_term",
             },
             best_for: "B2B SaaS with known incumbent competitors",
+            skip_if: "Zero competitor search demand",
             source_urls: ["https://example.com/blog/comparison-pages"],
             related_ids: [],
             version_label: "1.0",

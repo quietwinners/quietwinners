@@ -107,6 +107,18 @@ describe("where the evidence of a playbook comes from, over the tools", () => {
     for (const key of ["basis", "evidence"]) assert.equal(key in mine(dedup.playbooks), false, "the short list for duplicates stays short");
   });
 
+  it("says in every list and search which products a playbook suits and which not", async () => {
+    const at_a_glance = { best_for: "Tools for businesses", skip_if: "Products in season, such as gifts: ads only cost more" };
+    const id = await save("Keep ads on over the holidays", { ...PLAIN, at_a_glance });
+    const mine = (value) => value.find((item) => item.private_playbook_id === id);
+    const says = ({ best_for, skip_if }) => ({ best_for, skip_if });
+    assert.deepEqual(says(mine((await call("get_my_playbooks", {})).playbooks)), at_a_glance);
+    assert.deepEqual(says((await call("get_my_playbooks", { private_playbook_id: id })).playbook), at_a_glance);
+    const search = (over) => call("search_playbooks", { mode: "list", query: "holidays", ...over });
+    assert.deepEqual(says(mine((await search({ include_private: true })).private_playbooks)), at_a_glance);
+    assert.deepEqual((await search()).playbooks.map(says), [at_a_glance]);
+  });
+
   it("reminds whoever changes the cases that the sentence was left as it was, and saves all the same", async () => {
     const basisWarnings = (value) => value.quality_report.warnings.filter((issue) => issue.path === "content.basis").map((issue) => issue.code);
     const saved = await call("save_my_playbook", { action: "create", title: "Ask for an account late", summary: "Late.", content: PLAIN });

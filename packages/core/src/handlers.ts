@@ -3715,6 +3715,7 @@ function formatPrivatePlaybookSummary(
     knowledge_status: item.knowledgeStatus,
     conditions: { ...item.conditions },
     best_for: item.bestFor,
+    skip_if: item.skipIf,
     basis: item.basis ?? null,
     evidence: item.evidence,
     applies_to: item.appliesTo,
