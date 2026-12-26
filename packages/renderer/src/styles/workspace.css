@@ -2168,8 +2168,9 @@
   margin: 0 0 2px;
 }
 
+/* A numbered list keeps its own 18px below a paragraph; a single step sits closer to what it needs */
 .qw-ui .qw-pb-need {
-  margin-bottom: 18px;
+  margin-bottom: 12px;
 }
 
 .qw-ui .qw-pb-steps > .qw-pb-item-row-marked + .qw-pb-item-row-marked {

@@ -413,6 +413,9 @@ export function PlaybookDetailBody({
   const hasFlatParts = Boolean(
     flat.mechanism || flat.prerequisites.length || flat.steps.length || flat.boundaries.length || flat.risks,
   );
+  const flatNumbered = flat.steps.length > 1;
+  const FlatListTag = flatNumbered ? "ol" : "div";
+  const FlatItemTag = flatNumbered ? "li" : "div";
 
   const safeBackHref = sanitizeRendererHref(backHref, false);
   const showTopBar = Boolean(!hideTopLine && (railTopSlot || safeBackHref || headerActionsSlot));
@@ -649,26 +652,32 @@ export function PlaybookDetailBody({
                       {flat.prerequisites.join(t("workspace.playbooks.listSeparator"))}
                     </p>
                   ) : null}
-                  <ol className="qw-pb-marked-list qw-pb-steps">
+                  <FlatListTag className={joinClasses(flatNumbered && "qw-pb-marked-list", "qw-pb-steps")}>
                     {flat.steps.map((step, idx) => (
-                      <li
+                      <FlatItemTag
                         key={`flat-step-${idx}`}
-                        className={flat.steps.length > 1 ? "qw-pb-item-row-marked" : undefined}
+                        className={flatNumbered ? "qw-pb-item-row-marked" : undefined}
                       >
-                        {flat.steps.length > 1 ? (
+                        {flatNumbered ? (
                           <span className="qw-pb-marker" aria-hidden="true">
                             {idx + 1}
                           </span>
                         ) : null}
                         <div className="qw-pb-item-content">
-                          <StepTag className="qw-pb-step-title">{step.title}</StepTag>
-                          <div className="qw-pb-prose">
-                            <WorkspaceMarkdown text={step.detailMd} />
-                          </div>
+                          {flatNumbered || asTrimmedText(step.detailMd) ? (
+                            <>
+                              <StepTag className="qw-pb-step-title">{step.title}</StepTag>
+                              <div className="qw-pb-prose">
+                                <WorkspaceMarkdown text={step.detailMd} />
+                              </div>
+                            </>
+                          ) : (
+                            <p className="qw-pb-text">{step.title}</p>
+                          )}
                         </div>
-                      </li>
+                      </FlatItemTag>
                     ))}
-                  </ol>
+                  </FlatListTag>
                 </>,
               )
             : null}

@@ -695,7 +695,7 @@ export function MyNoteCard({
   );
 }
 
-/** The steps in order. One that stands alone gets no number: there is nothing to count. */
+/** The steps in order. One that stands alone is no list and gets no number: there is nothing to count. */
 export function StepList({
   steps,
   cite,
@@ -709,17 +709,25 @@ export function StepList({
 }) {
   const { t } = useRendererContext();
   const numbered = steps.length > 1;
+  const ListTag = numbered ? "ol" : "div";
   return (
-    <ol className="qw-pb-marked-list qw-pb-steps" data-subsection="steps">
+    <ListTag
+      className={joinClasses(numbered && "qw-pb-marked-list", "qw-pb-steps")}
+      data-subsection="steps"
+    >
       {steps.map((step, idx) => {
         const stepId = asTrimmedText(step.id);
         const title = asTrimmedText(step.title);
         const detail = asTrimmedText(step.detail);
         const caution = asTrimmedText(step.caution);
+        const examples = records<PlaybookExampleArtifact>(step.examples);
         const attachedNotes = stepId ? (stepNotesByStepId?.get(stepId) ?? []) : [];
+        // A title with nothing under it reads as a heading that lost its text, unless a number says it is a step.
+        const headed = numbered || Boolean(detail || caution || examples.length || attachedNotes.length);
+        const TitleTag = headed ? HeadingTag : "p";
         return (
           <PlaybookCitedBlock
-            as="li"
+            as={numbered ? "li" : "div"}
             key={stepId || `step-${idx}`}
             className={numbered ? "qw-pb-item-row-marked" : undefined}
             data-step-id={stepId || undefined}
@@ -731,9 +739,9 @@ export function StepList({
             ) : null}
             <div className="qw-pb-item-content">
               {title ? (
-                <HeadingTag className="qw-pb-step-title">
+                <TitleTag className={headed ? "qw-pb-step-title" : "qw-pb-text"}>
                   <PlaybookCitedText text={title} cite={cite} scopeKey={`step-title-${idx}`} />
-                </HeadingTag>
+                </TitleTag>
               ) : null}
               {detail ? (
                 <p className="qw-pb-text">
@@ -746,7 +754,7 @@ export function StepList({
                   <PlaybookCitedText text={caution} cite={cite} scopeKey={`caution-${idx}`} />
                 </p>
               ) : null}
-              {records<PlaybookExampleArtifact>(step.examples).map((example, eIdx) => (
+              {examples.map((example, eIdx) => (
                 <StepMaterial key={`example-${eIdx}`} example={example} />
               ))}
               {attachedNotes.map((noteItem, nIdx) => (
@@ -762,7 +770,7 @@ export function StepList({
           </PlaybookCitedBlock>
         );
       })}
-    </ol>
+    </ListTag>
   );
 }
 
