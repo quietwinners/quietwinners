@@ -141,10 +141,9 @@
         "description": { "type": "string" },
         "ai_note": { "type": ["string", "null"] },
         "aliases": { "type": "array", "items": { "type": "string" } },
-        "playbook_count": { "type": "integer", "minimum": 0 },
-        "has_summary": { "type": "boolean" }
+        "playbook_count": { "type": "integer", "minimum": 0 }
       },
-      "required": ["id", "group_id", "parent_id", "name", "description", "playbook_count", "has_summary"]
+      "required": ["id", "group_id", "parent_id", "name", "description", "playbook_count"]
     },
     "playbook_catalog_group": {
       "type": "object",
@@ -155,18 +154,15 @@
       },
       "required": ["id", "name", "tags"]
     },
-    "playbook_tag_summary_page": {
+    "playbook_tag_tally": {
       "type": "object",
       "properties": {
-        "tag_id": { "type": "string" },
-        "group_id": { "$ref": "#/$defs/playbook_tag_group" },
+        "tag": { "type": "string" },
         "name": { "type": "string" },
-        "description": { "type": "string" },
-        "summary_markdown": { "type": "string" },
-        "updated_at": { "anyOf": [{ "$ref": "#/$defs/datetime" }, { "type": "null" }] },
-        "playbook_count": { "type": "integer", "minimum": 0 }
+        "count": { "type": "integer", "minimum": 1 }
       },
-      "required": ["tag_id", "group_id", "name", "description", "summary_markdown", "playbook_count"]
+      "required": ["tag", "name", "count"],
+      "additionalProperties": false
     },
     "playbook_entry_kind": {
       "type": "string",
@@ -1762,6 +1758,30 @@
             "minLength": 1,
             "maxLength": 200
           }
+        }
+      },
+      "additionalProperties": false
+    },
+    "playbook_search_context": {
+      "type": "object",
+      "properties": {
+        "budget_tier": {
+          "$ref": "#/$defs/budget_tier"
+        },
+        "exclusions": {
+          "type": "object",
+          "properties": {
+            "channels": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false

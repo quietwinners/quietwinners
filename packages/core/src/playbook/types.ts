@@ -31,7 +31,6 @@ export interface PlaybookCatalogTag {
   ai_note?: string | null;
   aliases?: string[];
   playbook_count?: number;
-  has_summary?: boolean;
 }
 
 export interface PlaybookCatalogGroup {
@@ -40,14 +39,11 @@ export interface PlaybookCatalogGroup {
   tags: PlaybookCatalogTag[];
 }
 
-export interface PlaybookTagSummaryPage {
-  tag_id: string;
-  group_id: PlaybookTagGroupId;
+/** How many of a set of playbooks carry a tag. */
+export interface PlaybookTagTally {
+  tag: string;
   name: string;
-  description: string;
-  summary_markdown: string;
-  updated_at: string | null;
-  playbook_count: number;
+  count: number;
 }
 
 export type PlaybookEntryKind = "tactic" | "claim_check";

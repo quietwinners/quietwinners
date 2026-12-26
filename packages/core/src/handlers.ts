@@ -227,23 +227,31 @@ import {
   type StoredPlaybookMyNotes,
   inReadingOrder,
   isPlaybookLinkRelation,
+  MATCHED_TAGS_FROM,
+  MATCHED_TAGS_MOST,
+  mixPlaybooks,
   type PlaybookLink,
   type PlaybookRelatedLink,
   playbookSeeAlso,
+  playbookTagWords,
   projectPlaybookContentFields,
+  rankPlaybooksByWords,
   reconcileMyNotesStepIds,
   renderPlaybookMarkdown,
+  ruledOut,
   sanitizePlaybookForReview,
   sanitizeProjectsForReview,
   saveRequiresPlaybookVerification,
   settlePlaybookQuotes,
   shouldIncrementReadNudge,
   shouldWithholdPrivatePlaybookUrl,
+  tallyTags,
   validateMyNotesStepIds,
   validatePlaybookContent,
   validatePlaybookMyNotes,
   validatePlaybookReviewChecks,
   verifyPlaybookQuotesAgainstPages,
+  withinBudget,
   storedCaseArgs,
   toolCaseOutcome,
   joinReviewPackets,
@@ -275,6 +283,7 @@ import {
   normalizePrivateCustomTags,
   playbookSizeProblem,
   type PrivatePlaybookSearchHit,
+  rankPrivatePlaybooks,
   type StoredPrivatePlaybookDetail,
   type StoredPrivatePlaybookSummary,
   toPrivatePlaybookSearchHit,
@@ -3963,14 +3972,17 @@ function compareIsoDesc(a: string, b: string): number {
   return 0;
 }
 
-function comparePrivateItemsDesc(
-  a: { updated_at: string; private_playbook_id: string },
-  b: { updated_at: string; private_playbook_id: string },
-): number {
-  const timeCmp = compareIsoDesc(a.updated_at, b.updated_at);
-  if (timeCmp !== 0) return timeCmp;
-  return a.private_playbook_id.localeCompare(b.private_playbook_id);
+function newestPrivateFirst(items: readonly StoredPrivatePlaybookSummary[]): StoredPrivatePlaybookSummary[] {
+  return [...items].sort(
+    (a, b) => compareIsoDesc(a.updatedAt, b.updatedAt) || a.privatePlaybookId.localeCompare(b.privatePlaybookId),
+  );
 }
+
+/** Most playbooks one page of a search lists. */
+const SEARCH_PAGE_MOST = 30;
+
+const NO_WORD_MATCHED_LOCAL =
+  "None of the user's playbooks has any of these words. Try other words they may have used, or list them all without `query`.";
 
 function stripFileExtension(fileName: string): string {
   return fileName.replace(/\.(md|yaml|yml)$/i, "");
@@ -4020,45 +4032,21 @@ function parseOptionalConditionFilters(args: Record<string, unknown>): {
   return { budget, cadence, teamSize, timeToResults };
 }
 
+/** A local playbook's tag has no name but its slug. */
+const localTagName = (tag: string): { name: string; at: number } => ({ name: tag.replaceAll("_", " "), at: 0 });
+
 async function handleSearchPlaybooks(
   ports: CorePorts,
   args: Record<string, unknown>,
 ): Promise<McpToolOutcome> {
-  const mode =
-    args.mode === "catalog" || args.mode === "summary" || args.mode === "list"
-      ? args.mode
-      : "list";
-
-  if (mode === "summary") {
-    const rawTag = typeof args.tag === "string" ? args.tag.trim() : "";
-    if (!rawTag) {
-      throw new McpToolError("INVALID_ARGUMENTS", {
-        fields: [{ path: "tag", problem: "required when mode is summary" }],
-      });
-    }
-    return okOutcome(
-      {
-        mode: "summary",
-        as_of_month: null,
-        source: "local",
-        catalog_size: 0,
-        total: 0,
-        playbooks: [],
-        summary_page: null,
-        local_guidance:
-          "Tag summary pages are part of the Quiet Winners cloud version; this self-hosted server only reads your own playbook files.",
-      },
-    );
-  }
-
-  if (mode === "catalog") {
+  if (args.mode === "catalog") {
     let localCatalogSize = 0;
     if (ports.playbooks) {
       if (typeof ports.playbooks.countLocalPlaybooks === "function") {
         localCatalogSize = await ports.playbooks.countLocalPlaybooks({ includeSuperseded: false });
       } else {
         localCatalogSize = (
-          await ports.playbooks.searchLocalPlaybooks({ includeSuperseded: false, limit: 1000 })
+          await ports.playbooks.searchLocalPlaybooks({ includeSuperseded: false, limit: Number.MAX_SAFE_INTEGER })
         ).length;
       }
     }
@@ -4077,9 +4065,8 @@ async function handleSearchPlaybooks(
     );
   }
 
-  let project: StoredProject | null = null;
   if (typeof args.project_id === "string" && ports.projects) {
-    project = await ports.projects.getProjectById(args.project_id);
+    const project = await ports.projects.getProjectById(args.project_id);
     if (!project) {
       throw new McpToolError("PROJECT_NOT_FOUND", { project_id: args.project_id });
     }
@@ -4088,17 +4075,8 @@ async function handleSearchPlaybooks(
   const includePrivate = args.include_private === true;
   const includeSuperseded = args.include_superseded === true;
   const siteOnly = args.site_only === true;
-  const limit = typeof args.limit === "number" ? args.limit : 20;
-
-  const ctxOverride =
-    args.context_override && typeof args.context_override === "object"
-      ? (args.context_override as Record<string, unknown>)
-      : null;
-  const explicitQuery = typeof args.query === "string" ? args.query.trim() : "";
-  const overridePitch = typeof ctxOverride?.pitch === "string" ? ctxOverride.pitch.trim() : "";
-  const fallbackPitch = !explicitQuery && !overridePitch && project?.pitch ? project.pitch.trim() : "";
-  const queryParts = [explicitQuery, overridePitch, fallbackPitch].filter(Boolean);
-  const effectiveQuery = queryParts.length ? queryParts.join(" ") : undefined;
+  const limit = Math.min(typeof args.limit === "number" ? args.limit : 20, SEARCH_PAGE_MOST);
+  const query = typeof args.query === "string" ? args.query.trim() : "";
 
   const rawGroup = typeof args.group === "string" && args.group.trim() ? args.group.trim() : undefined;
   if (rawGroup && !normalizePlaybookTagGroup(rawGroup)) {
@@ -4115,32 +4093,37 @@ async function handleSearchPlaybooks(
     .map((t) => normalizePlaybookTagId(t) ?? t.toLowerCase())
     .filter((t, idx, arr) => Boolean(t) && arr.indexOf(t) === idx);
 
-  const { budget, cadence, teamSize, timeToResults } = parseOptionalConditionFilters(args);
+  // A project on file here says nothing about money or channels, so only what this call says about them counts
+  const context = (args.context_override ?? {}) as {
+    budget_tier?: BudgetTier;
+    exclusions?: { channels?: string[] };
+  };
+  const unsearched = !query && normalizedTags.length === 0;
+  const projectOnly = unsearched && (typeof args.project_id === "string" || args.context_override !== undefined);
+  const isRuledOut = ruledOut(context.exclusions?.channels ?? []);
 
+  const { budget, cadence, teamSize, timeToResults } = parseOptionalConditionFilters(args);
+  const filters = {
+    tags: normalizedTags.length ? normalizedTags : undefined,
+    budget,
+    cadence,
+    teamSize,
+    timeToResults,
+    includeSuperseded,
+  };
 
   let localPrivateRaw: StoredPrivatePlaybookSummary[] = [];
   let privateHits: PrivatePlaybookSearchHit[] | undefined;
   if (includePrivate) {
-    localPrivateRaw = ports.privatePlaybooks
-      ? await ports.privatePlaybooks.listPrivatePlaybooks({
-          query: effectiveQuery,
-          tags: normalizedTags.length ? normalizedTags : undefined,
-          budget,
-          cadence,
-          teamSize,
-          timeToResults,
-          includeArchived: false,
-          includeSuperseded,
-        })
+    const listed = ports.privatePlaybooks
+      ? await ports.privatePlaybooks.listPrivatePlaybooks({ ...filters, includeArchived: false })
       : [];
+    localPrivateRaw = query ? rankPrivatePlaybooks(newestPrivateFirst(listed), query) : newestPrivateFirst(listed);
     const withheldIds = await withheldPrivatePlaybookIds(ports, localPrivateRaw);
-    privateHits = localPrivateRaw
-      .map((item) => ({
-        ...toPrivatePlaybookSearchHit(item),
-        ...playbookLink(ports, item.privatePlaybookId, withheldIds.has(item.privatePlaybookId)),
-      }))
-      .sort(comparePrivateItemsDesc)
-      .slice(0, Math.max(1, limit));
+    privateHits = localPrivateRaw.slice(0, Math.max(1, limit)).map((item) => ({
+      ...toPrivatePlaybookSearchHit(item),
+      ...playbookLink(ports, item.privatePlaybookId, withheldIds.has(item.privatePlaybookId)),
+    }));
   }
 
   const sameLocalStore = Boolean(
@@ -4155,24 +4138,15 @@ async function handleSearchPlaybooks(
       localCatalogSize = await ports.playbooks.countLocalPlaybooks({ includeSuperseded });
     } else {
       localCatalogSize = (
-        await ports.playbooks.searchLocalPlaybooks({ includeSuperseded, limit: 1000 })
+        await ports.playbooks.searchLocalPlaybooks({ includeSuperseded, limit: Number.MAX_SAFE_INTEGER })
       ).length;
     }
   }
-  let allLocalMatched =
+  let listed =
     ports.playbooks && !sameLocalStore && !siteOnly
-      ? await ports.playbooks.searchLocalPlaybooks({
-          query: effectiveQuery,
-          tags: normalizedTags.length ? normalizedTags : undefined,
-          budget,
-          cadence,
-          teamSize,
-          timeToResults,
-          includeSuperseded,
-          limit: 1000,
-        })
+      ? await ports.playbooks.searchLocalPlaybooks({ ...filters, limit: Number.MAX_SAFE_INTEGER })
       : [];
-  if (includePrivate && allLocalMatched.length > 0 && localPrivateRaw.length > 0) {
+  if (includePrivate && listed.length > 0 && localPrivateRaw.length > 0) {
     const privateKeys = new Set<string>();
     for (const item of localPrivateRaw) {
       privateKeys.add(item.privatePlaybookId);
@@ -4180,14 +4154,45 @@ async function handleSearchPlaybooks(
         privateKeys.add(stripFileExtension(item.location));
       }
     }
-    allLocalMatched = allLocalMatched.filter(
+    listed = listed.filter(
       (item) =>
         !privateKeys.has(item.playbookId) &&
         !privateKeys.has(`${LOCAL_PRIVATE_PLAYBOOK_PREFIX}${item.playbookId}`),
     );
   }
+  listed = listed.filter(
+    (item) =>
+      !isRuledOut(item.tags) && (!projectOnly || withinBudget(item.conditions, context.budget_tier ?? null)),
+  );
 
-  const { items: localItems, next: nextCursor } = pageOf(allLocalMatched, args, 50);
+  const mixed = mixPlaybooks(
+    listed,
+    (item) => ({
+      id: item.playbookId,
+      tag: item.tags[0] ?? null,
+      risingSites: 0,
+      status: item.knowledgeStatus,
+      updatedAt: item.updatedAt,
+    }),
+    () => null,
+  );
+  const tagWords = playbookTagWords();
+  const ranked = query
+    ? rankPlaybooksByWords(mixed, query, (item) => ({
+        title: item.title,
+        tags: [tagWords.textOf(item.tags), ...(item.customTags ?? [])].join("\n"),
+        body: [item.summary, item.bestFor, item.basis].filter(Boolean).join("\n"),
+        status: item.knowledgeStatus,
+      }))
+    : null;
+  const matched = ranked?.hits ?? mixed;
+  // No local playbook has rising sites, so sorting by them leaves the order as it is
+  if (args.sort === "updated") {
+    const isClose = (item: (typeof matched)[number]) => Number(ranked?.close.has(item) ?? true);
+    matched.sort((a, b) => isClose(b) - isClose(a) || compareIsoDesc(a.updatedAt, b.updatedAt));
+  }
+
+  const { items: localItems, next: nextCursor } = pageOf(matched, { ...args, limit }, SEARCH_PAGE_MOST);
 
   const dirNote = ports.playbooks
     ? `This self-hosted server reads only your own YAML or Markdown playbooks from ${ports.playbooks.playbooksDir} (set QUIETWINNERS_PLAYBOOKS_DIR to use another folder).`
@@ -4205,6 +4210,7 @@ async function handleSearchPlaybooks(
       }),
     );
   }
+  const nothingMatched = Boolean(query) && matched.length === 0 && !privateHits?.length;
 
   return okOutcome(
     {
@@ -4212,8 +4218,12 @@ async function handleSearchPlaybooks(
       as_of_month: null,
       source: "local",
       catalog_size: localCatalogSize,
-      total: allLocalMatched.length,
+      total: ranked ? ranked.close.size : matched.length,
       next_cursor: nextCursor,
+      ...(ranked && ranked.hits.length > 0
+        ? { matched_tags: tallyTags(ranked.hits.slice(0, MATCHED_TAGS_FROM), localTagName).slice(0, MATCHED_TAGS_MOST) }
+        : {}),
+      ...(projectOnly ? { tag_counts: tallyTags(matched, localTagName) } : {}),
       playbooks: await withSeeAlso(ports, localItems, localItems.map((item) => ({
         playbook_id: item.playbookId,
         title: item.title,
@@ -4226,7 +4236,6 @@ async function handleSearchPlaybooks(
         skip_if: item.skipIf,
         basis: item.basis,
         is_sample: false,
-        fit_reason: null,
         rising_sites_count: 0,
         stats_period: null,
         adopted_count: null,
@@ -4249,7 +4258,10 @@ async function handleSearchPlaybooks(
         : {}),
       local_guidance: localGuidance,
     },
-    next.length ? { next } : {},
+    {
+      ...(next.length ? { next } : {}),
+      ...(nothingMatched ? { notices: [notice("NO_WORD_MATCHED", "query", NO_WORD_MATCHED_LOCAL)] } : {}),
+    },
   );
 }
 
@@ -4697,10 +4709,9 @@ async function handleGetMyPlaybooks(
     offset = decoded;
   }
 
-  const rawItems = ports.privatePlaybooks
-    ? (
+  const listed = ports.privatePlaybooks
+    ? newestPrivateFirst(
         await ports.privatePlaybooks.listPrivatePlaybooks({
-          query,
           tags: tags.length ? tags : undefined,
           customTags: customTags.length ? customTags : undefined,
           budget,
@@ -4709,14 +4720,10 @@ async function handleGetMyPlaybooks(
           timeToResults,
           includeArchived,
           includeSuperseded,
-        })
-      ).sort((a, b) =>
-        comparePrivateItemsDesc(
-          { updated_at: a.updatedAt, private_playbook_id: a.privatePlaybookId },
-          { updated_at: b.updatedAt, private_playbook_id: b.privatePlaybookId },
-        ),
+        }),
       )
     : [];
+  const rawItems = query ? rankPrivatePlaybooks(listed, query) : listed;
 
   const sliced = rawItems.slice(offset, offset + limit);
   const withheldIds = isDedupMode ? new Set<string>() : await withheldPrivatePlaybookIds(ports, sliced);

@@ -759,17 +759,21 @@ Errors: `INVALID_ARGUMENTS`, `TASK_NOT_FOUND`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
 **Search founder playbooks**
 
-Search Quiet Winners founder playbooks in three steps: browse live tags (`mode` `catalog`), filter paginated lists (`mode` `list`), or read a one-page topic overview (`mode` `summary` with `tag`). Read-only and spends no credits.
+Search Quiet Winners founder playbooks: `mode` `catalog` lists the live tags, `mode` `list` searches and filters the library. Read-only and spends no credits.
 
-Pass the user's `language` on every call. Call `mode` `catalog` first to see live two-level tags, groups, counts, and notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, and `query` (or `project_id` / `context_override` for project-matched picks); page with `cursor` and `limit`.
+Pass the user's `language` on every call. Call `catalog` first (never guess tag slugs), then `list` with `tags`, `group`, `budget`, `cadence`, `team_size`, `time_to_results`, `site_only`, `sort` and `query`; page with `cursor` and `limit`.
 
-In `list` mode, returns `catalog_size`, `total`, `next_cursor` while there is more, and compact summaries (`playbook_id`, `url`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `basis`, `rising_sites_count`, `is_sample`, `fit_reason`, `version_label`, `updated_at`, `see_also`, `requires_membership`) so you can pick 1 to 5 for `get_playbook`. `see_also` names up to 3 linked ones that may change the pick. `knowledge_status` says how far one is proven: `idea` (reasoned out), `has_cases` (real sites do it), or `proven` (it has a result of its own). `basis` says who tried it, on what product, how it was measured and when, or who suggested it. `best_for` and `skip_if` are a judgment of whom it suits. To recommend one, read it with `get_playbook`, link its title to its `url`, and give its `basis`, whether it suits this user and why, and what to try first. Free samples (`is_sample` true) open on any tier; other hosted bodies need Pro or Max (`MEMBERSHIP_REQUIRED`). With `include_private` true, also returns `private_playbooks` metadata only for local selection and never sends private playbook body content to external models; call `get_my_playbooks` for full bodies. Signed-in rows also include `my_version` and `invalidated_for_me`: open their version instead and skip invalidated ones.
+`query` looks up words, not meaning: pass a few English terms of the trade, never the user's sentence, then read the rows and judge for yourself. One word in common is enough to be listed; more of them, rarer ones, and ones in a title or tag name come first. `total` counts the playbooks with at least half of the words, `matched_tags` the tags of the first 50. Without `query`, every tag puts one forward before any puts a second. `project_id` alone leaves out what the project cannot afford or has ruled out, and adds `tag_counts` to choose tags from.
+
+Each row has `playbook_id`, `url`, `title`, `summary`, `tags`, `conditions`, `rising_sites_count`, `see_also` (up to 3 linked ones that may change the pick), `knowledge_status` (`idea`: reasoned out; `has_cases`: real sites do it; `proven`: it has a result of its own), `basis` (who tried it, on what product, how it was measured and when, or who suggested it), and `best_for` and `skip_if` (a judgment of whom it suits). Pick 1 to 5 for `get_playbook`. To recommend one, link its title to its `url` and give its `basis`, whether it suits this user and why, and what to try first. Free samples (`is_sample` true) open on any tier; other bodies need Pro or Max (`MEMBERSHIP_REQUIRED`). `my_version` is the user's own copy: open that instead; skip rows with `invalidated_for_me`. `include_private` adds `private_playbooks`, metadata only; `get_my_playbooks` has the full bodies.
 
 On a self-hosted server the description reads:
 
 Search the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder). Read-only and spends no credits.
 
-Call `mode` `list` with `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), and `query` (or `project_id` / `context_override`); page with `cursor` and `limit`. The official tag catalog (`catalog`), topic overviews (`summary`), and official library live in the Quiet Winners cloud version; here those modes return no entries plus `local_guidance`.
+Call `mode` `list` with `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), and `query`; page with `cursor` and `limit`. The official tag catalog (`catalog`) and official library live in the Quiet Winners cloud version; here `catalog` returns no entries plus `local_guidance`.
+
+`query` looks up words, not meaning: pass a few terms the playbooks would use, never the user's sentence. One word in common is enough to be listed; more of them, rarer ones, and ones in the title or a tag come first. `total` counts the playbooks with at least half of the words, `matched_tags` says which tags the first 50 carry, and `NO_WORD_MATCHED` means no playbook has any of them.
 
 In `list` mode, returns `total`, `next_cursor` while there is more, compact summaries (`playbook_id`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `basis`, `version_label`, `updated_at`, `see_also`), and `local_guidance`; call `get_playbook` with a returned `playbook_id` to read one. `see_also` names up to 3 linked ones that may change the pick. `basis` says who tried it, on what product, how it was measured and when, or who suggested it. `best_for` and `skip_if` are a judgment of whom it suits. To recommend one, read it with `get_playbook`, then give its `basis`, whether it suits this user and why, and what to try first. With `include_private` true, also returns `private_playbooks` metadata only; call `get_my_playbooks` with `private_playbook_id` for the full body.
 
@@ -777,22 +781,14 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 
 | parameter | type | required | limits | description |
 |---|---|---|---|---|
-| `mode` | one of `catalog`, `list`, `summary` | no | default "list" | Lookup mode: `catalog` (live two-level tag directory), `list` (paginated playbook search, default), or `summary` (one-page overview for one `tag`). |
-| `tag` | string | no | up to 64 characters | Tag slug or alias: required for `mode` `summary`, or accepted as single-tag shorthand in `mode` `list`. |
-| `query` | string | no | up to 400 characters | Optional plain-language search phrase describing the product, audience, or goal. |
-| `project_id` | string | no | up to 64 characters | Optional project id from `get_my_projects` or `save_my_project` to scope the call to one project. |
-| `context_override` | object | no |  | Optional live product context that overrides the saved project snapshot for this call without editing project memory. |
-| `context_override.pitch` | string | no | up to 600 characters | Optional one- or two-sentence summary of the product and target users. |
-| `context_override.stage` | one of `exploring`, `pre_launch`, `launched`, `scaling` | no |  | Optional product stage: `exploring`, `pre_launch`, `launched`, or `scaling`. |
-| `context_override.markets` | array of string | no | at most 10 items | Optional two-letter ISO country codes (such as US or GB). |
-| `context_override.languages` | array of string | no | at most 10 items | Optional BCP 47 language tags (such as en or es). |
-| `context_override.budget_tier` | one of `bootstrapped`, `low`, `medium`, `high` | no |  | Optional marketing budget of the user's own project: `bootstrapped`, `low`, `medium`, or `high`. To filter playbooks by what they cost, use `budget`. |
-| `context_override.channels` | array of string | no | at most 20 items | Optional active or available acquisition channels (such as seo, newsletter, or reddit). |
-| `context_override.exclusions` | object | no |  | Optional models, channels, or site types to exclude from recommendations. |
-| `context_override.exclusions.business_models` | array of string | no | at most 20 items | Optional business models to rule out (such as enterprise sales or hardware). |
-| `context_override.exclusions.channels` | array of string | no | at most 20 items | Optional marketing channels to rule out (such as paid ads or cold email). |
-| `context_override.exclusions.site_types` | array of string | no | at most 20 items | Optional site or product categories to exclude (such as mobile apps or marketplaces). |
-| `context_override.exclusions.notes` | array of string | no | at most 20 items | Optional short plain-language exclusion notes. |
+| `mode` | one of `catalog`, `list` | no | default "list" | Lookup mode: `list` (search and filter playbooks, default) or `catalog` (live two-level tag directory). |
+| `tag` | string | no | up to 64 characters | One tag slug or alias, short for a `tags` list of one. |
+| `query` | string | no | up to 400 characters | A few words to look up, such as `churn cancellation win-back`. Use the English terms the trade uses for the problem, or the name of a company; never a sentence or the user's own words. The server looks in titles, tag names, `summary`, `best_for` and `basis`, each word on its own; hyphens and plurals make no difference. |
+| `project_id` | string | no | up to 64 characters | Optional project id from `get_my_projects`. On its own, without `query` and `tags`, it leaves out what the project cannot afford or has ruled out. |
+| `context_override` | object | no |  | Optional budget and exclusions to use for this call instead of the saved project's, without editing project memory. |
+| `context_override.budget_tier` | one of `bootstrapped`, `low`, `medium`, `high` | no |  | Optional marketing budget of the user's own project: `bootstrapped`, `low`, `medium`, or `high`. Without `query` and `tags`, playbooks that cost more are left out. To filter any list by what a playbook costs, use `budget`. |
+| `context_override.exclusions` | object | no |  | Optional channels the user has ruled out. |
+| `context_override.exclusions.channels` | array of string | no | at most 20 items | Optional tags the user has ruled out, such as paid ads or cold email. A playbook is left out when every one of its tags is among them. |
 | `tags` | array of string | no | at least 1 item; at most 10 items | Optional list of up to 10 tag slugs or aliases (read live slugs from `mode` `catalog`); a parent tag automatically includes its child tags. |
 | `group` | one of `research`, `product`, `qa_infra`, `acquisition`, `conversion`, `retention`, `analytics`, `ops` | no |  | Optional top-level tag group filter: `research`, `product`, `qa_infra`, `acquisition`, `conversion`, `retention`, `analytics`, or `ops`. |
 | `budget` | one of `zero_budget`, `low_budget`, `high_budget` | no |  | Optional filter on what a tactic costs to run: `zero_budget`, `low_budget`, or `high_budget`. The user's own marketing budget goes in `context_override.budget_tier`. |
@@ -800,22 +796,22 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `team_size` | one of `solo`, `small_team`, `large_team` | no |  | Optional minimum team size filter: `solo`, `small_team`, or `large_team`. |
 | `time_to_results` | one of `short_term`, `mid_term`, `long_term` | no |  | Optional time-to-results filter: `short_term`, `mid_term`, or `long_term`. |
 | `site_only` | boolean | no | default false | Return only playbooks with at least one verified rising site example (`rising_sites_count` > 0). Defaults to false. |
-| `sort` | one of `updated`, `sites` | no | default "updated" | Ordering in `list` mode: `updated` (newest first, default) or `sites` (most rising site examples first). |
-| `include_private` | boolean | no | default false | When true, include matching user private playbooks in `private_playbooks` using metadata only for local selection, never sending private playbook body content to external models. Call `get_my_playbooks` for full bodies. Defaults to false. |
+| `sort` | one of `updated`, `sites` | no |  | Ordering in `list` mode. Leave it out for the closest match first with `query`, or one playbook from every tag first without it. `updated` puts the newest first, `sites` the ones with the most rising site examples; with `query`, playbooks with under half of its words still come last. |
+| `include_private` | boolean | no | default false | When true, include matching user private playbooks in `private_playbooks`, closest match first with `query`, as metadata only. Call `get_my_playbooks` for full bodies. Defaults to false. |
 | `include_superseded` | boolean | no | default false | Include playbooks marked `superseded`. Defaults to false. |
-| `language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | The user's language as a BCP 47 tag (such as zh-Hans). Tag names and notes in `catalog`, titles and summaries in `list`, and the overview in `summary` come back in it, or in English when omitted or not available. Use those names and titles when you write to the user. |
+| `language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | The user's language as a BCP 47 tag (such as zh-Hans). Tag names and notes in `catalog`, and titles and summaries in `list`, come back in it, or in English when omitted or not available. Use those names and titles when you write to the user. |
 | `cursor` | string | no | up to 512 characters | `next_cursor` from the last page of the same search, for `list` mode. Omit it for the first page. |
-| `limit` | integer | no | default 20; min 1; max 50 | Maximum items to return per page. Defaults and caps vary by tool; omit for the default. |
+| `limit` | integer | no | default 20; min 1; max 30 | Maximum items to return per page. Defaults and caps vary by tool; omit for the default. |
 
 On a self-hosted server these parameters read:
 
-- `mode`: Lookup mode: `list` (default) searches the user's own playbook files. `catalog` and `summary` live in the Quiet Winners cloud version and return no entries on a self-hosted server.
+- `mode`: Lookup mode: `list` (default) searches the user's own playbook files. `catalog` lives in the Quiet Winners cloud version and returns no entries on a self-hosted server.
 - `tags`: Optional list of up to 10 tag slugs matching tags already carried by the user's own playbooks (see `get_my_playbooks`).
 - `site_only`: Rising site examples live in the Quiet Winners cloud version, so `true` returns no playbooks on a self-hosted server. Defaults to false.
 - `language`: No effect on a self-hosted server: the named tag catalog lives in the Quiet Winners cloud version.
-- `sort`: Ordering in `list` mode: `updated` (newest first, default). `sites` sorts by rising site examples, which exist only in the cloud version.
+- `sort`: Ordering in `list` mode. Leave it out for the closest match first with `query`, or one playbook from every tag first without it. `updated` puts the newest first; with `query`, playbooks with under half of its words still come last. `sites` sorts by rising site examples, which exist only in the cloud version.
 
-Returns: `mode`, `as_of_month`, `source`, `catalog_size`, `total`, `next_cursor`, `catalog`, `summary_page`, `playbooks`, `private_playbooks`, `local_guidance`.
+Returns: `mode`, `as_of_month`, `source`, `catalog_size`, `total`, `next_cursor`, `catalog`, `matched_tags`, `tag_counts`, `playbooks`, `private_playbooks`, `local_guidance`.
 Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `PROJECT_NOT_FOUND`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
@@ -902,7 +898,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `mode` | one of `list`, `dedup`, `detail`, `audit` | no | default "list" | Mode: `list` (compact metadata, default), `dedup` (minimal 6-field list for intake deduplication), `detail` (one full entry with `my_notes`; automatic when `private_playbook_id` is passed), or `audit` (health report across all private playbooks). |
 | `private_playbook_id` | string | no | up to 80 characters | Optional private playbook id (`local_pb_<slug>` locally, or a hosted UUID). Returns structured `content`, `my_notes`, and optional `revisions`. |
 | `project_id` | string | no | up to 64 characters | Optional project id from `get_my_projects` to filter returned `my_notes` in `detail` mode to that project (general personal notes with null `project_id` stay included). Omit to return all personal notes attached to the playbook with each entry's `project_name`. |
-| `query` | string | no | up to 200 characters | Optional plain-language search phrase for `list` or `dedup` mode matching metadata (`title`, `tags`, `custom_tags`, `summary`, `best_for`, `basis`). |
+| `query` | string | no | up to 200 characters | Optional words to look up in `list` or `dedup` mode, closest match first. Looks in `title`, `tags`, `custom_tags`, `summary`, `best_for` and `basis`, each word on its own; hyphens and plurals make no difference. Use words the entries would use, in the language they are written in. |
 | `tags` | array of string | no | at least 1 item; at most 10 items | Optional list of catalog tag slugs to filter private playbooks in `list` or `dedup` mode. |
 | `custom_tags` | array of string | no | at least 1 item; at most 20 items | Optional list of personal custom tag labels in `list` or `dedup` mode (returns entries matching all given labels, case-insensitive). |
 | `budget` | one of `zero_budget`, `low_budget`, `high_budget` | no |  | Optional budget filter: `zero_budget`, `low_budget`, or `high_budget`. |
@@ -1962,6 +1958,7 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `NUMBER_MISMATCH` | A number in the draft prose may not match its cited evidence; check the flagged line before saving. |
 | `DOMAIN_REDIRECTS` | This domain redirects elsewhere (see `redirect_target`); empty traffic history here usually means traffic sits under the destination domain. |
 | `TASK_NOT_STARTED` | Nothing is working on this task yet, so polling again now will not help. Stop polling and tell the user. The task stays queued: do not repeat the original call or reconfirm; call `get_task_result` again when the user asks to continue. |
+| `NO_WORD_MATCHED` | No playbook has any of these words. Try the English terms the trade uses for it, or look for a tag that covers it with `mode` `catalog`: only the catalog can show that the library has nothing on it. |
 
 ## Next steps
 
