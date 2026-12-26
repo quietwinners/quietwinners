@@ -6,17 +6,21 @@ Search founder playbooks
 
 ## Description
 
-Search Quiet Winners founder playbooks in three steps: browse live tags (`mode` `catalog`), filter paginated lists (`mode` `list`), or read a one-page topic overview (`mode` `summary` with `tag`). Read-only and spends no credits.
+Search Quiet Winners founder playbooks: `mode` `catalog` lists the live tags, `mode` `list` searches and filters the library. Read-only and spends no credits.
 
-Pass the user's `language` on every call. Call `mode` `catalog` first to see live two-level tags, groups, counts, and notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, and `query` (or `project_id` / `context_override` for project-matched picks); page with `cursor` and `limit`.
+Pass the user's `language` on every call. Call `catalog` first (never guess tag slugs), then `list` with `tags`, `group`, `budget`, `cadence`, `team_size`, `time_to_results`, `site_only`, `sort` and `query`; page with `cursor` and `limit`.
 
-In `list` mode, returns `catalog_size`, `total`, `next_cursor` while there is more, and compact summaries (`playbook_id`, `url`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `basis`, `rising_sites_count`, `is_sample`, `fit_reason`, `version_label`, `updated_at`, `see_also`, `requires_membership`) so you can pick 1 to 5 for `get_playbook`. `see_also` names up to 3 linked ones that may change the pick. `knowledge_status` says how far one is proven: `idea` (reasoned out), `has_cases` (real sites do it), or `proven` (it has a result of its own). `basis` says who tried it, on what product, how it was measured and when, or who suggested it. `best_for` and `skip_if` are a judgment of whom it suits. To recommend one, read it with `get_playbook`, link its title to its `url`, and give its `basis`, whether it suits this user and why, and what to try first. Free samples (`is_sample` true) open on any tier; other hosted bodies need Pro or Max (`MEMBERSHIP_REQUIRED`). With `include_private` true, also returns `private_playbooks` metadata only for local selection and never sends private playbook body content to external models; call `get_my_playbooks` for full bodies. Signed-in rows also include `my_version` and `invalidated_for_me`: open their version instead and skip invalidated ones.
+`query` looks up words, not meaning: pass a few English terms of the trade, never the user's sentence, then read the rows and judge for yourself. One word in common is enough to be listed; more of them, rarer ones, and ones in a title or tag name come first. `total` counts the playbooks with at least half of the words, `matched_tags` the tags of the first 50. Without `query`, every tag puts one forward before any puts a second. `project_id` alone leaves out what the project cannot afford or has ruled out, and adds `tag_counts` to choose tags from.
+
+Each row has `playbook_id`, `url`, `title`, `summary`, `tags`, `conditions`, `rising_sites_count`, `see_also` (up to 3 linked ones that may change the pick), `knowledge_status` (`idea`: reasoned out; `has_cases`: real sites do it; `proven`: it has a result of its own), `basis` (who tried it, on what product, how it was measured and when, or who suggested it), and `best_for` and `skip_if` (a judgment of whom it suits). Pick 1 to 5 for `get_playbook`. To recommend one, link its title to its `url` and give its `basis`, whether it suits this user and why, and what to try first. Free samples (`is_sample` true) open on any tier; other bodies need Pro or Max (`MEMBERSHIP_REQUIRED`). `my_version` is the user's own copy: open that instead; skip rows with `invalidated_for_me`. `include_private` adds `private_playbooks`, metadata only; `get_my_playbooks` has the full bodies.
 
 ## Local description
 
 Search the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder). Read-only and spends no credits.
 
-Call `mode` `list` with `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), and `query` (or `project_id` / `context_override`); page with `cursor` and `limit`. The official tag catalog (`catalog`), topic overviews (`summary`), and official library live in the Quiet Winners cloud version; here those modes return no entries plus `local_guidance`.
+Call `mode` `list` with `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), and `query`; page with `cursor` and `limit`. The official tag catalog (`catalog`) and official library live in the Quiet Winners cloud version; here `catalog` returns no entries plus `local_guidance`.
+
+`query` looks up words, not meaning: pass a few terms the playbooks would use, never the user's sentence. One word in common is enough to be listed; more of them, rarer ones, and ones in the title or a tag come first. `total` counts the playbooks with at least half of the words, `matched_tags` says which tags the first 50 carry, and `NO_WORD_MATCHED` means no playbook has any of them.
 
 In `list` mode, returns `total`, `next_cursor` while there is more, compact summaries (`playbook_id`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `basis`, `version_label`, `updated_at`, `see_also`), and `local_guidance`; call `get_playbook` with a returned `playbook_id` to read one. `see_also` names up to 3 linked ones that may change the pick. `basis` says who tried it, on what product, how it was measured and when, or who suggested it. `best_for` and `skip_if` are a judgment of whom it suits. To recommend one, read it with `get_playbook`, then give its `basis`, whether it suits this user and why, and what to try first. With `include_private` true, also returns `private_playbooks` metadata only; call `get_my_playbooks` with `private_playbook_id` for the full body.
 
@@ -24,63 +28,35 @@ In `list` mode, returns `total`, `next_cursor` while there is more, compact summ
 
 ### mode
 
-Lookup mode: `catalog` (live two-level tag directory), `list` (paginated playbook search, default), or `summary` (one-page overview for one `tag`).
+Lookup mode: `list` (search and filter playbooks, default) or `catalog` (live two-level tag directory).
 
 ### tag
 
-Tag slug or alias: required for `mode` `summary`, or accepted as single-tag shorthand in `mode` `list`.
+One tag slug or alias, short for a `tags` list of one.
 
 ### query
 
-Optional plain-language search phrase describing the product, audience, or goal.
+A few words to look up, such as `churn cancellation win-back`. Use the English terms the trade uses for the problem, or the name of a company; never a sentence or the user's own words. The server looks in titles, tag names, `summary`, `best_for` and `basis`, each word on its own; hyphens and plurals make no difference.
+
+### project_id
+
+Optional project id from `get_my_projects`. On its own, without `query` and `tags`, it leaves out what the project cannot afford or has ruled out.
 
 ### context_override
 
-Optional live product context that overrides the saved project snapshot for this call without editing project memory.
-
-### context_override.pitch
-
-Optional one- or two-sentence summary of the product and target users.
-
-### context_override.stage
-
-Optional product stage: `exploring`, `pre_launch`, `launched`, or `scaling`.
-
-### context_override.markets
-
-Optional two-letter ISO country codes (such as US or GB).
-
-### context_override.languages
-
-Optional BCP 47 language tags (such as en or es).
+Optional budget and exclusions to use for this call instead of the saved project's, without editing project memory.
 
 ### context_override.budget_tier
 
-Optional marketing budget of the user's own project: `bootstrapped`, `low`, `medium`, or `high`. To filter playbooks by what they cost, use `budget`.
-
-### context_override.channels
-
-Optional active or available acquisition channels (such as seo, newsletter, or reddit).
+Optional marketing budget of the user's own project: `bootstrapped`, `low`, `medium`, or `high`. Without `query` and `tags`, playbooks that cost more are left out. To filter any list by what a playbook costs, use `budget`.
 
 ### context_override.exclusions
 
-Optional models, channels, or site types to exclude from recommendations.
-
-### context_override.exclusions.business_models
-
-Optional business models to rule out (such as enterprise sales or hardware).
+Optional channels the user has ruled out.
 
 ### context_override.exclusions.channels
 
-Optional marketing channels to rule out (such as paid ads or cold email).
-
-### context_override.exclusions.site_types
-
-Optional site or product categories to exclude (such as mobile apps or marketplaces).
-
-### context_override.exclusions.notes
-
-Optional short plain-language exclusion notes.
+Optional tags the user has ruled out, such as paid ads or cold email. A playbook is left out when every one of its tags is among them.
 
 ### tags
 
@@ -112,11 +88,11 @@ Return only playbooks with at least one verified rising site example (`rising_si
 
 ### sort
 
-Ordering in `list` mode: `updated` (newest first, default) or `sites` (most rising site examples first).
+Ordering in `list` mode. Leave it out for the closest match first with `query`, or one playbook from every tag first without it. `updated` puts the newest first, `sites` the ones with the most rising site examples.
 
 ### include_private
 
-When true, include matching user private playbooks in `private_playbooks` using metadata only for local selection, never sending private playbook body content to external models. Call `get_my_playbooks` for full bodies. Defaults to false.
+When true, include matching user private playbooks in `private_playbooks`, closest match first with `query`, as metadata only. Call `get_my_playbooks` for full bodies. Defaults to false.
 
 ### include_superseded
 
@@ -124,7 +100,7 @@ Include playbooks marked `superseded`. Defaults to false.
 
 ### language
 
-The user's language as a BCP 47 tag (such as zh-Hans). Tag names and notes in `catalog`, titles and summaries in `list`, and the overview in `summary` come back in it, or in English when omitted or not available. Use those names and titles when you write to the user.
+The user's language as a BCP 47 tag (such as zh-Hans). Tag names and notes in `catalog`, and titles and summaries in `list`, come back in it, or in English when omitted or not available. Use those names and titles when you write to the user.
 
 ### cursor
 
@@ -134,7 +110,7 @@ The user's language as a BCP 47 tag (such as zh-Hans). Tag names and notes in `c
 
 ### mode
 
-Lookup mode: `list` (default) searches the user's own playbook files. `catalog` and `summary` live in the Quiet Winners cloud version and return no entries on a self-hosted server.
+Lookup mode: `list` (default) searches the user's own playbook files. `catalog` lives in the Quiet Winners cloud version and returns no entries on a self-hosted server.
 
 ### tags
 
@@ -150,4 +126,4 @@ No effect on a self-hosted server: the named tag catalog lives in the Quiet Winn
 
 ### sort
 
-Ordering in `list` mode: `updated` (newest first, default). `sites` sorts by rising site examples, which exist only in the cloud version.
+Ordering in `list` mode. Leave it out for the closest match first with `query`, or one playbook from every tag first without it. `updated` puts the newest first. `sites` sorts by rising site examples, which exist only in the cloud version.

@@ -1522,7 +1522,7 @@ Copied SEO body.
     }
   });
 
-  it("answers search_playbooks and get_playbook from the local folder with self-hosted guidance, local hints only, and cloud-only summary and catalog modes", async () => {
+  it("answers search_playbooks and get_playbook from the local folder with self-hosted guidance, local hints only, and a cloud-only catalog", async () => {
     const tmpDir = makeTempDir("qw-private-pb-envelope-");
     const playbooksDir = join(tmpDir, "playbooks");
     mkdirSync(playbooksDir, { recursive: true });
@@ -1584,20 +1584,11 @@ Local body.
       assert.equal(empty.next, undefined);
       assert.equal(empty.local_guidance, expectedGuidance);
 
-      // Tag summaries and the official catalog belong to the cloud version: empty, no hints.
-      const summary = await callChecked(
-        rt.dispatch,
-        "search_playbooks",
-        { mode: "summary", tag: "programmatic_seo" },
-        seq,
-      );
-      assert.equal(summary.mode, "summary");
-      assert.equal(summary.total, 0);
-      assert.deepEqual(summary.playbooks, []);
-      assert.equal(summary.summary_page, undefined);
-      assert.equal(summary.next, undefined);
-      assert.match(summary.local_guidance, /part of the Quiet Winners cloud version/);
+      // It says so rather than listing something else, and does not send anyone to a catalog that is not here.
+      assert.deepEqual(empty.notices.map((n) => n.code), ["NO_WORD_MATCHED"]);
+      assert.doesNotMatch(empty.notices[0].message, /catalog/);
 
+      // The official catalog belongs to the cloud version: empty, no hints.
       const catalog = await callChecked(rt.dispatch, "search_playbooks", { mode: "catalog" }, seq);
       assert.equal(catalog.mode, "catalog");
       assert.equal(catalog.total, 0);
@@ -1606,10 +1597,8 @@ Local body.
       assert.equal(catalog.next, undefined);
       assert.match(catalog.local_guidance, /part of the Quiet Winners cloud version/);
 
-      for (const res of [listed, withPrivate, empty, summary, catalog]) {
-        assert.equal(res.notices, undefined);
-        assert.doesNotMatch(JSON.stringify(res), /CONNECT_ACCOUNT/);
-      }
+      for (const res of [listed, withPrivate, catalog]) assert.equal(res.notices, undefined);
+      for (const res of [listed, withPrivate, empty, catalog]) assert.doesNotMatch(JSON.stringify(res), /CONNECT_ACCOUNT/);
 
       // get_playbook reads only the local folder, for single and batch calls.
       const missing = await callExpectError(

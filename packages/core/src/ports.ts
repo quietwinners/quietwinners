@@ -580,6 +580,8 @@ export interface LocalPlaybookSummary {
   entryKind: PlaybookEntryKind;
   knowledgeStatus: PlaybookKnowledgeStatus;
   tags: string[];
+  /** Labels the user made up. */
+  customTags?: string[];
   conditions: PlaybookConditions;
   bestFor: string | null;
   skipIf: string | null;
@@ -613,8 +615,8 @@ export interface LocalPlaybookDetail extends LocalPlaybookSummary {
 /** Optional local YAML/Markdown playbook reader for offline self-hosted mode. */
 export interface LocalPlaybookStorePort {
   readonly playbooksDir: string;
+  /** The newest first. Looking words up is not up to the store: the handlers rank what it lists. */
   searchLocalPlaybooks(query: {
-    query?: string;
     tags?: readonly string[];
     budget?: PlaybookBudgetCondition;
     cadence?: PlaybookCadenceCondition;
@@ -762,8 +764,8 @@ export type SavePrivatePlaybookResult =
 /** Optional private playbook storage port (local YAML/Markdown files or hosted storage). */
 export interface PrivatePlaybookStorePort {
   readonly storage: PrivatePlaybookStorage;
+  /** The newest first. Looking words up is not up to the store: the handlers rank what it lists. */
   listPrivatePlaybooks(options?: {
-    query?: string;
     tags?: readonly string[];
     customTags?: readonly string[];
     budget?: PlaybookBudgetCondition;

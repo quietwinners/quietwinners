@@ -2061,6 +2061,7 @@ function toLocalSummary(record: ParsedLocalRecord): LocalPlaybookSummary {
     entryKind: meta.entry_kind,
     knowledgeStatus: meta.knowledge_status,
     tags: meta.tags,
+    customTags: [...record.customTags],
     conditions: meta.conditions,
     bestFor: meta.best_for,
     skipIf: meta.skip_if,
@@ -2672,7 +2673,6 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
   // ---- LocalPlaybookStorePort ----
 
   async searchLocalPlaybooks(query: {
-    query?: string;
     tags?: readonly string[];
     budget?: PlaybookBudgetCondition;
     cadence?: PlaybookCadenceCondition;
@@ -2696,22 +2696,6 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       if (query.teamSize && item.content.conditions?.team_size !== query.teamSize) return false;
       if (query.timeToResults && item.content.conditions?.time_to_results !== query.timeToResults) {
         return false;
-      }
-      if (query.query && query.query.trim()) {
-        const terms = query.query
-          .toLowerCase()
-          .split(/\s+/)
-          .map((t) => t.trim())
-          .filter((t) => t.length >= 2);
-        // The text names the status in words, so without this "idea" would find every idea.
-        const body = item.bodyMarkdown.replace(/ \| \*\*Status:\*\* [^|\n]*/, "");
-        const haystack =
-          `${item.basenameId} ${item.title} ${item.summary} ${item.content.tags.join(" ")} ${item.customTags.join(" ")} ${item.content.at_a_glance?.best_for ?? ""} ${body}`.toLowerCase();
-        if (terms.length > 0) {
-          if (!terms.some((term) => haystack.includes(term))) return false;
-        } else if (!haystack.includes(query.query.trim().toLowerCase())) {
-          return false;
-        }
       }
       return true;
     });
@@ -2795,7 +2779,6 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
 
   async listPrivatePlaybooks(
     options: {
-      query?: string;
       tags?: readonly string[];
       customTags?: readonly string[];
       budget?: PlaybookBudgetCondition;
@@ -2812,7 +2795,6 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       if (!includeArchived && item.archived) return false;
       const summary = toPrivateSummary(item);
       return matchesPrivatePlaybookMetadata(summary, {
-        query: options.query,
         tags: options.tags,
         customTags: options.customTags,
         budget: options.budget,

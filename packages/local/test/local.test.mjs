@@ -1608,37 +1608,32 @@ Audit crawl budget and internal links.
       );
       assert.ok(!escapeErr.message.includes("SECRET OUTSIDE PLAYBOOKS DIR"));
 
-      // 5. search_playbooks uses the saved project pitch when not overridden
+      // 5. A project narrows a list nobody has searched by what it can afford, never by its pitch
       const savedProj = await callChecked("save_my_project", {
         name: "Calc Studio",
         pitch: "Single-purpose calculators",
       });
-      const byProject = await callChecked("search_playbooks", {
-        project_id: savedProj.project_id,
-      });
-      assert.deepEqual(
-        byProject.playbooks.map((p) => p.playbook_id),
-        ["free-calculators"],
-      );
-      const overriddenByArgs = await callChecked("search_playbooks", {
-        project_id: savedProj.project_id,
-        query: "Checklist",
-        tag: "seo",
-        budget: "high_budget",
-      });
-      assert.deepEqual(
-        overriddenByArgs.playbooks.map((p) => p.playbook_id),
-        ["UPPER-SEO"],
-      );
-      // A context_override pitch is searched instead of the saved project pitch.
-      const overriddenByPitch = await callChecked("search_playbooks", {
-        project_id: savedProj.project_id,
-        context_override: { pitch: "Checklist" },
-      });
-      assert.deepEqual(
-        overriddenByPitch.playbooks.map((p) => p.playbook_id),
-        ["UPPER-SEO"],
-      );
+      const forProject = (args) => callChecked("search_playbooks", { project_id: savedProj.project_id, ...args });
+      const idsOf = (result) => result.playbooks.map((p) => p.playbook_id);
+      const byProject = await forProject({});
+      assert.deepEqual(idsOf(byProject).sort(), ["UPPER-SEO", "free-calculators"]);
+      assert.deepEqual(byProject.tag_counts, [
+        { tag: "free_tools", name: "free tools", count: 1 },
+        { tag: "programmatic_seo", name: "programmatic seo", count: 1 },
+        { tag: "seo", name: "seo", count: 1 },
+      ]);
+      const onNoBudget = await forProject({ context_override: { budget_tier: "bootstrapped" } });
+      assert.deepEqual(idsOf(onNoBudget), ["free-calculators"]);
+      // Ruled out only when nothing else is left of it: one of its two tags is not enough
+      const without = async (...channels) => idsOf(await forProject({ context_override: { exclusions: { channels } } }));
+      assert.equal((await without("Free tools")).length, 2);
+      assert.deepEqual(await without("Free tools", "programmatic-seo"), ["UPPER-SEO"]);
+      // Once the user looks for something, the budget hides nothing
+      const looked = await forProject({ query: "Checklist", context_override: { budget_tier: "bootstrapped" } });
+      assert.deepEqual(idsOf(looked), ["UPPER-SEO"]);
+      assert.equal(looked.tag_counts, undefined);
+      assert.deepEqual(looked.matched_tags, [{ tag: "seo", name: "seo", count: 1 }]);
+      assert.deepEqual(idsOf(await forProject({ query: "Checklist", tag: "seo", budget: "high_budget" })), ["UPPER-SEO"]);
       const readForProject = await callChecked("get_playbook", {
         playbook_id: "free-calculators",
         project_id: savedProj.project_id,

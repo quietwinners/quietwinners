@@ -611,7 +611,7 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
   assert.ok(byName.lookup_site_traffic.contract.notices.includes('DOMAIN_REDIRECTS'));
   assert.ok(byName.lookup_site_traffic.contract.hints.includes('LOOKUP_REDIRECT_TARGET'));
 
-  // 3. search_playbooks (v3 progressive 3-step), search_leaderboard & get_playbook (single + batch)
+  // 3. search_playbooks, search_leaderboard & get_playbook (single + batch)
   assert.equal(tools.search_playbooks.outputSchema.properties.catalog_size.type, 'integer');
   assert.deepEqual(tools.search_leaderboard.outputSchema.properties.site_status.enum, [
     'found',
@@ -622,7 +622,13 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
   assert.equal(tools.search_playbooks.inputSchema.properties.include_private.type, 'boolean');
   assert.equal(tools.search_playbooks.inputSchema.properties.include_private.default, false);
   assert.equal(tools.search_playbooks.inputSchema.properties.language.type, 'string');
-  assert.deepEqual(tools.search_playbooks.inputSchema.properties.mode.enum, ['catalog', 'list', 'summary']);
+  assert.deepEqual(tools.search_playbooks.inputSchema.properties.mode.enum, ['catalog', 'list']);
+  // The server picks nothing for the user, so it asks for no more of the project than it filters by.
+  assert.deepEqual(Object.keys(tools.search_playbooks.inputSchema.properties.context_override.properties), ['budget_tier', 'exclusions']);
+  assert.doesNotMatch(JSON.stringify(tools.search_playbooks), /fit_reason|summary_page|has_summary/);
+  // Thirty rows stay under what a client shows in the conversation; the order without a sort depends on the call.
+  assert.deepEqual([tools.search_playbooks.inputSchema.properties.limit.default, tools.search_playbooks.inputSchema.properties.limit.maximum], [20, 30]);
+  assert.equal(tools.search_playbooks.inputSchema.properties.sort.default, undefined);
   assert.deepEqual(tools.search_playbooks.inputSchema.properties.group.enum, [
     'research',
     'product',
@@ -640,7 +646,6 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
     assert.equal(dropped in tools.search_playbooks.inputSchema.properties, false, `search_playbooks should drop ${dropped}`);
   }
   assert.match(tools.search_playbooks.description, /metadata only/i);
-  assert.match(tools.search_playbooks.description, /never sends private playbook body content to external models/i);
   const privateHitSchema = tools.search_playbooks.outputSchema.properties.private_playbooks.items;
   assert.equal(privateHitSchema.additionalProperties, false);
   assert.ok(!('body_markdown' in privateHitSchema.properties), 'search_playbooks private hits must not expose body_markdown');

@@ -461,17 +461,31 @@ describe("contract 1.3.0 playbooks and project memory validation", () => {
   test("validates search_playbooks, get_playbook, get_my_projects, and save_my_project arguments", () => {
     assert.equal(
       validateToolArguments("search_playbooks", {
-        query: "programmatic SEO for solo SaaS",
-        context_override: {
-          stage: "launched",
-          budget_tier: "bootstrapped",
-          exclusions: { channels: ["paid ads"] },
-        },
-        limit: 8,
+        query: "programmatic seo",
+        context_override: { budget_tier: "bootstrapped", exclusions: { channels: ["paid ads"] } },
+        limit: 30,
       }),
       null,
     );
-    assert.ok(validateToolArguments("search_playbooks", { unknown_field: true }));
+    // Nothing on the server reads the rest of a project's profile for a search, so the tool does not take it
+    for (const args of [
+      { unknown_field: true },
+      { mode: "summary", tag: "seo" },
+      { limit: 31 },
+      { context_override: { stage: "launched" } },
+      { context_override: { pitch: "Invoices for freelancers" } },
+      { context_override: { exclusions: { notes: ["no cold calls"] } } },
+    ]) {
+      assert.ok(validateToolArguments("search_playbooks", args), JSON.stringify(args));
+    }
+    // Site examples in get_playbook still go by the whole profile
+    assert.equal(
+      validateToolArguments("get_playbook", {
+        playbook_id: "pb-seo-tools",
+        context_override: { stage: "launched", pitch: "Invoices for freelancers" },
+      }),
+      null,
+    );
 
     assert.equal(validateToolArguments("get_playbook", { playbook_id: "pb-seo-tools" }), null);
     assert.equal(
@@ -1399,38 +1413,49 @@ describe("contract 1.7.0 structured private playbooks", () => {
     assert.equal(browserEntry.isSafePrivatePlaybookId("local_pb_../escape"), false);
     assert.equal(browserEntry.slugifyPrivatePlaybookTitle("Free Calculators & Micro-Tools!"), "free-calculators-micro-tools");
     assert.equal(browserEntry.utf8ByteLength("€".repeat(6000)), 18000);
-    assert.equal(
-      browserEntry.matchesPrivatePlaybookMetadata(
-        {
-          title: "SEO Checklist",
-          tags: ["programmatic_seo"],
-          customTags: ["Organic"],
-          summary: "Technical audit guide.",
-          conditions: { budget: "zero_budget", cadence: "weekly" },
-          knowledgeStatus: "proven",
-        },
-        { query: "audit", tags: ["programmatic_seo"], customTags: ["organic"], budget: "zero_budget" },
-      ),
-      true,
-    );
+    const checklist = {
+      title: "SEO Checklist",
+      tags: ["programmatic_seo"],
+      customTags: ["Organic"],
+      summary: "Technical audit guide.",
+      conditions: { budget: "zero_budget", cadence: "weekly" },
+      knowledgeStatus: "proven",
+    };
+    const matches = browserEntry.matchesPrivatePlaybookMetadata;
+    assert.equal(matches(checklist, { tags: ["programmatic_seo"], customTags: ["organic"], budget: "zero_budget" }), true);
+    assert.equal(matches(checklist, { budget: "high_budget" }), false);
+    assert.equal(matches({ ...checklist, knowledgeStatus: "superseded" }), false);
+    assert.equal(matches({ ...checklist, knowledgeStatus: "superseded" }, { includeSuperseded: true }), true);
+
+    const ranked = (query, items) => browserEntry.rankPrivatePlaybooks(items, query).map((item) => item.title);
+    for (const query of ["audits", "programmatic", "organic"]) assert.deepEqual(ranked(query, [checklist]), ["SEO Checklist"], query);
     // A summary names nobody: whoever looks for a company finds it in the sentence on the evidence
-    const told = { title: "Ask early", tags: [], summary: "Show the offer first.", basis: "Example Ski, a ski app, ran a test in 2021." };
+    const told = {
+      title: "Ask early",
+      tags: [],
+      summary: "Show the offer first.",
+      basis: "Example Ski, a ski app, ran a test in 2021.",
+      skipIf: "Regulated products.",
+      knowledgeStatus: "proven",
+    };
     for (const [query, found] of [["example ski", true], ["example puzzle ski", true], ["northwind", false]]) {
-      assert.equal(browserEntry.matchesPrivatePlaybookMetadata(told, { query }), found, query);
+      assert.equal(ranked(query, [told]).length === 1, found, query);
     }
-    assert.equal(
-      browserEntry.matchesPrivatePlaybookMetadata(
-        {
-          title: "Retired Tactic",
-          tags: ["seo"],
-          customTags: [],
-          summary: "Old tactic.",
-          conditions: {},
-          knowledgeStatus: "superseded",
-        },
-        { query: "retired" },
-      ),
-      false,
+    // Whom it does not suit is no reason to come up
+    assert.deepEqual(ranked("regulated", [told]), []);
+    // The closest comes first, whichever was touched last; equals go by proof, then stay as listed
+    const plain = (title, over = {}) => ({ title, tags: [], summary: "", knowledgeStatus: "has_cases", ...over });
+    assert.deepEqual(
+      ranked("annual discount", [
+        plain("Newest, on something else"),
+        plain("Offer a discount"),
+        plain("Offer an annual discount"),
+      ]),
+      ["Offer an annual discount", "Offer a discount"],
+    );
+    assert.deepEqual(
+      ranked("discount", [plain("One discount"), plain("Two discount"), plain("Six discount", { knowledgeStatus: "proven" })]),
+      ["Six discount", "One discount", "Two discount"],
     );
   });
 
