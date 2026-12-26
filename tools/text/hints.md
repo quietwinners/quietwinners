@@ -142,15 +142,15 @@ Tell the user their credit balance is too low for this step, and share `top_up_u
 
 ## OPEN_CATEGORIES
 
-Pick the 1 to 4 tags closest to where the user is stuck, or to what you are saving, one too many rather than one too few, and read every title under them: `mode` `index` with these `tags`.
+Pick the 1 to 4 tags closest to the user's problem (or the tactic you are saving), erring on the side of one extra tag rather than missing one, and read all titles under them via `mode` `index` with those `tags`.
 
 ## OPEN_GROUPS
 
-More titles than one reply holds: each group gives its count and its first few. Call again with one of these `tags` and the `groups` you need.
+Too many titles for one reply: each group shows its count and first few titles. Call again with one tag in `tags` and the `groups` you need.
 
 ## READ_CARDS
 
-Pick the ones that may fit, by title, and read them side by side: `get_playbook` with `detail` `card` and up to 20 `playbook_ids`.
+Pick promising titles and compare them side by side: call `get_playbook` with `detail` `card` and up to 20 `playbook_ids`.
 
 ## READ_PLAYBOOK
 

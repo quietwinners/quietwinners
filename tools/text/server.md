@@ -10,14 +10,14 @@ Quiet Winners knows which websites are growing fast, how they do it, and how the
 - which sites are growing, or whether one is on the monthly leaderboard;
 - how much traffic a site gets, how old its domain is, or for other data about one site;
 - how a site grew, makes money, gets users, or could be built: read the official report on it, or tear it down yourself;
-- to save a playbook, or what they decided about their own projects.
+- to save a playbook, or check what they decided about their own projects.
 
-`search_playbooks` has what other founders tried and what came of it. Look there before you answer from what you know when the user:
-- does not know what to do next, or tells you what they see: 30 sign-ups and nobody pays;
-- wants to raise or decide one thing: a trial that converts at 2%, a paywall before onboarding;
-- is about to put time or money into a launch, ads or a new price;
-- has you make what others have tested: a pricing page, a launch post, cold emails. Look once, and leave it out when nothing clearly fits;
-- comes back from something they tried.
+`search_playbooks` holds real tactics founders have tried and their outcomes. Check it before answering from general knowledge when the user:
+- asks what to do next, or describes a symptom (such as 30 sign-ups and no paying users);
+- wants to improve a metric or make a specific call (such as a 2% trial conversion rate, or putting a paywall before onboarding);
+- wants to sanity-check a bet before spending time or money on a launch, ads, or a pricing change;
+- asks you to draft something others have tested (a pricing page, paywall, launch post, or cold email): search once before writing, and do not mention the library if nothing clearly fits;
+- reports back on a tactic they tried.
 
 Two rules hold for every tool:
 1. Ask first. Before spending credits, or saving to the user's projects and playbooks, say in plain words what it costs or changes and wait for a yes. When you ask with a tool that shows options to click, put cost and balance in the question itself: the text before it may be cut. A confirmed teardown plan covers what it spends within its cap. Scheduled runs only read.
@@ -27,7 +27,7 @@ Tell the user about costs, gaps, and results in plain words, not raw field names
 
 ## Local instructions
 
-This is a self-hosted Quiet Winners server on the user's machine. Sites, findings, projects, playbooks, and saved teardowns stay in local files, and no account is needed. Come here when the user asks how a site grew, makes money, gets users, or could be built; for data about one site; or to save a playbook or a decision about their projects. Look through their playbooks (`search_playbooks`) before you advise on growth or write a page one may cover. Leaderboards and official reports live only in the cloud version.
+This is a self-hosted Quiet Winners server on the user's machine. Sites, findings, projects, playbooks, and saved teardowns stay in local files, and no account is needed. Come here when the user asks how a site grew, makes money, gets users, or could be built; for data about one site; or to save a playbook or a decision about their projects. Look through their playbooks (`search_playbooks`) before advising on growth or drafting a page or campaign their library may cover. Leaderboards and official reports live only in the cloud version.
 
 Data and keys: free public sources need no key. Paid data uses the keys the user configured (Similarweb, Ahrefs, Semrush, Firecrawl, Tavily, or a Quiet Winners data key), their own third-party keys first. A research item no key covers comes back failed, naming the keys that answer it and where a key goes: tell the user plainly, and answer what you can from other evidence. Automatic data cannot be recorded by hand; it stays a gap until a key is added and the site is planned again. Revenue and growth-engine judgments are recorded as unjudged.
 

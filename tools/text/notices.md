@@ -74,4 +74,4 @@ Nothing is working on this task yet, so polling again now will not help. Stop po
 
 ## NO_CLOSE_MATCH
 
-No playbook in the library has half of these words or more. Try the English terms the trade uses for it, or look for a tag that covers it with `mode` `catalog`: only the catalog can show that the library has nothing on it.
+No playbook matched at least half of those terms. Retry with standard English terms for the topic, or check `mode` `catalog` to see if a tag covers it: only the catalog confirms the library has nothing on a topic.

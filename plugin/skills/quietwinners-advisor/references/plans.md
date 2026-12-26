@@ -1,25 +1,25 @@
-# Laying out a whole area, or several
+# Mapping out a full channel or growth plan
 
-Use this when the user wants more than an answer to one question: an area worked through from the start ("get SEO going", "how do I run cold email"), or several that have to fit together ("a plan from zero to 1,000 users").
+Use this when the user wants more than a point answer: a whole channel built from scratch ("get SEO going", "how do I run cold email"), or several channels working together ("a plan from zero to 1,000 users").
 
-## One area
+## One channel or area
 
-1. **Is it worth it for them now?** Answer this first. When it is not, that sentence is worth more than the plan: say what to do instead. `when_not` of the tag, the `skip_if` of its playbooks and what the user already has decide it.
-2. **Open the tag** (`mode` `index`) and read every title. Its groups are the steps when the tag has a map; otherwise put the titles in the order the work has to happen.
-3. **Take one playbook for each step**, and say why that one for this product. Keep what they have to do apart from what they may add later. Where two are `either_or`, settle it here.
-4. **Name the steps the library has nothing for**, and say plainly that what you put there is your own view. An empty step only means that nothing is filed under it, so look through `rest` first.
-5. **Say what to start this week**, the number that moves them to the next step, and the number at which to drop the whole area.
-6. **Add up what it takes** from `conditions`: money, people and how long until it shows. Hold that against what they have.
+1. **Is it worth doing now?** Answer this first. If not, that single judgment is more valuable than a full plan: explain why and suggest what to do instead. Base this on the tag's `when_not`, each playbook's `skip_if`, and what the user already has.
+2. **Open the tag** (`mode` `index`) and scan every title. Use its groups as the sequence when the tag has a map; otherwise order the titles by how the work must unfold.
+3. **Pick one playbook per step** and explain why it fits this product. Separate must-dos from later add-ons, and settle any `either_or` choices here.
+4. **Flag gaps in the library** and state plainly when you are filling a step from your own judgment. An empty step only means nothing is assigned to it yet, so check `rest` first.
+5. **Define the start and exit bars**: what to ship this week, the metric that unlocks the next step, and the signal to drop the whole channel.
+6. **Add up the requirements** from `conditions` (budget, team size, time to results) and check them against what the user actually has.
 
-## Several areas
+## Multiple areas
 
-1. **Choose two to four, and say which you leave out and why.** The choice is most of what they came for.
-2. **Say how they lock together**: which has to come first, and what one makes that another can use. Take the order from what each playbook needs (`prerequisites`, `prerequisite` links) and what this user already has. An area is not first or last by itself.
-3. **Work each one as above, but shorter.** Where you have subagents, give each area to one: the tag, the question, and the product in two sentences. Ask for the playbooks it picked, why, and what it left out.
-4. **Put it on one timeline**: now, next, later.
+1. **Pick 2 to 4 areas, and explain which ones you left out and why.** The trade-off is most of the value.
+2. **Show how they connect**: which must come first and what outputs feed the next. Derive the order from `prerequisites`, `prerequisite` links, and what the user already has rather than assuming a fixed sequence.
+3. **Work each area as above, concisely.** When subagents are available, delegate one area per subagent with the tag, the question, and a two-sentence product summary, asking for its chosen playbooks, reasoning, and what it excluded.
+4. **Put everything on one timeline**: now, next, later.
 
-## Both
+## In both cases
 
-- Write out in full only what they start now: `get_playbook` in full for those, cards for the rest, one line each in the answer.
-- Read the cards of 10 to 20 for an area, and 20 to 30 across several, in two calls. More than that rarely changes the choice.
-- A plan is long already. Lead with the part they act on this week.
+- Only open playbooks in full (`get_playbook`) for what the user starts now; use cards for the rest and keep them to one line each in your answer.
+- Comparing 10 to 20 cards for one area, or 20 to 30 across several (in two calls), is usually enough; reading more rarely changes the picks.
+- A plan is long by nature. Lead with what to act on this week.
