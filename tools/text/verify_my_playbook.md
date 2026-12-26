@@ -90,7 +90,7 @@ One short sentence on what you checked, or what you changed when `fixed`, plus a
 
 ### checks[].source_evidence
 
-Verbatim source quotes backing a `fixed` verdict (required for `q1` through `q5` when `verdict` is `fixed` and at least one source page was fetched). The server checks every non-image quote verbatim against its cited source page.
+Verbatim source quotes backing a `fixed` verdict, inside the check they back, next to its `note` (required for `q1` through `q5` when `verdict` is `fixed` and at least one source page was fetched). The server checks every non-image quote verbatim against its cited source page.
 
 ### checks[].source_evidence[].ref
 
@@ -370,7 +370,7 @@ Non-URL location.
 
 ### patch.append_sources[].origin
 
-What kind of evidence this is: `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`.
+What kind of evidence this is: `official_doc` (a platform's own rules or docs), `controlled_test`, `first_party_internal` (the user's own unpublished data, such as their analytics), `observed_external` (seen live or measured from outside), `author_claim` (what an author says, also a founder writing about their own product), or `synthesis` (deduced from several sources).
 
 ### patch.append_sources[].published_at
 

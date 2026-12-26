@@ -847,6 +847,11 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     assert.match(promptOf("q3"), /A tactic is proven only when a number in it is this move's own result.*A claim_check stays proven without a number when a test or an official rule settles the belief\./);
     assert.match(reviewerBriefMd, /on a `proven` tactic, which number is this move's own result.*while a `claim_check` stays `proven` without a number when a test or an official rule settles the belief \(`q3`\)/);
     assert.match(readFileSync(resolve(REPO_ROOT, "tools/text/verify_my_playbook.md"), "utf8"), /A `claim_check` stays `proven` when a test or an official rule settles the belief\./);
+    // The quote behind a fix goes inside the check it backs: every place that asks for it says so.
+    assert.match(PLAYBOOK_REVIEW_CHECKLIST.method.join(" "), /source_evidence \[\{ ref, text \}\] inside that same check, next to its note/);
+    for (const text of [reviewerBriefMd, reviewerAgentMd]) assert.match(text, /It goes inside that check, never beside `checks` or in `patch`: `\{ "question": "q2", "verdict": "fixed"[^`]*"source_evidence": \[\{ "ref"/);
+    // A founder writing about their own product is an author, not the user whose library this is.
+    assert.match(rubricMd, /A founder writing about their own product is an `author_claim`: `first_party_internal` is only the user's own unpublished data\./);
     // A report goes by the name of whoever published it, and what ran across years has both of them.
     for (const text of [promptOf("q2"), reviewerBriefMd]) assert.match(text, /the name alone \(for a report, a survey or a platform's own numbers, whoever published it/);
     for (const tool of ["save_my_playbook", "update_my_playbook", "verify_my_playbook"]) {
@@ -855,6 +860,7 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
       assert.match(field("subject"), /whoever published it: `Example Billing`, not `Example Billing app report`/, tool);
       assert.match(field("when"), /`2021`, `2021-02`.* `2021-2022` when it ran across years.*For a report, the time its numbers cover/s, tool);
       assert.doesNotMatch(field("product"), /when `subject` is a study or a platform/, tool);
+      assert.match(parts.find((part) => /^### \S*sources\[\]\.origin\n/.test(part)) ?? "", /`first_party_internal` \(the user's own unpublished data.*`author_claim` \(what an author says, also a founder writing about their own product\)/, tool);
       assert.match(parts.find((part) => /^### \S*steps\[\]\.caution\n/.test(part)) ?? "", /Only an official rule this step has to follow/, tool);
     }
     // However old the source, the question is whether a builder can still do it (q5).

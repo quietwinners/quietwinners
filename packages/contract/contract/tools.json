@@ -12308,7 +12308,7 @@
                         ]
                       },
                       "origin": {
-                        "description": "What kind of evidence this is: `official_doc` (a platform's own rules or docs), `controlled_test`, `first_party_internal` (the user's own data), `observed_external` (seen live or measured from outside), `author_claim` (what an author says), or `synthesis` (deduced from several sources).",
+                        "description": "What kind of evidence this is: `official_doc` (a platform's own rules or docs), `controlled_test`, `first_party_internal` (the user's own unpublished data, such as their analytics), `observed_external` (seen live or measured from outside), `author_claim` (what an author says, also a founder writing about their own product), or `synthesis` (deduced from several sources).",
                         "type": "string",
                         "enum": [
                           "official_doc",
@@ -14347,7 +14347,7 @@
                         ]
                       },
                       "origin": {
-                        "description": "What kind of evidence this is: `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`.",
+                        "description": "What kind of evidence this is: `official_doc` (a platform's own rules or docs), `controlled_test`, `first_party_internal` (the user's own unpublished data, such as their analytics), `observed_external` (seen live or measured from outside), `author_claim` (what an author says, also a founder writing about their own product), or `synthesis` (deduced from several sources).",
                         "type": "string",
                         "enum": [
                           "official_doc",
@@ -17197,7 +17197,7 @@
                     "minLength": 2
                   },
                   "source_evidence": {
-                    "description": "Verbatim source quotes backing a `fixed` verdict (required for `q1` through `q5` when `verdict` is `fixed` and at least one source page was fetched). The server checks every non-image quote verbatim against its cited source page.",
+                    "description": "Verbatim source quotes backing a `fixed` verdict, inside the check they back, next to its `note` (required for `q1` through `q5` when `verdict` is `fixed` and at least one source page was fetched). The server checks every non-image quote verbatim against its cited source page.",
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -17977,7 +17977,7 @@
                         ]
                       },
                       "origin": {
-                        "description": "What kind of evidence this is: `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`.",
+                        "description": "What kind of evidence this is: `official_doc` (a platform's own rules or docs), `controlled_test`, `first_party_internal` (the user's own unpublished data, such as their analytics), `observed_external` (seen live or measured from outside), `author_claim` (what an author says, also a founder writing about their own product), or `synthesis` (deduced from several sources).",
                         "type": "string",
                         "enum": [
                           "official_doc",

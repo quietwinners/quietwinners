@@ -324,7 +324,7 @@ Human-readable location for a non-URL source.
 
 ### content.sources[].origin
 
-What kind of evidence this is: `official_doc` (a platform's own rules or docs), `controlled_test`, `first_party_internal` (the user's own data), `observed_external` (seen live or measured from outside), `author_claim` (what an author says), or `synthesis` (deduced from several sources).
+What kind of evidence this is: `official_doc` (a platform's own rules or docs), `controlled_test`, `first_party_internal` (the user's own unpublished data, such as their analytics), `observed_external` (seen live or measured from outside), `author_claim` (what an author says, also a founder writing about their own product), or `synthesis` (deduced from several sources).
 
 ### content.sources[].published_at
 

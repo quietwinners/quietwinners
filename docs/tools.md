@@ -1066,7 +1066,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.sources[].publisher` | string or null | no |  | Publisher or platform name (auto-filled for private first-party or synthesis notes when omitted). |
 | `content.sources[].url` | string or null | no |  | Public http(s) URL, or null when offline or internal (requires `locator`). |
 | `content.sources[].locator` | string or null | no |  | Human-readable location for a non-URL source. |
-| `content.sources[].origin` | one of `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, `synthesis` | yes |  | What kind of evidence this is: `official_doc` (a platform's own rules or docs), `controlled_test`, `first_party_internal` (the user's own data), `observed_external` (seen live or measured from outside), `author_claim` (what an author says), or `synthesis` (deduced from several sources). |
+| `content.sources[].origin` | one of `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, `synthesis` | yes |  | What kind of evidence this is: `official_doc` (a platform's own rules or docs), `controlled_test`, `first_party_internal` (the user's own unpublished data, such as their analytics), `observed_external` (seen live or measured from outside), `author_claim` (what an author says, also a founder writing about their own product), or `synthesis` (deduced from several sources). |
 | `content.sources[].published_at` | string or null | no |  | Publication date in YYYY-MM-DD or YYYY-MM format, or null when undated (requires `date_note`). |
 | `content.sources[].date_note` | string or null | no |  | Timing explanation when `published_at` is null or month-only. |
 | `content.sources[].verified_at` | string or null | no |  | Exact YYYY-MM-DD date when this source was read. |
@@ -1264,7 +1264,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.sources[].publisher` | string or null | no |  | Publisher or platform name. |
 | `content.sources[].url` | string or null | no |  | http(s) URL, or null (with `locator`). |
 | `content.sources[].locator` | string or null | no |  | Location for non-URL source. |
-| `content.sources[].origin` | one of `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, `synthesis` | yes |  | What kind of evidence this is: `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`. |
+| `content.sources[].origin` | one of `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, `synthesis` | yes |  | What kind of evidence this is: `official_doc` (a platform's own rules or docs), `controlled_test`, `first_party_internal` (the user's own unpublished data, such as their analytics), `observed_external` (seen live or measured from outside), `author_claim` (what an author says, also a founder writing about their own product), or `synthesis` (deduced from several sources). |
 | `content.sources[].published_at` | string or null | no |  | YYYY-MM-DD, YYYY-MM, or null (with `date_note`). |
 | `content.sources[].date_note` | string or null | no |  | Timing note when undated/month-only. |
 | `content.sources[].verified_at` | string or null | no |  | YYYY-MM-DD read date. |
@@ -1583,7 +1583,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `checks[].question` | one of `q1`, `q2`, `q3`, `q4`, `q5`, `q6`, `q7`, `q8`, `q9` | yes |  | Checklist question id (`q1` through `q9`). |
 | `checks[].verdict` | one of `ok`, `fixed` | yes |  | `ok` when no error was found for this question, or `fixed` when an error was found and fixed in this submission. |
 | `checks[].note` | string | yes |  | One short sentence on what you checked, or what you changed when `fixed`, plus any other finding that does not belong in reader-facing text in a few words. |
-| `checks[].source_evidence` | array of object | no |  | Verbatim source quotes backing a `fixed` verdict (required for `q1` through `q5` when `verdict` is `fixed` and at least one source page was fetched). The server checks every non-image quote verbatim against its cited source page. |
+| `checks[].source_evidence` | array of object | no |  | Verbatim source quotes backing a `fixed` verdict, inside the check they back, next to its `note` (required for `q1` through `q5` when `verdict` is `fixed` and at least one source page was fetched). The server checks every non-image quote verbatim against its cited source page. |
 | `checks[].source_evidence[].ref` | string | yes | up to 16 characters | Source citation id in `content.sources` (such as R1). |
 | `checks[].source_evidence[].text` | string | yes |  | Exact continuous passage copied from the cited source page in its original language. The sentence that shows the fix is right is enough. |
 | `checks[].source_evidence[].from_image` | boolean | no |  | Set true when transcribed from text inside an image or chart rather than page text. |
@@ -1682,7 +1682,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.append_sources[].publisher` | string or null | no |  | Publisher or platform. |
 | `patch.append_sources[].url` | string or null | no |  | http(s) URL, or null. |
 | `patch.append_sources[].locator` | string or null | no |  | Non-URL location. |
-| `patch.append_sources[].origin` | one of `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, `synthesis` | yes |  | What kind of evidence this is: `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`. |
+| `patch.append_sources[].origin` | one of `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, `synthesis` | yes |  | What kind of evidence this is: `official_doc` (a platform's own rules or docs), `controlled_test`, `first_party_internal` (the user's own unpublished data, such as their analytics), `observed_external` (seen live or measured from outside), `author_claim` (what an author says, also a founder writing about their own product), or `synthesis` (deduced from several sources). |
 | `patch.append_sources[].published_at` | string or null | no |  | YYYY-MM-DD, YYYY-MM, or null (with `date_note`). |
 | `patch.append_sources[].date_note` | string or null | no |  | Timing note when undated/month-only. |
 | `patch.append_sources[].verified_at` | string or null | no |  | YYYY-MM-DD read date. |
