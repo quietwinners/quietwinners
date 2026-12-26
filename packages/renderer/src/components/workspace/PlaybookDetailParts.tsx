@@ -64,11 +64,20 @@ export interface FactItem {
   value: ReactNode;
 }
 
-export function FactGrid({ items, kind }: { items: readonly FactItem[]; kind: string }) {
+export function FactGrid({
+  items,
+  kind,
+  rows = false,
+}: {
+  items: readonly FactItem[];
+  kind: string;
+  /** One fact per row, name on the left: for facts of very different lengths, which leave a gap side by side. */
+  rows?: boolean;
+}) {
   if (items.length === 0) return null;
   return (
     <PlaybookCitedBlock data-section-kind={kind}>
-      <dl className="qw-pb-facts">
+      <dl className={joinClasses("qw-pb-facts", rows && "qw-pb-facts--rows")}>
         {items.map((item) => (
           <div key={item.key} data-fact={item.key}>
             <dt>{item.label}</dt>

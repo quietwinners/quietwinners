@@ -65,7 +65,6 @@ import {
   TagPills,
 } from "./PlaybookDetailParts.js";
 import { PlaybookStatsPanel } from "./PlaybookStatsPanel.js";
-import { PlaybookStatusBadge } from "./PlaybookStatusBadge.js";
 import { joinClasses, WorkspaceMarkdown } from "./WorkspacePrimitives.js";
 
 export function PlaybookDetailBody({
@@ -83,7 +82,6 @@ export function PlaybookDetailBody({
   onInspect,
   projectFitSlot,
   headerActionsSlot,
-  statusBadgeSlot,
   statusSelectorSlot,
   actionBridgeSlot,
   accessNoticeSlot,
@@ -188,33 +186,35 @@ export function PlaybookDetailBody({
   const fact = (key: string, label: string, text: string): FactItem | null =>
     text ? { key, label: t(label), value: cited(text, `fact-${key}`) } : null;
   const horizon = asTrimmedText(conditions?.time_to_results);
-  const facts = (
-    isClaim
-      ? [
-          fact("claim", claimLabel, asTrimmedText(claim?.statement)),
+  // How far it is proven, in a sentence: a bare "Idea" or "Proven" does not explain itself.
+  // A superseded playbook says so in its own banner.
+  const howProven =
+    (isClaim ? messages[`workspace.playbooks.evidence.claim.${status}`] : undefined) ??
+    messages[`workspace.playbooks.evidence.${status}`] ??
+    "";
+  const overviewFacts = isClaim
+    ? [
+        fact("claim", claimLabel, asTrimmedText(claim?.statement)),
+        fact(
+          "reality",
+          isContested ? "workspace.playbooks.contested.claimSummary" : "workspace.playbooks.facts.reality",
+          asTrimmedText(claim?.reasoning),
+        ),
+      ]
+    : isContested
+      ? [fact("best-for", "workspace.playbooks.contested.context", asTrimmedText(glance?.best_for))]
+      : [
+          fact("best-for", "workspace.playbooks.atAGlance.bestFor", asTrimmedText(glance?.best_for)),
           fact(
-            "reality",
-            isContested ? "workspace.playbooks.contested.claimSummary" : "workspace.playbooks.facts.reality",
-            asTrimmedText(claim?.reasoning),
+            "time",
+            "workspace.playbooks.facts.time",
+            resolveEnumLabel(messages, t, "workspace.playbooks.timeRange", horizon),
           ),
-        ]
-      : isContested
-        ? [
-            fact(
-              "best-for",
-              "workspace.playbooks.contested.context",
-              asTrimmedText(glance?.best_for),
-            ),
-          ]
-        : [
-            fact("best-for", "workspace.playbooks.atAGlance.bestFor", asTrimmedText(glance?.best_for)),
-            fact(
-              "time",
-              "workspace.playbooks.facts.time",
-              resolveEnumLabel(messages, t, "workspace.playbooks.timeRange", horizon),
-            ),
-          ]
-  ).filter((item): item is FactItem => item !== null);
+        ];
+  const facts = [
+    ...overviewFacts,
+    fact("evidence", "workspace.playbooks.facts.evidence", howProven),
+  ].filter((item): item is FactItem => item !== null);
 
   const examples = detail?.examples ?? [];
   const table = record<PlaybookComparisonTable>(content?.comparison_table);
@@ -449,7 +449,6 @@ export function PlaybookDetailBody({
                   </span>
                 ) : null}
                 <TagPills tags={tags} customTags={asTextList(playbook.customTags)} />
-                {statusBadgeSlot ?? <PlaybookStatusBadge status={status} />}
               </div>
               {updated ? (
                 <span className="qw-pb-ver-meta">
@@ -459,7 +458,7 @@ export function PlaybookDetailBody({
             </div>
             <TitleTag className="qw-pb-detail-title">{playbook.title}</TitleTag>
             {lead ? <p className="qw-pb-lead">{lead}</p> : null}
-            <FactGrid items={facts} kind={isClaim ? "claim" : "at-a-glance"} />
+            <FactGrid items={facts} kind={isClaim ? "claim" : "at-a-glance"} rows />
             {actionBridgeSlot || statusSelectorSlot || (hideTopLine && headerActionsSlot) ? (
               <div className="qw-pb-inline-slots">
                 {actionBridgeSlot}
