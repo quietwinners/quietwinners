@@ -15,6 +15,8 @@ import {
   type PlaybookExampleArtifact,
   type PlaybookFirstTest,
   type PlaybookFlowStep,
+  type PlaybookLinkRelation,
+  type PlaybookOption,
   type PlaybookPersonalRun,
   type PlaybookProofItem,
   type PlaybookSource,
@@ -54,6 +56,7 @@ import {
   hasComparisonRows,
   MyNoteCard,
   type PlaybookDisplayRun,
+  PlaybookLinks,
   ProjectMark,
   record,
   records,
@@ -213,8 +216,6 @@ export function PlaybookDetailBody({
           resolveEnumLabel(messages, t, "workspace.playbooks.timeRange", horizon),
         ),
       ];
-  const facts = [...overviewFacts, evidenceFact].filter((item): item is FactItem => item !== null);
-
   const examples = detail?.examples ?? [];
   const table = record<PlaybookComparisonTable>(content?.comparison_table);
   const stats = playbook.latestStats ?? null;
@@ -360,8 +361,23 @@ export function PlaybookDetailBody({
   const replacement = relatedItem(asTrimmedText(superseded?.by));
   const related = records<PlaybookContent["related"][number]>(content?.related).flatMap((item) => {
     const resolved = relatedItem(asTrimmedText(item.id));
-    return resolved ? [resolved] : [];
+    return resolved ? [{ ...resolved, relation: item.relation }] : [];
   });
+  // What to do before this playbook and after it changes how to use it, so it goes ahead of the text.
+  const linkFact = (relation: PlaybookLinkRelation, key: string, label: string): FactItem[] => {
+    const items = related.filter((item) => item.relation === relation);
+    if (items.length === 0) return [];
+    return [{ key, label: t(label), value: <PlaybookLinks items={items} /> }];
+  };
+  const facts = [
+    ...overviewFacts,
+    evidenceFact,
+    ...linkFact("prerequisite", "do-first", "workspace.playbooks.facts.doFirst"),
+    ...linkFact("next_step", "do-next", "workspace.playbooks.facts.doNext"),
+  ].filter((item): item is FactItem => item !== null);
+  const alsoRelated = related.filter(
+    (item) => item.relation !== "prerequisite" && item.relation !== "next_step",
+  );
 
   const evidence = hasEvidence ? (
     <>
@@ -370,12 +386,14 @@ export function PlaybookDetailBody({
       ) : null}
       <EvidenceList
         proof={proof}
+        options={isClaim ? [] : records<PlaybookOption>(content?.options)}
         caseReports={caseReports}
         examples={examples}
         cite={cite}
         slug={playbook.slug}
         onInspect={onInspect}
         formatters={formatters}
+        HeadingTag={StepTag}
       />
       {isClaim ? <ComparisonTable table={table} cite={cite} /> : null}
     </>
@@ -670,13 +688,13 @@ export function PlaybookDetailBody({
             </section>
           ) : null}
 
-          {related.length > 0 || cite.entries.size > 0 || reports.length > 0 ? (
+          {alsoRelated.length > 0 || cite.entries.size > 0 || reports.length > 0 ? (
             <footer className="qw-pb-closing">
-              {related.length > 0
+              {alsoRelated.length > 0
                 ? section(
                     "related",
                     t("workspace.playbooks.relatedHeading"),
-                    <RelatedPlaybooks items={related} />,
+                    <RelatedPlaybooks items={alsoRelated} />,
                   )
                 : null}
               {cite.entries.size > 0 || reports.length > 0

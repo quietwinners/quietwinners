@@ -8,6 +8,7 @@ import {
   type PlaybookConflict,
   type PlaybookExampleArtifact,
   type PlaybookFlowStep,
+  type PlaybookOption,
   type PlaybookProofItem,
   type PlaybookQuote,
   type PlaybookRunOutcome,
@@ -174,11 +175,13 @@ function CaseDataSources({
   );
 }
 
-/** One evidence row: the site's logo, its name and year, the number that matters, and what happened. */
+/** One evidence row: the site's logo, its name, what it is and the year, the number that matters, and what happened. */
 function CaseRow({
   host,
   name,
+  product,
   meta,
+  outcome,
   href,
   external,
   hrefTitle,
@@ -188,7 +191,11 @@ function CaseRow({
 }: {
   host: string;
   name: string;
+  /** What the product is, for a reader to hold against their own. */
+  product?: string;
   meta?: string;
+  /** How it turned out, where the page sets cases side by side. */
+  outcome?: { key: string; label: string } | null;
   href: string | null;
   external?: boolean;
   /** What the link opens, when the name alone does not say it. */
@@ -222,13 +229,23 @@ function CaseRow({
             ) : (
               <strong className="qw-pb-case-name">{name}</strong>
             )}
+            {product ? <span className="qw-pb-case-product">{product}</span> : null}
             {meta ? (
               <span className="qw-pb-case-meta" data-proof-meta="true">
                 {meta}
               </span>
             ) : null}
           </span>
-          {metric ? <span className="qw-pb-case-metric">{metric}</span> : null}
+          {metric || outcome ? (
+            <span className="qw-pb-case-metric">
+              {outcome ? (
+                <span className="qw-pb-case-outcome" data-outcome={outcome.key}>
+                  {outcome.label}
+                </span>
+              ) : null}
+              {metric && outcome ? <span>{metric}</span> : metric}
+            </span>
+          ) : null}
         </p>
         {children}
       </div>
@@ -236,150 +253,204 @@ function CaseRow({
   );
 }
 
+/**
+ * The cases a playbook rests on, then live examples. On a playbook about a choice they sit under the option each
+ * one went with, in the order the options are listed, and each says how it turned out.
+ */
 export function EvidenceList({
   proof,
+  options,
   caseReports,
   examples,
   cite,
   slug,
   onInspect,
   formatters,
+  HeadingTag,
 }: {
   proof: readonly PlaybookProofItem[];
+  options: readonly PlaybookOption[];
   caseReports: readonly PlaybookCaseReport[];
   examples: readonly PlaybookExampleData[];
   cite: PlaybookCiteContextValue;
   slug: string;
   onInspect: PlaybookCardViewProps["onInspect"];
   formatters: Formatters;
+  HeadingTag: "h3" | "h4";
 }) {
-  const { t } = useRendererContext();
+  const { t, messages } = useRendererContext();
   if (proof.length === 0 && examples.length === 0) return null;
-  return (
-    <ul className="qw-pb-marked-list" data-section-kind="proof">
-      {proof.map((item, idx) => {
-        const host = asTrimmedText(item.host);
-        const takeaway = asTrimmedText(item.takeaway);
-        const metric = asTrimmedText(item.metric);
-        const caveat = asTrimmedText(item.caveat);
-        const quotes = cleanQuotes(item.quotes);
 
-        // Resolve the primary source from `quotes[].ref` first (with text-fragment deep link),
-        // falling back to inline `[label](R#)` or sole-source matching.
-        let primaryLinkEntry: MarginSourceEntry | null = null;
-        let primaryLinkQuote: PlaybookQuote | null = null;
-        let primaryMetaSource: PlaybookSource | null = null;
+  // Reports and citations go by a case's place in the entry, so it keeps that place in any group.
+  const caseRow = (item: PlaybookProofItem, idx: number, saysOutcome: boolean) => {
+    const outcome = asTrimmedText(item.outcome);
+    const outcomeLabel = messages[`workspace.playbooks.proof.outcome.${outcome}`];
+    const host = asTrimmedText(item.host);
+    const takeaway = asTrimmedText(item.takeaway);
+    const metric = asTrimmedText(item.metric);
+    const caveat = asTrimmedText(item.caveat);
+    const quotes = cleanQuotes(item.quotes);
 
-        for (const q of quotes) {
-          if (!primaryMetaSource) {
-            primaryMetaSource = cite.sources?.get(q.ref) ?? null;
-          }
-          const entry = cite.entries.get(q.ref);
-          if (!primaryLinkEntry && entry?.url) {
-            primaryLinkEntry = entry;
-            primaryLinkQuote = q;
-          }
-        }
+    // Resolve the primary source from `quotes[].ref` first (with text-fragment deep link),
+    // falling back to inline `[label](R#)` or sole-source matching.
+    let primaryLinkEntry: MarginSourceEntry | null = null;
+    let primaryLinkQuote: PlaybookQuote | null = null;
+    let primaryMetaSource: PlaybookSource | null = null;
 
-        // The only page a playbook cites stands for every case, except one that rests on a report.
-        const orSole = !caseRestsOnReport(item);
-        if (!primaryLinkEntry) {
-          const fallbackEntry = findRowSource([metric, takeaway], cite, orSole);
-          if (fallbackEntry) {
-            primaryLinkEntry = fallbackEntry;
-            if (!primaryMetaSource) {
-              primaryMetaSource = cite.sources?.get(fallbackEntry.refKey) ?? null;
-            }
-          }
-        }
+    for (const q of quotes) {
+      if (!primaryMetaSource) {
+        primaryMetaSource = cite.sources?.get(q.ref) ?? null;
+      }
+      const entry = cite.entries.get(q.ref);
+      if (!primaryLinkEntry && entry?.url) {
+        primaryLinkEntry = entry;
+        primaryLinkQuote = q;
+      }
+    }
+
+    // The only page a playbook cites stands for every case, except one that rests on a report.
+    const orSole = !caseRestsOnReport(item);
+    if (!primaryLinkEntry) {
+      const fallbackEntry = findRowSource([metric, takeaway], cite, orSole);
+      if (fallbackEntry) {
+        primaryLinkEntry = fallbackEntry;
         if (!primaryMetaSource) {
-          for (const ref of collectRowSourceRefs([metric, takeaway], cite, orSole)) {
-            const candidate = cite.sources?.get(ref);
-            if (candidate) {
-              primaryMetaSource = candidate;
-              break;
-            }
-          }
+          primaryMetaSource = cite.sources?.get(fallbackEntry.refKey) ?? null;
         }
+      }
+    }
+    if (!primaryMetaSource) {
+      for (const ref of collectRowSourceRefs([metric, takeaway], cite, orSole)) {
+        const candidate = cite.sources?.get(ref);
+        if (candidate) {
+          primaryMetaSource = candidate;
+          break;
+        }
+      }
+    }
 
-        const rowHref = primaryLinkEntry
-          ? buildQuoteHref(primaryLinkEntry.url, primaryLinkQuote)
-          : null;
-        const yearLabel = formatProofYear(
-          asTrimmedText(item.when),
-          asTrimmedText(primaryMetaSource?.published_at),
-          t,
-        );
+    const rowHref = primaryLinkEntry
+      ? buildQuoteHref(primaryLinkEntry.url, primaryLinkQuote)
+      : null;
+    const yearLabel = formatProofYear(
+      asTrimmedText(item.when),
+      asTrimmedText(primaryMetaSource?.published_at),
+      t,
+    );
 
+    return (
+      <CaseRow
+        key={`proof-${idx}`}
+        host={host}
+        name={plainPlaybookText(asTrimmedText(item.subject)) || host}
+        product={plainPlaybookText(asTrimmedText(item.product))}
+        meta={yearLabel || undefined}
+        outcome={saysOutcome && outcomeLabel ? { key: outcome, label: outcomeLabel } : null}
+        href={rowHref}
+        external
+        hrefTitle={primaryLinkEntry?.title}
+        metric={
+          metric ? <PlaybookCitedText text={metric} cite={cite} scopeKey={`metric-${idx}`} /> : null
+        }
+        data-proof-outcome={outcome}
+      >
+        <p className="qw-pb-text">
+          <PlaybookCitedText text={takeaway} cite={cite} scopeKey={`proof-${idx}`} />
+        </p>
+        {caveat ? (
+          <p className="qw-pb-text qw-pb-case-caveat" data-proof-caveat="true">
+            <PlaybookCitedText text={caveat} cite={cite} scopeKey={`caveat-${idx}`} />
+          </p>
+        ) : null}
+        <CaseDataSources
+          item={item}
+          reports={caseReports.filter((report) => report.proof === idx)}
+          quoted={Boolean(primaryLinkEntry || primaryMetaSource)}
+          formatters={formatters}
+        />
+      </CaseRow>
+    );
+  };
+  const liveRows = examples.map((example, idx) => {
+    const refs = example.evidenceRefs ?? [];
+    return (
+      <CaseRow
+        key={`live-${example.host}-${idx}`}
+        host={example.host}
+        name={example.host}
+        href={sanitizeRendererHref(example.href, false)}
+        metric={[
+          t(`workspace.playbooks.role.${example.role}`),
+          formatters.formatMonth(example.period),
+        ]
+          .filter(Boolean)
+          .join(" ")}
+        className={onInspect ? "qw-pb-item-row-marked--interactive" : undefined}
+        onClick={
+          onInspect
+            ? (event) => {
+                if (!shouldTriggerInspectClick(event)) return;
+                onInspect({ kind: "playbook_example", playbookSlug: slug, example });
+              }
+            : undefined
+        }
+        data-example-role={example.role}
+      >
+        {example.summary ? <p className="qw-pb-text">{example.summary}</p> : null}
+        {refs.length > 0 ? (
+          <EvidenceChipList
+            evidence={refs}
+            contextId={`${slug}:${example.host}`}
+            highlightedRef={null}
+            onInspect={onInspect}
+          />
+        ) : null}
+      </CaseRow>
+    );
+  });
+
+  const optionOf = (item: PlaybookProofItem) => {
+    const id = asTrimmedText(item.option);
+    return id ? options.find((option) => asTrimmedText(option.id) === id) : undefined;
+  };
+  if (!proof.some(optionOf)) {
+    return (
+      <ul className="qw-pb-marked-list" data-section-kind="proof">
+        {proof.map((item, idx) => caseRow(item, idx, false))}
+        {liveRows}
+      </ul>
+    );
+  }
+
+  const casesOf = (option: PlaybookOption | undefined) =>
+    proof.flatMap((item, idx) => {
+      if (optionOf(item) !== option) return [];
+      // A case about none of the options, such as a platform's rule, is not one that uses something.
+      return [caseRow(item, idx, Boolean(option) || asTrimmedText(item.outcome) !== "reference")];
+    });
+  const rest = [...casesOf(undefined), ...liveRows];
+  return (
+    <div data-section-kind="proof">
+      {options.map((option) => {
+        const cases = casesOf(option);
         return (
-          <CaseRow
-            key={`proof-${idx}`}
-            host={host}
-            name={plainPlaybookText(asTrimmedText(item.subject)) || host}
-            meta={yearLabel || undefined}
-            href={rowHref}
-            external
-            hrefTitle={primaryLinkEntry?.title}
-            metric={
-              metric ? <PlaybookCitedText text={metric} cite={cite} scopeKey={`metric-${idx}`} /> : null
-            }
-            data-proof-outcome={asTrimmedText(item.outcome)}
-          >
-            <p className="qw-pb-text">
-              <PlaybookCitedText text={takeaway} cite={cite} scopeKey={`proof-${idx}`} />
-            </p>
-            {caveat ? (
-              <p className="qw-pb-text qw-pb-case-caveat" data-proof-caveat="true">
-                <PlaybookCitedText text={caveat} cite={cite} scopeKey={`caveat-${idx}`} />
-              </p>
-            ) : null}
-            <CaseDataSources
-              item={item}
-              reports={caseReports.filter((report) => report.proof === idx)}
-              quoted={Boolean(primaryLinkEntry || primaryMetaSource)}
-              formatters={formatters}
-            />
-          </CaseRow>
+          <div key={option.id} className="qw-pb-option" data-option={option.id}>
+            <HeadingTag className="qw-pb-option-name">{asTrimmedText(option.label)}</HeadingTag>
+            {cases.length > 0 ? (
+              <ul className="qw-pb-marked-list">{cases}</ul>
+            ) : (
+              <p className="qw-pb-option-empty">{t("workspace.playbooks.proof.noCaseYet")}</p>
+            )}
+          </div>
         );
       })}
-      {examples.map((example, idx) => {
-        const refs = example.evidenceRefs ?? [];
-        return (
-          <CaseRow
-            key={`live-${example.host}-${idx}`}
-            host={example.host}
-            name={example.host}
-            href={sanitizeRendererHref(example.href, false)}
-            metric={[
-              t(`workspace.playbooks.role.${example.role}`),
-              formatters.formatMonth(example.period),
-            ]
-              .filter(Boolean)
-              .join(" ")}
-            className={onInspect ? "qw-pb-item-row-marked--interactive" : undefined}
-            onClick={
-              onInspect
-                ? (event) => {
-                    if (!shouldTriggerInspectClick(event)) return;
-                    onInspect({ kind: "playbook_example", playbookSlug: slug, example });
-                  }
-                : undefined
-            }
-            data-example-role={example.role}
-          >
-            {example.summary ? <p className="qw-pb-text">{example.summary}</p> : null}
-            {refs.length > 0 ? (
-              <EvidenceChipList
-                evidence={refs}
-                contextId={`${slug}:${example.host}`}
-                highlightedRef={null}
-                onInspect={onInspect}
-              />
-            ) : null}
-          </CaseRow>
-        );
-      })}
-    </ul>
+      {rest.length > 0 ? (
+        <div className="qw-pb-option" data-option="">
+          <HeadingTag className="qw-pb-option-name">{t("workspace.playbooks.proof.otherCases")}</HeadingTag>
+          <ul className="qw-pb-marked-list">{rest}</ul>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -852,6 +923,21 @@ export function TagPills({
         </span>
       ))}
     </>
+  );
+}
+
+/** Links on their own lines, by title: what to do before a playbook, or after it. */
+export function PlaybookLinks({ items }: { items: ReadonlyArray<{ id: string; href: string; title: string }> }) {
+  return (
+    <ul className="qw-pb-links">
+      {items.map((item) => (
+        <li key={item.id}>
+          <RendererLink href={item.href} className="qw-pb-link">
+            {item.title}
+          </RendererLink>
+        </li>
+      ))}
+    </ul>
   );
 }
 

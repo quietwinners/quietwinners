@@ -826,6 +826,96 @@ test("PlaybookCardView marks replaced playbooks and links only related entries i
   assert.equal(unresolved.includes('data-section-kind="related"'), false);
 });
 
+test("a playbook about a choice sets its examples under the option each went with, and says how they turned out", () => {
+  const aCase = (subject, outcome, option, over = {}) => ({
+    subject,
+    outcome,
+    takeaway: `${subject} tried it.`,
+    quotes: [{ ref: "R1", text: "Browser-only conversions doubled repeat visits within two weeks." }],
+    ...(option ? { option } : {}),
+    ...over,
+  });
+  const options = [
+    { id: "before", label: "Ask before the first use" },
+    { id: "after", label: "Ask after it" },
+    { id: "card", label: "Ask for a card first" },
+  ];
+  const page = (proof) =>
+    renderPlaybook({
+      playbook: PLAYBOOK_SUMMARY,
+      detail: {
+        content: buildStructuredPlaybookContent({ options, proof }),
+        examples: [],
+        caseReports: [{ proof: 3, data_source: "site_research", host: "ski.example", path: "/library/teardowns/t1", date: "2026-12-02" }],
+      },
+    });
+  const html = page([
+    aCase("Example Puzzle", "positive", "after", { product: "daily word game", metric: "+12% subscribers" }),
+    aCase("Example Mail", "mixed"),
+    aCase("Example Store rules", "reference"),
+    aCase("Example Ski", "cautionary", "before", { data_sources: ["site_research"] }),
+    aCase("Example Notes", "reference", "after"),
+  ]);
+  // The options keep the order they are listed in, whatever the order of the cases, and one nobody tried stays.
+  assertOrder(html, [
+    ">Ask before the first use</h3>",
+    ">Example Ski<",
+    ">Bad result<",
+    ">Ask after it</h3>",
+    ">Example Puzzle<",
+    ">daily word game<",
+    ">Good result<",
+    "+12% subscribers",
+    ">Example Notes<",
+    ">In use<",
+    ">Ask for a card first</h3>",
+    "No example yet",
+    ">Other examples</h3>",
+    ">Example Mail<",
+    ">No clear winner<",
+    ">Example Store rules<",
+  ]);
+  // A rule uses nothing, so it carries no result; a case moved up the page keeps its own report.
+  assert.equal(html.match(/class="qw-pb-case-outcome"/g).length, 4);
+  assert.match(html.slice(html.indexOf(">Example Ski<"), html.indexOf(">Ask after it<")), /href="\/library\/teardowns\/t1"/);
+
+  // Until a case names its option there is nothing to group by.
+  const plain = page([aCase("Example Puzzle", "positive"), aCase("Example Ski", "cautionary")]);
+  assert.equal(/qw-pb-option|qw-pb-case-outcome/.test(plain), false);
+});
+
+test("what to do before a playbook and after it goes ahead of the text, the rest of the related ones at the end", () => {
+  const page = (related) =>
+    renderPlaybook({
+      playbook: PLAYBOOK_SUMMARY,
+      relatedHref: (id) => `/playbooks/${id}`,
+      relatedPlaybook: (id) => ({ title: `Title of ${id}` }),
+      detail: { content: buildStructuredPlaybookContent({ related }) },
+    });
+  const why = "It changes how to use this one.";
+  const html = page([
+    { id: "pb_other", why },
+    { id: "pb_next", why, relation: "next_step" },
+    { id: "pb_same", why, relation: "same_source" },
+    { id: "pb_first", why, relation: "prerequisite" },
+  ]);
+  assertOrder(html, [
+    'data-fact="evidence"',
+    'data-fact="do-first"><dt>Do first</dt>',
+    "Title of pb_first",
+    'data-fact="do-next"><dt>Do next</dt>',
+    "Title of pb_next",
+    'data-section-kind="why"',
+    'data-section-kind="related"',
+    "Title of pb_other",
+    "Title of pb_same",
+  ]);
+  for (const id of ["pb_first", "pb_next"]) assert.equal(html.split(`Title of ${id}`).length, 2, id);
+  // With nothing left for the end, the closing part has no such section.
+  const aheadOnly = page([{ id: "pb_first", why, relation: "prerequisite" }]);
+  assert.equal(aheadOnly.includes('data-section-kind="related"'), false);
+});
+
 test("PlaybookCardView escapes untrusted text, drops unsafe links, and keeps its styles and wording clean", () => {
   const xss = '<script>alert("xss")</script><img src=x onerror=alert(1)>';
   const content = buildStructuredPlaybookContent({
