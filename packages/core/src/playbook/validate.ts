@@ -2855,7 +2855,7 @@ export function validatePlaybookContent(
           severity: "warning",
           code: "LONG_QUOTES",
           path: `content.sources[${idx}]`,
-          message: `The quotes from ${src.ref} come to ${totalChars} characters, and ${PUBLIC_SOURCE_QUOTES_REMINDER_CHARS} are usually enough to check every claim. Take out any that back nothing in the playbook.`,
+          message: `The quotes from ${src.ref} come to ${totalChars} characters, and ${PUBLIC_SOURCE_QUOTES_REMINDER_CHARS} are usually enough. Quote the sentences that prove a claim, not whole passages, and take out any that back nothing in the playbook.`,
         });
       }
     });
