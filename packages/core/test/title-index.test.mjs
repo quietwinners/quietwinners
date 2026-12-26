@@ -56,6 +56,29 @@ describe("the titles under a tag", () => {
     ]);
   });
 
+  test("go under the steps of the map when the tag has one, and what no step names comes last", () => {
+    const shape = {
+      ...SEO,
+      steps: [
+        { key: "pick", name: "Pick the words", note: "Which searches to go after.", playbooks: ["pb_idea", "pb_proven", "pb_withdrawn"] },
+        { key: "speed", name: "Make it fast", note: null, playbooks: [] },
+      ],
+    };
+    const library = [
+      pb("pb_idea", { tags: ["links"], status: "idea" }),
+      pb("pb_proven", { status: "proven" }),
+      pb("pb_later", { tags: ["on_page"] }),
+    ];
+    assert.deepEqual(groupPlaybooks(library, facts, shape).map(({ playbooks, ...group }) => ({ ...group, ids: ids({ playbooks }) })), [
+      { kind: "step", key: "pick", name: "Pick the words", note: "Which searches to go after.", ids: ["pb_proven", "pb_idea"] },
+      // Nothing in the library covers this one, and whoever plans the work has to know
+      { kind: "step", key: "speed", name: "Make it fast", note: null, ids: [] },
+      { kind: "rest", key: "rest", name: null, note: null, ids: ["pb_later"] },
+    ]);
+    assert.deepEqual(indexGroupKeys(shape), ["pick", "speed", "rest"]);
+    assert.deepEqual(groupPlaybooks(library, facts, shape, ["rest"]).map(ids), [["pb_later"]]);
+  });
+
   test("can be asked for by the key of a group, whichever way the tag was shown before", () => {
     assert.deepEqual(indexGroupKeys(SEO), ["links", "on_page", "rest"]);
     assert.deepEqual(indexGroupKeys(FLAT), ["rest", "proven", "has_cases", "idea"]);
@@ -106,6 +129,15 @@ describe("an index of a few tags", () => {
     const tight = writePlaybookIndex([tag("seo", long)], writer, { chars: 1_300, titles: true });
     assert.equal(tight.index[0].groups[0].playbooks.length, 2);
     assert.equal(tight.index[0].groups[0].total, 120);
+  });
+
+  test("says when the direction is not worth taking, next to the steps", () => {
+    const steps = [{ key: "pick", name: "Pick the words", note: null, playbooks: ["pb_a"] }];
+    const mapped = { ...tag("seo", [pb("pb_a")], { ...FLAT, steps }), when_not: "Nobody searches for it yet." };
+    const { index } = writePlaybookIndex([mapped], writer, { ...ROOM, titles: false });
+    assert.deepEqual(index, [
+      { tag: "seo", name: "seo", total: 1, when_not: "Nobody searches for it yet.", groups: [{ kind: "step", key: "pick", name: "Pick the words", note: null, total: 1 }] },
+    ]);
   });
 
   test("gives the groups and their counts alone when no titles are asked for", () => {

@@ -19,8 +19,8 @@ export interface PlaybookIndexFacts {
 }
 
 export interface PlaybookIndexGroup<T> {
-  /** A tag under this one, how far proven, or whatever is in none of the groups. */
-  kind: "subcategory" | "status" | "rest";
+  /** A step of the map, a tag under this one, how far proven, or whatever is in none of the groups. */
+  kind: "step" | "subcategory" | "status" | "rest";
   /** What a call asks for the group by. */
   key: string;
   name: string | null;
@@ -28,25 +28,36 @@ export interface PlaybookIndexGroup<T> {
   playbooks: T[];
 }
 
-/** What a tag is divided by: the tags under it, in the order of the catalog. */
+/** One step of a tag's map: a thing to do or to decide, and the playbooks on it. */
+export interface PlaybookIndexStep {
+  key: string;
+  name: string;
+  note: string | null;
+  playbooks: readonly string[];
+}
+
+/** What a tag is divided by: the steps of its map in the order to take them, else the tags under it in the order of the catalog. */
 export interface PlaybookIndexShape {
+  steps?: readonly PlaybookIndexStep[];
   children: ReadonlyArray<{ tag: string; name: string }>;
 }
 
 /** Every key a call can ask for groups of a tag by. */
-export function indexGroupKeys({ children }: PlaybookIndexShape): string[] {
+export function indexGroupKeys({ steps, children }: PlaybookIndexShape): string[] {
+  if (steps?.length) return [...steps.map((step) => step.key), "rest"];
   return children.length ? [...children.map((child) => child.tag), "rest"] : ["rest", ...STATUSES];
 }
 
 /**
- * Every playbook once, the best proven and then the newest first in each group. One that carries several of the tags
- * under this one goes with the first of them it names. A tag with none under it is one list, or three by how far the
- * playbooks are proven when it is too long for one answer. With `keys`, only those groups.
+ * Every playbook once, the best proven and then the newest first in each group. A step stays when it has no playbooks, so
+ * that whoever reads it knows; what the map does not place comes last. One that carries several of the tags under this one
+ * goes with the first of them it names. A tag with neither is one list, or three by how far the playbooks are proven when
+ * it is too long for one answer. With `keys`, only those groups.
  */
 export function groupPlaybooks<T>(
   playbooks: readonly T[],
   factsOf: (playbook: T) => PlaybookIndexFacts,
-  { children }: PlaybookIndexShape,
+  { steps = [], children }: PlaybookIndexShape,
   keys?: readonly string[],
 ): PlaybookIndexGroup<T>[] {
   const sorted = playbooks
@@ -56,20 +67,27 @@ export function groupPlaybooks<T>(
         comparePlaybookStatus(a.status, b.status) ||
         (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : a.id < b.id ? -1 : 1),
     );
+  const stepOf = new Map(steps.flatMap((step) => step.playbooks.map((id) => [id, step.key] as const)));
   const under = new Set(children.map((child) => child.tag));
   const byStatus = keys ? keys.some((key) => STATUSES.includes(key)) : sorted.length > INDEX_TITLES_MOST;
-  const byKey = new Map<string, T[]>();
+  const keyOf = (facts: PlaybookIndexFacts): string | undefined => {
+    if (steps.length) return stepOf.get(facts.id);
+    if (under.size) return facts.tags.find((tag) => under.has(tag));
+    return byStatus ? facts.status : undefined;
+  };
+  const byKey = new Map<string, T[]>(steps.map((step) => [step.key, []]));
   for (const { playbook, facts } of sorted) {
-    const key = (under.size ? facts.tags.find((tag) => under.has(tag)) : byStatus ? facts.status : null) ?? "rest";
+    const key = keyOf(facts) ?? "rest";
     const group = byKey.get(key);
     if (group) group.push(playbook);
     else byKey.set(key, [playbook]);
   }
-  const groups: Array<Omit<PlaybookIndexGroup<T>, "playbooks">> = [
-    ...children.map((child) => ({ kind: "subcategory" as const, key: child.tag, name: child.name, note: null })),
-    ...(under.size ? [] : STATUSES.map((key) => ({ kind: "status" as const, key, name: null, note: null }))),
-    { kind: "rest", key: "rest", name: null, note: null },
-  ];
+  const parts: Array<Omit<PlaybookIndexGroup<T>, "playbooks">> = steps.length
+    ? steps.map(({ key, name, note }) => ({ kind: "step", key, name, note }))
+    : under.size
+      ? children.map((child) => ({ kind: "subcategory", key: child.tag, name: child.name, note: null }))
+      : STATUSES.map((key) => ({ kind: "status", key, name: null, note: null }));
+  const groups = [...parts, { kind: "rest" as const, key: "rest", name: null, note: null }];
   return groups.flatMap((group) => {
     const found = byKey.get(group.key);
     return found && (!keys || keys.includes(group.key)) ? [{ ...group, playbooks: found }] : [];
@@ -80,6 +98,8 @@ export function groupPlaybooks<T>(
 export interface PlaybookIndexTag<T> {
   tag: string;
   name: string;
+  /** When the whole direction is not worth taking, from its map. */
+  when_not?: string;
   /** How many playbooks carry it, also when only some of its groups are asked for. */
   total: number;
   groups: PlaybookIndexGroup<T>[];
@@ -104,6 +124,7 @@ export interface WrittenIndexGroup extends Omit<PlaybookIndexGroup<never>, "play
 export interface WrittenIndexTag {
   tag: string;
   name: string;
+  when_not?: string;
   total: number;
   groups: WrittenIndexGroup[];
 }

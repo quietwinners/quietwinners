@@ -162,6 +162,28 @@ describe("choosing among the user's own playbooks", () => {
     }
   });
 
+  it("stops a list of long rows at the same length, and goes on from there", async () => {
+    const words = "What they changed, on which page, and what came of it. ";
+    for (let n = 0; n < 30; n += 1) {
+      const at_a_glance = { best_for: words.repeat(3), skip_if: words.repeat(3) };
+      await save(`Wordy one ${n}`, { tags: ["wordy"], basis: words.repeat(5), at_a_glance }, { summary: words.repeat(15) });
+    }
+    const seen = [];
+    let cursor;
+    let pages = 0;
+    do {
+      const page = await call("search_playbooks", { tags: ["wordy"], limit: 30, ...(cursor ? { cursor } : {}) });
+      assert.equal(page.total, 30);
+      seen.push(...page.playbooks.map((row) => row.playbook_id));
+      cursor = page.next_cursor;
+      pages += 1;
+    } while (cursor);
+    assert.ok(pages > 1);
+    assert.deepEqual([seen.length, new Set(seen).size], [30, 30]);
+    const mine = await call("search_playbooks", { tags: ["wordy"], limit: 30, include_private: true });
+    assert.ok(mine.private_playbooks.length > 1 && mine.private_playbooks.length < 30);
+  });
+
   it("puts what a choice turns on into a card", async () => {
     const { cards, hints } = await call("get_playbook", { playbook_id: fileOf(ids.early), detail: "card" });
     const [{ url: _url, ...card }] = cards;

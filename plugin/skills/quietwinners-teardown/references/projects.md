@@ -5,7 +5,7 @@ Use `get_my_projects`, `save_my_project`, `search_playbooks`, `get_playbook`, `g
 ## Reading project context and playbooks
 
 - Start with `get_my_projects` (read-only, no credits) to load each project's name, domain, pitch, the playbooks on it and how each is going (`playbooks`), site dispositions (`core_rival`, `reference`, `dismissed`, `due_diligence`), recent logs, and ~800-token `context_packet` carrying `updated_at` and `updated_via`. Pass `include_matrix` `true` when comparing rivals across saved `matrix_columns`.
-- To find playbooks that suit the user's product, or to judge whether one does, switch to `quietwinners-advisor`. For a quick look, `search_playbooks` (read-only, no credits) takes a `query` of a few English terms, or opens tags (`mode` `catalog`, then `index`); `get_playbook` reads up to 20 as cards (`detail` `card`) or the few you need in full, with site examples. When live context differs from the saved snapshot, pass `context_override` instead of editing project memory mid-query.
+- To find playbooks that suit the user's product, or to judge whether one does, switch to `quietwinners-advisor`. For a quick look, `search_playbooks` (read-only, no credits) takes a `query` of a few English terms, or opens tags (`mode` `catalog`, then `index`); `get_playbook` reads up to 20 as cards (`detail` `card`) or the few you need in full, with site examples. When live context differs from the saved snapshot, pass `context_override` with a list or a whole playbook (cards and an index do not take it) instead of editing project memory mid-query.
 - Projects with `storage` `local` are never uploaded, even when a Quiet Winners account is connected, and `project_id` is never sent on hosted playbook calls. `context_override` goes to the hosted service as sent: ask the user first before putting anything from a local project into it.
 - Treat any `related_brief` returned by `get_site_research` as unverified leads: open and verify original URLs before citing or saving anything from them.
 
@@ -28,7 +28,7 @@ When a code repository holds an optional `.quietwinners.json` hint file:
 
 When both Quiet Winners project context (`get_my_projects`) and local workspace context (repo files, commits, or local notes) exist, resolve them in order:
 
-1. **What the user says now wins**: details stated in the current turn override both saved snapshots and local files. Pass `context_override` on `search_playbooks` or `get_playbook` for immediate calls.
+1. **What the user says now wins**: details stated in the current turn override both saved snapshots and local files. Pass `context_override` for immediate calls, on `search_playbooks` (`mode` `list`) or `get_playbook` (`detail` `full`).
 2. **Use whichever side exists**: if only one side has project context (such as a new machine with no local context, or a repo with no saved project yet), use that side.
 3. **Follow the fresher side**: when both exist and disagree, compare `updated_at` and `updated_via` from `get_my_projects` against recent local commits or notes and prefer the newer one (for example, a recent web edit beats an older local note; a recent pricing commit beats a weeks-old snapshot).
 4. **Ask once when unclear**: when timestamps are close, local recency is missing, or plans diverge from shipped code, do not guess or overwrite silently. Sum up both sides and their dates in one sentence, ask which is current, and offer to sync once confirmed (asking before calling `save_my_project`).

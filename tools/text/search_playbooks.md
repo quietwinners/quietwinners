@@ -40,7 +40,7 @@ In `list` mode, returns `total`, `next_cursor` while there is more, compact summ
 
 ### depth
 
-With `catalog`: leave it out for every tag, to file a playbook under; `guide` for the tags that have playbooks, with when to look there; `steps` for the same with the steps each one is worked in. With `index`: `titles` (default), or `steps` for the groups and their counts alone.
+With `catalog`: leave it out for every tag, to file a playbook under; `guide` for the tags that have playbooks, with when to look there; `steps` for the same with the steps of each direction in order (`steps`) and when it is not worth taking (`when_not`). `has_map` marks the tags whose titles come by step; one without `steps` did not fit, so open it. With `index`: `titles` (default), or `steps` for the groups and their counts alone.
 
 ### tag
 
