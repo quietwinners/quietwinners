@@ -29,13 +29,14 @@ export interface PlaybookWordSearch {
 
 /** One word of the query, in every way a playbook may write it. */
 interface Term {
-  /** Whole words, folded. */
-  forms: ReadonlySet<string>;
-  /** The parts of a hyphenated word: found together, they count as the word. */
-  parts: readonly string[];
+  /** Folded, without its hyphens. Null for a word of a script without spaces. */
+  word: string | null;
   /** Looked up as a stretch of text: words of scripts without spaces, and other names of the same tag. */
   texts: readonly string[];
 }
+
+/** Hyphenated words of the query by their first part, to find them written apart: "opt-in" as "opt in". */
+type WrittenApart = ReadonlyMap<string, ReadonlyArray<{ word: string; parts: number }>>;
 
 /** A word in the title counts three times. One in a tag name counts twice, however many aliases repeat it. */
 const TITLE_WEIGHT = 3;
@@ -93,7 +94,7 @@ function foldPlural(word: string): string {
 
 /**
  * Lower case, without the marks that would cut a word in pieces: "1,000" is one number, "don't" goes the way of "do" and
- * "not", "user's" is "user", and "a/b" is one word where "onboarding/activation" is two.
+ * "not", "user's" is "user", and "a/b" and "q&a" are one word each where "onboarding/activation" is two.
  */
 function plain(text: string): string {
   let out = text.toLowerCase();
@@ -101,27 +102,30 @@ function plain(text: string): string {
   if (APOSTROPHE.test(out)) {
     out = out.replace(/[a-z]+n['\u2019\u02bc]t\b/g, " ").replace(/(?<=[a-z\d])['\u2019\u02bc](?:s|re|ve|ll|d|m)\b/g, "");
   }
-  if (out.includes("/")) {
+  if (/[/&]/.test(out)) {
     out = out
-      .replace(/(?<![\p{L}\p{N}])[\p{L}\p{N}](?:\/[\p{L}\p{N}])+(?![\p{L}\p{N}])/gu, (word) => word.replaceAll("/", ""))
+      .replace(/(?<![a-z\d])[a-z\d](?:[/&][a-z\d])+(?![a-z\d])/g, (word) => word.replaceAll("/", "").replaceAll("&", "n"))
       .replaceAll("/", " ");
   }
   return out;
 }
 
 /** Calls `visit` with each word. A hyphenated one counts as written together, and each of its parts as a word too. */
-function eachWord(text: string, visit: (word: string) => void): void {
+function eachWord(text: string, apart: WrittenApart, visit: (word: string) => void): void {
   const ascii = !NOT_ASCII.test(text);
-  const words = (ascii ? text : text.replace(BY_TEXT_RUN, " ")).match(ascii ? ASCII_WORD : ANY_WORD);
-  for (const word of words ?? []) {
-    if (!JOINER.test(word)) {
-      visit(word);
-      continue;
+  const words = (ascii ? text : text.replace(BY_TEXT_RUN, " ")).match(ascii ? ASCII_WORD : ANY_WORD) ?? [];
+  words.forEach((word, at) => {
+    if (JOINER.test(word)) {
+      const parts = word.split(JOINER);
+      visit(parts.join(""));
+      for (const part of parts) visit(part);
+      return;
     }
-    const parts = word.split(JOINER);
-    visit(parts.join(""));
-    for (const part of parts) visit(part);
-  }
+    visit(word);
+    for (const whole of apart.get(word) ?? []) {
+      if (foldPlural(words.slice(at, at + whole.parts).join("")) === whole.word) visit(whole.word);
+    }
+  });
 }
 
 /** Whether a text has this stretch in it. Up to three letters have to start a word: "ai" is not in "email". */
@@ -167,30 +171,26 @@ function splitRunOn(run: string): string[][] {
 }
 
 /** The words of a query. `names` lists, for each tag, everything it goes by. */
-function termsOf(query: string, names: ReadonlyArray<readonly string[]>): Term[] {
+function termsOf(query: string, names: ReadonlyArray<readonly string[]>): { terms: Term[]; apart: WrittenApart } {
   const text = plain(query);
   const known = names.map((group) => [...new Set(group.map((name) => plain(name).trim()).filter(Boolean))]);
   const terms = new Map<string, Term>();
-  const add = (key: string, term: Partial<Term>) => {
-    if (!terms.has(key)) terms.set(key, { forms: new Set(), parts: [], texts: [], ...term });
+  const apart = new Map<string, Array<{ word: string; parts: number }>>();
+  const add = (key: string, term: Term) => {
+    if (!terms.has(key)) terms.set(key, term);
   };
   /** Other names of the tags this word names, in any language. */
   const otherNames = (word: string): string[] => [
     ...new Set(known.filter((group) => group.includes(word)).flat().filter((name) => name !== word)),
   ];
 
-  for (const word of text.replace(BY_TEXT_RUN, " ").match(ANY_WORD) ?? []) {
-    const parts = word.split(JOINER);
+  for (const written of text.replace(BY_TEXT_RUN, " ").match(ANY_WORD) ?? []) {
+    const parts = written.split(JOINER);
     const joined = parts.join("");
-    const whole = foldPlural(joined);
-    if (whole.length < 2 || FUNCTION_WORDS.has(joined) || FUNCTION_WORDS.has(whole)) continue;
-    // The parts of "sign-up" and "7-day" belong together. The letter in "e-commerce" says nothing by itself.
-    const together = parts.filter((part) => /^\d$|../.test(part) && !FUNCTION_WORDS.has(part)).map(foldPlural);
-    add(whole, {
-      forms: new Set([whole]),
-      parts: parts.length > 1 && together.length > 1 ? together : [],
-      texts: otherNames(word),
-    });
+    const word = foldPlural(joined);
+    if (word.length < 2 || FUNCTION_WORDS.has(joined) || FUNCTION_WORDS.has(word)) continue;
+    add(word, { word, texts: otherNames(written) });
+    if (parts.length > 1) apart.set(parts[0]!, [...(apart.get(parts[0]!) ?? []), { word, parts: parts.length }]);
   }
 
   const runOnNames = [...new Set(known.flat())]
@@ -198,24 +198,24 @@ function termsOf(query: string, names: ReadonlyArray<readonly string[]>): Term[]
     .sort((a, b) => b.length - a.length);
   for (const run of text.match(BY_TEXT_RUN) ?? []) {
     if (HANGUL_CHAR.test(run)) {
-      add(run, { texts: [run, ...otherNames(run)] });
+      add(run, { word: null, texts: [run, ...otherNames(run)] });
       continue;
     }
     // A tag named inside the run is a word of its own
     let rest = run;
     for (const name of runOnNames) {
       if (!rest.includes(name)) continue;
-      add(name, { texts: [name, ...otherNames(name)] });
+      add(name, { word: null, texts: [name, ...otherNames(name)] });
       rest = rest.replaceAll(name, " ");
     }
     for (const piece of rest.split(" ").filter(Boolean)) {
       if (rest !== run && piece.length === 1) continue;
       for (const texts of splitRunOn(piece)) {
-        if (!RUN_ON_FUNCTION_WORDS.has(texts[0]!)) add(texts[0]!, { texts });
+        if (!RUN_ON_FUNCTION_WORDS.has(texts[0]!)) add(texts[0]!, { word: null, texts });
       }
     }
   }
-  return [...terms.values()].slice(0, MAX_WORDS);
+  return { terms: [...terms.values()].slice(0, MAX_WORDS), apart };
 }
 
 /**
@@ -228,30 +228,16 @@ export function searchPlaybookWords(
   playbooks: readonly PlaybookWordFields[],
   tagNames: ReadonlyArray<readonly string[]> = [],
 ): PlaybookWordSearch {
-  const terms = termsOf(query, tagNames);
+  const { terms, apart } = termsOf(query, tagNames);
   if (terms.length === 0 || playbooks.length === 0) return { words: terms.length, matches: [] };
 
-  // Which slots a word fills. Each term has one for the word and one for each part of a hyphenated word.
-  const slots = new Map<string, number[]>();
-  const partSlots: number[][] = [];
-  let slotCount = terms.length;
-  const claim = (form: string, slot: number) => slots.set(form, [...(slots.get(form) ?? []), slot]);
-  terms.forEach((term, at) => {
-    for (const form of term.forms) claim(form, at);
-    partSlots.push(
-      term.parts.map((part) => {
-        claim(part, slotCount);
-        slotCount += 1;
-        return slotCount - 1;
-      }),
-    );
-  });
+  const termOf = new Map(terms.flatMap((term, at) => (term.word === null ? [] : [[term.word, at] as const])));
   // The same few thousand words make up most of a library, so each is folded once
-  const seen = new Map<string, readonly number[] | null>();
-  const slotsOf = (word: string): readonly number[] | null => {
+  const seen = new Map<string, number | null>();
+  const lookUp = (word: string): number | null => {
     let found = seen.get(word);
     if (found === undefined) {
-      found = slots.get(foldPlural(word)) ?? null;
+      found = termOf.get(foldPlural(word)) ?? null;
       seen.set(word, found);
     }
     return found;
@@ -260,7 +246,7 @@ export function searchPlaybookWords(
   const lengths: number[] = [];
   const counts: Float64Array[] = [];
   for (const fields of playbooks) {
-    const filled = new Float64Array(slotCount);
+    const filled = new Float64Array(terms.length);
     let length = 0;
     for (const [raw, weight, counted] of [
       [fields.title, TITLE_WEIGHT, null],
@@ -268,23 +254,20 @@ export function searchPlaybookWords(
       [fields.body, 1, null],
     ] as const) {
       const text = plain(raw);
-      eachWord(text, (word) => {
+      eachWord(text, apart, (word) => {
         if (counted) {
           const folded = foldPlural(word);
           if (counted.has(folded)) return;
           counted.add(folded);
         }
         length += weight;
-        for (const slot of slotsOf(word) ?? []) filled[slot]! += weight;
+        const term = lookUp(word);
+        if (term !== null) filled[term]! += weight;
       });
       terms.forEach((term, at) => {
         if (term.texts.some((stretch) => hasText(text, stretch))) filled[at]! += weight;
       });
     }
-    terms.forEach((_, at) => {
-      const parts = partSlots[at]!;
-      if (filled[at] === 0 && parts.length > 0) filled[at] = Math.min(...parts.map((slot) => filled[slot]!));
-    });
     lengths.push(length);
     counts.push(filled);
   }

@@ -79,6 +79,10 @@ describe("looking playbooks up by words", () => {
       ["a/b-testing", "A/B testing with ten visitors"],
       ["7-day trial", "Give 7 days for free"],
       ["7 day", "The 7-day window"],
+      ["opt-in", "Double opt in for the newsletter"],
+      ["sign-ins", "One tap to sign in"],
+      ["add-on", "Sell two add ons"],
+      ["Q&A", "Host a Q&A every month"],
       ["user's", "Ask ten users"],
       ["stripe", "Copy Stripe\u2019s docs"],
     ]) {
@@ -94,6 +98,9 @@ describe("looking playbooks up by words", () => {
       ["price", "Priceless advice"],
       ["access", "Acces"],
       ["e-commerce", "Commerce is slow in summer"],
+      ["3-day trial", "Run 3 tests on day one"],
+      ["sign-in", "Sign the contract in person"],
+      ["Q&A", "QA before each release"],
       ["don't churn", "Don't ask for the card"],
       ["don norman", "Don\u2019t ask for the card"],
       ["you're losing trials", "You're early"],
@@ -119,6 +126,11 @@ describe("looking playbooks up by words", () => {
     assert.ok(hits("\u7528ai\u5199\u6587\u6848", "Ship AI features weekly"));
     // The function words in it find nothing by themselves
     assert.ok(!hits(reply, "\u600e\u4e48\u505a\u5b9a\u4ef7"));
+    // "A/B test", with the Chinese and Japanese written right against the letters, on either side
+    for (const written of ["A/B\u6d4b\u8bd5", "\u505aa/b\u5b9e\u9a8c", "A/B\u30c6\u30b9\u30c8"]) {
+      assert.ok(hits(written, "A/B testing with ten visitors"), written);
+      assert.ok(hits("ab test", `${written} 101`), written);
+    }
   });
 
   test("Korean words are found with their endings on", () => {
