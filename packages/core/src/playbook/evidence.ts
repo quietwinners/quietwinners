@@ -12,7 +12,7 @@ import type {
 } from "./types.js";
 import { distilledFrom } from "./validate.js";
 
-/** The three levels of `knowledge_status`. A contested or superseded entry gets the one its cases show. */
+/** The three levels of `knowledge_status`. A superseded entry gets the one its cases show. */
 export type PlaybookEvidenceLevel = "idea" | "has_cases" | "proven";
 
 export interface PlaybookEvidenceCase {

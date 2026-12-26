@@ -54,10 +54,10 @@ export type PlaybookEntryKind = "tactic" | "claim_check";
 /**
  * How far a playbook is proven: `idea` is reasoned out, with no site on record doing it; `has_cases` means a
  * real site does it, with no number for what this move did on its own; `proven` means it has a result of its
- * own. `contested` (sources disagree about it) and `superseded` (replaced) stand in place of those three.
+ * own. `superseded` (replaced) stands in place of those three. Sources that disagree do not change it.
  */
-export type PlaybookKnowledgeStatus = "idea" | "has_cases" | "proven" | "contested" | "superseded";
-export type PlaybookEvolutionAction = "NEW" | "REINFORCE" | "REFINE" | "CONFLICT" | "SUPERSEDE" | "CHECK";
+export type PlaybookKnowledgeStatus = "idea" | "has_cases" | "proven" | "superseded";
+export type PlaybookEvolutionAction = "NEW" | "REINFORCE" | "REFINE" | "SUPERSEDE" | "CHECK";
 /** History also records archiving and restoring, which are not evolution actions. */
 export type PlaybookHistoryAction = PlaybookEvolutionAction | "ARCHIVE" | "RESTORE";
 /**
@@ -411,7 +411,7 @@ export interface PlaybookContent {
   sources: PlaybookSource[];
   /** Verdict record of a claim_check, required once it is written out in full. */
   claim_verdict?: PlaybookClaimVerdictRecord;
-  /** Required conflicting evidence entries when knowledge_status is contested. */
+  /** Both sides of a disagreement, such as an objection to an idea. Empty when nobody disagrees. */
   conflicts: PlaybookConflict[];
   /** Required retirement record when knowledge_status is superseded. */
   superseded?: PlaybookSuperseded;
@@ -515,10 +515,8 @@ export interface PlaybookAuditReport {
   idea_count: number;
   has_cases_count: number;
   proven_count: number;
-  contested_count: number;
   superseded_count: number;
   archived_count: number;
-  contested_ids: string[];
   stale_ids: string[];
   superseded_ids: string[];
   /** Private copies whose official playbook is newer than their base. */

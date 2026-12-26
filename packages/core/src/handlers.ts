@@ -4498,10 +4498,8 @@ async function handleGetMyPlaybooks(
       idea_count: 0,
       has_cases_count: 0,
       proven_count: 0,
-      contested_count: 0,
       superseded_count: 0,
       archived_count: 0,
-      contested_ids: [],
       stale_ids: [],
       superseded_ids: [],
       issues: [],
@@ -5934,13 +5932,12 @@ async function handleUpdateMyPlaybook(
     if (
       evoAction !== "REINFORCE" &&
       evoAction !== "REFINE" &&
-      evoAction !== "CONFLICT" &&
       evoAction !== "SUPERSEDE" &&
       evoAction !== "CHECK"
     ) {
       problems.push({
         path: "evolution_action",
-        problem: "required when action is evolve (REINFORCE, REFINE, CONFLICT, SUPERSEDE, or CHECK)",
+        problem: "required when action is evolve (REINFORCE, REFINE, SUPERSEDE, or CHECK)",
       });
     }
     if (typeof args.change_reason !== "string" || args.change_reason.trim().length < 3) {
@@ -5968,10 +5965,10 @@ async function handleUpdateMyPlaybook(
       if (edits.length > 0) {
         problems.push({
           path: "evolution_action",
-          problem: `CHECK changes no content and takes only patch.mark_official_checked, patch.set_official_relations or patch.set_upstream; to change ${edits.join(", ")} use REINFORCE, REFINE, CONFLICT or SUPERSEDE with change_type`,
+          problem: `CHECK changes no content and takes only patch.mark_official_checked, patch.set_official_relations or patch.set_upstream; to change ${edits.join(", ")} use REINFORCE, REFINE or SUPERSEDE with change_type`,
         });
       }
-    } else if (evoAction === "REINFORCE" || evoAction === "REFINE" || evoAction === "CONFLICT" || evoAction === "SUPERSEDE") {
+    } else if (evoAction === "REINFORCE" || evoAction === "REFINE" || evoAction === "SUPERSEDE") {
       requireChangeType(`required when an evolve changes content: ${CHANGE_TYPE_CHOICES}`);
     } else {
       checkChangeTypeValue();

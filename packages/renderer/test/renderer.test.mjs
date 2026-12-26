@@ -426,7 +426,7 @@ function assertOrder(html, markers) {
 }
 
 /** What readers see for each status, in English. */
-const STATUS_PILLS = { idea: "Idea", has_cases: "From experience", proven: "Proven", contested: "Contested", superseded: "Superseded" };
+const STATUS_PILLS = { idea: "Idea", has_cases: "From experience", proven: "Proven", superseded: "Superseded" };
 
 const visibleText = (html) => html.replace(/<[^>]+>/g, " ");
 
@@ -492,8 +492,6 @@ test("the single playbook page says how far it is proven in a sentence, on a row
   assert.deepEqual(rowsOf(claim), ["claim", "reality", "evidence"]);
   assert.match(visibleText(evidence(claim)[2]), /A view drawn from research/);
 
-  assert.deepEqual(rowsOf(page("tactic", "contested")), ["best-for", "evidence"]);
-  assert.match(visibleText(evidence(page("claim_check", "contested"))[2]), /no consensus yet/);
   // A superseded playbook has a banner of its own, and an unknown status says nothing.
   assert.equal(rowsOf(page("tactic", "superseded")).includes("evidence"), false);
   assert.equal(rowsOf(page("tactic", "draft")).includes("evidence"), false);
@@ -502,13 +500,13 @@ test("the single playbook page says how far it is proven in a sentence, on a row
   assert.match(visibleText(evidence(summaryOnly)[2]), /real sites/);
 });
 
-test("every language names the five statuses, each in its own words", () => {
+test("every language names the four statuses, each in its own words", () => {
   const keys = Object.keys(STATUS_PILLS).map((status) => `workspace.playbooks.knowledgeStatus.${status}`);
   for (const [locale, messages] of Object.entries(RENDERER_LOCALES)) {
     const words = keys.map((key) => messages[key]);
     assert.ok(words.every(Boolean), locale);
     assert.equal(new Set(words).size, keys.length, locale);
-    const sentences = ["idea", "has_cases", "proven", "contested", "claim.idea", "claim.has_cases", "claim.proven"].map(
+    const sentences = ["idea", "has_cases", "proven", "claim.idea", "claim.has_cases", "claim.proven"].map(
       (key) => messages[`workspace.playbooks.evidence.${key}`],
     );
     assert.ok(sentences.every(Boolean), locale);
@@ -1007,7 +1005,7 @@ test("shared citationLayout pure helpers compute phrase lead trim, row fit, exce
 test("PlaybookCardView renders the year of a case, caveats, text-fragment quote links, collapsed quotes, conflicts, and my_notes across all 7 locales", () => {
   const v3Content = {
     entry_kind: "tactic",
-    knowledge_status: "contested",
+    knowledge_status: "proven",
     tags: ["pricing_page", "conversion"],
     conditions: {
       budget: "zero_budget",
@@ -1254,7 +1252,7 @@ test("PlaybookCardView renders the year of a case, caveats, text-fragment quote 
           slug: "pricing-grid",
           title: "Compare 3 plans in one table",
           summary: "Use a 3-plan grid to lift guide conversions.",
-          knowledgeStatus: "contested",
+          knowledgeStatus: "proven",
         },
         detail: {
           content: v3Content,
@@ -1283,20 +1281,15 @@ test("PlaybookCardView renders the year of a case, caveats, text-fragment quote 
   // 6. Quote disclosure toggles are intentionally hidden on the rendered page while proof title #:~:text= links remain active
   assert.equal(htmlEn.includes("data-quotes-toggle"), false);
   assert.equal(htmlEn.includes("qw-pb-quotes"), false);
-  // 7. Contested tactic rewrites page headings, hides Time to results, and moves conflicts ahead of why/examples/steps
-  assert.match(htmlEn, /data-fact="best-for"><dt>Context<\/dt>/);
-  assert.equal(htmlEn.includes('data-fact="time"'), false, "contested tactic must hide Time to results");
-  assert.match(htmlEn, /data-section-kind="conflicts"[\s\S]*Contested tactic: conflicting results[\s\S]*data-conflict-side="a"[\s\S]*Showing prices directly on cards[\s\S]*data-conflict-side="b"[\s\S]*Hiding card prices until click[\s\S]*data-conflict-question="true"[\s\S]*Open question/);
-  assert.ok(
-    htmlEn.indexOf('data-section-kind="conflicts"') < htmlEn.indexOf('data-section-kind="why"'),
-    "contested tactic places conflicts section before why section",
-  );
-  assert.match(htmlEn, /data-section-kind="why"><h2[^>]*>Why proponents use it<\/h2>/);
-  assert.match(htmlEn, /data-section-kind="examples"><h2[^>]*>Reported cases<\/h2>/);
-  assert.match(htmlEn, /data-section-kind="how-to"><h2[^>]*>Steps used by proponents \(unverified\)<\/h2>/);
-  assert.equal(htmlEn.includes(">Why it works<"), false);
-  assert.equal(htmlEn.includes(">Best for<"), false);
-  assert.equal(htmlEn.includes("\u2014"), false, "rendered contested EN must not contain em-dash");
+  // 7. Both sides of a disagreement sit between the examples and the steps, and change no other heading
+  assert.match(htmlEn, /data-fact="best-for"><dt>Best for<\/dt>/);
+  assert.match(htmlEn, /data-fact="time"><dt>Time to results<\/dt>/);
+  assert.match(htmlEn, /data-section-kind="why"><h2[^>]*>Why it works<\/h2>/);
+  assert.match(htmlEn, /data-section-kind="examples"><h2[^>]*>Real examples<\/h2>/);
+  assert.match(htmlEn, /data-section-kind="how-to"><h2[^>]*>Steps<\/h2>/);
+  assert.match(htmlEn, /data-section-kind="conflicts"><h2[^>]*>Conflicting results<\/h2>[\s\S]*data-conflict-side="a"[\s\S]*Showing prices directly on cards[\s\S]*data-conflict-side="b"[\s\S]*Hiding card prices until click[\s\S]*data-conflict-question="true"[\s\S]*Open question/);
+  assertOrder(htmlEn, ["why", "examples", "conflicts", "how-to"].map((kind) => `data-section-kind="${kind}"`));
+  assert.equal(htmlEn.includes("\u2014"), false, "rendered EN must not contain em-dash");
   // 8. my_notes renders step notes inside matching step with project favicon mark, letter fallback, and no logo for deleted project
   const stepOneSlice = htmlEn.slice(htmlEn.indexOf('data-step-id="s1"'), htmlEn.indexOf('data-step-id="s2"'));
   assert.match(stepOneSlice, /data-my-note="step"[^>]*data-project-id="proj_acme"/);
@@ -1314,39 +1307,14 @@ test("PlaybookCardView renders the year of a case, caveats, text-fragment quote 
   // 9. my_notes first_test and runs (with project logo and labeled source_note) render cleanly
   assert.match(htmlEn, /data-section-kind="first-test"[\s\S]*data-project-logo="favicon"[\s\S]*<span>Acme App<\/span>[\s\S]*Test 3 rows on Acme App/);
   assert.match(htmlEn, /data-section-kind="my-runs"[\s\S]*data-project-logo="favicon"[\s\S]*<span>Acme App<\/span>[\s\S]*Checkout clicks rose 19%[\s\S]*Source: Measured on Acme App Stripe checkout funnel\./);
-  // 9b. Active (non-contested) tactic keeps standard Best for / Time to results / Why it works / Steps and places conflicts after examples
-  const htmlActiveEn = renderToString(
-    createElement(
-      RendererProvider,
-      { locale: "en", messages: DEFAULT_MESSAGES },
-      createElement(PlaybookCardView, {
-        mode: "detail",
-        playbook: {
-          ...PLAYBOOK_SUMMARY,
-          id: "local_pb_pricing-grid",
-          slug: "pricing-grid",
-          title: "Compare 3 plans in one table",
-          summary: "Use a 3-plan grid to lift guide conversions.",
-          knowledgeStatus: "proven",
-        },
-        detail: {
-          content: { ...v3Content, knowledge_status: "proven" },
-          myNotes,
-          examples: [],
-        },
-      }),
-    ),
-  );
-  assert.match(htmlActiveEn, /data-fact="best-for"><dt>Best for<\/dt>/);
-  assert.match(htmlActiveEn, /data-fact="time"><dt>Time to results<\/dt>/);
-  assert.match(htmlActiveEn, /data-section-kind="why"><h2[^>]*>Why it works<\/h2>/);
-  assert.match(htmlActiveEn, /data-section-kind="examples"><h2[^>]*>Real examples<\/h2>/);
-  assert.match(htmlActiveEn, /data-section-kind="conflicts"><h2[^>]*>Conflicting results<\/h2>/);
-  assert.match(htmlActiveEn, /data-section-kind="how-to"><h2[^>]*>Steps<\/h2>/);
-  assert.ok(
-    htmlActiveEn.indexOf('data-section-kind="examples"') < htmlActiveEn.indexOf('data-section-kind="conflicts"'),
-    "active tactic keeps conflicts after examples",
-  );
+  // 9b. Whatever the status, a disagreement on record is on the page
+  for (const status of ["idea", "has_cases", "proven", "superseded"]) {
+    const html = renderPlaybook({
+      playbook: { ...PLAYBOOK_SUMMARY, knowledgeStatus: status },
+      detail: { content: { ...v3Content, knowledge_status: status }, examples: [] },
+    });
+    assert.match(html, /data-conflict-side="a"[\s\S]*Showing prices directly on cards[\s\S]*data-conflict-side="b"[\s\S]*Hiding card prices until click/, status);
+  }
   // 10. Never shows skip_if or dismissive boilerplate
   const plainEn = visibleText(htmlEn);
   assert.equal(plainEn.includes("Single flat-price products"), false);
@@ -1378,32 +1346,25 @@ test("PlaybookCardView renders the year of a case, caveats, text-fragment quote 
     assert.equal(htmlLoc.includes("{source}"), false, `${locale} leaked {source}`);
     assert.equal(htmlLoc.includes("\u2014"), false, `${locale} leaked em-dash`);
     assert.equal(htmlLoc.includes("data-quotes-toggle"), false, `${locale} must not render quote disclosure toggle`);
-    assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.contested.context"]), `${locale} missing contested context label`);
-    assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.contested.secConflictsTactic"]), `${locale} missing contested conflicts heading`);
-    assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.contested.secWhy"]), `${locale} missing contested why heading`);
-    assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.contested.secExamples"]), `${locale} missing contested examples heading`);
-    assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.contested.secHowTo"]), `${locale} missing contested steps heading`);
+    for (const key of ["secConflicts", "conflicts.sideA", "conflicts.sideB", "conflicts.openQuestion"]) {
+      assert.ok(htmlLoc.includes(locMessages[`workspace.playbooks.${key}`]), `${locale} missing ${key}`);
+    }
     assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.myNotes.deletedProject"]), `${locale} missing deleted project label`);
     if (locale === "zh-Hans") {
       assert.match(htmlLoc, /2018 \u5e74/);
       assert.match(htmlLoc, /2023 \u5e74/);
       assert.match(htmlLoc, /2024 Q3/);
       assert.doesNotMatch(htmlLoc, /\u7b2c\u4e09\u65b9\u89c2\u5bdf/);
-      assert.match(htmlLoc, /\u8be5\u6253\u6cd5\u5f53\u524d\u6709\u4e89\u8bae\uff0c\u5f85\u9a8c\u8bc1/);
-      assert.match(htmlLoc, /\u6d89\u53ca\u573a\u666f/);
-      assert.match(htmlLoc, /\u652f\u6301\u65b9\u7684\u903b\u8f91/);
-      assert.match(htmlLoc, /\u539f\u505a\u6cd5\u6b65\u9aa4\uff08\u4f9b\u6d4b\u8bd5\u53c2\u8003\uff09/);
       assert.match(htmlLoc, /\u6765\u6e90\uff1aMeasured on Acme App Stripe checkout funnel\./);
       assert.equal(htmlLoc.includes("2018-01"), false);
       assert.equal(htmlLoc.includes("2023-07-19"), false);
     }
     if (locale === "zh-Hant") {
       assert.doesNotMatch(htmlLoc, /\u7b2c\u4e09\u65b9\u89c0\u5bdf/);
-      assert.match(htmlLoc, /\u9019\u9805\u6253\u6cd5\u76ee\u524d\u6709\u722d\u8b70\uff0c\u5f85\u9a57\u8b49/);
       assert.match(htmlLoc, /\u4f86\u6e90\uff1aMeasured on Acme App Stripe checkout funnel\./);
     }
 
-    // Active playbook conflicts heading must not repeat sideB label in Chinese
+    // The conflicts heading must not repeat the sideB label in Chinese
     if (locale === "zh-Hans" || locale === "zh-Hant") {
       assert.notEqual(
         locMessages["workspace.playbooks.secConflicts"],
@@ -1412,8 +1373,8 @@ test("PlaybookCardView renders the year of a case, caveats, text-fragment quote 
       );
     }
 
-    // Contested claim_check (even with verdict="contradicted") uses non-conclusive headings across all 7 locales
-    const contestedClaimHtml = renderToString(
+    // A claim check shows both sides right after its evidence, under the usual headings
+    const claimHtml = renderToString(
       createElement(
         RendererProvider,
         { locale, messages: locMessages },
@@ -1421,17 +1382,17 @@ test("PlaybookCardView renders the year of a case, caveats, text-fragment quote 
           mode: "detail",
           playbook: {
             ...PLAYBOOK_SUMMARY,
-            id: "local_pb_contested-claim",
-            slug: "contested-claim",
+            id: "local_pb_trial-cards",
+            slug: "trial-cards",
             title: "Trial cards always lift revenue",
             summary: "Results vary by billing cadence.",
             entryKind: "claim_check",
-            knowledgeStatus: "contested",
+            knowledgeStatus: "proven",
           },
           detail: {
             content: {
               entry_kind: "claim_check",
-              knowledge_status: "contested",
+              knowledge_status: "proven",
               tags: ["pricing_packaging"],
               claim_verdict: {
                 statement: "Requiring a card upfront always raises trial revenue.",
@@ -1449,20 +1410,13 @@ test("PlaybookCardView renders the year of a case, caveats, text-fragment quote 
         }),
       ),
     );
-    assert.equal(contestedClaimHtml.includes("workspace.playbooks."), false, `${locale} contested claim leaked key`);
-    assert.equal(contestedClaimHtml.includes("\u2014"), false, `${locale} contested claim leaked em-dash`);
-    assert.ok(contestedClaimHtml.includes(locMessages["workspace.playbooks.facts.claim"]), `${locale} contested claim missing neutral claim label`);
-    assert.equal(contestedClaimHtml.includes(locMessages["workspace.playbooks.facts.myth"]), false, `${locale} contested claim must not use myth label`);
-    assert.ok(contestedClaimHtml.includes(locMessages["workspace.playbooks.contested.claimSummary"]), `${locale} contested claim missing claimSummary`);
-    assert.equal(contestedClaimHtml.includes(locMessages["workspace.playbooks.facts.reality"]), false, `${locale} contested claim must not use reality label`);
-    assert.ok(contestedClaimHtml.includes(locMessages["workspace.playbooks.contested.secConflictsClaim"]), `${locale} contested claim missing contested conflicts heading`);
-    assert.ok(contestedClaimHtml.includes(locMessages["workspace.playbooks.contested.secClaimEvidence"]), `${locale} contested claim missing contested evidence heading`);
-    assert.ok(contestedClaimHtml.includes(locMessages["workspace.playbooks.contested.secExceptions"]), `${locale} contested claim missing contested exceptions heading`);
-    assert.ok(
-      contestedClaimHtml.indexOf('data-section-kind="conflicts"') <
-        contestedClaimHtml.indexOf('data-section-kind="claim-evidence"'),
-      `${locale} contested claim places conflicts before evidence`,
-    );
+    assert.equal(claimHtml.includes("workspace.playbooks."), false, `${locale} claim check leaked key`);
+    assert.equal(claimHtml.includes("\u2014"), false, `${locale} claim check leaked em-dash`);
+    for (const key of ["facts.myth", "facts.reality", "secClaimEvidence", "secConflicts", "secExceptions"]) {
+      const words = locMessages[`workspace.playbooks.${key}`].replaceAll("'", "&#x27;");
+      assert.ok(claimHtml.includes(words), `${locale} claim check missing ${key}`);
+    }
+    assertOrder(claimHtml, ["claim-evidence", "conflicts", "exceptions"].map((kind) => `data-section-kind="${kind}"`));
   }
 });
 

@@ -64,7 +64,6 @@ export const PLAYBOOK_KNOWLEDGE_STATUSES: readonly PlaybookKnowledgeStatus[] = [
   "idea",
   "has_cases",
   "proven",
-  "contested",
   "superseded",
 ];
 
@@ -72,7 +71,6 @@ export const PLAYBOOK_EVOLUTION_ACTIONS: readonly PlaybookEvolutionAction[] = [
   "NEW",
   "REINFORCE",
   "REFINE",
-  "CONFLICT",
   "SUPERSEDE",
   "CHECK",
 ];

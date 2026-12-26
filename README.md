@@ -38,7 +38,7 @@ Turn external growth articles, social threads, completed teardowns, official Qui
 
 - **Browse and fork official playbooks** (`search_playbooks`, `get_playbook`, `update_my_playbook`): filter by area (`research`, `product`, `qa_infra`, `acquisition`, `conversion`, `retention`, `analytics`, `ops`), tag, budget, or team size, inspect cohort stats and real examples, attach personal `my_notes`, or fork official playbooks into your private library.
 - **Distill articles, teardowns, and first-party notes** (`get_my_playbooks`, `save_my_playbook`, `verify_my_playbook`): run zero-friction Quick Capture (`draft` inbox) or Deep Distill (`active`) with quote-grounded evidence, automatic post-save source verification (using your AI's own quota), multi-tactic splitting, site cross-checking, separate personal `my_notes` (step notes, user-product examples, `first_test`, and own `runs`), and optional project fit checks.
-- **Evolve with first-party evidence and audit library health** (`update_my_playbook`, `get_my_playbooks`): record post-test outcomes (`REINFORCE`, `REFINE`, `CONFLICT`, or `SUPERSEDE`), roll back up to five revisions, or run `get_my_playbooks` (`mode: "audit"`) to catch stale, contested, or outdated entries. Save private playbooks to your hosted Quiet Winners account (available on Free, Pro, and Max) or keep them locally in `QUIETWINNERS_PLAYBOOKS_DIR` at zero credit cost.
+- **Evolve with first-party evidence and audit library health** (`update_my_playbook`, `get_my_playbooks`): record post-test outcomes (`REINFORCE`, `REFINE`, or `SUPERSEDE`), roll back up to five revisions, or run `get_my_playbooks` (`mode: "audit"`) to catch stale or outdated entries. Save private playbooks to your hosted Quiet Winners account (available on Free, Pro, and Max) or keep them locally in `QUIETWINNERS_PLAYBOOKS_DIR` at zero credit cost.
 
 ## Quick start
 
@@ -196,7 +196,7 @@ Distill and manage growth playbooks (Claude Code, Claude on the web and desktop,
 - "Distill this growth post into structured Quiet Winners playbooks, check any sites it mentions, and see if it fits my current project."
 - "Extract reusable growth tactics from my teardown of `example.com` into my private playbook library."
 - "Fork the official programmatic SEO playbook into my private playbooks and adapt its steps for a B2B workflow."
-- "Audit my private playbooks for stale, contested, or outdated entries."
+- "Audit my private playbooks for stale or outdated entries."
 
 ## Where it works
 

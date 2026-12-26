@@ -58,11 +58,9 @@ export function auditPlaybooks(
   let ideaCount = 0;
   let hasCasesCount = 0;
   let provenCount = 0;
-  let contestedCount = 0;
   let supersededCount = 0;
   let archivedCount = 0;
 
-  const contestedIds: string[] = [];
   const staleIds: string[] = [];
   const supersededIds: string[] = [];
   const issues: PlaybookAuditIssue[] = [];
@@ -77,10 +75,7 @@ export function auditPlaybooks(
     if (status === "idea") ideaCount += 1;
     else if (status === "has_cases") hasCasesCount += 1;
     else if (status === "proven") provenCount += 1;
-    else if (status === "contested") {
-      contestedCount += 1;
-      contestedIds.push(record.id);
-    } else if (status === "superseded") {
+    else if (status === "superseded") {
       supersededCount += 1;
       supersededIds.push(record.id);
     }
@@ -119,10 +114,8 @@ export function auditPlaybooks(
     idea_count: ideaCount,
     has_cases_count: hasCasesCount,
     proven_count: provenCount,
-    contested_count: contestedCount,
     superseded_count: supersededCount,
     archived_count: archivedCount,
-    contested_ids: contestedIds,
     stale_ids: staleIds,
     superseded_ids: supersededIds,
     issues,

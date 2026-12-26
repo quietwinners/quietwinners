@@ -219,10 +219,7 @@ function PlaybookAuditBanner({
     return map;
   }, [items]);
 
-  const warningCount =
-    audit.contested_ids.length +
-    audit.stale_ids.length +
-    audit.issues.length;
+  const warningCount = audit.stale_ids.length + audit.issues.length;
   const hasDetails = warningCount > 0 || audit.superseded_ids.length > 0;
 
   const renderIdChip = (rawId: string, keyPrefix: string) => {
@@ -268,12 +265,6 @@ function PlaybookAuditBanner({
               {t("playbooks.audit.idea")} <strong>{audit.idea_count}</strong>
             </span>
             <span
-              className={`qw-audit-metric ${audit.contested_count > 0 ? "qw-audit-metric--warn" : ""}`}
-              data-audit-metric="contested"
-            >
-              {t("playbooks.audit.contested")} <strong>{audit.contested_count}</strong>
-            </span>
-            <span
               className={`qw-audit-metric ${audit.stale_ids.length > 0 ? "qw-audit-metric--warn" : ""}`}
               data-audit-metric="stale"
             >
@@ -307,15 +298,6 @@ function PlaybookAuditBanner({
 
       {open && hasDetails ? (
         <div className="qw-audit-drawer" data-audit-drawer="open">
-          {audit.contested_ids.length > 0 ? (
-            <div className="qw-audit-group" data-audit-group="contested">
-              <span className="qw-audit-group-label">{t("playbooks.audit.group.contested")}</span>
-              <div className="qw-audit-id-list">
-                {audit.contested_ids.map((id) => renderIdChip(id, "contested"))}
-              </div>
-            </div>
-          ) : null}
-
           {audit.stale_ids.length > 0 ? (
             <div className="qw-audit-group" data-audit-group="stale">
               <span className="qw-audit-group-label">{t("playbooks.audit.group.stale")}</span>

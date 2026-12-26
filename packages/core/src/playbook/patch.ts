@@ -525,7 +525,7 @@ export function applyPlaybookEvolutionPatch(
 
   if (
     addedOrChangedWhyItems &&
-    (next.knowledge_status === "proven" || next.knowledge_status === "contested") &&
+    next.knowledge_status === "proven" &&
     !suppliedWhyQuoteInPatch
   ) {
     const quotePath =
@@ -537,7 +537,7 @@ export function applyPlaybookEvolutionPatch(
       code: "MISSING_QUOTES",
       path: quotePath,
       message:
-        `Adding or rewriting points in why_it_works on a playbook that is ${next.knowledge_status} requires supporting verbatim source quotes in ${quotePath} (re-citing an existing quote is allowed when it backs the new wording).`,
+        `Adding or rewriting points in why_it_works on a playbook that is proven requires supporting verbatim source quotes in ${quotePath} (re-citing an existing quote is allowed when it backs the new wording).`,
     });
   }
 
@@ -855,18 +855,6 @@ export function applyPlaybookEvolutionPatch(
   }
 
   const dayIso = options.todayIso.slice(0, 10);
-
-  if (options.action === "CONFLICT") {
-    next.knowledge_status = "contested";
-    if (next.conflicts.length === 0) {
-      issues.push({
-        severity: "error",
-        code: "MISSING_CONFLICTS",
-        path: "patch.add_conflicts",
-        message: 'Evolution action "CONFLICT" requires at least 1 entry in patch.add_conflicts or patch.set_conflicts.',
-      });
-    }
-  }
 
   if (options.action === "SUPERSEDE") {
     next.knowledge_status = "superseded";

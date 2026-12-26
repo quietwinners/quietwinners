@@ -6,7 +6,7 @@ Verify a private playbook against its original sources
 
 ## Description
 
-Check a saved private Quiet Winners playbook against its original source pages. A `proven` or `contested` playbook gets its shareable `url` only here. Spends no credits. `action` says what to do, in this order:
+Check a saved private Quiet Winners playbook against its original source pages. A `proven` playbook gets its shareable `url` only here. Spends no credits. `action` says what to do, in this order:
 - `inspect` with `private_playbook_id`, or `private_playbook_ids` for all entries of one article: fetches every public source and looks up each quote word for word on the page it cites. `reviews` has, for each, the draft, a `review_token`, page overviews with matched excerpts, and the quotes that did not match with the closest passage on the page. The 9 review questions, short project briefs, and a `submit_template` to fill in come once. While it answers `fetching`, call it again right away.
 - `read_source` with `private_playbook_id`, `source_ref` and `page` (about 30,000 characters each) or `query`: reads a source in full. Do this for official platform, store, or card rules before answering `q5`, and for any source flagged `possible_unreadable_page`.
 - `submit` with `private_playbook_id`, its `review_token` and the answers to all 9 questions (`checks`). Also takes `accept_closest` (unmatched quotes to replace with that passage), `unreadable_sources` (only pages with no match that you confirmed cannot be read), and fixes in place (`title`, `summary`, `applies_to`, `patch`, `my_notes`), which leave `base_version`, `version_label`, and `content.history` as they are.
@@ -15,7 +15,7 @@ Once every quote on a readable page matches word for word, the playbook is marke
 
 ## Local description
 
-Check a saved private Quiet Winners playbook (`local_pb_<slug>`) on this self-hosted server against its original source pages. A `proven` or `contested` playbook gets its viewer `url` only here. Spends no credits. `action` says what to do, in this order:
+Check a saved private Quiet Winners playbook (`local_pb_<slug>`) on this self-hosted server against its original source pages. A `proven` playbook gets its viewer `url` only here. Spends no credits. `action` says what to do, in this order:
 - `inspect` with `private_playbook_id`, or `private_playbook_ids` for all entries of one article: fetches every public source and looks up each quote word for word on the page it cites. `reviews` has, for each, the draft, a `review_token`, page overviews with matched excerpts, and the quotes that did not match with the closest passage on the page. The 9 review questions, short briefs of local projects, and a `submit_template` to fill in come once. While it answers `fetching`, call it again right away.
 - `read_source` with `private_playbook_id`, `source_ref` and `page` (about 30,000 characters each) or `query`: reads a source in full. Do this for official platform, store, or card rules before answering `q5`, and for any source flagged `possible_unreadable_page`.
 - `submit` with `private_playbook_id`, its `review_token` and the answers to all 9 questions (`checks`). Also takes `accept_closest` (unmatched quotes to replace with that passage), `unreadable_sources` (only pages with no match that you confirmed cannot be read), and fixes in place (`title`, `summary`, `applies_to`, `patch`, `my_notes`), which leave `base_version`, `version_label`, and `content.history` as they are.

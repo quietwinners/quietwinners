@@ -175,13 +175,9 @@ export function PlaybookDetailBody({
     record<PlaybookAtAGlance>(content?.at_a_glance) ??
     record<PlaybookAtAGlance>(playbook.atAGlance);
   const claim = record<PlaybookClaimVerdictRecord>(content?.claim_verdict);
-  const isContested = status === "contested";
   // A bare verdict word reads as a judgment on the playbook itself, so pair the belief with the facts.
-  // When contested, keep the claim label neutral even if `verdict` is `contradicted`.
   const claimLabel =
-    !isContested && claim?.verdict === "contradicted"
-      ? "workspace.playbooks.facts.myth"
-      : "workspace.playbooks.facts.claim";
+    claim?.verdict === "contradicted" ? "workspace.playbooks.facts.myth" : "workspace.playbooks.facts.claim";
 
   const fact = (key: string, label: string, text: string): FactItem | null =>
     text ? { key, label: t(label), value: cited(text, `fact-${key}`) } : null;
@@ -195,22 +191,16 @@ export function PlaybookDetailBody({
   const overviewFacts = isClaim
     ? [
         fact("claim", claimLabel, asTrimmedText(claim?.statement)),
-        fact(
-          "reality",
-          isContested ? "workspace.playbooks.contested.claimSummary" : "workspace.playbooks.facts.reality",
-          asTrimmedText(claim?.reasoning),
-        ),
+        fact("reality", "workspace.playbooks.facts.reality", asTrimmedText(claim?.reasoning)),
       ]
-    : isContested
-      ? [fact("best-for", "workspace.playbooks.contested.context", asTrimmedText(glance?.best_for))]
-      : [
-          fact("best-for", "workspace.playbooks.atAGlance.bestFor", asTrimmedText(glance?.best_for)),
-          fact(
-            "time",
-            "workspace.playbooks.facts.time",
-            resolveEnumLabel(messages, t, "workspace.playbooks.timeRange", horizon),
-          ),
-        ];
+    : [
+        fact("best-for", "workspace.playbooks.atAGlance.bestFor", asTrimmedText(glance?.best_for)),
+        fact(
+          "time",
+          "workspace.playbooks.facts.time",
+          resolveEnumLabel(messages, t, "workspace.playbooks.timeRange", horizon),
+        ),
+      ];
   const facts = [
     ...overviewFacts,
     fact("evidence", "workspace.playbooks.facts.evidence", howProven),
@@ -400,18 +390,6 @@ export function PlaybookDetailBody({
   const updated = asTrimmedText(updatedAt) || asTrimmedText(playbook.updatedAt);
   const risingSites = playbook.risingSitesCount ?? 0;
 
-  const conflictsHeading = isContested
-    ? t(
-        isClaim
-          ? "workspace.playbooks.contested.secConflictsClaim"
-          : "workspace.playbooks.contested.secConflictsTactic",
-      )
-    : t("workspace.playbooks.secConflicts");
-  const conflictsSection =
-    conflicts.length > 0
-      ? section("conflicts", conflictsHeading, <ConflictList conflicts={conflicts} cite={cite} />)
-      : null;
-
   return (
     <div className={joinClasses("qw-ui qw-playbook qw-playbook--detail", className)}>
       <CiteScope as="div" className="qw-pb-cite-scope">
@@ -515,26 +493,16 @@ export function PlaybookDetailBody({
               )
             : null}
 
-          {isContested ? conflictsSection : null}
-
           {isClaim ? (
             evidence
-              ? section(
-                  "claim-evidence",
-                  t(
-                    isContested
-                      ? "workspace.playbooks.contested.secClaimEvidence"
-                      : "workspace.playbooks.secClaimEvidence",
-                  ),
-                  evidence,
-                )
+              ? section("claim-evidence", t("workspace.playbooks.secClaimEvidence"), evidence)
               : null
           ) : (
             <>
               {reasons.length > 0 || flow.length >= 2
                 ? section(
                     "why",
-                    t(isContested ? "workspace.playbooks.contested.secWhy" : "workspace.playbooks.secWhy"),
+                    t("workspace.playbooks.secWhy"),
                     <>
                       {reasons.map((text, idx) => paragraph(text, `why-${idx}`))}
                       <FlowStrip steps={flow} cite={cite} />
@@ -542,15 +510,7 @@ export function PlaybookDetailBody({
                   )
                 : null}
               {content && evidence
-                ? section(
-                    "examples",
-                    t(
-                      isContested
-                        ? "workspace.playbooks.contested.secExamples"
-                        : "workspace.playbooks.secExamples",
-                    ),
-                    evidence,
-                  )
+                ? section("examples", t("workspace.playbooks.secExamples"), evidence)
                 : null}
               {hasComparisonRows(table)
                 ? section(
@@ -562,22 +522,22 @@ export function PlaybookDetailBody({
             </>
           )}
 
-          {!isContested ? conflictsSection : null}
+          {conflicts.length > 0
+            ? section(
+                "conflicts",
+                t("workspace.playbooks.secConflicts"),
+                <ConflictList conflicts={conflicts} cite={cite} />,
+              )
+            : null}
 
           {steps.length > 0
             ? section(
                 "how-to",
-                t(isContested ? "workspace.playbooks.contested.secHowTo" : "workspace.playbooks.secHowTo"),
+                t("workspace.playbooks.secHowTo"),
                 <>
                   {prerequisites ? (
                     <p className="qw-pb-text qw-pb-need" data-subsection="prerequisites">
-                      <strong>
-                        {t(
-                          isContested
-                            ? "workspace.playbooks.contested.prerequisites"
-                            : "workspace.playbooks.howTo.prerequisites",
-                        )}
-                      </strong>
+                      <strong>{t("workspace.playbooks.howTo.prerequisites")}</strong>
                       {cited(prerequisites, "need")}
                     </p>
                   ) : null}
@@ -638,11 +598,7 @@ export function PlaybookDetailBody({
           {exceptions
             ? section(
                 "exceptions",
-                t(
-                  isContested
-                    ? "workspace.playbooks.contested.secExceptions"
-                    : "workspace.playbooks.secExceptions",
-                ),
+                t("workspace.playbooks.secExceptions"),
                 paragraph(exceptions, "exceptions"),
               )
             : null}

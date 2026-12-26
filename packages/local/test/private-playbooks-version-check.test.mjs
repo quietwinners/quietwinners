@@ -4498,7 +4498,7 @@ describe("Version labels on self-hosted private playbooks", () => {
         patch: { set_notes: "Tighter." },
       };
 
-      for (const evolution_action of ["REINFORCE", "REFINE", "CONFLICT", "SUPERSEDE"]) {
+      for (const evolution_action of ["REINFORCE", "REFINE", "SUPERSEDE"]) {
         await refusedAt({ ...edit, evolution_action }, "change_type", /required when an evolve changes content: wording/);
       }
       await refusedAt({ ...edit, evolution_action: "REFINE", validate_only: true }, "change_type", /required/);

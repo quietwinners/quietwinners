@@ -181,7 +181,6 @@
         "idea",
         "has_cases",
         "proven",
-        "contested",
         "superseded"
       ]
     },
@@ -190,7 +189,6 @@
       "enum": [
         "REINFORCE",
         "REFINE",
-        "CONFLICT",
         "SUPERSEDE",
         "CHECK"
       ]
@@ -201,7 +199,6 @@
         "NEW",
         "REINFORCE",
         "REFINE",
-        "CONFLICT",
         "SUPERSEDE",
         "CHECK",
         "ARCHIVE",
@@ -1102,10 +1099,8 @@
         "idea_count": { "type": "integer", "minimum": 0 },
         "has_cases_count": { "type": "integer", "minimum": 0 },
         "proven_count": { "type": "integer", "minimum": 0 },
-        "contested_count": { "type": "integer", "minimum": 0 },
         "superseded_count": { "type": "integer", "minimum": 0 },
         "archived_count": { "type": "integer", "minimum": 0 },
-        "contested_ids": { "type": "array", "items": { "type": "string" } },
         "stale_ids": { "type": "array", "items": { "type": "string" } },
         "superseded_ids": { "type": "array", "items": { "type": "string" } },
         "upstream_behind_ids": { "type": "array", "items": { "type": "string" } },
@@ -1133,10 +1128,8 @@
         "idea_count",
         "has_cases_count",
         "proven_count",
-        "contested_count",
         "superseded_count",
         "archived_count",
-        "contested_ids",
         "stale_ids",
         "superseded_ids",
         "issues"

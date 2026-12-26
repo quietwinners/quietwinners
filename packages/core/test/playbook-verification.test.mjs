@@ -212,16 +212,16 @@ describe("shared quote matcher (@quietwinners/core/quote)", () => {
 });
 
 describe("playbook verification engine (@quietwinners/core/playbook/review)", () => {
-  test("checks a playbook on save only when it says it is proven or contested", () => {
-    const statuses = ["idea", "has_cases", "proven", "contested", "superseded"];
-    assert.deepEqual(statuses.filter(saveRequiresPlaybookVerification), ["proven", "contested"]);
+  test("checks a playbook on save only when it says it is proven", () => {
+    const statuses = ["idea", "has_cases", "proven", "superseded"];
+    assert.deepEqual(statuses.filter(saveRequiresPlaybookVerification), ["proven"]);
     assert.deepEqual(
       statuses.filter((resultingStatus) => evolveRequiresPlaybookVerification({ action: "fork", resultingStatus })),
-      ["proven", "contested"],
+      ["proven"],
     );
   });
 
-  test("checks an edit when it changes the text of such a playbook, or raises one to that status", () => {
+  test("checks an edit when it changes the text of a proven playbook, or raises one to that status", () => {
     const edit = (over) =>
       evolveRequiresPlaybookVerification({
         action: "evolve",
@@ -250,9 +250,7 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     assert.equal(edit({ evolutionAction: "REINFORCE", patch: { append_proof: [] } }), true);
     // Moving up asks for a check even when nothing else changed; moving down or retiring never does.
     for (const previousStatus of ["idea", "has_cases"]) {
-      for (const resultingStatus of ["proven", "contested"]) {
-        assert.equal(edit({ previousStatus, resultingStatus, patch: { knowledge_status: resultingStatus } }), true);
-      }
+      assert.equal(edit({ previousStatus, resultingStatus: "proven", patch: { knowledge_status: "proven" } }), true);
       assert.equal(
         edit({ previousStatus, resultingStatus: "superseded", evolutionAction: "SUPERSEDE", patch: { knowledge_status: "superseded" } }),
         false,
@@ -284,8 +282,8 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
       updatedAt: new Date(baseMs).toISOString(),
     };
 
-    // A link waits for the check only on the statuses that need one, whether or not there is a record of it yet.
-    for (const [status, waits] of Object.entries({ idea: false, has_cases: false, proven: true, contested: true, superseded: false })) {
+    // A link waits for the check only on the status that needs one, whether or not there is a record of it yet.
+    for (const [status, waits] of Object.entries({ idea: false, has_cases: false, proven: true, superseded: false })) {
       for (const state of [freshUnverified, null]) {
         assert.equal(shouldWithholdPrivatePlaybookUrl(state, status, false), waits, status);
         assert.equal(shouldWithholdPrivatePlaybookUrl(state, status, true), false, `${status}, archived`);

@@ -1708,7 +1708,7 @@ describe("contract 1.7.0 structured private playbooks", () => {
       change_reason: "Tighten the first step",
       patch: { set_prerequisites: "A keyword list with calculation intent." },
     };
-    for (const evolution_action of ["REINFORCE", "REFINE", "CONFLICT", "SUPERSEDE"]) {
+    for (const evolution_action of ["REINFORCE", "REFINE", "SUPERSEDE"]) {
       await assert.rejects(() => dispatch("update_my_playbook", { ...evolveArgs, evolution_action }), changeTypeProblem, evolution_action);
     }
     await assert.rejects(

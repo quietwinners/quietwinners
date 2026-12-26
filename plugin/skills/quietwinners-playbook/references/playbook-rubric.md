@@ -82,7 +82,7 @@ Extract every independent tactic the source supports; never pad.
 
 - Most moves from a teardown are `has_cases`: a site's growth comes from everything it did.
 - An official rule quoted in `proof` counts as a case. On a `claim_check` it settles the belief, which makes the entry `proven`.
-- Sources that disagree do not lower the status. Put each result in `proof` with the product it came from, and go by the strongest one. `contested` is for entries that already have it, never for a new source.
+- Sources that disagree do not lower the status. Put each result in `proof` with the product it came from, and go by the strongest one.
 - You set the status: do not ask the user about it or explain it in the entry.
 
 ## 3. Tags and conditions
@@ -117,7 +117,7 @@ Write as an experienced builder sharing practical notes with a peer who never sa
 | `how_to` | Optional `prerequisites` (only when specific tools, accounts, or permissions are required) and ordered `steps` (one step if one suffices; optional `caution` and optional `examples`) |
 | `why_it_works` | Optional; include only when the source explains why, paired with verbatim `why_it_works_quotes` |
 | `comparison_table` | Use it whenever one case, main or supporting, holds three or more pairs of numbers (before and after, version A and B, a site and its industry average; prices and terms count) or compares three or more options on two or more metrics: readers compare those far faster in a table than in a sentence. One table per entry, the longer list in rows. `summary`, `takeaway`, and `caveat` then name only the headline pair; every other number stays in the table. Skip it for one or two pairs, or for lifts with no baseline, except on a playbook about a choice, where each product with a result gets a row |
-| `conflicts` | Both sides, with `side_a_quotes` and `side_b_quotes`, on an entry already `contested` and on an `idea` that a source argues against. A result that points the other way is a case in `proof` |
+| `conflicts` | Both sides of a disagreement that no result settles, with `side_a_quotes` and `side_b_quotes`, such as a source that argues against an `idea`. A result that points the other way is a case in `proof` |
 | `sources[].note` | AI-facing provenance notes only (such as commercial interest, a login wall, or how reliable the source is); never shown on the page |
 | `my_notes` | Separate personal layer (never in the body): project-tailored `step_notes`, user-product examples, `first_test`, and first-party `runs` |
 

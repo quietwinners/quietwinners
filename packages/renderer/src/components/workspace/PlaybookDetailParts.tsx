@@ -474,7 +474,7 @@ export function ComparisonTable({
   );
 }
 
-/** Shows both opposing sides of contested findings along with any open question. */
+/** Shows both sides of a disagreement along with any open question. */
 export function ConflictList({
   conflicts,
   cite,

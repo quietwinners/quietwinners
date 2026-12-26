@@ -12,7 +12,7 @@ Save a growth tactic or a checked claim as a private Quiet Winners playbook, or 
 
 To edit, fork, roll back, or archive one, call `update_my_playbook`.
 
-Ask the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A `proven` or `contested` playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. The others and `note` return their `url` directly.
+Ask the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A `proven` playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. The others and `note` return their `url` directly.
 
 Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. The body says what to do and, in `proof`, who tried it on what product; the user's details, examples, `first_test`, and `runs` go in `my_notes`.
 
@@ -32,7 +32,7 @@ Save a growth tactic or a checked claim as a private Quiet Winners playbook in a
 
 To edit, fork, roll back, or archive one, call `update_my_playbook`.
 
-Ask the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A `proven` or `contested` playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. The others and `note` return their `url` directly.
+Ask the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A `proven` playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. The others and `note` return their `url` directly.
 
 Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. The body says what to do and, in `proof`, who tried it on what product; the user's details, examples, `first_test`, and `runs` go in `my_notes`.
 
@@ -92,7 +92,7 @@ Entry type: `tactic` (an action a builder can try) or `claim_check` (market or p
 
 ### content.knowledge_status
 
-How far it is proven. `idea`: reasoned out, no site known to do it. `has_cases`: a real site does it (its case is in `proof`), and no number says what this move did on its own. `proven`: this move has its own result: a controlled test, published before-and-after numbers, or the user's own run (on a `claim_check`: a test or official rule). Ask which number in `proof` this move brought about; a site's total traffic or revenue is not one. `contested`: only on entries that have it already; what a new source found goes in `proof`. `superseded` (requires `superseded`): replaced or retired.
+How far it is proven. `idea`: reasoned out, no site known to do it. `has_cases`: a real site does it (its case is in `proof`), and no number says what this move did on its own. `proven`: this move has its own result: a controlled test, published before-and-after numbers, or the user's own run (on a `claim_check`: a test or official rule). Ask which number in `proof` this move brought about; a site's total traffic or revenue is not one. Results that disagree all go in `proof` and do not lower it. `superseded` (requires `superseded`): replaced or retired.
 
 ### content.tags
 
@@ -376,7 +376,7 @@ Only exceptions the source states.
 
 ### content.conflicts
 
-Both sides of a disagreement. Required when `knowledge_status` is `contested`. An `idea` that a source argues against has it too: what the idea says in `side_a`, the objection in `side_b`.
+Both sides of a disagreement that no result settles, such as a source that argues against an `idea`: what the idea says in `side_a`, the objection in `side_b`. A result that points the other way is a case in `proof`. `knowledge_status` stays as the cases show it.
 
 ### content.conflicts[].side_a
 
@@ -472,7 +472,7 @@ YYYY-MM-DD date of the event.
 
 ### content.history[].action
 
-`NEW`, `REINFORCE`, `REFINE`, `CONFLICT`, or `SUPERSEDE`.
+`NEW`, `REINFORCE`, `REFINE`, or `SUPERSEDE`.
 
 ### content.history[].summary
 

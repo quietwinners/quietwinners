@@ -398,8 +398,6 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
     [
       'align_candidate_ids',
       'archived_count',
-      'contested_count',
-      'contested_ids',
       'has_cases_count',
       'idea_count',
       'issues',
@@ -460,7 +458,7 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
   ]);
   const contentProps = tools.save_my_playbook.inputSchema.properties.content.properties;
   // One scale for how far a playbook is proven, on every tool that takes or returns it.
-  const statuses = ['idea', 'has_cases', 'proven', 'contested', 'superseded'];
+  const statuses = ['idea', 'has_cases', 'proven', 'superseded'];
   for (const status of [
     contentProps.knowledge_status,
     tools.update_my_playbook.inputSchema.properties.patch.properties.knowledge_status,

@@ -466,8 +466,6 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
       assert.equal(auditRes.audit.ok, true, JSON.stringify(auditRes.audit.issues));
       assert.deepEqual(Object.keys(auditRes.audit).sort(), [
         "archived_count",
-        "contested_count",
-        "contested_ids",
         "has_cases_count",
         "idea_count",
         "issues",

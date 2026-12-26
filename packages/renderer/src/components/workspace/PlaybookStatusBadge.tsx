@@ -1,4 +1,4 @@
-// The pill that says how far a playbook is proven, or that it is contested or replaced.
+// The pill that says how far a playbook is proven, or that it was replaced.
 
 import { useRendererContext } from "../../i18n.js";
 import { asTrimmedText, resolveEnumLabel } from "./PlaybookCitedText.js";

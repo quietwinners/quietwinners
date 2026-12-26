@@ -330,11 +330,11 @@ export function collectFetchableSourceUrls(sources: readonly PlaybookSource[] | 
 }
 
 /**
- * A playbook that says its result is proven, or that sources disagree, is checked against them as soon as it
- * is saved. The others stay as saved: whoever publishes one has it checked first.
+ * A playbook that says its result is proven is checked against its sources as soon as it is saved. The others
+ * stay as saved: whoever publishes one has it checked first.
  */
 export function saveRequiresPlaybookVerification(knowledgeStatus: PlaybookKnowledgeStatus): boolean {
-  return knowledgeStatus === "proven" || knowledgeStatus === "contested";
+  return knowledgeStatus === "proven";
 }
 
 const METADATA_ONLY_PATCH_KEYS: ReadonlySet<string> = new Set([

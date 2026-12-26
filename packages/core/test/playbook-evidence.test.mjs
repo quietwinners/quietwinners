@@ -400,27 +400,33 @@ describe("where the evidence of a playbook comes from", () => {
     assert.equal(settled.line, "2 cases (1 for the belief, 1 against the belief): Store rules, against the belief, official docs, 2021; A, for the belief, reported by the author, 2021.");
   });
 
-  test("a contested or replaced entry gets the level its cases show", () => {
-    for (const knowledge_status of ["contested", "superseded"]) {
-      const level = (proof) => playbookEvidence(entry({ knowledge_status, proof })).level;
-      assert.equal(level([aCase("A")]), "proven");
-      assert.equal(level([aCase("A", { outcome: "reference" })]), "has_cases");
-      assert.equal(level([]), "idea");
-      const table = { columns: ["Page", "Sign-ups"], rows: [{ cells: ["A", "94"] }, { cells: ["B", "96"] }], quotes: quote("R1") };
-      assert.equal(playbookEvidence(entry({ knowledge_status, proof: [], comparison_table: table })).level, "has_cases");
+  test("a replaced entry gets the level its cases show", () => {
+    const knowledge_status = "superseded";
+    const level = (proof) => playbookEvidence(entry({ knowledge_status, proof })).level;
+    assert.equal(level([aCase("A")]), "proven");
+    assert.equal(level([aCase("A", { outcome: "reference" })]), "has_cases");
+    assert.equal(level([]), "idea");
+    const table = { columns: ["Page", "Sign-ups"], rows: [{ cells: ["A", "94"] }, { cells: ["B", "96"] }], quotes: quote("R1") };
+    assert.equal(playbookEvidence(entry({ knowledge_status, proof: [], comparison_table: table })).level, "has_cases");
+  });
+
+  test("a disagreement on record leaves an entry with cases at its level", () => {
+    const conflicts = [{ side_a: "It worked.", side_b: "It did not.", side_a_quotes: quote("R1"), side_b_quotes: quote("R1"), open_question: "Where?" }];
+    for (const knowledge_status of ["has_cases", "proven"]) {
+      assert.deepEqual(playbookEvidence(entry({ knowledge_status, conflicts })), playbookEvidence(entry({ knowledge_status })));
     }
   });
 
   test("states facts and never rates them", () => {
     const rating = /\b(only|just|merely|unverified|unproven|limited|weak|thin|anecdotal|may|might|not)\b/i;
-    const lines = ["idea", "has_cases", "proven", "contested"].flatMap((knowledge_status) =>
+    const lines = ["idea", "has_cases", "proven", "superseded"].flatMap((knowledge_status) =>
       [entry({ knowledge_status }), choice({ knowledge_status }), entry({ knowledge_status, proof: [] })].map((content) => playbookEvidence(content).line ?? ""),
     );
     for (const line of lines) assert.doesNotMatch(line, rating);
   });
 
   test("reads entries stored before a field existed, and is part of an entry's metadata", () => {
-    for (const knowledge_status of ["idea", "has_cases", "proven", "contested", "superseded"]) {
+    for (const knowledge_status of ["idea", "has_cases", "proven", "superseded"]) {
       assert.doesNotThrow(() => playbookEvidence({ entry_kind: "tactic", knowledge_status }));
     }
     assert.deepEqual(extractPlaybookContentMeta(choice()).evidence, playbookEvidence(choice()));

@@ -1521,11 +1521,6 @@
   color: var(--qw-green-text, #04773b);
 }
 
-.qw-ui .qw-pb-status-badge[data-knowledge-status="contested"] {
-  background: var(--qw-pending-soft, #fdf3d7);
-  color: var(--qw-pending, #8a5a00);
-}
-
 .qw-ui .qw-pb-status-badge[data-knowledge-status="superseded"] {
   background: var(--qw-risk-soft, #fef2f0);
   color: var(--qw-risk-text, #cf291c);

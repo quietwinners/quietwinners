@@ -153,7 +153,6 @@ const STATUS_NAMES: Readonly<Partial<Record<string, string>>> = {
   idea: "Idea",
   has_cases: "From experience",
   proven: "Proven",
-  contested: "Contested",
   superseded: "Superseded",
 } satisfies Record<PlaybookKnowledgeStatus, string>;
 

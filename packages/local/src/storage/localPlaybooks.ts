@@ -1030,7 +1030,7 @@ function coerceStructuredContent(
     });
   }
 
-  const requiresClassification = knowledgeStatus === "proven" || knowledgeStatus === "contested";
+  const requiresClassification = knowledgeStatus === "proven";
 
   const tags: string[] = [];
   if (rawContent.tags !== undefined && rawContent.tags !== null && !Array.isArray(rawContent.tags)) {
@@ -1080,7 +1080,7 @@ function coerceStructuredContent(
       severity: "error",
       code: "REQUIRED_FIELD",
       path: "content.tags",
-      message: "content.tags requires at least 1 valid tag slug for proven and contested playbooks.",
+      message: "content.tags requires at least 1 valid tag slug for proven playbooks.",
     });
   }
 

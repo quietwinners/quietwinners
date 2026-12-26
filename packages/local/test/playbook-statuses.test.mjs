@@ -51,19 +51,6 @@ const CONTENT = {
   idea: { entry_kind: "tactic", notes: "A streak counter might bring players back." },
   has_cases: { entry_kind: "tactic", proof: [seenCase], sources: [source] },
   proven: { ...written, proof: [measuredCase] },
-  contested: {
-    ...written,
-    proof: [measuredCase],
-    conflicts: [
-      {
-        side_a: "Showing shipping early cut drop-off.",
-        side_b: "It changed nothing.",
-        side_a_quotes: measuredCase.quotes,
-        side_b_quotes: [{ ref: "R1", text: "Two other shops tried the same and saw no difference at all." }],
-        open_question: "Does it depend on the price of shipping?",
-      },
-    ],
-  },
   superseded: { entry_kind: "tactic", proof: [seenCase], sources: [source], superseded: { at: "2026-12-20", reason: "Merged." } },
 };
 
@@ -124,9 +111,9 @@ describe("how far a playbook is proven", () => {
   };
   const checkState = (id) => rt.siteResearch.getPlaybookVerification(id).status;
 
-  it("saves each status as given and holds back the link only of proven and contested ones", async () => {
+  it("saves each status as given and holds back the link only of proven ones", async () => {
     for (const [status, content] of Object.entries(CONTENT)) {
-      const waits = status === "proven" || status === "contested";
+      const waits = status === "proven";
       const saved = await save(`Saved as ${status}`, { ...content, knowledge_status: status });
       assert.equal(saved.knowledge_status, status);
       assert.equal(saved.status, waits ? "pending_verification" : "saved", status);
@@ -139,12 +126,34 @@ describe("how far a playbook is proven", () => {
     const listed = await call("get_my_playbooks", { include_superseded: true });
     assert.deepEqual(
       Object.fromEntries(listed.playbooks.map((item) => [item.knowledge_status, Boolean(item.url)])),
-      { idea: true, has_cases: true, proven: false, contested: false, superseded: true },
+      { idea: true, has_cases: true, proven: false, superseded: true },
     );
     const { audit } = await call("get_my_playbooks", { mode: "audit" });
     assert.deepEqual(
-      [audit.idea_count, audit.has_cases_count, audit.proven_count, audit.contested_count, audit.superseded_count],
-      [1, 1, 1, 1, 1],
+      [audit.idea_count, audit.has_cases_count, audit.proven_count, audit.superseded_count],
+      [1, 1, 1, 1],
+    );
+  });
+
+  it("keeps both sides of a disagreement next to the status the evidence gives", async () => {
+    const conflict = {
+      side_a: "Showing shipping early cut drop-off.",
+      side_b: "It changed nothing.",
+      side_a_quotes: measuredCase.quotes,
+      side_b_quotes: [{ ref: "R1", text: "Two other shops tried the same and saw no difference at all." }],
+      open_question: "Does it depend on the price of shipping?",
+    };
+    for (const status of ["idea", "has_cases", "proven"]) {
+      const { private_playbook_id: id } = await save(`Disputed ${status}`, { ...CONTENT[status], sources: [source], knowledge_status: status });
+      const edited = await edit(id, { change_type: "addition", patch: { add_conflicts: [conflict] } });
+      assert.equal(edited.knowledge_status, status);
+      const read = await detail(id);
+      assert.deepEqual([read.knowledge_status, read.content.conflicts], [status, [conflict]]);
+    }
+    // There is no action for it: both sides are part of an ordinary edit.
+    assert.match(
+      JSON.stringify(validateToolArguments("update_my_playbook", { action: "evolve", private_playbook_id: "local_pb_x", evolution_action: "CONFLICT" })),
+      /evolution_action/,
     );
   });
 
@@ -164,12 +173,12 @@ describe("how far a playbook is proven", () => {
   });
 
   it("does not take the old statuses or the evidence grade, and names what it takes", async () => {
-    for (const status of ["draft", "active"]) {
+    for (const status of ["draft", "active", "contested"]) {
       const problems = JSON.stringify(
         validateToolArguments("save_my_playbook", { action: "create", title: "Old", summary: "Old.", content: { ...CONTENT.idea, knowledge_status: status } }),
       );
       assert.match(problems, /content\.knowledge_status/, status);
-      assert.match(problems, /idea.*has_cases.*proven.*contested.*superseded/, status);
+      assert.match(problems, /idea.*has_cases.*proven.*superseded/, status);
     }
     const graded = { action: "create", title: "Old", summary: "Old.", content: { ...CONTENT.idea, knowledge_status: "idea", evidence_level: "L4" } };
     assert.match(JSON.stringify(validateToolArguments("save_my_playbook", graded)), /evidence_level/);
@@ -230,7 +239,7 @@ describe("how far a playbook is proven", () => {
     const listed = await call("get_my_playbooks", {});
     assert.equal(listed.playbooks.find((item) => item.private_playbook_id === id).knowledge_status, "idea");
     const { audit } = await call("get_my_playbooks", { mode: "audit" });
-    assert.match(JSON.stringify(audit.issues), /Invalid knowledge_status \\"active\\"; allowed values: idea, has_cases, proven, contested, superseded/);
+    assert.match(JSON.stringify(audit.issues), /Invalid knowledge_status \\"active\\"; allowed values: idea, has_cases, proven, superseded/);
   });
 
   it("shows the status in words on the page's data and in the exported text", async () => {

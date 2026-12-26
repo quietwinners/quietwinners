@@ -14,7 +14,7 @@ Change one of the user's private Quiet Winners playbooks: edit, fork, roll back,
 
 To create a playbook, or save notes on one, call `save_my_playbook`.
 
-Ask the user before applying changes; never call from scheduled or automated runs. Content edits to a `proven` or `contested` playbook, raising one to that status, and forking one come back as `pending_verification`, without a `url`: run `verify_my_playbook` to check the text against its source and get the `url`. Tags, `my_notes`, `CHECK`, `archive`, `rollback`, and edits to any other playbook skip that and return `saved`.
+Ask the user before applying changes; never call from scheduled or automated runs. Content edits to a `proven` playbook, raising one to that status, and forking one come back as `pending_verification`, without a `url`: run `verify_my_playbook` to check the text against its source and get the `url`. Tags, `my_notes`, `CHECK`, `archive`, `rollback`, and edits to any other playbook skip that and return `saved`.
 
 The body says what to do and, in `proof`, who tried it on what product; user-specific step notes, project-tailored examples, `first_test`, and `runs` go in `my_notes`. Step ids (`id`, such as s1, s2) stay the same across edits, so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
 
@@ -28,7 +28,7 @@ Change one of the user's own Quiet Winners playbooks on this self-hosted server 
 
 To create a playbook, or save notes on one, call `save_my_playbook`.
 
-Ask the user before applying changes; never call from scheduled or automated runs. Content edits to a `proven` or `contested` playbook, raising one to that status, and forking one come back as `pending_verification`, without a `url`: run `verify_my_playbook` to check the text against its source and get the `url`. Tags, `my_notes`, `CHECK`, `archive`, `rollback`, and edits to any other playbook skip that and return `saved`.
+Ask the user before applying changes; never call from scheduled or automated runs. Content edits to a `proven` playbook, raising one to that status, and forking one come back as `pending_verification`, without a `url`: run `verify_my_playbook` to check the text against its source and get the `url`. Tags, `my_notes`, `CHECK`, `archive`, `rollback`, and edits to any other playbook skip that and return `saved`.
 
 The body says what to do and, in `proof`, who tried it on what product; user-specific step notes, project-tailored examples, `first_test`, and `runs` go in `my_notes`. Step ids (`id`, such as s1, s2) stay the same across edits, so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
 
@@ -84,7 +84,7 @@ Entry type: `tactic` or `claim_check`.
 
 ### content.knowledge_status
 
-How far the playbook is proven: `idea`, `has_cases`, or `proven`; or `contested`, or `superseded`. See `content.knowledge_status` on `save_my_playbook`.
+How far the playbook is proven: `idea`, `has_cases`, or `proven`; or `superseded`. See `content.knowledge_status` on `save_my_playbook`.
 
 ### content.tags
 
@@ -368,7 +368,7 @@ Only exceptions the source states.
 
 ### content.conflicts
 
-Both sides of a disagreement. Required when `knowledge_status` is `contested`. An `idea` that a source argues against has it too: what the idea says in `side_a`, the objection in `side_b`.
+Both sides of a disagreement that no result settles, such as a source that argues against an `idea`: what the idea says in `side_a`, the objection in `side_b`. A result that points the other way is a case in `proof`. `knowledge_status` stays as the cases show it.
 
 ### content.conflicts[].side_a
 
@@ -476,7 +476,7 @@ The user's raw idea, on a quick save.
 
 ### evolution_action
 
-Evolution classification when `action` is `evolve`: `REINFORCE`, `REFINE`, `CONFLICT`, `SUPERSEDE`, or `CHECK` (official check that changes no text and takes only `patch.mark_official_checked`, `patch.set_official_relations`, or `patch.set_upstream`).
+Evolution classification when `action` is `evolve`: `REINFORCE`, `REFINE`, `SUPERSEDE`, or `CHECK` (official check that changes no text and takes only `patch.mark_official_checked`, `patch.set_official_relations`, or `patch.set_upstream`).
 
 ### change_type
 
@@ -492,7 +492,7 @@ Partial structured patch applied deterministically when `action` is `evolve` or 
 
 ### patch.knowledge_status
 
-New status, when the evidence has changed: `has_cases` once a real site is on record doing it, `proven` once this move has a result of its own (a test, published before-and-after numbers, or the user's own run). Also `idea`, `contested`, or `superseded`.
+New status, when the evidence has changed: `has_cases` once a real site is on record doing it, `proven` once this move has a result of its own (a test, published before-and-after numbers, or the user's own run). Also `idea` or `superseded`.
 
 ### patch.set_tags
 
@@ -580,7 +580,7 @@ Optional replacement `claim_verdict` object, or null to clear. Same fields as `c
 
 ### patch.add_conflicts
 
-New conflict entries to append. For a source that argues against an `idea`, use `evolution_action` `REFINE`, so that it stays an idea; `CONFLICT` requires an entry here and marks the playbook contested. When a new source found something else, append its result to `proof` instead. Same fields as `content.conflicts`.
+New conflict entries to append, such as a source that argues against an `idea` (`evolution_action` `REFINE`; it stays an idea). When a new source found something else, append its result to `proof` instead. Same fields as `content.conflicts`.
 
 ### patch.set_conflicts
 

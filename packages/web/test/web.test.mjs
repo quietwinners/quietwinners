@@ -324,7 +324,7 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
           source: "local",
           href: "/playbooks/annual-toggle",
           entryKind: "tactic",
-          knowledgeStatus: "contested",
+          knowledgeStatus: "has_cases",
           tags: [{ key: "pricing", label: "Pricing" }],
           customTags: [],
           conditions: {
@@ -396,12 +396,11 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
         ok: true,
         total_playbooks: 2,
         proven_count: 1,
+        has_cases_count: 1,
         idea_count: 0,
-        contested_count: 1,
         superseded_count: 0,
         archived_count: 0,
-        contested_ids: ["local_pb_annual-toggle"],
-        stale_ids: ["local_pb_free-tools"],
+        stale_ids: ["local_pb_free-tools", "local_pb_annual-toggle"],
         superseded_ids: [],
         issues: [],
       };

@@ -1600,12 +1600,9 @@ export function validatePlaybookContent(
     });
   }
 
-  // An entry has to be written out in full once it claims a result, records a dispute, or goes public.
+  // An entry has to be written out in full once it claims a result or goes public.
   // A private idea or case may still leave out steps, conditions or quotes.
-  const writtenOut =
-    knowledge_status === "proven" ||
-    knowledge_status === "contested" ||
-    (!isPrivateScope && knowledge_status === "has_cases");
+  const writtenOut = knowledge_status === "proven" || (!isPrivateScope && knowledge_status === "has_cases");
   const mayBeRough = isPrivateScope && (knowledge_status === "idea" || knowledge_status === "has_cases");
   // A public idea may leave out cases, steps and conditions, but whatever it does state stands on its source.
   const publicIdea = !isPrivateScope && knowledge_status === "idea";
@@ -2636,14 +2633,6 @@ export function validatePlaybookContent(
   }
 
   // 7. Lifecycle status invariants
-  if (knowledge_status === "contested" && conflicts.length === 0) {
-    issues.push({
-      severity: "error",
-      code: "MISSING_CONFLICTS",
-      path: "content.conflicts",
-      message: 'knowledge_status "contested" requires at least 1 conflict entry.',
-    });
-  }
   if (knowledge_status === "superseded" && !superseded) {
     issues.push({
       severity: "error",
@@ -2886,10 +2875,7 @@ export function validatePlaybookContent(
 
   // One author's word does not prove a claim_check: it takes a rule, a test or an observation, or a second
   // source. Sources count by distinct URL (or locator), so the same page listed as R1 and R2 is still one.
-  if (
-    entry_kind === "claim_check" &&
-    (knowledge_status === "proven" || knowledge_status === "contested")
-  ) {
+  if (entry_kind === "claim_check" && knowledge_status === "proven") {
     const quotedSources = sources.filter((src) => (quotedCharsByRef.get(src.ref) ?? 0) > 0);
     const hasStrongQuotedSource = quotedSources.some(
       (src) => src.origin !== "author_claim" && src.origin !== "synthesis",
@@ -2909,7 +2895,7 @@ export function validatePlaybookContent(
           severity: "error",
           code: "INCOMPLETE_PLAYBOOK",
           path: "content.sources",
-          message: `A ${knowledge_status} claim_check that rests only on author claims or synthesis needs at least 2 distinct quoted sources (different URLs). With one, its status is has_cases.`,
+          message: "A proven claim_check that rests only on author claims or synthesis needs at least 2 distinct quoted sources (different URLs). With one, its status is has_cases.",
         });
       }
     }
