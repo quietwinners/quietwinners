@@ -134,6 +134,18 @@ Only the reason the source itself gives. Omit when the source does not explain w
 
 Required on `proven` entries whenever `why_it_works` is present. Same fields as `content.proof[].quotes`.
 
+### content.analysis
+
+Your own reading of a `tactic`, which the page marks as analysis: what makes the move work, and what has to be true of a product for it to. See `content.analysis` on `save_my_playbook`.
+
+### content.analysis.mechanism
+
+The chain of cause and effect, link by link, in two to four sentences: what you do, who reacts and why, and how that moves the number. Omit when `why_it_works` already tells it.
+
+### content.analysis.assumptions
+
+Three to six conditions a reader can check against their own product. Ask of each link in that chain what has to be true for it to hold, such as `The companies that bid for your buyers cut their budgets in those weeks.` Where it turns around for some kind of product, say so in that line.
+
 ### content.flow
 
 Only when the source lays out a real multi-stage funnel or loop.
@@ -529,6 +541,18 @@ New verbatim quotes to append to `why_it_works_quotes` (required when appending 
 ### patch.set_why_it_works_quotes
 
 Required on `proven` entries whenever `why_it_works` is present (replacement list, or null to clear when `why_it_works` is empty). Same fields as `content.why_it_works_quotes`.
+
+### patch.set_analysis
+
+New `analysis`, or null to clear it. It replaces the whole of it, so send `mechanism` and every one of the `assumptions`. Written like `content.analysis`.
+
+### patch.set_analysis.mechanism
+
+The chain of cause and effect, link by link, in two to four sentences: what you do, who reacts and why, and how that moves the number. Omit when `why_it_works` already tells it.
+
+### patch.set_analysis.assumptions
+
+Three to six conditions a reader can check against their own product. Ask of each link in that chain what has to be true for it to hold, such as `The companies that bid for your buyers cut their budgets in those weeks.` Where it turns around for some kind of product, say so in that line.
 
 ### patch.set_flow
 

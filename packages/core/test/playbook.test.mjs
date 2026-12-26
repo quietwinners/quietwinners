@@ -82,6 +82,13 @@ function validActiveContent(overrides = {}) {
         text: "Users finish the calculation and immediately want the full workflow.",
       },
     ],
+    analysis: {
+      assumptions: [
+        "People search for a calculation your product also does.",
+        "A few numbers they have at hand give the answer.",
+        "The page can rank for that search.",
+      ],
+    },
     proof: [
       {
         subject: "calcexample.com",
@@ -232,6 +239,7 @@ describe("@quietwinners/core/playbook engine", () => {
       at_a_glance: { best_for: "Converters and calculators" },
       basis: "Ann Author argues for it on Example Blog.",
       why_it_works: ["Shared browser-side engines keep per-page hosting near zero."],
+      analysis: { assumptions: ["The work runs in a browser.", "One engine covers many tasks.", "People search for each task by name."] },
       proof: [],
       how_to: { steps: [{ title: "List exact tasks" }] },
       sources: [
@@ -336,10 +344,12 @@ describe("@quietwinners/core/playbook engine", () => {
     ];
     assert.deepEqual(codes(rough("proven"), "private"), missing);
     assert.deepEqual(
-      codes(rough("has_cases"), "public").filter((code) => !/sources|history|basis/.test(code)),
+      codes(rough("has_cases"), "public").filter((code) => !/sources|history|basis|analysis/.test(code)),
       missing,
     );
-    assert.ok(codes(rough("has_cases"), "public").includes("MISSING_BASIS content.basis"));
+    for (const code of ["MISSING_BASIS content.basis", "MISSING_ANALYSIS content.analysis"]) {
+      assert.ok(codes(rough("has_cases"), "public").includes(code), code);
+    }
     for (const status of ["has_cases", "proven"]) assert.deepEqual(codes(whole(status), "public"), [], status);
     // A source that nothing cites is a mistake in public and a leftover in private.
     const spare = { ...whole("has_cases").sources[0], ref: "R9", url: "https://example.com/spare" };

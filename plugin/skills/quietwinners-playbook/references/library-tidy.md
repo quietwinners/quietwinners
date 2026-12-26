@@ -6,11 +6,19 @@ Use this when the user asks to tidy up, merge, or go through their playbooks. It
 
 - Take one tag at a time, and list its entries by title and summary alone: `get_my_playbooks` (`mode` `dedup`, `tags`, `limit` 50), following `next_cursor` to the end. An edit moves an entry to the front of the list and shifts the pages, so change nothing until every page is read.
 - Compare the entries under that tag with each other. When one looks as if its match sits under another tag, look with one `query` search. Put an entry in one group only.
-- In a library of hundreds, start with the one or two tags the user cares about and show them that table first. Where your client has subagents, give each tag to one that only reads and reports.
+- In a library of hundreds, start with the one or two tags the user cares about and show them that table first. When they want all of it tidied, complete every entry first (section 2), one source article at a time, then go through the tags, and check again only the entries whose text changed. Where your client has subagents, give each tag to one that only reads and reports.
 
 ## 2. Find what belongs together
 
 Look for groups by title and summary, then open every entry of a group in full before deciding. For each pair ask: is it the same move? Could a builder do both at the same time? If so, does one change how the other is used?
+
+Go by what the entries rest on, the `product` of each case and `analysis`, more than by how they are worded:
+
+- The same chain of cause and effect, resting on the same assumptions, is the same move.
+- The same move with opposite results usually means that an assumption holds for one product and not for the other. That is one entry with both results, and `analysis` says what sets the two apart.
+- Entries that solve one problem through different chains are different moves.
+
+An entry with no `basis` in the list was saved before its evidence and `analysis` were written down. Complete the entries of a group before you compare them: check them against their sources ([reviewer-brief.md](reviewer-brief.md)), which corrects them and fills in what is missing. The rest of the library can stay as it is. Where the sources can no longer be read, compare what there is.
 
 | What you find | What to do with it |
 |---|---|
@@ -22,7 +30,7 @@ Look for groups by title and summary, then open every entry of a group in full b
 | Only the tag in common | Leave them alone |
 
 - What you move keeps its quotes word for word and gets the next free `ref` in the entry it joins. Everything else is written in the language that entry is in.
-- Rewrite `basis` to tell of every product the merged entry now holds.
+- Write `basis` and `analysis` again for a merged entry: every product it now holds, and what they show together about each assumption.
 - Leave out a case the kept entry already has. When a merged entry would run over the size limit, keep the cases that add a product or a result.
 - Before you mark an entry replaced, copy the user's own `my_notes` from it to the one you keep (`save_my_playbook`, `action` `note`). Where a project is `testing` or `working` with the replaced one, log the same state for the one you keep (`save_my_project`, `append_logs`), since it does not move by itself, and say so in the table.
 
@@ -33,7 +41,7 @@ Show one table in the user's chat language, a row per group: what the entries sa
 ## 4. Do it group by group
 
 - Update the entry you keep first, check it, then mark the others. If a step fails, leave the rest of that group as it is, go on with the next one, and report it.
-- When an update comes back with `VERIFY_PLAYBOOK`, check the entry against its sources ([reviewer-brief.md](reviewer-brief.md)).
+- An entry whose text you rewrote needs a new check against its sources ([reviewer-brief.md](reviewer-brief.md)): right away when the update comes back with `VERIFY_PLAYBOOK`, and otherwise when the user had it checked before. One that only got a link, or was marked replaced, needs none.
 - Nothing is deleted. A replaced entry can be read with `include_superseded` and brought back, and `rollback` returns an earlier text.
 
 ## 5. Report once

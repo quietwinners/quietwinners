@@ -163,6 +163,7 @@ const ALLOWED_PATCH_KEYS: ReadonlySet<string> = new Set<keyof PlaybookEvolutionP
   "set_conditions",
   "set_at_a_glance",
   "set_basis",
+  "set_analysis",
   "append_why_it_works",
   "set_why_it_works",
   "append_why_it_works_quotes",
@@ -468,6 +469,16 @@ export function applyPlaybookEvolutionPatch(
       issues.push({ severity: "error", code: "INVALID_TYPE", path: "patch.set_basis", message: "patch.set_basis must be a string or null." });
     } else {
       next.basis = patch.set_basis;
+    }
+  }
+
+  if (patch.set_analysis === null) {
+    delete next.analysis;
+  } else if (patch.set_analysis !== undefined) {
+    if (!isPlainObject(patch.set_analysis)) {
+      issues.push({ severity: "error", code: "INVALID_TYPE", path: "patch.set_analysis", message: "patch.set_analysis must be an object or null." });
+    } else {
+      next.analysis = cloneValue(patch.set_analysis);
     }
   }
 

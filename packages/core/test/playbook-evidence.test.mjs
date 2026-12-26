@@ -37,12 +37,18 @@ const aCase = (subject, over = {}) => ({
   quotes: quote("R1"),
   ...over,
 });
+const ANALYSIS = {
+  mechanism: "People pay once they expect the app to do what they came for.",
+  assumptions: ["New users have a job for it already.", "The first use shows what it is worth.", "The price is in reach of someone who just arrived."],
+};
 const entry = (over = {}) => ({
   entry_kind: "tactic",
   knowledge_status: "proven",
   tags: ["paywall"],
   at_a_glance: { best_for: "Subscription apps" },
   why_it_works: [],
+  // A claim check changes a belief and has no move to analyze
+  ...(over.entry_kind === "claim_check" ? {} : { analysis: ANALYSIS }),
   proof: [aCase("Example Ski")],
   how_to: { steps: [{ id: "s1", title: "Show the paywall" }] },
   sources: [source("R1")],
@@ -528,6 +534,65 @@ describe("what product a case is about, and the options of a choice", () => {
   test("the options stay with a trimmed read, since the cases name them", () => {
     assert.deepEqual(projectPlaybookContentFields(choice(), ["proof"]).options, choice().options);
     assert.equal("options" in projectPlaybookContentFields(entry(), ["proof"]), false);
+  });
+});
+
+describe("what a move depends on, in the author's own reading", () => {
+  const check = (content, scope = "private") => validatePlaybookContent(content, { title: "When to ask for payment", summary: "Two places to ask.", scope });
+  const reminders = (content) => check(content).quality_report.warnings.filter((issue) => issue.code.includes("ANALYSIS")).map((issue) => `${issue.code} ${issue.path}`);
+
+  test("is kept apart from the source's own reason, in files and in Markdown", () => {
+    const res = check(entry({ why_it_works: ["The post says so."], why_it_works_quotes: quote("R1") }));
+    assert.deepEqual(res.content.analysis, ANALYSIS);
+    const yaml = serializePlaybookYaml({ title: "When to ask", summary: "Two places.", content: res.content });
+    assert.deepEqual(parsePlaybookYaml(yaml).content.analysis, ANALYSIS);
+    const markdown = renderPlaybookMarkdown("When to ask", "Two places.", res.content);
+    assert.match(markdown, /## What it depends on\n\nAnalysis: .*\n\n- New users have a job for it already\.\n/);
+    assert.match(markdown, /## Why it works\n\nThe post says so\.\n\n> .*\n\n\*\*Analysis:\*\* People pay once they expect/);
+    // With nothing from the source, the section still says what makes it work
+    assert.match(renderPlaybookMarkdown("When to ask", "Two places.", entry()), /## Why it works\n\n\*\*Analysis:\*\*/);
+  });
+
+  test("stays with a trimmed read", () => {
+    assert.deepEqual(projectPlaybookContentFields(entry(), ["proof"]).analysis, ANALYSIS);
+    assert.equal("analysis" in projectPlaybookContentFields(entry({ analysis: undefined }), ["proof"]), false);
+  });
+
+  test("is asked for on a private tactic and needed on a public one", () => {
+    const none = entry({ analysis: undefined, basis: "Example Ski ran a test in 2021." });
+    assert.deepEqual([check(none).ok, reminders(none)], [true, ["MISSING_ANALYSIS content.analysis"]]);
+    assert.deepEqual(errors(none, "public"), ["MISSING_ANALYSIS content.analysis"]);
+    assert.deepEqual(errors({ ...none, analysis: { mechanism: "It just works.", assumptions: [] } }, "public"), ["MISSING_ANALYSIS content.analysis"]);
+    // Not on the user's quick idea, on an entry that was replaced, or on a belief
+    assert.deepEqual(reminders(entry({ analysis: undefined, knowledge_status: "idea", proof: [], sources: [], notes: "Try a streak counter." })), []);
+    const replaced = entry({ analysis: undefined, knowledge_status: "superseded", superseded: { at: "2026-12-20", reason: "A newer one covers it." } });
+    assert.deepEqual([reminders(replaced), errors(replaced, "public")], [[], []]);
+    const belief = entry({ entry_kind: "claim_check", how_to: { steps: [] }, claim_verdict: { statement: "Ask early.", verdict: "contradicted", reasoning: "It depends." } });
+    assert.deepEqual(reminders(belief), []);
+    assert.ok(errors({ ...belief, analysis: ANALYSIS }).includes("INVALID_FIELD content.analysis"));
+  });
+
+  test("is checked for its form only, and a form that is off gets a reminder", () => {
+    assert.deepEqual(reminders(entry()), []);
+    const form = (analysis, over = {}) => reminders(entry({ analysis, ...over }));
+    const { mechanism, assumptions } = ANALYSIS;
+    assert.deepEqual(form({ mechanism, assumptions: assumptions.slice(0, 2) }), ["ANALYSIS_REMINDER content.analysis.assumptions"]);
+    assert.deepEqual(form({ mechanism, assumptions: [...assumptions, ...assumptions, "One more."] }), ["ANALYSIS_REMINDER content.analysis.assumptions"]);
+    assert.deepEqual(form({ mechanism, assumptions: [...assumptions, "x".repeat(301)] }), ["ANALYSIS_REMINDER content.analysis.assumptions[3]"]);
+    assert.deepEqual(form({ mechanism: "x".repeat(701), assumptions }), ["ANALYSIS_REMINDER content.analysis.mechanism"]);
+    // The source's own reason stands in for the mechanism, and nothing else does
+    assert.deepEqual(form({ assumptions }), ["ANALYSIS_REMINDER content.analysis.mechanism"]);
+    assert.deepEqual(form({ assumptions }, { why_it_works: ["The post says so."], why_it_works_quotes: quote("R1") }), []);
+    assert.deepEqual(errors(entry({ analysis: "Because." })), ["INVALID_TYPE content.analysis"]);
+    assert.deepEqual(errors(entry({ analysis: { mechanism: 7, assumptions: "One." } })), ["INVALID_TYPE content.analysis.mechanism", "INVALID_TYPE content.analysis.assumptions"]);
+  });
+
+  test("can be changed or cleared in place", () => {
+    const patched = (set_analysis) => applyPlaybookEvolutionPatch(entry(), { set_analysis }, { action: "REFINE", changeReason: "Thought it through again.", todayIso: "2026-12-26" });
+    const next = { assumptions: ["They pay by the month."] };
+    assert.deepEqual(patched(next).content.analysis, next);
+    assert.equal("analysis" in patched(null).content, false);
+    assert.deepEqual(patched("Because.").issues.map((issue) => `${issue.code} ${issue.path}`), ["INVALID_TYPE patch.set_analysis"]);
   });
 });
 

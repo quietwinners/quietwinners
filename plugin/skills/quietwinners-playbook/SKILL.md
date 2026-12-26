@@ -11,7 +11,7 @@ The tools come from the Quiet Winners MCP server (`quietwinners`). If you have n
 
 Two types: a **`tactic`** is something to carry out; a **`claim_check`** corrects a market-wide belief and has no steps or conditions.
 
-- Read [references/playbook-rubric.md](references/playbook-rubric.md) before Deep Distill.
+- Read [references/playbook-rubric.md](references/playbook-rubric.md) and [references/basis-and-analysis.md](references/basis-and-analysis.md) before Deep Distill.
 - Read [references/reviewer-brief.md](references/reviewer-brief.md) when running post-save verification (`VERIFY_PLAYBOOK`).
 - Read [references/editing-playbooks.md](references/editing-playbooks.md) only when editing (`evolve`), forking, logging own runs, rolling back, archiving, auditing, or syncing official updates (which uses [references/official-updates.md](references/official-updates.md)).
 - Read [references/batch-intake.md](references/batch-intake.md) when the user hands over many items at once.
@@ -101,7 +101,7 @@ Write every reader-facing field in the language the user is using in this chat, 
 
 ## Project fit and recommendations (tactics only)
 
-Follow [references/project-fit.md](references/project-fit.md) when the user asks whether a playbook suits their product, and before you recommend one: what has to be true for the move to work, held against their product, a verdict (`good_fit` / `conditional_fit` / `poor_fit`), and the smallest test. With every playbook you recommend, say where its evidence comes from (`basis`, or the facts in `evidence` when it has none), which condition it relied on that their product may not meet (or that it meets them all), and what to try first. Call `get_my_projects` (reconcile against workspace: current turn -> single-sided -> fresher `updated_at` -> ask before `save_my_project`), keep `proj_` projects local (ask before copying into `context_override`), and never write a fit rating into `PlaybookContent`.
+Follow [references/project-fit.md](references/project-fit.md) when the user asks whether a playbook suits their product, and before you recommend one: what it depends on (`analysis`), held against their product, a verdict (`good_fit` / `conditional_fit` / `poor_fit`), and the smallest test. With every playbook you recommend, say where its evidence comes from (`basis`, or the facts in `evidence` when it has none), which assumption their product may not meet (or that it meets them all), and what to try first. Call `get_my_projects` (reconcile against workspace: current turn -> single-sided -> fresher `updated_at` -> ask before `save_my_project`), keep `proj_` projects local (ask before copying into `context_override`), and never write a fit rating into `PlaybookContent`.
 
 ## Approvals, safety, and limits
 

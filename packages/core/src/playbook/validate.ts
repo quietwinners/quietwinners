@@ -2,6 +2,7 @@
 // open-set tags, structured conditions, stable step IDs, personal notes validation, secret scanning,
 // tiered private/public gates, and duplicate detection.
 import type {
+  PlaybookAnalysis,
   PlaybookAppliesTo,
   PlaybookAtAGlance,
   PlaybookClaimVerdictRecord,
@@ -69,6 +70,10 @@ export const MAX_PUBLIC_SOURCE_QUOTES_CHARS = 1_500;
 const USUAL_OPTIONS = 5;
 /** Room for one sentence that names a few products, short enough to read in a tooltip. */
 export const MAX_PLAYBOOK_BASIS_CHARS = 300;
+/** An analysis reads best in this size. A longer one gets a reminder. */
+const USUAL_MECHANISM_CHARS = 700;
+const USUAL_ASSUMPTION_CHARS = 300;
+const USUAL_ASSUMPTIONS = [3, 6] as const;
 // `[R1]`, `[R1, R2]`, `[R1 02:08]` (legacy bracket refs) and prose links to a source: `[their policy](R2)`.
 const STRICT_BRACKET_REF_RE = /\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)*)\]/g;
 const INLINE_REF_RE =
@@ -1446,6 +1451,8 @@ function collectStatements(
   }
   pushPlain("content.basis", content.basis);
   pushArr("content.why_it_works", content.why_it_works, true);
+  pushStr("content.analysis.mechanism", content.analysis?.mechanism, false);
+  pushArr("content.analysis.assumptions", content.analysis?.assumptions ?? [], false);
   content.flow?.forEach((node, idx) => {
     pushStr(`content.flow[${idx}].label`, node.label, false);
     pushStr(`content.flow[${idx}].sub`, node.sub, false);
@@ -1753,6 +1760,22 @@ export function validatePlaybookContent(
   // 4. Core editorial sections: why_it_works (+ quotes), optional flow, proof (+ quotes), optional comparison_table (+ quotes), how_to
   const why_it_works = cleanStringArray(rawContent.why_it_works, "content.why_it_works", issues);
   const why_it_works_quotes = parseQuotes(rawContent.why_it_works_quotes, "content.why_it_works_quotes", issues);
+
+  let analysis: PlaybookAnalysis | undefined;
+  if (rawContent.analysis !== undefined && rawContent.analysis !== null) {
+    if (!isPlainObject(rawContent.analysis)) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: "content.analysis",
+        message: "analysis must be an object with assumptions and an optional mechanism.",
+      });
+    } else {
+      const mechanism = cleanOptionalString(rawContent.analysis.mechanism, "content.analysis.mechanism", issues);
+      const assumptions = cleanStringArray(rawContent.analysis.assumptions, "content.analysis.assumptions", issues);
+      if (mechanism || assumptions.length > 0) analysis = { ...(mechanism ? { mechanism } : {}), assumptions };
+    }
+  }
 
   let flow: PlaybookFlowStep[] | undefined;
   if (rawContent.flow !== undefined && rawContent.flow !== null) {
@@ -2621,6 +2644,7 @@ export function validatePlaybookContent(
     ...(basis ? { basis } : {}),
     why_it_works,
     ...(why_it_works_quotes.length > 0 ? { why_it_works_quotes } : {}),
+    ...(analysis ? { analysis } : {}),
     ...(flow ? { flow } : {}),
     ...(choiceOptions ? { options: choiceOptions } : {}),
     proof,
@@ -2659,6 +2683,36 @@ export function validatePlaybookContent(
         message: `The cases, options or sources behind basis changed and the sentence did not. Read it against them, and send patch.set_basis if it no longer fits: "${basis}"`,
       });
     }
+  }
+
+  // What the move rests on, for readers to hold against their own product. A claim check has nothing to carry out,
+  // and a replaced entry or the user's own quick idea needs none.
+  if (entry_kind === "tactic" && knowledge_status !== "superseded" && (proof.length > 0 || sources.length > 0)) {
+    const remind = (path: string, message: string) =>
+      issues.push({ severity: "warning", code: "ANALYSIS_REMINDER", path, message });
+    const assumptions = analysis?.assumptions ?? [];
+    if (assumptions.length === 0) {
+      issues.push({
+        severity: isPrivateScope ? "warning" : "error",
+        code: "MISSING_ANALYSIS",
+        path: "content.analysis",
+        message: "Say what has to be true of a product for this move to work, in analysis.assumptions: usually three to six conditions, one for each link in the chain from what you do to the result. Readers check them against their own product.",
+      });
+    } else {
+      const [min, max] = USUAL_ASSUMPTIONS;
+      if (assumptions.length < min || assumptions.length > max) {
+        remind("content.analysis.assumptions", `There are usually ${min} to ${max} assumptions, and this entry has ${assumptions.length}. ${assumptions.length < min ? "Go through the chain again and ask of each link what has to be true for it to hold." : "Keep the ones that decide whether the move works."}`);
+      }
+      assumptions.forEach((text, idx) => {
+        const length = Array.from(text).length;
+        if (length > USUAL_ASSUMPTION_CHARS) remind(`content.analysis.assumptions[${idx}]`, `One condition a reader can check, in a sentence or two: this one has ${length} characters.`);
+      });
+      if (!analysis?.mechanism && why_it_works.length === 0) {
+        remind("content.analysis.mechanism", "Say what makes the move work, link by link, in two to four sentences. Only why_it_works, with the source's own words, stands in for it.");
+      }
+    }
+    const length = Array.from(analysis?.mechanism ?? "").length;
+    if (length > USUAL_MECHANISM_CHARS) remind("content.analysis.mechanism", `Two to four sentences tell a chain of cause and effect: this has ${length} characters.`);
   }
 
   // Nobody is on record doing it, so all a reader can check is who argues for it
@@ -2707,6 +2761,7 @@ export function validatePlaybookContent(
           ["conditions", Boolean(conditions)],
           ["why_it_works", why_it_works.length > 0],
           ["why_it_works_quotes", why_it_works_quotes.length > 0],
+          ["analysis", Boolean(analysis)],
           ["flow", Boolean(flow)],
           ["options", Boolean(choiceOptions)],
           ["how_to", steps.length > 0 || Boolean(prerequisites)],

@@ -916,6 +916,44 @@ test("what to do before a playbook and after it goes ahead of the text, the rest
   assert.equal(aheadOnly.includes('data-section-kind="related"'), false);
 });
 
+test("what a playbook depends on is in the overview, said to be analysis, and apart from the source's own reason", () => {
+  const analysis = {
+    mechanism: "A fuller list has more to search.",
+    assumptions: ["People come to look something up.", "[The list](R1) grows by itself."],
+  };
+  const page = (over, playbook = {}) =>
+    renderPlaybook({
+      playbook: { ...PLAYBOOK_SUMMARY, ...playbook },
+      detail: { content: buildStructuredPlaybookContent({ analysis, flow: undefined, ...over }) },
+    });
+  const html = page({ why_it_works: ["The post says so."], why_it_works_quotes: undefined });
+  assertOrder(html, [
+    'data-fact="evidence"',
+    'data-fact="depends"><dt>What it depends on</dt>',
+    "Analysis: check each one against your product",
+    "People come to look something up.",
+    'data-section-kind="why"',
+    "The post says so.",
+    'data-subsection="analysis"><strong>Analysis</strong>',
+    "A fuller list has more to search.",
+    'data-section-kind="examples"',
+  ]);
+  // Links to a source work in it as they do elsewhere in the text.
+  assert.match(html, /<li><a[^>]*href="https:\/\/safe-source\.example\/converter-analysis"[^>]*>The list<\/a> grows by itself\.<\/li>/);
+
+  // Without a reason from the source, the section holds the analysis alone; without either there is none.
+  assert.match(page({ why_it_works: [] }), /data-section-kind="why"><h2[^>]*>Why it works<\/h2><p [^>]*data-subsection="analysis"/);
+  const bare = page({ why_it_works: [], analysis: undefined });
+  assert.equal(/data-section-kind="why"|data-fact="depends"/.test(bare), false);
+
+  // A claim check has no move to analyze.
+  const claim = page(
+    { entry_kind: "claim_check", claim_verdict: { statement: "Longer is better.", verdict: "contradicted", reasoning: "It is not." } },
+    { entryKind: "claim_check" },
+  );
+  assert.equal(/data-fact="depends"|data-subsection="analysis"/.test(claim), false);
+});
+
 test("PlaybookCardView escapes untrusted text, drops unsafe links, and keeps its styles and wording clean", () => {
   const xss = '<script>alert("xss")</script><img src=x onerror=alert(1)>';
   const content = buildStructuredPlaybookContent({

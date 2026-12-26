@@ -340,6 +340,18 @@
       "required": ["best_for"],
       "additionalProperties": false
     },
+    "playbook_analysis": {
+      "type": "object",
+      "properties": {
+        "mechanism": { "type": ["string", "null"] },
+        "assumptions": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      },
+      "required": ["assumptions"],
+      "additionalProperties": false
+    },
     "playbook_flow_step": {
       "type": "object",
       "properties": {
@@ -684,6 +696,7 @@
           "type": "array",
           "items": { "$ref": "#/$defs/playbook_quote" }
         },
+        "analysis": { "$ref": "#/$defs/playbook_analysis" },
         "flow": {
           "type": "array",
           "minItems": 2,
@@ -759,6 +772,7 @@
           "type": "array",
           "items": { "type": "object", "additionalProperties": true }
         },
+        "analysis": { "type": "object", "additionalProperties": true },
         "flow": {
           "type": "array",
           "items": { "type": "object", "additionalProperties": true }
@@ -868,6 +882,18 @@
         "set_why_it_works_quotes": {
           "type": ["array", "null"],
           "items": { "$ref": "#/$defs/playbook_quote" }
+        },
+        "set_analysis": {
+          "type": ["object", "null"],
+          "properties": {
+            "mechanism": { "type": ["string", "null"] },
+            "assumptions": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 }
+            }
+          },
+          "required": ["assumptions"],
+          "additionalProperties": false
         },
         "set_flow": {
           "type": ["array", "null"],

@@ -843,7 +843,12 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     // The sentence readers see next to the status is read against the cases too (q2), and written when there is none.
     assert.match(promptOf("q2"), /Does basis, .* tell of the same products as the cases.*how many went which way.*Write it when the draft has none/i);
     assert.match(reviewerBriefMd, /`basis`, .*tells of the same products as the cases.*write it when the draft has none.*`patch\.set_basis` \(`q2`\)/i);
-    assert.match(PLAYBOOK_REVIEW_CHECKLIST.method.join(" "), /filled in when the draft lacks them: a case's product.*and basis\./i);
+    assert.match(PLAYBOOK_REVIEW_CHECKLIST.method.join(" "), /filled in when the draft lacks them: a case's product.*basis, and, on a tactic, analysis\./i);
+    // The writer's own reading of what a move depends on stays, though no source says it (q3), and q1 leaves it to q3.
+    assert.match(promptOf("q1"), /prerequisites the source never mentioned\? \(What the move depends on belongs in analysis, which q3 checks\.\)/i);
+    assert.match(promptOf("q3"), /analysis is the writer's own reading.*Never take a point out because the source does not say it.*a number or a fact about a product that the sources do not give.*link of the chain.*when the draft has none/i);
+    assert.match(reviewerBriefMd, /never take a point out because the source does not say it.*Where the draft has none, work it out with `patch\.set_analysis`.*\(`q3`\)/i);
+    assert.match(reviewerBriefMd, /Completing older entries.*you are the first to check them/i);
     assert.equal(PLAYBOOK_REVIEW_CHECKLIST.questions.length, 9);
     assert.match(q4.prompt, /formula or calculation/i);
     assert.match(q4.prompt, /monthly and annual/i);

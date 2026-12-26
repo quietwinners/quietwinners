@@ -10,7 +10,7 @@ Read the full Quiet Winners founder playbook for one `playbook_id`, or a batch o
 
 Call this only for the 1 to 5 playbooks shortlisted via `search_playbooks` for the current question; do not bulk-export the library. Pass `project_id` or `context_override` so site examples match the user's product and stage; `project_id` also filters returned `my_notes` (omit to see all personal notes with `project_name`).
 
-A playbook records what others tried. `basis` in `content` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it (when absent, `evidence` has the facts). When you recommend one, give its `basis`, which condition it relied on that the user's product may not meet (or that it meets them all), and what to try first.
+A playbook records what others tried. `basis` in `content` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it (when absent, `evidence` has the facts). The `assumptions` in its `analysis` say what has to be true of a product for the move to work. When you recommend one, give its `basis`, the assumption the user's product may not meet (or that it meets them all), and what to try first.
 
 Hosted playbooks return structured `content`, monthly adoption/tracking `stats` (no causal win-rate claims), and `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free samples (`is_sample` true) open on any tier; other hosted playbooks need Pro or Max (`MEMBERSHIP_REQUIRED`). Signed-in users also get `my_version` (their copy and whether it is behind) and `invalidated_for_me` (an entry of theirs replaces or disproves it): advise from their copy and skip invalidated ones. Name versions to people by `version_label` (and `latest_version_label` on single reads).
 
@@ -18,7 +18,7 @@ Hosted playbooks return structured `content`, monthly adoption/tracking `stats` 
 
 Read one Quiet Winners playbook from the user's local files on this self-hosted server by `playbook_id`, or a batch of up to 10 via `playbook_ids`, including its structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), and the playbooks it links to (`related_playbooks`). Read-only and spends no credits.
 
-Call this only for playbooks shortlisted via `search_playbooks` for the current question. `basis` in `content` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it (when absent, `evidence` has the facts). When you recommend one, give its `basis`, which condition it relied on that the user's product may not meet (or that it meets them all), and what to try first.
+Call this only for playbooks shortlisted via `search_playbooks` for the current question. `basis` in `content` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it (when absent, `evidence` has the facts). The `assumptions` in its `analysis` say what has to be true of a product for the move to work. When you recommend one, give its `basis`, the assumption the user's product may not meet (or that it meets them all), and what to try first.
 
 Reads matching Markdown or YAML files from the local playbooks folder and returns `PLAYBOOK_NOT_FOUND` for any other id. Name versions to people by `version_label` (such as 2.1). Official playbooks, monthly stats, and site examples live in the Quiet Winners cloud version.
 

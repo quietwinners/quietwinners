@@ -142,6 +142,18 @@ Only the reason the source itself gives. Omit when the source does not explain w
 
 Required on `proven` entries whenever `why_it_works` is present. Same fields as `content.proof[].quotes`.
 
+### content.analysis
+
+Your own reading of a `tactic`, apart from what the sources say: what makes the move work, and what has to be true of a product for it to. The page marks it as analysis, and the status does not count it. Use the cases and common knowledge of how the thing works. Bring in no number, and no fact about a product, that the sources do not give. Omit on a `claim_check`.
+
+### content.analysis.mechanism
+
+The chain of cause and effect, link by link, in two to four sentences: what you do, who reacts and why, and how that moves the number. Omit when `why_it_works` already tells it in the source's own words.
+
+### content.analysis.assumptions
+
+Three to six conditions a reader can check against their own product. Ask of each link in that chain what has to be true for it to hold, such as `The companies that bid for your buyers cut their budgets in those weeks.` Where it turns around for some kind of product, say so in that line. Leave out what `conditions`, `prerequisites` or `best_for` already say. On a playbook with `options`, each line says which option it speaks for.
+
 ### content.flow
 
 Only when the source lays out a real multi-stage funnel or loop.

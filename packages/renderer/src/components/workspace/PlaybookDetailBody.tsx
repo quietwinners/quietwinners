@@ -6,6 +6,7 @@
 
 import {
   ownResearchRefs,
+  type PlaybookAnalysis,
   type PlaybookAtAGlance,
   type PlaybookClaimVerdictRecord,
   type PlaybookComparisonTable,
@@ -203,6 +204,28 @@ export function PlaybookDetailBody({
         ),
       }
     : null;
+  // The author's own reading, said to be one wherever it shows: what the move depends on, for readers to hold
+  // against their own product, and in the body what makes it work.
+  const analysis = isClaim ? null : record<PlaybookAnalysis>(content?.analysis);
+  const mechanism = asTrimmedText(analysis?.mechanism);
+  const assumptions = asTextList(analysis?.assumptions);
+  const dependsFact: FactItem | null =
+    assumptions.length > 0
+      ? {
+          key: "depends",
+          label: t("workspace.playbooks.facts.depends"),
+          value: (
+            <>
+              <p className="qw-pb-analysis-note">{t("workspace.playbooks.analysis.note")}</p>
+              <ul className="qw-pb-assumptions">
+                {assumptions.map((text, idx) => (
+                  <li key={`depends-${idx}`}>{cited(text, `depends-${idx}`)}</li>
+                ))}
+              </ul>
+            </>
+          ),
+        }
+      : null;
   const overviewFacts = isClaim
     ? [
         fact("claim", claimLabel, asTrimmedText(claim?.statement)),
@@ -372,6 +395,7 @@ export function PlaybookDetailBody({
   const facts = [
     ...overviewFacts,
     evidenceFact,
+    dependsFact,
     ...linkFact("prerequisite", "do-first", "workspace.playbooks.facts.doFirst"),
     ...linkFact("next_step", "do-next", "workspace.playbooks.facts.doNext"),
   ].filter((item): item is FactItem => item !== null);
@@ -521,12 +545,18 @@ export function PlaybookDetailBody({
               : null
           ) : (
             <>
-              {reasons.length > 0 || flow.length >= 2
+              {reasons.length > 0 || mechanism || flow.length >= 2
                 ? section(
                     "why",
                     t("workspace.playbooks.secWhy"),
                     <>
                       {reasons.map((text, idx) => paragraph(text, `why-${idx}`))}
+                      {mechanism ? (
+                        <PlaybookCitedBlock as="p" className="qw-pb-text" data-subsection="analysis">
+                          <strong>{t("workspace.playbooks.analysis.label")}</strong>
+                          {cited(mechanism, "mechanism")}
+                        </PlaybookCitedBlock>
+                      ) : null}
                       <FlowStrip steps={flow} cite={cite} />
                     </>,
                   )
