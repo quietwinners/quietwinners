@@ -33,8 +33,10 @@
   --qw-cta: #9b72ff;
   --qw-cta-hover: #8657ff;
   --qw-cta-soft: rgba(155, 114, 255, 0.12);
+  --qw-cta-line: rgba(155, 114, 255, 0.34);
   --qw-cta-tint: rgba(155, 114, 255, 0.18);
   --qw-cta-text: #d8c8ff;
+  --qw-accent: #9b72ff;
   --qw-green: #22c55e;
   --qw-green-dot: #22c55e;
   --qw-green-text: #4ade80;
@@ -2398,31 +2400,65 @@
   background: var(--qw-cta-soft, #f5f3ff);
 }
 
+/* The relation keeps the corner: where a long topic leaves it no room, the topics go one line down */
 .qw-ui .qw-pb-related-top {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
+  flex-wrap: wrap-reverse;
+  align-items: flex-end;
+  gap: 8px 10px;
   margin-bottom: 10px;
 }
 
 .qw-ui .qw-pb-related-tags {
   display: flex;
+  flex: 1 1 0;
   flex-wrap: wrap;
   gap: 6px;
 }
 
+/* Square corners, an outline and an icon set it apart from the round topic pills */
 .qw-ui .qw-pb-related-kind {
+  display: inline-flex;
   flex: none;
-  font-size: 13px;
-  font-weight: 620;
-  line-height: 1.7;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  margin-left: auto;
+  padding: 0 7px 0 6px;
+  border: 1px solid var(--qw-border-strong, #dde1ea);
+  border-radius: 6px;
+  background: var(--qw-stage, #f7f8fa);
+  font-size: 11.5px;
+  font-weight: 560;
+  line-height: 1;
   color: var(--qw-ink-secondary, #4c5261);
+  white-space: nowrap;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.qw-ui .qw-pb-related-kind svg {
+  flex: none;
+  color: var(--qw-ink-muted, #646975);
+}
+
+.qw-ui .qw-pb-related-card:hover .qw-pb-related-kind {
+  background: var(--qw-surface, #ffffff);
 }
 
 /* A reader does one or the other, so that is the one to notice first */
 .qw-ui [data-relation="either_or"] .qw-pb-related-kind {
-  color: var(--qw-cta, #4b379b);
+  border-color: var(--qw-cta-line, #ddd6fe);
+  background: var(--qw-cta-soft, #f5f3ff);
+  font-weight: 600;
+  color: var(--qw-link, #4b379b);
+}
+
+.qw-ui [data-relation="either_or"] .qw-pb-related-kind svg {
+  color: var(--qw-accent, #783afb);
+}
+
+.qw-ui [data-relation="either_or"] .qw-pb-related-card:hover .qw-pb-related-kind {
+  border-color: var(--qw-accent, #783afb);
 }
 
 .qw-ui .qw-pb-related-card strong {

@@ -16,7 +16,17 @@ import {
   type PlaybookSource,
   type PlaybookStep,
 } from "@quietwinners/core/browser";
-import { ArrowRight, Check, Copy, Database } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowRightLeft,
+  Check,
+  Copy,
+  CornerDownRight,
+  Database,
+  GitBranch,
+  Layers,
+  type LucideIcon,
+} from "lucide-react";
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { RendererLink, sanitizeRendererHref, useRendererContext } from "../../i18n.js";
@@ -862,12 +872,12 @@ interface RelatedPlaybook extends PlaybookRelatedData {
   why?: string;
 }
 
-/** What the corner of a card calls each kind of link. */
-const RELATION_LABELS: Record<PlaybookLinkRelation, string> = {
-  either_or: "workspace.playbooks.related.eitherOr",
-  alternative: "workspace.playbooks.related.alternative",
-  prerequisite: "workspace.playbooks.related.prerequisite",
-  next_step: "workspace.playbooks.related.nextStep",
+/** What the corner of a card shows for each kind of link. */
+const RELATION_KINDS: Record<PlaybookLinkRelation, { label: string; Icon: LucideIcon }> = {
+  either_or: { label: "workspace.playbooks.related.eitherOr", Icon: ArrowRightLeft },
+  alternative: { label: "workspace.playbooks.related.alternative", Icon: GitBranch },
+  prerequisite: { label: "workspace.playbooks.related.prerequisite", Icon: Layers },
+  next_step: { label: "workspace.playbooks.related.nextStep", Icon: CornerDownRight },
 };
 
 export function RelatedPlaybooks({ items }: { items: readonly RelatedPlaybook[] }) {
@@ -875,18 +885,23 @@ export function RelatedPlaybooks({ items }: { items: readonly RelatedPlaybook[] 
   return (
     <ul className="qw-pb-related">
       {items.map((item) => {
-        const label = item.relation ? RELATION_LABELS[item.relation] : undefined;
+        const kind = item.relation ? RELATION_KINDS[item.relation] : undefined;
         // What a playbook is to this one takes a sentence. Where nothing says it, the summary stands in.
-        const why = label ? item.why : "";
+        const why = kind ? item.why : "";
         return (
-          <li key={item.id} data-relation={label ? item.relation : undefined}>
+          <li key={item.id} data-relation={kind ? item.relation : undefined}>
             <RendererLink href={item.href} className="qw-pb-related-card">
-              {item.tags?.length || label ? (
+              {item.tags?.length || kind ? (
                 <span className="qw-pb-related-top">
                   <span className="qw-pb-related-tags">
                     <TagPills tags={(item.tags ?? []).slice(0, 2)} />
                   </span>
-                  {label ? <span className="qw-pb-related-kind">{t(label)}</span> : null}
+                  {kind ? (
+                    <span className="qw-pb-related-kind">
+                      <kind.Icon size={12} aria-hidden="true" />
+                      <span>{t(kind.label)}</span>
+                    </span>
+                  ) : null}
                 </span>
               ) : null}
               <strong>{item.title}</strong>
