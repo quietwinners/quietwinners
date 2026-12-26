@@ -296,7 +296,7 @@ export const JA_WEB_MESSAGES: Readonly<Record<WebMessageKey, string>> = {
   "playbooks.audit.title": "ライブラリ健全性チェック",
   "playbooks.audit.idea": "アイデア：",
   "playbooks.audit.has_cases": "経験則：",
-  "playbooks.audit.proven": "効果測定済み：",
+  "playbooks.audit.proven": "実測あり：",
   "playbooks.audit.stale": "180日超未更新：",
   "playbooks.audit.superseded": "差し替え済み：",
   "playbooks.audit.issues": "検証エラー：",

@@ -380,7 +380,7 @@ export function renderPlaybookMarkdown(
 
   const objections = Array.isArray(content?.objections) ? content.objections : [];
   if (objections.length > 0) {
-    lines.push("## Who disagrees");
+    lines.push("## Opposing views");
     lines.push("");
     for (const objection of objections) {
       lines.push(`- **${safeInlineMarkdown(objection?.by)}:** ${safeInlineMarkdown(objection?.says)}`);

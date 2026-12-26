@@ -276,12 +276,12 @@ describe("who argues against a playbook", () => {
     const yaml = serializePlaybookYaml({ title: "Paywall", summary: "Show it.", content: res.content });
     assert.deepEqual(parsePlaybookYaml(yaml).content.objections, [against]);
     const page = renderPlaybookMarkdown("Paywall", "Show it.", res.content);
-    assert.match(page, /## Who disagrees\n\n- \*\*Ben Cole:\*\* People buy when they need it.*\n {2}- Quote \(R2\): "Trial starts went up\."/);
+    assert.match(page, /## Opposing views\n\n- \*\*Ben Cole:\*\* People buy when they need it.*\n {2}- Quote \(R2\): "Trial starts went up\."/);
     for (const objections of [undefined, null, []]) {
       const none = validatePlaybookContent(entry({ objections }), { title: "Paywall", summary: "Show it.", scope: "private" });
       assert.deepEqual([none.ok, "objections" in none.content], [true, false]);
     }
-    assert.doesNotMatch(renderPlaybookMarkdown("Paywall", "Show it.", entry()), /disagrees/);
+    assert.doesNotMatch(renderPlaybookMarkdown("Paywall", "Show it.", entry()), /Opposing views/);
     assert.deepEqual(projectPlaybookContentFields(res.content, ["objections"]).objections, [against]);
     assert.equal("objections" in projectPlaybookContentFields(res.content, ["proof"]), false);
   });

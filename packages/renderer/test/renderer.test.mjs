@@ -665,7 +665,7 @@ test("PlaybookCardView draws a tactic as overview, body and closing, with materi
   // Whoever disagrees is named, with a link to their own words.
   assert.match(
     html,
-    /data-section-kind="objections"><h2[^>]*>Who disagrees<\/h2>[\s\S]*<a href="https:\/\/safe-source\.example\/converter-analysis#:~:text=[^"]*" class="qw-pb-case-name"[^>]*>Ben Cole<\/a>[\s\S]*Gated tools bring back more people later\./,
+    /data-section-kind="objections"><h2[^>]*>Opposing views<\/h2>[\s\S]*<a href="https:\/\/safe-source\.example\/converter-analysis#:~:text=[^"]*" class="qw-pb-case-name"[^>]*>Ben Cole<\/a>[\s\S]*Gated tools bring back more people later\./,
   );
 
   // Bookkeeping for assistants never reaches the reader.
@@ -895,7 +895,7 @@ test("only a tactic out of reach of a few people says what it takes", () => {
   assert.equal(row({ team_size: "solo", budget: "zero_budget" }), undefined);
   assert.equal(row({ team_size: "small_team", budget: "low_budget" }), undefined);
   assert.deepEqual(row({ team_size: "large_team", budget: "zero_budget" }), ["Requirements", "A team of 6 or more"]);
-  assert.deepEqual(row({ team_size: "large_team", budget: "high_budget" }), ["Requirements", "A team of 6 or more, and a budget over $1,000"]);
+  assert.deepEqual(row({ team_size: "large_team", budget: "high_budget" }), ["Requirements", "A team of 6 or more and a budget over $1,000"]);
 });
 
 test("other playbooks come at the end, in one list, each with what it is to this one in the corner", () => {
@@ -916,13 +916,13 @@ test("other playbooks come at the end, in one list, each with what it is to this
   assertOrder(html, [
     'data-section-kind="how-to"',
     'data-section-kind="related"',
-    ">Either/or</span>",
+    ">Alternative</span>",
     "Title of pb_instead",
     "For apps people try out of curiosity.",
-    ">Alternative</span>",
+    ">Another angle</span>",
     "Title of pb_way",
     "Reaches people who left.",
-    ">Groundwork</span>",
+    ">Prerequisite</span>",
     "Title of pb_first",
     "Without it there is nothing to compare with.",
     ">Follow-up</span>",
@@ -1423,7 +1423,7 @@ test("PlaybookCardView renders the year of a case, caveats, text-fragment quote 
   assert.match(htmlEn, /data-section-kind="why"><h2[^>]*>Why it works<\/h2>/);
   assert.match(htmlEn, /data-section-kind="examples"><h2[^>]*>Real examples<\/h2>/);
   assert.match(htmlEn, /data-section-kind="how-to"><h2[^>]*>Steps<\/h2>/);
-  assert.match(htmlEn, /data-section-kind="objections"><h2[^>]*>Who disagrees<\/h2>[\s\S]*href="https:\/\/marketpulse\.example\/pricing-study#:~:text=[\s\S]*MarketPulse analyst<\/a>[\s\S]*2023[\s\S]*A price on every card scares off/);
+  assert.match(htmlEn, /data-section-kind="objections"><h2[^>]*>Opposing views<\/h2>[\s\S]*href="https:\/\/marketpulse\.example\/pricing-study#:~:text=[\s\S]*MarketPulse analyst<\/a>[\s\S]*2023[\s\S]*A price on every card scares off/);
   assertOrder(htmlEn, ["why", "examples", "objections", "how-to"].map((kind) => `data-section-kind="${kind}"`));
   assert.equal(htmlEn.includes("\u2014"), false, "rendered EN must not contain em-dash");
   // 8. my_notes renders step notes inside matching step with project favicon mark, letter fallback, and no logo for deleted project
