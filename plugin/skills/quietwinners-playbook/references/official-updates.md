@@ -5,7 +5,7 @@ A private entry built on an official playbook carries `upstream` in `get_my_play
 - `behind` `true`: the official playbook has changed in substance since (`current_version`). Wording-only changes do not count.
 - `withdrawn`: the official playbook was withdrawn, with its reason and the official playbook that took over.
 
-Sections 1 to 4 need access to official bodies. A free account sees only titles and summaries, so skip them there.
+Sections 1 to 4 need access to official bodies. A free account opens only the samples (`is_sample`), so skip the rest there.
 
 ## 1. Merge an official update into a copy
 
