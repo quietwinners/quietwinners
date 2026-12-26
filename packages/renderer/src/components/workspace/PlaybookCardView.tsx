@@ -173,6 +173,7 @@ export function PlaybookCardView({
   itemActionsSlot,
   relatedHref,
   relatedPlaybook,
+  relatedNoteSlot,
   onSelectPlaybook,
   onInspect,
   onPeek,
@@ -420,6 +421,7 @@ export function PlaybookCardView({
       headingLevel={headingLevel}
       relatedHref={relatedHref}
       relatedPlaybook={relatedPlaybook}
+      relatedNoteSlot={relatedNoteSlot}
       onInspect={onInspect}
       headerActionsSlot={headerActionsSlot}
       statusSelectorSlot={statusSelectorSlot}

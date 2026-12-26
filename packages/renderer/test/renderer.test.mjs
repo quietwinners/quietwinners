@@ -898,6 +898,29 @@ test("only a tactic out of reach of a few people says what it takes", () => {
   assert.deepEqual(row({ team_size: "large_team", budget: "high_budget" }), ["Requirements", "A team of 6 or more and a budget over $1,000"]);
 });
 
+test("a host can add a note under the related playbooks, and the section stays for it when none can be shown", () => {
+  const page = (relatedPlaybook, relatedNoteSlot) =>
+    renderPlaybook({
+      playbook: PLAYBOOK_SUMMARY,
+      relatedHref: (id) => `/playbooks/${id}`,
+      relatedPlaybook,
+      relatedNoteSlot,
+      detail: { content: buildStructuredPlaybookContent({ related: [{ id: "pb_other", why: "" }] }) },
+    });
+  const note = createElement("p", { "data-note": "" }, "3 more are in the full library.");
+  const heading = `<h2 class="qw-pb-h2">${DEFAULT_MESSAGES["workspace.playbooks.relatedHeading"]}</h2>`;
+  assertOrder(page((id) => ({ title: `Title of ${id}` }), note), [
+    heading,
+    "Title of pb_other",
+    "3 more are in the full library.",
+    'data-section-kind="sources"',
+  ]);
+  const alone = page(() => null, note);
+  assertOrder(alone, [heading, "3 more are in the full library.", 'data-section-kind="sources"']);
+  assert.equal(alone.includes('class="qw-pb-related"'), false);
+  assert.equal(page(() => null, undefined).includes('data-section-kind="related"'), false);
+});
+
 test("other playbooks come at the end, in one list, each with what it is to this one in the corner", () => {
   const page = (related, extra) =>
     renderPlaybook({

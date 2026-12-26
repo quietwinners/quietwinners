@@ -442,6 +442,8 @@ export interface PlaybookCardViewProps {
   relatedHref?: (playbookId: string) => string | null | undefined;
   /** Resolves what to show for a related playbook. Entries that resolve to nothing stay hidden. */
   relatedPlaybook?: (playbookId: string) => PlaybookRelatedData | null | undefined;
+  /** Shown under the related playbooks. The section stays for it when none of them can be shown. */
+  relatedNoteSlot?: ReactNode;
   onSelectPlaybook?: (item: PlaybookSummaryData) => void;
   onInspect?: (payload: WorkspaceInspectPayload) => void;
   onPeek?: (payload: WorkspacePeekPayload) => void;

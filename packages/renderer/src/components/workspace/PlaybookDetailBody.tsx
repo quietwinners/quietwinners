@@ -80,6 +80,7 @@ export function PlaybookDetailBody({
   headingLevel = 1,
   relatedHref,
   relatedPlaybook,
+  relatedNoteSlot,
   onInspect,
   headerActionsSlot,
   statusSelectorSlot,
@@ -705,13 +706,16 @@ export function PlaybookDetailBody({
             </section>
           ) : null}
 
-          {related.length > 0 || cite.entries.size > 0 || reports.length > 0 ? (
+          {related.length > 0 || relatedNoteSlot || cite.entries.size > 0 || reports.length > 0 ? (
             <footer className="qw-pb-closing">
-              {related.length > 0
+              {related.length > 0 || relatedNoteSlot
                 ? section(
                     "related",
                     t("workspace.playbooks.relatedHeading"),
-                    <RelatedPlaybooks items={related} />,
+                    <>
+                      {related.length > 0 ? <RelatedPlaybooks items={related} /> : null}
+                      {relatedNoteSlot}
+                    </>,
                   )
                 : null}
               {cite.entries.size > 0 || reports.length > 0
