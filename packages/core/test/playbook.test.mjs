@@ -336,9 +336,10 @@ describe("@quietwinners/core/playbook engine", () => {
     ];
     assert.deepEqual(codes(rough("proven"), "private"), missing);
     assert.deepEqual(
-      codes(rough("has_cases"), "public").filter((code) => !/sources|history/.test(code)),
+      codes(rough("has_cases"), "public").filter((code) => !/sources|history|basis/.test(code)),
       missing,
     );
+    assert.ok(codes(rough("has_cases"), "public").includes("MISSING_BASIS content.basis"));
     for (const status of ["has_cases", "proven"]) assert.deepEqual(codes(whole(status), "public"), [], status);
     // A source that nothing cites is a mistake in public and a leftover in private.
     const spare = { ...whole("has_cases").sources[0], ref: "R9", url: "https://example.com/spare" };

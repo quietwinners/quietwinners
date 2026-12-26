@@ -2640,12 +2640,13 @@ export function validatePlaybookContent(
     ...(notes ? { notes } : {}),
   };
 
-  // The page shows this sentence next to the status. A replaced entry says so instead, and one that names neither a
-  // case nor a source, such as the user's own idea, has nothing to put in it.
+  // The page shows this sentence next to the status, and without it a public reader is left with one word. A replaced
+  // entry says so instead, and one that names neither a case nor a source, such as the user's own idea, has nothing
+  // to put in it.
   if (knowledge_status !== "superseded") {
     if (!basis && (proof.length > 0 || sources.length > 0)) {
       issues.push({
-        severity: "warning",
+        severity: isPrivateScope ? "warning" : "error",
         code: "MISSING_BASIS",
         path: "content.basis",
         message: "Say in one sentence where the evidence comes from: who tried it, on what product, how it was measured and when, or who suggested it. Readers see it next to the status.",

@@ -356,6 +356,14 @@ describe("the sentence on where the evidence comes from", () => {
     assert.deepEqual(reminders(check(replaced)), []);
   });
 
+  test("is needed in the public library, where one word on its own tells a reader little", () => {
+    assert.deepEqual(errors(entry(), "public"), ["MISSING_BASIS content.basis"]);
+    assert.deepEqual(errors(entry({ basis: BASIS }), "public"), []);
+    // A replaced entry says so instead
+    const replaced = entry({ knowledge_status: "superseded", superseded: { at: "2026-12-20", reason: "A newer one covers it." } });
+    assert.deepEqual(errors(replaced, "public"), []);
+  });
+
   test("can be changed or cleared in place", () => {
     const patched = (set_basis) => applyPlaybookEvolutionPatch(entry({ basis: BASIS }), { set_basis }, { action: "REFINE", changeReason: "Read the source again.", todayIso: "2026-12-26" });
     assert.equal(patched("Example Ski compared its own numbers in 2021.").content.basis, "Example Ski compared its own numbers in 2021.");
@@ -406,8 +414,9 @@ describe("what product a case is about, and the options of a choice", () => {
   });
 
   test("are kept in both libraries, in files and in Markdown", () => {
+    const told = choice({ basis: "Example Ski ran a test in 2021, and Example Puzzle reported its own numbers in 2019." });
     for (const scope of ["private", "public"]) {
-      const res = validatePlaybookContent(choice(), { title: "When to ask", summary: "Two places to ask.", scope });
+      const res = validatePlaybookContent(told, { title: "When to ask", summary: "Two places to ask.", scope });
       assert.deepEqual(res.issues.filter((issue) => issue.severity === "error"), [], scope);
       assert.deepEqual(res.content.options, choice().options);
       assert.deepEqual(res.content.proof.map((item) => [item.product, item.option]), [["ski tracking app", "before"], ["daily word game", "after"]]);
@@ -524,10 +533,11 @@ describe("what product a case is about, and the options of a choice", () => {
 
 describe("ideas in the public library", () => {
   const idea = (over = {}) =>
-    entry({ knowledge_status: "idea", at_a_glance: undefined, proof: [], how_to: { steps: [] }, why_it_works: ["Streaks bring people back."], ...over });
+    entry({ knowledge_status: "idea", at_a_glance: undefined, basis: "Ann Author suggested it on Example Blog.", proof: [], how_to: { steps: [] }, why_it_works: ["Streaks bring people back."], ...over });
 
-  test("pass with a source to check and something in the body", () => {
+  test("pass with a source to check, a sentence on who suggested it and something in the body", () => {
     assert.deepEqual(errors(idea(), "public"), []);
+    assert.deepEqual(errors(idea({ basis: undefined }), "public"), ["MISSING_BASIS content.basis"]);
   });
 
   test("need a source, a tag and a body", () => {
