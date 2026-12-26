@@ -7248,7 +7248,7 @@
       "definition": {
         "name": "search_playbooks",
         "title": "Search founder playbooks",
-        "description": "Find Quiet Winners founder playbooks: what others tried, on what product, and what came of it. Read-only and spends no credits. Pass the user's `language` on every call.\n\nTwo ways in:\n- The user names the thing (a trial that converts at 2%, a paywall before onboarding): `mode` `list` with `query`. Read the rows and judge for yourself; when they miss, take the other way.\n- They describe a symptom, want a whole area, or the search missed: `mode` `catalog` with `depth` `guide` says when to look under each tag, then `mode` `index` gives every title under 1 to 4 `tags`. Only the catalog can show that the library has nothing on it.\n\nRead what may fit as cards (`get_playbook`, `detail` `card`), then the 1 to 3 to act on in full.\n\nIn `list`, `query` looks up words, not meaning: more of them, rarer ones, and ones in a title or tag name come first. `total` counts the playbooks with at least half of the words; when none has, nothing is listed. `matched_tags` counts the tags of the first 50. Without `query`, every tag puts one forward before any puts a second. `project_id` alone leaves out what the project cannot afford or has ruled out, and adds `tag_counts`.\n\nIn `index`, a group with fewer titles than its `total` was cut: ask for it with `groups`. `project_status` is what the user is trying or has dropped.\n\n`knowledge_status`: `idea`, reasoned out; `has_cases`, real sites do it; `proven`, it has a result of its own. `basis` says who tried it, on what product, how it was measured and when; `best_for` and `skip_if` judge whom it suits. When you recommend one, link its title to its `url`, give its `basis`, whether it suits this user and why, and what to try first. `my_version` is the user's own copy: open that instead; skip rows with `invalidated_for_me`.\n\nOn a free account only the samples (`is_sample`) open; `locked` counts the rest and names up to 3. `include_private` adds the user's own playbooks, metadata only.",
+        "description": "Find Quiet Winners founder playbooks: what others tried, on what product, and what came of it. Read-only and spends no credits. Pass the user's `language` on every call.\n\nTwo ways in:\n- The user names the thing (a trial that converts at 2%, a paywall before onboarding): `mode` `list` with `query`. Read the rows and judge for yourself; when they miss, take the other way.\n- They describe a symptom, want a whole area, or the search missed: `mode` `catalog` with `depth` `guide` says when to look under each tag, then `mode` `index` gives every title under 1 to 4 `tags`. Only the catalog can show that the library has nothing on it.\n\nRead what may fit as cards (`get_playbook`, `detail` `card`), then the 1 to 3 to act on in full.\n\nIn `list`, `query` looks up words, not meaning: more of them, rarer ones, and ones in a title or tag name come first. `total` counts the playbooks with at least half of the words; when none has, nothing is listed. `matched_tags` counts the tags of the first 50. Without `query`, every tag puts one forward before any puts a second. `project_id` alone leaves out what the project cannot afford or has ruled out, and adds `tag_counts`.\n\nIn `index`, a group with fewer titles than its `total` was cut: ask for it with `groups`, unless the tag has `locked`. `project_status` is what the user is trying or has dropped.\n\n`knowledge_status`: `idea`, reasoned out; `has_cases`, real sites do it; `proven`, it has a result of its own. `basis` says who tried it, on what product, how it was measured and when; `best_for` and `skip_if` judge whom it suits. When you recommend one, link its title to its `url`, give its `basis`, whether it suits this user and why, and what to try first. `my_version` is the user's own copy: open that instead; skip rows with `invalidated_for_me`.\n\nOn a free account only the samples (`is_sample`) open. With `query` and in `index`, `locked` counts the rest and names up to 3; other lists hold and count the samples alone. `include_private` adds the user's own playbooks, metadata only.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -7284,7 +7284,7 @@
               "maxLength": 400
             },
             "project_id": {
-              "description": "Optional project id from `get_my_projects`. In `index` it marks what the project is trying or has dropped (`project_status`). In `list` on its own, without `query` and `tags`, it leaves out what the project cannot afford or has ruled out.",
+              "description": "Optional project id from `get_my_projects`. In `index` it marks what the project is trying or has dropped (`project_status`). In `list` on its own, without `query` and `tags`, it leaves out what the project cannot afford or has ruled out, and `tag_counts` says how many the library has left under each tag, on a free account too.",
               "type": "string",
               "minLength": 1,
               "maxLength": 64
@@ -7336,7 +7336,7 @@
               }
             },
             "groups": {
-              "description": "With `index` and one tag: the `key` of each group whose titles you want in full.",
+              "description": "With `index` and one tag: the `key` of each group whose titles you want in full. Needs Pro or Max.",
               "type": "array",
               "minItems": 1,
               "maxItems": 20,
@@ -8414,6 +8414,9 @@
         ],
         "local_description": "Search the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder). Read-only and spends no credits.\n\n`mode` `list` takes `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), and `query`; page with `cursor` and `limit`. `mode` `index` gives every title under 1 to 4 `tags`, one line each: read those, then the ones that may fit as cards (`get_playbook`, `detail` `card`). The official tag catalog (`catalog`) and official library live in the Quiet Winners cloud version; here `catalog` returns no entries plus `local_guidance`.\n\n`query` looks up words, not meaning: pass a few terms the playbooks would use, never the user's sentence. More of them, rarer ones, and ones in the title or a tag come first. `total` counts the playbooks with at least half of the words; those with fewer are listed after them, and when none has half, nothing is listed (`NO_CLOSE_MATCH`). `matched_tags` says which tags the first 50 carry.\n\nIn `list` mode, returns `total`, `next_cursor` while there is more, compact summaries (`playbook_id`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `basis`, `version_label`, `updated_at`, `see_also`), and `local_guidance`; call `get_playbook` with a returned `playbook_id` to read one. `see_also` names up to 3 linked ones that may change the pick. `basis` says who tried it, on what product, how it was measured and when, or who suggested it. `best_for` and `skip_if` are a judgment of whom it suits. To recommend one, read it with `get_playbook`, then give its `basis`, whether it suits this user and why, and what to try first. With `include_private` true, also returns `private_playbooks` metadata only; call `get_my_playbooks` with `private_playbook_id` for the full body.",
         "local_parameters": {
+          "groups": "With `index` and one tag: the `key` of each group whose titles you want in full.",
+          "project_id": "Optional project id from `get_my_projects`. In `index` it marks what the project is trying or has dropped (`project_status`). In `list` on its own, without `query` and `tags`, it leaves out what the project cannot afford or has ruled out.",
+          "include_private": "When true, `list` also returns the user's own playbooks as `private_playbooks`, metadata only, closest match first with `query`. An index holds them already. Call `get_my_playbooks` for full bodies. Defaults to false.",
           "mode": "`list` (default) searches the user's own playbook files, and `index` gives every title under `tags`. `catalog` lives in the Quiet Winners cloud version and returns no entries on a self-hosted server.",
           "depth": "With `index`: `titles` (default), or `steps` for the groups and their counts alone. The other values belong to the tag catalog of the cloud version.",
           "tags": "Optional list of up to 10 tag slugs matching tags already carried by the user's own playbooks (see `get_my_playbooks`).",
@@ -8604,7 +8607,7 @@
               "minimum": 1
             },
             "fields": {
-              "description": "Optional list of top-level `content` sections (`at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `how_to`, `sources`) to keep while dropping the rest to save tokens.",
+              "description": "With `detail` `full`: optional list of top-level `content` sections (`at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `how_to`, `sources`) to keep while dropping the rest to save tokens.",
               "type": "array",
               "maxItems": 20,
               "items": {
@@ -10060,6 +10063,7 @@
         ],
         "local_description": "Read Quiet Winners playbooks from the user's local files on this self-hosted server, one by `playbook_id` or several by `playbook_ids`. Read-only and spends no credits.\n\n`detail` `card` puts up to 20 side by side to choose from: `summary`, `basis`, whom each suits (`best_for`, `skip_if`), `conditions`, what has to be in place first (`prerequisites`), the playbooks it links to (`related`), and whether someone disagrees (`has_objections`). `full` (default) opens up to 10 with their structured content (why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), and the playbooks they link to (`related_playbooks`).\n\nCall this only for playbooks shortlisted via `search_playbooks` for the current question. `basis` in `content` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it. `best_for` and `skip_if` are a judgment of which products it suits, and which it does nothing for or works against. When you recommend one, give its `basis`, say whether it suits the user's product and why, and what to try first.\n\nReads matching Markdown or YAML files from the local playbooks folder and returns `PLAYBOOK_NOT_FOUND` for any other id. Name versions to people by `version_label` (such as 2.1). Official playbooks, monthly stats, and site examples live in the Quiet Winners cloud version.",
         "local_parameters": {
+          "language": "No effect on a self-hosted server: a playbook comes back in the language its file is written in.",
           "include_examples": "Ignored on a self-hosted server: site examples and monthly stats live in the Quiet Winners cloud version, and a local playbook returns its own content only.",
           "version": "Not used on a self-hosted server: earlier versions of official playbooks live in the Quiet Winners cloud version."
         },
@@ -21720,7 +21724,7 @@
     {
       "code": "OPEN_CATEGORIES",
       "tool": "search_playbooks",
-      "message": "Pick the 1 to 4 tags closest to where the user is stuck, one too many rather than one too few, and read every title under them: `mode` `index` with these `tags`."
+      "message": "Pick the 1 to 4 tags closest to where the user is stuck, or to what you are saving, one too many rather than one too few, and read every title under them: `mode` `index` with these `tags`."
     },
     {
       "code": "OPEN_GROUPS",

@@ -134,7 +134,7 @@ import {
   resultText,
   taskFailedOutcome,
 } from "./outcome.js";
-import { playbookStatesFromLogs } from "./contextPack.js";
+import { playbookStatesFromLogs, type StoredProjectPlaybookState } from "./contextPack.js";
 import { buildOverview, nextOverviewArgs, readMark } from "./overview.js";
 import {
   type CanonicalParams,
@@ -268,7 +268,7 @@ import {
   reviewPacketChars,
   type BoundedInspectPayload,
 } from "./playbook/index.js";
-import { checkPlaybookLookup, readPlaybookIndexCall, writeIndexCursor } from "./playbookIndexCall.js";
+import { checkPlaybookCards, checkPlaybookLookup, readPlaybookIndexCall, writeIndexCursor } from "./playbookIndexCall.js";
 import type {
   AppendProjectLogInput,
   CollectedSourceItem,
@@ -310,6 +310,7 @@ import {
   type SiteDispositionStatus,
   type StoredProject,
   type StoredProjectDisposition,
+  type StoredProjectLog,
 } from "./projects.js";
 import { readerProblems, readerWarnings } from "./readerChecks.js";
 import { looseEndWarnings, openQuestionsReminder, selfReportedWarnings } from "./researchChecks.js";
@@ -4067,16 +4068,26 @@ const localTagName = (tag: string): { name: string; at: number } => ({ name: tag
 /** The library here is the user's own files. Their tags have no names, and nothing says which one is under which. */
 const LOCAL_INDEX_SHAPE = { children: [] };
 
+type OwnPlaybooks = Awaited<ReturnType<typeof ownPlaybooksByLink>>;
+
+/** A log may name a playbook by its id or by its file; both are the same one. */
+const ownPlaybookId = (own: OwnPlaybooks, id: string): string => own.get(id)?.privatePlaybookId ?? id;
+
+/** Where each playbook on a project stands, the latest change first. `logs` come newest first. */
+function localPlaybookStates(logs: readonly StoredProjectLog[], own: OwnPlaybooks): StoredProjectPlaybookState[] {
+  return playbookStatesFromLogs(
+    logs.map((log) => (log.playbookId ? { ...log, playbookId: ownPlaybookId(own, log.playbookId) } : log)),
+  );
+}
+
 /** How far each playbook on a project has come, by the id its file is listed under. */
 async function localProjectStatuses(ports: CorePorts, projectId: unknown): Promise<(playbookId: string) => PlaybookStatus | null> {
   if (typeof projectId !== "string" || !ports.projects) return () => null;
   if (!(await ports.projects.getProjectById(projectId))) throw new McpToolError("PROJECT_NOT_FOUND", { project_id: projectId });
   const own = await ownPlaybooksByLink(ports);
-  // A log may name a playbook by its id or by its file
-  const oneId = (id: string) => own.get(id)?.privatePlaybookId ?? id;
-  const states = playbookStatesFromLogs(await ports.projects.getProjectLogs(projectId, PROJECT_LOGS_MOST));
-  const byId = new Map(states.map((state) => [oneId(state.playbookId), state.status]));
-  return (playbookId) => byId.get(oneId(playbookId)) ?? null;
+  const states = localPlaybookStates(await ports.projects.getProjectLogs(projectId, PROJECT_LOGS_MOST), own);
+  const byId = new Map(states.map((state) => [state.playbookId, state.status]));
+  return (playbookId) => byId.get(ownPlaybookId(own, playbookId)) ?? null;
 }
 
 async function handlePlaybookIndex(ports: CorePorts, args: Record<string, unknown>): Promise<McpToolOutcome> {
@@ -4411,6 +4422,7 @@ async function localPlaybookCard(
 }
 
 async function handlePlaybookCards(ports: CorePorts, args: Record<string, unknown>): Promise<McpToolOutcome> {
+  checkPlaybookCards(args);
   const ids = [...new Set((Array.isArray(args.playbook_ids) ? args.playbook_ids : [args.playbook_id]).map((id) => String(id).trim()))];
   const unsafe = ids.filter((id) => !isSafePlaybookId(id));
   if (unsafe.length > 0) {
@@ -7168,7 +7180,7 @@ async function handleGetMyProjects(
       base_version: project.baseVersion,
       updated_at: project.updatedAt,
       updated_via: project.updatedVia,
-      playbooks: playbookStatesFromLogs(logs).map((state) => {
+      playbooks: localPlaybookStates(logs, own).map((state) => {
         const saved = own.get(state.playbookId);
         return {
           ...(saved

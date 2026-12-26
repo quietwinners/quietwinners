@@ -142,7 +142,7 @@ Tell the user their credit balance is too low for this step, and share `top_up_u
 
 ## OPEN_CATEGORIES
 
-Pick the 1 to 4 tags closest to where the user is stuck, one too many rather than one too few, and read every title under them: `mode` `index` with these `tags`.
+Pick the 1 to 4 tags closest to where the user is stuck, or to what you are saving, one too many rather than one too few, and read every title under them: `mode` `index` with these `tags`.
 
 ## OPEN_GROUPS
 

@@ -769,11 +769,11 @@ Read what may fit as cards (`get_playbook`, `detail` `card`), then the 1 to 3 to
 
 In `list`, `query` looks up words, not meaning: more of them, rarer ones, and ones in a title or tag name come first. `total` counts the playbooks with at least half of the words; when none has, nothing is listed. `matched_tags` counts the tags of the first 50. Without `query`, every tag puts one forward before any puts a second. `project_id` alone leaves out what the project cannot afford or has ruled out, and adds `tag_counts`.
 
-In `index`, a group with fewer titles than its `total` was cut: ask for it with `groups`. `project_status` is what the user is trying or has dropped.
+In `index`, a group with fewer titles than its `total` was cut: ask for it with `groups`, unless the tag has `locked`. `project_status` is what the user is trying or has dropped.
 
 `knowledge_status`: `idea`, reasoned out; `has_cases`, real sites do it; `proven`, it has a result of its own. `basis` says who tried it, on what product, how it was measured and when; `best_for` and `skip_if` judge whom it suits. When you recommend one, link its title to its `url`, give its `basis`, whether it suits this user and why, and what to try first. `my_version` is the user's own copy: open that instead; skip rows with `invalidated_for_me`.
 
-On a free account only the samples (`is_sample`) open; `locked` counts the rest and names up to 3. `include_private` adds the user's own playbooks, metadata only.
+On a free account only the samples (`is_sample`) open. With `query` and in `index`, `locked` counts the rest and names up to 3; other lists hold and count the samples alone. `include_private` adds the user's own playbooks, metadata only.
 
 On a self-hosted server the description reads:
 
@@ -793,13 +793,13 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `depth` | one of `guide`, `titles`, `steps` | no |  | With `catalog`: leave it out for every tag, to file a playbook under; `guide` for the tags that have playbooks, with when to look there; `steps` for the same with the steps each one is worked in. With `index`: `titles` (default), or `steps` for the groups and their counts alone. |
 | `tag` | string | no | up to 64 characters | One tag slug or alias, short for a `tags` list of one. |
 | `query` | string | no | up to 400 characters | A few words to look up, such as `churn cancellation win-back`. Use the English terms the trade uses for the problem, or the name of a company; never a sentence or the user's own words. The server looks in titles, tag names, `summary`, `best_for` and `basis`, each word on its own; hyphens and plurals make no difference. |
-| `project_id` | string | no | up to 64 characters | Optional project id from `get_my_projects`. In `index` it marks what the project is trying or has dropped (`project_status`). In `list` on its own, without `query` and `tags`, it leaves out what the project cannot afford or has ruled out. |
+| `project_id` | string | no | up to 64 characters | Optional project id from `get_my_projects`. In `index` it marks what the project is trying or has dropped (`project_status`). In `list` on its own, without `query` and `tags`, it leaves out what the project cannot afford or has ruled out, and `tag_counts` says how many the library has left under each tag, on a free account too. |
 | `context_override` | object | no |  | Optional budget and exclusions to use for this call instead of the saved project's, without editing project memory. |
 | `context_override.budget_tier` | one of `bootstrapped`, `low`, `medium`, `high` | no |  | Optional marketing budget of the user's own project: `bootstrapped`, `low`, `medium`, or `high`. Without `query` and `tags`, playbooks that cost more are left out. To filter any list by what a playbook costs, use `budget`. |
 | `context_override.exclusions` | object | no |  | Optional channels the user has ruled out. |
 | `context_override.exclusions.channels` | array of string | no | at most 20 items | Optional tags the user has ruled out, such as paid ads or cold email. A playbook is left out when every one of its tags is among them. |
 | `tags` | array of string | no | at least 1 item; at most 10 items | Optional list of up to 10 tag slugs or aliases (read live slugs from `mode` `catalog`), at most 4 with `index`; a parent tag automatically includes its child tags. |
-| `groups` | array of string | no | at least 1 item; at most 20 items | With `index` and one tag: the `key` of each group whose titles you want in full. |
+| `groups` | array of string | no | at least 1 item; at most 20 items | With `index` and one tag: the `key` of each group whose titles you want in full. Needs Pro or Max. |
 | `group` | one of `research`, `product`, `qa_infra`, `acquisition`, `conversion`, `retention`, `analytics`, `ops` | no |  | Optional top-level tag group filter: `research`, `product`, `qa_infra`, `acquisition`, `conversion`, `retention`, `analytics`, or `ops`. |
 | `budget` | one of `zero_budget`, `low_budget`, `high_budget` | no |  | Optional filter on what a tactic costs to run: `zero_budget`, `low_budget`, or `high_budget`. The user's own marketing budget goes in `context_override.budget_tier`. |
 | `cadence` | one of `one_off`, `monthly`, `weekly`, `daily` | no |  | Optional cadence filter: `one_off`, `monthly`, `weekly`, or `daily`. |
@@ -815,6 +815,9 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 
 On a self-hosted server these parameters read:
 
+- `groups`: With `index` and one tag: the `key` of each group whose titles you want in full.
+- `project_id`: Optional project id from `get_my_projects`. In `index` it marks what the project is trying or has dropped (`project_status`). In `list` on its own, without `query` and `tags`, it leaves out what the project cannot afford or has ruled out.
+- `include_private`: When true, `list` also returns the user's own playbooks as `private_playbooks`, metadata only, closest match first with `query`. An index holds them already. Call `get_my_playbooks` for full bodies. Defaults to false.
 - `mode`: `list` (default) searches the user's own playbook files, and `index` gives every title under `tags`. `catalog` lives in the Quiet Winners cloud version and returns no entries on a self-hosted server.
 - `depth`: With `index`: `titles` (default), or `steps` for the groups and their counts alone. The other values belong to the tag catalog of the cloud version.
 - `tags`: Optional list of up to 10 tag slugs matching tags already carried by the user's own playbooks (see `get_my_playbooks`).
@@ -875,11 +878,12 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `include_related` | boolean | no | default true | Include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), the other side of the same decision (`relation` `either_or`) at the top, then other ways to do the same job (`alternative`). Read them before you advise: weigh an `either_or` against this one for the user's product, and let the user hear of the other ways even when this one suits them. Set `false` for this playbook alone. |
 | `version` | integer | no | min 1 | Optional earlier official version to read, such as the base version a private copy was forked from (`upstream` in `get_my_playbooks`). Works with `playbook_id` only; returns `latest_version` and `latest_version_label` under the same access rules. |
 | `changes_since` | integer | no | min 1 | Optional version to list changes from, such as `upstream.version` or `official_relations[].version`. Works with `playbook_id` only; returns `changes` with each later official version's `version_label`, `change_type` (`new`, `wording`, `addition`, `correction`, `scope`, or `withdrawal`), and `note`. |
-| `fields` | array of string | no | at most 20 items | Optional list of top-level `content` sections (`at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `how_to`, `sources`) to keep while dropping the rest to save tokens. |
+| `fields` | array of string | no | at most 20 items | With `detail` `full`: optional list of top-level `content` sections (`at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `how_to`, `sources`) to keep while dropping the rest to save tokens. |
 | `language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | The user's language as a BCP 47 tag (such as zh-Hans), for cards: titles, summaries, whom they suit, and the `url` come back in it, or in English when omitted or not available. |
 
 On a self-hosted server these parameters read:
 
+- `language`: No effect on a self-hosted server: a playbook comes back in the language its file is written in.
 - `include_examples`: Ignored on a self-hosted server: site examples and monthly stats live in the Quiet Winners cloud version, and a local playbook returns its own content only.
 - `version`: Not used on a self-hosted server: earlier versions of official playbooks live in the Quiet Winners cloud version.
 
@@ -2009,7 +2013,7 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `SHARE_LINK` |  | Give the user the returned `url` as a link. A report is in their My reports: next, offer the moves worth saving, as the teardown skill says. A playbook is in their My playbooks: put the link on its title and do not repeat its content. | Share the returned `url`. It opens while the local viewer runs, as it does if this server was started with `quietwinners serve --mcp`; otherwise run `quietwinners serve` with the same data folder. After a report, offer moves worth saving. |
 | `REPLAN` | `plan_teardown` | Call `plan_teardown` to start a new plan for the remaining work (fresh findings already in site research are reused at no extra charge). | Call `plan_teardown` to start a new plan for the remaining work; fresh findings already in site research are reused. |
 | `ADD_CREDITS` |  | Tell the user their credit balance is too low for this step, and share `top_up_url` (buy credits) and `plans_url` (compare memberships with monthly credits) from `args`. |  |
-| `OPEN_CATEGORIES` | `search_playbooks` | Pick the 1 to 4 tags closest to where the user is stuck, one too many rather than one too few, and read every title under them: `mode` `index` with these `tags`. |  |
+| `OPEN_CATEGORIES` | `search_playbooks` | Pick the 1 to 4 tags closest to where the user is stuck, or to what you are saving, one too many rather than one too few, and read every title under them: `mode` `index` with these `tags`. |  |
 | `OPEN_GROUPS` | `search_playbooks` | More titles than one reply holds: each group gives its count and its first few. Call again with one of these `tags` and the `groups` you need. |  |
 | `READ_CARDS` | `get_playbook` | Pick the ones that may fit, by title, and read them side by side: `get_playbook` with `detail` `card` and up to 20 `playbook_ids`. |  |
 | `READ_PLAYBOOK` | `get_playbook` | Call `get_playbook` with a returned `playbook_id` to read the full guide, benchmarks, and real site examples. | Call `get_playbook` with a returned `playbook_id` to read the full playbook. |

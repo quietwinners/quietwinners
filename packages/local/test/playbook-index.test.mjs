@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 
-import { PLAYBOOK_ANSWER_CHARS, toolResultText, validateToolArguments, validateToolResult } from "@quietwinners/core";
+import { PLAYBOOK_ANSWER_CHARS, toolResultText, validateToolArguments, validateToolResult, writeIndexCursor } from "@quietwinners/core";
 
 import { createLocalRuntime } from "../dist/index.js";
 
@@ -98,6 +98,20 @@ describe("choosing among the user's own playbooks", () => {
     await assert.rejects(rt.dispatch("search_playbooks", { mode: "index", tag: "paywall", project_id: "proj_gone" }), { code: "PROJECT_NOT_FOUND" });
   });
 
+  it("takes a playbook logged by its id and by its file for one, and goes by the last log", async () => {
+    const twice = (await call("save_my_project", { name: "Logged both ways" })).project_id;
+    for (const [id, status] of [[fileOf(ids.early), "dropped"], [ids.early, "testing"]]) {
+      await call("save_my_project", {
+        project_id: twice,
+        append_logs: [{ log_type: "playbook_status", playbook_id: id, playbook_status: status, note: "Said so." }],
+      });
+    }
+    const { projects } = await call("get_my_projects", { project_id: twice });
+    assert.deepEqual(projects[0].playbooks.map((item) => [item.private_playbook_id, item.status]), [[ids.early, "testing"]]);
+    const { index } = await call("search_playbooks", { mode: "index", tag: "paywall", project_id: twice });
+    assert.equal(index[0].groups[0].playbooks.find((row) => row.playbook_id === fileOf(ids.early)).project_status, "testing");
+  });
+
   it("lists a project's playbooks with how each is going", async () => {
     const { projects } = await call("get_my_projects", { project_id: project });
     assert.deepEqual(
@@ -132,6 +146,7 @@ describe("choosing among the user's own playbooks", () => {
       [{ tags: ["paywall"], query: "price", budget: "zero_budget" }, ["query", "budget"]],
       [{ tags: ["paywall"], cursor: "abc" }, ["cursor"]],
       [{ tags: ["paywall"], groups: ["rest"], cursor: "abc" }, ["cursor"]],
+      [{ tags: ["paywall"], groups: ["idea"], cursor: writeIndexCursor({ group: "rest", after: "one", at: 1 }) }, ["cursor"]],
     ];
     for (const [args, paths] of wrong) assert.deepEqual(await refused("search_playbooks", { mode: "index", ...args }), paths, JSON.stringify(args));
     for (const [args, paths] of [
@@ -172,6 +187,9 @@ describe("choosing among the user's own playbooks", () => {
       has_objections: true,
     });
     assert.deepEqual(hints, ["READ_PLAYBOOK"]);
+    // A card is the same whatever the project and whichever parts are asked for, so it says so
+    const more = { version: 1, changes_since: 1, fields: ["how_to"], project_id: project, context_override: { pitch: "An app" } };
+    assert.deepEqual(await refused("get_playbook", { playbook_id: ids.early, detail: "card", ...more }), Object.keys(more));
   });
 
   it("puts several side by side, names the ones it cannot find, and opens a linked one by its id", async () => {

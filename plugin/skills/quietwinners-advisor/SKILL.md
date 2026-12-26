@@ -35,7 +35,7 @@ Hand off when another skill fits: `quietwinners-playbook` to save, change or tid
 **Go by tag**:
 
 1. `mode` `catalog` with `depth` `guide`: when to look under each tag. Read it to the end and pick 1 to 4, one too many rather than one too few: what sits under a tag you did not open is lost. For a question that spans areas, `depth` `steps` shows what each one is made of.
-2. `mode` `index` with those `tags`: every title under them. Read them all. A group with fewer titles than its `total` was cut: ask for it with `groups`.
+2. `mode` `index` with those `tags`: every title under them. Read them all. A group with fewer titles than its `total` was cut: ask for it with `groups`, unless the tag has `locked`: the rest is closed to this account.
 3. `get_playbook` with `detail` `card`: up to 20 of the titles that may fit, side by side.
 4. `get_playbook` in full: the 1 to 3 to act on now.
 

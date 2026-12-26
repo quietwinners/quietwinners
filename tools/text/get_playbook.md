@@ -110,9 +110,13 @@ The user's language as a BCP 47 tag (such as zh-Hans), for cards: titles, summar
 
 ### fields
 
-Optional list of top-level `content` sections (`at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `how_to`, `sources`) to keep while dropping the rest to save tokens.
+With `detail` `full`: optional list of top-level `content` sections (`at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `how_to`, `sources`) to keep while dropping the rest to save tokens.
 
 ## Local parameters
+
+### language
+
+No effect on a self-hosted server: a playbook comes back in the language its file is written in.
 
 ### include_examples
 

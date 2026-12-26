@@ -16,11 +16,11 @@ Read what may fit as cards (`get_playbook`, `detail` `card`), then the 1 to 3 to
 
 In `list`, `query` looks up words, not meaning: more of them, rarer ones, and ones in a title or tag name come first. `total` counts the playbooks with at least half of the words; when none has, nothing is listed. `matched_tags` counts the tags of the first 50. Without `query`, every tag puts one forward before any puts a second. `project_id` alone leaves out what the project cannot afford or has ruled out, and adds `tag_counts`.
 
-In `index`, a group with fewer titles than its `total` was cut: ask for it with `groups`. `project_status` is what the user is trying or has dropped.
+In `index`, a group with fewer titles than its `total` was cut: ask for it with `groups`, unless the tag has `locked`. `project_status` is what the user is trying or has dropped.
 
 `knowledge_status`: `idea`, reasoned out; `has_cases`, real sites do it; `proven`, it has a result of its own. `basis` says who tried it, on what product, how it was measured and when; `best_for` and `skip_if` judge whom it suits. When you recommend one, link its title to its `url`, give its `basis`, whether it suits this user and why, and what to try first. `my_version` is the user's own copy: open that instead; skip rows with `invalidated_for_me`.
 
-On a free account only the samples (`is_sample`) open; `locked` counts the rest and names up to 3. `include_private` adds the user's own playbooks, metadata only.
+On a free account only the samples (`is_sample`) open. With `query` and in `index`, `locked` counts the rest and names up to 3; other lists hold and count the samples alone. `include_private` adds the user's own playbooks, metadata only.
 
 ## Local description
 
@@ -52,7 +52,7 @@ A few words to look up, such as `churn cancellation win-back`. Use the English t
 
 ### project_id
 
-Optional project id from `get_my_projects`. In `index` it marks what the project is trying or has dropped (`project_status`). In `list` on its own, without `query` and `tags`, it leaves out what the project cannot afford or has ruled out.
+Optional project id from `get_my_projects`. In `index` it marks what the project is trying or has dropped (`project_status`). In `list` on its own, without `query` and `tags`, it leaves out what the project cannot afford or has ruled out, and `tag_counts` says how many the library has left under each tag, on a free account too.
 
 ### context_override
 
@@ -76,7 +76,7 @@ Optional list of up to 10 tag slugs or aliases (read live slugs from `mode` `cat
 
 ### groups
 
-With `index` and one tag: the `key` of each group whose titles you want in full.
+With `index` and one tag: the `key` of each group whose titles you want in full. Needs Pro or Max.
 
 ### group
 
@@ -123,6 +123,18 @@ The user's language as a BCP 47 tag (such as zh-Hans). Tag names and notes, titl
 `next_cursor` from the last page of the same call, in `list`, or in `index` with `groups`. Omit it for the first page.
 
 ## Local parameters
+
+### groups
+
+With `index` and one tag: the `key` of each group whose titles you want in full.
+
+### project_id
+
+Optional project id from `get_my_projects`. In `index` it marks what the project is trying or has dropped (`project_status`). In `list` on its own, without `query` and `tags`, it leaves out what the project cannot afford or has ruled out.
+
+### include_private
+
+When true, `list` also returns the user's own playbooks as `private_playbooks`, metadata only, closest match first with `query`. An index holds them already. Call `get_my_playbooks` for full bodies. Defaults to false.
 
 ### mode
 
