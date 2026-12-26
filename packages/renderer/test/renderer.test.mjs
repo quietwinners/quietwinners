@@ -861,65 +861,43 @@ test("PlaybookCardView marks replaced playbooks and links only related entries i
   assert.equal(unresolved.includes('data-section-kind="related"'), false);
 });
 
-test("a playbook about a choice sets its examples under the option each went with, and says how they turned out", () => {
-  const aCase = (subject, outcome, option, over = {}) => ({
+test("the cases are one list: who, what product, when it happened, and the number", () => {
+  const aCase = (subject, over = {}) => ({
     subject,
-    outcome,
+    outcome: "positive",
     takeaway: `${subject} tried it.`,
     quotes: [{ ref: "R1", text: "Browser-only conversions doubled repeat visits within two weeks." }],
-    ...(option ? { option } : {}),
     ...over,
   });
-  const options = [
-    { id: "before", label: "Ask before the first use" },
-    { id: "after", label: "Ask after it" },
-    { id: "card", label: "Ask for a card first" },
-  ];
-  const page = (proof) =>
-    renderPlaybook({
-      playbook: PLAYBOOK_SUMMARY,
-      detail: {
-        content: buildStructuredPlaybookContent({ options, proof }),
-        examples: [],
-        caseReports: [{ proof: 3, data_source: "site_research", host: "ski.example", path: "/library/teardowns/t1", date: "2026-12-02" }],
-      },
-    });
+  const page = (proof, over = {}) =>
+    renderPlaybook({ playbook: PLAYBOOK_SUMMARY, detail: { content: buildStructuredPlaybookContent({ proof, ...over }), examples: [] } });
   const html = page([
-    aCase("Example Puzzle", "positive", "after", { product: "daily word game", metric: "+12% subscribers" }),
-    aCase("Example Mail", "mixed"),
-    aCase("Example Store rules", "reference"),
-    aCase("Example Ski", "cautionary", "before", { data_sources: ["site_research"] }),
-    aCase("Example Notes", "reference", "after"),
-  ]);
-  // The options keep the order they are listed in, whatever the order of the cases, and one nobody tried stays.
-  assertOrder(html, [
-    ">Ask before the first use</h3>",
-    ">Example Ski<",
-    ">Bad result<",
-    ">Ask after it</h3>",
-    ">Example Puzzle<",
-    ">daily word game<",
-    ">Good result<",
-    "+12% subscribers",
-    ">Example Notes<",
-    ">In use<",
-    ">Ask for a card first</h3>",
-    "No example yet",
-    ">Other examples</h3>",
-    ">Example Mail<",
-    ">No clear winner<",
-    ">Example Store rules<",
-  ]);
-  // A rule uses nothing, so it carries no result; a case moved up the page keeps its own report.
-  assert.equal(html.match(/class="qw-pb-case-outcome"/g).length, 4);
-  assert.match(html.slice(html.indexOf(">Example Ski<"), html.indexOf(">Ask after it<")), /href="\/library\/teardowns\/t1"/);
+    aCase("Example Puzzle", { product: "daily word game", when: "2023-02", metric: "+12% subscribers" }),
+    aCase("Example Ski", { outcome: "cautionary" }),
+  ], { objections: [] });
+  assertOrder(html, [">Example Puzzle<", ">daily word game<", ">2023<", "+12% subscribers", ">Example Ski<", "Example Ski tried it."]);
+  // The source came out in some year, which is not when Example Ski tried it.
+  assert.equal(html.match(/data-proof-meta="true"/g).length, 1);
 
-  // Until a case names its option there is nothing to group by.
-  const plain = page([aCase("Example Puzzle", "positive"), aCase("Example Ski", "cautionary")]);
-  assert.equal(/qw-pb-option|qw-pb-case-outcome/.test(plain), false);
+  // Nobody has done an idea: no cases, and no time to results. Who suggested it stays next to the status.
+  const idea = page([aCase("Example Mail", { outcome: "reference" })], { knowledge_status: "idea", basis: "Ann Lee suggested it in 2025." });
+  assert.equal(/Example Mail|data-section-kind="examples"|data-fact="time"/.test(idea), false);
+  assert.match(idea, /data-proof="idea">Idea<\/strong>[\s\S]{0,60}Ann Lee suggested it in 2025\./);
+  assert.match(html, /data-fact="time"/);
 });
 
-test("other playbooks come at the end, the other ways to do the job first, and never among the steps or in the overview", () => {
+test("only a tactic out of reach of a few people says what it takes", () => {
+  const row = (conditions) => {
+    const html = renderPlaybook({ playbook: PLAYBOOK_SUMMARY, detail: { content: buildStructuredPlaybookContent({ conditions: { cadence: "daily", ...conditions } }), examples: [] } });
+    return /data-fact="requirements"><dt>(.*?)<\/dt><dd>(.*?)<\/dd>/.exec(html)?.slice(1).map((part) => part.replace(/<[^>]+>/g, ""));
+  };
+  assert.equal(row({ team_size: "solo", budget: "zero_budget" }), undefined);
+  assert.equal(row({ team_size: "small_team", budget: "low_budget" }), undefined);
+  assert.deepEqual(row({ team_size: "large_team", budget: "zero_budget" }), ["Requirements", "A team of 6 or more"]);
+  assert.deepEqual(row({ team_size: "large_team", budget: "high_budget" }), ["Requirements", "A team of 6 or more, A budget over $1,000"]);
+});
+
+test("other playbooks come at the end, in one list, each with what it is to this one in the corner", () => {
   const page = (related, extra) =>
     renderPlaybook({
       playbook: PLAYBOOK_SUMMARY,
@@ -931,41 +909,42 @@ test("other playbooks come at the end, the other ways to do the job first, and n
     { id: "pb_other", why: "Split from the same article." },
     { id: "pb_next", why: "Starts from what this one brings about.", relation: "next_step" },
     { id: "pb_first", why: "Without it there is [nothing](R1) to compare with.", relation: "prerequisite" },
-    { id: "pb_way1", why: "Reaches people who left.", relation: "alternative" },
-    { id: "pb_way2", why: "Costs nothing.", relation: "alternative" },
+    { id: "pb_way", why: "Reaches people who left.", relation: "alternative" },
+    { id: "pb_instead", why: "For apps people try out of curiosity.", relation: "either_or" },
   ]);
   assertOrder(html, [
     'data-section-kind="how-to"',
     'data-section-kind="related"',
-    ">Alternatives</h3>",
-    "Title of pb_way1",
+    ">Either/or</span>",
+    "Title of pb_instead",
+    "For apps people try out of curiosity.",
+    ">Alternative</span>",
+    "Title of pb_way",
     "Reaches people who left.",
-    "Title of pb_way2",
-    "Costs nothing.",
-    ">Builds on</h3>",
+    ">Groundwork</span>",
     "Title of pb_first",
     "Without it there is nothing to compare with.",
-    ">Leads to</h3>",
+    ">Follow-up</span>",
     "Title of pb_next",
     "Starts from what this one brings about.",
-    ">Also related</h3>",
     "Title of pb_other",
     "Summary of pb_other",
     'data-section-kind="sources"',
   ]);
-  for (const id of ["pb_way1", "pb_way2", "pb_first", "pb_next", "pb_other"]) {
+  assert.equal(html.match(/<ul class="qw-pb-related">/g).length, 1);
+  for (const id of ["pb_instead", "pb_way", "pb_first", "pb_next", "pb_other"]) {
     assert.equal(html.split(`Title of ${id}`).length, 2, id);
   }
-  // Under a name, readers need what the one is to the other; under no name, what the playbook is about.
-  assert.equal(/Summary of pb_(?:way|first|next)|Split from the same article/.test(html), false);
+  // With a word in the corner, readers need what the one is to the other; without one, what the playbook is about.
+  assert.equal(/Summary of pb_(?:instead|way|first|next)|Split from the same article/.test(html), false);
+  assert.equal(html.match(/qw-pb-related-kind/g).length, 4);
 
-  // With nothing to tell apart, the name of the section says enough.
   const plain = page([{ id: "pb_other", why: "Split from the same article." }]);
   assertOrder(plain, ['data-section-kind="related"', "Title of pb_other", "Summary of pb_other"]);
-  assert.equal(plain.includes("qw-pb-related-name"), false);
+  assert.equal(plain.includes("qw-pb-related-kind"), false);
   assert.equal(page([]).includes('data-section-kind="related"'), false);
 
-  const keys = ["related.alternative", "related.prerequisite", "related.nextStep", "related.other", "howTo.prerequisites"];
+  const keys = ["related.eitherOr", "related.alternative", "related.prerequisite", "related.nextStep", "howTo.prerequisites"];
   for (const [locale, messages] of Object.entries(RENDERER_LOCALES)) {
     const words = keys.map((key) => messages[`workspace.playbooks.${key}`]);
     assert.equal(new Set(words.filter(Boolean)).size, keys.length, locale);
@@ -1064,7 +1043,7 @@ test("PlaybookCardView renders hand-edited content with missing or malformed par
     detail: {
       content: {
         entry_kind: "tactic",
-        knowledge_status: "idea",
+        knowledge_status: "has_cases",
         tags: [],
         at_a_glance: { best_for: 7, skip_if: null },
         why_it_works: ["Partial note without full nested arrays.", { bad: 1 }],
@@ -1416,8 +1395,8 @@ test("PlaybookCardView renders the year of a case, caveats, text-fragment quote 
 
   // 1. Proof row extracts year from ISO YYYY-MM `when` (2018 instead of 2018-01 or 2020 published_at)
   assert.match(htmlEn, /LeafNote Health<\/a><span class="qw-pb-case-meta" data-proof-meta="true">2018<\/span>/);
-  // 2. Second proof row has no `when` and uses the year its source came out (2025)
-  assert.match(htmlEn, /PhotoChart App<\/a><span class="qw-pb-case-meta" data-proof-meta="true">2025<\/span>/);
+  // 2. Second proof row has no `when`, so it gives no year: its source came out in 2025, which is not when it happened
+  assert.match(htmlEn, /PhotoChart App<\/a><\/span>/);
   // 3. Non-ISO `when` ("2024 Q3") stays verbatim, and offline non-URL source renders plain <strong> subject
   assert.match(htmlEn, /<strong class="qw-pb-case-name">Founder Interview<\/strong><span class="qw-pb-case-meta" data-proof-meta="true">2024 Q3<\/span>/);
   // 3b. ISO YYYY-MM-DD `when` extracts year only (2023)

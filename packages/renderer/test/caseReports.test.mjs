@@ -92,10 +92,8 @@ describe("when a case happened", () => {
         // From the case itself
         assert.equal(when({ when: "2025-03" }, {}), YEAR[locale], `${locale} ${origin}`);
         assert.equal(when({ when: "March to May 2025" }, {}), "March to May 2025", `${locale} ${origin}`);
-        // From the day its source came out, when the case does not say
-        assert.equal(when({}, {}), YEAR[locale], `${locale} ${origin}`);
-        // Neither is known: the line is gone, with nothing in its place
-        assert.equal(when({}, { published_at: null }), null, `${locale} ${origin}`);
+        // The case does not say: the day its source came out is not when it happened, and stays with the sources
+        assert.equal(when({}, {}), null, `${locale} ${origin}`);
       }
     }
   });

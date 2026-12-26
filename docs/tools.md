@@ -860,7 +860,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `context_override.exclusions.site_types` | array of string | no | at most 20 items | Optional site or product types to skip. |
 | `context_override.exclusions.notes` | array of string | no | at most 20 items | Optional short plain-language exclusion notes. |
 | `include_examples` | boolean | no | default true | Include site `examples` alongside the playbook (`true` by default). Set `false` for the guide and stats only. |
-| `include_related` | boolean | no | default true | Include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), what this one builds on (`relation` `prerequisite`) at the top, then other ways to do the same job (`alternative`). Read them before you advise: one may change how you use this one, and the user should hear of the other ways even when this one suits them. Set `false` for this playbook alone. |
+| `include_related` | boolean | no | default true | Include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), the other side of the same decision (`relation` `either_or`) at the top, then other ways to do the same job (`alternative`). Read them before you advise: weigh an `either_or` against this one for the user's product, and let the user hear of the other ways even when this one suits them. Set `false` for this playbook alone. |
 | `version` | integer | no | min 1 | Optional earlier official version to read, such as the base version a private copy was forked from (`upstream` in `get_my_playbooks`). Works with `playbook_id` only; returns `latest_version` and `latest_version_label` under the same access rules. |
 | `changes_since` | integer | no | min 1 | Optional version to list changes from, such as `upstream.version` or `official_relations[].version`. Works with `playbook_id` only; returns `changes` with each later official version's `version_label`, `change_type` (`new`, `wording`, `addition`, `correction`, `scope`, or `withdrawal`), and `note`. |
 | `fields` | array of string | no | at most 20 items | Optional list of top-level `content` sections (`at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `how_to`, `sources`) to keep while dropping the rest to save tokens. |
@@ -912,7 +912,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `include_archived` | boolean | no | default false | When true, include archived items in the returned list. Defaults to false. |
 | `include_superseded` | boolean | no | default false | Include entries with `knowledge_status` `superseded` in `list` or `dedup` mode. Defaults to false. |
 | `include_revisions` | boolean | no | default false | When true with `private_playbook_id`, returns up to five recent revisions (`revisions`) so the user can review history or pick a `rollback_to_version`. Each revision carries its `version_label` and the `change_type` that produced it, when one was recorded. Defaults to false. |
-| `include_related` | boolean | no | default true | With `private_playbook_id`, include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), what this one builds on (`relation` `prerequisite`) at the top, then other ways to do the same job (`alternative`). Read them before you advise: one may change how you use this one, and the user should hear of the other ways even when this one suits them. Set `false` for this playbook alone. |
+| `include_related` | boolean | no | default true | With `private_playbook_id`, include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), the other side of the same decision (`relation` `either_or`) at the top, then other ways to do the same job (`alternative`). Read them before you advise: weigh an `either_or` against this one for the user's product, and let the user hear of the other ways even when this one suits them. Set `false` for this playbook alone. |
 | `fields` | array of string | no | at most 20 items | Optional list of `content` sections (`at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `how_to`, `sources`) to keep in detail mode to save tokens. |
 | `limit` | integer | no | default 20; min 1; max 50 | Maximum items to return per page. Defaults and caps vary by tool; omit for the default. |
 | `cursor` | string | no | up to 512 characters | Opaque `next_cursor` token from the previous call. Pass it unchanged for the next page; omit on the first call. |
@@ -977,9 +977,9 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `action` | one of `create`, `note` | yes |  | `create` saves a new private playbook; `note` attaches or updates `my_notes` on an existing one without changing its body. |
 | `playbook_id` | string | no | up to 80 characters | Target private or official playbook identifier when `action` is `note`. If an active private fork exists for an official playbook, notes attach to the fork and `redirected_from_playbook_id` records the official id. |
 | `private_playbook_id` | string | no | up to 80 characters | Target private playbook identifier when `action` is `note` (`local_pb_<slug>` locally or a hosted UUID). Omit for `create`. |
-| `title` | string | no |  | Display title naming one move (the decision, when the playbook has `options`; the targeted truth on a `claim_check`), drafted freshly from the body. Write it in the language the user is using in this chat. Required for `create`. |
+| `title` | string | no |  | Display title naming one move (the targeted truth on a `claim_check`), drafted freshly from the body. Write it in the language the user is using in this chat. Required for `create`. |
 | `custom_tags` | array of string | no | at most 20 items | Optional list of up to 20 personal custom tags for organizing your own private playbooks. |
-| `summary` | string | no |  | Overall approach and observed result in plain prose. When no result is known, give the approach and who takes it, and do not remark that one is missing. Credit only effects the source credits: where only the timing fits, give the dates and numbers without a remark on the cause. On a `claim_check`, state what is true or what to do instead. Write it in the language the user is using in this chat. Required for `create`. |
+| `summary` | string | no |  | What to do and what came of it, in plain prose, without the name of who did it: `content.basis` and the cases say that. When no result is known, only what to do, and do not remark that one is missing. Credit only effects the source credits: where only the timing fits, give the dates and numbers without a remark on the cause. On a `claim_check`, state what is true or what to do instead. Write it in the language the user is using in this chat. Required for `create`. |
 | `applies_to` | object | no |  | Optional geographic or language scope (`markets` and `languages`). |
 | `applies_to.markets` | array of string | no | at most 30 items | Optional list of two-letter ISO country codes (such as US or GB). |
 | `applies_to.languages` | array of string | no | at most 20 items | Optional list of BCP 47 language tags (such as en or zh-Hans). |
@@ -991,12 +991,12 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.conditions.budget` | one of `zero_budget`, `low_budget`, `high_budget`, `null` | no |  | Extra cash needed beyond existing subscriptions: `zero_budget`, `low_budget` (up to 1,000 USD), or `high_budget` (over 1,000 USD). |
 | `content.conditions.cadence` | one of `one_off`, `monthly`, `weekly`, `daily`, `null` | no |  | Ongoing frequency once set up: `one_off`, `monthly`, `weekly`, or `daily`. |
 | `content.conditions.team_size` | one of `solo`, `small_team`, `large_team`, `null` | no |  | People needed on your side: `solo` (1), `small_team` (2 to 5), or `large_team` (6 or more). |
-| `content.conditions.time_to_results` | one of `short_term`, `mid_term`, `long_term`, `null` | no |  | Time until meaningful results appear: `short_term` (under 2 weeks), `mid_term` (2 weeks to 3 months), or `long_term` (over 3 months). |
+| `content.conditions.time_to_results` | one of `short_term`, `mid_term`, `long_term`, `null` | no |  | Time until meaningful results appear: `short_term` (under 2 weeks), `mid_term` (2 weeks to 3 months), or `long_term` (over 3 months). Null on an `idea`: nobody has seen results yet. |
 | `content.at_a_glance` | object | no |  | Which products the playbook suits and which it does not. On a `tactic` this is your own judgment: think through what makes the move work and for which products that is missing or turned around, then write down where that led you. It may reach further than the cases in `proof`, but never tells a judgment as something a product did. `best_for` is required on `proven` entries and worth writing on the others; `skip_if` is optional on `tactic` and omitted on `claim_check`. |
-| `content.at_a_glance.best_for` | string | yes |  | One sentence naming the products and the situation it suits, with a few words on why where readers would not see it themselves (or who tends to hold the belief on a `claim_check`). On a playbook with `options`, who faces the decision. |
+| `content.at_a_glance.best_for` | string | yes |  | One sentence naming the products and the situation it suits, with a few words on why where readers would not see it themselves and `content.why_it_works` does not say it (or who tends to hold the belief on a `claim_check`). |
 | `content.at_a_glance.skip_if` | string or null | no |  | Only when there are products the tactic does nothing for or works against: which they are, and what happens there, such as `Products in season, such as Christmas gifts: everyone bids for the same buyers, so ads only cost more`. Leave out a line that would fit any playbook. What nobody can start without goes in `content.how_to.prerequisites`, and what goes wrong along the way in the step's `caution`. |
-| `content.basis` | string | no |  | Where the evidence comes from, in one sentence that readers see next to the status, with a verb and names: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.` With no number of its own: who does it. On an `idea`: who suggested it. When products went different ways: how many went which. Write it from `proof` and `sources` once they are done, leave out what they do not say, keep the result itself in `summary`, and never remark on how good the evidence is. Up to 300 characters. |
-| `content.why_it_works` | array of string | no |  | Only the reason the source itself gives. Omit when the source does not explain why. Goes with `why_it_works_quotes`. |
+| `content.basis` | string | no |  | Where the evidence comes from, in one short sentence that readers see next to the status, with a verb: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.` With no number of its own: who does it, or did. On an `idea`: who suggested it. With three or more cases, tell of them as a whole, such as `Five apps tried it, and it went both ways.` Call a platform's rule or a study what it is, not a product that does this. The year an article came out is when something was published, not when it was done. Write it from `proof` and `sources` once they are done, leave out what they do not say, keep the result itself in `summary`, and never remark on how good the evidence is. Up to 300 characters, and far fewer in most entries. |
+| `content.why_it_works` | array of string | no |  | Only the reason the source itself gives, and only when readers would not see it themselves and `best_for` does not already say it. Goes with `why_it_works_quotes`. |
 | `content.why_it_works_quotes` | array of object | no |  | Required on `proven` entries whenever `why_it_works` is present. Same fields as `content.proof[].quotes`. |
 | `content.why_it_works_quotes[].ref` | string | yes | up to 16 characters |  |
 | `content.why_it_works_quotes[].text` | string | yes |  |  |
@@ -1004,18 +1004,14 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.flow` | array of object | no | at least 2 items | Only when the source lays out a real multi-stage funnel or loop. |
 | `content.flow[].label` | string | yes |  | Short step name, a few words. |
 | `content.flow[].sub` | string or null | no |  | Optional brief subtitle. |
-| `content.options` | array of object | no |  | Only when the playbook is about one choice and its ways cannot be done at the same time, such as asking for payment before or after the first use: the ways of making it, usually two or three. Each case then names the one it went with in `option`. Leave it out of every other playbook. |
-| `content.options[].id` | string | yes |  | Short key for the option (before or after, say) that cases name in `option`. |
-| `content.options[].label` | string | yes |  | The option in a few words, as readers see it. |
-| `content.proof` | array of object | no |  | Real-world sites, cases, or studies observed, whichever way they turned out. Each row should stand alone. Quote every public page it draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`. A `proven` `tactic` needs at least one row with either, unless `my_notes.runs` supplies own-run evidence; without any row, the entry is an `idea`. |
-| `content.proof[].subject` | string | yes |  | Observed site, product, or study name. |
+| `content.proof` | array of object | no |  | Real-world sites, cases, or studies observed, whichever way they turned out. What someone only advises is no case: say who in `basis`. Each row should stand alone. Quote every public page it draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`. A `proven` `tactic` needs at least one row with either, unless `my_notes.runs` supplies own-run evidence; without any row, the entry is an `idea`, and an `idea` has none. |
+| `content.proof[].subject` | string | yes |  | The name alone, such as `Example Ski`. What it is goes in `product`; what it did, and who reported it, in `takeaway`. When the source names nobody, say what it was, such as `A furniture shop`. |
 | `content.proof[].product` | string or null | no |  | What the product is, in a few words the source supports, such as `ski tracking app, subscription`: what it does and, when the source says so, how it charges or how big it is. Leave it out when the source does not say, or when `subject` is a study or a platform. |
 | `content.proof[].outcome` | one of `positive`, `mixed`, `cautionary`, `reference` | yes |  | How it came out: `positive`, `mixed`, `cautionary` (it went wrong, with the move or without it: `takeaway` says which), or `reference` (live example without reported results). On a `claim_check`, `positive` speaks for the belief and `cautionary` against it. |
-| `content.proof[].option` | string or null | no |  | On a playbook with `options`: the `id` of the one this case went with. Where it compared them, that is the one that came out ahead, and a product that tried one and went back compared them too. Otherwise it is the one it uses or tried. `outcome` says how it went with that option: `positive` for a good result, whether or not they were compared; `reference` when it is only in use; `cautionary` when it went wrong. Leave it out when it compared them and none did better (`mixed`), or when it is about none of them, such as a platform's rule. |
 | `content.proof[].metric` | string or null | no |  | Optional short result of this tactic, such as `Sign-ups +34% in six weeks`, never overall site traffic. Without one, leave it out; never write `Not measured`. |
 | `content.proof[].takeaway` | string | yes |  | Standalone factual summary of who they are, what they did, and observed before/after numbers. For what people say, name who said it and how many. Report what happened, not what a site has not published. With three or more pairs of numbers, give only the headline pair here and put the rest in `comparison_table`. |
 | `content.proof[].site` | string or null | no |  | Website the case is about, such as example.com. Leave it out when the source names none. |
-| `content.proof[].when` | string or null | no |  | Only when the event date differs from the source's `published_at`. |
+| `content.proof[].when` | string or null | no |  | When it happened, as the source tells it, such as `2021` or `2021-03`. Leave it out when the source does not say: the page then shows no year, since the day an article came out is not when the thing was done. |
 | `content.proof[].caveat` | string or null | no |  | One concrete fact that changes how a reader would use the tactic, such as another change that went live the same week or a number counted in an unusual way. Most cases have none: leave it out. Never a remark that the evidence is thin (a few people's words, cause unproven, effect not published). |
 | `content.proof[].quotes` | array of object | no |  | Verbatim original-language quotes from `sources` supporting this proof row, copied from public pages only. What Site Research or a report says goes in `takeaway`, with `data_sources`. |
 | `content.proof[].quotes[].ref` | string | yes | up to 16 characters | Source citation id in `content.sources` (such as R1). |
@@ -1023,7 +1019,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.proof[].quotes[].from_image` | boolean | no |  | Set true when transcribed from an image or chart rather than page text. |
 | `content.proof[].verified_at` | string or null | no |  | Optional YYYY-MM-DD date when this observation was checked. |
 | `content.proof[].data_sources` | array of one of `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, `public_playbook_stats` | no |  | Name the Quiet Winners data this row draws on, if any: `site_research` (a teardown or Site Research of the site), `official_report`, `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_diffs`, or `public_playbook_stats`. With `site_research` or `official_report` and a `site`, the page links the row to the report on that site, so our research needs no entry in `sources`. |
-| `content.comparison_table` | object | no |  | Optional table for benchmarks, tiers, or trade-offs from sources. A phone fits about 4 columns; leave out rows that do not help the reader decide. Use it whenever one case, main or supporting, holds three or more pairs of numbers (before and after, version A and B, a site and its industry average; prices and terms count) or compares three or more options on two or more metrics; `summary` and `proof` then name only the headline pair. Skip it for one or two pairs, or for lifts with no baseline, except on a playbook with `options`, where each product with a result gets a row. |
+| `content.comparison_table` | object | no |  | Optional table for benchmarks, tiers, or trade-offs from sources. A phone fits about 4 columns; leave out rows that do not help the reader decide. Use it whenever one case, main or supporting, holds three or more pairs of numbers (before and after, version A and B, a site and its industry average; prices and terms count) or compares three or more options on two or more metrics; `summary` and `proof` then name only the headline pair. Skip it for one or two pairs, or for lifts with no baseline. |
 | `content.comparison_table.caption` | string or null | no |  | Optional short heading for the table. |
 | `content.comparison_table.columns` | array of string | yes | at least 2 items | Column header labels, at least 2. |
 | `content.comparison_table.rows` | array of object | yes | at least 2 items | At least 2 rows, each with one cell per column. |
@@ -1084,8 +1080,8 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.official_relations[].reason` | string | yes |  | Evidence-backed explanation. |
 | `content.related` | array of object | no |  | Optional links to related official or private playbooks (`id`, `why`, and a `relation` when one fits). |
 | `content.related[].id` | string | yes |  | Related playbook id. |
-| `content.related[].why` | string | yes |  | How the linked playbook relates to this one. With a `relation`, readers see it under the title: on an `alternative`, how that way differs and when it is the better pick; on the others, what the one needs from the other. |
-| `content.related[].relation` | one of `prerequisite`, `next_step`, `alternative` | no |  | What the linked playbook is to this one, when one of these fits: `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). With a `prerequisite`, say in `content.how_to.prerequisites` what this one needs from it. That one came earlier somewhere is no reason for `prerequisite`. Leave it out of any other link. The linked playbook gets the matching link back: `alternative` on both, `next_step` opposite `prerequisite`. |
+| `content.related[].why` | string | yes |  | How the linked playbook relates to this one. With a `relation`, readers see it under the title: on an `either_or`, which products should pick that one; on an `alternative`, how that way differs and when it is the better pick; on the others, what the one needs from the other. |
+| `content.related[].relation` | one of `either_or`, `alternative`, `prerequisite`, `next_step` | no |  | What the linked playbook is to this one, when one of these fits: `either_or` (the other side of the same decision: a product can do only one of the two), `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). With a `prerequisite`, say in `content.how_to.prerequisites` what this one needs from it. That one came earlier somewhere is no reason for `prerequisite`. Leave it out of any other link. The linked playbook gets the matching link back: the same on both for `either_or` and `alternative`, `next_step` opposite `prerequisite`. |
 | `content.history` | array of object | no |  | Optional chronological evolution log (`at`, `action`, `summary`); auto-filled on private creates. |
 | `content.history[].at` | string | yes |  | YYYY-MM-DD date of the event. |
 | `content.history[].action` | one of `NEW`, `REINFORCE`, `REFINE`, `SUPERSEDE`, `CHECK`, `ARCHIVE`, `RESTORE` | yes |  | `NEW`, `REINFORCE`, `REFINE`, or `SUPERSEDE`. |
@@ -1181,7 +1177,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `base_version` | integer | no | min 1 | Current `base_version` from `get_my_playbooks`. Required for `evolve`, `rollback`, `archive`, or a `fork` into an existing entry (`PRIVATE_PLAYBOOK_VERSION_CONFLICT` if stale). |
 | `title` | string | no |  | Optional updated display title, drafted freshly from the body. Write it in the language the playbook is already in; for a new fork, in the language the user is using in this chat. |
 | `custom_tags` | array of string | no | at most 20 items | Optional replacement list of up to 20 personal custom tags. |
-| `summary` | string | no |  | Optional updated plain-prose summary without raw source URLs. Write it in the language the playbook is already in; for a new fork, in the language the user is using in this chat. |
+| `summary` | string | no |  | Optional updated plain-prose summary: what to do and what came of it, without the name of who did it and without raw source URLs. Write it in the language the playbook is already in; for a new fork, in the language the user is using in this chat. |
 | `applies_to` | object | no |  | Optional updated geographic or language applicability (`markets` and `languages`). |
 | `applies_to.markets` | array of string | no | at most 30 items | Optional list of two-letter ISO country codes (such as US or GB). |
 | `applies_to.languages` | array of string | no | at most 20 items | Optional list of BCP 47 language tags (such as en or zh-Hans). |
@@ -1198,7 +1194,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.at_a_glance.best_for` | string | yes |  | One sentence naming the products and the situation it suits. |
 | `content.at_a_glance.skip_if` | string or null | no |  | Only when there are products it does nothing for or works against: which they are, and what happens there. |
 | `content.basis` | string | no |  | Where the evidence comes from, in one sentence that readers see next to the status: who tried it, on what product, how it was measured and in which year, or who suggested it. See `content.basis` on `save_my_playbook`. |
-| `content.why_it_works` | array of string | no |  | Only the reason the source itself gives. Omit when the source does not explain why. Goes with `why_it_works_quotes`. |
+| `content.why_it_works` | array of string | no |  | Only the reason the source itself gives, when `best_for` does not already say it. Goes with `why_it_works_quotes`. |
 | `content.why_it_works_quotes` | array of object | no |  | Required on `proven` entries whenever `why_it_works` is present. Same fields as `content.proof[].quotes`. |
 | `content.why_it_works_quotes[].ref` | string | yes | up to 16 characters |  |
 | `content.why_it_works_quotes[].text` | string | yes |  |  |
@@ -1206,18 +1202,14 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.flow` | array of object | no | at least 2 items | Only when the source lays out a real multi-stage funnel or loop. |
 | `content.flow[].label` | string | yes |  | Short step name, a few words. |
 | `content.flow[].sub` | string or null | no |  | Optional brief subtitle. |
-| `content.options` | array of object | no |  | Only on a playbook about one choice: the ways of making it that cannot be done at the same time. |
-| `content.options[].id` | string | yes |  | Short key that cases name in `option`. |
-| `content.options[].label` | string | yes |  | The option in a few words, as readers see it. |
 | `content.proof` | array of object | no |  | Real-world proof rows. Quote every public page a row draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`. |
-| `content.proof[].subject` | string | yes |  | Site, product, or study. |
+| `content.proof[].subject` | string | yes |  | The name alone, such as `Example Ski`: what it is goes in `product`, and the rest in `takeaway`. |
 | `content.proof[].product` | string or null | no |  | What the product is, in a few words the source supports, such as `ski tracking app, subscription`. Leave it out when the source does not say, or when `subject` is a study or a platform. |
 | `content.proof[].outcome` | one of `positive`, `mixed`, `cautionary`, `reference` | yes |  | How it came out: `positive`, `mixed`, `cautionary` (it went wrong, with the move or without it: `takeaway` says which), or `reference` (live example without reported results). On a `claim_check`, `positive` speaks for the belief and `cautionary` against it. |
-| `content.proof[].option` | string or null | no |  | On a playbook with `options`: the `id` of the one this case went with, which is the one that came out ahead where it compared them and otherwise the one it used or tried. `outcome` says how that went. Leave it out when it compared them and none did better, or when it is about none of them, such as a platform's rule. |
 | `content.proof[].metric` | string or null | no |  | Short result of this tactic. Without one, leave it out; never write `Not measured`. |
 | `content.proof[].takeaway` | string | yes |  | Standalone factual summary. |
 | `content.proof[].site` | string or null | no |  | Website the case is about, such as example.com. Leave it out when the source names none. |
-| `content.proof[].when` | string or null | no |  | If event date differs from source `published_at`. |
+| `content.proof[].when` | string or null | no |  | When it happened, as the source tells it; left out when the source does not say. |
 | `content.proof[].caveat` | string or null | no |  | One concrete fact that changes how a reader would use the tactic, such as another change that went live the same week or a number counted in an unusual way. Most cases have none: leave it out. Never a remark that the evidence is thin (a few people's words, cause unproven, effect not published). |
 | `content.proof[].quotes` | array of object | no |  | Source quotes, copied from public pages only. |
 | `content.proof[].quotes[].ref` | string | yes | up to 16 characters | Source ref. |
@@ -1286,15 +1278,15 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.official_relations[].reason` | string | yes |  | Evidence-backed explanation. |
 | `content.related` | array of object | no |  | Optional links to related official or private playbooks (`id`, `why`, and a `relation` when one fits). |
 | `content.related[].id` | string | yes |  | Playbook id. |
-| `content.related[].why` | string | yes |  | How the linked playbook relates to this one. With a `relation`, readers see it under the title: on an `alternative`, how that way differs and when it is the better pick; on the others, what the one needs from the other. |
-| `content.related[].relation` | one of `prerequisite`, `next_step`, `alternative` | no |  | What the linked playbook is to this one, when one of these fits: `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). With a `prerequisite`, say in `content.how_to.prerequisites` what this one needs from it. That one came earlier somewhere is no reason for `prerequisite`. Leave it out of any other link. The linked playbook gets the matching link back: `alternative` on both, `next_step` opposite `prerequisite`. |
+| `content.related[].why` | string | yes |  | How the linked playbook relates to this one. With a `relation`, readers see it under the title: on an `either_or`, which products should pick that one; on an `alternative`, how that way differs and when it is the better pick; on the others, what the one needs from the other. |
+| `content.related[].relation` | one of `either_or`, `alternative`, `prerequisite`, `next_step` | no |  | What the linked playbook is to this one, when one of these fits: `either_or` (the other side of the same decision: a product can do only one of the two), `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). With a `prerequisite`, say in `content.how_to.prerequisites` what this one needs from it. That one came earlier somewhere is no reason for `prerequisite`. Leave it out of any other link. The linked playbook gets the matching link back: the same on both for `either_or` and `alternative`, `next_step` opposite `prerequisite`. |
 | `content.history` | array of object | no |  | Chronological evolution log (`at`, `action`, `summary`). |
 | `content.history[].at` | string | yes |  | YYYY-MM-DD date of the event. |
 | `content.history[].action` | one of `NEW`, `REINFORCE`, `REFINE`, `SUPERSEDE`, `CHECK`, `ARCHIVE`, `RESTORE` | yes |  | History action. |
 | `content.history[].summary` | string | yes |  | Brief summary of what changed. |
 | `content.notes` | string | no |  | The user's raw idea, on a quick save. |
 | `evolution_action` | one of `REINFORCE`, `REFINE`, `SUPERSEDE`, `CHECK` | no |  | Evolution classification when `action` is `evolve`: `REINFORCE`, `REFINE`, `SUPERSEDE`, or `CHECK` (official check that changes no text and takes only `patch.mark_official_checked`, `patch.set_official_relations`, or `patch.set_upstream`). |
-| `change_type` | one of `wording`, `addition`, `correction`, `scope` | no |  | How the edit alters meaning, setting `version_label`: `wording` (keeps label), `addition` (new evidence, examples or steps, one more option on a playbook about a choice, or a result from another product, good or bad; bumps minor, e.g. 2.1 to 2.2), `correction` (an earlier point does not hold where it was said to hold) or `scope` (who it fits changed, also when it becomes a playbook about a choice; both bump major, e.g. 2.1 to 3.0). Required for `evolve` (except `CHECK`) and `fork`. |
+| `change_type` | one of `wording`, `addition`, `correction`, `scope` | no |  | How the edit alters meaning, setting `version_label`: `wording` (keeps label), `addition` (new evidence, examples or steps, or a result from another product, good or bad; bumps minor, e.g. 2.1 to 2.2), `correction` (an earlier point does not hold where it was said to hold) or `scope` (who it fits changed; both bump major, e.g. 2.1 to 3.0). Required for `evolve` (except `CHECK`) and `fork`. |
 | `change_reason` | string | no |  | Concise explanation of why the playbook changed, in the language the playbook is already in, appended to `content.history` and naming playbooks by title rather than id. Required for `evolve`, `archive`, and `fork` into an existing entry. |
 | `patch` | object | no |  | Partial structured patch applied deterministically when `action` is `evolve` or `fork` (never combine a replacement key and an append key for the same field). |
 | `patch.knowledge_status` | one of `idea`, `has_cases`, `proven`, `superseded` | no |  | New status, when the evidence has changed: `has_cases` once a real site is on record doing it, `proven` once this move has a result of its own (a test, published before-and-after numbers, or the user's own run). Also `idea` or `superseded`. |
@@ -1307,7 +1299,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_at_a_glance` | object or null | no |  | Replacement `at_a_glance` object, or null to clear. It replaces both fields, so send `best_for` along with `skip_if`. Same fields as `content.at_a_glance`. |
 | `patch.set_at_a_glance.best_for` | string | yes |  |  |
 | `patch.set_at_a_glance.skip_if` | string or null | no |  |  |
-| `patch.set_basis` | string or null | no |  | New `basis` sentence, or null to clear it. When the cases, options or sources behind it change, send it in the same call. Written like `content.basis`. |
+| `patch.set_basis` | string or null | no |  | New `basis` sentence, or null to clear it. When the cases or sources behind it change, send it in the same call. Written like `content.basis`. |
 | `patch.append_why_it_works` | array of string | no |  | Only reasons the source itself gives, appended to `why_it_works`. `proven` entries require new quotes in `append_why_it_works_quotes` or `set_why_it_works_quotes`. |
 | `patch.set_why_it_works` | array of string | no |  | Only reasons the source itself gives (replacement list; `[]` with `set_why_it_works_quotes` null to clear). Adding or rewriting points on `proven` entries requires supporting quotes in `set_why_it_works_quotes` or `append_why_it_works_quotes`. |
 | `patch.append_why_it_works_quotes` | array of object | no |  | New verbatim quotes to append to `why_it_works_quotes` (required when appending to `why_it_works` on `proven` entries; cannot combine with `set_why_it_works_quotes`). Same fields as `content.why_it_works_quotes`. |
@@ -1321,14 +1313,10 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_flow` | array or null | no |  | Only when the source lays out a real multi-stage funnel or loop (or null to remove). Same fields as `content.flow`. |
 | `patch.set_flow[].label` | string | yes |  |  |
 | `patch.set_flow[].sub` | string or null | no |  |  |
-| `patch.set_options` | array or null | no |  | Replacement list of options, or null to remove them along with every case's `option`. Mark the cases already listed with `update_proof` in the same call. Same fields as `content.options`. |
-| `patch.set_options[].id` | string | yes |  |  |
-| `patch.set_options[].label` | string | yes |  |  |
 | `patch.append_proof` | array of object | no |  | Cases to add to `proof`. Same fields as `content.proof`. |
 | `patch.append_proof[].subject` | string | yes |  |  |
 | `patch.append_proof[].product` | string or null | no |  |  |
 | `patch.append_proof[].outcome` | one of `positive`, `mixed`, `cautionary`, `reference` | yes |  |  |
-| `patch.append_proof[].option` | string or null | no |  |  |
 | `patch.append_proof[].metric` | string or null | no |  |  |
 | `patch.append_proof[].takeaway` | string | yes |  |  |
 | `patch.append_proof[].site` | string or null | no |  |  |
@@ -1344,7 +1332,6 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_proof[].subject` | string | yes |  |  |
 | `patch.set_proof[].product` | string or null | no |  |  |
 | `patch.set_proof[].outcome` | one of `positive`, `mixed`, `cautionary`, `reference` | yes |  |  |
-| `patch.set_proof[].option` | string or null | no |  |  |
 | `patch.set_proof[].metric` | string or null | no |  |  |
 | `patch.set_proof[].takeaway` | string | yes |  |  |
 | `patch.set_proof[].site` | string or null | no |  |  |
@@ -1362,7 +1349,6 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.update_proof[].product` | string or null | no |  |  |
 | `patch.update_proof[].site` | string or null | no |  |  |
 | `patch.update_proof[].outcome` | one of `positive`, `mixed`, `cautionary`, `reference` | no |  |  |
-| `patch.update_proof[].option` | string or null | no |  |  |
 | `patch.update_proof[].metric` | string or null | no |  |  |
 | `patch.update_proof[].takeaway` | string | no |  |  |
 | `patch.update_proof[].when` | string or null | no |  |  |
@@ -1462,11 +1448,11 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.append_related` | array of object | no |  | New related playbook links to append. Same fields as `content.related`. Naming a linked id again changes its `relation` and `why`. |
 | `patch.append_related[].id` | string | yes |  |  |
 | `patch.append_related[].why` | string | yes |  |  |
-| `patch.append_related[].relation` | one of `prerequisite`, `next_step`, `alternative` | no |  |  |
+| `patch.append_related[].relation` | one of `either_or`, `alternative`, `prerequisite`, `next_step` | no |  |  |
 | `patch.set_related` | array of object | no |  | Replacement list of related links (or empty array to clear). Same fields as `content.related`. |
 | `patch.set_related[].id` | string | yes |  |  |
 | `patch.set_related[].why` | string | yes |  |  |
-| `patch.set_related[].relation` | one of `prerequisite`, `next_step`, `alternative` | no |  |  |
+| `patch.set_related[].relation` | one of `either_or`, `alternative`, `prerequisite`, `next_step` | no |  |  |
 | `patch.set_superseded` | object or null | no |  | Optional tombstone (`at`, `by`, `reason`); auto-filled from `change_reason` when `evolution_action` is `SUPERSEDE`. |
 | `patch.set_superseded.at` | string | yes |  | YYYY-MM-DD date retired. |
 | `patch.set_superseded.by` | string or null | no |  | Optional replacement playbook id, or null. |
@@ -1600,7 +1586,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_at_a_glance` | object or null | no |  | Replacement `at_a_glance` object, or null to clear: which products the playbook suits and which it does not. On a tactic that is a judgment. It replaces both fields, so send `best_for` along with `skip_if`. |
 | `patch.set_at_a_glance.best_for` | string | yes |  | One sentence naming the products and the situation it suits. |
 | `patch.set_at_a_glance.skip_if` | string or null | no |  | Only when there are products it does nothing for or works against: which they are, and what happens there. Null or left out clears it. |
-| `patch.set_basis` | string or null | no |  | The sentence readers see next to the status, on where the evidence comes from: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.`; or who does it, or who suggested it; and, when products went different ways, how many went which. Write it when the draft has none, and again when a fix changes what it tells. Nothing on how good the evidence is. |
+| `patch.set_basis` | string or null | no |  | The sentence readers see next to the status, on where the evidence comes from: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.`; or who does it, or who suggested it; with three or more cases, what they come to as a whole. Write it when the draft has none, and again when a fix changes what it tells. Nothing on how good the evidence is. |
 | `patch.set_why_it_works` | array of string | no |  | Replacement list of source-backed reasons (`[]` with `set_why_it_works_quotes` null to clear). |
 | `patch.set_why_it_works_quotes` | array or null | no |  | Replacement list of verbatim quotes backing `why_it_works`, or null to clear when `why_it_works` is empty. Same fields as `patch.set_proof[].quotes`. |
 | `patch.set_why_it_works_quotes[].ref` | string | yes | up to 16 characters |  |
@@ -1609,18 +1595,14 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_flow` | array or null | no |  | Optional replacement funnel or loop steps, or null to remove. |
 | `patch.set_flow[].label` | string | yes |  | Short step name. |
 | `patch.set_flow[].sub` | string or null | no |  | Optional brief subtitle. |
-| `patch.set_options` | array or null | no |  | Corrected list of options, on a playbook about one choice, or null to remove them along with every case's `option`. |
-| `patch.set_options[].id` | string | yes |  | Short key that cases name in `option`. Keep the ids the draft has. |
-| `patch.set_options[].label` | string | yes |  | The option in a few words, as readers see it. |
 | `patch.set_proof` | array of object | no |  | Replacement list of proof rows (cannot combine with `update_proof`). |
-| `patch.set_proof[].subject` | string | yes |  | Site, product, or study. |
+| `patch.set_proof[].subject` | string | yes |  | The name alone, such as `Example Ski`: what it is goes in `product`, and the rest in `takeaway`. |
 | `patch.set_proof[].product` | string or null | no |  | What the product is, in a few words the source supports, such as `ski tracking app, subscription`. Add it when the draft leaves it out and the source says. |
 | `patch.set_proof[].outcome` | one of `positive`, `mixed`, `cautionary`, `reference` | yes |  | Proof outcome. |
-| `patch.set_proof[].option` | string or null | no |  | Only on a playbook with `options`: the `id` of the one this case went with, which is the one that came out ahead where it compared them and otherwise the one it used or tried. Leave it out when it compared them and none did better, or when it is about none of them, such as a platform's rule. |
 | `patch.set_proof[].metric` | string or null | no |  | Short result of this tactic. Without one, leave it out; never write `Not measured`. |
 | `patch.set_proof[].takeaway` | string | yes |  | Standalone factual summary. |
 | `patch.set_proof[].site` | string or null | no |  | Website the case is about, such as example.com. Leave it out when the source names none. |
-| `patch.set_proof[].when` | string or null | no |  | If event date differs from source `published_at`. |
+| `patch.set_proof[].when` | string or null | no |  | When it happened, as the source tells it; left out when the source does not say. The day the article came out is no stand-in. |
 | `patch.set_proof[].caveat` | string or null | no |  | One concrete fact that changes how a reader would use the tactic, such as another change the same week; `null` when there is none. Never a remark that the evidence is thin. |
 | `patch.set_proof[].quotes` | array of object | no |  | Source quotes. |
 | `patch.set_proof[].quotes[].ref` | string | yes | up to 16 characters | Source ref. |
@@ -1634,7 +1616,6 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.update_proof[].product` | string or null | no |  |  |
 | `patch.update_proof[].site` | string or null | no |  |  |
 | `patch.update_proof[].outcome` | one of `positive`, `mixed`, `cautionary`, `reference` | no |  |  |
-| `patch.update_proof[].option` | string or null | no |  |  |
 | `patch.update_proof[].metric` | string or null | no |  |  |
 | `patch.update_proof[].takeaway` | string | no |  |  |
 | `patch.update_proof[].when` | string or null | no |  |  |
@@ -1714,8 +1695,8 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_objections[].quotes[].from_image` | boolean | no |  |  |
 | `patch.append_related` | array of object | no |  | What a playbook this one already links to is to it, when both come from the article you are reading. Give the linked `id`; the other links stay as they are. Add no new links. |
 | `patch.append_related[].id` | string | yes |  | The linked playbook, as in `content.related`. |
-| `patch.append_related[].why` | string | yes |  | Readers see it under the title. On an `alternative`: how that way differs, and when it is the better pick. On the others: what the one needs from the other. It replaces the reason given before. |
-| `patch.append_related[].relation` | one of `prerequisite`, `next_step`, `alternative` | no |  | `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it: say what it needs from there in `patch.set_prerequisites`), or `next_step` (it starts from what this one brings about). That one came earlier is no reason for `prerequisite`. |
+| `patch.append_related[].why` | string | yes |  | Readers see it under the title. On an `either_or`: which products should pick that one. On an `alternative`: how that way differs, and when it is the better pick. On the others: what the one needs from the other. It replaces the reason given before. |
+| `patch.append_related[].relation` | one of `either_or`, `alternative`, `prerequisite`, `next_step` | no |  | `either_or` (the other side of the same decision: a product can do only one of the two), `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it: say what it needs from there in `patch.set_prerequisites`), or `next_step` (it starts from what this one brings about). That one came earlier is no reason for `prerequisite`. |
 | `patch.set_notes` | string or null | no |  | Optional replacement `notes` string, or null to clear. |
 | `my_notes` | object | no |  | Optional personal notes written during `submit` (for example moving user-product details out of the general body into `my_notes` for `q9`). |
 | `my_notes.project_id` | string or null | no | up to 64 characters | Matching `project_id` from the returned `projects` list, or null for general personal notes. |

@@ -15,7 +15,7 @@ Run it when an entry shows `behind` `true` (the audit lists these in `upstream_b
    - `wording`: nothing to merge.
    - `addition`: new evidence, examples or steps, results that point the other way included. Bring them in; they rarely conflict.
    - `correction`: an earlier point does not hold where it was said to hold. First find every part of the copy that relies on it, and fix or remove it.
-   - `scope`: who it fits changed. Recheck the copy's `conditions`, `best_for`, `skip_if` and `applies_to`. When the playbook became one about a choice (`options`), also reread the copy's title, summary and steps: what it tells the user to do is now one of the options.
+   - `scope`: who it fits changed. Recheck the copy's `conditions`, `best_for`, `skip_if` and `applies_to`.
 2. Read three versions:
    - the official base: `get_playbook` with `version` set to `upstream.version`;
    - the current official version: `get_playbook` without `version`;
@@ -79,7 +79,7 @@ An entry the user archived into an official playbook (`merged_into`) shows again
 
 - **It is wrong where it says it holds**: someone looked again at the same situation and it did not hold, or the platform's page now says otherwise. Record `disproves` in `content.official_relations` on the entry that holds the evidence, with the official `version` you read and a `reason` that cites it. The official playbook then counts as invalid for this user only.
 - **Their entry does the same thing in a better way**, shown on the same product or in the same situation: record `replaces` on their entry.
-- **It is another way of making the same decision**, and the two cannot be done at the same time: neither replaces the other. Fork the official playbook into one about that choice, with the cases of both ([choice-playbooks.md](choice-playbooks.md)).
+- **It is the other side of the same decision**, and the two cannot be done at the same time: neither replaces the other. Keep theirs as an entry of its own and link the official playbook in it as `either_or`.
 - **Only part of it is wrong**: fork the official playbook and change that part.
 - **It went differently on another product**, the user's own or one in an article: that is one more result, and the playbook still stands for the products it names. Log the user's own in `my_notes.runs`, and advise from it. Add one from an article to a fork as a case, with its `product` and its own `outcome`.
 - **It failed in one project**: that is about the project, not the playbook. Record it in the project with `save_my_project` (`playbook_status` `dropped`, with the reason).

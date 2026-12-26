@@ -170,7 +170,7 @@ Only when there are products it does nothing for or works against: which they ar
 
 ### patch.set_basis
 
-The sentence readers see next to the status, on where the evidence comes from: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.`; or who does it, or who suggested it; and, when products went different ways, how many went which. Write it when the draft has none, and again when a fix changes what it tells. Nothing on how good the evidence is.
+The sentence readers see next to the status, on where the evidence comes from: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.`; or who does it, or who suggested it; with three or more cases, what they come to as a whole. Write it when the draft has none, and again when a fix changes what it tells. Nothing on how good the evidence is.
 
 ### patch.set_why_it_works
 
@@ -192,25 +192,13 @@ Short step name.
 
 Optional brief subtitle.
 
-### patch.set_options
-
-Corrected list of options, on a playbook about one choice, or null to remove them along with every case's `option`.
-
-### patch.set_options[].id
-
-Short key that cases name in `option`. Keep the ids the draft has.
-
-### patch.set_options[].label
-
-The option in a few words, as readers see it.
-
 ### patch.set_proof
 
 Replacement list of proof rows (cannot combine with `update_proof`).
 
 ### patch.set_proof[].subject
 
-Site, product, or study.
+The name alone, such as `Example Ski`: what it is goes in `product`, and the rest in `takeaway`.
 
 ### patch.set_proof[].product
 
@@ -219,10 +207,6 @@ What the product is, in a few words the source supports, such as `ski tracking a
 ### patch.set_proof[].outcome
 
 Proof outcome.
-
-### patch.set_proof[].option
-
-Only on a playbook with `options`: the `id` of the one this case went with, which is the one that came out ahead where it compared them and otherwise the one it used or tried. Leave it out when it compared them and none did better, or when it is about none of them, such as a platform's rule.
 
 ### patch.set_proof[].metric
 
@@ -238,7 +222,7 @@ Website the case is about, such as example.com. Leave it out when the source nam
 
 ### patch.set_proof[].when
 
-If event date differs from source `published_at`.
+When it happened, as the source tells it; left out when the source does not say. The day the article came out is no stand-in.
 
 ### patch.set_proof[].caveat
 
@@ -454,11 +438,11 @@ The linked playbook, as in `content.related`.
 
 ### patch.append_related[].why
 
-Readers see it under the title. On an `alternative`: how that way differs, and when it is the better pick. On the others: what the one needs from the other. It replaces the reason given before.
+Readers see it under the title. On an `either_or`: which products should pick that one. On an `alternative`: how that way differs, and when it is the better pick. On the others: what the one needs from the other. It replaces the reason given before.
 
 ### patch.append_related[].relation
 
-`alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it: say what it needs from there in `patch.set_prerequisites`), or `next_step` (it starts from what this one brings about). That one came earlier is no reason for `prerequisite`.
+`either_or` (the other side of the same decision: a product can do only one of the two), `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it: say what it needs from there in `patch.set_prerequisites`), or `next_step` (it starts from what this one brings about). That one came earlier is no reason for `prerequisite`.
 
 ### patch.set_notes
 

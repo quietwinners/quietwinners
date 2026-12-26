@@ -16,7 +16,6 @@ import type {
   PlaybookHistoryItem,
   PlaybookMyNotesInput,
   PlaybookObjection,
-  PlaybookOption,
   PlaybookPersonalRun,
   PlaybookProofItem,
   PlaybookQualityReport,
@@ -65,8 +64,6 @@ const REF_ID_RE = /^R[1-9]\d*$/;
 export const STEP_ID_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 /** The most a public playbook may quote from one source: room to check every claim against it, short of reprinting the page. */
 export const MAX_PUBLIC_SOURCE_QUOTES_CHARS = 1_500;
-/** A longer list of options than this is worth a second look: it may hold more than one decision. */
-const USUAL_OPTIONS = 5;
 /** Room for one sentence that names a few products, short enough to read in a tooltip. */
 export const MAX_PLAYBOOK_BASIS_CHARS = 300;
 // `[R1]`, `[R1, R2]`, `[R1 02:08]` (legacy bracket refs) and prose links to a source: `[their policy](R2)`.
@@ -635,64 +632,6 @@ function parseQuotes(
         ...(fromImage ? { from_image: true } : {}),
       });
     }
-  });
-  return out;
-}
-
-/** Option keys are short and matched without regard to case, so "A" and "a" are one option. */
-const optionKey = (value: string): string => value.trim().toLowerCase();
-
-function parseOptions(
-  raw: unknown,
-  issues: PlaybookValidationIssue[],
-): PlaybookOption[] | undefined {
-  const path = "content.options";
-  if (raw === undefined || raw === null) return undefined;
-  if (!Array.isArray(raw)) {
-    issues.push({ severity: "error", code: "INVALID_TYPE", path, message: `${path} must be an array of { id, label } options.` });
-    return undefined;
-  }
-  if (raw.length === 0) return undefined;
-  if (raw.length < 2) {
-    issues.push({
-      severity: "error",
-      code: "TOO_FEW_ITEMS",
-      path,
-      message: `${path} lists at least 2 ways of making one decision; leave it out when there is no choice to make.`,
-    });
-  } else if (raw.length > USUAL_OPTIONS) {
-    issues.push({
-      severity: "warning",
-      code: "TOO_MANY_ITEMS",
-      path,
-      message: `${raw.length} options may hold a second decision, which would be a playbook of its own. If they are all ways of making the same one, leave them.`,
-    });
-  }
-  const out: PlaybookOption[] = [];
-  raw.forEach((item, idx) => {
-    const p = `${path}[${idx}]`;
-    if (!isPlainObject(item)) {
-      issues.push({ severity: "error", code: "INVALID_TYPE", path: p, message: "Each option must be an object with id and label." });
-      return;
-    }
-    const id = optionKey(cleanOptionalString(item.id, `${p}.id`, issues) ?? "");
-    const label = cleanOptionalString(item.label, `${p}.label`, issues) ?? "";
-    if (!STEP_ID_RE.test(id)) {
-      issues.push({
-        severity: "error",
-        code: id ? "INVALID_VALUE" : "REQUIRED_FIELD",
-        path: `${p}.id`,
-        message: "Option id must be 1 to 32 lowercase letters, digits, hyphens, or underscores starting with a letter or digit.",
-      });
-    } else if (out.some((option) => option.id === id)) {
-      issues.push({ severity: "error", code: "DUPLICATE_ITEM", path: `${p}.id`, message: `Duplicate option id "${id}"; each option needs its own.` });
-    }
-    if (!label) {
-      issues.push({ severity: "error", code: "REQUIRED_FIELD", path: `${p}.label`, message: "option.label is required." });
-    } else if (out.some((option) => option.label.toLowerCase() === label.toLowerCase())) {
-      issues.push({ severity: "error", code: "DUPLICATE_ITEM", path: `${p}.label`, message: `Two options are both called "${label}"; name what sets them apart.` });
-    }
-    out.push({ id, label });
   });
   return out;
 }
@@ -1450,7 +1389,6 @@ function collectStatements(
     pushStr(`content.flow[${idx}].label`, node.label, false);
     pushStr(`content.flow[${idx}].sub`, node.sub, false);
   });
-  content.options?.forEach((option, idx) => pushPlain(`content.options[${idx}].label`, option.label));
   content.proof.forEach((item, idx) => {
     pushPlain(`content.proof[${idx}].subject`, item.subject);
     pushPlain(`content.proof[${idx}].product`, item.product);
@@ -1790,8 +1728,6 @@ export function validatePlaybookContent(
     }
   }
 
-  const choiceOptions = parseOptions(rawContent.options, issues);
-
   const proof: PlaybookProofItem[] = [];
   if (rawContent.proof !== undefined && rawContent.proof !== null && !Array.isArray(rawContent.proof)) {
     issues.push({
@@ -1810,7 +1746,6 @@ export function validatePlaybookContent(
       const subject = cleanOptionalString(item.subject, `${p}.subject`, issues) ?? "";
       const product = cleanOptionalString(item.product, `${p}.product`, issues);
       const outcome = typeof item.outcome === "string" ? item.outcome.trim() : "";
-      const option = optionKey(cleanOptionalString(item.option, `${p}.option`, issues) ?? "");
       const takeaway = cleanOptionalString(item.takeaway, `${p}.takeaway`, issues) ?? "";
       const metric = cleanOptionalString(item.metric, `${p}.metric`, issues);
       const rawHost = cleanOptionalString(item.host, `${p}.host`, issues);
@@ -1868,7 +1803,6 @@ export function validatePlaybookContent(
         outcome: (PLAYBOOK_PROOF_OUTCOMES as readonly string[]).includes(outcome)
           ? (outcome as PlaybookProofItem["outcome"])
           : "mixed",
-        ...(option ? { option } : {}),
         ...(metric ? { metric } : {}),
         takeaway,
         ...(host ? { host } : {}),
@@ -2599,6 +2533,15 @@ export function validatePlaybookContent(
     knowledge_status = "idea";
   }
 
+  if (entry_kind === "tactic" && knowledge_status === "idea" && proof.length > 0) {
+    issues.push({
+      severity: "warning",
+      code: "IDEA_WITH_CASES",
+      path: "content.proof",
+      message: "Nobody has done an idea, so readers see no cases on one. When a real site does this, set knowledge_status to has_cases. When proof only tells what someone advises, say who in basis and leave the case out.",
+    });
+  }
+
   const content: PlaybookContent = {
     entry_kind,
     knowledge_status,
@@ -2609,7 +2552,6 @@ export function validatePlaybookContent(
     why_it_works,
     ...(why_it_works_quotes.length > 0 ? { why_it_works_quotes } : {}),
     ...(flow ? { flow } : {}),
-    ...(choiceOptions ? { options: choiceOptions } : {}),
     proof,
     ...(comparison_table ? { comparison_table } : {}),
     how_to: {
@@ -2627,13 +2569,13 @@ export function validatePlaybookContent(
     ...(notes ? { notes } : {}),
   };
 
-  // The page shows this sentence next to the status, and without it a public reader is left with one word. A replaced
-  // entry says so instead, and one that names neither a case nor a source, such as the user's own idea, has nothing
-  // to put in it.
+  // The page shows this sentence next to the status, and without it a reader is left with one word: worth a reminder,
+  // not worth holding an entry back for. A replaced entry says so instead, and one that names neither a case nor a
+  // source, such as the user's own idea, has nothing to put in it.
   if (knowledge_status !== "superseded") {
     if (!basis && (proof.length > 0 || sources.length > 0)) {
       issues.push({
-        severity: isPrivateScope ? "warning" : "error",
+        severity: "warning",
         code: "MISSING_BASIS",
         path: "content.basis",
         message: "Say in one sentence where the evidence comes from: who tried it, on what product, how it was measured and when, or who suggested it. Readers see it next to the status.",
@@ -2643,7 +2585,7 @@ export function validatePlaybookContent(
         severity: "warning",
         code: "BASIS_NOT_UPDATED",
         path: "content.basis",
-        message: `The cases, options or sources behind basis changed and the sentence did not. Read it against them, and send patch.set_basis if it no longer fits: "${basis}"`,
+        message: `The cases or sources behind basis changed and the sentence did not. Read it against them, and send patch.set_basis if it no longer fits: "${basis}"`,
       });
     }
   }
@@ -2695,7 +2637,6 @@ export function validatePlaybookContent(
           ["why_it_works", why_it_works.length > 0],
           ["why_it_works_quotes", why_it_works_quotes.length > 0],
           ["flow", Boolean(flow)],
-          ["options", Boolean(choiceOptions)],
           ["how_to", steps.length > 0 || Boolean(prerequisites)],
           ["at_a_glance.skip_if", Boolean(at_a_glance?.skip_if)],
         ]
@@ -2712,29 +2653,6 @@ export function validatePlaybookContent(
           : "Tactics have no claim_verdict: describe the tactic in how_to and proof. For a belief to correct, create a claim_check instead; a saved entry keeps its type, so archive the old one.",
     });
   }
-
-  const optionIds = (choiceOptions ?? []).map((option) => option.id);
-  proof.forEach((item, idx) => {
-    const path = `content.proof[${idx}].option`;
-    if (item.option) {
-      if (optionIds.includes(item.option)) return;
-      issues.push({
-        severity: "error",
-        code: "UNKNOWN_OPTION",
-        path,
-        message: optionIds.length > 0
-          ? `"${item.option}" is not the id of an option in content.options (${optionIds.join(", ")}).`
-          : "This playbook lists no options in content.options; list them, or leave option out.",
-      });
-    } else if (optionIds.length > 0 && item.outcome !== "mixed") {
-      issues.push({
-        severity: "warning",
-        code: "MISSING_OPTION",
-        path,
-        message: `Name the option this case went with (${optionIds.join(", ")}): the one that came out ahead where it compared them, otherwise the one it used. Leave it out when none did better, or when the case is about none of them, such as a platform's rule.`,
-      });
-    }
-  });
 
   if (why_it_works.length === 0 && why_it_works_quotes.length > 0) {
     issues.push({

@@ -60,7 +60,7 @@ Optional replacement list of up to 20 personal custom tags.
 
 ### summary
 
-Optional updated plain-prose summary without raw source URLs. Write it in the language the playbook is already in; for a new fork, in the language the user is using in this chat.
+Optional updated plain-prose summary: what to do and what came of it, without the name of who did it and without raw source URLs. Write it in the language the playbook is already in; for a new fork, in the language the user is using in this chat.
 
 ### applies_to
 
@@ -128,7 +128,7 @@ Where the evidence comes from, in one sentence that readers see next to the stat
 
 ### content.why_it_works
 
-Only the reason the source itself gives. Omit when the source does not explain why. Goes with `why_it_works_quotes`.
+Only the reason the source itself gives, when `best_for` does not already say it. Goes with `why_it_works_quotes`.
 
 ### content.why_it_works_quotes
 
@@ -146,25 +146,13 @@ Short step name, a few words.
 
 Optional brief subtitle.
 
-### content.options
-
-Only on a playbook about one choice: the ways of making it that cannot be done at the same time.
-
-### content.options[].id
-
-Short key that cases name in `option`.
-
-### content.options[].label
-
-The option in a few words, as readers see it.
-
 ### content.proof
 
 Real-world proof rows. Quote every public page a row draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`.
 
 ### content.proof[].subject
 
-Site, product, or study.
+The name alone, such as `Example Ski`: what it is goes in `product`, and the rest in `takeaway`.
 
 ### content.proof[].product
 
@@ -173,10 +161,6 @@ What the product is, in a few words the source supports, such as `ski tracking a
 ### content.proof[].outcome
 
 How it came out: `positive`, `mixed`, `cautionary` (it went wrong, with the move or without it: `takeaway` says which), or `reference` (live example without reported results). On a `claim_check`, `positive` speaks for the belief and `cautionary` against it.
-
-### content.proof[].option
-
-On a playbook with `options`: the `id` of the one this case went with, which is the one that came out ahead where it compared them and otherwise the one it used or tried. `outcome` says how that went. Leave it out when it compared them and none did better, or when it is about none of them, such as a platform's rule.
 
 ### content.proof[].metric
 
@@ -192,7 +176,7 @@ Website the case is about, such as example.com. Leave it out when the source nam
 
 ### content.proof[].when
 
-If event date differs from source `published_at`.
+When it happened, as the source tells it; left out when the source does not say.
 
 ### content.proof[].caveat
 
@@ -444,11 +428,11 @@ Playbook id.
 
 ### content.related[].why
 
-How the linked playbook relates to this one. With a `relation`, readers see it under the title: on an `alternative`, how that way differs and when it is the better pick; on the others, what the one needs from the other.
+How the linked playbook relates to this one. With a `relation`, readers see it under the title: on an `either_or`, which products should pick that one; on an `alternative`, how that way differs and when it is the better pick; on the others, what the one needs from the other.
 
 ### content.related[].relation
 
-What the linked playbook is to this one, when one of these fits: `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). With a `prerequisite`, say in `content.how_to.prerequisites` what this one needs from it. That one came earlier somewhere is no reason for `prerequisite`. Leave it out of any other link. The linked playbook gets the matching link back: `alternative` on both, `next_step` opposite `prerequisite`.
+What the linked playbook is to this one, when one of these fits: `either_or` (the other side of the same decision: a product can do only one of the two), `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). With a `prerequisite`, say in `content.how_to.prerequisites` what this one needs from it. That one came earlier somewhere is no reason for `prerequisite`. Leave it out of any other link. The linked playbook gets the matching link back: the same on both for `either_or` and `alternative`, `next_step` opposite `prerequisite`.
 
 ### content.history
 
@@ -476,7 +460,7 @@ Evolution classification when `action` is `evolve`: `REINFORCE`, `REFINE`, `SUPE
 
 ### change_type
 
-How the edit alters meaning, setting `version_label`: `wording` (keeps label), `addition` (new evidence, examples or steps, one more option on a playbook about a choice, or a result from another product, good or bad; bumps minor, e.g. 2.1 to 2.2), `correction` (an earlier point does not hold where it was said to hold) or `scope` (who it fits changed, also when it becomes a playbook about a choice; both bump major, e.g. 2.1 to 3.0). Required for `evolve` (except `CHECK`) and `fork`.
+How the edit alters meaning, setting `version_label`: `wording` (keeps label), `addition` (new evidence, examples or steps, or a result from another product, good or bad; bumps minor, e.g. 2.1 to 2.2), `correction` (an earlier point does not hold where it was said to hold) or `scope` (who it fits changed; both bump major, e.g. 2.1 to 3.0). Required for `evolve` (except `CHECK`) and `fork`.
 
 ### change_reason
 
@@ -504,7 +488,7 @@ Replacement `at_a_glance` object, or null to clear. It replaces both fields, so 
 
 ### patch.set_basis
 
-New `basis` sentence, or null to clear it. When the cases, options or sources behind it change, send it in the same call. Written like `content.basis`.
+New `basis` sentence, or null to clear it. When the cases or sources behind it change, send it in the same call. Written like `content.basis`.
 
 ### patch.append_why_it_works
 
@@ -525,10 +509,6 @@ Required on `proven` entries whenever `why_it_works` is present (replacement lis
 ### patch.set_flow
 
 Only when the source lays out a real multi-stage funnel or loop (or null to remove). Same fields as `content.flow`.
-
-### patch.set_options
-
-Replacement list of options, or null to remove them along with every case's `option`. Mark the cases already listed with `update_proof` in the same call. Same fields as `content.options`.
 
 ### patch.append_proof
 

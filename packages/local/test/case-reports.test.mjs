@@ -56,7 +56,7 @@ it("links each case to the teardown it was written from", async () => {
       createdAt,
     });
   const reportsOf = async (id) => (await buildPlaybookDetailPayload(runtime, id)).detail.caseReports;
-  const draft = (proof) => ({ entry_kind: "tactic", knowledge_status: "idea", tags: [], proof, sources: [] });
+  const draft = (proof) => ({ entry_kind: "tactic", knowledge_status: "has_cases", tags: [], proof, sources: [] });
   try {
     const { private_playbook_id: id } = await save(
       "Play first, sign up later",

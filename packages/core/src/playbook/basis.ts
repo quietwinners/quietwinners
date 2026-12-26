@@ -33,8 +33,7 @@ function toldInBasis(content: PlaybookContent): unknown {
   const byCases = content.knowledge_status !== "idea" && quoted.size > 0;
   return [
     content.knowledge_status,
-    listOf(content.options).map((option) => [words(option.id), words(option.label)]),
-    proof.map((item) => [item.subject, item.product, item.outcome, item.option, item.when].map(words)),
+    proof.map((item) => [item.subject, item.product, item.outcome, item.when].map(words)),
     listOf(content.sources)
       .filter(({ ref }) => (byCases ? quoted.has(words(ref)) : !against.has(words(ref))))
       .map((source) => [source.author, source.publisher, source.origin, source.published_at?.slice(0, 4)].map(words)),

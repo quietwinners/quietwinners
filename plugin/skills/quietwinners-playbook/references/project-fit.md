@@ -18,11 +18,10 @@ A playbook says what others tried and on what product. Whether it fits does not 
 
 A read also brings the playbooks it links to (`related_playbooks`). Look at them before you answer:
 
-- **What this one builds on** (`relation` `prerequisite`): see whether the user has that already. If not, that is where they start.
+- **What this one builds on** (`prerequisite`): see whether the user has that already. If not, that is where they start.
+- **The other side of the same decision** (`relation` `either_or`): say which of the two to try first, by the condition that sets them apart. More cases on one side do not make it the better one for this product.
 - **Other ways to do the same job** (`alternative`): name them whether or not this one suits the product, each with how it differs (`why`), so that the user does not settle for the first move they came across. When this one does not suit, read the one that looks the better pick and offer it.
 - **The others** may change how this one is used.
-
-On a playbook about a choice (`options`), the first step says which option suits whom. Go by it and by the conditions to say which to try first. The option with more cases is not the better one for this product.
 
 When you find a kind of product that a playbook of the user's own works against and that its `skip_if` leaves out, offer to add it (`patch.set_at_a_glance`), without anything about their product.
 

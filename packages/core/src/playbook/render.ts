@@ -4,9 +4,10 @@ import type { PlaybookAppliesTo, PlaybookContent, PlaybookKnowledgeStatus, Playb
 
 /** What a linked playbook is to this one, next to its id. */
 const LINK_WORDS: Record<PlaybookLinkRelation, string> = {
-  prerequisite: "do this first",
-  next_step: "do this next",
+  either_or: "one or the other",
   alternative: "another way",
+  prerequisite: "needed first",
+  next_step: "can follow",
 };
 
 function safeText(value: unknown): string {
@@ -253,18 +254,9 @@ export function renderPlaybookMarkdown(
     }
   }
 
-  const proofList = Array.isArray(content?.proof) ? content.proof : [];
-  const options = (Array.isArray(content?.options) ? content.options : []).filter((option) => safeText(option?.label));
-  if (options.length > 0) {
-    lines.push("## Options", "");
-    for (const option of options) {
-      const went = proofList
-        .filter((item) => item?.option === option.id)
-        .map((item) => `${safeInlineMarkdown(item.subject)} (${item.outcome === "reference" ? "in use" : item.outcome})`);
-      lines.push(`- **${safeInlineMarkdown(option.label)}**${went.length > 0 ? `: ${went.join(", ")}` : ""}`);
-    }
-    lines.push("");
-  }
+  // Nobody has done an idea, so it has no examples to show.
+  const isIdea = !isClaim && content?.knowledge_status === "idea";
+  const proofList = Array.isArray(content?.proof) && !isIdea ? content.proof : [];
   const table = content?.comparison_table;
   const tableCols = Array.isArray(table?.columns) ? table.columns.map(safeText).filter(Boolean) : [];
   const tableRows = Array.isArray(table?.rows)

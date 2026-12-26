@@ -60,7 +60,7 @@ Target private playbook identifier when `action` is `note` (`local_pb_<slug>` lo
 
 ### title
 
-Display title naming one move (the decision, when the playbook has `options`; the targeted truth on a `claim_check`), drafted freshly from the body. Write it in the language the user is using in this chat. Required for `create`.
+Display title naming one move (the targeted truth on a `claim_check`), drafted freshly from the body. Write it in the language the user is using in this chat. Required for `create`.
 
 ### custom_tags
 
@@ -68,7 +68,7 @@ Optional list of up to 20 personal custom tags for organizing your own private p
 
 ### summary
 
-Overall approach and observed result in plain prose. When no result is known, give the approach and who takes it, and do not remark that one is missing. Credit only effects the source credits: where only the timing fits, give the dates and numbers without a remark on the cause. On a `claim_check`, state what is true or what to do instead. Write it in the language the user is using in this chat. Required for `create`.
+What to do and what came of it, in plain prose, without the name of who did it: `content.basis` and the cases say that. When no result is known, only what to do, and do not remark that one is missing. Credit only effects the source credits: where only the timing fits, give the dates and numbers without a remark on the cause. On a `claim_check`, state what is true or what to do instead. Write it in the language the user is using in this chat. Required for `create`.
 
 ### applies_to
 
@@ -116,7 +116,7 @@ People needed on your side: `solo` (1), `small_team` (2 to 5), or `large_team` (
 
 ### content.conditions.time_to_results
 
-Time until meaningful results appear: `short_term` (under 2 weeks), `mid_term` (2 weeks to 3 months), or `long_term` (over 3 months).
+Time until meaningful results appear: `short_term` (under 2 weeks), `mid_term` (2 weeks to 3 months), or `long_term` (over 3 months). Null on an `idea`: nobody has seen results yet.
 
 ### content.at_a_glance
 
@@ -124,7 +124,7 @@ Which products the playbook suits and which it does not. On a `tactic` this is y
 
 ### content.at_a_glance.best_for
 
-One sentence naming the products and the situation it suits, with a few words on why where readers would not see it themselves (or who tends to hold the belief on a `claim_check`). On a playbook with `options`, who faces the decision.
+One sentence naming the products and the situation it suits, with a few words on why where readers would not see it themselves and `content.why_it_works` does not say it (or who tends to hold the belief on a `claim_check`).
 
 ### content.at_a_glance.skip_if
 
@@ -132,11 +132,11 @@ Only when there are products the tactic does nothing for or works against: which
 
 ### content.basis
 
-Where the evidence comes from, in one sentence that readers see next to the status, with a verb and names: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.` With no number of its own: who does it. On an `idea`: who suggested it. When products went different ways: how many went which. Write it from `proof` and `sources` once they are done, leave out what they do not say, keep the result itself in `summary`, and never remark on how good the evidence is. Up to 300 characters.
+Where the evidence comes from, in one short sentence that readers see next to the status, with a verb: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.` With no number of its own: who does it, or did. On an `idea`: who suggested it. With three or more cases, tell of them as a whole, such as `Five apps tried it, and it went both ways.` Call a platform's rule or a study what it is, not a product that does this. The year an article came out is when something was published, not when it was done. Write it from `proof` and `sources` once they are done, leave out what they do not say, keep the result itself in `summary`, and never remark on how good the evidence is. Up to 300 characters, and far fewer in most entries.
 
 ### content.why_it_works
 
-Only the reason the source itself gives. Omit when the source does not explain why. Goes with `why_it_works_quotes`.
+Only the reason the source itself gives, and only when readers would not see it themselves and `best_for` does not already say it. Goes with `why_it_works_quotes`.
 
 ### content.why_it_works_quotes
 
@@ -154,25 +154,13 @@ Short step name, a few words.
 
 Optional brief subtitle.
 
-### content.options
-
-Only when the playbook is about one choice and its ways cannot be done at the same time, such as asking for payment before or after the first use: the ways of making it, usually two or three. Each case then names the one it went with in `option`. Leave it out of every other playbook.
-
-### content.options[].id
-
-Short key for the option (before or after, say) that cases name in `option`.
-
-### content.options[].label
-
-The option in a few words, as readers see it.
-
 ### content.proof
 
-Real-world sites, cases, or studies observed, whichever way they turned out. Each row should stand alone. Quote every public page it draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`. A `proven` `tactic` needs at least one row with either, unless `my_notes.runs` supplies own-run evidence; without any row, the entry is an `idea`.
+Real-world sites, cases, or studies observed, whichever way they turned out. What someone only advises is no case: say who in `basis`. Each row should stand alone. Quote every public page it draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`. A `proven` `tactic` needs at least one row with either, unless `my_notes.runs` supplies own-run evidence; without any row, the entry is an `idea`, and an `idea` has none.
 
 ### content.proof[].subject
 
-Observed site, product, or study name.
+The name alone, such as `Example Ski`. What it is goes in `product`; what it did, and who reported it, in `takeaway`. When the source names nobody, say what it was, such as `A furniture shop`.
 
 ### content.proof[].product
 
@@ -181,10 +169,6 @@ What the product is, in a few words the source supports, such as `ski tracking a
 ### content.proof[].outcome
 
 How it came out: `positive`, `mixed`, `cautionary` (it went wrong, with the move or without it: `takeaway` says which), or `reference` (live example without reported results). On a `claim_check`, `positive` speaks for the belief and `cautionary` against it.
-
-### content.proof[].option
-
-On a playbook with `options`: the `id` of the one this case went with. Where it compared them, that is the one that came out ahead, and a product that tried one and went back compared them too. Otherwise it is the one it uses or tried. `outcome` says how it went with that option: `positive` for a good result, whether or not they were compared; `reference` when it is only in use; `cautionary` when it went wrong. Leave it out when it compared them and none did better (`mixed`), or when it is about none of them, such as a platform's rule.
 
 ### content.proof[].metric
 
@@ -200,7 +184,7 @@ Website the case is about, such as example.com. Leave it out when the source nam
 
 ### content.proof[].when
 
-Only when the event date differs from the source's `published_at`.
+When it happened, as the source tells it, such as `2021` or `2021-03`. Leave it out when the source does not say: the page then shows no year, since the day an article came out is not when the thing was done.
 
 ### content.proof[].caveat
 
@@ -232,7 +216,7 @@ Name the Quiet Winners data this row draws on, if any: `site_research` (a teardo
 
 ### content.comparison_table
 
-Optional table for benchmarks, tiers, or trade-offs from sources. A phone fits about 4 columns; leave out rows that do not help the reader decide. Use it whenever one case, main or supporting, holds three or more pairs of numbers (before and after, version A and B, a site and its industry average; prices and terms count) or compares three or more options on two or more metrics; `summary` and `proof` then name only the headline pair. Skip it for one or two pairs, or for lifts with no baseline, except on a playbook with `options`, where each product with a result gets a row.
+Optional table for benchmarks, tiers, or trade-offs from sources. A phone fits about 4 columns; leave out rows that do not help the reader decide. Use it whenever one case, main or supporting, holds three or more pairs of numbers (before and after, version A and B, a site and its industry average; prices and terms count) or compares three or more options on two or more metrics; `summary` and `proof` then name only the headline pair. Skip it for one or two pairs, or for lifts with no baseline.
 
 ### content.comparison_table.caption
 
@@ -452,11 +436,11 @@ Related playbook id.
 
 ### content.related[].why
 
-How the linked playbook relates to this one. With a `relation`, readers see it under the title: on an `alternative`, how that way differs and when it is the better pick; on the others, what the one needs from the other.
+How the linked playbook relates to this one. With a `relation`, readers see it under the title: on an `either_or`, which products should pick that one; on an `alternative`, how that way differs and when it is the better pick; on the others, what the one needs from the other.
 
 ### content.related[].relation
 
-What the linked playbook is to this one, when one of these fits: `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). With a `prerequisite`, say in `content.how_to.prerequisites` what this one needs from it. That one came earlier somewhere is no reason for `prerequisite`. Leave it out of any other link. The linked playbook gets the matching link back: `alternative` on both, `next_step` opposite `prerequisite`.
+What the linked playbook is to this one, when one of these fits: `either_or` (the other side of the same decision: a product can do only one of the two), `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). With a `prerequisite`, say in `content.how_to.prerequisites` what this one needs from it. That one came earlier somewhere is no reason for `prerequisite`. Leave it out of any other link. The linked playbook gets the matching link back: the same on both for `either_or` and `alternative`, `next_step` opposite `prerequisite`.
 
 ### content.history
 

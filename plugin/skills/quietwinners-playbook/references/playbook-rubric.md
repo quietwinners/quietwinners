@@ -18,7 +18,7 @@ A playbook holds one move a reader can try on their own product, and what came o
 
 - **Private `idea`**: save it as it is; this section is advice.
 - **Private `has_cases` or `proven`**: say what looks weak (fluff, missing baseline, survivorship bias) and suggest skipping it, then respect the user's choice. A move seen on one product is no weakness: write down what product that was.
-- **Public**: an `idea`, a `has_cases`, and a `proven` entry alike, once checked against its sources. It must pass all three baselines and at least one addition, with no red flags. An `idea` needs a source readers can open, and quotes for every case, table or objection it holds; one without such a source stays private. All of them need `basis`.
+- **Public**: an `idea`, a `has_cases`, and a `proven` entry alike, once checked against its sources. It must pass all three baselines and at least one addition, with no red flags. An `idea` needs a source readers can open, and quotes for every table or objection it holds; one without such a source stays private. Write `basis` on all of them: without it readers see one bare word.
 
 **Baselines**: (1) it changes what a builder runs, skips or stops; (2) it rests on something inspectable (a page readers can open where someone argues for it, docs, live pages, metrics, first-party logs); (3) it is one move that readers can decide on by itself and try on their own product.
 
@@ -53,9 +53,9 @@ Never invent steps to fill out a claim check. When the source also gives a real 
 Extract every independent tactic the source supports; never pad.
 
 1. Strip brand specifics before listing candidates.
-2. **One playbook = one move a builder can independently decide to adopt or skip, carry out alone, and observe its effect separately.** Test every pair A and B with three questions: *could a builder do both at the same time?*, *would a builder adopt just one of them?*, and *can its effect be observed separately once shipped?*
-   - If they cannot be done at the same time (ask for payment before the first use, or after it), they are ways of making one decision: save one playbook with both in `options` ([choice-playbooks.md](choice-playbooks.md)). The same goes for one move that did well on one product and badly on another: one playbook, both results.
-   - If all three answers are yes, save them as separate playbooks.
+2. **One playbook = one move a builder can independently decide to adopt or skip, carry out alone, and observe its effect separately.** Test every pair A and B with two questions: *would a builder adopt just one of them?*, and *can its effect be observed separately once shipped?*
+   - If both answers are yes, save them as separate playbooks. That holds for two ways that cannot be done at the same time as well (ask for payment before the first use, or after it): link them to each other as `either_or`.
+   - One move that did well on one product and badly on another is one playbook, with both results.
    - Keep changes that ship together and are measured together in one playbook (such as several changes bundled into a single test), and never split sequential sub-steps of one tactic. Merge candidates that would give the reader the same advice (such as one belief told from two sides).
    - Put only the cases and numbers that prove that entry's own move in each playbook — never pile another tactic's evidence into it.
    - Link entries split from the same source in `related` rather than merging them into one broad entry (what goes in `relation` is below).
@@ -70,12 +70,13 @@ Ask in this order, and stop at the first yes:
 | Ask | If so |
 |---|---|
 | Is it the same move? | One entry |
-| Can one product do only one of the two? | One entry with both in `options` ([choice-playbooks.md](choice-playbooks.md)) |
+| Can one product do only one of the two? | Link them both ways as `either_or` |
 | Do both do the same job, each on its own? | Link them both ways as `alternative` |
 | Can B not be done without A, or does it not work without it? | On B, link A as `prerequisite`; on A, link B as `next_step` |
 | Does one change how the other is used, or do both come from one source? | Link them with no `relation` |
 
-- **Readers see the `why` of a link that has a `relation`**, under the title of the linked entry. On an `alternative` it says how that way differs and when it is the better pick, on the other two what one needs from the other.
+- **Readers see the `why` of a link that has a `relation`**, under the title of the linked entry. On an `either_or` it says which products should pick that one, on an `alternative` how that way differs and when it is the better pick, on the other two what one needs from the other.
+- **Two sides of one decision** each suit different products, and `best_for` and `skip_if` of each say which. The link lets readers weigh them: on `Ask for payment before the first use`, the `why` of `Ask after the first use` is `For apps people try out of curiosity: they pay once they have seen it work`. With three ways or more, link each to all the others.
 - **Another way to do the job** is there for every reader, whether or not this one suits them: it shows a way they did not think of. `Show a streak counter` and `Email players who stayed away for a week` both bring players back, and a game can do both. On the first, the `why` of the second is `Reaches players who no longer open the game, if you have their email address`. The job is the narrow one both do, not the aim of a whole tag, such as more paying users. When there is no such entry, link none.
 - **What B needs from A** goes into the `prerequisites` of B as well, as a state: readers see that line ahead of the steps, and the link only at the end of the page.
 - **Earlier is not the same as needed.** A company that did A and, two years later, B says nothing about the two. Mark it when the source says that B only worked because of A, or when the steps of B start from what A brings about: a referral offer in the monthly report takes a report that people open.
@@ -87,7 +88,7 @@ Ask in this order, and stop at the first yes:
 
 | Status | What is on record | Example |
 |---|---|---|
-| `idea` | No site is known to do it: someone reasoned it out | A streak counter might bring players back |
+| `idea` | No site is known to do it: someone reasoned it out. It has no `proof`, and what someone only advises is in `basis` | A streak counter might bring players back |
 | `has_cases` | A real site does it, with its case in `proof`, and no number is this move's own | Example Puzzle lets visitors finish a round before sign-up |
 | `proven` | A number is this move's own: a controlled test, published before-and-after numbers, or the user's own runs | Example Shop split its traffic: with shipping shown on the cart page, drop-off went from 68% to 59% |
 
@@ -114,7 +115,7 @@ Tactics carry all four `conditions`. Follow the source when it states one; other
 | `budget` | Extra cash beyond hosting and tools already paid for: `zero_budget` none, `low_budget` a first test up to 1,000 USD, `high_budget` more. Commission after a sale does not count. |
 | `cadence` | How often the work comes back: `one_off` (set up once, occasional tweaks), `monthly`, `weekly`, `daily`. |
 | `team_size` | Your own people: `solo` 1, `small_team` 2 to 5, `large_team` 6 or more. |
-| `time_to_results` | `short_term` within 2 weeks, `mid_term` 2 weeks to 3 months, `long_term` longer. |
+| `time_to_results` | `short_term` within 2 weeks, `mid_term` 2 weeks to 3 months, `long_term` longer. `null` on an `idea`: nobody has seen results yet. |
 
 Set `applies_to` (`markets`, `languages`) only when the tactic is tied to a specific market or language.
 
@@ -127,14 +128,13 @@ Write as an experienced builder sharing practical notes with a peer who never sa
 | Field | Role |
 |---|---|
 | `title` | Standalone, reusable title drafted freshly from this language's body: one move (with scope, purpose, or boundary when helpful), or the targeted truth on a `claim_check`. Like `summary`, it reaches no further than the cases or, without one, than what the source argues for |
-| `summary` | Method and one observed result taken from `proof` (or `my_notes.runs`), or, when none is known, the method and who does it; when cases ended differently, both results, each with its product; on a `claim_check`, what to look at or do instead |
+| `summary` | What to do and one observed result taken from `proof` (or `my_notes.runs`), or, when none is known, what to do; when cases ended differently, both results, each with the kind of product. It names no company or person: `basis` and the cases do. On a `claim_check`, what to look at or do instead |
 | `at_a_glance` | `best_for` (required, one sentence): the products and the situation the move suits. `skip_if`: the products it does nothing for or works against, and what happens there, only when there are such products. Both are your own judgment and may reach further than the cases ([basis-and-fit.md](basis-and-fit.md), with a list of what goes where) |
 | `basis` | Where the evidence comes from, in one sentence that readers see next to the status ([basis-and-fit.md](basis-and-fit.md)) |
-| `options` | Only on a playbook about one choice: the ways that cannot be done at the same time ([choice-playbooks.md](choice-playbooks.md)) |
-| `proof` | What happened on real sites, studies, or platform rules (`reference` when no result was reported), with `product` (what the product is, in a few words, when the source says), `quotes`, optional `when` (if the event date differs from `published_at`), and, for the few cases that need one, a `caveat` (see below) |
+| `proof` | What happened on real sites, studies, or platform rules (`reference` when no result was reported), with `subject` (the name alone), `product` (what the product is, in a few words, when the source says), `quotes`, `when` (when it happened, only where the source says so: the page shows no year without it), and, for the few cases that need one, a `caveat` (see below) |
 | `claim_verdict` | `claim_check` only: `statement` (the common belief), `verdict`, `reasoning` (using only facts backed by `proof` or `comparison_table`), and optional `exceptions` (only when stated in the source) |
 | `how_to` | Optional `prerequisites` (only what nobody can start without, such as a specific tool, a permission, or an audience, told as a state, not a task) and ordered `steps` (one step if one suffices; optional `caution` and optional `examples`) |
-| `why_it_works` | Optional; include only when the source explains why, paired with verbatim `why_it_works_quotes`. What you work out yourself shows only in `best_for` and `skip_if` |
+| `why_it_works` | Optional; include only when the source explains why, readers would not see it themselves, and `best_for` does not already say it, paired with verbatim `why_it_works_quotes`. What you work out yourself shows only in `best_for` and `skip_if` |
 | `comparison_table` | Use it only when one case, main or supporting, holds three or more pairs of numbers (before and after, version A and B, a site and its industry average; prices and terms count) or compares three or more options on two or more metrics: readers compare those far faster in a table than in a sentence. One table per entry, the longer list in rows. `summary`, `takeaway`, and `caveat` then name only the headline pair; every other number stays in the table. Skip it for one or two pairs, for lifts with no baseline, and for setting several cases side by side |
 | `objections` | Who argues against the playbook, and what they say, each with their own words in `quotes`. A result that points the other way is a case in `proof` |
 | `sources[].note` | AI-facing provenance notes only (such as commercial interest, a login wall, or how reliable the source is); never shown on the page |
@@ -156,7 +156,7 @@ Write as an experienced builder sharing practical notes with a peer who never sa
 ### Writing rules
 
 1. **Draft directly in the user's language from the substance**: do analysis and fact-checking however works best, then set the source wording aside and write every reader-facing field natively in the target language. Draft each language's `title` freshly from that language's completed body — never translate a title or carry over foreign phrasing. Use one name for one thing throughout, matching the catalog tag name in that language when one exists.
-2. **Steps stay strictly on how to do it**: one step if one suffices. You may add practical execution advice (the actions and order to carry the tactic out), but never invent strategies, features, or premises the source did not mention. On a playbook about a choice, how to tell which option suits a product, and how to test that, are yours to work out from what sets the cases apart ([choice-playbooks.md](choice-playbooks.md)). Put what the source said or observed in `proof`, never retold in `steps`. Any number in `steps` or `caution` must come from platform rules or a quote in `proof`.
+2. **Steps stay strictly on how to do it**: one step if one suffices. You may add practical execution advice (the actions and order to carry the tactic out), but never invent strategies, features, or premises the source did not mention. Put what the source said or observed in `proof`, never retold in `steps`. Any number in `steps` or `caution` must come from platform rules or a quote in `proof`.
 3. **Keep optional fields genuinely optional**:
    - Write `caution` only for traps the source named or mistakes that cause real loss (follow the same number rule as `steps`).
    - When a step asks the reader to write copy, lay out a page, or paste code, give one short example with a made-up product. Otherwise leave examples out. Put user-product examples in `my_notes` (do not write both copies, and never invent prices, quotas, policies, or results for any real site or the user's product).
@@ -197,6 +197,7 @@ Write like a teammate, not a marketing deck:
 | **Title** (`tactic`) | `Use streamlined single-track onboarding lifecycle sequences to boost activation` | `Keep onboarding emails on one activation track instead of complex branches` |
 | **Title** (`claim_check`) | `Good onboarding emails work well` *(drops the target audience)* | `Helpful, restrained onboarding emails still perform well with developers` |
 | **Proof** | `Team reported v3-v5 ran with a 7-day trial and 11% conversion. Later v7 switched to annual-only.` | `In its public write-up, Northwind, a habit-tracking app, reported 11% trial-to-paid conversion when offering trials on both monthly and annual plans. After limiting trials to the annual plan, conversion reached 15% and revenue per 100 installs rose 38%.` *(with verbatim `quotes`)* |
+| **Case name** | `Example Credit Union (via Example Agency, resource-page outreach)` | `Example Credit Union`, with `product` `credit union`. The agency and what it did are in `takeaway` |
 | **Numbers that line up** | **Takeaway:** `Completion went from 48% to 57%, time to pay from 190 to 125 seconds, and refunds from 6% to 4%.` | **Takeaway:** `Example Shop, an online store, merged checkout into one page and completion rose from 48% to 57%.` / **`comparison_table`:** one row per metric under `Metric`, `Three pages`, `One page` |
 | **Step** | **Title:** `Add a pre-billing notification trigger` / **Detail:** `Send users an automated notification trigger before their free trial ends so they know a charge is coming.` | **Title:** `Email trial users before their first charge` / **Detail:** *(omit — title says it all)* / **Caution:** `Link directly to one-click cancellation; burying the cancel link triggers chargebacks instead of saving renewals.` |
 | **Prerequisites** | `Do SEO first` *(a task: readers cannot tell whether theirs is done)* | `Steady traffic from search every month` |
@@ -222,14 +223,14 @@ Check every outside source for these six issues and record what you find in `sou
 3. Mixed attribution: undisclosed ads, seeding, or press; check the author's other posts only when SKILL.md Step 1's follow-up check applies.
 4. Commercial interest: sells a tool, course, agency, or slot.
 5. Missing denominators: relative lifts or gross revenue without baseline, churn, refunds, or spend.
-6. Age and drift: open the official page the source cites; when it changed after publication, write the steps to the current version. A tactic that depends on a platform's ranking, ad auction, store review, or policy needs a source from the last two years or the platform's current page; with neither, skip it, or keep it private if the user wants it.
+6. Age and drift: age alone is no reason to skip, since a move on pricing or testing can hold for decades. Ask whether a builder can still do it today: when the platform, channel, tool, price or rule it rests on is gone, leave it out. Open the official page the source cites; when it changed after publication, write the steps to the current version. A tactic that depends on a platform's ranking, ad auction, store review, or policy needs a source from the last two years or the platform's current page; with neither, skip it, or keep it private if the user wants it.
 
 ## 6. Examples
 
 A tactic (`title` and `summary` are top-level arguments; the JSON below is `content`):
 
 - **Title:** Put a working calculator on the landing page for task queries
-- **Summary:** Replace static how-to guides with a free calculator for each narrow search task, then offer your product under the result. Example Calc, a freelance invoicing app, saw organic sign-ups rise 34% in the six weeks after the switch.
+- **Summary:** Replace static how-to guides with a free calculator for each narrow search task, then offer your product under the result. Organic sign-ups rose 34% in the six weeks after the switch.
 
 ```json
 {
@@ -352,7 +353,7 @@ Then open the source again for the last check:
 6. **True to the source**: Check every claim and number in `title`, `summary`, `proof`, `why_it_works`, `comparison_table`, `objections`, `claim_verdict`, and any figures or rules in `how_to.steps` and `caution` against verbatim `quotes` copied directly from the page rather than recalled (for a case that rests on Site Research or a report, against that). If the page does not say it, remove it or omit the field. (Practical traps that prevent real loss may be written in `caution` from general experience without a source quote, but any number, limit, or claim attributed to the source or platform must come from a platform rule or a quote in `proof`.) Then check each quote against the prose beside it:
    - a percentage keeps what it is a share of: `18% of shoppers surveyed have abandoned an order over X` is not `18% of abandoned orders come from X`, and figures from two different counts are never nested in each other;
    - `title` and `summary` reach no further than the cases or, without a case, than what the source argues for, and each case says what product it was when the source does;
-   - `basis` names the same products as the cases, with the way each was measured and the year;
+   - `basis` tells of the same cases, with how they were measured and the year, and `when` is on a case only where the source says when it happened;
    - `best_for` and `skip_if` go against no case, tell no judgment as something that was seen, and bring in no number, and no fact about a product, that the sources do not give. A kind of product for which the move plainly turns around is in `skip_if`, and a line that would fit any playbook is out;
    - a sentence about two groups, sites, versions, or periods holds for each of them;
    - it is no stronger than the page: `a few` stays a few, one site's story stays that site's story, and a guess (`I think`, `maybe`, `likely`) is told as a guess, with whose it is;

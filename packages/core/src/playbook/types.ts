@@ -135,31 +135,15 @@ export interface PlaybookComparisonTable {
   quotes?: PlaybookQuote[];
 }
 
-/**
- * One way of making the decision a playbook is about, when doing one rules out the others: asking for
- * payment before the first use, or after it.
- */
-export interface PlaybookOption {
-  /** Short key that cases name in `option` (for example "before"). */
-  id: string;
-  /** The option in a few words, as readers see it. */
-  label: string;
-}
-
 export interface PlaybookProofItem {
   subject: string;
   /** What the product is, in a few words the source supports (for example "ski tracking app, subscription"). */
   product?: string;
   outcome: PlaybookProofOutcome;
-  /**
-   * On a playbook about a choice, the id of the option this case went with: the one that came out ahead where it
-   * compared them, otherwise the one it used. `outcome` says how that went.
-   */
-  option?: string;
   metric?: string;
   takeaway: string;
   host?: string;
-  /** When the event or test happened (for example "2018"), only when different from source published_at. */
+  /** When it happened, as the source tells it (for example "2018"). The day the source came out is no stand-in. */
   when?: string;
   /** One concrete fact that changes how a reader would use the tactic. Most cases have none. */
   caveat?: string;
@@ -259,7 +243,6 @@ export interface PlaybookProofUpdate {
   product?: string | null;
   host?: string | null;
   outcome?: PlaybookProofOutcome;
-  option?: string | null;
   metric?: string | null;
   takeaway?: string;
   when?: string | null;
@@ -352,8 +335,11 @@ export interface PlaybookSuperseded {
   reason: string;
 }
 
-/** What a linked playbook is to the one that links to it: needed before it, done after it, or another way to do the same job. */
-export type PlaybookLinkRelation = "prerequisite" | "next_step" | "alternative";
+/**
+ * What a linked playbook is to the one that links to it: the other side of a decision, so that a product does one or
+ * the other, another way to do the same job, needed before it, or done after it.
+ */
+export type PlaybookLinkRelation = "either_or" | "alternative" | "prerequisite" | "next_step";
 
 export interface PlaybookRelatedLink {
   id: string;
@@ -410,8 +396,6 @@ export interface PlaybookContent {
   why_it_works_quotes?: PlaybookQuote[];
   /** Optional 2-6 node process/funnel flow diagram rendered when the tactic has a clear multi-stage pipeline. */
   flow?: PlaybookFlowStep[];
-  /** Two or more ways of making the same decision, when the playbook is about a choice. Tactics only. */
-  options?: PlaybookOption[];
   /** Real-world site, rule, or empirical evidence with source quotes. */
   proof: PlaybookProofItem[];
   /** Optional 2-6 row x 2-4 col benchmark or option comparison table when genuine numeric/structured data exists. */
@@ -449,8 +433,6 @@ export interface PlaybookEvolutionPatch {
   append_why_it_works_quotes?: PlaybookQuote[];
   set_why_it_works_quotes?: PlaybookQuote[] | null;
   set_flow?: PlaybookFlowStep[] | null;
-  /** Replaces the options, or clears them (with every case's `option`) with null. */
-  set_options?: PlaybookOption[] | null;
   append_proof?: PlaybookProofItem[];
   set_proof?: PlaybookProofItem[];
   update_proof?: PlaybookProofUpdate[];

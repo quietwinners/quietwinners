@@ -88,10 +88,12 @@ export const PLAYBOOK_OFFICIAL_RELATIONS: readonly PlaybookOfficialRelationKind[
   "duplicates",
 ];
 
+/** In the order readers meet them: what they would do instead first, then what comes before and after. */
 export const PLAYBOOK_LINK_RELATIONS: readonly PlaybookLinkRelation[] = [
+  "either_or",
+  "alternative",
   "prerequisite",
   "next_step",
-  "alternative",
 ];
 
 export const PLAYBOOK_DATA_ORIGINS: readonly PlaybookDataOrigin[] = [

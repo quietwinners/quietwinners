@@ -7804,9 +7804,10 @@
                         "relation": {
                           "type": "string",
                           "enum": [
+                            "either_or",
+                            "alternative",
                             "prerequisite",
-                            "next_step",
-                            "alternative"
+                            "next_step"
                           ]
                         }
                       },
@@ -8021,9 +8022,10 @@
                         "relation": {
                           "type": "string",
                           "enum": [
+                            "either_or",
+                            "alternative",
                             "prerequisite",
-                            "next_step",
-                            "alternative"
+                            "next_step"
                           ]
                         }
                       },
@@ -8300,7 +8302,7 @@
               "default": true
             },
             "include_related": {
-              "description": "Include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), what this one builds on (`relation` `prerequisite`) at the top, then other ways to do the same job (`alternative`). Read them before you advise: one may change how you use this one, and the user should hear of the other ways even when this one suits them. Set `false` for this playbook alone.",
+              "description": "Include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), the other side of the same decision (`relation` `either_or`) at the top, then other ways to do the same job (`alternative`). Read them before you advise: weigh an `either_or` against this one for the user's product, and let the user hear of the other ways even when this one suits them. Set `false` for this playbook alone.",
               "type": "boolean",
               "default": true
             },
@@ -8452,25 +8454,6 @@
                       "items": {
                         "type": "object",
                         "additionalProperties": true
-                      }
-                    },
-                    "options": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "label": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "label"
-                        ],
-                        "additionalProperties": false
                       }
                     },
                     "proof": {
@@ -8920,25 +8903,6 @@
                               "additionalProperties": true
                             }
                           },
-                          "options": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "id": {
-                                  "type": "string"
-                                },
-                                "label": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "id",
-                                "label"
-                              ],
-                              "additionalProperties": false
-                            }
-                          },
                           "proof": {
                             "type": "array",
                             "items": {
@@ -9316,9 +9280,10 @@
                         "relation": {
                           "type": "string",
                           "enum": [
+                            "either_or",
+                            "alternative",
                             "prerequisite",
-                            "next_step",
-                            "alternative"
+                            "next_step"
                           ]
                         },
                         "why": {
@@ -9469,9 +9434,10 @@
                   "relation": {
                     "type": "string",
                     "enum": [
+                      "either_or",
+                      "alternative",
                       "prerequisite",
-                      "next_step",
-                      "alternative"
+                      "next_step"
                     ]
                   },
                   "why": {
@@ -9728,7 +9694,7 @@
               "default": false
             },
             "include_related": {
-              "description": "With `private_playbook_id`, include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), what this one builds on (`relation` `prerequisite`) at the top, then other ways to do the same job (`alternative`). Read them before you advise: one may change how you use this one, and the user should hear of the other ways even when this one suits them. Set `false` for this playbook alone.",
+              "description": "With `private_playbook_id`, include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), the other side of the same decision (`relation` `either_or`) at the top, then other ways to do the same job (`alternative`). Read them before you advise: weigh an `either_or` against this one for the user's product, and let the user hear of the other ways even when this one suits them. Set `false` for this playbook alone.",
               "type": "boolean",
               "default": true
             },
@@ -9923,9 +9889,10 @@
                         "relation": {
                           "type": "string",
                           "enum": [
+                            "either_or",
+                            "alternative",
                             "prerequisite",
-                            "next_step",
-                            "alternative"
+                            "next_step"
                           ]
                         }
                       },
@@ -10282,25 +10249,6 @@
                       "items": {
                         "type": "object",
                         "additionalProperties": true
-                      }
-                    },
-                    "options": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "label": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "label"
-                        ],
-                        "additionalProperties": false
                       }
                     },
                     "proof": {
@@ -10844,25 +10792,6 @@
                               "additionalProperties": true
                             }
                           },
-                          "options": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "id": {
-                                  "type": "string"
-                                },
-                                "label": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "id",
-                                "label"
-                              ],
-                              "additionalProperties": false
-                            }
-                          },
                           "proof": {
                             "type": "array",
                             "items": {
@@ -11033,9 +10962,10 @@
                   "relation": {
                     "type": "string",
                     "enum": [
+                      "either_or",
+                      "alternative",
                       "prerequisite",
-                      "next_step",
-                      "alternative"
+                      "next_step"
                     ]
                   },
                   "why": {
@@ -11308,7 +11238,7 @@
               "maxLength": 80
             },
             "title": {
-              "description": "Display title naming one move (the decision, when the playbook has `options`; the targeted truth on a `claim_check`), drafted freshly from the body. Write it in the language the user is using in this chat. Required for `create`.",
+              "description": "Display title naming one move (the targeted truth on a `claim_check`), drafted freshly from the body. Write it in the language the user is using in this chat. Required for `create`.",
               "type": "string",
               "minLength": 1
             },
@@ -11324,7 +11254,7 @@
               }
             },
             "summary": {
-              "description": "Overall approach and observed result in plain prose. When no result is known, give the approach and who takes it, and do not remark that one is missing. Credit only effects the source credits: where only the timing fits, give the dates and numbers without a remark on the cause. On a `claim_check`, state what is true or what to do instead. Write it in the language the user is using in this chat. Required for `create`.",
+              "description": "What to do and what came of it, in plain prose, without the name of who did it: `content.basis` and the cases say that. When no result is known, only what to do, and do not remark that one is missing. Credit only effects the source credits: where only the timing fits, give the dates and numbers without a remark on the cause. On a `claim_check`, state what is true or what to do instead. Write it in the language the user is using in this chat. Required for `create`.",
               "type": "string",
               "minLength": 1
             },
@@ -11432,7 +11362,7 @@
                       ]
                     },
                     "time_to_results": {
-                      "description": "Time until meaningful results appear: `short_term` (under 2 weeks), `mid_term` (2 weeks to 3 months), or `long_term` (over 3 months).",
+                      "description": "Time until meaningful results appear: `short_term` (under 2 weeks), `mid_term` (2 weeks to 3 months), or `long_term` (over 3 months). Null on an `idea`: nobody has seen results yet.",
                       "type": [
                         "string",
                         "null"
@@ -11452,7 +11382,7 @@
                   "type": "object",
                   "properties": {
                     "best_for": {
-                      "description": "One sentence naming the products and the situation it suits, with a few words on why where readers would not see it themselves (or who tends to hold the belief on a `claim_check`). On a playbook with `options`, who faces the decision.",
+                      "description": "One sentence naming the products and the situation it suits, with a few words on why where readers would not see it themselves and `content.why_it_works` does not say it (or who tends to hold the belief on a `claim_check`).",
                       "type": "string"
                     },
                     "skip_if": {
@@ -11469,11 +11399,11 @@
                   "additionalProperties": false
                 },
                 "basis": {
-                  "description": "Where the evidence comes from, in one sentence that readers see next to the status, with a verb and names: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.` With no number of its own: who does it. On an `idea`: who suggested it. When products went different ways: how many went which. Write it from `proof` and `sources` once they are done, leave out what they do not say, keep the result itself in `summary`, and never remark on how good the evidence is. Up to 300 characters.",
+                  "description": "Where the evidence comes from, in one short sentence that readers see next to the status, with a verb: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.` With no number of its own: who does it, or did. On an `idea`: who suggested it. With three or more cases, tell of them as a whole, such as `Five apps tried it, and it went both ways.` Call a platform's rule or a study what it is, not a product that does this. The year an article came out is when something was published, not when it was done. Write it from `proof` and `sources` once they are done, leave out what they do not say, keep the result itself in `summary`, and never remark on how good the evidence is. Up to 300 characters, and far fewer in most entries.",
                   "type": "string"
                 },
                 "why_it_works": {
-                  "description": "Only the reason the source itself gives. Omit when the source does not explain why. Goes with `why_it_works_quotes`.",
+                  "description": "Only the reason the source itself gives, and only when readers would not see it themselves and `best_for` does not already say it. Goes with `why_it_works_quotes`.",
                   "type": "array",
                   "items": {
                     "type": "string"
@@ -11531,36 +11461,14 @@
                     "additionalProperties": false
                   }
                 },
-                "options": {
-                  "description": "Only when the playbook is about one choice and its ways cannot be done at the same time, such as asking for payment before or after the first use: the ways of making it, usually two or three. Each case then names the one it went with in `option`. Leave it out of every other playbook.",
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "description": "Short key for the option (before or after, say) that cases name in `option`.",
-                        "type": "string"
-                      },
-                      "label": {
-                        "description": "The option in a few words, as readers see it.",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "label"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
                 "proof": {
-                  "description": "Real-world sites, cases, or studies observed, whichever way they turned out. Each row should stand alone. Quote every public page it draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`. A `proven` `tactic` needs at least one row with either, unless `my_notes.runs` supplies own-run evidence; without any row, the entry is an `idea`.",
+                  "description": "Real-world sites, cases, or studies observed, whichever way they turned out. What someone only advises is no case: say who in `basis`. Each row should stand alone. Quote every public page it draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`. A `proven` `tactic` needs at least one row with either, unless `my_notes.runs` supplies own-run evidence; without any row, the entry is an `idea`, and an `idea` has none.",
                   "type": "array",
                   "items": {
                     "type": "object",
                     "properties": {
                       "subject": {
-                        "description": "Observed site, product, or study name.",
+                        "description": "The name alone, such as `Example Ski`. What it is goes in `product`; what it did, and who reported it, in `takeaway`. When the source names nobody, say what it was, such as `A furniture shop`.",
                         "type": "string"
                       },
                       "product": {
@@ -11578,13 +11486,6 @@
                           "mixed",
                           "cautionary",
                           "reference"
-                        ]
-                      },
-                      "option": {
-                        "description": "On a playbook with `options`: the `id` of the one this case went with. Where it compared them, that is the one that came out ahead, and a product that tried one and went back compared them too. Otherwise it is the one it uses or tried. `outcome` says how it went with that option: `positive` for a good result, whether or not they were compared; `reference` when it is only in use; `cautionary` when it went wrong. Leave it out when it compared them and none did better (`mixed`), or when it is about none of them, such as a platform's rule.",
-                        "type": [
-                          "string",
-                          "null"
                         ]
                       },
                       "metric": {
@@ -11606,7 +11507,7 @@
                         ]
                       },
                       "when": {
-                        "description": "Only when the event date differs from the source's `published_at`.",
+                        "description": "When it happened, as the source tells it, such as `2021` or `2021-03`. Leave it out when the source does not say: the page then shows no year, since the day an article came out is not when the thing was done.",
                         "type": [
                           "string",
                           "null"
@@ -11681,7 +11582,7 @@
                   }
                 },
                 "comparison_table": {
-                  "description": "Optional table for benchmarks, tiers, or trade-offs from sources. A phone fits about 4 columns; leave out rows that do not help the reader decide. Use it whenever one case, main or supporting, holds three or more pairs of numbers (before and after, version A and B, a site and its industry average; prices and terms count) or compares three or more options on two or more metrics; `summary` and `proof` then name only the headline pair. Skip it for one or two pairs, or for lifts with no baseline, except on a playbook with `options`, where each product with a result gets a row.",
+                  "description": "Optional table for benchmarks, tiers, or trade-offs from sources. A phone fits about 4 columns; leave out rows that do not help the reader decide. Use it whenever one case, main or supporting, holds three or more pairs of numbers (before and after, version A and B, a site and its industry average; prices and terms count) or compares three or more options on two or more metrics; `summary` and `proof` then name only the headline pair. Skip it for one or two pairs, or for lifts with no baseline.",
                   "type": "object",
                   "properties": {
                     "caption": {
@@ -12147,16 +12048,17 @@
                         "type": "string"
                       },
                       "why": {
-                        "description": "How the linked playbook relates to this one. With a `relation`, readers see it under the title: on an `alternative`, how that way differs and when it is the better pick; on the others, what the one needs from the other.",
+                        "description": "How the linked playbook relates to this one. With a `relation`, readers see it under the title: on an `either_or`, which products should pick that one; on an `alternative`, how that way differs and when it is the better pick; on the others, what the one needs from the other.",
                         "type": "string"
                       },
                       "relation": {
-                        "description": "What the linked playbook is to this one, when one of these fits: `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). With a `prerequisite`, say in `content.how_to.prerequisites` what this one needs from it. That one came earlier somewhere is no reason for `prerequisite`. Leave it out of any other link. The linked playbook gets the matching link back: `alternative` on both, `next_step` opposite `prerequisite`.",
+                        "description": "What the linked playbook is to this one, when one of these fits: `either_or` (the other side of the same decision: a product can do only one of the two), `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). With a `prerequisite`, say in `content.how_to.prerequisites` what this one needs from it. That one came earlier somewhere is no reason for `prerequisite`. Leave it out of any other link. The linked playbook gets the matching link back: the same on both for `either_or` and `alternative`, `next_step` opposite `prerequisite`.",
                         "type": "string",
                         "enum": [
+                          "either_or",
+                          "alternative",
                           "prerequisite",
-                          "next_step",
-                          "alternative"
+                          "next_step"
                         ]
                       }
                     },
@@ -13391,7 +13293,7 @@
               }
             },
             "summary": {
-              "description": "Optional updated plain-prose summary without raw source URLs. Write it in the language the playbook is already in; for a new fork, in the language the user is using in this chat.",
+              "description": "Optional updated plain-prose summary: what to do and what came of it, without the name of who did it and without raw source URLs. Write it in the language the playbook is already in; for a new fork, in the language the user is using in this chat.",
               "type": "string",
               "minLength": 1
             },
@@ -13540,7 +13442,7 @@
                   "type": "string"
                 },
                 "why_it_works": {
-                  "description": "Only the reason the source itself gives. Omit when the source does not explain why. Goes with `why_it_works_quotes`.",
+                  "description": "Only the reason the source itself gives, when `best_for` does not already say it. Goes with `why_it_works_quotes`.",
                   "type": "array",
                   "items": {
                     "type": "string"
@@ -13598,28 +13500,6 @@
                     "additionalProperties": false
                   }
                 },
-                "options": {
-                  "description": "Only on a playbook about one choice: the ways of making it that cannot be done at the same time.",
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "description": "Short key that cases name in `option`.",
-                        "type": "string"
-                      },
-                      "label": {
-                        "description": "The option in a few words, as readers see it.",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "label"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
                 "proof": {
                   "description": "Real-world proof rows. Quote every public page a row draws on (`quotes`, from `sources`), and name the research behind the rest in `data_sources`.",
                   "type": "array",
@@ -13627,7 +13507,7 @@
                     "type": "object",
                     "properties": {
                       "subject": {
-                        "description": "Site, product, or study.",
+                        "description": "The name alone, such as `Example Ski`: what it is goes in `product`, and the rest in `takeaway`.",
                         "type": "string"
                       },
                       "product": {
@@ -13645,13 +13525,6 @@
                           "mixed",
                           "cautionary",
                           "reference"
-                        ]
-                      },
-                      "option": {
-                        "description": "On a playbook with `options`: the `id` of the one this case went with, which is the one that came out ahead where it compared them and otherwise the one it used or tried. `outcome` says how that went. Leave it out when it compared them and none did better, or when it is about none of them, such as a platform's rule.",
-                        "type": [
-                          "string",
-                          "null"
                         ]
                       },
                       "metric": {
@@ -13673,7 +13546,7 @@
                         ]
                       },
                       "when": {
-                        "description": "If event date differs from source `published_at`.",
+                        "description": "When it happened, as the source tells it; left out when the source does not say.",
                         "type": [
                           "string",
                           "null"
@@ -14214,16 +14087,17 @@
                         "type": "string"
                       },
                       "why": {
-                        "description": "How the linked playbook relates to this one. With a `relation`, readers see it under the title: on an `alternative`, how that way differs and when it is the better pick; on the others, what the one needs from the other.",
+                        "description": "How the linked playbook relates to this one. With a `relation`, readers see it under the title: on an `either_or`, which products should pick that one; on an `alternative`, how that way differs and when it is the better pick; on the others, what the one needs from the other.",
                         "type": "string"
                       },
                       "relation": {
-                        "description": "What the linked playbook is to this one, when one of these fits: `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). With a `prerequisite`, say in `content.how_to.prerequisites` what this one needs from it. That one came earlier somewhere is no reason for `prerequisite`. Leave it out of any other link. The linked playbook gets the matching link back: `alternative` on both, `next_step` opposite `prerequisite`.",
+                        "description": "What the linked playbook is to this one, when one of these fits: `either_or` (the other side of the same decision: a product can do only one of the two), `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). With a `prerequisite`, say in `content.how_to.prerequisites` what this one needs from it. That one came earlier somewhere is no reason for `prerequisite`. Leave it out of any other link. The linked playbook gets the matching link back: the same on both for `either_or` and `alternative`, `next_step` opposite `prerequisite`.",
                         "type": "string",
                         "enum": [
+                          "either_or",
+                          "alternative",
                           "prerequisite",
-                          "next_step",
-                          "alternative"
+                          "next_step"
                         ]
                       }
                     },
@@ -14292,7 +14166,7 @@
               ]
             },
             "change_type": {
-              "description": "How the edit alters meaning, setting `version_label`: `wording` (keeps label), `addition` (new evidence, examples or steps, one more option on a playbook about a choice, or a result from another product, good or bad; bumps minor, e.g. 2.1 to 2.2), `correction` (an earlier point does not hold where it was said to hold) or `scope` (who it fits changed, also when it becomes a playbook about a choice; both bump major, e.g. 2.1 to 3.0). Required for `evolve` (except `CHECK`) and `fork`.",
+              "description": "How the edit alters meaning, setting `version_label`: `wording` (keeps label), `addition` (new evidence, examples or steps, or a result from another product, good or bad; bumps minor, e.g. 2.1 to 2.2), `correction` (an earlier point does not hold where it was said to hold) or `scope` (who it fits changed; both bump major, e.g. 2.1 to 3.0). Required for `evolve` (except `CHECK`) and `fork`.",
               "type": "string",
               "enum": [
                 "wording",
@@ -14412,7 +14286,7 @@
                   "additionalProperties": false
                 },
                 "set_basis": {
-                  "description": "New `basis` sentence, or null to clear it. When the cases, options or sources behind it change, send it in the same call. Written like `content.basis`.",
+                  "description": "New `basis` sentence, or null to clear it. When the cases or sources behind it change, send it in the same call. Written like `content.basis`.",
                   "type": [
                     "string",
                     "null"
@@ -14513,29 +14387,6 @@
                     "additionalProperties": false
                   }
                 },
-                "set_options": {
-                  "description": "Replacement list of options, or null to remove them along with every case's `option`. Mark the cases already listed with `update_proof` in the same call. Same fields as `content.options`.",
-                  "type": [
-                    "array",
-                    "null"
-                  ],
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string"
-                      },
-                      "label": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "label"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
                 "append_proof": {
                   "description": "Cases to add to `proof`. Same fields as `content.proof`.",
                   "type": "array",
@@ -14558,12 +14409,6 @@
                           "mixed",
                           "cautionary",
                           "reference"
-                        ]
-                      },
-                      "option": {
-                        "type": [
-                          "string",
-                          "null"
                         ]
                       },
                       "metric": {
@@ -14670,12 +14515,6 @@
                           "mixed",
                           "cautionary",
                           "reference"
-                        ]
-                      },
-                      "option": {
-                        "type": [
-                          "string",
-                          "null"
                         ]
                       },
                       "metric": {
@@ -14793,12 +14632,6 @@
                           "mixed",
                           "cautionary",
                           "reference"
-                        ]
-                      },
-                      "option": {
-                        "type": [
-                          "string",
-                          "null"
                         ]
                       },
                       "metric": {
@@ -15487,9 +15320,10 @@
                       "relation": {
                         "type": "string",
                         "enum": [
+                          "either_or",
+                          "alternative",
                           "prerequisite",
-                          "next_step",
-                          "alternative"
+                          "next_step"
                         ]
                       }
                     },
@@ -15515,9 +15349,10 @@
                       "relation": {
                         "type": "string",
                         "enum": [
+                          "either_or",
+                          "alternative",
                           "prerequisite",
-                          "next_step",
-                          "alternative"
+                          "next_step"
                         ]
                       }
                     },
@@ -17053,7 +16888,7 @@
                   "additionalProperties": false
                 },
                 "set_basis": {
-                  "description": "The sentence readers see next to the status, on where the evidence comes from: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.`; or who does it, or who suggested it; and, when products went different ways, how many went which. Write it when the draft has none, and again when a fix changes what it tells. Nothing on how good the evidence is.",
+                  "description": "The sentence readers see next to the status, on where the evidence comes from: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.`; or who does it, or who suggested it; with three or more cases, what they come to as a whole. Write it when the draft has none, and again when a fix changes what it tells. Nothing on how good the evidence is.",
                   "type": [
                     "string",
                     "null"
@@ -17123,31 +16958,6 @@
                     "additionalProperties": false
                   }
                 },
-                "set_options": {
-                  "description": "Corrected list of options, on a playbook about one choice, or null to remove them along with every case's `option`.",
-                  "type": [
-                    "array",
-                    "null"
-                  ],
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "description": "Short key that cases name in `option`. Keep the ids the draft has.",
-                        "type": "string"
-                      },
-                      "label": {
-                        "description": "The option in a few words, as readers see it.",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "label"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
                 "set_proof": {
                   "description": "Replacement list of proof rows (cannot combine with `update_proof`).",
                   "type": "array",
@@ -17155,7 +16965,7 @@
                     "type": "object",
                     "properties": {
                       "subject": {
-                        "description": "Site, product, or study.",
+                        "description": "The name alone, such as `Example Ski`: what it is goes in `product`, and the rest in `takeaway`.",
                         "type": "string"
                       },
                       "product": {
@@ -17173,13 +16983,6 @@
                           "mixed",
                           "cautionary",
                           "reference"
-                        ]
-                      },
-                      "option": {
-                        "description": "Only on a playbook with `options`: the `id` of the one this case went with, which is the one that came out ahead where it compared them and otherwise the one it used or tried. Leave it out when it compared them and none did better, or when it is about none of them, such as a platform's rule.",
-                        "type": [
-                          "string",
-                          "null"
                         ]
                       },
                       "metric": {
@@ -17201,7 +17004,7 @@
                         ]
                       },
                       "when": {
-                        "description": "If event date differs from source `published_at`.",
+                        "description": "When it happened, as the source tells it; left out when the source does not say. The day the article came out is no stand-in.",
                         "type": [
                           "string",
                           "null"
@@ -17308,12 +17111,6 @@
                           "mixed",
                           "cautionary",
                           "reference"
-                        ]
-                      },
-                      "option": {
-                        "type": [
-                          "string",
-                          "null"
                         ]
                       },
                       "metric": {
@@ -17900,16 +17697,17 @@
                         "type": "string"
                       },
                       "why": {
-                        "description": "Readers see it under the title. On an `alternative`: how that way differs, and when it is the better pick. On the others: what the one needs from the other. It replaces the reason given before.",
+                        "description": "Readers see it under the title. On an `either_or`: which products should pick that one. On an `alternative`: how that way differs, and when it is the better pick. On the others: what the one needs from the other. It replaces the reason given before.",
                         "type": "string"
                       },
                       "relation": {
-                        "description": "`alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it: say what it needs from there in `patch.set_prerequisites`), or `next_step` (it starts from what this one brings about). That one came earlier is no reason for `prerequisite`.",
+                        "description": "`either_or` (the other side of the same decision: a product can do only one of the two), `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it: say what it needs from there in `patch.set_prerequisites`), or `next_step` (it starts from what this one brings about). That one came earlier is no reason for `prerequisite`.",
                         "type": "string",
                         "enum": [
+                          "either_or",
+                          "alternative",
                           "prerequisite",
-                          "next_step",
-                          "alternative"
+                          "next_step"
                         ]
                       }
                     },
@@ -18379,25 +18177,6 @@
                                 "items": {
                                   "type": "object",
                                   "additionalProperties": true
-                                }
-                              },
-                              "options": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "properties": {
-                                    "id": {
-                                      "type": "string"
-                                    },
-                                    "label": {
-                                      "type": "string"
-                                    }
-                                  },
-                                  "required": [
-                                    "id",
-                                    "label"
-                                  ],
-                                  "additionalProperties": false
                                 }
                               },
                               "proof": {

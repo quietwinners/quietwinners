@@ -4,14 +4,17 @@ Readers want to know what someone else's result is worth on their own product. `
 
 ## `basis`: where the evidence comes from
 
-Readers see this sentence next to the status. It tells them who tried the move, on what product, how it was measured and in which year, so that they can judge how close that is to their own case. Write one full sentence, and leave out a year or a product the source does not give.
+Readers see this sentence next to the status. It tells them who tried the move, on what product, how it was measured and in which year, so that they can judge how close that is to their own case. Write one short sentence, and leave out a year or a product the source does not give. The year an article came out is when something was published, not when it was done.
 
 | What is on record | Avoid | Write instead |
 |---|---|---|
 | A test on one product | `Backed by real measured results.` It fits any entry | `Example Ski, a ski tracking app, ran a controlled test in 2021.` |
 | Numbers someone published | `Example Calc raised sign-ups by 34%.` The result is in `summary` | `Example Calc, a freelance invoicing app, reported its own before-and-after numbers in 2026.` |
 | Real sites, with no number of this move's own | `Only two small apps do it, so results may vary.` It rates the evidence | `Example Puzzle, a daily word game, and Example Forms, a form builder, both do this.` |
-| Products that went different ways | `Results were mixed.` | `Three apps tried it: two gained subscribers, and a photo app lost some.` |
+| Two products that went different ways | `Results were mixed.` | `A word game gained subscribers from it, and a photo editor lost some.` |
+| Three or more cases | `A ski tracker and a word game gained, a photo editor lost ratings, an email client saw no difference, and a notes app only does it.` It recites the cases | `Five apps tried it, and it went both ways.` |
+| Done long ago, told later | `Example Cards did this in 2026.` That is when the interview came out | `The founder of Example Cards, a bingo card maker, told of it in a 2026 interview.` |
+| A platform's rule, or a study | `Example Store and Example Lab both do this.` Neither is a product that does it | `Example Store's own rules say so, and a 2025 study of 400 shops looked at it.` |
 | An `idea` | `Suggested by several experts.` | `Ann Lee suggested it in her newsletter in 2026.` |
 | A `claim_check` | `App store rules, controlled test, 2026` A list is no sentence | `The app store's own rules say so, and Example App saw it in a test in 2026.` |
 
@@ -19,7 +22,7 @@ Readers see this sentence next to the status. It tells them who tried the move, 
 
 The cases show where the move was tried. These two say where else it works and where it does not, so they may reach further than the cases. What was seen stays in `proof` and `basis`: never tell a judgment as something a product did.
 
-Before you write them, think the move through from first principles: what makes it work, and for which products is that missing, or turned around? Draw on the cases (what the product is, how it charges, what people had just done) and on what is commonly known about how such things work, such as that ads are sold at auction. Bring in no number, and no fact about a product, that the sources do not give. Then write down where that led you, not how you got there. Add a few words on why where readers would not see it themselves.
+Before you write them, think the move through from first principles: what makes it work, and for which products is that missing, or turned around? Draw on the cases (what the product is, how it charges, what people had just done) and on what is commonly known about how such things work, such as that ads are sold at auction. Bring in no number, and no fact about a product, that the sources do not give. Then write down where that led you, not how you got there. Add a few words on why where readers would not see it themselves, unless `why_it_works` already says it: one of the two is enough.
 
 - **`best_for`**: the products and the situation the move suits, in one sentence.
 - **`skip_if`**: the products it does nothing for or works against, and what happens there. Write it only when there are such products, and leave the field out when there are none.
@@ -41,14 +44,14 @@ Asking on the cancel page why people leave is a move with nothing more to say: `
 
 | What you know | Where it goes |
 |---|---|
-| Why it works, as the source tells it | `why_it_works`, with its quote. What you work out yourself shows only in what `best_for` and `skip_if` say |
+| Why it works, as the source tells it, where `best_for` does not already say it | `why_it_works`, with its quote. What you work out yourself shows only in what `best_for` and `skip_if` say |
 | Nobody can start without it, such as an account, a permission, or customers to ask | `how_to.prerequisites`, as a state readers can hold their own product against: `Steady traffic from search every month`, not `Do SEO first` |
 | It can be done, but does nothing or backfires | `skip_if` |
 | What goes wrong along the way | the `caution` of that step |
 | Something special about one case, such as a price cut the same week | the `caveat` of that case: it is a fact, with its quote |
 | It went the other way for someone | one more case in `proof`, with its `product` and its own `outcome` |
 | Someone argues against it, with nothing tried | `objections`: who says it, what they say, and their own words. Where you can tell for which products they are right, that is in `best_for` and `skip_if` |
-| Another move does the same job | a link in `related`, as an `alternative` ([playbook-rubric.md](playbook-rubric.md) §2) |
-| Which option suits whom, on a playbook about a choice | the first step, and the overview does not repeat it ([choice-playbooks.md](choice-playbooks.md)) |
+| Another way of making the same decision, or another move that does the same job | a playbook of its own, linked as `either_or` or `alternative` ([playbook-rubric.md](playbook-rubric.md) §2) |
+| Someone only advises it, and nobody is named who did it | `basis`, on an `idea`: it is no case |
 
 A `claim_check` has no `skip_if`, and its `best_for` names who tends to make the mistake.

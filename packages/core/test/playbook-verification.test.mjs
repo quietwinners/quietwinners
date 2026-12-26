@@ -807,11 +807,8 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     assert.match(skillMd, /Clients with generic subagents|generic subagents.*Antigravity/i);
 
     // 6. Splitting rule (item #5) and same-source split linking rule in rubric & SKILL.md. Ways that cannot be
-    // done at the same time are one decision, so they share an entry.
-    for (const text of [rubricMd, skillMd]) {
-      assert.match(text, /do both at the same time/i);
-      assert.match(text, /choice-playbooks\.md/);
-    }
+    // done at the same time are entries of their own, each linked to the other.
+    for (const text of [rubricMd, skillMd]) assert.match(text, /cannot be done at the same time[^.]*`either_or`/i);
     assert.match(rubricMd, /would a builder adopt just one of them/i);
     assert.match(rubricMd, /can its effect be observed separately/i);
     assert.match(rubricMd, /guest checkout.*removing optional form fields.*showing total cost/i);
@@ -832,17 +829,21 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     // and substitutes concrete cases (such as monthly and annual billing) into formulas in q4.
     const q4 = PLAYBOOK_REVIEW_CHECKLIST.questions.find((q) => q.question === "q4");
     assert.ok(q4);
-    // 9. No claim reaches further than the cases (q1), and every case says what product and option it speaks for (q2).
+    // 9. No claim reaches further than the cases (q1), and every case says who, what product and when (q2).
     const promptOf = (id) => PLAYBOOK_REVIEW_CHECKLIST.questions.find((q) => q.question === id).prompt;
     assert.match(promptOf("q1"), /reach further than the cases/i);
-    // On a choice, the step that tells which option suits a product is not taken out as something the source never said.
-    assert.match(promptOf("q1"), /On a playbook with options, .* leave them in/i);
-    assert.match(promptOf("q2"), /product.*On a playbook with options, does each case's option.*none ahead.*has no option: leave it that way/i);
-    assert.match(reviewerBriefMd, /`title` and `summary` that reach no further than the cases.*are our own reading.*\(`q1`\).*only on a playbook with `options`, an `option`.*has no `option`, so leave it that way.*\(`q2`\)/i);
+    assert.match(promptOf("q1"), /Does the summary name a company or a person\?/i);
+    // The day an article came out is no year for a case, and advice nobody followed is no case.
+    assert.match(promptOf("q2"), /subject the name alone.*when the time it happened, not the day the article came out.*An idea has no cases.*patch\.set_proof \[\]/i);
+    assert.match(reviewerBriefMd, /`title` and `summary` that reach no further than the cases.*names no company or person \(`q1`\).*a `when` where the source says when it happened, never the day the article came out.*an `idea` has no cases.*\(`q2`\)/i);
+    // However old the source, the question is whether a builder can still do it (q5).
+    assert.match(promptOf("q5"), /Can a builder still do this today, however old the source\?/i);
+    assert.match(reviewerBriefMd, /whether a builder can still do this today, however old the source/i);
+    assert.match(rubricMd, /age alone is no reason to skip/i);
     // The sentence readers see next to the status is read against the cases too (q2), and written when there is none.
-    assert.match(promptOf("q2"), /Does basis, .* tell of the same products as the cases.*how many went which way.*Write it when the draft has none/i);
-    assert.match(reviewerBriefMd, /`basis`, .*tells of the same products as the cases.*write it when the draft has none.*`patch\.set_basis` \(`q2`\)/i);
-    assert.match(PLAYBOOK_REVIEW_CHECKLIST.method.join(" "), /filled in when the draft lacks them: a case's product.*and basis\./i);
+    assert.match(promptOf("q2"), /Does basis, .* tell who tried it, on what product.*three or more cases as a whole.*Write it when the draft has none/i);
+    assert.match(reviewerBriefMd, /`basis`, .*tells who tried it, on what product.*three or more cases as a whole.*write it when the draft has none.*`patch\.set_basis` \(`q2`\)/i);
+    assert.match(PLAYBOOK_REVIEW_CHECKLIST.method.join(" "), /filled in when the draft lacks them: a case's product and when it happened.*and basis\./i);
     // Which products a tactic suits is a judgment (q1): it stays though no source says it, unless it goes against
     // one, and gains what is plainly missing, but never a line for the sake of having one.
     assert.match(promptOf("q1"), /best_for and skip_if are a judgment, not evidence.*never take a point out or weaken it because no source says it.*go against the source or a case.*as something a product did.*plainly turns around.*Add it.*Take out a line that would fit any playbook or only turns best_for around, and add none/i);

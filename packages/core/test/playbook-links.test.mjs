@@ -43,19 +43,19 @@ describe("links between playbooks", () => {
     }
   });
 
-  it("reads what comes first at the top, then other ways and what follows, then the rest as they were added", () => {
-    const related = [link("late"), link("next", "next_step"), link("plain"), link("other", "alternative"), link("first", "prerequisite")];
+  it("reads the other side of the decision first, then other ways, what comes before and what follows, then the rest as they were added", () => {
+    const related = [link("late"), link("next", "next_step"), link("plain"), link("first", "prerequisite"), link("other", "alternative"), link("instead", "either_or")];
     const ids = (links) => links.map((item) => item.id);
-    assert.deepEqual(ids(playbookLinks({ related })), ["first", "other", "next", "late", "plain"]);
-    assert.deepEqual(ids(related), ["late", "next", "plain", "other", "first"], "the entry itself stays as it is");
+    assert.deepEqual(ids(playbookLinks({ related })), ["instead", "other", "first", "next", "late", "plain"]);
+    assert.deepEqual(ids(related), ["late", "next", "plain", "first", "other", "instead"], "the entry itself stays as it is");
     const meta = extractPlaybookContentMeta(entry(related));
-    assert.deepEqual([ids(meta.links), meta.related_ids], [["first", "other", "next", "late", "plain"], ids(related)]);
-    // Only three fit next to a listed one, so the ones to do first are never the ones left out
+    assert.deepEqual([ids(meta.links), meta.related_ids], [["instead", "other", "first", "next", "late", "plain"], ids(related)]);
+    // Only three fit next to a listed one, so the other side of the decision is never the one left out
     const titles = new Map(ids(related).map((id) => [id, `About ${id}`]));
     assert.deepEqual(playbookSeeAlso(meta.links, titles), [
-      { id: "first", relation: "prerequisite", title: "About first" },
+      { id: "instead", relation: "either_or", title: "About instead" },
       { id: "other", relation: "alternative", title: "About other" },
-      { id: "next", relation: "next_step", title: "About next" },
+      { id: "first", relation: "prerequisite", title: "About first" },
     ]);
   });
 
@@ -85,10 +85,11 @@ describe("links between playbooks", () => {
   it("says it in the text of the page, and leaves the text of old links alone", () => {
     const lines = (related) => renderPlaybookMarkdown("Ask", "Ask later.", check(related).content).split("\n").filter((line) => line.startsWith("- `"));
     assert.deepEqual(lines([link("a"), link("b")]), ["- `a`: Why a.", "- `b`: Why b."]);
-    assert.deepEqual(lines([link("a"), link("b", "next_step"), link("c", "prerequisite"), link("d", "alternative")]), [
-      "- `c` (do this first): Why c.",
+    assert.deepEqual(lines([link("a"), link("b", "next_step"), link("c", "prerequisite"), link("d", "alternative"), link("e", "either_or")]), [
+      "- `e` (one or the other): Why e.",
       "- `d` (another way): Why d.",
-      "- `b` (do this next): Why b.",
+      "- `c` (needed first): Why c.",
+      "- `b` (can follow): Why b.",
       "- `a`: Why a.",
     ]);
   });

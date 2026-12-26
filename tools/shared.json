@@ -383,22 +383,12 @@
       "required": ["columns", "rows"],
       "additionalProperties": false
     },
-    "playbook_option": {
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "label": { "type": "string" }
-      },
-      "required": ["id", "label"],
-      "additionalProperties": false
-    },
     "playbook_proof_item": {
       "type": "object",
       "properties": {
         "subject": { "type": "string" },
         "product": { "type": ["string", "null"] },
         "outcome": { "$ref": "#/$defs/playbook_proof_outcome" },
-        "option": { "type": ["string", "null"] },
         "metric": { "type": ["string", "null"] },
         "takeaway": { "type": "string" },
         "site": { "type": ["string", "null"] },
@@ -620,7 +610,7 @@
     },
     "playbook_link_relation": {
       "type": "string",
-      "enum": ["prerequisite", "next_step", "alternative"]
+      "enum": ["either_or", "alternative", "prerequisite", "next_step"]
     },
     "playbook_related_link": {
       "type": "object",
@@ -683,10 +673,6 @@
           "type": "array",
           "minItems": 2,
           "items": { "$ref": "#/$defs/playbook_flow_step" }
-        },
-        "options": {
-          "type": "array",
-          "items": { "$ref": "#/$defs/playbook_option" }
         },
         "proof": {
           "type": "array",
@@ -757,10 +743,6 @@
         "flow": {
           "type": "array",
           "items": { "type": "object", "additionalProperties": true }
-        },
-        "options": {
-          "type": "array",
-          "items": { "$ref": "#/$defs/playbook_option" }
         },
         "proof": {
           "type": "array",
@@ -868,10 +850,6 @@
           "type": ["array", "null"],
           "items": { "$ref": "#/$defs/playbook_flow_step" }
         },
-        "set_options": {
-          "type": ["array", "null"],
-          "items": { "$ref": "#/$defs/playbook_option" }
-        },
         "append_proof": { "type": "array", "items": { "$ref": "#/$defs/playbook_proof_item" } },
         "set_proof": { "type": "array", "items": { "$ref": "#/$defs/playbook_proof_item" } },
         "update_proof": {
@@ -884,7 +862,6 @@
               "product": { "type": ["string", "null"] },
               "site": { "type": ["string", "null"] },
               "outcome": { "$ref": "#/$defs/playbook_proof_outcome" },
-              "option": { "type": ["string", "null"] },
               "metric": { "type": ["string", "null"] },
               "takeaway": { "type": "string" },
               "when": { "type": ["string", "null"] },

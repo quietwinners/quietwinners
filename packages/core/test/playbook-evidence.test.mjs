@@ -1,7 +1,6 @@
 // Where a playbook's evidence comes from, in the sentence its author writes (`basis`), what product a case is about
-// and which option of a choice it went with, and who argues against the playbook.
+// and when it happened, and who argues against the playbook.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 
 import {
@@ -49,15 +48,11 @@ const entry = (over = {}) => ({
   history: [{ at: "2026-12-01", action: "NEW", summary: "Created." }],
   ...over,
 });
-const choice = (over = {}) =>
+const twoCases = (over = {}) =>
   entry({
-    options: [
-      { id: "before", label: "Ask before the first win" },
-      { id: "after", label: "Ask after it" },
-    ],
     proof: [
-      aCase("Example Ski", { product: "ski tracking app", option: "before" }),
-      aCase("Example Puzzle", { product: "daily word game", option: "after", quotes: quote("R2") }),
+      aCase("Example Ski", { product: "ski tracking app" }),
+      aCase("Example Puzzle", { product: "daily word game", when: "2018", quotes: quote("R2") }),
     ],
     sources: [source("R1", { origin: "controlled_test" }), source("R2", { published_at: "2019-02-10" })],
     ...over,
@@ -111,12 +106,10 @@ describe("the sentence on where the evidence comes from", () => {
     assert.deepEqual(reminders(check(replaced)), []);
   });
 
-  test("is needed in the public library, where one word on its own tells a reader little", () => {
-    assert.deepEqual(errors(entry(), "public"), ["MISSING_BASIS content.basis"]);
-    assert.deepEqual(errors(entry({ basis: BASIS }), "public"), []);
-    // A replaced entry says so instead
-    const replaced = entry({ knowledge_status: "superseded", superseded: { at: "2026-12-20", reason: "A newer one covers it." } });
-    assert.deepEqual(errors(replaced, "public"), []);
+  test("is asked for in the public library as well, and holds no entry back", () => {
+    const res = check(entry(), { scope: "public" });
+    assert.deepEqual([errors(entry(), "public"), reminders(res)], [[], ["MISSING_BASIS"]]);
+    assert.deepEqual(reminders(check(entry({ basis: BASIS }), { scope: "public" })), []);
   });
 
   test("can be changed or cleared in place", () => {
@@ -127,17 +120,17 @@ describe("the sentence on where the evidence comes from", () => {
   });
 
   test("an edit that changes what it tells gets a reminder, unless the sentence changed with it", () => {
-    const before = choice({ basis: "Example Ski ran a test in 2021, and Example Puzzle reported its own numbers in 2019." });
+    const before = twoCases({ basis: "Example Ski ran a test in 2021, and Example Puzzle reported its own numbers in 2019." });
     const after = (patch, content = before) => {
       const res = applyPlaybookEvolutionPatch(content, patch, { action: "REINFORCE", changeReason: "Added what a new source found.", todayIso: "2026-12-26" });
       assert.equal(res.ok, true, JSON.stringify(res.issues));
       return reminders(check(res.content, { previousContent: content }));
     };
     const STALE = ["BASIS_NOT_UPDATED"];
-    assert.deepEqual(after({ append_proof: [aCase("Example Photo", { option: "after" })] }), STALE);
+    assert.deepEqual(after({ append_proof: [aCase("Example Photo")] }), STALE);
     assert.deepEqual(after({ update_proof: [{ index: 1, outcome: "cautionary" }] }), STALE);
     assert.deepEqual(after({ update_proof: [{ index: 0, product: "ski app" }] }), STALE);
-    assert.deepEqual(after({ update_proof: [{ index: 0, option: "after" }] }), STALE);
+    assert.deepEqual(after({ update_proof: [{ index: 0, when: "2020-11" }] }), STALE);
     assert.deepEqual(after({ update_sources: [{ ref: "R1", origin: "author_claim" }] }), STALE);
     assert.deepEqual(after({ update_sources: [{ ref: "R1", published_at: "2022-01-05" }] }), STALE);
     assert.deepEqual(after({ knowledge_status: "has_cases" }), STALE);
@@ -152,140 +145,56 @@ describe("the sentence on where the evidence comes from", () => {
     assert.deepEqual(after({ append_sources: [ben], append_objections: [{ by: "Ben", says: "It does not help.", quotes: quote("R2") }] }, idea), []);
 
     // Changed together, or an edit to anything else
-    assert.deepEqual(after({ append_proof: [aCase("Example Photo", { option: "after" })], set_basis: "Three apps tried it." }), []);
+    assert.deepEqual(after({ append_proof: [aCase("Example Photo")], set_basis: "Three apps tried it." }), []);
     assert.deepEqual(after({ update_proof: [{ index: 0, takeaway: "Example Ski moved its paywall to the first screen." }] }), []);
     assert.deepEqual(after({ update_steps: [{ id: "s1", title: "Show the paywall early" }], set_tags: ["paywall", "onboarding"] }), []);
     // A page that no case quotes, such as a rule cited for a caution, is not what the sentence is about
     assert.deepEqual(after({ append_sources: [source("R3", { origin: "official_doc" })] }), []);
     // Clearing it asks for a new one, once
-    assert.deepEqual(after({ set_basis: null, append_proof: [aCase("Example Photo", { option: "after" })] }), ["MISSING_BASIS"]);
+    assert.deepEqual(after({ set_basis: null, append_proof: [aCase("Example Photo")] }), ["MISSING_BASIS"]);
   });
 });
 
-describe("what product a case is about, and the options of a choice", () => {
+describe("what product a case is about, and when it happened", () => {
   test("are optional: an entry without them is stored and rendered as before", () => {
     const res = validatePlaybookContent(entry(), { title: "Paywall", summary: "Show it.", scope: "private" });
     assert.equal(res.ok, true, JSON.stringify(res.issues));
-    assert.equal("options" in res.content, false);
     assert.deepEqual(Object.keys(res.content.proof[0]), ["subject", "outcome", "metric", "takeaway", "quotes"]);
-    assert.doesNotMatch(renderPlaybookMarkdown("Paywall", "Show it.", res.content), /Options/);
   });
 
   test("are kept in both libraries, in files and in Markdown", () => {
-    const told = choice({ basis: "Example Ski ran a test in 2021, and Example Puzzle reported its own numbers in 2019." });
+    const told = twoCases({ basis: "Example Ski ran a test in 2021, and Example Puzzle reported its own numbers in 2019." });
     for (const scope of ["private", "public"]) {
       const res = validatePlaybookContent(told, { title: "When to ask", summary: "Two places to ask.", scope });
       assert.deepEqual(res.issues.filter((issue) => issue.severity === "error"), [], scope);
-      assert.deepEqual(res.content.options, choice().options);
-      assert.deepEqual(res.content.proof.map((item) => [item.product, item.option]), [["ski tracking app", "before"], ["daily word game", "after"]]);
+      assert.deepEqual(res.content.proof.map((item) => [item.product, item.when]), [["ski tracking app", undefined], ["daily word game", "2018"]]);
       const yaml = serializePlaybookYaml({ title: "When to ask", summary: "Two places.", content: res.content });
       assert.deepEqual(parsePlaybookYaml(yaml).content, JSON.parse(JSON.stringify(res.content)));
+      // Without a word on when it happened there is no year: the source came out in 2021, and that is all it says
       const markdown = renderPlaybookMarkdown("When to ask", "Two places.", res.content);
-      assert.match(markdown, /## Options\n\n- \*\*Ask before the first win\*\*: Example Ski \(positive\)\n- \*\*Ask after it\*\*: Example Puzzle \(positive\)/);
       assert.match(markdown, /\*\*Example Ski\*\* \(ski tracking app, positive/);
+      assert.match(markdown, /\*\*Example Puzzle\*\* \(daily word game, 2018, positive/);
     }
-  });
-
-  test("option ids are matched without regard to case", () => {
-    const res = validatePlaybookContent(
-      choice({
-        options: [{ id: " A ", label: "Before" }, { id: "B", label: "After" }],
-        proof: [aCase("Example Ski", { option: "A" }), aCase("Example Puzzle", { option: "b", quotes: quote("R2") })],
-      }),
-      { title: "When to ask", scope: "private" },
-    );
-    assert.equal(res.ok, true, JSON.stringify(res.issues));
-    assert.deepEqual(res.content.proof.map((item) => item.option), ["a", "b"]);
-  });
-
-  test("a choice takes two options or more, each with its own id and name", () => {
-    const options = (list) => errors(choice({ options: list, proof: [aCase("Example Ski")], sources: [source("R1")] }));
-    const named = (...ids) => ids.map((id) => ({ id, label: `Way ${id}` }));
-    assert.deepEqual(options(named("a", "b", "c", "d", "e")), []);
-    assert.deepEqual(options([]), []);
-    assert.deepEqual(options(named("a")), ["TOO_FEW_ITEMS content.options"]);
-    // A long list is saved, with a word on what it may hide
-    const long = (...ids) =>
-      validatePlaybookContent(choice({ options: named(...ids), proof: [aCase("Example Ski", { option: "a" })], sources: [source("R1")] }), { title: "When to ask", scope: "private" });
-    assert.deepEqual([long(..."abcdef").ok, long(..."abcdef").content.options.length], [true, 6]);
-    const reminded = (res) => res.quality_report.warnings.some((issue) => `${issue.code} ${issue.path}` === "TOO_MANY_ITEMS content.options");
-    assert.deepEqual([reminded(long(..."abcdef")), reminded(long(..."abcde"))], [true, false]);
-    const args = (count) => ({ action: "create", title: "When to ask", summary: "Many ways.", content: { ...choice({ options: named(..."abcdefghijkl".slice(0, count)), proof: [] }), knowledge_status: "idea" } });
-    assert.equal(validateToolArguments("save_my_playbook", args(12)), null);
-    assert.deepEqual(options([{ id: "a", label: "One" }, { id: "A", label: "Two" }]), ["DUPLICATE_ITEM content.options[1].id"]);
-    assert.deepEqual(options([{ id: "a", label: "One" }, { id: "b", label: "one" }]), ["DUPLICATE_ITEM content.options[1].label"]);
-    assert.deepEqual(options([{ id: "a", label: "One" }, { id: "not a key", label: "" }]), ["INVALID_VALUE content.options[1].id", "REQUIRED_FIELD content.options[1].label"]);
-    assert.deepEqual(options("before or after"), ["INVALID_TYPE content.options"]);
-    assert.deepEqual(options(["before", "after"]), ["INVALID_TYPE content.options[0]", "INVALID_TYPE content.options[1]"]);
-  });
-
-  test("a case names an option the entry lists, and is asked for one unless it found no difference", () => {
-    assert.deepEqual(errors(choice({ proof: [aCase("Example Ski", { option: "later" })], sources: [source("R1")] })), ["UNKNOWN_OPTION content.proof[0].option"]);
-    assert.deepEqual(errors(entry({ proof: [aCase("Example Ski", { option: "before" })] })), ["UNKNOWN_OPTION content.proof[0].option"]);
-    const unmarked = validatePlaybookContent(
-      choice({ proof: ["positive", "cautionary", "mixed", "reference"].map((outcome) => aCase(`Example ${outcome}`, { outcome })), sources: [source("R1")] }),
-      { title: "When to ask", scope: "private" },
-    );
-    assert.equal(unmarked.ok, true);
-    assert.deepEqual(unmarked.quality_report.warnings.map((issue) => `${issue.code} ${issue.path}`).filter((issue) => issue.startsWith("MISSING_OPTION")), [
-      "MISSING_OPTION content.proof[0].option",
-      "MISSING_OPTION content.proof[1].option",
-      "MISSING_OPTION content.proof[3].option",
-    ]);
     assert.deepEqual(errors(entry({ proof: [aCase("Example Ski", { product: 7 })] })), ["INVALID_TYPE content.proof[0].product"]);
   });
 
-  test("a claim check has no choice to make", () => {
-    const claim = {
-      ...choice({ entry_kind: "claim_check", at_a_glance: undefined, how_to: { steps: [] } }),
-      claim_verdict: { statement: "Ask early.", verdict: "contradicted", reasoning: "It depends on the product." },
-    };
-    assert.deepEqual(errors(claim), ["INVALID_FIELD content.options"]);
-  });
-
-  test("single fields of a case and the whole list of options can be changed in place", () => {
-    const patched = (patch, content = choice()) =>
-      applyPlaybookEvolutionPatch(content, patch, { action: "REFINE", changeReason: "Checked the products.", todayIso: "2026-12-26" });
-    const added = patched({ update_proof: [{ index: 0, product: "ski app, paid yearly" }, { index: 1, product: null, option: null }] });
-    assert.equal(added.ok, true, JSON.stringify(added.issues));
-    assert.equal(added.content.proof[0].product, "ski app, paid yearly");
-    assert.deepEqual(["product" in added.content.proof[1], "option" in added.content.proof[1]], [false, false]);
-
-    const made = patched(
-      { set_options: choice().options, update_proof: [{ index: 0, option: "after" }] },
-      entry(),
+  test("can be changed or cleared in place", () => {
+    const patched = applyPlaybookEvolutionPatch(
+      twoCases(),
+      { update_proof: [{ index: 0, product: "ski app, paid yearly" }, { index: 1, product: null, when: null }] },
+      { action: "REFINE", changeReason: "Checked the products.", todayIso: "2026-12-26" },
     );
-    assert.deepEqual([made.content.options.length, made.content.proof[0].option], [2, "after"]);
-    assert.deepEqual(errors(made.content), []);
-
-    // Without options a mark means nothing, so it goes with them
-    const cleared = patched({ set_options: null });
-    assert.equal("options" in cleared.content, false);
-    assert.deepEqual(cleared.content.proof.map((item) => item.option), [undefined, undefined]);
-    assert.deepEqual(errors(cleared.content), []);
-    // Dropping one option that a case still names is caught when the entry is checked
-    const renamed = patched({ set_options: [{ id: "early", label: "Early" }, { id: "after", label: "After" }] });
-    assert.deepEqual(errors(renamed.content), ["UNKNOWN_OPTION content.proof[0].option"]);
-    assert.equal(patched({ set_options: "before" }).ok, false);
+    assert.equal(patched.ok, true, JSON.stringify(patched.issues));
+    assert.equal(patched.content.proof[0].product, "ski app, paid yearly");
+    assert.deepEqual(["product" in patched.content.proof[1], "when" in patched.content.proof[1]], [false, false]);
   });
 
-  test("the example the skill gives can be saved as it stands, and published", () => {
-    const guide = new URL("../../../plugin/skills/quietwinners-playbook/references/choice-playbooks.md", import.meta.url);
-    const [example, ...others] = [...readFileSync(guide, "utf8").matchAll(/```json\n([\s\S]*?)\n```/g)].map((match) => JSON.parse(match[1]));
-    assert.equal(others.length, 0);
-    const args = { action: "create", title: "Ask for payment before or after the first use", summary: "What each did.", content: example };
-    assert.equal(validateToolArguments("save_my_playbook", args), null);
-    const { content } = storedCaseArgs("save_my_playbook", args);
-    for (const scope of ["private", "public"]) {
-      const history = [{ at: "2026-12-01", action: "NEW", summary: "Created." }];
-      const res = validatePlaybookContent({ ...content, history }, { title: args.title, summary: args.summary, scope });
-      assert.deepEqual(res.issues, [], scope);
+  test("two ways that cannot be done at the same time are two playbooks: one has no list of options", () => {
+    const args = (content) => ({ action: "create", title: "When to ask", summary: "Two ways.", content: { ...entry(), ...content } });
+    assert.equal(validateToolArguments("save_my_playbook", args({})), null);
+    for (const content of [{ options: [{ id: "a", label: "Before" }, { id: "b", label: "After" }] }, { proof: [aCase("Example Ski", { option: "a" })] }]) {
+      assert.notEqual(validateToolArguments("save_my_playbook", args(content)), null);
     }
-  });
-
-  test("the options stay with a trimmed read, since the cases name them", () => {
-    assert.deepEqual(projectPlaybookContentFields(choice(), ["proof"]).options, choice().options);
-    assert.equal("options" in projectPlaybookContentFields(entry(), ["proof"]), false);
   });
 });
 
@@ -293,9 +202,24 @@ describe("ideas in the public library", () => {
   const idea = (over = {}) =>
     entry({ knowledge_status: "idea", at_a_glance: undefined, basis: "Ann Author suggested it on Example Blog.", proof: [], how_to: { steps: [] }, why_it_works: ["Streaks bring people back."], ...over });
 
-  test("pass with a source to check, a sentence on who suggested it and something in the body", () => {
+  test("pass with a source to check and something in the body", () => {
     assert.deepEqual(errors(idea(), "public"), []);
-    assert.deepEqual(errors(idea({ basis: undefined }), "public"), ["MISSING_BASIS content.basis"]);
+    assert.deepEqual(errors(idea({ basis: undefined }), "public"), []);
+  });
+
+  test("have no cases: whoever lists one hears that readers do not see it", () => {
+    const listed = { proof: [aCase("Example Ski", { outcome: "reference", metric: undefined })] };
+    const warned = (content, scope) =>
+      validatePlaybookContent(content, { title: "Streaks", summary: "Count the days.", scope }).quality_report.warnings.map((issue) => issue.code).includes("IDEA_WITH_CASES");
+    for (const scope of ["private", "public"]) {
+      assert.deepEqual([warned(idea(), scope), warned(idea(listed), scope)], [false, true], scope);
+      assert.equal(warned(entry({ ...listed, knowledge_status: "has_cases" }), scope), false);
+    }
+    assert.doesNotMatch(renderPlaybookMarkdown("Streaks", "Count the days.", idea(listed)), /Example Ski|Real examples/);
+    // On a claim check they are the evidence, however little it proves yet
+    const claim = entry({ ...listed, entry_kind: "claim_check", knowledge_status: "idea", at_a_glance: undefined, how_to: { steps: [] }, claim_verdict: { statement: "Ask early.", verdict: "insufficient_evidence", reasoning: "Nobody measured it." } });
+    assert.equal(warned(claim, "private"), false);
+    assert.match(renderPlaybookMarkdown("Ask early", "Nobody measured it.", claim), /## Evidence\n\n- \*\*Example Ski\*\*/);
   });
 
   test("need a source, a tag and a body", () => {

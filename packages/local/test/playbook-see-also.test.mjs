@@ -62,7 +62,7 @@ describe("linked playbooks in a list", () => {
     assert.equal((await call("get_playbook", { playbook_id: id })).playbook.title, "Ask before the first win", "its id opens it");
   });
 
-  it("says what each one is, and puts the one to do first at the top", async () => {
+  it("says what each one is, in the order readers meet them", async () => {
     const receipt = await save("Send the receipt right away");
     const thanks = await save("Say thanks in the app");
     const review = await save("Ask for a review a week later", {
@@ -71,7 +71,7 @@ describe("linked playbooks in a list", () => {
         { id: receipt, why: "Its receipt is where the request goes.", relation: "prerequisite" },
       ],
     });
-    const seen = [[receipt, "prerequisite"], [thanks, "alternative"]];
+    const seen = [[thanks, "alternative"], [receipt, "prerequisite"]];
     for (const [where, row] of await rows(review)) assert.deepEqual(row.see_also.map((item) => [item.id, item.relation]), seen, where);
     const opened = review.replace(/^local_pb_/, "");
     for (const [tool, args] of [["get_my_playbooks", { private_playbook_id: review }], ["get_playbook", { playbook_id: opened }]]) {

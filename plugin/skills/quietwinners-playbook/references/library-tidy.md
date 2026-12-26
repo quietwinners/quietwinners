@@ -24,7 +24,7 @@ An entry with no `basis` in the list, unless it is a quick idea of the user's ow
 |---|---|
 | The same move, saved twice, often in two languages | Keep the entry with the strongest evidence and add what the others have: cases with their sources, steps and cautions it lacks (`evolve`, `REINFORCE`, `addition`). Mark the others replaced by it (`SUPERSEDE`, with `patch.set_superseded.by` naming the one you kept) |
 | The same move with different results, on different products | The same: every result stays, with its `product` and its own `outcome` |
-| Ways that cannot be done at the same time | Turn one entry into a playbook about that choice ([choice-playbooks.md](choice-playbooks.md)), move the cases of the others into it, and mark those replaced by it |
+| Ways that cannot be done at the same time | Keep each, and link them to each other as `either_or`, each `why` saying which products should pick that one |
 | Different moves that do the same job, such as two ways to win back people who left | Link them to each other as `alternative`, each `why` on how that way differs and when it is the better pick. Where many do that job, link each entry to the few that differ most from it |
 | Different moves where one needs the other, or changes how the other is used | Link them both ways, with the `relation` those questions give |
 | An entry a platform rule or a newer entry has overtaken | Correct it, or mark it replaced and say by what |

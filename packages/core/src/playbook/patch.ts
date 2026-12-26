@@ -8,7 +8,6 @@ import type {
   PlaybookHistoryAction,
   PlaybookObjection,
   PlaybookOfficialRelation,
-  PlaybookOption,
   PlaybookProofItem,
   PlaybookQuote,
   PlaybookProofUpdate,
@@ -168,7 +167,6 @@ const ALLOWED_PATCH_KEYS: ReadonlySet<string> = new Set<keyof PlaybookEvolutionP
   "append_why_it_works_quotes",
   "set_why_it_works_quotes",
   "set_flow",
-  "set_options",
   "append_proof",
   "set_proof",
   "update_proof",
@@ -221,14 +219,13 @@ const PROOF_UPDATE_KEYS: ReadonlySet<string> = new Set<keyof PlaybookProofUpdate
   "product",
   "host",
   "outcome",
-  "option",
   "metric",
   "takeaway",
   "when",
   "caveat",
   "quotes",
 ]);
-const CLEARABLE_PROOF_KEYS: ReadonlySet<string> = new Set(["product", "host", "option", "metric", "when", "caveat"]);
+const CLEARABLE_PROOF_KEYS: ReadonlySet<string> = new Set(["product", "host", "metric", "when", "caveat"]);
 /** What `update_steps` may change on one step, and which of those fields null removes. */
 const STEP_UPDATE_KEYS: ReadonlySet<string> = new Set<keyof PlaybookStepUpdate>(["title", "detail", "caution", "examples"]);
 const CLEARABLE_STEP_KEYS: ReadonlySet<string> = new Set(["detail", "caution", "examples"]);
@@ -559,15 +556,6 @@ export function applyPlaybookEvolutionPatch(
       if (items.length > 0) next.flow = items;
       else delete next.flow;
     }
-  }
-
-  if (patch.set_options === null) {
-    delete next.options;
-    // A mark on a case means nothing once the options are gone
-    for (const item of next.proof) delete item.option;
-  } else if (patch.set_options !== undefined) {
-    const items = checkObjectArrayField<PlaybookOption>(patch.set_options, "patch.set_options", issues);
-    if (items) next.options = items;
   }
 
   if (!conflictedSets.has("set_proof")) {

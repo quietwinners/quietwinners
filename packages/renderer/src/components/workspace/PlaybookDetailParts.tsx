@@ -9,7 +9,6 @@ import {
   type PlaybookFlowStep,
   type PlaybookLinkRelation,
   type PlaybookObjection,
-  type PlaybookOption,
   type PlaybookProofItem,
   type PlaybookQuote,
   type PlaybookRunOutcome,
@@ -103,17 +102,13 @@ export function cleanQuotes(value: unknown): PlaybookQuote[] {
     .filter((q): q is PlaybookQuote => q !== null);
 }
 
-function formatProofYear(
-  whenRaw: string,
-  sourcePublishedAt: string,
+/** A date as the year it falls in, and anything else, such as "2018 Q3", as it was written. */
+function yearOf(
+  value: string,
   t: (key: string, values?: Record<string, string | number>) => string,
 ): string {
-  if (whenRaw) {
-    const isoMatch = /^(\d{4})(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?$/.exec(whenRaw);
-    return isoMatch?.[1] ? t("workspace.playbooks.proof.year", { year: isoMatch[1] }) : whenRaw;
-  }
-  const yearMatch = /^(\d{4})/.exec(sourcePublishedAt);
-  return yearMatch?.[1] ? t("workspace.playbooks.proof.year", { year: yearMatch[1] }) : "";
+  const date = /^(\d{4})(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?$/.exec(value);
+  return date?.[1] ? t("workspace.playbooks.proof.year", { year: date[1] }) : value;
 }
 
 /** The first quoted page a reader can open, with a link that scrolls to the words on it. */
@@ -193,7 +188,6 @@ function CaseRow({
   name,
   product,
   meta,
-  outcome,
   href,
   external,
   hrefTitle,
@@ -206,8 +200,6 @@ function CaseRow({
   /** What the product is, for a reader to hold against their own. */
   product?: string;
   meta?: string;
-  /** How it turned out, where the page sets cases side by side. */
-  outcome?: { key: string; label: string } | null;
   href: string | null;
   external?: boolean;
   /** What the link opens, when the name alone does not say it. */
@@ -248,16 +240,7 @@ function CaseRow({
               </span>
             ) : null}
           </span>
-          {metric || outcome ? (
-            <span className="qw-pb-case-metric">
-              {outcome ? (
-                <span className="qw-pb-case-outcome" data-outcome={outcome.key}>
-                  {outcome.label}
-                </span>
-              ) : null}
-              {metric && outcome ? <span>{metric}</span> : metric}
-            </span>
-          ) : null}
+          {metric ? <span className="qw-pb-case-metric">{metric}</span> : null}
         </p>
         {children}
       </div>
@@ -265,38 +248,28 @@ function CaseRow({
   );
 }
 
-/**
- * The cases a playbook rests on, then live examples. On a playbook about a choice they sit under the option each
- * one went with, in the order the options are listed, and each says how it turned out.
- */
+/** The cases a playbook rests on, then live examples. */
 export function EvidenceList({
   proof,
-  options,
   caseReports,
   examples,
   cite,
   slug,
   onInspect,
   formatters,
-  HeadingTag,
 }: {
   proof: readonly PlaybookProofItem[];
-  options: readonly PlaybookOption[];
   caseReports: readonly PlaybookCaseReport[];
   examples: readonly PlaybookExampleData[];
   cite: PlaybookCiteContextValue;
   slug: string;
   onInspect: PlaybookCardViewProps["onInspect"];
   formatters: Formatters;
-  HeadingTag: "h3" | "h4";
 }) {
   const { t, messages } = useRendererContext();
   if (proof.length === 0 && examples.length === 0) return null;
 
-  // Reports and citations go by a case's place in the entry, so it keeps that place in any group.
-  const caseRow = (item: PlaybookProofItem, idx: number, saysOutcome: boolean) => {
-    const outcome = asTrimmedText(item.outcome);
-    const outcomeLabel = messages[`workspace.playbooks.proof.outcome.${outcome}`];
+  const caseRow = (item: PlaybookProofItem, idx: number) => {
     const host = asTrimmedText(item.host);
     const takeaway = asTrimmedText(item.takeaway);
     const metric = asTrimmedText(item.metric);
@@ -334,27 +307,21 @@ export function EvidenceList({
     const rowHref = primaryLinkEntry
       ? buildQuoteHref(primaryLinkEntry.url, quoted?.quote ?? null)
       : null;
-    const yearLabel = formatProofYear(
-      asTrimmedText(item.when),
-      asTrimmedText(primaryMetaSource?.published_at),
-      t,
-    );
-
     return (
       <CaseRow
         key={`proof-${idx}`}
         host={host}
         name={plainPlaybookText(asTrimmedText(item.subject)) || host}
         product={plainPlaybookText(asTrimmedText(item.product))}
-        meta={yearLabel || undefined}
-        outcome={saysOutcome && outcomeLabel ? { key: outcome, label: outcomeLabel } : null}
+        // Only when the source tells when it happened: the date of the article is with the sources.
+        meta={yearOf(asTrimmedText(item.when), t) || undefined}
         href={rowHref}
         external
         hrefTitle={primaryLinkEntry?.title}
         metric={
           metric ? <PlaybookCitedText text={metric} cite={cite} scopeKey={`metric-${idx}`} /> : null
         }
-        data-proof-outcome={outcome}
+        data-proof-outcome={asTrimmedText(item.outcome)}
       >
         <p className="qw-pb-text">
           <PlaybookCitedText text={takeaway} cite={cite} scopeKey={`proof-${idx}`} />
@@ -411,48 +378,11 @@ export function EvidenceList({
     );
   });
 
-  const optionOf = (item: PlaybookProofItem) => {
-    const id = asTrimmedText(item.option);
-    return id ? options.find((option) => asTrimmedText(option.id) === id) : undefined;
-  };
-  if (!proof.some(optionOf)) {
-    return (
-      <ul className="qw-pb-marked-list" data-section-kind="proof">
-        {proof.map((item, idx) => caseRow(item, idx, false))}
-        {liveRows}
-      </ul>
-    );
-  }
-
-  const casesOf = (option: PlaybookOption | undefined) =>
-    proof.flatMap((item, idx) => {
-      if (optionOf(item) !== option) return [];
-      // A case about none of the options, such as a platform's rule, is not one that uses something.
-      return [caseRow(item, idx, Boolean(option) || asTrimmedText(item.outcome) !== "reference")];
-    });
-  const rest = [...casesOf(undefined), ...liveRows];
   return (
-    <div data-section-kind="proof">
-      {options.map((option) => {
-        const cases = casesOf(option);
-        return (
-          <div key={option.id} className="qw-pb-option" data-option={option.id}>
-            <HeadingTag className="qw-pb-option-name">{asTrimmedText(option.label)}</HeadingTag>
-            {cases.length > 0 ? (
-              <ul className="qw-pb-marked-list">{cases}</ul>
-            ) : (
-              <p className="qw-pb-option-empty">{t("workspace.playbooks.proof.noCaseYet")}</p>
-            )}
-          </div>
-        );
-      })}
-      {rest.length > 0 ? (
-        <div className="qw-pb-option" data-option="">
-          <HeadingTag className="qw-pb-option-name">{t("workspace.playbooks.proof.otherCases")}</HeadingTag>
-          <ul className="qw-pb-marked-list">{rest}</ul>
-        </div>
-      ) : null}
-    </div>
+    <ul className="qw-pb-marked-list" data-section-kind="proof">
+      {proof.map(caseRow)}
+      {liveRows}
+    </ul>
   );
 }
 
@@ -565,7 +495,7 @@ export function ObjectionList({
             key={`objection-${idx}`}
             host={quoted?.entry.host ?? ""}
             name={plainPlaybookText(asTrimmedText(item.by))}
-            meta={formatProofYear("", asTrimmedText(quoted?.source?.published_at), t) || undefined}
+            meta={yearOf(asTrimmedText(quoted?.source?.published_at), t) || undefined}
             href={quoted?.href ?? null}
             external
             hrefTitle={quoted?.entry.title}
@@ -920,66 +850,48 @@ interface RelatedPlaybook extends PlaybookRelatedData {
   why?: string;
 }
 
-/** The other ways to do the job come first: they are for every reader, whether or not this one suits them. */
-const RELATED_GROUPS: ReadonlyArray<{ relation: PlaybookLinkRelation; label: string }> = [
-  { relation: "alternative", label: "workspace.playbooks.related.alternative" },
-  { relation: "prerequisite", label: "workspace.playbooks.related.prerequisite" },
-  { relation: "next_step", label: "workspace.playbooks.related.nextStep" },
-];
+/** What the corner of a card calls each kind of link. */
+const RELATION_LABELS: Record<PlaybookLinkRelation, string> = {
+  either_or: "workspace.playbooks.related.eitherOr",
+  alternative: "workspace.playbooks.related.alternative",
+  prerequisite: "workspace.playbooks.related.prerequisite",
+  next_step: "workspace.playbooks.related.nextStep",
+};
 
-export function RelatedPlaybooks({
-  items,
-  HeadingTag,
-}: {
-  items: readonly RelatedPlaybook[];
-  HeadingTag: "h3" | "h4";
-}) {
+export function RelatedPlaybooks({ items }: { items: readonly RelatedPlaybook[] }) {
   const { t } = useRendererContext();
-  // What a playbook is to this one takes a sentence. Where nothing says it, the summary stands in.
-  const cards = (group: readonly RelatedPlaybook[], sayWhy: boolean) => (
-    <ul className="qw-pb-related">
-      {group.map((item) => (
-        <li key={item.id}>
-          <RendererLink href={item.href} className="qw-pb-related-card">
-            {item.tags?.length ? (
-              <span className="qw-pb-related-tags">
-                <TagPills tags={item.tags.slice(0, 2)} />
-              </span>
-            ) : null}
-            <strong>{item.title}</strong>
-            {sayWhy && item.why ? (
-              <span className="qw-pb-related-why">{item.why}</span>
-            ) : item.summary ? (
-              <span className="qw-pb-related-summary">{item.summary}</span>
-            ) : null}
-          </RendererLink>
-        </li>
-      ))}
-    </ul>
-  );
-
-  const groups = RELATED_GROUPS.map((group) => ({
-    ...group,
-    linked: items.filter((item) => item.relation === group.relation),
-  })).filter((group) => group.linked.length > 0);
-  if (groups.length === 0) return cards(items, false);
-
-  const rest = items.filter((item) => !groups.some((group) => group.relation === item.relation));
   return (
-    <>
-      {groups.map((group) => (
-        <div key={group.relation} className="qw-pb-related-group" data-relation={group.relation}>
-          <HeadingTag className="qw-pb-related-name">{t(group.label)}</HeadingTag>
-          {cards(group.linked, true)}
-        </div>
-      ))}
-      {rest.length > 0 ? (
-        <div className="qw-pb-related-group" data-relation="">
-          <HeadingTag className="qw-pb-related-name">{t("workspace.playbooks.related.other")}</HeadingTag>
-          {cards(rest, false)}
-        </div>
-      ) : null}
-    </>
+    <ul className="qw-pb-related">
+      {items.map((item) => {
+        const label = item.relation ? RELATION_LABELS[item.relation] : undefined;
+        // What a playbook is to this one takes a sentence. Where nothing says it, the summary stands in.
+        const why = label ? item.why : "";
+        return (
+          <li key={item.id}>
+            <RendererLink
+              href={item.href}
+              className="qw-pb-related-card"
+              data-relation={label ? item.relation : undefined}
+            >
+              {item.tags?.length || label ? (
+                <span className="qw-pb-related-top">
+                  <span className="qw-pb-related-tags">
+                    <TagPills tags={(item.tags ?? []).slice(0, 2)} />
+                  </span>
+                  {label ? <span className="qw-pb-related-kind">{t(label)}</span> : null}
+                </span>
+              ) : null}
+              <strong>{item.title}</strong>
+              {why ? (
+                <span className="qw-pb-related-why">{why}</span>
+              ) : item.summary ? (
+                <span className="qw-pb-related-summary">{item.summary}</span>
+              ) : null}
+            </RendererLink>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

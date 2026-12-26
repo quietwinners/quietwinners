@@ -135,7 +135,6 @@ export function projectPlaybookContentFields(
     tags: content.tags,
     ...(content.conditions ? { conditions: content.conditions } : {}),
     ...(content.basis ? { basis: content.basis } : {}),
-    ...(content.options ? { options: content.options } : {}),
     ...(allow.has("at_a_glance") && content.at_a_glance ? { at_a_glance: content.at_a_glance } : {}),
     why_it_works: allow.has("why_it_works") ? content.why_it_works : [],
     ...(allow.has("why_it_works") && content.why_it_works_quotes?.length

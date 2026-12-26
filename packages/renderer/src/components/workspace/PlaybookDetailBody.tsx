@@ -5,6 +5,7 @@
 // draft notes stand in for the body only until it is written.
 
 import {
+  inReadingOrder,
   ownResearchRefs,
   type PlaybookAtAGlance,
   type PlaybookClaimVerdictRecord,
@@ -15,7 +16,6 @@ import {
   type PlaybookFirstTest,
   type PlaybookFlowStep,
   type PlaybookObjection,
-  type PlaybookOption,
   type PlaybookPersonalRun,
   type PlaybookProofItem,
   type PlaybookSource,
@@ -217,6 +217,19 @@ export function PlaybookDetailBody({
         "workspace.playbooks.facts.time",
         resolveEnumLabel(messages, t, "workspace.playbooks.timeRange", horizon),
       );
+  // Most tactics are within reach of one person, so only the ones that are not say what they take.
+  const needsFact = isClaim
+    ? null
+    : fact(
+        "requirements",
+        "workspace.playbooks.facts.requirements",
+        [
+          conditions?.team_size === "large_team" ? t("workspace.playbooks.facts.needsTeam") : "",
+          conditions?.budget === "high_budget" ? t("workspace.playbooks.facts.needsBudget") : "",
+        ]
+          .filter(Boolean)
+          .join(t("workspace.playbooks.listSeparator")),
+      );
   const examples = detail?.examples ?? [];
   const table = record<PlaybookComparisonTable>(content?.comparison_table);
   const stats = playbook.latestStats ?? null;
@@ -224,7 +237,10 @@ export function PlaybookDetailBody({
   const flow = records<PlaybookFlowStep>(content?.flow).filter((step) => asTrimmedText(step.label));
   const objections = records<PlaybookObjection>(content?.objections).filter((item) => asTrimmedText(item.says));
   // On a tactic the table compares options; on a claim check it is part of the evidence.
-  const hasEvidence = Boolean(proof.length || examples.length || stats || (isClaim && table));
+  // Nobody has done an idea, so it has no cases and no time to results: who suggested it is next to the status.
+  const isIdea = !isClaim && status === "idea";
+  const cases = isIdea ? [] : proof;
+  const hasEvidence = Boolean(cases.length || examples.length || stats || (isClaim && table));
   const tableHeading =
     plainPlaybookText(asTrimmedText(table?.caption)) || t("workspace.playbooks.secComparison");
   // A claim check changes a belief; it has nothing to carry out.
@@ -358,13 +374,15 @@ export function PlaybookDetailBody({
     return data && asTrimmedText(data.title) && href ? { ...data, id, href } : null;
   };
   const replacement = relatedItem(asTrimmedText(superseded?.by));
-  const related = records<PlaybookContent["related"][number]>(content?.related).flatMap((item) => {
+  const related = inReadingOrder(records<PlaybookContent["related"][number]>(content?.related)).flatMap((item) => {
     const resolved = relatedItem(asTrimmedText(item.id));
     return resolved
       ? [{ ...resolved, relation: item.relation, why: plainPlaybookText(asTrimmedText(item.why)) }]
       : [];
   });
-  const facts = [...overviewFacts, timeFact, evidenceFact].filter((item): item is FactItem => item !== null);
+  const facts = [...overviewFacts, needsFact, isIdea ? null : timeFact, evidenceFact].filter(
+    (item): item is FactItem => item !== null,
+  );
 
   const evidence = hasEvidence ? (
     <>
@@ -372,15 +390,13 @@ export function PlaybookDetailBody({
         <PlaybookStatsPanel stats={stats} statsScale={statsScale} editorial formatters={formatters} />
       ) : null}
       <EvidenceList
-        proof={proof}
-        options={isClaim ? [] : records<PlaybookOption>(content?.options)}
+        proof={cases}
         caseReports={caseReports}
         examples={examples}
         cite={cite}
         slug={playbook.slug}
         onInspect={onInspect}
         formatters={formatters}
-        HeadingTag={StepTag}
       />
       {isClaim ? <ComparisonTable table={table} cite={cite} /> : null}
     </>
@@ -681,7 +697,7 @@ export function PlaybookDetailBody({
                 ? section(
                     "related",
                     t("workspace.playbooks.relatedHeading"),
-                    <RelatedPlaybooks items={related} HeadingTag={StepTag} />,
+                    <RelatedPlaybooks items={related} />,
                   )
                 : null}
               {cite.entries.size > 0 || reports.length > 0
