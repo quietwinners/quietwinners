@@ -637,7 +637,7 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
     'steps_count', 'examples_count', 'version_label', 'updated_at', 'requires_membership', 'my_version', 'invalidated_for_me',
   ]);
   assert.deepEqual(Object.keys(found.catalog.properties.groups.items.properties.tags.items.properties), [
-    'id', 'group_id', 'parent_id', 'name', 'description', 'ai_note', 'aliases', 'playbook_count',
+    'id', 'group_id', 'parent_id', 'name', 'description', 'ai_note', 'aliases', 'playbook_count', 'has_map', 'when_not', 'steps',
   ]);
   // Of a playbook the reader's plan does not open, a call names the title and little else, and the schema takes no more.
   const locked = found.locked.properties.playbooks.items;

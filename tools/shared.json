@@ -141,7 +141,10 @@
         "description": { "type": "string" },
         "ai_note": { "type": ["string", "null"] },
         "aliases": { "type": "array", "items": { "type": "string" } },
-        "playbook_count": { "type": "integer", "minimum": 0 }
+        "playbook_count": { "type": "integer", "minimum": 0 },
+        "has_map": { "type": "boolean" },
+        "when_not": { "type": "string" },
+        "steps": { "type": "array", "items": { "type": "string" } }
       },
       "required": ["id", "group_id", "parent_id", "name", "description", "playbook_count"]
     },

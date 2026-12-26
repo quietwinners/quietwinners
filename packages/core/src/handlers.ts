@@ -4322,15 +4322,50 @@ async function handleSearchPlaybooks(
   }
 
   const { items: localItems, next: nextCursor } = pageOf(matched, { ...args, limit }, SEARCH_PAGE_MOST);
+  const rows = await withSeeAlso(ports, localItems, localItems.map((item) => ({
+    playbook_id: item.playbookId,
+    title: item.title,
+    summary: item.summary,
+    entry_kind: item.entryKind,
+    knowledge_status: item.knowledgeStatus,
+    tags: [...item.tags],
+    conditions: { ...item.conditions },
+    best_for: item.bestFor,
+    skip_if: item.skipIf,
+    basis: item.basis,
+    is_sample: false,
+    rising_sites_count: 0,
+    stats_period: null,
+    adopted_count: null,
+    source_urls: [...item.sourceUrls],
+    related_ids: [...item.relatedIds],
+    steps_count: item.stepsCount,
+    examples_count: 0,
+    version_label: item.versionLabel,
+    updated_at: item.updatedAt,
+    requires_membership: false,
+  })));
+  const mine = privateHits && await withSeeAlso(
+    ports,
+    privateHits.map((hit) => localPrivateRaw.find((item) => item.privatePlaybookId === hit.private_playbook_id)!),
+    privateHits.map((hit) => ({ ...hit })),
+  );
+  const matchedTags = ranked?.hits.length
+    ? tallyTags(ranked.hits.slice(0, MATCHED_TAGS_FROM), localTagName).slice(0, MATCHED_TAGS_MOST)
+    : undefined;
+  const tagCounts = projectOnly ? tallyTags(matched, localTagName) : undefined;
+  // What does not fit goes on the next page; the user's own take the room that is left
+  const counts = [matchedTags, tagCounts].reduce((sum, tags) => sum + (tags ? resultText(tags).length : 0), 0);
+  const room = PLAYBOOK_ANSWER_CHARS - PLAYBOOK_ENVELOPE_CHARS - counts;
+  const shown = rows.slice(0, rowsThatFit(rows, room));
+  const taken = shown.reduce((sum, row) => sum + JSON.stringify(row).length + 4, 0);
+  const mineShown = mine?.slice(0, rowsThatFit(mine, room - taken, shown.length > 0 ? 0 : 1));
+  const offset = typeof args.cursor === "string" ? (decodeCursor(args.cursor) ?? 0) : 0;
 
   const next: McpNextStep[] = [];
-  if (localItems.length > 0) next.push(nextStep("READ_CARDS", { detail: "card" }));
-  if (privateHits && privateHits.length > 0) {
-    next.push(
-      nextStep("INSPECT_PRIVATE_PLAYBOOKS", {
-        private_playbook_id: privateHits[0]!.private_playbook_id,
-      }),
-    );
+  if (shown.length > 0) next.push(nextStep("READ_CARDS", { detail: "card" }));
+  if (mineShown?.length) {
+    next.push(nextStep("INSPECT_PRIVATE_PLAYBOOKS", { private_playbook_id: mineShown[0]!.private_playbook_id }));
   }
   const nothingMatched = Boolean(query) && matched.length === 0 && !privateHits?.length;
 
@@ -4341,43 +4376,11 @@ async function handleSearchPlaybooks(
       source: "local",
       catalog_size: localCatalogSize,
       total: ranked ? ranked.close.size : matched.length,
-      next_cursor: nextCursor,
-      ...(ranked && ranked.hits.length > 0
-        ? { matched_tags: tallyTags(ranked.hits.slice(0, MATCHED_TAGS_FROM), localTagName).slice(0, MATCHED_TAGS_MOST) }
-        : {}),
-      ...(projectOnly ? { tag_counts: tallyTags(matched, localTagName) } : {}),
-      playbooks: await withSeeAlso(ports, localItems, localItems.map((item) => ({
-        playbook_id: item.playbookId,
-        title: item.title,
-        summary: item.summary,
-        entry_kind: item.entryKind,
-        knowledge_status: item.knowledgeStatus,
-        tags: [...item.tags],
-        conditions: { ...item.conditions },
-        best_for: item.bestFor,
-        skip_if: item.skipIf,
-        basis: item.basis,
-        is_sample: false,
-        rising_sites_count: 0,
-        stats_period: null,
-        adopted_count: null,
-        source_urls: [...item.sourceUrls],
-        related_ids: [...item.relatedIds],
-        steps_count: item.stepsCount,
-        examples_count: 0,
-        version_label: item.versionLabel,
-        updated_at: item.updatedAt,
-        requires_membership: false,
-      }))),
-      ...(privateHits !== undefined
-        ? {
-            private_playbooks: await withSeeAlso(
-              ports,
-              privateHits.map((hit) => localPrivateRaw.find((item) => item.privatePlaybookId === hit.private_playbook_id)!),
-              privateHits.map((hit) => ({ ...hit })),
-            ),
-          }
-        : {}),
+      next_cursor: shown.length < rows.length ? encodeCursor(offset + shown.length) : nextCursor,
+      ...(matchedTags ? { matched_tags: matchedTags } : {}),
+      ...(tagCounts ? { tag_counts: tagCounts } : {}),
+      playbooks: shown,
+      ...(mineShown ? { private_playbooks: mineShown } : {}),
       local_guidance: localPlaybooksNote(ports),
     },
     {

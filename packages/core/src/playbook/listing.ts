@@ -43,13 +43,16 @@ export const MATCHED_TAGS_MOST = 8;
  */
 export const PLAYBOOK_ANSWER_CHARS = 45_000;
 
-/** How many rows, from the first one on, fit in this many characters. One always goes, or paging would never end. */
-export function rowsThatFit(rows: readonly unknown[], chars: number): number {
+/**
+ * How many rows, from the first one on, fit in this many characters. One always goes, or paging would never end; pass 0 as
+ * `least` for rows that have a place only when there is room.
+ */
+export function rowsThatFit(rows: readonly unknown[], chars: number, least = 1): number {
   let left = chars;
   for (let at = 0; at < rows.length; at += 1) {
     // Each row goes on a line of its own
     left -= JSON.stringify(rows[at]).length + 4;
-    if (left < 0) return Math.max(1, at);
+    if (left < 0) return Math.max(least, at);
   }
   return rows.length;
 }

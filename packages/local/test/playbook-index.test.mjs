@@ -162,6 +162,36 @@ describe("choosing among the user's own playbooks", () => {
     }
   });
 
+  it("stops a list of long rows at the same length, and goes on from there", async () => {
+    const words = "What they changed, on which page, and what came of it. ";
+    const wordy = (n, tags) => {
+      const at_a_glance = { best_for: words.repeat(3), skip_if: words.repeat(3) };
+      return save(`Wordy one ${n}`, { tags, basis: words.repeat(5), at_a_glance }, { summary: words.repeat(15) });
+    };
+    for (let n = 0; n < 30; n += 1) await wordy(n, ["wordy"]);
+    const seen = [];
+    let cursor;
+    let pages = 0;
+    do {
+      const page = await call("search_playbooks", { tags: ["wordy"], limit: 30, ...(cursor ? { cursor } : {}) });
+      assert.equal(page.total, 30);
+      seen.push(...page.playbooks.map((row) => row.playbook_id));
+      cursor = page.next_cursor;
+      pages += 1;
+    } while (cursor);
+    assert.ok(pages > 1);
+    assert.deepEqual([seen.length, new Set(seen).size], [30, 30]);
+    const mine = await call("search_playbooks", { tags: ["wordy"], limit: 30, include_private: true });
+    assert.ok(mine.private_playbooks.length > 1 && mine.private_playbooks.length < 30);
+
+    // With only a project to go by, the counts of every tag take their room too
+    for (let n = 30; n < 120; n += 1) await wordy(n, [`a_tag_of_its_own_${n}`, `another_tag_of_its_own_${n}`]);
+    const all = await call("search_playbooks", { context_override: { budget_tier: "high" }, limit: 30 });
+    assert.ok(all.tag_counts.length > 180);
+    assert.ok(all.playbooks.length > 0 && all.playbooks.length < 30);
+    assert.ok(all.next_cursor);
+  });
+
   it("puts what a choice turns on into a card", async () => {
     const { cards, hints } = await call("get_playbook", { playbook_id: fileOf(ids.early), detail: "card" });
     const [{ url: _url, ...card }] = cards;

@@ -23,7 +23,7 @@ A self-hosted server reads the user's own playbook files instead, and says so in
 
 **When the saved project and local notes disagree**:
 
-1. What the user says now wins. Pass it as `context_override`.
+1. What the user says now wins. Pass it as `context_override` to a list of playbooks or a whole one.
 2. If only one side has anything, use that side.
 3. Otherwise follow the fresher one: compare `updated_at` and `updated_via` with recent commits or notes.
 4. If that does not settle it, sum up both sides in one sentence and ask once.

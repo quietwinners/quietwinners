@@ -31,6 +31,11 @@ export interface PlaybookCatalogTag {
   ai_note?: string | null;
   aliases?: string[];
   playbook_count?: number;
+  /** Set when the tag has a map: opened, its titles come by step. */
+  has_map?: boolean;
+  /** When the whole direction is not worth taking, and the names of its steps in the order to take them. */
+  when_not?: string;
+  steps?: string[];
 }
 
 export interface PlaybookCatalogGroup {

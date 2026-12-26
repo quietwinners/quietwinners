@@ -42,7 +42,7 @@ Shortlisted playbook ids to read together when comparing tactics: up to 10, or 2
 
 ### context_override
 
-Optional live product context used to pick site examples closest to the user's current product without editing project memory.
+With `detail` `full`: optional live product context used to pick site examples closest to the user's current product without editing project memory.
 
 ### context_override.pitch
 

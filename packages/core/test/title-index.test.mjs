@@ -56,6 +56,29 @@ describe("the titles under a tag", () => {
     ]);
   });
 
+  test("go under the steps of the map when the tag has one, and what no step names comes last", () => {
+    const shape = {
+      ...SEO,
+      steps: [
+        { key: "pick", name: "Pick the words", note: "Which searches to go after.", playbooks: ["pb_idea", "pb_proven", "pb_withdrawn"] },
+        { key: "speed", name: "Make it fast", note: null, playbooks: [] },
+      ],
+    };
+    const library = [
+      pb("pb_idea", { tags: ["links"], status: "idea" }),
+      pb("pb_proven", { status: "proven" }),
+      pb("pb_later", { tags: ["on_page"] }),
+    ];
+    assert.deepEqual(groupPlaybooks(library, facts, shape).map(({ playbooks, ...group }) => ({ ...group, ids: ids({ playbooks }) })), [
+      { kind: "step", key: "pick", name: "Pick the words", note: "Which searches to go after.", ids: ["pb_proven", "pb_idea"] },
+      // Nothing is filed under this one, and it is still a step of the direction
+      { kind: "step", key: "speed", name: "Make it fast", note: null, ids: [] },
+      { kind: "rest", key: "rest", name: null, note: null, ids: ["pb_later"] },
+    ]);
+    assert.deepEqual(indexGroupKeys(shape), ["pick", "speed", "rest"]);
+    assert.deepEqual(groupPlaybooks(library, facts, shape, ["rest"]).map(ids), [["pb_later"]]);
+  });
+
   test("can be asked for by the key of a group, whichever way the tag was shown before", () => {
     assert.deepEqual(indexGroupKeys(SEO), ["links", "on_page", "rest"]);
     assert.deepEqual(indexGroupKeys(FLAT), ["rest", "proven", "has_cases", "idea"]);
@@ -106,6 +129,27 @@ describe("an index of a few tags", () => {
     const tight = writePlaybookIndex([tag("seo", long)], writer, { chars: 1_300, titles: true });
     assert.equal(tight.index[0].groups[0].playbooks.length, 2);
     assert.equal(tight.index[0].groups[0].total, 120);
+  });
+
+  test("drops what the steps settle before it runs over, and keeps their names", () => {
+    const steps = Array.from({ length: 20 }, (_, at) => ({ key: `s${at}`, name: `Step ${at}`, note: "What it settles. ".repeat(17), playbooks: [] }));
+    const mapped = tag("seo", many(300), { ...FLAT, steps });
+    for (const titles of [true, false]) {
+      const { index } = writePlaybookIndex([mapped], writer, { chars: 4_000, titles });
+      assert.ok(writer.sizeOf(index) <= 4_000);
+      assert.deepEqual(index[0].groups.slice(0, 2).map((group) => [group.name, group.note]), [["Step 0", null], ["Step 1", null]]);
+      assert.equal(index[0].groups.length, 21);
+    }
+    assert.ok(writePlaybookIndex([mapped], writer, { ...ROOM, titles: false }).index[0].groups[0].note);
+  });
+
+  test("says when the direction is not worth taking, next to the steps", () => {
+    const steps = [{ key: "pick", name: "Pick the words", note: null, playbooks: ["pb_a"] }];
+    const mapped = { ...tag("seo", [pb("pb_a")], { ...FLAT, steps }), when_not: "Nobody searches for it yet." };
+    const { index } = writePlaybookIndex([mapped], writer, { ...ROOM, titles: false });
+    assert.deepEqual(index, [
+      { tag: "seo", name: "seo", total: 1, when_not: "Nobody searches for it yet.", groups: [{ kind: "step", key: "pick", name: "Pick the words", note: null, total: 1 }] },
+    ]);
   });
 
   test("gives the groups and their counts alone when no titles are asked for", () => {
@@ -164,6 +208,16 @@ describe("the groups of a tag, page by page", () => {
     const library = many(30, (at) => ({ tags: [at < 12 ? "links" : "on_page"] }));
     const { index } = pagePlaybookIndex(seo(library, ["links"]), writer, { chars: 42_000, from: null });
     assert.deepEqual([index[0].total, index[0].groups.map((group) => [group.key, group.total])], [30, [["links", 12]]]);
+  });
+
+  test("answer for a step that was asked for and holds nothing, once", () => {
+    const steps = [{ key: "pick", name: "Pick", note: null, playbooks: many(230).map((one) => one.id) }, { key: "speed", name: "Speed", note: null, playbooks: [] }];
+    const library = many(230);
+    const mapped = { tag: "seo", name: "SEO", total: 230, groups: groupPlaybooks(library, facts, { ...FLAT, steps }, ["pick", "speed"]) };
+    const first = pagePlaybookIndex(mapped, writer, { chars: 42_000, from: null });
+    assert.deepEqual(first.index[0].groups.map((group) => [group.key, group.total, group.playbooks.length]), [["pick", 230, 200], ["speed", 0, 0]]);
+    const second = pagePlaybookIndex(mapped, writer, { chars: 42_000, from: first.next });
+    assert.deepEqual(second.index[0].groups.map((group) => [group.key, group.playbooks.length]), [["pick", 30]]);
   });
 
   test("go on where they stopped when the library has changed", () => {
