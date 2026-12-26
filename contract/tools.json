@@ -7263,7 +7263,7 @@
               "default": "list"
             },
             "depth": {
-              "description": "With `catalog`: leave it out for every tag, to file a playbook under; `guide` for the tags that have playbooks, with when to look there; `steps` for the same with the steps of each direction in order (`steps`) and when it is not worth taking (`when_not`). `has_map` marks the tags whose titles come by step; one without `steps` did not fit, so open it. With `index`: `titles` (default), or `steps` for the groups and their counts alone.",
+              "description": "With `catalog`: leave it out for every tag, to file a playbook under; `guide` for the tags that have playbooks, with when to look there; `steps` for the same with the steps of each direction in order (`steps`) and when it is not worth taking (`when_not`). `has_map` marks the tags whose titles come by step. When it is too much for one reply, descriptions go first, then `when_not`, then `steps` of the smallest tags: `guide` and an index of the tag still have them. With `index`: `titles` (default), or `steps` for the groups and their counts alone. A step with a `total` of 0 has nothing filed under it: look through `rest` before you say the library has nothing on it.",
               "type": "string",
               "enum": [
                 "guide",
@@ -7339,7 +7339,7 @@
               "description": "With `index` and one tag: the `key` of each group whose titles you want in full. Needs Pro or Max.",
               "type": "array",
               "minItems": 1,
-              "maxItems": 20,
+              "maxItems": 21,
               "uniqueItems": true,
               "items": {
                 "type": "string",

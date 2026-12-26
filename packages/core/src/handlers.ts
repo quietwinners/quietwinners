@@ -4350,8 +4350,13 @@ async function handleSearchPlaybooks(
     privateHits.map((hit) => localPrivateRaw.find((item) => item.privatePlaybookId === hit.private_playbook_id)!),
     privateHits.map((hit) => ({ ...hit })),
   );
+  const matchedTags = ranked?.hits.length
+    ? tallyTags(ranked.hits.slice(0, MATCHED_TAGS_FROM), localTagName).slice(0, MATCHED_TAGS_MOST)
+    : undefined;
+  const tagCounts = projectOnly ? tallyTags(matched, localTagName) : undefined;
   // What does not fit goes on the next page; the user's own take the room that is left
-  const room = PLAYBOOK_ANSWER_CHARS - PLAYBOOK_ENVELOPE_CHARS;
+  const counts = [matchedTags, tagCounts].reduce((sum, tags) => sum + (tags ? resultText(tags).length : 0), 0);
+  const room = PLAYBOOK_ANSWER_CHARS - PLAYBOOK_ENVELOPE_CHARS - counts;
   const shown = rows.slice(0, rowsThatFit(rows, room));
   const taken = shown.reduce((sum, row) => sum + JSON.stringify(row).length + 4, 0);
   const mineShown = mine?.slice(0, rowsThatFit(mine, room - taken, shown.length > 0 ? 0 : 1));
@@ -4372,10 +4377,8 @@ async function handleSearchPlaybooks(
       catalog_size: localCatalogSize,
       total: ranked ? ranked.close.size : matched.length,
       next_cursor: shown.length < rows.length ? encodeCursor(offset + shown.length) : nextCursor,
-      ...(ranked && ranked.hits.length > 0
-        ? { matched_tags: tallyTags(ranked.hits.slice(0, MATCHED_TAGS_FROM), localTagName).slice(0, MATCHED_TAGS_MOST) }
-        : {}),
-      ...(projectOnly ? { tag_counts: tallyTags(matched, localTagName) } : {}),
+      ...(matchedTags ? { matched_tags: matchedTags } : {}),
+      ...(tagCounts ? { tag_counts: tagCounts } : {}),
       playbooks: shown,
       ...(mineShown ? { private_playbooks: mineShown } : {}),
       local_guidance: localPlaybooksNote(ports),

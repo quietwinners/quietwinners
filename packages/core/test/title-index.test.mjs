@@ -71,7 +71,7 @@ describe("the titles under a tag", () => {
     ];
     assert.deepEqual(groupPlaybooks(library, facts, shape).map(({ playbooks, ...group }) => ({ ...group, ids: ids({ playbooks }) })), [
       { kind: "step", key: "pick", name: "Pick the words", note: "Which searches to go after.", ids: ["pb_proven", "pb_idea"] },
-      // Nothing in the library covers this one, and whoever plans the work has to know
+      // Nothing is filed under this one, and it is still a step of the direction
       { kind: "step", key: "speed", name: "Make it fast", note: null, ids: [] },
       { kind: "rest", key: "rest", name: null, note: null, ids: ["pb_later"] },
     ]);
@@ -129,6 +129,18 @@ describe("an index of a few tags", () => {
     const tight = writePlaybookIndex([tag("seo", long)], writer, { chars: 1_300, titles: true });
     assert.equal(tight.index[0].groups[0].playbooks.length, 2);
     assert.equal(tight.index[0].groups[0].total, 120);
+  });
+
+  test("drops what the steps settle before it runs over, and keeps their names", () => {
+    const steps = Array.from({ length: 20 }, (_, at) => ({ key: `s${at}`, name: `Step ${at}`, note: "What it settles. ".repeat(17), playbooks: [] }));
+    const mapped = tag("seo", many(300), { ...FLAT, steps });
+    for (const titles of [true, false]) {
+      const { index } = writePlaybookIndex([mapped], writer, { chars: 4_000, titles });
+      assert.ok(writer.sizeOf(index) <= 4_000);
+      assert.deepEqual(index[0].groups.slice(0, 2).map((group) => [group.name, group.note]), [["Step 0", null], ["Step 1", null]]);
+      assert.equal(index[0].groups.length, 21);
+    }
+    assert.ok(writePlaybookIndex([mapped], writer, { ...ROOM, titles: false }).index[0].groups[0].note);
   });
 
   test("says when the direction is not worth taking, next to the steps", () => {
@@ -196,6 +208,16 @@ describe("the groups of a tag, page by page", () => {
     const library = many(30, (at) => ({ tags: [at < 12 ? "links" : "on_page"] }));
     const { index } = pagePlaybookIndex(seo(library, ["links"]), writer, { chars: 42_000, from: null });
     assert.deepEqual([index[0].total, index[0].groups.map((group) => [group.key, group.total])], [30, [["links", 12]]]);
+  });
+
+  test("answer for a step that was asked for and holds nothing, once", () => {
+    const steps = [{ key: "pick", name: "Pick", note: null, playbooks: many(230).map((one) => one.id) }, { key: "speed", name: "Speed", note: null, playbooks: [] }];
+    const library = many(230);
+    const mapped = { tag: "seo", name: "SEO", total: 230, groups: groupPlaybooks(library, facts, { ...FLAT, steps }, ["pick", "speed"]) };
+    const first = pagePlaybookIndex(mapped, writer, { chars: 42_000, from: null });
+    assert.deepEqual(first.index[0].groups.map((group) => [group.key, group.total, group.playbooks.length]), [["pick", 230, 200], ["speed", 0, 0]]);
+    const second = pagePlaybookIndex(mapped, writer, { chars: 42_000, from: first.next });
+    assert.deepEqual(second.index[0].groups.map((group) => [group.key, group.playbooks.length]), [["pick", 30]]);
   });
 
   test("go on where they stopped when the library has changed", () => {

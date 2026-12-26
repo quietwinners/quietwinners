@@ -49,10 +49,10 @@ export function indexGroupKeys({ steps, children }: PlaybookIndexShape): string[
 }
 
 /**
- * Every playbook once, the best proven and then the newest first in each group. A step stays when it has no playbooks, so
- * that whoever reads it knows; what the map does not place comes last. One that carries several of the tags under this one
- * goes with the first of them it names. A tag with neither is one list, or three by how far the playbooks are proven when
- * it is too long for one answer. With `keys`, only those groups.
+ * Every playbook once, the best proven and then the newest first in each group. A step stays when no playbook is filed
+ * under it: it is part of the direction all the same, and what the map does not place comes last. One that carries several
+ * of the tags under this one goes with the first of them it names. A tag with neither is one list, or three by how far the
+ * playbooks are proven when it is too long for one answer. With `keys`, only those groups.
  */
 export function groupPlaybooks<T>(
   playbooks: readonly T[],
@@ -160,22 +160,29 @@ function writeTags<T>(
 /**
  * The index of these tags in `chars` characters. Every title, when they fit; else each group with its count and first
  * titles, and `complete` is false: the caller asks for the groups it needs. Without `titles`, the groups and counts alone.
+ * Where even those run over, what each step settles goes and its name stays.
  */
 export function writePlaybookIndex<T>(
   tags: ReadonlyArray<PlaybookIndexTag<T>>,
   writer: PlaybookIndexWriter<T>,
   { chars, titles }: { chars: number; titles: boolean },
 ): { index: WrittenIndexTag[]; complete: boolean } {
-  if (!titles) return { index: writeTags(tags, writer, 0), complete: true };
+  const fits = (index: WrittenIndexTag[]) => writer.sizeOf(index) <= chars;
   const count = tags.flatMap((tag) => tag.groups).reduce((sum, group) => sum + listedIn(group.playbooks, writer).length, 0);
-  if (count <= INDEX_TITLES_MOST) {
+  if (titles && count <= INDEX_TITLES_MOST) {
     const index = writeTags(tags, writer, null);
-    if (writer.sizeOf(index) <= chars) return { index, complete: true };
+    if (fits(index)) return { index, complete: true };
   }
-  for (let named = TITLES_NAMED; ; named -= 1) {
-    const index = writeTags(tags, writer, named);
-    if (named === 0 || writer.sizeOf(index) <= chars) return { index, complete: false };
+  let named = titles ? TITLES_NAMED : 0;
+  let index = writeTags(tags, writer, named);
+  while (!fits(index) && named > 0) {
+    named -= 1;
+    index = writeTags(tags, writer, named);
   }
+  if (!fits(index)) {
+    index = index.map((tag) => ({ ...tag, groups: tag.groups.map((group) => ({ ...group, note: null })) }));
+  }
+  return { index, complete: !titles };
 }
 
 /** Where a page of titles stopped: the group and playbook it ended on, and how many came up to there. */
@@ -185,7 +192,7 @@ export interface PlaybookIndexPlace {
   at: number;
 }
 
-/** One page of the titles in these groups of a tag, and where the next one starts. */
+/** One page of the titles in these groups of a tag, and where the next one starts. A group with none is on the first page. */
 export function pagePlaybookIndex<T>(
   tag: PlaybookIndexTag<T>,
   writer: PlaybookIndexWriter<T>,
@@ -202,7 +209,7 @@ export function pagePlaybookIndex<T>(
     const page = all.slice(start, end);
     const groups = outline!.groups.flatMap((group) => {
       const rows = page.filter((entry) => entry.group === group.key).map((entry) => writer.row(entry.playbook));
-      return rows.length ? [{ ...group, playbooks: rows }] : [];
+      return rows.length || (!from && group.total === 0) ? [{ ...group, playbooks: rows }] : [];
     });
     return [{ ...outline!, groups }];
   };
