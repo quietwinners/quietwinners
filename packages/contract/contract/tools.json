@@ -9612,7 +9612,7 @@
               "maxLength": 64
             },
             "query": {
-              "description": "Optional plain-language search phrase for `list` or `dedup` mode matching metadata (`title`, `tags`, `custom_tags`, `summary`, `best_for`).",
+              "description": "Optional plain-language search phrase for `list` or `dedup` mode matching metadata (`title`, `tags`, `custom_tags`, `summary`, `best_for`, `basis`).",
               "type": "string",
               "minLength": 1,
               "maxLength": 200

@@ -1413,6 +1413,11 @@ describe("contract 1.7.0 structured private playbooks", () => {
       ),
       true,
     );
+    // A summary names nobody: whoever looks for a company finds it in the sentence on the evidence
+    const told = { title: "Ask early", tags: [], summary: "Show the offer first.", basis: "Example Ski, a ski app, ran a test in 2021." };
+    for (const [query, found] of [["example ski", true], ["example puzzle ski", true], ["northwind", false]]) {
+      assert.equal(browserEntry.matchesPrivatePlaybookMetadata(told, { query }), found, query);
+    }
     assert.equal(
       browserEntry.matchesPrivatePlaybookMetadata(
         {

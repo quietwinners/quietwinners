@@ -38,7 +38,7 @@ Optional project id from `get_my_projects` to filter returned `my_notes` in `det
 
 ### query
 
-Optional plain-language search phrase for `list` or `dedup` mode matching metadata (`title`, `tags`, `custom_tags`, `summary`, `best_for`).
+Optional plain-language search phrase for `list` or `dedup` mode matching metadata (`title`, `tags`, `custom_tags`, `summary`, `best_for`, `basis`).
 
 ### tags
 

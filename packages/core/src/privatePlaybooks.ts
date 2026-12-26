@@ -218,7 +218,7 @@ export function derivePrivatePlaybookSummary(
 
 /**
  * Filters a private playbook strictly by metadata (`title`, `tags`, `customTags`, `summary`,
- * `conditions`, `bestFor`, `knowledgeStatus`) — never inspects full body content.
+ * `conditions`, `bestFor`, `basis`, `knowledgeStatus`) — never inspects full body content.
  */
 export function matchesPrivatePlaybookMetadata(
   item: {
@@ -228,6 +228,7 @@ export function matchesPrivatePlaybookMetadata(
     summary: string;
     conditions?: PlaybookConditions;
     bestFor?: string | null;
+    basis?: string | null;
     knowledgeStatus?: PlaybookKnowledgeStatus;
   },
   options: {
@@ -276,6 +277,8 @@ export function matchesPrivatePlaybookMetadata(
       (item.customTags ?? []).join(" "),
       item.summary,
       item.bestFor ?? "",
+      // The summary names nobody, so whoever looks for a company finds it here
+      item.basis ?? "",
     ]
       .join(" ")
       .toLowerCase();
