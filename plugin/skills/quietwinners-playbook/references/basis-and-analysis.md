@@ -19,7 +19,7 @@ Readers see this sentence next to the status. It tells them who tried the move, 
 
 A result on one product says little about another until a reader sees what it rested on. Work that out from first principles, once, so that nobody has to guess it later. It is your reading, so it never raises the status, and `title`, `summary` and `best_for` still reach no further than the cases.
 
-1. **`mechanism`**: tell the chain of cause and effect in two to four sentences: what you do, who reacts and why, and how that moves the number. Leave it out when `why_it_works` already tells it from the source.
+1. **`mechanism`**: tell the chain of cause and effect in two to four sentences: what you do, who reacts and why, and how that moves the number. Leave it out when `why_it_works` already tells it from the source, and when that tells only a part, write the rest.
 2. **`assumptions`**: go through that chain and ask of every link what has to be true for it to hold. Write three to six, each one a condition a reader can check by looking at their own product, buyers or numbers. Where a link turns around for some kind of product, say so in that line, and what happens there instead.
 
 Reason from the cases (what the product is, how it charges, what people had just done) and from what is commonly known about how the thing works, such as that ads are sold at auction. Bring in no number, and no fact about a product, that the sources do not give. Leave out what `conditions` and `prerequisites` already say. On a playbook about a choice, each line says which option it speaks for.
