@@ -7248,78 +7248,43 @@
       "definition": {
         "name": "search_playbooks",
         "title": "Search founder playbooks",
-        "description": "Search Quiet Winners founder playbooks in three steps: browse live tags (`mode` `catalog`), filter paginated lists (`mode` `list`), or read a one-page topic overview (`mode` `summary` with `tag`). Read-only and spends no credits.\n\nPass the user's `language` on every call. Call `mode` `catalog` first to see live two-level tags, groups, counts, and notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, and `query` (or `project_id` / `context_override` for project-matched picks); page with `cursor` and `limit`.\n\nIn `list` mode, returns `catalog_size`, `total`, `next_cursor` while there is more, and compact summaries (`playbook_id`, `url`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `basis`, `rising_sites_count`, `is_sample`, `fit_reason`, `version_label`, `updated_at`, `see_also`, `requires_membership`) so you can pick 1 to 5 for `get_playbook`. `see_also` names up to 3 linked ones that may change the pick. `knowledge_status` says how far one is proven: `idea` (reasoned out), `has_cases` (real sites do it), or `proven` (it has a result of its own). `basis` says who tried it, on what product, how it was measured and when, or who suggested it. `best_for` and `skip_if` are a judgment of whom it suits. To recommend one, read it with `get_playbook`, link its title to its `url`, and give its `basis`, whether it suits this user and why, and what to try first. Free samples (`is_sample` true) open on any tier; other hosted bodies need Pro or Max (`MEMBERSHIP_REQUIRED`). With `include_private` true, also returns `private_playbooks` metadata only for local selection and never sends private playbook body content to external models; call `get_my_playbooks` for full bodies. Signed-in rows also include `my_version` and `invalidated_for_me`: open their version instead and skip invalidated ones.",
+        "description": "Search Quiet Winners founder playbooks: `mode` `catalog` lists the live tags, `mode` `list` searches and filters the library. Read-only and spends no credits.\n\nPass the user's `language` on every call. Call `catalog` first (never guess tag slugs), then `list` with `tags`, `group`, `budget`, `cadence`, `team_size`, `time_to_results`, `site_only`, `sort` and `query`; page with `cursor` and `limit`.\n\n`query` looks up words, not meaning: pass a few English terms of the trade, never the user's sentence, then read the rows and judge for yourself. One word in common is enough to be listed; more of them, rarer ones, and ones in a title or tag name come first. `total` counts the playbooks with at least half of the words, `matched_tags` the tags of the first 50. Without `query`, every tag puts one forward before any puts a second. `project_id` alone leaves out what the project cannot afford or has ruled out, and adds `tag_counts` to choose tags from.\n\nEach row has `playbook_id`, `url`, `title`, `summary`, `tags`, `conditions`, `rising_sites_count`, `see_also` (up to 3 linked ones that may change the pick), `knowledge_status` (`idea`: reasoned out; `has_cases`: real sites do it; `proven`: it has a result of its own), `basis` (who tried it, on what product, how it was measured and when, or who suggested it), and `best_for` and `skip_if` (a judgment of whom it suits). Pick 1 to 5 for `get_playbook`. To recommend one, link its title to its `url` and give its `basis`, whether it suits this user and why, and what to try first. Free samples (`is_sample` true) open on any tier; other bodies need Pro or Max (`MEMBERSHIP_REQUIRED`). `my_version` is the user's own copy: open that instead; skip rows with `invalidated_for_me`. `include_private` adds `private_playbooks`, metadata only; `get_my_playbooks` has the full bodies.",
         "inputSchema": {
           "type": "object",
           "properties": {
             "mode": {
-              "description": "Lookup mode: `catalog` (live two-level tag directory), `list` (paginated playbook search, default), or `summary` (one-page overview for one `tag`).",
+              "description": "Lookup mode: `list` (search and filter playbooks, default) or `catalog` (live two-level tag directory).",
               "type": "string",
               "enum": [
                 "catalog",
-                "list",
-                "summary"
+                "list"
               ],
               "default": "list"
             },
             "tag": {
-              "description": "Tag slug or alias: required for `mode` `summary`, or accepted as single-tag shorthand in `mode` `list`.",
+              "description": "One tag slug or alias, short for a `tags` list of one.",
               "type": "string",
               "minLength": 1,
               "maxLength": 64
             },
             "query": {
-              "description": "Optional plain-language search phrase describing the product, audience, or goal.",
+              "description": "A few words to look up, such as `churn cancellation win-back`. Use the English terms the trade uses for the problem, or the name of a company; never a sentence or the user's own words. The server looks in titles, tag names, `summary`, `best_for` and `basis`, each word on its own; hyphens and plurals make no difference.",
               "type": "string",
               "minLength": 1,
               "maxLength": 400
             },
             "project_id": {
-              "description": "Optional project id from `get_my_projects` or `save_my_project` to scope the call to one project.",
+              "description": "Optional project id from `get_my_projects`. On its own, without `query` and `tags`, it leaves out what the project cannot afford or has ruled out.",
               "type": "string",
               "minLength": 1,
               "maxLength": 64
             },
             "context_override": {
-              "description": "Optional live product context that overrides the saved project snapshot for this call without editing project memory.",
+              "description": "Optional budget and exclusions to use for this call instead of the saved project's, without editing project memory.",
               "type": "object",
               "properties": {
-                "pitch": {
-                  "description": "Optional one- or two-sentence summary of the product and target users.",
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 600
-                },
-                "stage": {
-                  "description": "Optional product stage: `exploring`, `pre_launch`, `launched`, or `scaling`.",
-                  "type": "string",
-                  "enum": [
-                    "exploring",
-                    "pre_launch",
-                    "launched",
-                    "scaling"
-                  ]
-                },
-                "markets": {
-                  "description": "Optional two-letter ISO country codes (such as US or GB).",
-                  "type": "array",
-                  "maxItems": 10,
-                  "items": {
-                    "type": "string",
-                    "pattern": "^[A-Z]{2}$"
-                  }
-                },
-                "languages": {
-                  "description": "Optional BCP 47 language tags (such as en or es).",
-                  "type": "array",
-                  "maxItems": 10,
-                  "items": {
-                    "type": "string",
-                    "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
-                  }
-                },
                 "budget_tier": {
-                  "description": "Optional marketing budget of the user's own project: `bootstrapped`, `low`, `medium`, or `high`. To filter playbooks by what they cost, use `budget`.",
+                  "description": "Optional marketing budget of the user's own project: `bootstrapped`, `low`, `medium`, or `high`. Without `query` and `tags`, playbooks that cost more are left out. To filter any list by what a playbook costs, use `budget`.",
                   "type": "string",
                   "enum": [
                     "bootstrapped",
@@ -7328,58 +7293,18 @@
                     "high"
                   ]
                 },
-                "channels": {
-                  "description": "Optional active or available acquisition channels (such as seo, newsletter, or reddit).",
-                  "type": "array",
-                  "maxItems": 20,
-                  "items": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 80
-                  }
-                },
                 "exclusions": {
-                  "description": "Optional models, channels, or site types to exclude from recommendations.",
+                  "description": "Optional channels the user has ruled out.",
                   "type": "object",
                   "properties": {
-                    "business_models": {
-                      "description": "Optional business models to rule out (such as enterprise sales or hardware).",
-                      "type": "array",
-                      "maxItems": 20,
-                      "items": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 80
-                      }
-                    },
                     "channels": {
-                      "description": "Optional marketing channels to rule out (such as paid ads or cold email).",
+                      "description": "Optional tags the user has ruled out, such as paid ads or cold email. A playbook is left out when every one of its tags is among them.",
                       "type": "array",
                       "maxItems": 20,
                       "items": {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 80
-                      }
-                    },
-                    "site_types": {
-                      "description": "Optional site or product categories to exclude (such as mobile apps or marketplaces).",
-                      "type": "array",
-                      "maxItems": 20,
-                      "items": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 80
-                      }
-                    },
-                    "notes": {
-                      "description": "Optional short plain-language exclusion notes.",
-                      "type": "array",
-                      "maxItems": 20,
-                      "items": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 200
                       }
                     }
                   },
@@ -7457,16 +7382,15 @@
               "default": false
             },
             "sort": {
-              "description": "Ordering in `list` mode: `updated` (newest first, default) or `sites` (most rising site examples first).",
+              "description": "Ordering in `list` mode. Leave it out for the closest match first with `query`, or one playbook from every tag first without it. `updated` puts the newest first, `sites` the ones with the most rising site examples; with `query`, playbooks with under half of its words still come last.",
               "type": "string",
               "enum": [
                 "updated",
                 "sites"
-              ],
-              "default": "updated"
+              ]
             },
             "include_private": {
-              "description": "When true, include matching user private playbooks in `private_playbooks` using metadata only for local selection, never sending private playbook body content to external models. Call `get_my_playbooks` for full bodies. Defaults to false.",
+              "description": "When true, include matching user private playbooks in `private_playbooks`, closest match first with `query`, as metadata only. Call `get_my_playbooks` for full bodies. Defaults to false.",
               "type": "boolean",
               "default": false
             },
@@ -7476,7 +7400,7 @@
               "default": false
             },
             "language": {
-              "description": "The user's language as a BCP 47 tag (such as zh-Hans). Tag names and notes in `catalog`, titles and summaries in `list`, and the overview in `summary` come back in it, or in English when omitted or not available. Use those names and titles when you write to the user.",
+              "description": "The user's language as a BCP 47 tag (such as zh-Hans). Tag names and notes in `catalog`, and titles and summaries in `list`, come back in it, or in English when omitted or not available. Use those names and titles when you write to the user.",
               "type": "string",
               "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
             },
@@ -7490,7 +7414,7 @@
               "description": "Maximum items to return per page. Defaults and caps vary by tool; omit for the default.",
               "type": "integer",
               "minimum": 1,
-              "maximum": 50,
+              "maximum": 30,
               "default": 20
             }
           },
@@ -7503,8 +7427,7 @@
               "type": "string",
               "enum": [
                 "catalog",
-                "list",
-                "summary"
+                "list"
               ]
             },
             "as_of_month": {
@@ -7595,9 +7518,6 @@
                             "playbook_count": {
                               "type": "integer",
                               "minimum": 0
-                            },
-                            "has_summary": {
-                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -7605,8 +7525,7 @@
                             "group_id",
                             "name",
                             "description",
-                            "playbook_count",
-                            "has_summary"
+                            "playbook_count"
                           ]
                         }
                       }
@@ -7623,51 +7542,54 @@
                 "groups"
               ]
             },
-            "summary_page": {
-              "type": "object",
-              "properties": {
-                "tag_id": {
-                  "type": "string"
+            "matched_tags": {
+              "type": "array",
+              "maxItems": 8,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "tag": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
                 },
-                "group_id": {
-                  "type": "string",
-                  "enum": [
-                    "research",
-                    "product",
-                    "qa_infra",
-                    "acquisition",
-                    "conversion",
-                    "retention",
-                    "analytics",
-                    "ops"
-                  ]
+                "required": [
+                  "tag",
+                  "name",
+                  "count"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "tag_counts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "tag": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
                 },
-                "name": {
-                  "type": "string"
-                },
-                "description": {
-                  "type": "string"
-                },
-                "summary_markdown": {
-                  "type": "string"
-                },
-                "updated_at": {
-                  "type": "string",
-                  "format": "date-time"
-                },
-                "playbook_count": {
-                  "type": "integer",
-                  "minimum": 0
-                }
-              },
-              "required": [
-                "tag_id",
-                "group_id",
-                "name",
-                "description",
-                "summary_markdown",
-                "playbook_count"
-              ]
+                "required": [
+                  "tag",
+                  "name",
+                  "count"
+                ],
+                "additionalProperties": false
+              }
             },
             "playbooks": {
               "type": "array",
@@ -7762,9 +7684,6 @@
                   },
                   "is_sample": {
                     "type": "boolean"
-                  },
-                  "fit_reason": {
-                    "type": "string"
                   },
                   "rising_sites_count": {
                     "type": "integer",
@@ -8138,16 +8057,17 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "Search the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder). Read-only and spends no credits.\n\nCall `mode` `list` with `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), and `query` (or `project_id` / `context_override`); page with `cursor` and `limit`. The official tag catalog (`catalog`), topic overviews (`summary`), and official library live in the Quiet Winners cloud version; here those modes return no entries plus `local_guidance`.\n\nIn `list` mode, returns `total`, `next_cursor` while there is more, compact summaries (`playbook_id`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `basis`, `version_label`, `updated_at`, `see_also`), and `local_guidance`; call `get_playbook` with a returned `playbook_id` to read one. `see_also` names up to 3 linked ones that may change the pick. `basis` says who tried it, on what product, how it was measured and when, or who suggested it. `best_for` and `skip_if` are a judgment of whom it suits. To recommend one, read it with `get_playbook`, then give its `basis`, whether it suits this user and why, and what to try first. With `include_private` true, also returns `private_playbooks` metadata only; call `get_my_playbooks` with `private_playbook_id` for the full body.",
+        "local_description": "Search the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder). Read-only and spends no credits.\n\nCall `mode` `list` with `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), and `query`; page with `cursor` and `limit`. The official tag catalog (`catalog`) and official library live in the Quiet Winners cloud version; here `catalog` returns no entries plus `local_guidance`.\n\n`query` looks up words, not meaning: pass a few terms the playbooks would use, never the user's sentence. One word in common is enough to be listed; more of them, rarer ones, and ones in the title or a tag come first. `total` counts the playbooks with at least half of the words, `matched_tags` says which tags the first 50 carry, and `NO_WORD_MATCHED` means no playbook has any of them.\n\nIn `list` mode, returns `total`, `next_cursor` while there is more, compact summaries (`playbook_id`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `basis`, `version_label`, `updated_at`, `see_also`), and `local_guidance`; call `get_playbook` with a returned `playbook_id` to read one. `see_also` names up to 3 linked ones that may change the pick. `basis` says who tried it, on what product, how it was measured and when, or who suggested it. `best_for` and `skip_if` are a judgment of whom it suits. To recommend one, read it with `get_playbook`, then give its `basis`, whether it suits this user and why, and what to try first. With `include_private` true, also returns `private_playbooks` metadata only; call `get_my_playbooks` with `private_playbook_id` for the full body.",
         "local_parameters": {
-          "mode": "Lookup mode: `list` (default) searches the user's own playbook files. `catalog` and `summary` live in the Quiet Winners cloud version and return no entries on a self-hosted server.",
+          "mode": "Lookup mode: `list` (default) searches the user's own playbook files. `catalog` lives in the Quiet Winners cloud version and returns no entries on a self-hosted server.",
           "tags": "Optional list of up to 10 tag slugs matching tags already carried by the user's own playbooks (see `get_my_playbooks`).",
           "site_only": "Rising site examples live in the Quiet Winners cloud version, so `true` returns no playbooks on a self-hosted server. Defaults to false.",
           "language": "No effect on a self-hosted server: the named tag catalog lives in the Quiet Winners cloud version.",
-          "sort": "Ordering in `list` mode: `updated` (newest first, default). `sites` sorts by rising site examples, which exist only in the cloud version."
+          "sort": "Ordering in `list` mode. Leave it out for the closest match first with `query`, or one playbook from every tag first without it. `updated` puts the newest first; with `query`, playbooks with under half of its words still come last. `sites` sorts by rising site examples, which exist only in the cloud version."
         },
         "notices": [
-          "PARTIAL_FAILURE"
+          "PARTIAL_FAILURE",
+          "NO_WORD_MATCHED"
         ],
         "hints": [
           "READ_PLAYBOOK",
@@ -9612,7 +9532,7 @@
               "maxLength": 64
             },
             "query": {
-              "description": "Optional plain-language search phrase for `list` or `dedup` mode matching metadata (`title`, `tags`, `custom_tags`, `summary`, `best_for`, `basis`).",
+              "description": "Optional words to look up in `list` or `dedup` mode, closest match first. Looks in `title`, `tags`, `custom_tags`, `summary`, `best_for` and `basis`, each word on its own; hyphens and plurals make no difference. Use words the entries would use, in the language they are written in.",
               "type": "string",
               "minLength": 1,
               "maxLength": 200
@@ -21034,6 +20954,10 @@
     {
       "code": "TASK_NOT_STARTED",
       "message": "Nothing is working on this task yet, so polling again now will not help. Stop polling and tell the user. The task stays queued: do not repeat the original call or reconfirm; call `get_task_result` again when the user asks to continue."
+    },
+    {
+      "code": "NO_WORD_MATCHED",
+      "message": "No playbook has any of these words. Try the English terms the trade uses for it, or look for a tag that covers it with `mode` `catalog`: only the catalog can show that the library has nothing on it."
     }
   ],
   "hints": [

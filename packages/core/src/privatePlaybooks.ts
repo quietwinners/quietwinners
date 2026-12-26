@@ -14,6 +14,7 @@ import type {
 } from "./playbook/types.js";
 import type { PlaybookLink } from "./playbook/seeAlso.js";
 import { stripCitationTags } from "./playbook/validate.js";
+import { playbookTagWords, type PlaybookTagWords, rankPlaybooksByWords } from "./playbook/wordSearch.js";
 
 const UTF8_ENCODER = new TextEncoder();
 
@@ -216,23 +217,15 @@ export function derivePrivatePlaybookSummary(
   );
 }
 
-/**
- * Filters a private playbook strictly by metadata (`title`, `tags`, `customTags`, `summary`,
- * `conditions`, `bestFor`, `basis`, `knowledgeStatus`) — never inspects full body content.
- */
+/** Filters a private playbook by its tags, conditions and status, without opening its body. */
 export function matchesPrivatePlaybookMetadata(
   item: {
-    title: string;
     tags: readonly string[];
     customTags?: readonly string[];
-    summary: string;
     conditions?: PlaybookConditions;
-    bestFor?: string | null;
-    basis?: string | null;
     knowledgeStatus?: PlaybookKnowledgeStatus;
   },
   options: {
-    query?: string;
     tags?: readonly string[];
     customTags?: readonly string[];
     budget?: PlaybookBudgetCondition;
@@ -265,31 +258,29 @@ export function matchesPrivatePlaybookMetadata(
     }
   }
 
-  const rawQuery = (options.query ?? "").trim().toLowerCase();
-  if (rawQuery) {
-    const terms = rawQuery
-      .split(/\s+/)
-      .map((t) => t.trim())
-      .filter((t) => t.length >= 2);
-    const haystack = [
-      item.title,
-      item.tags.join(" "),
-      (item.customTags ?? []).join(" "),
-      item.summary,
-      item.bestFor ?? "",
-      // The summary names nobody, so whoever looks for a company finds it here
-      item.basis ?? "",
-    ]
-      .join(" ")
-      .toLowerCase();
-    if (terms.length > 0) {
-      if (!terms.some((term) => haystack.includes(term))) return false;
-    } else if (!haystack.includes(rawQuery)) {
-      return false;
-    }
-  }
-
   return true;
+}
+
+/**
+ * The private playbooks with any word of the query, closest first; pass them newest first. Looks where a search of the
+ * official library looks, plus the labels the user made up, and never in the body.
+ */
+export function rankPrivatePlaybooks<
+  T extends Pick<StoredPrivatePlaybookSummary, "title" | "tags" | "summary" | "knowledgeStatus"> &
+    Partial<Pick<StoredPrivatePlaybookSummary, "customTags" | "bestFor" | "basis">>,
+>(items: readonly T[], query: string, tagWords: PlaybookTagWords = playbookTagWords()): T[] {
+  return rankPlaybooksByWords(
+    items,
+    query,
+    (item) => ({
+      title: item.title,
+      tags: [tagWords.textOf(item.tags), ...(item.customTags ?? [])].join("\n"),
+      // The summary names nobody, so whoever looks for a company finds it in the sentence on the evidence
+      body: [item.summary, item.bestFor, item.basis].filter(Boolean).join("\n"),
+      status: item.knowledgeStatus,
+    }),
+    tagWords.names,
+  ).hits;
 }
 
 /** Projects a private playbook onto a strict metadata-only search hit (zero body content). */

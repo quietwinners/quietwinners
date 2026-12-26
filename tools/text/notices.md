@@ -71,3 +71,7 @@ This domain redirects elsewhere (see `redirect_target`); empty traffic history h
 ## TASK_NOT_STARTED
 
 Nothing is working on this task yet, so polling again now will not help. Stop polling and tell the user. The task stays queued: do not repeat the original call or reconfirm; call `get_task_result` again when the user asks to continue.
+
+## NO_WORD_MATCHED
+
+No playbook has any of these words. Try the English terms the trade uses for it, or look for a tag that covers it with `mode` `catalog`: only the catalog can show that the library has nothing on it.
