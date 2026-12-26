@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { hasHalfTheWords, searchPlaybookWords } from "../dist/index.js";
+import { hasHalfTheWords, rankPlaybooksByWords, searchPlaybookWords } from "../dist/index.js";
 
 const TAG_NAMES = [
   ["paywall", "Paywalls", "\u4ed8\u8d39\u5899\u4f18\u5316"],
@@ -161,6 +161,18 @@ describe("looking playbooks up by words", () => {
     assert.equal(counted("pricing page annual"), 2);
     assert.equal(counted("pricing page annual discount"), 2);
     assert.equal(counted("pricing page annual discount anchor"), 1);
+  });
+
+  test("playbooks that share a word or two are listed after closer ones, never on their own", () => {
+    const rank = (query, docs) => {
+      const { hits: found, close } = rankPlaybooksByWords(docs, query, (item) => ({ ...item, status: "idea" }));
+      return { titles: found.map((item) => item.title), close: close.size };
+    };
+    const docs = [doc("Chart your churn"), doc("Pricing page chart")];
+    assert.deepEqual(rank("kubernetes helm chart", docs), { titles: [], close: 0 });
+    assert.deepEqual(rank("pricing chart anchor", docs), { titles: ["Pricing page chart", "Chart your churn"], close: 1 });
+    // Of one or two words, any one will do
+    assert.deepEqual(rank("helm chart", docs).close, 2);
   });
 
   test("nothing to look up, or nothing to look in, finds nothing", () => {

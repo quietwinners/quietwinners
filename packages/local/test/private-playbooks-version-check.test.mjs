@@ -1585,7 +1585,7 @@ Local body.
       assert.equal(empty.local_guidance, expectedGuidance);
 
       // It says so rather than listing something else, and does not send anyone to a catalog that is not here.
-      assert.deepEqual(empty.notices.map((n) => n.code), ["NO_WORD_MATCHED"]);
+      assert.deepEqual(empty.notices.map((n) => n.code), ["NO_CLOSE_MATCH"]);
       assert.doesNotMatch(empty.notices[0].message, /catalog/);
 
       // The official catalog belongs to the cloud version: empty, no hints.

@@ -4010,8 +4010,8 @@ const PLAYBOOK_ENVELOPE_CHARS = 2_500;
 /** Most logs of a project that are read for where its playbooks stand. */
 const PROJECT_LOGS_MOST = 200;
 
-const NO_WORD_MATCHED_LOCAL =
-  "None of the user's playbooks has any of these words. Try other words they may have used, or list them all without `query`.";
+const NO_CLOSE_MATCH_LOCAL =
+  "None of the user's playbooks has half of these words or more. Try fewer words, or others they may have used, or list them all without `query`.";
 
 function stripFileExtension(fileName: string): string {
   return fileName.replace(/\.(md|yaml|yml)$/i, "");
@@ -4371,7 +4371,7 @@ async function handleSearchPlaybooks(
     },
     {
       ...(next.length ? { next } : {}),
-      ...(nothingMatched ? { notices: [notice("NO_WORD_MATCHED", "query", NO_WORD_MATCHED_LOCAL)] } : {}),
+      ...(nothingMatched ? { notices: [notice("NO_CLOSE_MATCH", "query", NO_CLOSE_MATCH_LOCAL)] } : {}),
     },
   );
 }

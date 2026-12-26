@@ -72,6 +72,6 @@ This domain redirects elsewhere (see `redirect_target`); empty traffic history h
 
 Nothing is working on this task yet, so polling again now will not help. Stop polling and tell the user. The task stays queued: do not repeat the original call or reconfirm; call `get_task_result` again when the user asks to continue.
 
-## NO_WORD_MATCHED
+## NO_CLOSE_MATCH
 
-No playbook has any of these words. Try the English terms the trade uses for it, or look for a tag that covers it with `mode` `catalog`: only the catalog can show that the library has nothing on it.
+No playbook in the library has half of these words or more. Try the English terms the trade uses for it, or look for a tag that covers it with `mode` `catalog`: only the catalog can show that the library has nothing on it.

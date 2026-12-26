@@ -14,7 +14,7 @@ Two ways in:
 
 Read what may fit as cards (`get_playbook`, `detail` `card`), then the 1 to 3 to act on in full.
 
-In `list`, `query` looks up words, not meaning. One word in common is enough to be listed; more of them, rarer ones, and ones in a title or tag name come first. `total` counts the playbooks with at least half of the words, `matched_tags` the tags of the first 50. Without `query`, every tag puts one forward before any puts a second. `project_id` alone leaves out what the project cannot afford or has ruled out, and adds `tag_counts`.
+In `list`, `query` looks up words, not meaning: more of them, rarer ones, and ones in a title or tag name come first. `total` counts the playbooks with at least half of the words; when none has, nothing is listed. `matched_tags` counts the tags of the first 50. Without `query`, every tag puts one forward before any puts a second. `project_id` alone leaves out what the project cannot afford or has ruled out, and adds `tag_counts`.
 
 In `index`, a group with fewer titles than its `total` was cut: ask for it with `groups`. `project_status` is what the user is trying or has dropped.
 
@@ -28,7 +28,7 @@ Search the user's own Quiet Winners playbooks on this self-hosted server (YAML o
 
 `mode` `list` takes `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), and `query`; page with `cursor` and `limit`. `mode` `index` gives every title under 1 to 4 `tags`, one line each: read those, then the ones that may fit as cards (`get_playbook`, `detail` `card`). The official tag catalog (`catalog`) and official library live in the Quiet Winners cloud version; here `catalog` returns no entries plus `local_guidance`.
 
-`query` looks up words, not meaning: pass a few terms the playbooks would use, never the user's sentence. One word in common is enough to be listed; more of them, rarer ones, and ones in the title or a tag come first. `total` counts the playbooks with at least half of the words, `matched_tags` says which tags the first 50 carry, and `NO_WORD_MATCHED` means no playbook has any of them.
+`query` looks up words, not meaning: pass a few terms the playbooks would use, never the user's sentence. More of them, rarer ones, and ones in the title or a tag come first. `total` counts the playbooks with at least half of the words; those with fewer are listed after them, and when none has half, nothing is listed (`NO_CLOSE_MATCH`). `matched_tags` says which tags the first 50 carry.
 
 In `list` mode, returns `total`, `next_cursor` while there is more, compact summaries (`playbook_id`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `basis`, `version_label`, `updated_at`, `see_also`), and `local_guidance`; call `get_playbook` with a returned `playbook_id` to read one. `see_also` names up to 3 linked ones that may change the pick. `basis` says who tried it, on what product, how it was measured and when, or who suggested it. `best_for` and `skip_if` are a judgment of whom it suits. To recommend one, read it with `get_playbook`, then give its `basis`, whether it suits this user and why, and what to try first. With `include_private` true, also returns `private_playbooks` metadata only; call `get_my_playbooks` with `private_playbook_id` for the full body.
 

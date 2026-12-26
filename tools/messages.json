@@ -417,7 +417,7 @@
     "PARTIAL_ITEMS_STOPPED": {},
     "DOMAIN_REDIRECTS": {},
     "TASK_NOT_STARTED": {},
-    "NO_WORD_MATCHED": {}
+    "NO_CLOSE_MATCH": {}
   },
   "hints": {
     "TEARDOWN_THIS_SITE": { "tool": "plan_teardown" },

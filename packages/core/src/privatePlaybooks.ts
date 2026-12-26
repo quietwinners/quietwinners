@@ -262,8 +262,8 @@ export function matchesPrivatePlaybookMetadata(
 }
 
 /**
- * The private playbooks with any word of the query, closest first; pass them newest first. Looks where a search of the
- * official library looks, plus the labels the user made up, and never in the body.
+ * The private playbooks that match the query, closest first; pass them newest first. Looks where a search of the official
+ * library looks, plus the labels the user made up, and never in the body.
  */
 export function rankPrivatePlaybooks<
   T extends Pick<StoredPrivatePlaybookSummary, "title" | "tags" | "summary" | "knowledgeStatus"> &

@@ -311,7 +311,10 @@ export function hasHalfTheWords(match: Pick<PlaybookWordMatch, "words">, search:
 }
 
 export interface RankedPlaybooks<T> {
-  /** Every playbook with any word of the query, closest first. */
+  /**
+   * Every playbook with any word of the query, closest first. Empty when none has at least half of the words: those that
+   * share a word or two are worth a place after closer ones, not as an answer of their own.
+   */
   hits: T[];
   /** Those with at least half of the words. How many there are is the number worth telling the user. */
   close: ReadonlySet<T>;
@@ -328,13 +331,11 @@ export function rankPlaybooksByWords<T>(
 ): RankedPlaybooks<T> {
   const facts = items.map(factsOf);
   const search = searchPlaybookWords(query, facts, tagNames);
-  return {
-    hits: [...search.matches]
-      .sort((a, b) => b.score - a.score || comparePlaybookStatus(facts[a.at]!.status, facts[b.at]!.status) || a.at - b.at)
-      .map((match) => items[match.at]!),
-    close: new Set(search.matches.filter((match) => hasHalfTheWords(match, search)).map((match) => items[match.at]!)),
-    words: search.words,
-  };
+  const close = new Set(search.matches.filter((match) => hasHalfTheWords(match, search)).map((match) => items[match.at]!));
+  const hits = [...search.matches]
+    .sort((a, b) => b.score - a.score || comparePlaybookStatus(facts[a.at]!.status, facts[b.at]!.status) || a.at - b.at)
+    .map((match) => items[match.at]!);
+  return { hits: close.size > 0 ? hits : [], close, words: search.words };
 }
 
 /** Everything a tag goes by, and the tag above it. */
