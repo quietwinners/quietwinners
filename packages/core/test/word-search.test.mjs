@@ -49,6 +49,14 @@ describe("looking playbooks up by words", () => {
     assert.deepEqual(find("referral", docs), ["Referral on Friday", "Send it on Monday", "Send it on Tuesday"]);
   });
 
+  test("a hyphenated word counts once, however it is written", () => {
+    const written = ["Ask for a sign-up", "Ask for a sign up", "Ask for a signup"].map((title) => doc(title));
+    const { matches } = searchPlaybookWords("sign-up", [...written, doc("Something else entirely")]);
+    assert.deepEqual(matches.map((match) => match.words), [1, 1, 1]);
+    // The two that count their parts as words are as long as each other, so they come out even
+    assert.equal(matches[0].score, matches[1].score);
+  });
+
   test("a tag with many aliases counts a word once", () => {
     const once = doc("Aim at rivals", { tags: "paid ads" });
     const often = doc("Aim at rivals", { tags: "paid ads\npaid media\npaid acquisition\npaid traffic" });
@@ -82,7 +90,12 @@ describe("looking playbooks up by words", () => {
       ["opt-in", "Double opt in for the newsletter"],
       ["sign-ins", "One tap to sign in"],
       ["add-on", "Sell two add ons"],
+      ["product-led-growth", "Product-led growth without a sales team"],
+      ["7-day-trial", "Give a 7-day trial"],
+      ["sign-up", "Ask one thing in a post-sign-up survey"],
       ["Q&A", "Host a Q&A every month"],
+      ["Q&As", "Turn support into Q&A pages"],
+      ["Q&A", "Two Q&As a month"],
       ["user's", "Ask ten users"],
       ["stripe", "Copy Stripe\u2019s docs"],
     ]) {

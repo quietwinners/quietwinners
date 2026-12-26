@@ -104,26 +104,37 @@ function plain(text: string): string {
   }
   if (/[/&]/.test(out)) {
     out = out
-      .replace(/(?<![a-z\d])[a-z\d](?:[/&][a-z\d])+(?![a-z\d])/g, (word) => word.replaceAll("/", "").replaceAll("&", "n"))
+      .replace(/(?<![a-z\d])[a-z\d](?:[/&][a-z\d])+s?(?![a-z\d])/g, (word) => word.replaceAll("/", "").replaceAll("&", "n"))
       .replaceAll("/", " ");
   }
   return out;
 }
 
-/** Calls `visit` with each word. A hyphenated one counts as written together, and each of its parts as a word too. */
+/**
+ * Calls `visit` with each word. A hyphenated one counts as written together, and each of its parts as a word too. A
+ * hyphenated word of the query counts wherever its parts follow each other, whatever hyphens the text puts between them.
+ */
 function eachWord(text: string, apart: WrittenApart, visit: (word: string) => void): void {
   const ascii = !NOT_ASCII.test(text);
-  const words = (ascii ? text : text.replace(BY_TEXT_RUN, " ")).match(ascii ? ASCII_WORD : ANY_WORD) ?? [];
-  words.forEach((word, at) => {
-    if (JOINER.test(word)) {
-      const parts = word.split(JOINER);
-      visit(parts.join(""));
-      for (const part of parts) visit(part);
-      return;
+  const pieces: string[] = [];
+  /** How many parts the hyphenated word starting at a piece has: it is counted already. */
+  const together = new Map<number, number>();
+  for (const word of (ascii ? text : text.replace(BY_TEXT_RUN, " ")).match(ascii ? ASCII_WORD : ANY_WORD) ?? []) {
+    if (!JOINER.test(word)) {
+      pieces.push(word);
+      visit(word);
+      continue;
     }
-    visit(word);
-    for (const whole of apart.get(word) ?? []) {
-      if (foldPlural(words.slice(at, at + whole.parts).join("")) === whole.word) visit(whole.word);
+    const parts = word.split(JOINER);
+    together.set(pieces.length, parts.length);
+    pieces.push(...parts);
+    visit(parts.join(""));
+    parts.forEach(visit);
+  }
+  if (apart.size === 0) return;
+  pieces.forEach((piece, at) => {
+    for (const { word, parts } of apart.get(piece) ?? []) {
+      if (together.get(at) !== parts && foldPlural(pieces.slice(at, at + parts).join("")) === word) visit(word);
     }
   });
 }
