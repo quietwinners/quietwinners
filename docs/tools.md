@@ -1033,7 +1033,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.proof[].quotes` | array of object | no |  | Verbatim original-language quotes from `sources` supporting this proof row, copied from public pages only. What Site Research or a report says goes in `takeaway`, with `data_sources`. |
 | `content.proof[].quotes[].ref` | string | yes | up to 16 characters | Source citation id in `content.sources` (such as R1). |
 | `content.proof[].quotes[].text` | string | yes |  | One continuous passage copied exactly from the source, in its original language, no longer than it takes to prove the point. No "..." joins; one list item per quote. |
-| `content.proof[].quotes[].from_image` | boolean | no |  | Set true when transcribed from an image or chart rather than page text. |
+| `content.proof[].quotes[].from_image` | boolean | no |  | Set true for words readers see on the page but the page text lacks: in an image or a chart, or in a part that only shows up with scripts, such as a footnote that opens on a click. Copy them exactly as the page shows them. Leave it out for every other quote: a check looks those up word for word. |
 | `content.proof[].verified_at` | string or null | no |  | Optional YYYY-MM-DD date when this observation was checked. |
 | `content.proof[].data_sources` | array of one of `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, `public_playbook_stats` | no |  | Name the Quiet Winners data this row draws on, if any: `site_research` (a teardown or Site Research of the site), `official_report`, `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_diffs`, or `public_playbook_stats`. With `site_research` or `official_report` and a `site`, the page links the row to the report on that site, so our research needs no entry in `sources`. |
 | `content.comparison_table` | object | no |  | Optional table for benchmarks, tiers, or trade-offs from sources. A phone fits about 4 columns; leave out rows that do not help the reader decide. Use it whenever one case, main or supporting, holds three or more pairs of numbers (before and after, version A and B, a site and its industry average; prices and terms count) or compares three or more options on two or more metrics; `summary` and `proof` then name only the headline pair. Skip it for one or two pairs, or for lifts with no baseline. |
@@ -1231,7 +1231,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.proof[].quotes` | array of object | no |  | Source quotes, copied from public pages only. |
 | `content.proof[].quotes[].ref` | string | yes | up to 16 characters | Source ref. |
 | `content.proof[].quotes[].text` | string | yes |  | Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote). |
-| `content.proof[].quotes[].from_image` | boolean | no |  | True if from an image. |
+| `content.proof[].quotes[].from_image` | boolean | no |  | True for words readers see on the page but the page text lacks: in an image or a chart, or in a part that only shows up with scripts, such as a footnote that opens on a click. |
 | `content.proof[].verified_at` | string or null | no |  | YYYY-MM-DD checked. |
 | `content.proof[].data_sources` | array of one of `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, `public_playbook_stats` | no |  | Quiet Winners data this row draws on, if any. With `site_research` or `official_report` and a `site`, the page links the row to the report on that site, so our research needs no entry in `sources`. |
 | `content.comparison_table` | object | no |  | Optional comparison table. A phone fits about 4 columns; leave out rows that do not help the reader decide. Use it whenever one case, main or supporting, holds three or more pairs of numbers or compares three or more options on two or more metrics; `summary` and `proof` then name only the headline pair. |
@@ -1586,7 +1586,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `checks[].source_evidence` | array of object | no |  | Verbatim source quotes backing a `fixed` verdict, inside the check they back, next to its `note` (required for `q1` through `q5` when `verdict` is `fixed` and at least one source page was fetched). The server checks every non-image quote verbatim against its cited source page. |
 | `checks[].source_evidence[].ref` | string | yes | up to 16 characters | Source citation id in `content.sources` (such as R1). |
 | `checks[].source_evidence[].text` | string | yes |  | Exact continuous passage copied from the cited source page in its original language. The sentence that shows the fix is right is enough. |
-| `checks[].source_evidence[].from_image` | boolean | no |  | Set true when transcribed from text inside an image or chart rather than page text. |
+| `checks[].source_evidence[].from_image` | boolean | no |  | Set true for words your task gives from a part of that page the server cannot read: an image or a chart, or a part that only shows up with scripts, such as a footnote that opens on a click. |
 | `title` | string | no |  | Optional corrected display title applied in place during `submit` (no version bump). Write it in the playbook's language. |
 | `summary` | string | no |  | Optional corrected plain-prose summary applied in place during `submit` (no version bump). |
 | `applies_to` | object | no |  | Optional corrected geographic or language applicability (`markets` and `languages`) applied in place during `submit`. |
@@ -1624,7 +1624,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_proof[].quotes` | array of object | no |  | Source quotes. |
 | `patch.set_proof[].quotes[].ref` | string | yes | up to 16 characters | Source ref. |
 | `patch.set_proof[].quotes[].text` | string | yes |  | Exact continuous quote in source language (max 500 chars). |
-| `patch.set_proof[].quotes[].from_image` | boolean | no |  | True if from an image. |
+| `patch.set_proof[].quotes[].from_image` | boolean | no |  | True for words readers see on the page but the page text lacks: in an image or a chart, or in a part that only shows up with scripts, such as a footnote that opens on a click. Right: on a quote that is not in the page text, when your task gives those words as part of that page; do not take it out. Wrong: on a sentence the page has in slightly other words (use `accept_closest`), or on one neither the page nor your task has. |
 | `patch.set_proof[].verified_at` | string or null | no |  | YYYY-MM-DD checked. |
 | `patch.set_proof[].data_sources` | array of one of `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, `public_playbook_stats` | no |  | Data sources. |
 | `patch.update_proof` | array of object | no |  | Changes to single cases, matched by `index`; send only the fields that change, and null to clear an optional one. Prefer it over `set_proof` for a fix; `quotes` replaces the quotes of that case only. Same fields as `patch.set_proof`. |

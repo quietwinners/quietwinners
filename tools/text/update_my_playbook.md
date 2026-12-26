@@ -196,7 +196,7 @@ Exact continuous quote in source language (max 500 chars; no "..." joins; one li
 
 ### content.proof[].quotes[].from_image
 
-True if from an image.
+True for words readers see on the page but the page text lacks: in an image or a chart, or in a part that only shows up with scripts, such as a footnote that opens on a click.
 
 ### content.proof[].verified_at
 

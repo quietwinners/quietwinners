@@ -24,8 +24,8 @@ function encodeTextFragmentPart(text: string): string {
 
 /**
  * Builds a browser Scroll-to-Text-Fragment URL (`#:~:text=...`) pointing directly to a verbatim
- * quote on the source page. Falls back to the plain sanitized URL for image-transcribed quotes,
- * very short snippets, or URLs that already contain a text fragment directive.
+ * quote on the source page. Falls back to the plain sanitized URL for quotes the page text lacks
+ * (`from_image`), very short snippets, or URLs that already contain a text fragment directive.
  */
 export function buildQuoteHref(
   rawUrl: string | null | undefined,
