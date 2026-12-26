@@ -393,6 +393,11 @@ export interface PlaybookContent {
   conditions?: PlaybookConditions;
   /** Who it fits, who it does not, and what it takes. */
   at_a_glance?: PlaybookAtAGlance;
+  /**
+   * Where the evidence comes from, in one sentence for readers: who tried it, on what product, how it was
+   * measured and when, or who suggested it.
+   */
+  basis?: string;
   /** Optional short paragraph on why the tactic works when the source explains why. Tactics only. */
   why_it_works: string[];
   /** Verbatim original-language quotes from `content.sources` backing `why_it_works`. */
@@ -432,6 +437,7 @@ export interface PlaybookEvolutionPatch {
   set_tags?: string[];
   set_conditions?: PlaybookConditions | null;
   set_at_a_glance?: PlaybookAtAGlance | null;
+  set_basis?: string | null;
   append_why_it_works?: string[];
   set_why_it_works?: string[];
   append_why_it_works_quotes?: PlaybookQuote[];

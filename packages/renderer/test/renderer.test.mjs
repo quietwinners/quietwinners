@@ -456,11 +456,17 @@ test("PlaybookCardView list rows show tags, conditions and counts, and say how f
     assert.match(list({ knowledgeStatus: status }), new RegExp(`data-knowledge-status="${status}"[^>]*>${label}<`));
   }
   assert.equal(list({ knowledgeStatus: null }).includes("data-knowledge-status"), false);
+  // Pointing at it brings up the entry's own sentence, and nothing where it has none or was replaced.
+  const basis = "Example Ski, a ski tracking app, ran a controlled test in 2021.";
+  assert.match(list({ knowledgeStatus: "proven", basis }), /data-knowledge-status="proven" title="Example Ski, a ski tracking app, ran a controlled test in 2021\."/);
+  for (const item of [{ knowledgeStatus: "proven" }, { knowledgeStatus: "superseded", basis }]) {
+    assert.doesNotMatch(list(item), /data-knowledge-status="[a-z]+" title=/);
+  }
 });
 
-test("the single playbook page says how far it is proven in a sentence, on a row of its own", () => {
+test("the single playbook page says how far it is proven and where that comes from, on a row of its own", () => {
   const content = { tags: [], why_it_works: [], proof: [], how_to: { steps: [] }, sources: [] };
-  const page = (kind, status) =>
+  const page = (kind, status, basis) =>
     renderPlaybook({
       playbook: { ...PLAYBOOK_SUMMARY, entryKind: kind, knowledgeStatus: status },
       detail: {
@@ -468,6 +474,7 @@ test("the single playbook page says how far it is proven in a sentence, on a row
           ...content,
           entry_kind: kind,
           knowledge_status: status,
+          ...(basis ? { basis } : {}),
           at_a_glance: { best_for: "Solo founders with no budget" },
           conditions: { time_to_results: "short_term" },
           ...(kind === "claim_check"
@@ -479,25 +486,32 @@ test("the single playbook page says how far it is proven in a sentence, on a row
   const rowsOf = (html) => [...html.matchAll(/data-fact="([^"]+)"/g)].map((match) => match[1]);
   const evidence = (html) => /data-fact="evidence"><dt>([^<]*)<\/dt><dd>(.*?)<\/dd>/.exec(html);
 
-  const tactic = page("tactic", "idea");
+  const row = (html) => visibleText(evidence(html)[2]).replace(/\s+/g, " ").trim();
+
+  const basis = "Example Ski, a ski tracking app, ran a controlled test in 2021.";
+  const tactic = page("tactic", "proven", basis);
   assert.deepEqual(rowsOf(tactic), ["best-for", "time", "evidence"]);
   assert.match(tactic, /class="qw-pb-facts qw-pb-facts--rows"/);
   assert.equal(evidence(tactic)[1], "Evidence");
-  assert.match(visibleText(evidence(tactic)[2]), /Try it on a small scale first/);
+  assert.equal(row(tactic), `Measured ${basis}`);
   // The word itself is not on the page a second time, next to the categories.
   assert.equal(tactic.includes("data-knowledge-status"), false);
 
-  // A claim check has no tactic to try, so its sentences differ.
-  const claim = page("claim_check", "idea");
+  const claim = page("claim_check", "has_cases", "Google's own documentation says so.");
   assert.deepEqual(rowsOf(claim), ["claim", "reality", "evidence"]);
-  assert.match(visibleText(evidence(claim)[2]), /A view drawn from research/);
+  assert.match(row(claim), /^From experience Google(?:'|&#x27;)s own documentation says so\.$/);
+
+  // Without a sentence of its own it says the status and nothing that would fit any entry of it.
+  for (const [status, label] of Object.entries(STATUS_PILLS)) {
+    if (status !== "superseded") assert.equal(row(page("tactic", status)), label);
+  }
 
   // A superseded playbook has a banner of its own, and an unknown status says nothing.
   assert.equal(rowsOf(page("tactic", "superseded")).includes("evidence"), false);
   assert.equal(rowsOf(page("tactic", "draft")).includes("evidence"), false);
   // Before the full text is open there is only the summary to go by.
-  const summaryOnly = renderPlaybook({ playbook: { ...PLAYBOOK_SUMMARY, knowledgeStatus: "has_cases" } });
-  assert.match(visibleText(evidence(summaryOnly)[2]), /real sites/);
+  const summaryOnly = renderPlaybook({ playbook: { ...PLAYBOOK_SUMMARY, knowledgeStatus: "has_cases", basis: "Example Puzzle does this." } });
+  assert.equal(row(summaryOnly), "From experience Example Puzzle does this.");
 });
 
 test("every language names the four statuses, each in its own words", () => {
@@ -506,11 +520,6 @@ test("every language names the four statuses, each in its own words", () => {
     const words = keys.map((key) => messages[key]);
     assert.ok(words.every(Boolean), locale);
     assert.equal(new Set(words).size, keys.length, locale);
-    const sentences = ["idea", "has_cases", "proven", "claim.idea", "claim.has_cases", "claim.proven"].map(
-      (key) => messages[`workspace.playbooks.evidence.${key}`],
-    );
-    assert.ok(sentences.every(Boolean), locale);
-    assert.equal(new Set(sentences).size, sentences.length, locale);
     assert.equal(messages["workspace.playbooks.knowledgeStatus.draft"], undefined, locale);
   }
 });
@@ -771,7 +780,7 @@ test("PlaybookCardView shows a quick idea's raw note until the body is written",
   };
   const playbook = { ...PLAYBOOK_SUMMARY, knowledgeStatus: "idea", tags: [], conditions: null };
   const html = renderPlaybook({ playbook, detail: { content: draft } });
-  assert.match(html, /data-fact="evidence"><dt>Evidence<\/dt><dd>An idea drawn from research/);
+  assert.match(html, /data-fact="evidence"><dt>Evidence<\/dt><dd><strong [^>]*>Idea<\/strong><\/dd>/);
   assert.match(html, /data-section-kind="note"[\s\S]*<li>Try the footer first<\/li>/);
   assert.equal(html.includes('data-section-kind="sources"'), false);
   assert.equal(html.includes("data-tag="), false);

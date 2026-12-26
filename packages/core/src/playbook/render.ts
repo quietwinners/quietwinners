@@ -210,11 +210,13 @@ export function renderPlaybookMarkdown(
       ["Verdict", content?.claim_verdict?.verdict],
       ["What is true", content?.claim_verdict?.reasoning],
       ["Who should know", content?.at_a_glance?.best_for],
+      ["Evidence", content?.basis],
     ]);
   } else {
     listLines([
       ["Best for", content?.at_a_glance?.best_for],
       ["Not for", content?.at_a_glance?.skip_if],
+      ["Evidence", content?.basis],
     ]);
   }
 

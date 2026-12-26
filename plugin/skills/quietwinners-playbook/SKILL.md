@@ -101,7 +101,7 @@ Write every reader-facing field in the language the user is using in this chat, 
 
 ## Project fit and recommendations (tactics only)
 
-Follow [references/project-fit.md](references/project-fit.md) when the user asks whether a playbook suits their product, and before you recommend one: what has to be true for the move to work, held against their product, a verdict (`good_fit` / `conditional_fit` / `poor_fit`), and the smallest test. With every playbook you recommend, say where its evidence comes from (`line` in `evidence`), which condition it relied on that their product may not meet (or that it meets them all), and what to try first. Call `get_my_projects` (reconcile against workspace: current turn -> single-sided -> fresher `updated_at` -> ask before `save_my_project`), keep `proj_` projects local (ask before copying into `context_override`), and never write a fit rating into `PlaybookContent`.
+Follow [references/project-fit.md](references/project-fit.md) when the user asks whether a playbook suits their product, and before you recommend one: what has to be true for the move to work, held against their product, a verdict (`good_fit` / `conditional_fit` / `poor_fit`), and the smallest test. With every playbook you recommend, say where its evidence comes from (`basis`, or the facts in `evidence` when it has none), which condition it relied on that their product may not meet (or that it meets them all), and what to try first. Call `get_my_projects` (reconcile against workspace: current turn -> single-sided -> fresher `updated_at` -> ask before `save_my_project`), keep `proj_` projects local (ask before copying into `context_override`), and never write a fit rating into `PlaybookContent`.
 
 ## Approvals, safety, and limits
 

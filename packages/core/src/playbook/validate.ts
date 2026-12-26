@@ -35,6 +35,7 @@ import type {
 } from "./types.js";
 import { clip } from "../text.js";
 import { caseRestsOnReport } from "./caseReports.js";
+import { basisLeftBehind, distilledFrom } from "./evidence.js";
 import { isPlaybookLinkRelation } from "./seeAlso.js";
 import {
   MAX_PLAYBOOK_CATALOG_TAGS,
@@ -66,6 +67,8 @@ export const STEP_ID_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 export const MAX_PUBLIC_SOURCE_QUOTES_CHARS = 1_500;
 /** A longer list of options than this is worth a second look: it may hold more than one decision. */
 const USUAL_OPTIONS = 5;
+/** Room for one sentence that names a few products, short enough to read in a tooltip. */
+export const MAX_PLAYBOOK_BASIS_CHARS = 300;
 // `[R1]`, `[R1, R2]`, `[R1 02:08]` (legacy bracket refs) and prose links to a source: `[their policy](R2)`.
 const STRICT_BRACKET_REF_RE = /\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)*)\]/g;
 const INLINE_REF_RE =
@@ -1441,6 +1444,7 @@ function collectStatements(
     pushStr("content.at_a_glance.best_for", content.at_a_glance.best_for, false);
     pushStr("content.at_a_glance.skip_if", content.at_a_glance.skip_if, false);
   }
+  pushPlain("content.basis", content.basis);
   pushArr("content.why_it_works", content.why_it_works, true);
   content.flow?.forEach((node, idx) => {
     pushStr(`content.flow[${idx}].label`, node.label, false);
@@ -1525,6 +1529,8 @@ export interface ValidatePlaybookOptions {
    * re-import or full-`content` fork). Unnumbered steps reuse an old ID only on exact title match.
    */
   previousSteps?: readonly PlaybookStep[];
+  /** The text this one replaces: a `basis` that stayed the same although its cases changed gets a reminder. */
+  previousContent?: PlaybookContent;
 }
 
 /**
@@ -1731,6 +1737,17 @@ export function validatePlaybookContent(
         };
       }
     }
+  }
+
+  const basis = cleanOptionalString(rawContent.basis, "content.basis", issues)?.replace(/\s+/g, " ");
+  const basisLength = Array.from(basis ?? "").length;
+  if (basisLength > MAX_PLAYBOOK_BASIS_CHARS) {
+    issues.push({
+      severity: "error",
+      code: "TOO_LONG",
+      path: "content.basis",
+      message: `basis is one sentence of at most ${MAX_PLAYBOOK_BASIS_CHARS} characters, and this one has ${basisLength}: say who tried it, on what product, how it was measured and when, and leave the results to summary and proof.`,
+    });
   }
 
   // 4. Core editorial sections: why_it_works (+ quotes), optional flow, proof (+ quotes), optional comparison_table (+ quotes), how_to
@@ -2601,6 +2618,7 @@ export function validatePlaybookContent(
     tags,
     ...(conditions ? { conditions } : {}),
     ...(at_a_glance ? { at_a_glance } : {}),
+    ...(basis ? { basis } : {}),
     why_it_works,
     ...(why_it_works_quotes.length > 0 ? { why_it_works_quotes } : {}),
     ...(flow ? { flow } : {}),
@@ -2621,6 +2639,26 @@ export function validatePlaybookContent(
     history,
     ...(notes ? { notes } : {}),
   };
+
+  // The page shows this sentence next to the status. A replaced entry says so instead, and one that names neither a
+  // case nor a source, such as the user's own idea, has nothing to put in it.
+  if (knowledge_status !== "superseded") {
+    if (!basis && (proof.length > 0 || sources.length > 0)) {
+      issues.push({
+        severity: "warning",
+        code: "MISSING_BASIS",
+        path: "content.basis",
+        message: "Say in one sentence where the evidence comes from: who tried it, on what product, how it was measured and when, or who suggested it. Readers see it next to the status.",
+      });
+    } else if (options.previousContent && basisLeftBehind(options.previousContent, content)) {
+      issues.push({
+        severity: "warning",
+        code: "BASIS_NOT_UPDATED",
+        path: "content.basis",
+        message: `The cases, options or sources behind basis changed and the sentence did not. Read it against them, and send patch.set_basis if it no longer fits: "${basis}"`,
+      });
+    }
+  }
 
   // Nobody is on record doing it, so all a reader can check is who argues for it
   if (publicIdea && !sources.some((src) => src.url)) {
@@ -3006,22 +3044,6 @@ export function validatePlaybookContent(
       warnings,
     },
   };
-}
-
-/** What a playbook is distilled from, first kind present wins: write-ups, then pages seen live, then the rest. */
-const DISTILLED_FROM: ReadonlyArray<ReadonlySet<string>> = [
-  new Set<PlaybookSource["origin"]>(["author_claim", "controlled_test"]),
-  new Set<PlaybookSource["origin"]>(["observed_external", "first_party_internal"]),
-];
-
-/**
- * The sources a playbook was distilled from: the articles and test write-ups it cites or, when it cites none,
- * the live pages it rests on. Next to an article, official docs cited for a caution and live pages shown as
- * examples only support it.
- */
-export function distilledFrom<T extends { origin?: unknown }>(sources: readonly T[]): readonly T[] {
-  const groups = DISTILLED_FROM.map((kinds) => sources.filter((src) => kinds.has(String(src.origin))));
-  return groups.find((group) => group.length > 0) ?? sources;
 }
 
 /**

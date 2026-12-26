@@ -1,5 +1,6 @@
-// Where a playbook's evidence comes from, as every tool that lists or opens a playbook says it, and the
-// fields behind it (what product a case is about, the options of a choice) kept in the user's own files.
+// Where a playbook's evidence comes from, as every tool that lists or opens a playbook says it: the sentence its
+// author wrote, the facts behind it, and the fields those come from (what product a case is about, the options
+// of a choice) kept in the user's own files.
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -24,6 +25,7 @@ const PLAIN = {
   entry_kind: "tactic",
   knowledge_status: "has_cases",
   tags: ["onboarding"],
+  basis: "Example Puzzle, a daily word game, does this.",
   proof: [
     {
       subject: "Example Puzzle",
@@ -85,23 +87,57 @@ describe("where the evidence of a playbook comes from, over the tools", () => {
     const id = await save("Let visitors play first", PLAIN);
     const evidence = {
       level: "has_cases",
-      line: "Cases: Example Puzzle.",
       cases: [{ subject: "Example Puzzle", outcome: "reference", origin: "controlled_test", year: 2021 }],
       case_count: 1,
     };
     const mine = (value) => value.find((item) => item.private_playbook_id === id);
+    const says = ({ basis, evidence: facts }) => ({ basis, evidence: facts });
+    const expected = { basis: PLAIN.basis, evidence };
     const listed = await call("get_my_playbooks", {});
-    assert.deepEqual(mine(listed.playbooks).evidence, evidence);
+    assert.deepEqual(says(mine(listed.playbooks)), expected);
     const read = await call("get_my_playbooks", { private_playbook_id: id });
-    assert.deepEqual([read.playbook.evidence, read.playbooks[0].evidence], [evidence, evidence]);
+    assert.deepEqual([says(read.playbook), says(read.playbooks[0])], [expected, expected]);
     const found = await call("search_playbooks", { mode: "list", include_private: true });
-    assert.deepEqual(mine(found.private_playbooks).evidence, evidence);
+    assert.deepEqual(says(mine(found.private_playbooks)), expected);
     const official = await call("search_playbooks", { mode: "list" });
-    assert.deepEqual(official.playbooks[0].evidence, evidence);
+    assert.deepEqual(says(official.playbooks[0]), expected);
     const opened = await call("get_playbook", { playbook_id: official.playbooks[0].playbook_id, fields: ["how_to"] });
-    assert.deepEqual(opened.playbook.evidence, evidence, "a trimmed read still says it");
+    assert.deepEqual([opened.playbook.content.basis, opened.playbook.evidence], [PLAIN.basis, evidence], "a trimmed read still says it");
     const dedup = await call("get_my_playbooks", { mode: "dedup" });
-    assert.equal("evidence" in mine(dedup.playbooks), false, "the short list for duplicates stays short");
+    for (const key of ["basis", "evidence"]) assert.equal(key in mine(dedup.playbooks), false, "the short list for duplicates stays short");
+  });
+
+  it("reminds whoever changes the cases that the sentence was left as it was, and saves all the same", async () => {
+    const basisWarnings = (value) => value.quality_report.warnings.filter((issue) => issue.path === "content.basis").map((issue) => issue.code);
+    const saved = await call("save_my_playbook", { action: "create", title: "Ask for an account late", summary: "Late.", content: PLAIN });
+    assert.deepEqual(basisWarnings(saved), []);
+    const id = saved.private_playbook_id;
+    const added = { subject: "Example Forms", product: "form builder", outcome: "reference", takeaway: "Example Forms asks for an account when a form is published.", quotes: [{ ref: "R1", text: "You sign up when you publish." }] };
+    const edit = async (patch) =>
+      call("update_my_playbook", {
+        action: "evolve",
+        private_playbook_id: id,
+        base_version: (await call("get_my_playbooks", { private_playbook_id: id })).playbook.base_version,
+        evolution_action: "REINFORCE",
+        change_type: "addition",
+        change_reason: "Found another one.",
+        patch,
+      });
+    assert.deepEqual(basisWarnings(await edit({ append_proof: [added] })), ["BASIS_NOT_UPDATED"]);
+    const both = "Example Puzzle, a daily word game, and Example Forms, a form builder, both do this.";
+    assert.deepEqual(basisWarnings(await edit({ set_basis: both })), []);
+    assert.match(file(id), new RegExp(`basis: "?${both}`));
+    assert.deepEqual(basisWarnings(await edit({ update_proof: [{ index: 1, takeaway: "Example Forms asks for an account at the end." }] })), []);
+
+    const copy = await call("update_my_playbook", {
+      action: "fork",
+      source_playbook_id: id.replace(/^local_pb_/, ""),
+      title: "Ask for an account last",
+      change_type: "addition",
+      change_reason: "One more case.",
+      patch: { append_proof: [{ ...added, subject: "Example Mail", product: "newsletter tool" }] },
+    });
+    assert.deepEqual(basisWarnings(copy), ["BASIS_NOT_UPDATED"]);
   });
 
   it("keeps the product of a case and the options of a choice in the file, and changes them one by one", async () => {
@@ -112,7 +148,8 @@ describe("where the evidence of a playbook comes from, over the tools", () => {
     const first = await read();
     assert.deepEqual(first.content.options, CHOICE.options);
     assert.equal(first.content.proof[0].product, "ski tracking app, subscription");
-    assert.equal(first.evidence.line, "Ask before the first win: Example Ski (ski tracking app, subscription), positive.");
+    const told = ({ evidence }) => evidence.cases.map((item) => [item.subject, item.product, item.option]);
+    assert.deepEqual(told(first), [["Example Ski", "ski tracking app, subscription", "Ask before the first win"]]);
 
     const edit = async (patch) =>
       call("update_my_playbook", {
@@ -125,19 +162,19 @@ describe("where the evidence of a playbook comes from, over the tools", () => {
         patch,
       });
     await edit({ update_proof: [{ index: 0, product: "ski app", option: "after" }] });
-    assert.equal((await read()).evidence.line, "Ask after it: Example Ski (ski app), positive.");
+    assert.deepEqual(told(await read()), [["Example Ski", "ski app", "Ask after it"]]);
     await assert.rejects(edit({ set_options: [{ id: "early", label: "Early" }, { id: "late", label: "Late" }] }), /UNKNOWN_OPTION/);
     await edit({ set_options: null });
     const plain = await read();
     assert.deepEqual([plain.content.options, plain.content.proof[0].option], [undefined, undefined]);
-    assert.equal(plain.evidence.line, "Cases: Example Ski (ski app).");
+    assert.deepEqual(told(plain), [["Example Ski", "ski app", undefined]]);
   });
 
   it("a note without any structure is the owner's own idea", async () => {
     writeFileSync(join(dir, "playbooks", "streaks.md"), "---\ntitle: Try a streak counter\ntags: [retention]\n---\n\nPeople may come back so they do not lose a run.\n");
     const found = await call("search_playbooks", { mode: "list" });
     const row = found.playbooks.find((item) => item.playbook_id === "streaks");
-    assert.deepEqual(row.evidence, { level: "idea", line: "The owner's own idea.", from_owner: true });
+    assert.deepEqual(row.evidence, { level: "idea", from_owner: true });
     rmSync(join(dir, "playbooks", "streaks.md"));
   });
 
@@ -152,7 +189,7 @@ describe("where the evidence of a playbook comes from, over the tools", () => {
       sources: [{ ...source, author: "Ann", publisher: "Ann's Letter", origin: "author_claim" }],
     });
     const read = async () => (await call("get_my_playbooks", { private_playbook_id: id })).playbook;
-    assert.equal((await read()).evidence.line, "Put forward by Ann (Ann's Letter).");
+    assert.deepEqual((await read()).evidence.proposed_by, [{ author: "Ann", publisher: "Ann's Letter" }]);
     await call("update_my_playbook", {
       action: "evolve",
       private_playbook_id: id,
@@ -174,7 +211,7 @@ describe("where the evidence of a playbook comes from, over the tools", () => {
       },
     });
     const after = await read();
-    assert.deepEqual([after.knowledge_status, after.evidence.line], ["idea", "Put forward by Ann (Ann's Letter). Ben (Ben's Notes) argues against it."]);
+    assert.deepEqual([after.knowledge_status, after.evidence.proposed_by, after.evidence.opposed_by], ["idea", [{ author: "Ann", publisher: "Ann's Letter" }], [{ author: "Ben", publisher: "Ben's Notes" }]]);
     assert.deepEqual([after.evidence.proposed_count, after.evidence.opposed_count], [1, 1]);
   });
 

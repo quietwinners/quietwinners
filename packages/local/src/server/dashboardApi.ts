@@ -457,6 +457,7 @@ export async function buildPlaybooksListPayload(
       conditions: p.conditions,
       entryKind: p.entryKind,
       knowledgeStatus: p.knowledgeStatus,
+      basis: p.basis,
       stepsCount: p.stepsCount,
       updatedAt: p.updatedAt,
     };
@@ -588,6 +589,7 @@ export async function buildPlaybookDetailPayload(
       conditions: privateLoaded.conditions,
       entryKind: privateLoaded.entryKind,
       knowledgeStatus: privateLoaded.knowledgeStatus,
+      basis: privateLoaded.basis,
       stepsCount: privateLoaded.content.how_to.steps.length,
       updatedAt: privateLoaded.updatedAt,
     };
@@ -652,6 +654,7 @@ export async function buildPlaybookDetailPayload(
     conditions: loaded.conditions,
     entryKind: loaded.entryKind,
     knowledgeStatus: loaded.knowledgeStatus,
+    basis: loaded.basis,
     stepsCount: loaded.stepsCount,
     updatedAt: loaded.updatedAt,
   };

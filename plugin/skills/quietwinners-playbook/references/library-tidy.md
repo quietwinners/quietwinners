@@ -22,6 +22,7 @@ Look for groups by title and summary, then open every entry of a group in full b
 | Only the tag in common | Leave them alone |
 
 - What you move keeps its quotes word for word and gets the next free `ref` in the entry it joins. Everything else is written in the language that entry is in.
+- Rewrite `basis` to tell of every product the merged entry now holds.
 - Leave out a case the kept entry already has. When a merged entry would run over the size limit, keep the cases that add a product or a result.
 - Before you mark an entry replaced, copy the user's own `my_notes` from it to the one you keep (`save_my_playbook`, `action` `note`). Where a project is `testing` or `working` with the replaced one, log the same state for the one you keep (`save_my_project`, `append_logs`), since it does not move by itself, and say so in the table.
 

@@ -111,6 +111,7 @@ Write as an experienced builder sharing practical notes with a peer who never sa
 | `title` | Standalone, reusable title drafted freshly from this language's body: one move (with scope, purpose, or boundary when helpful), or the targeted truth on a `claim_check` |
 | `summary` | Method and one observed result taken from `proof` (or `my_notes.runs`), or, when none is known, the method and who does it; when cases ended differently, both results, each with its product; on a `claim_check`, what to look at or do instead |
 | `at_a_glance` | `best_for` (required, one sentence) and optional `skip_if` (only when there is a clear cutoff; hidden on the page, used for matching). Neither reaches further than the cases: name the kind of product and the situation they share. With no case, go no further than what the source argues for |
+| `basis` | Where the evidence comes from, in one sentence that readers see next to the status (see below) |
 | `options` | Only on a playbook about one choice: the ways that cannot be done at the same time ([choice-playbooks.md](choice-playbooks.md)) |
 | `proof` | What happened on real sites, studies, or platform rules (`reference` when no result was reported), with `product` (what the product is, in a few words, when the source says), `quotes`, optional `when` (if the event date differs from `published_at`), and, for the few cases that need one, a `caveat` (see below) |
 | `claim_verdict` | `claim_check` only: `statement` (the common belief), `verdict`, `reasoning` (using only facts backed by `proof` or `comparison_table`), and optional `exceptions` (only when stated in the source) |
@@ -145,6 +146,19 @@ Write as an experienced builder sharing practical notes with a peer who never sa
    - Do not write `first_test` during intake; write `my_notes.first_test` only when the user asks to try the tactic on their product.
    - Omit a step's `detail` when its `title` already says enough.
 4. **Stay honest and self-contained**: credit a tactic for a number only when the source does; when metrics stayed flat or several changes ran together, report what happened before and after without claiming cause. Every `proof` row must stand on its own (who they are, what they did, and before/after merged per site, without internal version names like "v7"), and the sentence that reports something also says who said it and how many people. No to-dos.
+
+### `basis`: where the evidence comes from
+
+Readers see this sentence next to the status. It tells them who tried the move, on what product, how it was measured and in which year, so that they can judge how close that is to their own case. Write it last, from `proof` and `sources`, as one full sentence, and leave out a year or a product the source does not give.
+
+| What is on record | Avoid | Write instead |
+|---|---|---|
+| A test on one product | `Backed by real measured results.` It fits any entry | `Example Ski, a ski tracking app, ran a controlled test in 2021.` |
+| Numbers someone published | `Example Calc raised sign-ups by 34%.` The result is in `summary` | `Example Calc, a freelance invoicing app, reported its own before-and-after numbers in 2026.` |
+| Real sites, with no number of this move's own | `Only two small apps do it, so results may vary.` It rates the evidence | `Example Puzzle, a daily word game, and Example Forms, a form builder, both do this.` |
+| Products that went different ways | `Results were mixed.` | `Three apps tried it: two gained subscribers, and a photo app lost some.` |
+| An `idea` | `Suggested by several experts.` | `Ann Lee suggested it in her newsletter, and Ben Cole disagrees.` |
+| A `claim_check` | `App store rules, controlled test, 2026` A list is no sentence | `The app store's own rules say so, and Example App saw it in a test in 2026.` |
 
 ### `caveat`: one concrete fact, or nothing
 
@@ -220,6 +234,7 @@ A tactic (`title` and `summary` are top-level arguments; the JSON below is `cont
     "best_for": "Invoicing and tax tools whose users search for a quick calculation",
     "skip_if": "Every page would need hand-written copy or heavy server compute"
   },
+  "basis": "Example Calc, a freelance invoicing app, reported its own before-and-after numbers in 2026.",
   "why_it_works": [
     "Visitors typing an exact tax formula want the number immediately rather than a long guide, so answering on the page makes them more willing to click through."
   ],
@@ -289,6 +304,7 @@ A claim check (`title` and `summary` are top-level arguments; the JSON below is 
   "entry_kind": "claim_check", "knowledge_status": "proven",
   "tags": ["analytics"],
   "at_a_glance": { "best_for": "Teams that report page views as growth" },
+  "basis": "Example App, a project tracker, ran a controlled test on its pricing page in 2026.",
   "claim_verdict": {
     "statement": "More page views mean the product is growing",
     "verdict": "contradicted",
@@ -330,6 +346,7 @@ Then open the source again for the last check:
 6. **True to the source**: Check every claim and number in `title`, `summary`, `proof`, `why_it_works`, `comparison_table`, `conflicts`, `claim_verdict`, and any figures or rules in `how_to.steps` and `caution` against verbatim `quotes` copied directly from the page rather than recalled (for a case that rests on Site Research or a report, against that). If the page does not say it, remove it or omit the field. (Practical traps that prevent real loss may be written in `caution` from general experience without a source quote, but any number, limit, or claim attributed to the source or platform must come from a platform rule or a quote in `proof`.) Then check each quote against the prose beside it:
    - a percentage keeps what it is a share of: `18% of shoppers surveyed have abandoned an order over X` is not `18% of abandoned orders come from X`, and figures from two different counts are never nested in each other;
    - `title`, `summary`, `best_for`, and `skip_if` reach no further than the cases or, without a case, than what the source argues for, and each case says what product it was when the source does;
+   - `basis` names the same products as the cases, with the way each was measured and the year;
    - a sentence about two groups, sites, versions, or periods holds for each of them;
    - it is no stronger than the page: `a few` stays a few, one site's story stays that site's story, and a guess (`I think`, `maybe`, `likely`) is told as a guess, with whose it is;
    - what the author advises is told as advice, never as something a site did or measured;

@@ -214,6 +214,8 @@ export interface PlaybookSummaryData {
   latestStats?: PlaybookStatsData | null;
   entryKind?: PlaybookEntryKind | null;
   knowledgeStatus?: PlaybookKnowledgeStatus | null;
+  /** The entry's own sentence on where its evidence comes from. */
+  basis?: string | null;
   isSample?: boolean;
   stepsCount?: number | null;
   examplesCount?: number | null;

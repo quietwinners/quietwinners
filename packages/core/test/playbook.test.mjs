@@ -72,6 +72,7 @@ function validActiveContent(overrides = {}) {
       best_for: "SaaS & utilities with clear math intent",
       skip_if: "Brand-new domain with zero backlinks",
     },
+    basis: "Jamie Founder published the numbers of calcexample.com, a site of free calculators, in 2026.",
     why_it_works: [
       "Free single-purpose calculators rank for bottom-of-funnel queries and convert visitors directly because users finish the calculation and immediately want the fuller workflow.",
     ],
@@ -229,6 +230,7 @@ describe("@quietwinners/core/playbook engine", () => {
       knowledge_status: "idea",
       tags: ["programmatic_seo"],
       at_a_glance: { best_for: "Converters and calculators" },
+      basis: "Ann Author argues for it on Example Blog.",
       why_it_works: ["Shared browser-side engines keep per-page hosting near zero."],
       proof: [],
       how_to: { steps: [{ title: "List exact tasks" }] },

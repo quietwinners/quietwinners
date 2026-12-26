@@ -94,12 +94,14 @@ function PlaybookTaxonomyBadges({
   customTags,
   risingSitesCount,
   knowledgeStatus,
+  basis,
   isSample,
 }: {
   tags?: readonly PlaybookTagData[];
   customTags?: readonly string[];
   risingSitesCount?: number | null;
   knowledgeStatus?: PlaybookKnowledgeStatus | null;
+  basis?: string | null;
   isSample?: boolean;
 }) {
   const { t } = useRendererContext();
@@ -147,7 +149,7 @@ function PlaybookTaxonomyBadges({
         </span>
       ))}
 
-      <PlaybookStatusBadge status={status} />
+      <PlaybookStatusBadge status={status} basis={basis} />
     </div>
   );
 }
@@ -245,6 +247,7 @@ export function PlaybookCardView({
                       customTags={item.customTags}
                       risingSitesCount={item.risingSitesCount}
                       knowledgeStatus={item.knowledgeStatus}
+                      basis={item.basis}
                       isSample={item.isSample}
                     />
                     <div className="qw-pb-item-head">

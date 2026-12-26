@@ -127,6 +127,7 @@ const KNOWN_CONTENT_KEYS = new Set([
   "tags",
   "conditions",
   "at_a_glance",
+  "basis",
   "why_it_works",
   "why_it_works_quotes",
   "flow",
@@ -1543,6 +1544,7 @@ function coerceStructuredContent(
       message: "content.official_relations must be a list.",
     });
   }
+  const basis = checkOptionalStr(rawContent.basis, "content.basis");
   const notes = checkOptionalStr(rawContent.notes, "content.notes");
 
   const claimVerdict = claimVerdictRaw as PlaybookContent["claim_verdict"] | null;
@@ -1556,6 +1558,7 @@ function coerceStructuredContent(
       tags,
       ...(conditions ? { conditions } : {}),
       ...(atAGlance ? { at_a_glance: atAGlance } : {}),
+      ...(basis ? { basis } : {}),
       why_it_works: whyItWorks,
       ...(whyItWorksQuotes.length > 0 ? { why_it_works_quotes: whyItWorksQuotes } : {}),
       ...(flow ? { flow } : {}),
@@ -2083,6 +2086,7 @@ function toLocalSummary(record: ParsedLocalRecord): LocalPlaybookSummary {
     sourceUrls: meta.source_urls,
     relatedIds: meta.related_ids,
     links: meta.links,
+    basis: meta.basis,
     evidence: meta.evidence,
     stepsCount: record.content.how_to.steps.length,
     versionLabel: record.versionLabel,
@@ -2120,6 +2124,7 @@ function toPrivateSummary(record: ParsedLocalRecord): StoredPrivatePlaybookSumma
     sourceUrls: meta.source_urls,
     relatedIds: meta.related_ids,
     links: meta.links,
+    basis: meta.basis,
     evidence: meta.evidence,
     upstream: meta.upstream,
     officialRelations: meta.official_relations,
@@ -2327,6 +2332,7 @@ function dryRunSaveResult(params: {
       appliesTo: params.appliesTo,
       sourceUrls: meta.source_urls,
       relatedIds: meta.related_ids,
+      basis: meta.basis,
       evidence: meta.evidence,
       upstream: meta.upstream,
       officialRelations: meta.official_relations,
@@ -2993,6 +2999,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       todayIso: input.nowIso,
       hasOwnRunEvidence: input.hasOwnRunEvidence,
       reservedStepIds: input.reservedStepIds,
+      previousContent: input.previousContent,
     });
     if (!validation.ok) {
       return {
@@ -3156,6 +3163,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       appliesTo: normalizedAppliesTo,
       sourceUrls: meta.source_urls,
       relatedIds: meta.related_ids,
+      basis: meta.basis,
       evidence: meta.evidence,
       upstream: meta.upstream,
       officialRelations: meta.official_relations,
@@ -3306,6 +3314,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       todayIso: input.nowIso,
       hasOwnRunEvidence: input.hasOwnRunEvidence,
       reservedStepIds: allReservedStepIds,
+      previousContent: recordContentWithIds,
     });
     if (!validation.ok) {
       return {
@@ -3423,6 +3432,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         appliesTo: normalizedAppliesTo,
         sourceUrls: meta.source_urls,
         relatedIds: meta.related_ids,
+        basis: meta.basis,
         evidence: meta.evidence,
         upstream: meta.upstream,
         officialRelations: meta.official_relations,
@@ -3644,6 +3654,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           appliesTo: restoredAppliesTo,
           sourceUrls: meta.source_urls,
           relatedIds: meta.related_ids,
+          basis: meta.basis,
           evidence: meta.evidence,
           upstream: meta.upstream,
           officialRelations: meta.official_relations,
@@ -3772,7 +3783,9 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       todayIso: input.nowIso,
       hasOwnRunEvidence: input.hasOwnRunEvidence,
       reservedStepIds: allReservedStepIds,
-      ...(input.content !== undefined && !isArchiveOnly ? { previousSteps: existingStepsWithIds } : {}),
+      ...(input.content !== undefined && !isArchiveOnly
+        ? { previousSteps: existingStepsWithIds, previousContent: recordContentWithIds }
+        : {}),
     });
     if (!isArchiveOnly && !check.ok) {
       return {
@@ -3930,6 +3943,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         appliesTo: finalAppliesTo,
         sourceUrls: meta.source_urls,
         relatedIds: meta.related_ids,
+        basis: meta.basis,
         evidence: meta.evidence,
         upstream: meta.upstream,
         officialRelations: meta.official_relations,
@@ -4015,6 +4029,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       hasOwnRunEvidence: input.hasOwnRunEvidence,
       reservedStepIds: allReservedStepIds,
       previousSteps: existingSteps,
+      previousContent: existingWithIds,
     });
     if (!validation.ok) {
       return {
@@ -4121,6 +4136,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         appliesTo: normalizedAppliesTo,
         sourceUrls: meta.source_urls,
         relatedIds: meta.related_ids,
+        basis: meta.basis,
         evidence: meta.evidence,
         upstream: meta.upstream,
         officialRelations: meta.official_relations,

@@ -1824,6 +1824,20 @@
   margin: 0;
 }
 
+/* The status goes ahead of the sentence on where its evidence comes from */
+.qw-ui .qw-pb-proof {
+  margin-right: 6px;
+  font-weight: 620;
+}
+
+.qw-ui .qw-pb-proof[data-proof="proven"] {
+  color: var(--qw-green-text, #04773b);
+}
+
+.qw-ui .qw-pb-proof[data-proof="idea"] {
+  color: var(--qw-ink-muted, #646975);
+}
+
 .qw-ui .qw-pb-overview .qw-pb-facts {
   margin-top: 22px;
   padding-top: 20px;

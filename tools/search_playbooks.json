@@ -81,6 +81,7 @@
             "conditions": { "$ref": "#/$defs/playbook_conditions" },
             "best_for": { "type": ["string", "null"] },
             "skip_if": { "type": ["string", "null"] },
+            "basis": { "type": ["string", "null"] },
             "evidence": { "$ref": "#/$defs/playbook_evidence" },
             "is_sample": { "type": "boolean" },
             "fit_reason": { "type": ["string", "null"] },

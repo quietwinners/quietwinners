@@ -25,6 +25,7 @@ Ask whether a builder could do both at the same time, for the same people.
 | `options` | The ways, each with a short `id` and a `label` of a few words, all worded alike |
 | `proof` | One case per product. `product` says what it is, `option` names the way it went with, and `outcome` says how that went (see below) |
 | `comparison_table` | From two products with a result on, one row each: the product, what it is, the way it went with, the result |
+| `basis` | Every product that reported a result, whichever way it went, and how each was measured |
 | `at_a_glance` | `best_for` names the kind of product in the cases and the decision it faces, such as `Subscription apps deciding where the paywall goes`. Which way suits whom belongs in the steps |
 | `how_to.steps` | First, how readers tell which way suits their product: a question about their own users, drawn from what sets the cases apart (quote what each case says about its users). It is your own reading, so word it as a question, never as something a source found. Then the smallest test of it: what to change, which number to watch, when to stop |
 
@@ -53,6 +54,7 @@ Never tell a way that is only in use as one that did better.
   "tags": ["paywall"],
   "conditions": { "budget": "zero_budget", "cadence": "one_off", "team_size": "solo", "time_to_results": "mid_term" },
   "at_a_glance": { "best_for": "Subscription apps deciding where the paywall goes" },
+  "basis": "Example Ski, a ski tracking app, ran a controlled test in 2026, and Example Puzzle, a daily word game, reported its own numbers the same year.",
   "options": [
     { "id": "before", "label": "Before the first use" },
     { "id": "after", "label": "After the first use" }

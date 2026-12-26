@@ -219,6 +219,7 @@ import {
   type PlaybookContent,
   type PlaybookEvolutionPatch,
   type PlaybookMyNotesInput,
+  type PlaybookQualityReport,
   type PlaybookStep,
   type PlaybookTeamSizeCondition,
   type PlaybookTimeToResultsCondition,
@@ -3714,6 +3715,7 @@ function formatPrivatePlaybookSummary(
     knowledge_status: item.knowledgeStatus,
     conditions: { ...item.conditions },
     best_for: item.bestFor,
+    basis: item.basis ?? null,
     evidence: item.evidence,
     applies_to: item.appliesTo,
     source_urls: [...item.sourceUrls],
@@ -4222,6 +4224,7 @@ async function handleSearchPlaybooks(
         conditions: { ...item.conditions },
         best_for: item.bestFor,
         skip_if: item.skipIf,
+        basis: item.basis,
         evidence: item.evidence,
         is_sample: false,
         fit_reason: null,
@@ -5743,6 +5746,7 @@ async function handleUpdateMyPlaybook(
       changeType,
       hasOwnRunEvidence: existingHasRuns || parsedMyNotes?.hasRuns === true,
       reservedStepIds,
+      previousContent: sourceContent,
       source: "ai_via_mcp" as const,
       nowIso,
     };
@@ -6774,6 +6778,7 @@ async function handleVerifyMyPlaybook(
   }
 
   let finalDetail = detail;
+  let reminders: PlaybookQualityReport | undefined;
   if (hasBodyEdit || settled.changed) {
     if (!ports.privatePlaybooks.applyVerificationFixesInPlace) {
       throw new McpToolError(
@@ -6798,6 +6803,7 @@ async function handleVerifyMyPlaybook(
       return mapSavePrivatePlaybookResult(applied, detail.privatePlaybookId, detail.baseVersion);
     }
     finalDetail = applied.playbook;
+    if (applied.qualityReport.warnings.length > 0) reminders = applied.qualityReport;
   }
 
   let myNotesError: string | undefined;
@@ -6849,6 +6855,7 @@ async function handleVerifyMyPlaybook(
       version_label: finalDetail.versionLabel,
       applied_fixes: hasAnyMutation,
       quote_summary: quoteReport.quote_summary,
+      ...(reminders ? { quality_report: reminders } : {}),
       ...(myNotesError ? { my_notes_error: myNotesError } : {}),
       verified_at: nowIso,
     },

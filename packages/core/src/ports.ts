@@ -589,7 +589,9 @@ export interface LocalPlaybookSummary {
   relatedIds: string[];
   /** The same links with what each is to this playbook, what comes first at the top. */
   links: PlaybookLink[];
-  /** Where the evidence comes from. */
+  /** Where the evidence comes from, in the sentence readers see. */
+  basis: string | null;
+  /** The facts behind the evidence. */
   evidence: PlaybookEvidence;
   stepsCount: number;
   /** Version label of the file's current version, such as 2.1. */
@@ -647,6 +649,8 @@ export interface CreatePrivatePlaybookInput {
   hasOwnRunEvidence?: boolean;
   /** Step IDs that must not be reused when assigning IDs to steps (e.g. from a forked source or prior import). */
   reservedStepIds?: ReadonlySet<string>;
+  /** The text a fork was made from, to say when its `basis` no longer matches the cases. */
+  previousContent?: PlaybookContent;
   source: PrivatePlaybookSource;
   nowIso: string;
   /** Run every check a save runs and return the would-be result without writing anything. */

@@ -122,6 +122,10 @@ Short phrase naming who it fits best, reaching no further than the cases in `pro
 
 Optional short phrase naming who should skip it.
 
+### content.basis
+
+Where the evidence comes from, in one sentence that readers see next to the status: who tried it, on what product, how it was measured and in which year, or who suggested it. See `content.basis` on `save_my_playbook`.
+
 ### content.why_it_works
 
 Only the reason the source itself gives. Omit when the source does not explain why. Goes with `why_it_works_quotes`.
@@ -505,6 +509,10 @@ Optional replacement conditions object (`budget`, `cadence`, `team_size`, `time_
 ### patch.set_at_a_glance
 
 Optional replacement `at_a_glance` object (`best_for`, optional `skip_if`), or null to clear. Same fields as `content.at_a_glance`.
+
+### patch.set_basis
+
+New `basis` sentence, or null to clear it. When the cases, options or sources behind it change, send it in the same call. Written like `content.basis`.
 
 ### patch.append_why_it_works
 

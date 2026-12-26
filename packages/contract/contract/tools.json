@@ -7248,7 +7248,7 @@
       "definition": {
         "name": "search_playbooks",
         "title": "Search founder playbooks",
-        "description": "Search Quiet Winners founder playbooks in three steps: browse live tags (`mode` `catalog`), filter paginated lists (`mode` `list`), or read a one-page topic overview (`mode` `summary` with `tag`). Read-only and spends no credits.\n\nPass the user's `language` on every call. Call `mode` `catalog` first to see live two-level tags, groups, counts, and notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, and `query` (or `project_id` / `context_override` for project-matched picks); page with `cursor` and `limit`.\n\nIn `list` mode, returns `catalog_size`, `total`, `next_cursor` while there is more, and compact summaries (`playbook_id`, `url`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `evidence`, `rising_sites_count`, `is_sample`, `fit_reason`, `version_label`, `updated_at`, `see_also`, `requires_membership`) so you can pick 1 to 5 for `get_playbook`. `see_also` names up to 3 linked playbooks that may change the pick. `knowledge_status` says how far one is proven: `idea` (reasoned out), `has_cases` (real sites do it), or `proven` (it has a result of its own). `evidence` says whose: who tried it, on what product, how it was measured and when, or who put it forward. When you recommend one, link its title to its `url` and say where its evidence comes from (`line` in `evidence`), which condition it relied on that the user's product may not meet (or that it meets them all), and what to try first. Free samples (`is_sample` true) open on any tier; other hosted bodies need Pro or Max (`MEMBERSHIP_REQUIRED`). With `include_private` true, also returns `private_playbooks` metadata only for local selection and never sends private playbook body content to external models; call `get_my_playbooks` for full bodies. Signed-in rows also include `my_version` and `invalidated_for_me`: open their version instead and skip invalidated ones.",
+        "description": "Search Quiet Winners founder playbooks in three steps: browse live tags (`mode` `catalog`), filter paginated lists (`mode` `list`), or read a one-page topic overview (`mode` `summary` with `tag`). Read-only and spends no credits.\n\nPass the user's `language` on every call. Call `mode` `catalog` first to see live two-level tags, groups, counts, and notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, and `query` (or `project_id` / `context_override` for project-matched picks); page with `cursor` and `limit`.\n\nIn `list` mode, returns `catalog_size`, `total`, `next_cursor` while there is more, and compact summaries (`playbook_id`, `url`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `basis`, `evidence`, `rising_sites_count`, `is_sample`, `fit_reason`, `version_label`, `updated_at`, `see_also`, `requires_membership`) so you can pick 1 to 5 for `get_playbook`. `see_also` names up to 3 linked playbooks that may change the pick. `knowledge_status` says how far one is proven: `idea` (reasoned out), `has_cases` (real sites do it), or `proven` (it has a result of its own). `basis` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it (else see `evidence`). When you recommend one, link its title to its `url` and give its `basis`, which condition it relied on that the user's product may not meet (or that it meets them all), and what to try first. Free samples (`is_sample` true) open on any tier; other hosted bodies need Pro or Max (`MEMBERSHIP_REQUIRED`). With `include_private` true, also returns `private_playbooks` metadata only for local selection and never sends private playbook body content to external models; call `get_my_playbooks` for full bodies. Signed-in rows also include `my_version` and `invalidated_for_me`: open their version instead and skip invalidated ones.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -7757,6 +7757,9 @@
                   "skip_if": {
                     "type": "string"
                   },
+                  "basis": {
+                    "type": "string"
+                  },
                   "evidence": {
                     "type": "object",
                     "properties": {
@@ -7767,9 +7770,6 @@
                           "has_cases",
                           "proven"
                         ]
-                      },
-                      "line": {
-                        "type": "string"
                       },
                       "cases": {
                         "type": "array",
@@ -8129,6 +8129,9 @@
                   "best_for": {
                     "type": "string"
                   },
+                  "basis": {
+                    "type": "string"
+                  },
                   "evidence": {
                     "type": "object",
                     "properties": {
@@ -8139,9 +8142,6 @@
                           "has_cases",
                           "proven"
                         ]
-                      },
-                      "line": {
-                        "type": "string"
                       },
                       "cases": {
                         "type": "array",
@@ -8413,7 +8413,7 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "Search the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder). Read-only and spends no credits.\n\nCall `mode` `list` with `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), and `query` (or `project_id` / `context_override`); page with `cursor` and `limit`. The official tag catalog (`catalog`), topic overviews (`summary`), and official library live in the Quiet Winners cloud version; here those modes return no entries plus `local_guidance`.\n\nIn `list` mode, returns `total`, `next_cursor` while there is more, compact summaries (`playbook_id`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `evidence`, `version_label`, `updated_at`, `see_also`), and `local_guidance`; call `get_playbook` with a returned `playbook_id` to read one. `see_also` names up to 3 linked playbooks that may change the pick. `evidence` says who tried it, on what product, how it was measured and when, or who put it forward: when you recommend one, say that (`line` in `evidence`), which condition it relied on that the user's product may not meet (or that it meets them all), and what to try first. With `include_private` true, also returns `private_playbooks` metadata only; call `get_my_playbooks` with `private_playbook_id` for the full body.",
+        "local_description": "Search the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder). Read-only and spends no credits.\n\nCall `mode` `list` with `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), and `query` (or `project_id` / `context_override`); page with `cursor` and `limit`. The official tag catalog (`catalog`), topic overviews (`summary`), and official library live in the Quiet Winners cloud version; here those modes return no entries plus `local_guidance`.\n\nIn `list` mode, returns `total`, `next_cursor` while there is more, compact summaries (`playbook_id`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `basis`, `evidence`, `version_label`, `updated_at`, `see_also`), and `local_guidance`; call `get_playbook` with a returned `playbook_id` to read one. `see_also` names up to 3 linked playbooks that may change the pick. `basis` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it (else see `evidence`). When you recommend one, give its `basis`, which condition it relied on that the user's product may not meet (or that it meets them all), and what to try first. With `include_private` true, also returns `private_playbooks` metadata only; call `get_my_playbooks` with `private_playbook_id` for the full body.",
         "local_parameters": {
           "mode": "Lookup mode: `list` (default) searches the user's own playbook files. `catalog` and `summary` live in the Quiet Winners cloud version and return no entries on a self-hosted server.",
           "tags": "Optional list of up to 10 tag slugs matching tags already carried by the user's own playbooks (see `get_my_playbooks`).",
@@ -8435,7 +8435,7 @@
       "definition": {
         "name": "get_playbook",
         "title": "Read one or more founder playbooks",
-        "description": "Read the full Quiet Winners founder playbook for one `playbook_id`, or a batch of up to 10 shortlisted playbooks via `playbook_ids`, including structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), the playbooks it links to (`related_playbooks`), monthly stats, and site examples. Read-only and spends no credits.\n\nCall this only for the 1 to 5 playbooks shortlisted via `search_playbooks` for the current question; do not bulk-export the library. Pass `project_id` or `context_override` so site examples match the user's product and stage; `project_id` also filters returned `my_notes` (omit to see all personal notes with `project_name`).\n\nA playbook records what others tried, and `evidence` says who, on what product, how it was measured and when, or who put it forward. When you recommend one, say that (`line` in `evidence`), which condition it relied on that the user's product may not meet (or that it meets them all), and what to try first.\n\nHosted playbooks return structured `content`, monthly adoption/tracking `stats` (no causal win-rate claims), and `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free samples (`is_sample` true) open on any tier; other hosted playbooks need Pro or Max (`MEMBERSHIP_REQUIRED`). Signed-in users also get `my_version` (their copy and whether it is behind) and `invalidated_for_me` (an entry of theirs replaces or disproves it): advise from their copy and skip invalidated ones. Name versions to people by `version_label` (and `latest_version_label` on single reads).",
+        "description": "Read the full Quiet Winners founder playbook for one `playbook_id`, or a batch of up to 10 shortlisted playbooks via `playbook_ids`, including structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), the playbooks it links to (`related_playbooks`), monthly stats, and site examples. Read-only and spends no credits.\n\nCall this only for the 1 to 5 playbooks shortlisted via `search_playbooks` for the current question; do not bulk-export the library. Pass `project_id` or `context_override` so site examples match the user's product and stage; `project_id` also filters returned `my_notes` (omit to see all personal notes with `project_name`).\n\nA playbook records what others tried. `basis` in `content` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it (when absent, `evidence` has the facts). When you recommend one, give its `basis`, which condition it relied on that the user's product may not meet (or that it meets them all), and what to try first.\n\nHosted playbooks return structured `content`, monthly adoption/tracking `stats` (no causal win-rate claims), and `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free samples (`is_sample` true) open on any tier; other hosted playbooks need Pro or Max (`MEMBERSHIP_REQUIRED`). Signed-in users also get `my_version` (their copy and whether it is behind) and `invalidated_for_me` (an entry of theirs replaces or disproves it): advise from their copy and skip invalidated ones. Name versions to people by `version_label` (and `latest_version_label` on single reads).",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -8686,9 +8686,6 @@
                         "proven"
                       ]
                     },
-                    "line": {
-                      "type": "string"
-                    },
                     "cases": {
                       "type": "array",
                       "items": {
@@ -8849,6 +8846,9 @@
                     "at_a_glance": {
                       "type": "object",
                       "additionalProperties": true
+                    },
+                    "basis": {
+                      "type": "string"
                     },
                     "why_it_works": {
                       "type": "array",
@@ -9291,9 +9291,6 @@
                               "proven"
                             ]
                           },
-                          "line": {
-                            "type": "string"
-                          },
                           "cases": {
                             "type": "array",
                             "items": {
@@ -9454,6 +9451,9 @@
                           "at_a_glance": {
                             "type": "object",
                             "additionalProperties": true
+                          },
+                          "basis": {
+                            "type": "string"
                           },
                           "why_it_works": {
                             "type": "array",
@@ -10159,7 +10159,7 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "Read one Quiet Winners playbook from the user's local files on this self-hosted server by `playbook_id`, or a batch of up to 10 via `playbook_ids`, including its structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), and the playbooks it links to (`related_playbooks`). Read-only and spends no credits.\n\nCall this only for playbooks shortlisted via `search_playbooks` for the current question. `evidence` says who tried it, on what product, how it was measured and when, or who put it forward: when you recommend one, say that (`line` in `evidence`), which condition it relied on that the user's product may not meet (or that it meets them all), and what to try first.\n\nReads matching Markdown or YAML files from the local playbooks folder and returns `PLAYBOOK_NOT_FOUND` for any other id. Name versions to people by `version_label` (such as 2.1). Official playbooks, monthly stats, and site examples live in the Quiet Winners cloud version.",
+        "local_description": "Read one Quiet Winners playbook from the user's local files on this self-hosted server by `playbook_id`, or a batch of up to 10 via `playbook_ids`, including its structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), and the playbooks it links to (`related_playbooks`). Read-only and spends no credits.\n\nCall this only for playbooks shortlisted via `search_playbooks` for the current question. `basis` in `content` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it (when absent, `evidence` has the facts). When you recommend one, give its `basis`, which condition it relied on that the user's product may not meet (or that it meets them all), and what to try first.\n\nReads matching Markdown or YAML files from the local playbooks folder and returns `PLAYBOOK_NOT_FOUND` for any other id. Name versions to people by `version_label` (such as 2.1). Official playbooks, monthly stats, and site examples live in the Quiet Winners cloud version.",
         "local_parameters": {
           "include_examples": "Ignored on a self-hosted server: site examples and monthly stats live in the Quiet Winners cloud version, and a local playbook returns its own content only.",
           "version": "Not used on a self-hosted server: earlier versions of official playbooks live in the Quiet Winners cloud version."
@@ -10175,7 +10175,7 @@
       "definition": {
         "name": "get_my_playbooks",
         "title": "Read, list, or audit private playbooks",
-        "description": "List, read, or audit the user's private Quiet Winners playbooks. Read-only and spends no credits.\n\nIn `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `tags`, `custom_tags`, `conditions`, `best_for`, `evidence`, `source_urls`, `related_ids`, and up to 3 linked titles in `see_also`) without full bodies. `evidence` says who tried it, on what product, how it was measured and when, or who put it forward. Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), plus `related_playbooks` (the title, summary, `relation` and link reason of every playbook it links to), with optional `fields` and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (entries that fail validation and entries unverified for > 180 days).\n\nA `proven` entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one, and link the title to it when you name the entry. Name versions by `version_label` (such as 2.1); saves take integer `base_version`. Copies on an official playbook carry `upstream` (`version`, `behind`, `current_version`, `withdrawn`). `official_relations` lists official playbooks an entry replaces, disproves, or duplicates. Archived entries carry `archive_note` and, after a merge, `merged_into` (plus `merged_into_withdrawn`). `audit` also returns `upstream_behind_ids`, `upstream_withdrawn_ids`, `align_candidate_ids`, and `relation_recheck_ids`.",
+        "description": "List, read, or audit the user's private Quiet Winners playbooks. Read-only and spends no credits.\n\nIn `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `tags`, `custom_tags`, `conditions`, `best_for`, `basis`, `evidence`, `source_urls`, `related_ids`, and up to 3 linked titles in `see_also`) without full bodies. `basis` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it (else see `evidence`). Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), plus `related_playbooks` (the title, summary, `relation` and link reason of every playbook it links to), with optional `fields` and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (entries that fail validation and entries unverified for > 180 days).\n\nA `proven` entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one, and link the title to it when you name the entry. Name versions by `version_label` (such as 2.1); saves take integer `base_version`. Copies on an official playbook carry `upstream` (`version`, `behind`, `current_version`, `withdrawn`). `official_relations` lists official playbooks an entry replaces, disproves, or duplicates. Archived entries carry `archive_note` and, after a merge, `merged_into` (plus `merged_into_withdrawn`). `audit` also returns `upstream_behind_ids`, `upstream_withdrawn_ids`, `align_candidate_ids`, and `relation_recheck_ids`.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -10424,6 +10424,9 @@
                   "best_for": {
                     "type": "string"
                   },
+                  "basis": {
+                    "type": "string"
+                  },
                   "evidence": {
                     "type": "object",
                     "properties": {
@@ -10434,9 +10437,6 @@
                           "has_cases",
                           "proven"
                         ]
-                      },
-                      "line": {
-                        "type": "string"
                       },
                       "cases": {
                         "type": "array",
@@ -10880,6 +10880,9 @@
                 "best_for": {
                   "type": "string"
                 },
+                "basis": {
+                  "type": "string"
+                },
                 "evidence": {
                   "type": "object",
                   "properties": {
@@ -10890,9 +10893,6 @@
                         "has_cases",
                         "proven"
                       ]
-                    },
-                    "line": {
-                      "type": "string"
                     },
                     "cases": {
                       "type": "array",
@@ -11090,6 +11090,9 @@
                     "at_a_glance": {
                       "type": "object",
                       "additionalProperties": true
+                    },
+                    "basis": {
+                      "type": "string"
                     },
                     "why_it_works": {
                       "type": "array",
@@ -11648,6 +11651,9 @@
                             "type": "object",
                             "additionalProperties": true
                           },
+                          "basis": {
+                            "type": "string"
+                          },
                           "why_it_works": {
                             "type": "array",
                             "items": {
@@ -12084,7 +12090,7 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "List, read, or audit the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder, with `local_pb_<slug>` ids). Read-only and spends no credits.\n\nIn `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `tags`, `custom_tags`, `conditions`, `best_for`, `evidence`, `source_urls`, `related_ids`, and up to 3 linked titles in `see_also`) without full bodies. `evidence` says who tried it, on what product, how it was measured and when, or who put it forward. Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), plus `related_playbooks` (the title, summary, `relation` and link reason of every playbook it links to), with optional `fields` and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (entries that fail validation and entries unverified for > 180 days). Official playbooks and forks live in the Quiet Winners cloud version. A `proven` entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one, and link the title to it when you name the entry. Name versions to people by `version_label` (such as 2.1); updates take integer `base_version`.",
+        "local_description": "List, read, or audit the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder, with `local_pb_<slug>` ids). Read-only and spends no credits.\n\nIn `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `tags`, `custom_tags`, `conditions`, `best_for`, `basis`, `evidence`, `source_urls`, `related_ids`, and up to 3 linked titles in `see_also`) without full bodies. `basis` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it (else see `evidence`). Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), plus `related_playbooks` (the title, summary, `relation` and link reason of every playbook it links to), with optional `fields` and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (entries that fail validation and entries unverified for > 180 days). Official playbooks and forks live in the Quiet Winners cloud version. A `proven` entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one, and link the title to it when you name the entry. Name versions to people by `version_label` (such as 2.1); updates take integer `base_version`.",
         "local_parameters": {
           "tags": "Optional list of tag slugs to filter the user's playbooks in `list` or `dedup` mode.",
           "private_playbook_id": "Optional playbook id (`local_pb_<slug>`). Returns structured `content`, `my_notes`, and optional `revisions`; `body_markdown` too when the file was written or edited by hand and its text differs from `content`.",
@@ -12292,6 +12298,10 @@
                     "best_for"
                   ],
                   "additionalProperties": false
+                },
+                "basis": {
+                  "description": "Where the evidence comes from, in one sentence that readers see next to the status, with a verb and names: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.` With no number of its own: who does it. On an `idea`: who suggested it, and who disagrees. When products went different ways: how many went which. Write it from `proof` and `sources` once they are done, leave out what they do not say, keep the result itself in `summary`, and never remark on how good the evidence is. Up to 300 characters.",
+                  "type": "string"
                 },
                 "why_it_works": {
                   "description": "Only the reason the source itself gives. Omit when the source does not explain why. Goes with `why_it_works_quotes`.",
@@ -14388,6 +14398,10 @@
                   ],
                   "additionalProperties": false
                 },
+                "basis": {
+                  "description": "Where the evidence comes from, in one sentence that readers see next to the status: who tried it, on what product, how it was measured and in which year, or who suggested it. See `content.basis` on `save_my_playbook`.",
+                  "type": "string"
+                },
                 "why_it_works": {
                   "description": "Only the reason the source itself gives. Omit when the source does not explain why. Goes with `why_it_works_quotes`.",
                   "type": "array",
@@ -15291,6 +15305,13 @@
                     "best_for"
                   ],
                   "additionalProperties": false
+                },
+                "set_basis": {
+                  "description": "New `basis` sentence, or null to clear it. When the cases, options or sources behind it change, send it in the same call. Written like `content.basis`.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "append_why_it_works": {
                   "description": "Only reasons the source itself gives, appended to `why_it_works`. `proven` entries require new quotes in `append_why_it_works_quotes` or `set_why_it_works_quotes`.",
@@ -17983,6 +18004,13 @@
                   ],
                   "additionalProperties": false
                 },
+                "set_basis": {
+                  "description": "The sentence readers see next to the status, on where the evidence comes from: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.`; or who does it, or who suggested it and who disagrees; and, when products went different ways, how many went which. Write it when the draft has none, and again when a fix changes what it tells. Nothing on how good the evidence is.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "set_why_it_works": {
                   "description": "Replacement list of source-backed reasons (`[]` with `set_why_it_works_quotes` null to clear).",
                   "type": "array",
@@ -19279,6 +19307,9 @@
                                 "type": "object",
                                 "additionalProperties": true
                               },
+                              "basis": {
+                                "type": "string"
+                              },
                               "why_it_works": {
                                 "type": "array",
                                 "items": {
@@ -20097,6 +20128,46 @@
                     "from_image",
                     "source_unfetchable",
                     "bad_source_url"
+                  ],
+                  "additionalProperties": false
+                },
+                "quality_report": {
+                  "type": "object",
+                  "properties": {
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "severity": {
+                            "type": "string",
+                            "enum": [
+                              "error",
+                              "warning"
+                            ]
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "severity",
+                          "code",
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "warnings"
                   ],
                   "additionalProperties": false
                 },

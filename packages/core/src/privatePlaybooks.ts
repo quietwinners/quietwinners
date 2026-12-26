@@ -47,7 +47,9 @@ export interface StoredPrivatePlaybookSummary {
   relatedIds: string[];
   /** The same links with what each is to this playbook, what comes first at the top. */
   links?: PlaybookLink[];
-  /** Where the evidence comes from. */
+  /** Where the evidence comes from, in the sentence readers see. */
+  basis?: string | null;
+  /** The facts behind the evidence. */
   evidence?: PlaybookEvidence;
   /** Official playbook and version this private copy started from or was last aligned to. */
   upstream?: { playbook_id: string; version: number } | null;
@@ -101,6 +103,7 @@ export interface PrivatePlaybookSearchHit {
   knowledge_status: PlaybookKnowledgeStatus;
   conditions: PlaybookConditions;
   best_for: string | null;
+  basis: string | null;
   evidence?: PlaybookEvidence;
   source_urls: string[];
   related_ids: string[];
@@ -303,6 +306,7 @@ export function toPrivatePlaybookSearchHit(
     | "knowledgeStatus"
     | "conditions"
     | "bestFor"
+    | "basis"
     | "evidence"
     | "sourceUrls"
     | "relatedIds"
@@ -321,6 +325,7 @@ export function toPrivatePlaybookSearchHit(
     knowledge_status: item.knowledgeStatus,
     conditions: { ...item.conditions },
     best_for: item.bestFor,
+    basis: item.basis ?? null,
     ...(item.evidence ? { evidence: item.evidence } : {}),
     source_urls: [...item.sourceUrls],
     related_ids: [...item.relatedIds],

@@ -1,6 +1,6 @@
-// Where a playbook's evidence comes from: who tried it, on what product, how that was measured and when,
-// or who put the idea forward. Everything is read off the entry's own fields, so each playbook gets a line
-// of its own that says the same thing wherever it is shown. It states facts and never rates them.
+// The facts behind a playbook's evidence: who tried it, on what product, how that was measured and when, or
+// who put the idea forward. A program reads them off the entry's own fields, for lists, filters and AIs. The
+// sentence readers see, `content.basis`, is written by whoever writes the entry.
 import { shorten } from "../text.js";
 import type {
   PlaybookContent,
@@ -10,7 +10,6 @@ import type {
   PlaybookQuote,
   PlaybookSource,
 } from "./types.js";
-import { distilledFrom } from "./validate.js";
 
 /** The three levels of `knowledge_status`. A superseded entry gets the one its cases show. */
 export type PlaybookEvidenceLevel = "idea" | "has_cases" | "proven";
@@ -38,8 +37,6 @@ export interface PlaybookEvidenceVoice {
 
 export interface PlaybookEvidence {
   level: PlaybookEvidenceLevel;
-  /** The facts below in English, in a sentence or two; null when the entry names nobody. */
-  line: string | null;
   /** The cases on record, each name once per result, the ones that prove it first. The first few are listed. */
   cases?: PlaybookEvidenceCase[];
   /** How many such cases there are in all. */
@@ -59,22 +56,14 @@ export interface PlaybookEvidence {
 const LISTED = 3;
 const NAME_CHARS = 80;
 
-/** How a result was measured, in words. A case that quotes several kinds of source goes by the first one here. */
-const MEASURED_BY: ReadonlyMap<PlaybookDataOrigin, string> = new Map([
-  ["controlled_test", "controlled test"],
-  ["first_party_internal", "the owner's own data"],
-  ["author_claim", "reported by the author"],
-  ["observed_external", "seen from outside"],
-  ["official_doc", "official docs"],
-  ["synthesis", "worked out from several sources"],
-]);
-
-/** What each outcome says about a tactic, and about the belief a claim check is on. */
-const RESULTS: ReadonlyArray<readonly [PlaybookProofOutcome, tactic: string, claim: string]> = [
-  ["positive", "positive", "for the belief"],
-  ["mixed", "mixed", "mixed"],
-  ["cautionary", "cautionary", "against the belief"],
-  ["reference", "with no result given", "with no result given"],
+/** How a result was measured. A case that quotes several kinds of source goes by the first one here. */
+const ORIGINS: readonly PlaybookDataOrigin[] = [
+  "controlled_test",
+  "first_party_internal",
+  "author_claim",
+  "observed_external",
+  "official_doc",
+  "synthesis",
 ];
 
 /** Networks where every author speaks for themselves, so two people there are two voices. */
@@ -125,10 +114,26 @@ function yearIn(value: unknown): number | undefined {
   return years ? Math.max(...years.map(Number)) : undefined;
 }
 
+/** What a playbook is distilled from, first kind present wins: write-ups, then pages seen live, then the rest. */
+const DISTILLED_FROM: ReadonlyArray<ReadonlySet<string>> = [
+  new Set<PlaybookDataOrigin>(["author_claim", "controlled_test"]),
+  new Set<PlaybookDataOrigin>(["observed_external", "first_party_internal"]),
+];
+
+/**
+ * The sources a playbook was distilled from: the articles and test write-ups it cites or, when it cites none,
+ * the live pages it rests on. Next to an article, official docs cited for a caution and live pages shown as
+ * examples only support it.
+ */
+export function distilledFrom<T extends { origin?: unknown }>(sources: readonly T[]): readonly T[] {
+  const groups = DISTILLED_FROM.map((kinds) => sources.filter((src) => kinds.has(String(src.origin))));
+  return groups.find((group) => group.length > 0) ?? sources;
+}
+
 /** What the sources behind some quotes say about how something was measured, and when. */
 function measuredIn(refs: readonly string[], sources: Sources): Pick<PlaybookEvidenceCase, "origin" | "year"> {
   const quoted = refs.flatMap((ref) => sources.get(ref) ?? []);
-  const origin = [...MEASURED_BY.keys()].find((kind) => quoted.some((source) => source.origin === kind));
+  const origin = ORIGINS.find((kind) => quoted.some((source) => source.origin === kind));
   const dated = [...quoted.filter((source) => source.origin === origin), ...quoted];
   return { origin, year: dated.map((source) => yearIn(source.published_at)).find((year) => year !== undefined) };
 }
@@ -211,98 +216,23 @@ function voiceOf(source: PlaybookSource): PlaybookEvidenceVoice {
   return { author: author || publisher!, publisher: publisher || author! };
 }
 
-/** Names put together with "and", and how many more there are. */
-function nameList(names: readonly string[], more = 0): string {
-  const all = more > 0 ? [...names, `${more} more`] : names;
-  return all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} and ${all.at(-1)}`;
-}
-
-const caseName = ({ subject, product }: PlaybookEvidenceCase): string => (product ? `${subject} (${product})` : subject);
 const voiceName = ({ author, publisher }: PlaybookEvidenceVoice): string =>
   nameKey(author) === nameKey(publisher) ? publisher : `${author} (${publisher})`;
-/** One case with how and when it was measured, and its result where the cases differ. */
-const measuredCase = (item: PlaybookEvidenceCase, result?: string): string =>
-  [caseName(item), result, item.origin && MEASURED_BY.get(item.origin), item.year].filter(Boolean).join(", ");
 
-/** The cases of a playbook, the ones that prove it apart from the rest, and the words for how each went. */
-interface CasesOnRecord {
-  proving: readonly PlaybookEvidenceCase[];
-  others: readonly PlaybookEvidenceCase[];
-  wordFor: ReadonlyMap<PlaybookProofOutcome | undefined, string>;
-  isClaim: boolean;
+/** Who is behind an idea, and who is against it. */
+interface EvidenceVoices {
+  proposed: readonly PlaybookEvidenceVoice[];
+  opposed: readonly PlaybookEvidenceVoice[];
+  fromOwner: boolean;
 }
 
-/** How many went which way, where they differ. */
-function counted(cases: readonly PlaybookEvidenceCase[], { wordFor }: CasesOnRecord): string {
-  const counts = [...wordFor].flatMap(([outcome, word]) => {
-    const count = cases.filter((item) => item.outcome === outcome).length;
-    return count > 0 ? [`${count} ${word}`] : [];
-  });
-  return counts.length > 1 ? ` (${counts.join(", ")})` : "";
+/** Everything on record behind an entry, before a list cuts it short. */
+interface EvidenceRecord extends EvidenceVoices {
+  level: PlaybookEvidenceLevel;
+  cases: readonly PlaybookEvidenceCase[];
 }
 
-/**
- * Cases told by name. A case that went wrong is as often a product that went without the move as one it went
- * badly for, so those stand apart from the rest, and so do a platform's own rules.
- */
-function namedCases(opening: string, cases: readonly PlaybookEvidenceCase[], record: CasesOnRecord): string[] {
-  const docs = cases.filter((item) => item.origin === "official_doc");
-  const warnings = cases.filter((item) => !docs.includes(item) && !record.isClaim && item.outcome === "cautionary");
-  const rest = cases.filter((item) => !docs.includes(item) && !warnings.includes(item));
-  const sentence = (heading: string, items: readonly PlaybookEvidenceCase[], after = "") =>
-    items.length > 0 ? [`${heading} ${nameList(items.slice(0, LISTED).map(caseName), items.length - LISTED)}${after}.`] : [];
-  // A case can be a study as well as a product, so the line names them and leaves it at that
-  return [
-    ...sentence(opening, rest, counted(rest, record)),
-    ...sentence("Cautionary:", warnings),
-    ...sentence("Official docs:", docs),
-  ];
-}
-
-function casesLine(record: CasesOnRecord): string {
-  const { proving, others, wordFor, isClaim } = record;
-  if (proving.length === 0) return namedCases(isClaim ? "Evidence from" : "Cases:", others, record).join(" ");
-  const counts = counted(proving, record);
-  const listed = pickListed(proving);
-  const each = listed.map((item) =>
-    measuredCase(item, counts || (item.outcome === "cautionary" && !isClaim) ? wordFor.get(item.outcome) : undefined),
-  );
-  const more = proving.length - listed.length;
-  return [
-    `${counts ? `${proving.length} cases${counts}: ` : ""}${[...each, ...(more > 0 ? [`and ${more} more`] : [])].join("; ")}.`,
-    ...namedCases("Other cases:", others, record),
-  ].join(" ");
-}
-
-/** A choice is told option by option: how it went for those that reported it, and who else does it that way. */
-function choiceLine(record: CasesOnRecord, options: readonly string[]): string {
-  const { proving, others, wordFor } = record;
-  const cases = [...proving, ...others];
-  const told = (item: PlaybookEvidenceCase, result?: string) =>
-    proving.includes(item) ? measuredCase(item, result) : [caseName(item), result].filter(Boolean).join(", ");
-  const some = (items: readonly PlaybookEvidenceCase[], tell: (item: PlaybookEvidenceCase) => string): string[] => {
-    const listed = pickListed(items);
-    const more = items.length - listed.length;
-    return [...listed.map(tell), ...(more > 0 ? [`and ${more} more`] : [])];
-  };
-  const ofOption = options.flatMap((option) => {
-    const went = cases.filter((item) => item.option === option && item.outcome !== "reference");
-    const using = cases.filter((item) => item.option === option && item.outcome === "reference");
-    const parts = [
-      ...some(went, (item) => told(item, wordFor.get(item.outcome))),
-      ...(using.length > 0 ? [`in use at ${nameList(using.slice(0, LISTED).map(caseName), using.length - LISTED)}`] : []),
-    ];
-    return parts.length > 0 ? [`${option}: ${parts.join("; ")}.`] : [];
-  });
-  const undecided = cases.filter((item) => !item.option && item.outcome === "mixed");
-  return [
-    ...ofOption,
-    ...(undecided.length > 0 ? [`No clear winner: ${some(undecided, (item) => told(item)).join("; ")}.`] : []),
-    ...namedCases("Other cases:", cases.filter((item) => !item.option && item.outcome !== "mixed"), record),
-  ].join(" ");
-}
-
-function ideaEvidence(content: PlaybookContent, sources: Sources): PlaybookEvidence {
+function voicesOn(content: PlaybookContent, sources: Sources): EvidenceVoices {
   const conflicts = listOf(content.conflicts);
   const quotedOn = (side: "side_a_quotes" | "side_b_quotes") =>
     new Set(conflicts.flatMap((conflict) => refsOf(conflict[side])));
@@ -321,23 +251,7 @@ function ideaEvidence(content: PlaybookContent, sources: Sources): PlaybookEvide
   const proposed = distinctVoices(behind.filter((source) => !ofOwner(source) && source.origin !== "synthesis")).map(voiceOf);
   const opposed = distinctVoices(opposing.map(([, source]) => source)).map(voiceOf);
   const fromOwner = behind.length > 0 ? behind.every(ofOwner) : words(content.notes) !== "";
-  const names = (voices: readonly PlaybookEvidenceVoice[]) =>
-    nameList(voices.slice(0, LISTED).map(voiceName), voices.length - LISTED);
-  const origin = proposed.length > 0
-    ? `Put forward by ${names(proposed)}.`
-    : fromOwner
-      ? "The owner's own idea."
-      : behind.length > 0
-        ? "Worked out from several sources."
-        : "";
-  const dissent = opposed.length > 0 ? `${names(opposed)} ${opposed.length === 1 ? "argues" : "argue"} against it.` : "";
-  return {
-    level: "idea",
-    line: [origin, dissent].filter(Boolean).join(" ") || null,
-    ...(proposed.length > 0 ? { proposed_by: proposed.slice(0, LISTED), proposed_count: proposed.length } : {}),
-    ...(opposed.length > 0 ? { opposed_by: opposed.slice(0, LISTED), opposed_count: opposed.length } : {}),
-    ...(fromOwner ? { from_owner: true } : {}),
-  };
+  return { proposed, opposed, fromOwner };
 }
 
 function levelOf(content: PlaybookContent, proof: readonly PlaybookProofItem[]): PlaybookEvidenceLevel {
@@ -347,46 +261,48 @@ function levelOf(content: PlaybookContent, proof: readonly PlaybookProofItem[]):
   return proof.length > 0 || content.comparison_table ? "has_cases" : "idea";
 }
 
-/** Where this playbook's evidence comes from, as facts and as one English line. */
-export function playbookEvidence(content: PlaybookContent): PlaybookEvidence {
+function recordOf(content: PlaybookContent): EvidenceRecord {
   const sources: Sources = new Map(listOf(content.sources).map((source) => [words(source.ref), source]));
   const options = new Map(listOf(content.options).map((option) => [words(option.id), words(option.label)]));
   const proof = listOf(content.proof);
   const level = levelOf(content, proof);
-  if (level === "idea") return ideaEvidence(content, sources);
-
   const proves = level === "proven" ? casesThatProve(content, proof) : [];
-  const onRecord = distinctCases([...proves, ...proof.filter((item) => !proves.includes(item))]);
-  let cases = onRecord.map((item) => factsOf(item, level, sources, options));
-  let proving = cases.slice(0, onRecord.filter((item) => proves.includes(item)).length);
+  const cases = distinctCases([...proves, ...proof.filter((item) => !proves.includes(item))]).map((item) =>
+    factsOf(item, level, sources, options),
+  );
   if (cases.length === 0) {
     // An entry may rest on a table alone: then its sources are what there is to name
     const quoted = [...new Set(refsOf(content.comparison_table?.quotes))].flatMap((ref) => sources.get(ref) ?? []);
-    cases = distinctVoices(quoted).map((source) =>
-      known({ subject: voiceName(voiceOf(source)), ...measuredIn([words(source.ref)], sources) }),
-    );
-    proving = level === "proven" ? cases : [];
+    for (const source of distinctVoices(quoted)) {
+      cases.push(known({ subject: voiceName(voiceOf(source)), ...measuredIn([words(source.ref)], sources) }));
+    }
   }
-  if (cases.length === 0) {
-    // What proves an entry without a case or a table is a run of the owner's own. A case nobody can name is not that
-    return level === "proven" && proof.length === 0 && !content.comparison_table
-      ? { level, line: "The owner's own runs.", from_owner: true }
-      : { level, line: null };
-  }
+  if (level === "idea") return { level, cases, ...voicesOn(content, sources) };
+  // What proves an entry without a case or a table is a run of the owner's own. A case nobody can name is not that
+  const fromOwner = level === "proven" && cases.length === 0 && proof.length === 0 && !content.comparison_table;
+  return { level, cases, proposed: [], opposed: [], fromOwner };
+}
+
+/** The facts behind this playbook's evidence, cut to what a list has room for. */
+export function playbookEvidence(content: PlaybookContent): PlaybookEvidence {
+  const { level, proposed, opposed, fromOwner, ...record } = recordOf(content);
+  // An idea goes by who speaks for it, whatever cases it lists
+  const cases = level === "idea" ? [] : record.cases;
   const outcomes: Partial<Record<PlaybookProofOutcome, number>> = {};
   for (const { outcome } of cases) if (outcome) outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
-  const isClaim = content.entry_kind === "claim_check";
-  const record: CasesOnRecord = {
-    proving,
-    others: cases.slice(proving.length),
-    wordFor: new Map(RESULTS.map(([outcome, tactic, claim]) => [outcome, isClaim ? claim : tactic])),
-    isClaim,
-  };
   return {
     level,
-    line: cases.some((item) => item.option) ? choiceLine(record, [...options.values()]) : casesLine(record),
-    cases: pickListed(cases),
-    case_count: cases.length,
+    ...(cases.length > 0 ? { cases: pickListed(cases), case_count: cases.length } : {}),
     ...(Object.keys(outcomes).length > 1 ? { outcomes } : {}),
+    ...(proposed.length > 0 ? { proposed_by: proposed.slice(0, LISTED), proposed_count: proposed.length } : {}),
+    ...(opposed.length > 0 ? { opposed_by: opposed.slice(0, LISTED), opposed_count: opposed.length } : {}),
+    ...(fromOwner ? { from_owner: true } : {}),
   };
+}
+
+/** True when an edit changed the facts `basis` tells and left its sentence as it was. */
+export function basisLeftBehind(before: PlaybookContent, after: PlaybookContent): boolean {
+  const kept = words(after.basis);
+  if (!kept || kept !== words(before.basis)) return false;
+  return JSON.stringify(recordOf(before)) !== JSON.stringify(recordOf(after));
 }

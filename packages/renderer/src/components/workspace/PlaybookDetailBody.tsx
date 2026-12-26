@@ -181,12 +181,25 @@ export function PlaybookDetailBody({
   const fact = (key: string, label: string, text: string): FactItem | null =>
     text ? { key, label: t(label), value: cited(text, `fact-${key}`) } : null;
   const horizon = asTrimmedText(conditions?.time_to_results);
-  // How far it is proven, in a sentence: a bare "Idea" or "Measured" does not explain itself.
-  // A superseded playbook says so in its own banner.
-  const howProven =
-    (isClaim ? messages[`workspace.playbooks.evidence.claim.${status}`] : undefined) ??
-    messages[`workspace.playbooks.evidence.${status}`] ??
-    "";
+  // How far it is proven, and the entry's own sentence on where that comes from: never one that would fit
+  // any entry of its status. A superseded playbook says so in its own banner.
+  const statusName =
+    status === "superseded" ? undefined : messages[`workspace.playbooks.knowledgeStatus.${status}`];
+  const basis = asTrimmedText(content?.basis ?? playbook.basis);
+  const evidenceFact: FactItem | null = statusName
+    ? {
+        key: "evidence",
+        label: t("workspace.playbooks.facts.evidence"),
+        value: (
+          <>
+            <strong className="qw-pb-proof" data-proof={status}>
+              {statusName}
+            </strong>
+            {basis ? <> {cited(basis, "fact-evidence")}</> : null}
+          </>
+        ),
+      }
+    : null;
   const overviewFacts = isClaim
     ? [
         fact("claim", claimLabel, asTrimmedText(claim?.statement)),
@@ -200,10 +213,7 @@ export function PlaybookDetailBody({
           resolveEnumLabel(messages, t, "workspace.playbooks.timeRange", horizon),
         ),
       ];
-  const facts = [
-    ...overviewFacts,
-    fact("evidence", "workspace.playbooks.facts.evidence", howProven),
-  ].filter((item): item is FactItem => item !== null);
+  const facts = [...overviewFacts, evidenceFact].filter((item): item is FactItem => item !== null);
 
   const examples = detail?.examples ?? [];
   const table = record<PlaybookComparisonTable>(content?.comparison_table);

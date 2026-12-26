@@ -130,6 +130,10 @@ Short phrase naming the product or team it fits best (or who tends to hold the b
 
 Optional short phrase naming who should skip this tactic.
 
+### content.basis
+
+Where the evidence comes from, in one sentence that readers see next to the status, with a verb and names: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.` With no number of its own: who does it. On an `idea`: who suggested it, and who disagrees. When products went different ways: how many went which. Write it from `proof` and `sources` once they are done, leave out what they do not say, keep the result itself in `summary`, and never remark on how good the evidence is. Up to 300 characters.
+
 ### content.why_it_works
 
 Only the reason the source itself gives. Omit when the source does not explain why. Goes with `why_it_works_quotes`.

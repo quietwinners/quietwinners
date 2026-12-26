@@ -162,6 +162,7 @@ const ALLOWED_PATCH_KEYS: ReadonlySet<string> = new Set<keyof PlaybookEvolutionP
   "set_tags",
   "set_conditions",
   "set_at_a_glance",
+  "set_basis",
   "append_why_it_works",
   "set_why_it_works",
   "append_why_it_works_quotes",
@@ -457,6 +458,16 @@ export function applyPlaybookEvolutionPatch(
       issues.push({ severity: "error", code: "INVALID_TYPE", path: "patch.set_at_a_glance", message: "patch.set_at_a_glance must be an object or null." });
     } else {
       next.at_a_glance = cloneValue(patch.set_at_a_glance);
+    }
+  }
+
+  if (patch.set_basis === null) {
+    delete next.basis;
+  } else if (patch.set_basis !== undefined) {
+    if (typeof patch.set_basis !== "string") {
+      issues.push({ severity: "error", code: "INVALID_TYPE", path: "patch.set_basis", message: "patch.set_basis must be a string or null." });
+    } else {
+      next.basis = patch.set_basis;
     }
   }
 
@@ -941,13 +952,15 @@ export function extractPlaybookContentMeta(content: PlaybookContent): {
   conditions: PlaybookConditions;
   best_for: string | null;
   skip_if: string | null;
+  /** Where the evidence comes from, in the sentence readers see. */
+  basis: string | null;
   source_urls: string[];
   related_ids: string[];
   /** The same links with what each is to this playbook, what comes first at the top. */
   links: PlaybookLink[];
   upstream: { playbook_id: string; version: number } | null;
   official_relations: Array<Pick<PlaybookOfficialRelation, "playbook_id" | "version" | "relation">>;
-  /** Where the evidence comes from. */
+  /** The facts behind the evidence. */
   evidence: PlaybookEvidence;
 } {
   const sourceUrls: string[] = [];
@@ -996,6 +1009,7 @@ export function extractPlaybookContentMeta(content: PlaybookContent): {
     conditions: cond,
     best_for: bestFor,
     skip_if: skipIf,
+    basis: (typeof content?.basis === "string" && content.basis.trim()) || null,
     source_urls: sourceUrls,
     related_ids: relatedIds,
     links: playbookLinks(content),

@@ -168,6 +168,10 @@ Replacement short phrase naming who it fits best.
 
 Optional replacement short phrase naming who should skip it, or null.
 
+### patch.set_basis
+
+The sentence readers see next to the status, on where the evidence comes from: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.`; or who does it, or who suggested it and who disagrees; and, when products went different ways, how many went which. Write it when the draft has none, and again when a fix changes what it tells. Nothing on how good the evidence is.
+
 ### patch.set_why_it_works
 
 Replacement list of source-backed reasons (`[]` with `set_why_it_works_quotes` null to clear).

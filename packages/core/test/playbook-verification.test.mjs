@@ -839,7 +839,11 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     // On a choice, the step that tells which option suits a product is not taken out as something the source never said.
     assert.match(promptOf("q1"), /On a playbook with options, .* leave them in/i);
     assert.match(promptOf("q2"), /product.*On a playbook with options, does each case's option.*none ahead.*has no option: leave it that way/i);
-    assert.match(reviewerBriefMd, /reach no further than the cases.*are our own reading.*\(`q1`\).*only on a playbook with `options`, an `option`.*has no `option`, so leave it that way \(`q2`\)/i);
+    assert.match(reviewerBriefMd, /reach no further than the cases.*are our own reading.*\(`q1`\).*only on a playbook with `options`, an `option`.*has no `option`, so leave it that way.*\(`q2`\)/i);
+    // The sentence readers see next to the status is read against the cases too (q2), and written when there is none.
+    assert.match(promptOf("q2"), /Does basis, .* tell of the same products as the cases.*how many went which way.*Write it when the draft has none/i);
+    assert.match(reviewerBriefMd, /`basis`, .*tells of the same products as the cases.*write it when the draft has none.*`patch\.set_basis` \(`q2`\)/i);
+    assert.match(PLAYBOOK_REVIEW_CHECKLIST.method.join(" "), /filled in when the draft lacks them: a case's product.*and basis\./i);
     assert.equal(PLAYBOOK_REVIEW_CHECKLIST.questions.length, 9);
     assert.match(q4.prompt, /formula or calculation/i);
     assert.match(q4.prompt, /monthly and annual/i);

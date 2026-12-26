@@ -26,7 +26,7 @@ Answer in that order, in plain words: the verdict, the conditions one line each 
 
 Say three things with every one you name, without being asked, in a sentence or two:
 
-- **where its evidence comes from**: `line` in `evidence`, put into the user's language;
+- **where its evidence comes from**: `basis`, put into the user's language. When it has none, say the same from the facts in `evidence`: who tried it, on what product, how it was measured and when;
 - **which condition it relied on that the user's product may not meet**, or that it meets them all;
 - **what to try first**.
 
