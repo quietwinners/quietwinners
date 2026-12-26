@@ -11507,7 +11507,7 @@
                         ]
                       },
                       "when": {
-                        "description": "When it happened, as the source tells it, such as `2021` or `2021-03`. Leave it out when the source does not say: the page then shows no year, since the day an article came out is not when the thing was done.",
+                        "description": "When it happened, as the source tells it, written as `2021`, `2021-03` or `2019-2021`. Leave it out when the source does not say: the page then shows no year, since the day an article came out is not when the thing was done.",
                         "type": [
                           "string",
                           "null"

@@ -181,6 +181,8 @@ export function filterLocalPlaybooks(
         item.slug,
         item.title,
         item.summary,
+        // The summary names nobody, so whoever looks for a company finds it here
+        item.basis ?? "",
         item.conditions?.budget ?? "",
         item.conditions?.cadence ?? "",
         item.conditions?.team_size ?? "",

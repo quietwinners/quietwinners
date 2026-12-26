@@ -184,7 +184,7 @@ Website the case is about, such as example.com. Leave it out when the source nam
 
 ### content.proof[].when
 
-When it happened, as the source tells it, such as `2021` or `2021-03`. Leave it out when the source does not say: the page then shows no year, since the day an article came out is not when the thing was done.
+When it happened, as the source tells it, written as `2021`, `2021-03` or `2019-2021`. Leave it out when the source does not say: the page then shows no year, since the day an article came out is not when the thing was done.
 
 ### content.proof[].caveat
 

@@ -320,6 +320,7 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
           slug: "annual-toggle",
           title: "Default Annual Billing Toggle",
           summary: "Test default annual pricing presentation with clear savings breakdown.",
+          basis: "Example Photo, a photo editor, does this.",
           version: 1,
           source: "local",
           href: "/playbooks/annual-toggle",
@@ -391,6 +392,10 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
         filtered.map((p) => p.slug),
         ["free-tools"],
       );
+
+      // The summary names nobody: a company is found in the sentence on the evidence
+      const byCompany = filterLocalPlaybooks(samplePlaybooks, { tag: "all", query: "example photo" });
+      assert.deepEqual(byCompany.map((p) => p.slug), ["annual-toggle"]);
 
       const sampleAudit = {
         ok: true,

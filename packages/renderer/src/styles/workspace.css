@@ -1511,14 +1511,13 @@
   border: 1px solid transparent;
 }
 
+/* How far a playbook is proven, by weight of ink: green would read as a pass */
 .qw-ui .qw-pb-status-badge[data-knowledge-status="has_cases"] {
-  background: var(--qw-cta-soft, #f5f3ff);
-  color: var(--qw-cta-text, #4c1d95);
+  color: var(--qw-ink-secondary, #4c5261);
 }
 
 .qw-ui .qw-pb-status-badge[data-knowledge-status="proven"] {
-  background: var(--qw-green-soft, #ebf7ee);
-  color: var(--qw-green-text, #04773b);
+  color: var(--qw-ink, #171a24);
 }
 
 .qw-ui .qw-pb-status-badge[data-knowledge-status="superseded"] {
@@ -1830,7 +1829,7 @@
   font-weight: 620;
 }
 
-/* How far a playbook is proven, by weight of ink: green would read as a pass */
+/* The same on its own page */
 .qw-ui .qw-pb-proof[data-proof="has_cases"] {
   color: var(--qw-ink-secondary, #4c5261);
 }

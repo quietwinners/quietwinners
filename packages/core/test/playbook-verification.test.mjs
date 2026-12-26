@@ -835,7 +835,7 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     assert.match(promptOf("q1"), /Does the summary name a company or a person\?/i);
     // The day an article came out is no year for a case, and advice nobody followed is no case.
     assert.match(promptOf("q2"), /subject the name alone.*when the time it happened, not the day the article came out.*An idea has no cases.*patch\.set_proof \[\]/i);
-    assert.match(reviewerBriefMd, /`title` and `summary` that reach no further than the cases.*names no company or person \(`q1`\).*a `when` where the source says when it happened, never the day the article came out.*an `idea` has no cases.*\(`q2`\)/i);
+    assert.match(reviewerBriefMd, /`title` and `summary` that reach no further than the cases.*names no company or person \(`q1`\).*a `when`, written as `2021` or `2021-02`, where the source says when it happened, never the day the article came out.*an `idea` has no cases and no `time_to_results`.*\(`q2`\)/i);
     // However old the source, the question is whether a builder can still do it (q5).
     assert.match(promptOf("q5"), /Can a builder still do this today, however old the source\?/i);
     assert.match(reviewerBriefMd, /whether a builder can still do this today, however old the source/i);
