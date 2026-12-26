@@ -181,7 +181,9 @@ export function writePlaybookIndex<T>(
       if (fits(index)) return { index, complete: !titles };
     }
   }
-  return { index: writeTags(withoutNotes, writer, 0), complete: !titles };
+  // No room for a title either way: then the notes may stay after all
+  const outline = writeTags(tags, writer, 0);
+  return { index: fits(outline) ? outline : writeTags(withoutNotes, writer, 0), complete: !titles };
 }
 
 /** Where a page of titles stopped: the group and playbook it ended on, and how many came up to there. */

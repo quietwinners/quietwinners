@@ -145,6 +145,11 @@ describe("an index of a few tags", () => {
     const open = { ...writer, listed: (one) => one.id < "pb_004" };
     const cut = writePlaybookIndex([mapped], open, { chars: 4_000, titles: true });
     assert.deepEqual([cut.complete, cut.index[0].groups[0].note, ids(cut.index[0].groups.at(-1)).length], [true, null, 4]);
+    // With no room for a title either way, the notes stay
+    const long = { ...writer, row: (one) => ({ playbook_id: one.id, title: "Long ".repeat(4_000) }) };
+    const none = writePlaybookIndex([mapped], long, { chars: 12_000, titles: true });
+    assert.ok(none.index[0].groups[0].note);
+    assert.equal(none.index[0].groups.at(-1).playbooks, undefined);
   });
 
   test("says when the direction is not worth taking, next to the steps", () => {
