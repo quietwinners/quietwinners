@@ -280,7 +280,7 @@ export const PLAYBOOK_REVIEW_CHECKLIST: PlaybookReviewChecklist = {
     {
       question: "q6",
       prompt:
-        "Does the draft contradict itself across sections (or between earlier and newly updated parts)? Where it links to another entry from this article that you have read, does the link say what that one is to it: alternative (another way to do the same job, and a product can do both), prerequisite (this one cannot be done, or does not work, without it), or next_step (the other side of that)? Add it where one fits, and not because one came earlier (patch.append_related with the linked id, its relation and why; add no new links).",
+        "Does the draft contradict itself across sections (or between earlier and newly updated parts)? Where it links to another entry from this article that you have read, does the link say what that one is to it: alternative (another way to do the same job, and a product can do both), prerequisite (this one cannot be done, or does not work, without it, and its own prerequisites say what it needs from there), or next_step (the other side of that)? Add it where one fits, and not because one came earlier (patch.append_related with the linked id, its relation and why; add no new links).",
     },
     {
       question: "q7",

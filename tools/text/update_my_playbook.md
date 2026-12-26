@@ -444,11 +444,11 @@ Playbook id.
 
 ### content.related[].why
 
-How the linked playbook relates to this one. On an `alternative`, readers see it: how that way differs, and when it is the better pick.
+How the linked playbook relates to this one. With a `relation`, readers see it under the title: on an `alternative`, how that way differs and when it is the better pick; on the others, what the one needs from the other.
 
 ### content.related[].relation
 
-What the linked playbook is to this one, when one of these fits: `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). That one came earlier somewhere is no reason for `prerequisite`. Leave it out of any other link. The linked playbook gets the matching link back: `alternative` on both, `next_step` opposite `prerequisite`.
+What the linked playbook is to this one, when one of these fits: `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). With a `prerequisite`, say in `content.how_to.prerequisites` what this one needs from it. That one came earlier somewhere is no reason for `prerequisite`. Leave it out of any other link. The linked playbook gets the matching link back: `alternative` on both, `next_step` opposite `prerequisite`.
 
 ### content.history
 

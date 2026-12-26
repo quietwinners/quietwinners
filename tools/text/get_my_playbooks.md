@@ -74,7 +74,7 @@ When true with `private_playbook_id`, returns up to five recent revisions (`revi
 
 ### include_related
 
-With `private_playbook_id`, include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), those to do first (`relation` `prerequisite`) at the top, then other ways to do the same job (`alternative`). One of them may change how you use this one, or suit the user better, so read them before you advise. Set `false` for this playbook alone.
+With `private_playbook_id`, include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), what this one builds on (`relation` `prerequisite`) at the top, then other ways to do the same job (`alternative`). Read them before you advise: one may change how you use this one, and the user should hear of the other ways even when this one suits them. Set `false` for this playbook alone.
 
 ### fields
 

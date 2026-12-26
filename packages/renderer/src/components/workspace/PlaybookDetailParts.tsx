@@ -7,6 +7,7 @@ import {
   type PlaybookComparisonTable,
   type PlaybookExampleArtifact,
   type PlaybookFlowStep,
+  type PlaybookLinkRelation,
   type PlaybookObjection,
   type PlaybookOption,
   type PlaybookProofItem,
@@ -911,33 +912,33 @@ export function TagPills({
 }
 
 /** Links on their own lines, by title: what to do before a playbook, or after it. */
-export function PlaybookLinks({
-  items,
-}: {
-  items: ReadonlyArray<{ id: string; href: string; title: string; why?: string }>;
-}) {
-  return (
-    <ul className="qw-pb-links">
-      {items.map((item) => (
-        <li key={item.id}>
-          <RendererLink href={item.href} className="qw-pb-link">
-            {item.title}
-          </RendererLink>
-          {item.why ? <span className="qw-pb-link-why">{item.why}</span> : null}
-        </li>
-      ))}
-    </ul>
-  );
+/** A linked playbook, and what it is to the one on the page. */
+interface RelatedPlaybook extends PlaybookRelatedData {
+  id: string;
+  href: string;
+  relation?: PlaybookLinkRelation;
+  why?: string;
 }
+
+/** The other ways to do the job come first: they are for every reader, whether or not this one suits them. */
+const RELATED_GROUPS: ReadonlyArray<{ relation: PlaybookLinkRelation; label: string }> = [
+  { relation: "alternative", label: "workspace.playbooks.related.alternative" },
+  { relation: "prerequisite", label: "workspace.playbooks.related.prerequisite" },
+  { relation: "next_step", label: "workspace.playbooks.related.nextStep" },
+];
 
 export function RelatedPlaybooks({
   items,
+  HeadingTag,
 }: {
-  items: ReadonlyArray<PlaybookRelatedData & { id: string; href: string }>;
+  items: readonly RelatedPlaybook[];
+  HeadingTag: "h3" | "h4";
 }) {
-  return (
-    <ul className="qw-pb-related" data-subsection="related">
-      {items.map((item) => (
+  const { t } = useRendererContext();
+  // What a playbook is to this one takes a sentence. Where nothing says it, the summary stands in.
+  const cards = (group: readonly RelatedPlaybook[], sayWhy: boolean) => (
+    <ul className="qw-pb-related">
+      {group.map((item) => (
         <li key={item.id}>
           <RendererLink href={item.href} className="qw-pb-related-card">
             {item.tags?.length ? (
@@ -946,11 +947,39 @@ export function RelatedPlaybooks({
               </span>
             ) : null}
             <strong>{item.title}</strong>
-            {item.summary ? <span className="qw-pb-related-summary">{item.summary}</span> : null}
+            {sayWhy && item.why ? (
+              <span className="qw-pb-related-why">{item.why}</span>
+            ) : item.summary ? (
+              <span className="qw-pb-related-summary">{item.summary}</span>
+            ) : null}
           </RendererLink>
         </li>
       ))}
     </ul>
+  );
+
+  const groups = RELATED_GROUPS.map((group) => ({
+    ...group,
+    linked: items.filter((item) => item.relation === group.relation),
+  })).filter((group) => group.linked.length > 0);
+  if (groups.length === 0) return cards(items, false);
+
+  const rest = items.filter((item) => !groups.some((group) => group.relation === item.relation));
+  return (
+    <>
+      {groups.map((group) => (
+        <div key={group.relation} className="qw-pb-related-group" data-relation={group.relation}>
+          <HeadingTag className="qw-pb-related-name">{t(group.label)}</HeadingTag>
+          {cards(group.linked, true)}
+        </div>
+      ))}
+      {rest.length > 0 ? (
+        <div className="qw-pb-related-group" data-relation="">
+          <HeadingTag className="qw-pb-related-name">{t("workspace.playbooks.related.other")}</HeadingTag>
+          {cards(rest, false)}
+        </div>
+      ) : null}
+    </>
   );
 }
 

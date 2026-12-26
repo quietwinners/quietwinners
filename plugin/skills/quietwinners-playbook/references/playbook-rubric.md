@@ -71,11 +71,13 @@ Ask in this order, and stop at the first yes:
 |---|---|
 | Is it the same move? | One entry |
 | Can one product do only one of the two? | One entry with both in `options` ([choice-playbooks.md](choice-playbooks.md)) |
-| Do both do the same job, each on its own? | Link them both ways as `alternative`. Each `why` says how the other way differs and when it is the better pick: readers see it next to the title |
+| Do both do the same job, each on its own? | Link them both ways as `alternative` |
 | Can B not be done without A, or does it not work without it? | On B, link A as `prerequisite`; on A, link B as `next_step` |
 | Does one change how the other is used, or do both come from one source? | Link them with no `relation` |
 
-- **Another way to do the job** shows readers a choice they did not think of. `Show a streak counter` and `Email players who stayed away for a week` both bring players back, and a game can do both. On the first, the `why` of the second is `Reaches players who no longer open the game, if you have their email address`. When there is no such entry, link none.
+- **Readers see the `why` of a link that has a `relation`**, under the title of the linked entry. On an `alternative` it says how that way differs and when it is the better pick, on the other two what one needs from the other.
+- **Another way to do the job** is there for every reader, whether or not this one suits them: it shows a way they did not think of. `Show a streak counter` and `Email players who stayed away for a week` both bring players back, and a game can do both. On the first, the `why` of the second is `Reaches players who no longer open the game, if you have their email address`. The job is the narrow one both do, not the aim of a whole tag, such as more paying users. When there is no such entry, link none.
+- **What B needs from A** goes into the `prerequisites` of B as well, as a state: readers see that line ahead of the steps, and the link only at the end of the page.
 - **Earlier is not the same as needed.** A company that did A and, two years later, B says nothing about the two. Mark it when the source says that B only worked because of A, or when the steps of B start from what A brings about: a referral offer in the monthly report takes a report that people open.
 - **Who marks it**: whoever saves an article marks the entries split from it, and the reviewer adds what is missing with the article open ([reviewer-brief.md](reviewer-brief.md)). Links across articles are marked when a tag is tidied ([library-tidy.md](library-tidy.md)).
 

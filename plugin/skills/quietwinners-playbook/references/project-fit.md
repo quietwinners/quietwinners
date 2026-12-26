@@ -16,13 +16,17 @@ A playbook says what others tried and on what product. Whether it fits does not 
 5. **Say which it is, with the condition that decides it**: it fits as it stands (`good_fit`), it fits once something changes (`conditional_fit`, and what), or it does not fit (`poor_fit`).
 6. **Give the smallest test**: one change, who sees it, the number to watch, the line where it counts as working, and the line where they stop. Offer to keep it in `my_notes.first_test`.
 
-A read also brings the playbooks it links to (`related_playbooks`). Look at them before you answer: one may have to come first (`relation` `prerequisite`), or change how this one is used. When this one does not suit the product, look first at the other ways to do the same job (`alternative`): `why` says when each is the better pick. If one suits, read it and offer it instead.
+A read also brings the playbooks it links to (`related_playbooks`). Look at them before you answer:
+
+- **What this one builds on** (`relation` `prerequisite`): see whether the user has that already. If not, that is where they start.
+- **Other ways to do the same job** (`alternative`): name them whether or not this one suits the product, each with how it differs (`why`), so that the user does not settle for the first move they came across. When this one does not suit, read the one that looks the better pick and offer it.
+- **The others** may change how this one is used.
 
 On a playbook about a choice (`options`), the first step says which option suits whom. Go by it and by the conditions to say which to try first. The option with more cases is not the better one for this product.
 
 When you find a kind of product that a playbook of the user's own works against and that its `skip_if` leaves out, offer to add it (`patch.set_at_a_glance`), without anything about their product.
 
-Answer in that order, in plain words: the verdict, the conditions one line each with where they stand, then the test. Leave the names of fields and ratings out. The rating belongs to this user's product, so it never goes into the playbook itself.
+Answer in that order, in plain words: the verdict, the conditions one line each with where they stand, the test, then the other ways to do the job. Leave the names of fields and ratings out. The rating belongs to this user's product, so it never goes into the playbook itself.
 
 ## When you recommend a playbook
 

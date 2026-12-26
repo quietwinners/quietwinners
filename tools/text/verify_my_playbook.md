@@ -454,11 +454,11 @@ The linked playbook, as in `content.related`.
 
 ### patch.append_related[].why
 
-On an `alternative`: how that way differs, and when it is the better pick (readers see it). On the others: what the one needs from the other. It replaces the reason given before.
+Readers see it under the title. On an `alternative`: how that way differs, and when it is the better pick. On the others: what the one needs from the other. It replaces the reason given before.
 
 ### patch.append_related[].relation
 
-`alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). That one came earlier is no reason for `prerequisite`.
+`alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it: say what it needs from there in `patch.set_prerequisites`), or `next_step` (it starts from what this one brings about). That one came earlier is no reason for `prerequisite`.
 
 ### patch.set_notes
 

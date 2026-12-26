@@ -539,7 +539,7 @@ test("the overview says which products a tactic suits and which not", () => {
   // A claim check has nothing to carry over to another product.
   const claim = page({ best_for: "Teams that report page views" }, { entry_kind: "claim_check", claim_verdict: { statement: "Longer is better.", verdict: "contradicted", reasoning: "It is not." } });
   assert.equal(/data-fact="(?:best-for|skip-if)"/.test(claim), false);
-  const keys = ["atAGlance.bestFor", "atAGlance.skipIf", "facts.alternatives"].map((key) => `workspace.playbooks.${key}`);
+  const keys = ["atAGlance.bestFor", "atAGlance.skipIf"].map((key) => `workspace.playbooks.${key}`);
   for (const [locale, messages] of Object.entries(RENDERER_LOCALES)) {
     assert.equal(new Set(keys.map((key) => messages[key]).filter(Boolean)).size, keys.length, locale);
   }
@@ -919,48 +919,57 @@ test("a playbook about a choice sets its examples under the option each went wit
   assert.equal(/qw-pb-option|qw-pb-case-outcome/.test(plain), false);
 });
 
-test("what to do instead of a playbook, before it and after it goes ahead of the text, the rest of the related ones at the end", () => {
-  const page = (related) =>
+test("other playbooks come at the end, the other ways to do the job first, and never among the steps or in the overview", () => {
+  const page = (related, extra) =>
     renderPlaybook({
       playbook: PLAYBOOK_SUMMARY,
       relatedHref: (id) => `/playbooks/${id}`,
-      relatedPlaybook: (id) => ({ title: `Title of ${id}` }),
-      detail: { content: buildStructuredPlaybookContent({ related }) },
+      relatedPlaybook: (id) => ({ title: `Title of ${id}`, summary: `Summary of ${id}` }),
+      detail: { content: buildStructuredPlaybookContent({ related, ...extra }) },
     });
-  const why = "It changes how to use this one.";
   const html = page([
-    { id: "pb_other", why },
-    { id: "pb_next", why, relation: "next_step" },
-    { id: "pb_later", why },
-    { id: "pb_first", why, relation: "prerequisite" },
-    { id: "pb_instead", why: "Reaches [people](R1) who left.", relation: "alternative" },
+    { id: "pb_other", why: "Split from the same article." },
+    { id: "pb_next", why: "Starts from what this one brings about.", relation: "next_step" },
+    { id: "pb_first", why: "Without it there is [nothing](R1) to compare with.", relation: "prerequisite" },
+    { id: "pb_way1", why: "Reaches people who left.", relation: "alternative" },
+    { id: "pb_way2", why: "Costs nothing.", relation: "alternative" },
   ]);
   assertOrder(html, [
-    'data-fact="skip-if"',
-    'data-fact="alternatives"><dt>Alternatives</dt>',
-    "Title of pb_instead",
-    "Reaches people who left.",
-    'data-fact="time"',
-    'data-fact="evidence"',
-    'data-fact="do-first"><dt>Do first</dt>',
-    "Title of pb_first",
-    'data-fact="do-next"><dt>Do next</dt>',
-    "Title of pb_next",
-    'data-section-kind="why"',
+    'data-section-kind="how-to"',
     'data-section-kind="related"',
+    ">Alternatives</h3>",
+    "Title of pb_way1",
+    "Reaches people who left.",
+    "Title of pb_way2",
+    "Costs nothing.",
+    ">Builds on</h3>",
+    "Title of pb_first",
+    "Without it there is nothing to compare with.",
+    ">Leads to</h3>",
+    "Title of pb_next",
+    "Starts from what this one brings about.",
+    ">Also related</h3>",
     "Title of pb_other",
-    "Title of pb_later",
+    "Summary of pb_other",
+    'data-section-kind="sources"',
   ]);
-  for (const id of ["pb_first", "pb_next", "pb_instead"]) assert.equal(html.split(`Title of ${id}`).length, 2, id);
-  // Only another way to do the job says why it is linked: that is what a reader picks it by.
-  assert.equal(html.includes(why), false);
-  // The overview names three of them. Any more go with the rest at the end, and none is lost.
-  const many = page([1, 2, 3, 4].map((n) => ({ id: `pb_way${n}`, why: `Way ${n}.`, relation: "alternative" })));
-  assertOrder(many, ["Title of pb_way1", "Way 1.", "Title of pb_way3", "Way 3.", 'data-fact="time"', 'data-section-kind="related"', "Title of pb_way4"]);
-  assert.equal(many.includes("Way 4."), false);
-  // With nothing left for the end, the closing part has no such section.
-  const aheadOnly = page([{ id: "pb_first", why, relation: "prerequisite" }]);
-  assert.equal(aheadOnly.includes('data-section-kind="related"'), false);
+  for (const id of ["pb_way1", "pb_way2", "pb_first", "pb_next", "pb_other"]) {
+    assert.equal(html.split(`Title of ${id}`).length, 2, id);
+  }
+  // Under a name, readers need what the one is to the other; under no name, what the playbook is about.
+  assert.equal(/Summary of pb_(?:way|first|next)|Split from the same article/.test(html), false);
+
+  // With nothing to tell apart, the name of the section says enough.
+  const plain = page([{ id: "pb_other", why: "Split from the same article." }]);
+  assertOrder(plain, ['data-section-kind="related"', "Title of pb_other", "Summary of pb_other"]);
+  assert.equal(plain.includes("qw-pb-related-name"), false);
+  assert.equal(page([]).includes('data-section-kind="related"'), false);
+
+  const keys = ["related.alternative", "related.prerequisite", "related.nextStep", "related.other", "howTo.prerequisites"];
+  for (const [locale, messages] of Object.entries(RENDERER_LOCALES)) {
+    const words = keys.map((key) => messages[`workspace.playbooks.${key}`]);
+    assert.equal(new Set(words.filter(Boolean)).size, keys.length, locale);
+  }
 });
 
 test("PlaybookCardView escapes untrusted text, drops unsafe links, and keeps its styles and wording clean", () => {

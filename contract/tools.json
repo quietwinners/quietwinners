@@ -8300,7 +8300,7 @@
               "default": true
             },
             "include_related": {
-              "description": "Include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), those to do first (`relation` `prerequisite`) at the top, then other ways to do the same job (`alternative`). One of them may change how you use this one, or suit the user better, so read them before you advise. Set `false` for this playbook alone.",
+              "description": "Include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), what this one builds on (`relation` `prerequisite`) at the top, then other ways to do the same job (`alternative`). Read them before you advise: one may change how you use this one, and the user should hear of the other ways even when this one suits them. Set `false` for this playbook alone.",
               "type": "boolean",
               "default": true
             },
@@ -9728,7 +9728,7 @@
               "default": false
             },
             "include_related": {
-              "description": "With `private_playbook_id`, include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), those to do first (`relation` `prerequisite`) at the top, then other ways to do the same job (`alternative`). One of them may change how you use this one, or suit the user better, so read them before you advise. Set `false` for this playbook alone.",
+              "description": "With `private_playbook_id`, include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), what this one builds on (`relation` `prerequisite`) at the top, then other ways to do the same job (`alternative`). Read them before you advise: one may change how you use this one, and the user should hear of the other ways even when this one suits them. Set `false` for this playbook alone.",
               "type": "boolean",
               "default": true
             },
@@ -12147,11 +12147,11 @@
                         "type": "string"
                       },
                       "why": {
-                        "description": "How the linked playbook relates to this one. On an `alternative`, readers see it next to the title: how that way differs, and when it is the better pick.",
+                        "description": "How the linked playbook relates to this one. With a `relation`, readers see it under the title: on an `alternative`, how that way differs and when it is the better pick; on the others, what the one needs from the other.",
                         "type": "string"
                       },
                       "relation": {
-                        "description": "What the linked playbook is to this one, when one of these fits: `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). That one came earlier somewhere is no reason for `prerequisite`. Leave it out of any other link. The linked playbook gets the matching link back: `alternative` on both, `next_step` opposite `prerequisite`.",
+                        "description": "What the linked playbook is to this one, when one of these fits: `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). With a `prerequisite`, say in `content.how_to.prerequisites` what this one needs from it. That one came earlier somewhere is no reason for `prerequisite`. Leave it out of any other link. The linked playbook gets the matching link back: `alternative` on both, `next_step` opposite `prerequisite`.",
                         "type": "string",
                         "enum": [
                           "prerequisite",
@@ -14214,11 +14214,11 @@
                         "type": "string"
                       },
                       "why": {
-                        "description": "How the linked playbook relates to this one. On an `alternative`, readers see it: how that way differs, and when it is the better pick.",
+                        "description": "How the linked playbook relates to this one. With a `relation`, readers see it under the title: on an `alternative`, how that way differs and when it is the better pick; on the others, what the one needs from the other.",
                         "type": "string"
                       },
                       "relation": {
-                        "description": "What the linked playbook is to this one, when one of these fits: `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). That one came earlier somewhere is no reason for `prerequisite`. Leave it out of any other link. The linked playbook gets the matching link back: `alternative` on both, `next_step` opposite `prerequisite`.",
+                        "description": "What the linked playbook is to this one, when one of these fits: `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). With a `prerequisite`, say in `content.how_to.prerequisites` what this one needs from it. That one came earlier somewhere is no reason for `prerequisite`. Leave it out of any other link. The linked playbook gets the matching link back: `alternative` on both, `next_step` opposite `prerequisite`.",
                         "type": "string",
                         "enum": [
                           "prerequisite",
@@ -17900,11 +17900,11 @@
                         "type": "string"
                       },
                       "why": {
-                        "description": "On an `alternative`: how that way differs, and when it is the better pick (readers see it). On the others: what the one needs from the other. It replaces the reason given before.",
+                        "description": "Readers see it under the title. On an `alternative`: how that way differs, and when it is the better pick. On the others: what the one needs from the other. It replaces the reason given before.",
                         "type": "string"
                       },
                       "relation": {
-                        "description": "`alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). That one came earlier is no reason for `prerequisite`.",
+                        "description": "`alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it: say what it needs from there in `patch.set_prerequisites`), or `next_step` (it starts from what this one brings about). That one came earlier is no reason for `prerequisite`.",
                         "type": "string",
                         "enum": [
                           "prerequisite",

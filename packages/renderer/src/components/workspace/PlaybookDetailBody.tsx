@@ -14,7 +14,6 @@ import {
   type PlaybookExampleArtifact,
   type PlaybookFirstTest,
   type PlaybookFlowStep,
-  type PlaybookLinkRelation,
   type PlaybookObjection,
   type PlaybookOption,
   type PlaybookPersonalRun,
@@ -56,7 +55,6 @@ import {
   MyNoteCard,
   ObjectionList,
   type PlaybookDisplayRun,
-  PlaybookLinks,
   ProjectMark,
   record,
   records,
@@ -69,9 +67,6 @@ import {
 } from "./PlaybookDetailParts.js";
 import { PlaybookStatsPanel } from "./PlaybookStatsPanel.js";
 import { joinClasses, WorkspaceMarkdown } from "./WorkspacePrimitives.js";
-
-/** The overview stays short: it names no more ways to do the same job than this, and the rest go with the related ones. */
-const OVERVIEW_ALTERNATIVES = 3;
 
 export function PlaybookDetailBody({
   playbook,
@@ -365,29 +360,11 @@ export function PlaybookDetailBody({
   const replacement = relatedItem(asTrimmedText(superseded?.by));
   const related = records<PlaybookContent["related"][number]>(content?.related).flatMap((item) => {
     const resolved = relatedItem(asTrimmedText(item.id));
-    // How another way differs is what a reader picks it by, so that one says why it is linked
-    const why = item.relation === "alternative" ? plainPlaybookText(asTrimmedText(item.why)) : "";
-    return resolved ? [{ ...resolved, relation: item.relation, why }] : [];
+    return resolved
+      ? [{ ...resolved, relation: item.relation, why: plainPlaybookText(asTrimmedText(item.why)) }]
+      : [];
   });
-  const linkedAs = (relation: PlaybookLinkRelation) => related.filter((item) => item.relation === relation);
-  const linkFact = (key: string, label: string, items: typeof related): FactItem | null =>
-    items.length > 0 ? { key, label: t(label), value: <PlaybookLinks items={items} /> } : null;
-  // What to do instead of this playbook, before it and after it: a reader needs to know ahead of the text.
-  const [instead, first, next] = [
-    linkedAs("alternative").slice(0, OVERVIEW_ALTERNATIVES),
-    linkedAs("prerequisite"),
-    linkedAs("next_step"),
-  ];
-  const facts = [
-    ...overviewFacts,
-    linkFact("alternatives", "workspace.playbooks.facts.alternatives", instead),
-    timeFact,
-    evidenceFact,
-    linkFact("do-first", "workspace.playbooks.facts.doFirst", first),
-    linkFact("do-next", "workspace.playbooks.facts.doNext", next),
-  ].filter((item): item is FactItem => item !== null);
-  const inOverview = new Set([...instead, ...first, ...next]);
-  const alsoRelated = related.filter((item) => !inOverview.has(item));
+  const facts = [...overviewFacts, timeFact, evidenceFact].filter((item): item is FactItem => item !== null);
 
   const evidence = hasEvidence ? (
     <>
@@ -698,13 +675,13 @@ export function PlaybookDetailBody({
             </section>
           ) : null}
 
-          {alsoRelated.length > 0 || cite.entries.size > 0 || reports.length > 0 ? (
+          {related.length > 0 || cite.entries.size > 0 || reports.length > 0 ? (
             <footer className="qw-pb-closing">
-              {alsoRelated.length > 0
+              {related.length > 0
                 ? section(
                     "related",
                     t("workspace.playbooks.relatedHeading"),
-                    <RelatedPlaybooks items={alsoRelated} />,
+                    <RelatedPlaybooks items={related} HeadingTag={StepTag} />,
                   )
                 : null}
               {cite.entries.size > 0 || reports.length > 0
