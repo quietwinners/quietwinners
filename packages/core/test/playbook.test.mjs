@@ -2344,7 +2344,7 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(sameSrc[0].private_playbook_id, "p1");
   });
 
-  test("asks public entries to quote every outside page they cite and caps total quotes per source at 1,500 chars", () => {
+  test("asks public entries to quote every outside page they cite, and reminds past 1,500 quoted chars per source", () => {
     const outside = (extra = {}) => ({
       ref: "R1",
       title: "How Free Calculators Drove 120k Monthly Visits",
@@ -2379,7 +2379,7 @@ describe("@quietwinners/core/playbook engine", () => {
       JSON.stringify(withSecondUnquoted.issues),
     );
 
-    // One source may give a public playbook 1,500 quoted characters, counted across every field that quotes it.
+    // Past 1,500 characters from one source, counted across every field that quotes it, comes a reminder. It holds nothing back.
     const quoting = (inProof, scope = "public") =>
       validatePlaybookContent(
         {
@@ -2402,14 +2402,13 @@ describe("@quietwinners/core/playbook engine", () => {
           todayIso: "2026-12-18",
         },
       );
-    const atCap = quoting(1_000);
-    assert.equal(atCap.ok, true, JSON.stringify(atCap.issues));
-    const overCap = quoting(1_001);
-    assert.equal(overCap.ok, false);
-    const tooLong = overCap.issues.filter((i) => i.code === "TOO_LONG");
-    assert.deepEqual(tooLong.map((i) => i.path), ["content.sources[0]"], JSON.stringify(overCap.issues));
-    assert.match(tooLong[0].message, /at most 1500 total quoted characters per source \(R1 currently has 1501\)/);
-    assert.equal(quoting(1_001, "private").ok, true, "a private playbook has no such cap");
+    const longQuotes = (result) => result.issues.filter((i) => i.code === "LONG_QUOTES");
+    assert.deepEqual(longQuotes(quoting(1_000)), []);
+    const over = quoting(1_001);
+    assert.equal(over.ok, true, JSON.stringify(over.issues));
+    assert.deepEqual(longQuotes(over).map((i) => [i.severity, i.path]), [["warning", "content.sources[0]"]]);
+    assert.match(longQuotes(over)[0].message, /The quotes from R1 come to 1501 characters/);
+    assert.deepEqual(longQuotes(quoting(1_001, "private")), [], "a private playbook gets none");
   });
 
   test("3.0.0 intake rules: claim_check L4/L5 multi-source gate, deprecated fields, literal \\n unescape, stable step IDs, legacy reads, and my_notes validation", () => {

@@ -62,8 +62,8 @@ const DAY_DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const PARTIAL_DATE_RE = /^\d{4}-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?$/;
 const REF_ID_RE = /^R[1-9]\d*$/;
 export const STEP_ID_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
-/** The most a public playbook may quote from one source: room to check every claim against it, short of reprinting the page. */
-export const MAX_PUBLIC_SOURCE_QUOTES_CHARS = 1_500;
+/** Past this many characters quoted from one source, a public playbook gets a reminder: that is room to check every claim. */
+export const PUBLIC_SOURCE_QUOTES_REMINDER_CHARS = 1_500;
 /** Room for one sentence that names a few products, short enough to read in a tooltip. */
 export const MAX_PLAYBOOK_BASIS_CHARS = 300;
 // `[R1]`, `[R1, R2]`, `[R1 02:08]` (legacy bracket refs) and prose links to a source: `[their policy](R2)`.
@@ -2850,12 +2850,12 @@ export function validatePlaybookContent(
           message: `Public playbooks require at least 1 verbatim quote for outside source ${src.ref} in proof, why_it_works_quotes, comparison_table, or objections. The official rule a step follows needs none: link it there, as in [the store's rules](${src.ref}).`,
         });
       }
-      if (totalChars > MAX_PUBLIC_SOURCE_QUOTES_CHARS) {
+      if (totalChars > PUBLIC_SOURCE_QUOTES_REMINDER_CHARS) {
         issues.push({
-          severity: "error",
-          code: "TOO_LONG",
+          severity: "warning",
+          code: "LONG_QUOTES",
           path: `content.sources[${idx}]`,
-          message: `Public playbooks allow at most ${MAX_PUBLIC_SOURCE_QUOTES_CHARS} total quoted characters per source (${src.ref} currently has ${totalChars}); trim non-essential quotes first.`,
+          message: `The quotes from ${src.ref} come to ${totalChars} characters, and ${PUBLIC_SOURCE_QUOTES_REMINDER_CHARS} are usually enough. Quote the sentences that prove a claim, not whole passages, and take out any that back nothing in the playbook.`,
         });
       }
     });

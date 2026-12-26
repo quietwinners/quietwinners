@@ -204,7 +204,7 @@ One continuous passage copied exactly from the source, in its original language,
 
 ### content.proof[].quotes[].from_image
 
-Set true when transcribed from an image or chart rather than page text.
+Set true for words readers see on the page but the page text lacks: in an image or a chart, or in a part that only shows up with scripts, such as a footnote that opens on a click. Copy them exactly as the page shows them. Leave it out for every other quote: a check looks those up word for word.
 
 ### content.proof[].verified_at
 

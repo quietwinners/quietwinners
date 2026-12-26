@@ -246,7 +246,7 @@ export const PLAYBOOK_REVIEW_CHECKLIST: PlaybookReviewChecklist = {
     "To submit, copy submit_template, set each verdict to ok or fixed, and write one short sentence in each note; a fixed q1 to q5 also needs source_evidence [{ ref, text }] inside that same check, next to its note (for a basis or a skip_if you wrote, the passage it starts from). To change a case or a step, add patch.update_proof [{ index, only the changed fields }] (index counts from 0) or patch.update_steps [{ id, only the changed fields }]; never resend whole cases or steps for a small fix. Any other patch key is the field name with set_ in front, such as set_at_a_glance (it replaces best_for and skip_if, so send both) or set_comparison_table (knowledge_status has no prefix); send set_why_it_works together with set_why_it_works_quotes.",
     "For every item in unmatched_quotes: when closest.text is the passage the draft meant and it supports the claim, put that item's path in accept_closest and the server copies the exact page text; never type a mismatched quote again. Otherwise quote another passage, correct ref, or remove the claim.",
     "A case whose data_sources names site_research or official_report may state facts without a quote: they come from the report on that site, which readers can open. Check them against any excerpts provided alongside the task, leave alone what those do not cover, and never turn an excerpt into a quote.",
-    "Quotes marked from_image come from images, charts, or screenshots and will not appear in plain page text.",
+    "Quotes marked from_image are words readers see on the page but the page text lacks: in an image or a chart, or in a part that only shows up with scripts, such as a footnote that opens on a click. When an unmarked quote is not in the page text and your task gives those words as part of that page, keep it and set from_image to true on it (patch.update_proof, with every quote of that case in quotes).",
     "proof[].site is the website of the product or company in subject, and the page takes the logo next to the name from it. The site hosting the article is not theirs unless they wrote it, such as a study on the site of the company that ran it. Add one that is missing when the source gives the address, in the text, as the link on the name or by being their own page, or when your task does. Otherwise leave it out: an address guessed from the name may be somebody else's.",
     "When a source is flagged possible_unreadable_page, inspect it with read_source: if the server only captured a bot check, login wall, or empty JS shell without article text, list it in unreadable_sources on submit as { ref, reason, detail }, with reason blocked, login_wall, empty_shell, or not_text, and check against any raw source excerpts provided alongside the task; never mark a page unreadable when it actually contains readable content or when any quote matched on it.",
     "When a source page could not be fetched, check against any raw source excerpts provided alongside the task; do not invent fixes without evidence.",
@@ -549,11 +549,11 @@ function notFound(page: QuotablePage, ref: string, text: string): { detail: stri
   const closest = closestPassage(page, text);
   if (!closest) {
     return {
-      detail: `Nothing like this is on the page the server read for ${ref}. Quote a passage that is on that page, point ref to the source that has it, or remove the claim. If the page read is only a login wall, bot check, or empty shell, list ${ref} in unreadable_sources.`,
+      detail: `Nothing like this is on the page the server read for ${ref}. If your task gives these words from a part of that page the server cannot read (an image, or a part that only shows up with scripts, such as a footnote), keep them and set from_image to true. Otherwise quote a passage that is on that page, point ref to the source that has it, or remove the claim. If the page read is only a login wall, bot check, or empty shell, list ${ref} in unreadable_sources.`,
     };
   }
   return {
-    detail: `Not word for word on the page: ${closest.differences.join("; ")}. If closest.text is the passage you meant and it supports the claim, add this path to accept_closest and the server copies the exact text; do not type it again. Otherwise quote another passage or remove the claim.`,
+    detail: `Not word for word on the page: ${closest.differences.join("; ")}. If closest.text is the passage you meant and it supports the claim, add this path to accept_closest and the server copies the exact text; do not type it again. If the words you sent stand in a part of that page the server cannot read and your task gives them from there, keep them and set from_image to true. Otherwise quote another passage or remove the claim.`,
     closest,
   };
 }
@@ -1594,7 +1594,7 @@ export function buildBoundedInspectPayload(
     }));
     const compactUnverified = input.quoteReport.unverified_quotes.map((q) => ({
       ...q,
-      detail: q.reason === "from_image" ? "From image." : "Source unfetchable.",
+      detail: q.reason === "from_image" ? "Marked from_image." : "Source unfetchable.",
     }));
     const compactProjects = input.projects.map((p) => ({
       ...p,

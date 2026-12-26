@@ -12045,7 +12045,7 @@
                               "minLength": 1
                             },
                             "from_image": {
-                              "description": "Set true when transcribed from an image or chart rather than page text.",
+                              "description": "Set true for words readers see on the page but the page text lacks: in an image or a chart, or in a part that only shows up with scripts, such as a footnote that opens on a click. Copy them exactly as the page shows them. Leave it out for every other quote: a check looks those up word for word.",
                               "type": "boolean"
                             }
                           },
@@ -14084,7 +14084,7 @@
                               "minLength": 1
                             },
                             "from_image": {
-                              "description": "True if from an image.",
+                              "description": "True for words readers see on the page but the page text lacks: in an image or a chart, or in a part that only shows up with scripts, such as a footnote that opens on a click.",
                               "type": "boolean"
                             }
                           },
@@ -17226,7 +17226,7 @@
                           "minLength": 1
                         },
                         "from_image": {
-                          "description": "Set true when transcribed from text inside an image or chart rather than page text.",
+                          "description": "Set true for words your task gives from a part of that page the server cannot read: an image or a chart, or a part that only shows up with scripts, such as a footnote that opens on a click.",
                           "type": "boolean"
                         }
                       },
@@ -17542,7 +17542,7 @@
                               "minLength": 1
                             },
                             "from_image": {
-                              "description": "True if from an image.",
+                              "description": "True for words readers see on the page but the page text lacks: in an image or a chart, or in a part that only shows up with scripts, such as a footnote that opens on a click. Right: on a quote that is not in the page text, when your task gives those words as part of that page; do not take it out. Wrong: on a sentence the page has in slightly other words (use `accept_closest`), or on one neither the page nor your task has.",
                               "type": "boolean"
                             }
                           },

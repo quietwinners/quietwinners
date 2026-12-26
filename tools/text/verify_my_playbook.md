@@ -102,7 +102,7 @@ Exact continuous passage copied from the cited source page in its original langu
 
 ### checks[].source_evidence[].from_image
 
-Set true when transcribed from text inside an image or chart rather than page text.
+Set true for words your task gives from a part of that page the server cannot read: an image or a chart, or a part that only shows up with scripts, such as a footnote that opens on a click.
 
 ### title
 
@@ -242,7 +242,7 @@ Exact continuous quote in source language (max 500 chars).
 
 ### patch.set_proof[].quotes[].from_image
 
-True if from an image.
+True for words readers see on the page but the page text lacks: in an image or a chart, or in a part that only shows up with scripts, such as a footnote that opens on a click. Right: on a quote that is not in the page text, when your task gives those words as part of that page; do not take it out. Wrong: on a sentence the page has in slightly other words (use `accept_closest`), or on one neither the page nor your task has.
 
 ### patch.set_proof[].verified_at
 

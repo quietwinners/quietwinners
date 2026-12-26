@@ -733,6 +733,61 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
     }
   });
 
+  it("keeps a quote from a part of the page only scripts show, once the reviewer marks it", async () => {
+    const tmpDir = makeTempDir("qw-verify-footnote-");
+    const body = "Ad groups with 5 to 10 ads earned 3% more than the average.";
+    const footnote = "Example Board data, January to July 2025, 1,200 ad groups.";
+    const html = `<!doctype html><html><head><title>Ads for January</title></head><body><article><h1>Ads for January</h1>
+      <p>${body}<sup>9</sup></p></article><script type="application/json">${JSON.stringify({ footnotes: [footnote] })}</script></body></html>`;
+    const rt = createLocalRuntime({
+      dbPath: join(tmpDir, "quietwinners.db"),
+      playbooksDir: join(tmpDir, "playbooks"),
+      viewerOrigin: "http://127.0.0.1:3478",
+      now: () => new Date("2026-12-27T08:00:00.000Z"),
+      fetchOptions: { fetchImpl: async (url) => makeHtmlResponse(html, { url: String(url) }), allowPrivateHosts: true },
+    });
+    try {
+      const created = await callChecked(rt.dispatch, "save_my_playbook", {
+        action: "create",
+        title: "Put 5 to 10 ads in one group",
+        summary: "Make a few versions of each ad and keep 5 to 10 in a group.",
+        content: makeActivePlaybookContent({
+          why_it_works: undefined,
+          why_it_works_quotes: undefined,
+          proof: [{
+            subject: "Example Board",
+            outcome: "positive",
+            takeaway: "Across 1,200 ad groups, those with 5 to 10 ads earned 3% more than the average.",
+            quotes: [{ ref: "R1", text: body }, { ref: "R1", text: footnote }],
+          }],
+        }),
+      });
+      const id = created.value.private_playbook_id;
+      const inspected = await callChecked(rt.dispatch, "verify_my_playbook", { action: "inspect", private_playbook_id: id });
+      const [review] = inspected.value.reviews;
+      assert.deepEqual(review.unmatched_quotes.map((q) => q.path), ["content.proof[0].quotes[1]"]);
+      assert.match(review.unmatched_quotes[0].detail, /keep them and set from_image to true/);
+
+      const marked = { ref: "R1", text: footnote, from_image: true };
+      const verified = await callChecked(rt.dispatch, "verify_my_playbook", {
+        action: "submit",
+        private_playbook_id: id,
+        review_token: review.review_token,
+        checks: makeAllOkChecks({ q4: { verdict: "fixed", note: "Marked the footnote with the sample size.", source_evidence: [marked] } }),
+        patch: { update_proof: [{ index: 0, quotes: [{ ref: "R1", text: body }, marked] }] },
+      });
+      assert.equal(verified.value.status, "verified");
+      assert.deepEqual(verified.value.quote_summary, {
+        total: 2, matched: 1, not_found: 0, from_image: 1, source_unfetchable: 0, bad_source_url: 0,
+      });
+      const saved = (await callChecked(rt.dispatch, "get_my_playbooks", { private_playbook_id: id })).value.playbook.content;
+      assert.deepEqual(saved.proof[0].quotes, [{ ref: "R1", text: body }, marked]);
+    } finally {
+      rt.close?.();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
   it("enforces batch-save grace, stale catch-up nudging capped at 2 nudges, and releases URL after 2 unanswered nudges", async () => {
     const tmpDir = makeTempDir("qw-verify-nudges-");
     const playbooksDir = join(tmpDir, "playbooks");

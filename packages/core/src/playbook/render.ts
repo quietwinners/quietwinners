@@ -236,7 +236,7 @@ export function renderPlaybookMarkdown(
       const qText = safeInlineMarkdown(q?.text);
       const qRef = safeInlineMarkdown(q?.ref);
       if (qText) {
-        lines.push(`> "${qText}" (${qRef}${q?.from_image ? ", from image" : ""})`);
+        lines.push(`> "${qText}" (${qRef}${q?.from_image ? ", not in the page text" : ""})`);
       }
     }
     if (whyQuotes.length > 0) lines.push("");
@@ -309,7 +309,7 @@ export function renderPlaybookMarkdown(
         const qText = safeInlineMarkdown(q?.text);
         const qRef = safeInlineMarkdown(q?.ref);
         if (qText) {
-          lines.push(`  - Quote (${qRef}${q?.from_image ? ", from image" : ""}): "${qText}"`);
+          lines.push(`  - Quote (${qRef}${q?.from_image ? ", not in the page text" : ""}): "${qText}"`);
         }
       }
     }
@@ -328,7 +328,7 @@ export function renderPlaybookMarkdown(
       const qText = safeInlineMarkdown(q?.text);
       const qRef = safeInlineMarkdown(q?.ref);
       if (qText) {
-        lines.push(`> "${qText}" (${qRef}${q?.from_image ? ", from image" : ""})`);
+        lines.push(`> "${qText}" (${qRef}${q?.from_image ? ", not in the page text" : ""})`);
       }
     }
     lines.push("");
@@ -387,7 +387,7 @@ export function renderPlaybookMarkdown(
       for (const q of Array.isArray(objection?.quotes) ? objection.quotes : []) {
         const qText = safeInlineMarkdown(q?.text);
         const qRef = safeInlineMarkdown(q?.ref);
-        if (qText) lines.push(`  - Quote (${qRef}${q?.from_image ? ", from image" : ""}): "${qText}"`);
+        if (qText) lines.push(`  - Quote (${qRef}${q?.from_image ? ", not in the page text" : ""}): "${qText}"`);
       }
     }
     lines.push("");
