@@ -18,7 +18,7 @@ Go by what the entries rest on, the `product` of each case and `analysis`, more 
 - The same move with opposite results usually means that an assumption holds for one product and not for the other. That is one entry with both results, and `analysis` says what sets the two apart.
 - Entries that solve one problem through different chains are different moves.
 
-An entry with no `basis` in the list was saved before its evidence and `analysis` were written down. Complete the entries of a group before you compare them: check them against their sources ([reviewer-brief.md](reviewer-brief.md)), which corrects them and fills in what is missing. The rest of the library can stay as it is. Where the sources can no longer be read, compare what there is.
+An entry with no `basis` in the list, unless it is a quick idea of the user's own, was saved before its evidence and `analysis` were written down. Complete the entries of a group before you compare them: check them against their sources ([reviewer-brief.md](reviewer-brief.md)), which corrects them and fills in what is missing. The rest of the library can stay as it is. Where the sources can no longer be read, compare what there is.
 
 | What you find | What to do with it |
 |---|---|
