@@ -159,6 +159,7 @@ export const KO_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.facts.requirements": "실행 조건",
   "workspace.playbooks.facts.needsTeam": "6명 이상의 팀",
   "workspace.playbooks.facts.needsBudget": "1,000달러가 넘는 예산",
+  "workspace.playbooks.facts.needsBoth": "6명 이상의 팀과 1,000달러가 넘는 예산",
   "workspace.playbooks.facts.time": "성과 기간",
   "workspace.playbooks.facts.claim": "핵심 주장",
   "workspace.playbooks.facts.myth": "흔한 오해",

@@ -894,7 +894,7 @@ test("only a tactic out of reach of a few people says what it takes", () => {
   assert.equal(row({ team_size: "solo", budget: "zero_budget" }), undefined);
   assert.equal(row({ team_size: "small_team", budget: "low_budget" }), undefined);
   assert.deepEqual(row({ team_size: "large_team", budget: "zero_budget" }), ["Requirements", "A team of 6 or more"]);
-  assert.deepEqual(row({ team_size: "large_team", budget: "high_budget" }), ["Requirements", "A team of 6 or more, A budget over $1,000"]);
+  assert.deepEqual(row({ team_size: "large_team", budget: "high_budget" }), ["Requirements", "A team of 6 or more, and a budget over $1,000"]);
 });
 
 test("other playbooks come at the end, in one list, each with what it is to this one in the corner", () => {

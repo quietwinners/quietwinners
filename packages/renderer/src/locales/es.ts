@@ -159,6 +159,7 @@ export const ES_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.facts.requirements": "Requisitos",
   "workspace.playbooks.facts.needsTeam": "Un equipo de 6 o más personas",
   "workspace.playbooks.facts.needsBudget": "Un presupuesto de más de 1.000 USD",
+  "workspace.playbooks.facts.needsBoth": "Un equipo de 6 o más personas y un presupuesto de más de 1.000 USD",
   "workspace.playbooks.facts.time": "Tiempo hasta resultados",
   "workspace.playbooks.facts.claim": "Afirmación",
   "workspace.playbooks.facts.myth": "Mito común",

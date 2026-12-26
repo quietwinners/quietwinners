@@ -218,18 +218,15 @@ export function PlaybookDetailBody({
         resolveEnumLabel(messages, t, "workspace.playbooks.timeRange", horizon),
       );
   // Most tactics are within reach of one person, so only the ones that are not say what they take.
-  const needsFact = isClaim
-    ? null
-    : fact(
-        "requirements",
-        "workspace.playbooks.facts.requirements",
-        [
-          conditions?.team_size === "large_team" ? t("workspace.playbooks.facts.needsTeam") : "",
-          conditions?.budget === "high_budget" ? t("workspace.playbooks.facts.needsBudget") : "",
-        ]
-          .filter(Boolean)
-          .join(t("workspace.playbooks.listSeparator")),
-      );
+  const [largeTeam, highBudget] = [conditions?.team_size === "large_team", conditions?.budget === "high_budget"];
+  const needsFact =
+    !isClaim && (largeTeam || highBudget)
+      ? fact(
+          "requirements",
+          "workspace.playbooks.facts.requirements",
+          t(`workspace.playbooks.facts.needs${largeTeam && highBudget ? "Both" : largeTeam ? "Team" : "Budget"}`),
+        )
+      : null;
   const examples = detail?.examples ?? [];
   const table = record<PlaybookComparisonTable>(content?.comparison_table);
   const stats = playbook.latestStats ?? null;

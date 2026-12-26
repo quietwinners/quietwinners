@@ -160,6 +160,7 @@ export const DEFAULT_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.facts.requirements": "Requirements",
   "workspace.playbooks.facts.needsTeam": "A team of 6 or more",
   "workspace.playbooks.facts.needsBudget": "A budget over $1,000",
+  "workspace.playbooks.facts.needsBoth": "A team of 6 or more, and a budget over $1,000",
   "workspace.playbooks.facts.time": "Time to results",
   "workspace.playbooks.facts.claim": "Claim",
   "workspace.playbooks.facts.myth": "Common myth",

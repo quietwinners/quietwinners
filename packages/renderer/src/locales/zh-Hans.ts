@@ -159,6 +159,7 @@ export const ZH_HANS_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.facts.requirements": "执行条件",
   "workspace.playbooks.facts.needsTeam": "6 人以上的团队",
   "workspace.playbooks.facts.needsBudget": "1,000 美元以上的预算",
+  "workspace.playbooks.facts.needsBoth": "6 人以上的团队，1,000 美元以上的预算",
   "workspace.playbooks.facts.time": "见效周期",
   "workspace.playbooks.facts.claim": "常见说法",
   "workspace.playbooks.facts.myth": "常见误区",

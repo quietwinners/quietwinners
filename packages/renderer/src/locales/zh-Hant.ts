@@ -159,6 +159,7 @@ export const ZH_HANT_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.facts.requirements": "執行條件",
   "workspace.playbooks.facts.needsTeam": "6 人以上的團隊",
   "workspace.playbooks.facts.needsBudget": "1,000 美元以上的預算",
+  "workspace.playbooks.facts.needsBoth": "6 人以上的團隊，1,000 美元以上的預算",
   "workspace.playbooks.facts.time": "見效時間",
   "workspace.playbooks.facts.claim": "常見說法",
   "workspace.playbooks.facts.myth": "常見迷思",

@@ -160,6 +160,7 @@ export const JA_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.facts.requirements": "実行条件",
   "workspace.playbooks.facts.needsTeam": "6人以上のチーム",
   "workspace.playbooks.facts.needsBudget": "1,000ドルを超える予算",
+  "workspace.playbooks.facts.needsBoth": "6人以上のチームと、1,000ドルを超える予算",
   "workspace.playbooks.facts.time": "効果が出るまで",
   "workspace.playbooks.facts.claim": "通説・主張",
   "workspace.playbooks.facts.myth": "よくある誤解",
