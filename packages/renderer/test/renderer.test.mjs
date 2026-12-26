@@ -938,6 +938,11 @@ test("other playbooks come at the end, in one list, each with what it is to this
   // With a word in the corner, readers need what the one is to the other; without one, what the playbook is about.
   assert.equal(/Summary of pb_(?:instead|way|first|next)|Split from the same article/.test(html), false);
   assert.equal(html.match(/qw-pb-related-kind/g).length, 4);
+  // The list item holds it: a host that draws links with its own component may drop what it does not know
+  assert.deepEqual(
+    [...html.matchAll(/<li data-relation="([a-z_]+)"/g)].map((match) => match[1]),
+    ["either_or", "alternative", "prerequisite", "next_step"],
+  );
 
   const plain = page([{ id: "pb_other", why: "Split from the same article." }]);
   assertOrder(plain, ['data-section-kind="related"', "Title of pb_other", "Summary of pb_other"]);

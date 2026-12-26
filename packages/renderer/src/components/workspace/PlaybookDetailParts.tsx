@@ -867,12 +867,8 @@ export function RelatedPlaybooks({ items }: { items: readonly RelatedPlaybook[] 
         // What a playbook is to this one takes a sentence. Where nothing says it, the summary stands in.
         const why = label ? item.why : "";
         return (
-          <li key={item.id}>
-            <RendererLink
-              href={item.href}
-              className="qw-pb-related-card"
-              data-relation={label ? item.relation : undefined}
-            >
+          <li key={item.id} data-relation={label ? item.relation : undefined}>
+            <RendererLink href={item.href} className="qw-pb-related-card">
               {item.tags?.length || label ? (
                 <span className="qw-pb-related-top">
                   <span className="qw-pb-related-tags">

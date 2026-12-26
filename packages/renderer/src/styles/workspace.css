@@ -2422,7 +2422,7 @@
 }
 
 /* A reader does one or the other, so that is the one to notice first */
-.qw-ui .qw-pb-related-card[data-relation="either_or"] .qw-pb-related-kind {
+.qw-ui [data-relation="either_or"] .qw-pb-related-kind {
   color: var(--qw-cta, #4b379b);
 }
 
