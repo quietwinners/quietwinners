@@ -551,7 +551,6 @@ test("PlaybookCardView draws a tactic as overview, body and closing, with materi
       id === "pb_free_tools_v1"
         ? { title: "Free tools that rank", summary: "Answer the task first.", tags: [{ key: "free_tools", label: "Free tools" }] }
         : null,
-    projectFitSlot: createElement("div", { "data-fit-card": "good_fit" }, "Good fit for your utility project"),
     headerActionsSlot: createElement("button", { type: "button", "data-export-btn": "yaml" }, "Export .yaml"),
   });
 
@@ -562,7 +561,6 @@ test("PlaybookCardView draws a tactic as overview, body and closing, with materi
     'class="qw-pb-lead"',
     'data-fact="best-for"',
     'data-fact="time"',
-    'data-slot="project-fit"',
     'data-section-kind="my-runs"',
     'data-section-kind="why"',
     'data-section-kind="examples"',

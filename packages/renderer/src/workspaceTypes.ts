@@ -435,7 +435,7 @@ export interface PlaybookCardViewProps {
   emptySlot?: ReactNode;
   itemHref?: (item: PlaybookSummaryData) => string;
   itemBadgeSlot?: (item: PlaybookSummaryData) => ReactNode;
-  /** Right-aligned action slot for list rows (e.g. on-demand fit evaluation buttons). */
+  /** Right-aligned action slot for list rows (e.g. buttons the host adds to each row). */
   itemActionsSlot?: (item: PlaybookSummaryData) => ReactNode;
   relatedHref?: (playbookId: string) => string | null | undefined;
   /** Resolves what to show for a related playbook. Entries that resolve to nothing stay hidden. */
@@ -443,7 +443,6 @@ export interface PlaybookCardViewProps {
   onSelectPlaybook?: (item: PlaybookSummaryData) => void;
   onInspect?: (payload: WorkspaceInspectPayload) => void;
   onPeek?: (payload: WorkspacePeekPayload) => void;
-  projectFitSlot?: ReactNode;
   headerActionsSlot?: ReactNode;
   statusSelectorSlot?: ReactNode;
   actionBridgeSlot?: ReactNode;

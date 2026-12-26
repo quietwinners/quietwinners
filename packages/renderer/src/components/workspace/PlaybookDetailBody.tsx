@@ -80,7 +80,6 @@ export function PlaybookDetailBody({
   relatedHref,
   relatedPlaybook,
   onInspect,
-  projectFitSlot,
   headerActionsSlot,
   statusSelectorSlot,
   actionBridgeSlot,
@@ -464,11 +463,6 @@ export function PlaybookDetailBody({
           ) : null}
 
           {accessNoticeSlot ? <div className="qw-access-notice">{accessNoticeSlot}</div> : null}
-          {projectFitSlot ? (
-            <div className="qw-pb-extra-slot" data-slot="project-fit">
-              {projectFitSlot}
-            </div>
-          ) : null}
           {sidebarExtraSlot ? (
             <div className="qw-pb-extra-slot" data-slot="sidebar-extra">
               {sidebarExtraSlot}
