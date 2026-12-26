@@ -201,6 +201,7 @@ export const DEFAULT_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.related.nextStep": "Follow-up",
   "workspace.playbooks.notesHeading": "Notes",
   "workspace.playbooks.proof.year": "{year}",
+  "workspace.playbooks.proof.years": "{from}–{to}",
   "workspace.playbooks.proof.dataSources": "Data from Quiet Winners: {sources}",
   "workspace.playbooks.proof.dataSourcesWithDate": "Data from Quiet Winners: {sources} ({date})",
   "workspace.playbooks.proof.dataSourcesAdded": "Additional data from Quiet Winners: {sources}",

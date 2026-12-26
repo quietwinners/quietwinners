@@ -200,6 +200,7 @@ export const PT_BR_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.related.nextStep": "Continuação",
   "workspace.playbooks.notesHeading": "Notas",
   "workspace.playbooks.proof.year": "{year}",
+  "workspace.playbooks.proof.years": "{from}–{to}",
   "workspace.playbooks.proof.dataSources": "Dados do Quiet Winners: {sources}",
   "workspace.playbooks.proof.dataSourcesWithDate": "Dados do Quiet Winners: {sources} ({date})",
   "workspace.playbooks.proof.dataSourcesAdded": "Dados adicionais do Quiet Winners: {sources}",

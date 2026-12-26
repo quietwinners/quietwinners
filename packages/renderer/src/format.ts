@@ -149,6 +149,23 @@ export function formatMonth(
   }
 }
 
+const ONE_YEAR_RE = /^(\d{4})(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?$/;
+const TWO_YEARS_RE = /^(\d{4})-(\d{4})$/;
+
+/**
+ * When something happened, to the year, in the reader's language. A month or a day gives the year it falls in,
+ * `2021-2022` gives both years, and anything else, such as "2018 Q3", stays as it was written.
+ */
+export function formatYears(
+  value: string,
+  t: (key: string, values?: Record<string, string | number>) => string,
+): string {
+  const year = ONE_YEAR_RE.exec(value)?.[1];
+  if (year) return t("workspace.playbooks.proof.year", { year });
+  const [, from, to] = TWO_YEARS_RE.exec(value) ?? [];
+  return from && to && from < to ? t("workspace.playbooks.proof.years", { from, to }) : value;
+}
+
 export function createDefaultWorkspaceFormatters(locale = "en"): WorkspaceFormatters {
   return {
     formatNumber: (v, opts) => formatDecimal(v, locale, opts),

@@ -200,6 +200,7 @@ export const ZH_HANS_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.related.nextStep": "后续延伸",
   "workspace.playbooks.notesHeading": "备注",
   "workspace.playbooks.proof.year": "{year} 年",
+  "workspace.playbooks.proof.years": "{from}–{to} 年",
   "workspace.playbooks.proof.dataSources": "数据来自 Quiet Winners：{sources}",
   "workspace.playbooks.proof.dataSourcesWithDate": "数据来自 Quiet Winners：{sources}（{date}）",
   "workspace.playbooks.proof.dataSourcesAdded": "补充数据来自 Quiet Winners：{sources}",

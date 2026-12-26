@@ -201,6 +201,7 @@ export const JA_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.related.nextStep": "次の施策",
   "workspace.playbooks.notesHeading": "メモ",
   "workspace.playbooks.proof.year": "{year}年",
+  "workspace.playbooks.proof.years": "{from}〜{to}年",
   "workspace.playbooks.proof.dataSources": "Quiet Winnersのデータ：{sources}",
   "workspace.playbooks.proof.dataSourcesWithDate": "Quiet Winnersのデータ：{sources}（{date}）",
   "workspace.playbooks.proof.dataSourcesAdded": "Quiet Winnersの補足データ：{sources}",

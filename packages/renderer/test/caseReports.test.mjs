@@ -53,7 +53,7 @@ function read({ proof, sources, caseReports }, locale = "en") {
       }),
     ),
   );
-  assert.doesNotMatch(html, /undefined|\bnull\b|workspace\.playbooks\.|\{(site|sources|date|year)\}|\u0000/);
+  assert.doesNotMatch(html, /undefined|\bnull\b|workspace\.playbooks\.|\{(site|sources|date|year|from|to)\}|\u0000/);
   const part = (row, pattern) => pattern.exec(row)?.[1] ?? null;
   const links = (row) => [...(row ?? "").matchAll(/href="([^"]+)"[^>]*>(.*?)<\/a>/g)].map(([, href, label]) => [text(label), href]);
   const cases = html.split("data-proof-outcome=").slice(1).map((row) => {
@@ -95,6 +95,19 @@ describe("when a case happened", () => {
         // The case does not say: the day its source came out is not when it happened, and stays with the sources
         assert.equal(when({}, {}), null, `${locale} ${origin}`);
       }
+    }
+  });
+
+  it("gives both years of what ran across years, and leaves any other wording as it was written", () => {
+    const YEARS = { en: "2021\u20132022", "zh-Hans": "2021\u20132022 \u5e74", "zh-Hant": "2021\u20132022 \u5e74", ja: "2021\u301c2022\u5e74", ko: "2021~2022\ub144", es: "2021\u20132022", "pt-BR": "2021\u20132022" };
+    for (const locale of SUPPORTED_LOCALES) {
+      const when = (value) => read({ proof: [{ ...CASE, quotes, when: value }], sources: [PAGE] }, locale).cases[0].when;
+      assert.equal(when("2021-2022"), YEARS[locale], locale);
+      // A month is no second year
+      assert.equal(when("2021-02"), YEAR[locale].replace("2025", "2021"), locale);
+      assert.equal(when("2021-12"), YEAR[locale].replace("2025", "2021"), locale);
+      // Two digits, years the wrong way round, a span of months: nobody knows for sure what was meant
+      for (const odd of ["2021-22", "2022-2021", "2021-2021", "2021/22", "2021-11 to 2022-02"]) assert.equal(when(odd), odd, locale);
     }
   });
 
