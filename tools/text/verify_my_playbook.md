@@ -218,7 +218,7 @@ Standalone factual summary.
 
 ### patch.set_proof[].site
 
-Website the case is about, such as example.com. Leave it out when the source names none.
+The website of the product or company in `subject`, such as example.com, for the logo next to the name. Add one that is missing when the source gives the address (in the text, as the link on the name, or by being their own page) or your task does; otherwise leave it out. Right: example-ski.com, from `[Example Ski](https://example-ski.com)`. Wrong: example-focus.com, guessed from the name `Example Focus`.
 
 ### patch.set_proof[].when
 

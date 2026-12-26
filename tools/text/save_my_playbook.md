@@ -180,7 +180,7 @@ Standalone factual summary of who they are, what they did, and observed before/a
 
 ### content.proof[].site
 
-Website the case is about, such as example.com. Leave it out when the source names none.
+The website of the product or company in `subject`, such as example.com. The page takes the logo next to the name from it, so a wrong address shows somebody else's. Fill it in when the source gives it: in the text, as the link on the name, or by being their own page. When it gives only the name, open their website and see that it is the one the source means before you fill it in. Leave it out when you cannot tell, and when `subject` is a person or names nobody. Right: example-ski.com, the link on `Example Ski`. Wrong: example-focus.com, guessed from the name `Example Focus`.
 
 ### content.proof[].when
 

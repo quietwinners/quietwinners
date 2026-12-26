@@ -843,7 +843,19 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     // The sentence readers see next to the status is read against the cases too (q2), and written when there is none.
     assert.match(promptOf("q2"), /Does basis, .* tell who tried it, on what product.*three or more cases as a whole.*Write it when the draft has none/i);
     assert.match(reviewerBriefMd, /`basis`, .*tells who tried it, on what product.*three or more cases as a whole.*write it when the draft has none.*`patch\.set_basis` \(`q2`\)/i);
-    assert.match(PLAYBOOK_REVIEW_CHECKLIST.method.join(" "), /filled in when the draft lacks them: a case's product and when it happened.*and basis\./i);
+    assert.match(PLAYBOOK_REVIEW_CHECKLIST.method.join(" "), /filled in when the draft lacks them: a case's product, its site and when it happened.*and basis\./i);
+    // The page takes the logo of a case from its site. A reviewer opens no website, so it goes by the source and by
+    // the addresses its task gives, and leaves the rest out: a guess could show somebody else's logo.
+    for (const text of [PLAYBOOK_REVIEW_CHECKLIST.method.join(" "), reviewerBriefMd, reviewerAgentMd]) {
+      assert.match(text, /proof\[\]\.site`? is the website of the product or company in `?subject`?.*The site hosting the article is not theirs unless they wrote it/);
+      assert.match(text, /when the source gives the address, in the text, as the link on the name.* or by being their own page, or when your task does\. Otherwise leave it out/);
+      assert.match(text, /guessed from the name may be somebody else's/);
+    }
+    assert.match(reviewerBriefMd, /Cases with no `site`.*the reviewer opens no website\. Include the address.*once you have opened it/);
+    for (const tool of ["save_my_playbook", "update_my_playbook", "verify_my_playbook"]) {
+      const site = readFileSync(resolve(REPO_ROOT, `tools/text/${tool}.md`), "utf8").split(/\n(?=### )/).find((part) => /^### \S*proof\[\]\.site\n/.test(part));
+      assert.match(site ?? "", /leave it out.*Right: example-ski\.com.*Wrong: example-focus\.com, guessed from the name/is, tool);
+    }
     // Which products a tactic suits is a judgment (q1): it stays though no source says it, unless it goes against
     // one, and gains what is plainly missing, but never a line for the sake of having one.
     assert.match(promptOf("q1"), /best_for and skip_if are a judgment, not evidence.*never take a point out or weaken it because no source says it.*go against the source or a case.*as something a product did.*plainly turns around.*Add it.*Take out a line that would fit any playbook or only turns best_for around, and add none/i);

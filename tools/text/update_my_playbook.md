@@ -172,7 +172,7 @@ Standalone factual summary.
 
 ### content.proof[].site
 
-Website the case is about, such as example.com. Leave it out when the source names none.
+The website of the product or company in `subject`, such as example.com, for the logo next to the name: the address the source gives (in the text, as the link on the name, or by being their own page), or one you have opened and seen to be the one the source means. Leave it out when you cannot tell, and when `subject` is a person or names nobody. Right: example-ski.com, the link on `Example Ski`. Wrong: example-focus.com, guessed from the name `Example Focus`.
 
 ### content.proof[].when
 
