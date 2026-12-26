@@ -141,6 +141,10 @@ describe("an index of a few tags", () => {
       assert.equal(index[0].groups.length, 21);
     }
     assert.ok(writePlaybookIndex([mapped], writer, { ...ROOM, titles: false }).index[0].groups[0].note);
+    // The few titles a reader may see come back once there is room for them
+    const open = { ...writer, listed: (one) => one.id < "pb_004" };
+    const cut = writePlaybookIndex([mapped], open, { chars: 4_000, titles: true });
+    assert.deepEqual([cut.complete, cut.index[0].groups[0].note, ids(cut.index[0].groups.at(-1)).length], [true, null, 4]);
   });
 
   test("says when the direction is not worth taking, next to the steps", () => {

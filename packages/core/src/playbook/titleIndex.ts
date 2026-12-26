@@ -160,7 +160,7 @@ function writeTags<T>(
 /**
  * The index of these tags in `chars` characters. Every title, when they fit; else each group with its count and first
  * titles, and `complete` is false: the caller asks for the groups it needs. Without `titles`, the groups and counts alone.
- * Where even those run over, what each step settles goes and its name stays.
+ * Titles are what a reader picks from, so what each step settles goes before the last of them does; its name stays.
  */
 export function writePlaybookIndex<T>(
   tags: ReadonlyArray<PlaybookIndexTag<T>>,
@@ -169,20 +169,19 @@ export function writePlaybookIndex<T>(
 ): { index: WrittenIndexTag[]; complete: boolean } {
   const fits = (index: WrittenIndexTag[]) => writer.sizeOf(index) <= chars;
   const count = tags.flatMap((tag) => tag.groups).reduce((sum, group) => sum + listedIn(group.playbooks, writer).length, 0);
-  if (titles && count <= INDEX_TITLES_MOST) {
-    const index = writeTags(tags, writer, null);
-    if (fits(index)) return { index, complete: true };
+  const named = titles ? Array.from({ length: TITLES_NAMED }, (_, at) => TITLES_NAMED - at) : [0];
+  const withoutNotes = tags.map((tag) => ({ ...tag, groups: tag.groups.map((group) => ({ ...group, note: null })) }));
+  for (const from of [tags, withoutNotes]) {
+    if (titles && count <= INDEX_TITLES_MOST) {
+      const index = writeTags(from, writer, null);
+      if (fits(index)) return { index, complete: true };
+    }
+    for (const most of named) {
+      const index = writeTags(from, writer, most);
+      if (fits(index)) return { index, complete: !titles };
+    }
   }
-  let named = titles ? TITLES_NAMED : 0;
-  let index = writeTags(tags, writer, named);
-  while (!fits(index) && named > 0) {
-    named -= 1;
-    index = writeTags(tags, writer, named);
-  }
-  if (!fits(index)) {
-    index = index.map((tag) => ({ ...tag, groups: tag.groups.map((group) => ({ ...group, note: null })) }));
-  }
-  return { index, complete: !titles };
+  return { index: writeTags(withoutNotes, writer, 0), complete: !titles };
 }
 
 /** Where a page of titles stopped: the group and playbook it ended on, and how many came up to there. */
