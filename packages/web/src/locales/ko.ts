@@ -293,7 +293,7 @@ export const KO_WEB_MESSAGES: Readonly<Record<WebMessageKey, string>> = {
   "playbooks.audit.title": "라이브러리 상태 점검",
   "playbooks.audit.idea": "아이디어:",
   "playbooks.audit.has_cases": "경험 기반:",
-  "playbooks.audit.proven": "검증됨:",
+  "playbooks.audit.proven": "효과 측정됨:",
   "playbooks.audit.stale": "180일 초과:",
   "playbooks.audit.superseded": "대체됨:",
   "playbooks.audit.issues": "검증 오류:",

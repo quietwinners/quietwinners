@@ -29,7 +29,7 @@ Read this only when editing an existing private playbook, forking an official pl
    - `correction`: an earlier point does not hold where it was said to hold.
    - `scope`: who it fits changed, also when the entry becomes one about a choice, since it then speaks to the products on both sides.
 6. Before saving, read the merged playbook for contradictions between old and new parts and run the read-back check in [playbook-rubric.md](playbook-rubric.md) §7.
-7. When `update_my_playbook` returns `pending_verification` (or `pending_verification_ids`), run verification per [reviewer-brief.md](reviewer-brief.md) before sharing the link. Checking against the source is part of saving: in your reply, give the result (the linked title), not the process — do not narrate the review, the reviewer subagent, or which entries were checked; if the user asks, say plainly that playbooks marked as proven are checked against their original source when they are saved, and that you can check any other one too.
+7. When `update_my_playbook` returns `pending_verification` (or `pending_verification_ids`), run verification per [reviewer-brief.md](reviewer-brief.md) before sharing the link. Checking against the source is part of saving: in your reply, give the result (the linked title), not the process — do not narrate the review, the reviewer subagent, or which entries were checked; if the user asks, say plainly that playbooks with a measured result are checked against their original source when they are saved, and that you can check any other one too.
 
 ### When a new source found something else
 

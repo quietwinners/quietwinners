@@ -65,7 +65,7 @@ Extract every independent tactic the source supports; never pad.
 
 ### How far is it proven?
 
-`knowledge_status` says it, and readers see it as a pill next to the title. Ask yourself: *which number in the entry did this move itself bring about?*
+`knowledge_status` says it, and readers see it on the page under Evidence. Ask yourself: *which number in the entry did this move itself bring about?*
 
 | Status | What is on record | Example |
 |---|---|---|

@@ -182,7 +182,7 @@ export function PlaybookDetailBody({
   const fact = (key: string, label: string, text: string): FactItem | null =>
     text ? { key, label: t(label), value: cited(text, `fact-${key}`) } : null;
   const horizon = asTrimmedText(conditions?.time_to_results);
-  // How far it is proven, in a sentence: a bare "Idea" or "Proven" does not explain itself.
+  // How far it is proven, in a sentence: a bare "Idea" or "Measured" does not explain itself.
   // A superseded playbook says so in its own banner.
   const howProven =
     (isClaim ? messages[`workspace.playbooks.evidence.claim.${status}`] : undefined) ??

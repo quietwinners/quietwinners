@@ -37,4 +37,4 @@ Wait for the user to approve, strike, or reorder. When their message already ask
 
 ## 4. Report once
 
-End with one short answer in the user's chat language: give the result — each saved entry as a linked title per SKILL.md step 7, not the review process (if the user asks, say plainly that playbooks marked as proven are checked against their original source when they are saved, and that you can check any other one too) — plus what turned out different in the original and now waits for the user, what you could not open, and where the next round starts. Leave out skipped items the user has already seen.
+End with one short answer in the user's chat language: give the result — each saved entry as a linked title per SKILL.md step 7, not the review process (if the user asks, say plainly that playbooks with a measured result are checked against their original source when they are saved, and that you can check any other one too) — plus what turned out different in the original and now waits for the user, what you could not open, and where the next round starts. Leave out skipped items the user has already seen.

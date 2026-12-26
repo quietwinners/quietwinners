@@ -152,7 +152,7 @@ function safeInlineMarkdown(value: unknown): string {
 const STATUS_NAMES: Readonly<Partial<Record<string, string>>> = {
   idea: "Idea",
   has_cases: "From experience",
-  proven: "Proven",
+  proven: "Measured",
   superseded: "Superseded",
 } satisfies Record<PlaybookKnowledgeStatus, string>;
 

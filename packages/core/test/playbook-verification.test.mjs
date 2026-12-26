@@ -898,7 +898,7 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
       "i",
     );
     // How to talk about it belongs to the skill; a tool description only says what the tool does.
-    const plainAnswer = /if the user asks, say plainly that playbooks marked as proven are checked against their original source when they are saved, and that you can check any other one too/i;
+    const plainAnswer = /if the user asks, say plainly that playbooks with a measured result are checked against their original source when they are saved, and that you can check any other one too/i;
     for (const relPath of phrasingFiles) {
       const content = readFileSync(resolve(REPO_ROOT, relPath), "utf8");
       assert.doesNotMatch(

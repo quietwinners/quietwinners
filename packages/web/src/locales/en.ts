@@ -299,7 +299,7 @@ export const EN_WEB_MESSAGES = {
   "playbooks.audit.title": "Library Health Audit",
   "playbooks.audit.idea": "Ideas:",
   "playbooks.audit.has_cases": "From experience:",
-  "playbooks.audit.proven": "Proven:",
+  "playbooks.audit.proven": "Measured:",
   "playbooks.audit.stale": "Stale (>180d):",
   "playbooks.audit.superseded": "Superseded:",
   "playbooks.audit.issues": "Validation issues:",
