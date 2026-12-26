@@ -916,10 +916,10 @@ test("other playbooks come at the end, in one list, each with what it is to this
   assertOrder(html, [
     'data-section-kind="how-to"',
     'data-section-kind="related"',
-    ">Either / or</span>",
+    ">Pick one</span>",
     "Title of pb_instead",
     "For apps people try out of curiosity.",
-    ">Alternative</span>",
+    ">Another way</span>",
     "Title of pb_way",
     "Reaches people who left.",
     ">Prerequisite</span>",
