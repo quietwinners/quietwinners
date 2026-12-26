@@ -796,7 +796,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `team_size` | one of `solo`, `small_team`, `large_team` | no |  | Optional minimum team size filter: `solo`, `small_team`, or `large_team`. |
 | `time_to_results` | one of `short_term`, `mid_term`, `long_term` | no |  | Optional time-to-results filter: `short_term`, `mid_term`, or `long_term`. |
 | `site_only` | boolean | no | default false | Return only playbooks with at least one verified rising site example (`rising_sites_count` > 0). Defaults to false. |
-| `sort` | one of `updated`, `sites` | no |  | Ordering in `list` mode. Leave it out for the closest match first with `query`, or one playbook from every tag first without it. `updated` puts the newest first, `sites` the ones with the most rising site examples. |
+| `sort` | one of `updated`, `sites` | no |  | Ordering in `list` mode. Leave it out for the closest match first with `query`, or one playbook from every tag first without it. `updated` puts the newest first, `sites` the ones with the most rising site examples; with `query`, playbooks with under half of its words still come last. |
 | `include_private` | boolean | no | default false | When true, include matching user private playbooks in `private_playbooks`, closest match first with `query`, as metadata only. Call `get_my_playbooks` for full bodies. Defaults to false. |
 | `include_superseded` | boolean | no | default false | Include playbooks marked `superseded`. Defaults to false. |
 | `language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | The user's language as a BCP 47 tag (such as zh-Hans). Tag names and notes in `catalog`, and titles and summaries in `list`, come back in it, or in English when omitted or not available. Use those names and titles when you write to the user. |
@@ -809,7 +809,7 @@ On a self-hosted server these parameters read:
 - `tags`: Optional list of up to 10 tag slugs matching tags already carried by the user's own playbooks (see `get_my_playbooks`).
 - `site_only`: Rising site examples live in the Quiet Winners cloud version, so `true` returns no playbooks on a self-hosted server. Defaults to false.
 - `language`: No effect on a self-hosted server: the named tag catalog lives in the Quiet Winners cloud version.
-- `sort`: Ordering in `list` mode. Leave it out for the closest match first with `query`, or one playbook from every tag first without it. `updated` puts the newest first. `sites` sorts by rising site examples, which exist only in the cloud version.
+- `sort`: Ordering in `list` mode. Leave it out for the closest match first with `query`, or one playbook from every tag first without it. `updated` puts the newest first; with `query`, playbooks with under half of its words still come last. `sites` sorts by rising site examples, which exist only in the cloud version.
 
 Returns: `mode`, `as_of_month`, `source`, `catalog_size`, `total`, `next_cursor`, `catalog`, `matched_tags`, `tag_counts`, `playbooks`, `private_playbooks`, `local_guidance`.
 Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.

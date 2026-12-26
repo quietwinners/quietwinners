@@ -7382,7 +7382,7 @@
               "default": false
             },
             "sort": {
-              "description": "Ordering in `list` mode. Leave it out for the closest match first with `query`, or one playbook from every tag first without it. `updated` puts the newest first, `sites` the ones with the most rising site examples.",
+              "description": "Ordering in `list` mode. Leave it out for the closest match first with `query`, or one playbook from every tag first without it. `updated` puts the newest first, `sites` the ones with the most rising site examples; with `query`, playbooks with under half of its words still come last.",
               "type": "string",
               "enum": [
                 "updated",
@@ -8063,7 +8063,7 @@
           "tags": "Optional list of up to 10 tag slugs matching tags already carried by the user's own playbooks (see `get_my_playbooks`).",
           "site_only": "Rising site examples live in the Quiet Winners cloud version, so `true` returns no playbooks on a self-hosted server. Defaults to false.",
           "language": "No effect on a self-hosted server: the named tag catalog lives in the Quiet Winners cloud version.",
-          "sort": "Ordering in `list` mode. Leave it out for the closest match first with `query`, or one playbook from every tag first without it. `updated` puts the newest first. `sites` sorts by rising site examples, which exist only in the cloud version."
+          "sort": "Ordering in `list` mode. Leave it out for the closest match first with `query`, or one playbook from every tag first without it. `updated` puts the newest first; with `query`, playbooks with under half of its words still come last. `sites` sorts by rising site examples, which exist only in the cloud version."
         },
         "notices": [
           "PARTIAL_FAILURE",

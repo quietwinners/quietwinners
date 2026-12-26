@@ -47,9 +47,9 @@ const MAX_WORDS = 24;
 
 const FUNCTION_WORDS = new Set(
   (
-    "a an the of to for in on with and or my our your is are be do does how what which i we you it this that from by at as " +
-    "can should would need want get make have has not no into more most best any they them then but people never ever after " +
-    "when who why so just very too there their its if than about will"
+    "a an the of to for in on with and or my our your is are was were be do does how what which i we you it this that from by " +
+    "at as can should would need want let get make have has not no into more most best any they them then but people never " +
+    "ever after when who why so just very too there their its if than about will"
   ).split(" "),
 );
 
@@ -60,9 +60,10 @@ const RUN_ON_CHAR = new RegExp(`[${RUN_ON}]`);
 const HANGUL_CHAR = new RegExp(`[${HANGUL}]`);
 const BY_TEXT_RUN = new RegExp(`[${RUN_ON}${HANGUL}]+`, "g");
 const NOT_ASCII = /[^\x00-\x7f]/;
-const ASCII_WORD = /[a-z0-9]+(?:[-/][a-z0-9]+)*/g;
-const ANY_WORD = /[\p{L}\p{N}]+(?:[-\u2010\u2011/][\p{L}\p{N}]+)*/gu;
-const JOINER = /[-\u2010\u2011/]/;
+const ASCII_WORD = /[a-z0-9]+(?:-[a-z0-9]+)*/g;
+const ANY_WORD = /[\p{L}\p{N}]+(?:[-\u2010\u2011][\p{L}\p{N}]+)*/gu;
+const JOINER = /[-\u2010\u2011]/;
+const APOSTROPHE = /['\u2019\u02bc]/;
 
 // Function words of Chinese and Japanese: single characters end a word, the longer ones are left out.
 const RUN_ON_BREAKS = new Set(
@@ -90,7 +91,23 @@ function foldPlural(word: string): string {
   return /(?:ch|sh|x|ss|z)e$/.test(out) ? out.slice(0, -1) : out;
 }
 
-const lowered = (text: string): string => text.toLowerCase().replace(/(\d),(?=\d{3})/g, "$1");
+/**
+ * Lower case, without the marks that would cut a word in pieces: "1,000" is one number, "don't" goes the way of "do" and
+ * "not", "user's" is "user", and "a/b" is one word where "onboarding/activation" is two.
+ */
+function plain(text: string): string {
+  let out = text.toLowerCase();
+  if (out.includes(",")) out = out.replace(/(\d),(?=\d{3})/g, "$1");
+  if (APOSTROPHE.test(out)) {
+    out = out.replace(/[a-z]+n['\u2019\u02bc]t\b/g, " ").replace(/(?<=[a-z\d])['\u2019\u02bc](?:s|re|ve|ll|d|m)\b/g, "");
+  }
+  if (out.includes("/")) {
+    out = out
+      .replace(/(?<![\p{L}\p{N}])[\p{L}\p{N}](?:\/[\p{L}\p{N}])+(?![\p{L}\p{N}])/gu, (word) => word.replaceAll("/", ""))
+      .replaceAll("/", " ");
+  }
+  return out;
+}
 
 /** Calls `visit` with each word. A hyphenated one counts as written together, and each of its parts as a word too. */
 function eachWord(text: string, visit: (word: string) => void): void {
@@ -151,8 +168,8 @@ function splitRunOn(run: string): string[][] {
 
 /** The words of a query. `names` lists, for each tag, everything it goes by. */
 function termsOf(query: string, names: ReadonlyArray<readonly string[]>): Term[] {
-  const text = lowered(query);
-  const known = names.map((group) => [...new Set(group.map((name) => name.trim().toLowerCase()).filter(Boolean))]);
+  const text = plain(query);
+  const known = names.map((group) => [...new Set(group.map((name) => plain(name).trim()).filter(Boolean))]);
   const terms = new Map<string, Term>();
   const add = (key: string, term: Partial<Term>) => {
     if (!terms.has(key)) terms.set(key, { forms: new Set(), parts: [], texts: [], ...term });
@@ -162,15 +179,15 @@ function termsOf(query: string, names: ReadonlyArray<readonly string[]>): Term[]
     ...new Set(known.filter((group) => group.includes(word)).flat().filter((name) => name !== word)),
   ];
 
-  // Parts of "sign-up" belong together; "onboarding/activation" is two words, "a/b" is one
-  const spaced = text.replace(/[\p{L}\p{N}]{3,}(?:\/[\p{L}\p{N}]{3,})+/gu, (word) => word.replaceAll("/", " "));
-  for (const word of spaced.replace(BY_TEXT_RUN, " ").match(ANY_WORD) ?? []) {
+  for (const word of text.replace(BY_TEXT_RUN, " ").match(ANY_WORD) ?? []) {
     const parts = word.split(JOINER);
-    const whole = parts.join("");
-    if (whole.length < 2 || FUNCTION_WORDS.has(whole)) continue;
-    const together = parts.filter((part) => part.length > 1 && !FUNCTION_WORDS.has(part)).map(foldPlural);
-    add(foldPlural(whole), {
-      forms: new Set([foldPlural(whole)]),
+    const joined = parts.join("");
+    const whole = foldPlural(joined);
+    if (whole.length < 2 || FUNCTION_WORDS.has(joined) || FUNCTION_WORDS.has(whole)) continue;
+    // The parts of "sign-up" and "7-day" belong together. The letter in "e-commerce" says nothing by itself.
+    const together = parts.filter((part) => /^\d$|../.test(part) && !FUNCTION_WORDS.has(part)).map(foldPlural);
+    add(whole, {
+      forms: new Set([whole]),
       parts: parts.length > 1 && together.length > 1 ? together : [],
       texts: otherNames(word),
     });
@@ -250,7 +267,7 @@ export function searchPlaybookWords(
       [fields.tags, TAGS_WEIGHT, new Set<string>()],
       [fields.body, 1, null],
     ] as const) {
-      const text = lowered(raw);
+      const text = plain(raw);
       eachWord(text, (word) => {
         if (counted) {
           const folded = foldPlural(word);
@@ -302,8 +319,8 @@ export function hasHalfTheWords(match: Pick<PlaybookWordMatch, "words">, search:
 export interface RankedPlaybooks<T> {
   /** Every playbook with any word of the query, closest first. */
   hits: T[];
-  /** How many of them have at least half of the words: the number worth telling the user. */
-  total: number;
+  /** Those with at least half of the words. How many there are is the number worth telling the user. */
+  close: ReadonlySet<T>;
   /** How many words the query came down to; 0 when nothing in it is worth looking up. */
   words: number;
 }
@@ -321,7 +338,7 @@ export function rankPlaybooksByWords<T>(
     hits: [...search.matches]
       .sort((a, b) => b.score - a.score || comparePlaybookStatus(facts[a.at]!.status, facts[b.at]!.status) || a.at - b.at)
       .map((match) => items[match.at]!),
-    total: search.matches.filter((match) => hasHalfTheWords(match, search)).length,
+    close: new Set(search.matches.filter((match) => hasHalfTheWords(match, search)).map((match) => items[match.at]!)),
     words: search.words,
   };
 }

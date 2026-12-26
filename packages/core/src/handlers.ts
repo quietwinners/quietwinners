@@ -4187,7 +4187,10 @@ async function handleSearchPlaybooks(
     : null;
   const matched = ranked?.hits ?? mixed;
   // No local playbook has rising sites, so sorting by them leaves the order as it is
-  if (args.sort === "updated") matched.sort((a, b) => compareIsoDesc(a.updatedAt, b.updatedAt));
+  if (args.sort === "updated") {
+    const isClose = (item: (typeof matched)[number]) => Number(ranked?.close.has(item) ?? true);
+    matched.sort((a, b) => isClose(b) - isClose(a) || compareIsoDesc(a.updatedAt, b.updatedAt));
+  }
 
   const { items: localItems, next: nextCursor } = pageOf(matched, { ...args, limit }, SEARCH_PAGE_MOST);
 
@@ -4215,7 +4218,7 @@ async function handleSearchPlaybooks(
       as_of_month: null,
       source: "local",
       catalog_size: localCatalogSize,
-      total: ranked ? ranked.total : matched.length,
+      total: ranked ? ranked.close.size : matched.length,
       next_cursor: nextCursor,
       ...(ranked && ranked.hits.length > 0
         ? { matched_tags: tallyTags(ranked.hits.slice(0, MATCHED_TAGS_FROM), localTagName).slice(0, MATCHED_TAGS_MOST) }

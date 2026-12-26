@@ -56,7 +56,7 @@ describe("looking playbooks up by words", () => {
     assert.ok(matches[0].score >= matches[1].score);
   });
 
-  test("hyphens, slashes and plurals make no difference", () => {
+  test("hyphens, slashes, plurals and apostrophes make no difference", () => {
     for (const [query, title] of [
       ["pay-wall", "Move the paywall"],
       ["paywall", "Move the pay-walls"],
@@ -71,6 +71,16 @@ describe("looking playbooks up by words", () => {
       ["A/B tests", "Run an AB test"],
       ["1,000", "The first 1000 users"],
       ["onboarding/activation", "Shorten the onboarding"],
+      ["ig/tiktok", "Post the same clip on TikTok"],
+      ["ai/seo", "Rank in AI answers"],
+      ["tiktok", "Test hooks on IG/TikTok first"],
+      ["x/twitter", "Reply to posts on Twitter"],
+      ["sign-up/sign-in", "Two fields to sign up"],
+      ["a/b-testing", "A/B testing with ten visitors"],
+      ["7-day trial", "Give 7 days for free"],
+      ["7 day", "The 7-day window"],
+      ["user's", "Ask ten users"],
+      ["stripe", "Copy Stripe\u2019s docs"],
     ]) {
       assert.ok(hits(query, title), `${query} finds "${title}"`);
     }
@@ -83,6 +93,10 @@ describe("looking playbooks up by words", () => {
       ["win-back", "Win the first sale"],
       ["price", "Priceless advice"],
       ["access", "Acces"],
+      ["e-commerce", "Commerce is slow in summer"],
+      ["don't churn", "Don't ask for the card"],
+      ["don norman", "Don\u2019t ask for the card"],
+      ["you're losing trials", "You're early"],
     ]) {
       assert.ok(!hits(query, title), `${query} does not find "${title}"`);
     }
@@ -125,7 +139,7 @@ describe("looking playbooks up by words", () => {
   });
 
   test("nothing to look up, or nothing to look in, finds nothing", () => {
-    for (const query of ["", "   ", "how to do it", "?!", "a", "\u7684"]) {
+    for (const query of ["", "   ", "how to do it", "?!", "a", "what's it doesn't do", "\u7684"]) {
       assert.deepEqual(searchPlaybookWords(query, [doc("How to do it")]).matches, [], JSON.stringify(query));
     }
     assert.equal(searchPlaybookWords("how to do it", [doc("Pricing")]).words, 0);

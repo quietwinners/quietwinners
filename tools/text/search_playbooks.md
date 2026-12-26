@@ -88,7 +88,7 @@ Return only playbooks with at least one verified rising site example (`rising_si
 
 ### sort
 
-Ordering in `list` mode. Leave it out for the closest match first with `query`, or one playbook from every tag first without it. `updated` puts the newest first, `sites` the ones with the most rising site examples.
+Ordering in `list` mode. Leave it out for the closest match first with `query`, or one playbook from every tag first without it. `updated` puts the newest first, `sites` the ones with the most rising site examples; with `query`, playbooks with under half of its words still come last.
 
 ### include_private
 
@@ -126,4 +126,4 @@ No effect on a self-hosted server: the named tag catalog lives in the Quiet Winn
 
 ### sort
 
-Ordering in `list` mode. Leave it out for the closest match first with `query`, or one playbook from every tag first without it. `updated` puts the newest first. `sites` sorts by rising site examples, which exist only in the cloud version.
+Ordering in `list` mode. Leave it out for the closest match first with `query`, or one playbook from every tag first without it. `updated` puts the newest first; with `query`, playbooks with under half of its words still come last. `sites` sorts by rising site examples, which exist only in the cloud version.
