@@ -16,7 +16,17 @@ import {
   type PlaybookSource,
   type PlaybookStep,
 } from "@quietwinners/core/browser";
-import { ArrowRight, Check, Copy, Database } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowRightLeft,
+  Check,
+  Copy,
+  CornerDownRight,
+  Database,
+  GitBranch,
+  Layers,
+  type LucideIcon,
+} from "lucide-react";
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { RendererLink, sanitizeRendererHref, useRendererContext } from "../../i18n.js";
@@ -685,7 +695,7 @@ export function MyNoteCard({
   );
 }
 
-/** The steps in order. One that stands alone gets no number: there is nothing to count. */
+/** The steps in order. One that stands alone is no list and gets no number: there is nothing to count. */
 export function StepList({
   steps,
   cite,
@@ -699,17 +709,25 @@ export function StepList({
 }) {
   const { t } = useRendererContext();
   const numbered = steps.length > 1;
+  const ListTag = numbered ? "ol" : "div";
   return (
-    <ol className="qw-pb-marked-list qw-pb-steps" data-subsection="steps">
+    <ListTag
+      className={joinClasses(numbered && "qw-pb-marked-list", "qw-pb-steps")}
+      data-subsection="steps"
+    >
       {steps.map((step, idx) => {
         const stepId = asTrimmedText(step.id);
         const title = asTrimmedText(step.title);
         const detail = asTrimmedText(step.detail);
         const caution = asTrimmedText(step.caution);
+        const examples = records<PlaybookExampleArtifact>(step.examples);
         const attachedNotes = stepId ? (stepNotesByStepId?.get(stepId) ?? []) : [];
+        // A title with nothing under it reads as a heading that lost its text, unless a number says it is a step.
+        const headed = numbered || Boolean(detail || caution || examples.length || attachedNotes.length);
+        const TitleTag = headed ? HeadingTag : "p";
         return (
           <PlaybookCitedBlock
-            as="li"
+            as={numbered ? "li" : "div"}
             key={stepId || `step-${idx}`}
             className={numbered ? "qw-pb-item-row-marked" : undefined}
             data-step-id={stepId || undefined}
@@ -721,9 +739,9 @@ export function StepList({
             ) : null}
             <div className="qw-pb-item-content">
               {title ? (
-                <HeadingTag className="qw-pb-step-title">
+                <TitleTag className={headed ? "qw-pb-step-title" : "qw-pb-text"}>
                   <PlaybookCitedText text={title} cite={cite} scopeKey={`step-title-${idx}`} />
-                </HeadingTag>
+                </TitleTag>
               ) : null}
               {detail ? (
                 <p className="qw-pb-text">
@@ -736,7 +754,7 @@ export function StepList({
                   <PlaybookCitedText text={caution} cite={cite} scopeKey={`caution-${idx}`} />
                 </p>
               ) : null}
-              {records<PlaybookExampleArtifact>(step.examples).map((example, eIdx) => (
+              {examples.map((example, eIdx) => (
                 <StepMaterial key={`example-${eIdx}`} example={example} />
               ))}
               {attachedNotes.map((noteItem, nIdx) => (
@@ -752,7 +770,7 @@ export function StepList({
           </PlaybookCitedBlock>
         );
       })}
-    </ol>
+    </ListTag>
   );
 }
 
@@ -862,12 +880,12 @@ interface RelatedPlaybook extends PlaybookRelatedData {
   why?: string;
 }
 
-/** What the corner of a card calls each kind of link. */
-const RELATION_LABELS: Record<PlaybookLinkRelation, string> = {
-  either_or: "workspace.playbooks.related.eitherOr",
-  alternative: "workspace.playbooks.related.alternative",
-  prerequisite: "workspace.playbooks.related.prerequisite",
-  next_step: "workspace.playbooks.related.nextStep",
+/** What the corner of a card shows for each kind of link. */
+const RELATION_KINDS: Record<PlaybookLinkRelation, { label: string; Icon: LucideIcon }> = {
+  either_or: { label: "workspace.playbooks.related.eitherOr", Icon: ArrowRightLeft },
+  alternative: { label: "workspace.playbooks.related.alternative", Icon: GitBranch },
+  prerequisite: { label: "workspace.playbooks.related.prerequisite", Icon: Layers },
+  next_step: { label: "workspace.playbooks.related.nextStep", Icon: CornerDownRight },
 };
 
 export function RelatedPlaybooks({ items }: { items: readonly RelatedPlaybook[] }) {
@@ -875,18 +893,23 @@ export function RelatedPlaybooks({ items }: { items: readonly RelatedPlaybook[] 
   return (
     <ul className="qw-pb-related">
       {items.map((item) => {
-        const label = item.relation ? RELATION_LABELS[item.relation] : undefined;
+        const kind = item.relation ? RELATION_KINDS[item.relation] : undefined;
         // What a playbook is to this one takes a sentence. Where nothing says it, the summary stands in.
-        const why = label ? item.why : "";
+        const why = kind ? item.why : "";
         return (
-          <li key={item.id} data-relation={label ? item.relation : undefined}>
+          <li key={item.id} data-relation={kind ? item.relation : undefined}>
             <RendererLink href={item.href} className="qw-pb-related-card">
-              {item.tags?.length || label ? (
+              {item.tags?.length || kind ? (
                 <span className="qw-pb-related-top">
                   <span className="qw-pb-related-tags">
                     <TagPills tags={(item.tags ?? []).slice(0, 2)} />
                   </span>
-                  {label ? <span className="qw-pb-related-kind">{t(label)}</span> : null}
+                  {kind ? (
+                    <span className="qw-pb-related-kind">
+                      <kind.Icon size={12} aria-hidden="true" />
+                      <span>{t(kind.label)}</span>
+                    </span>
+                  ) : null}
                 </span>
               ) : null}
               <strong>{item.title}</strong>

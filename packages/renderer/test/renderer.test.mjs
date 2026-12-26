@@ -913,19 +913,20 @@ test("other playbooks come at the end, in one list, each with what it is to this
     { id: "pb_way", why: "Reaches people who left.", relation: "alternative" },
     { id: "pb_instead", why: "For apps people try out of curiosity.", relation: "either_or" },
   ]);
+  const word = (key) => `<span>${DEFAULT_MESSAGES[`workspace.playbooks.related.${key}`]}</span>`;
   assertOrder(html, [
     'data-section-kind="how-to"',
     'data-section-kind="related"',
-    ">Pick one</span>",
+    word("eitherOr"),
     "Title of pb_instead",
     "For apps people try out of curiosity.",
-    ">Another way</span>",
+    word("alternative"),
     "Title of pb_way",
     "Reaches people who left.",
-    ">Prerequisite</span>",
+    word("prerequisite"),
     "Title of pb_first",
     "Without it there is nothing to compare with.",
-    ">Follow-up</span>",
+    word("nextStep"),
     "Title of pb_next",
     "Starts from what this one brings about.",
     "Title of pb_other",
@@ -940,10 +941,12 @@ test("other playbooks come at the end, in one list, each with what it is to this
   assert.equal(/Summary of pb_(?:instead|way|first|next)|Split from the same article/.test(html), false);
   assert.equal(html.match(/qw-pb-related-kind/g).length, 4);
   // The list item holds it: a host that draws links with its own component may drop what it does not know
-  assert.deepEqual(
-    [...html.matchAll(/<li data-relation="([a-z_]+)"/g)].map((match) => match[1]),
-    ["either_or", "alternative", "prerequisite", "next_step"],
-  );
+  const kinds = [...html.matchAll(/<li data-relation="([a-z_]+)"[\s\S]*?<span class="qw-pb-related-kind"><svg([^>]*)>/g)];
+  assert.deepEqual(kinds.map(([, relation]) => relation), ["either_or", "alternative", "prerequisite", "next_step"]);
+  // Each kind has a picture of its own, and the word next to it is what a screen reader says
+  const icons = kinds.map(([, , attributes]) => /class="lucide ([^"]+)"/.exec(attributes)?.[1]);
+  assert.equal(new Set(icons.filter(Boolean)).size, 4);
+  assert.ok(kinds.every(([, , attributes]) => attributes.includes('aria-hidden="true"')));
 
   const plain = page([{ id: "pb_other", why: "Split from the same article." }]);
   assertOrder(plain, ['data-section-kind="related"', "Title of pb_other", "Summary of pb_other"]);
