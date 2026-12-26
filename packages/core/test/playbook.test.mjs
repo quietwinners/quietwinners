@@ -2333,7 +2333,7 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(sameSrc[0].private_playbook_id, "p1");
   });
 
-  test("asks public entries to quote every outside page they cite and caps total quotes per source at 400 chars", () => {
+  test("asks public entries to quote every outside page they cite and caps total quotes per source at 1,500 chars", () => {
     const outside = (extra = {}) => ({
       ref: "R1",
       title: "How Free Calculators Drove 120k Monthly Visits",
@@ -2368,32 +2368,37 @@ describe("@quietwinners/core/playbook engine", () => {
       JSON.stringify(withSecondUnquoted.issues),
     );
 
-    // Public total quote cap per source (400 chars) rejects excessive quoting from one source.
-    const overCapped = validatePlaybookContent(
-      {
-        ...base,
-        proof: [
-          {
-            ...base.proof[0],
-            quotes: [
-              { ref: "R1", text: "a".repeat(250) },
-              { ref: "R1", text: "b".repeat(200) },
-            ],
-          },
-        ],
-      },
-      {
-        title: "Ship standalone calculators",
-        summary: "Build free calculators that rank for task searches.",
-        scope: "public",
-        todayIso: "2026-12-18",
-      },
-    );
-    assert.equal(overCapped.ok, false);
-    assert.ok(
-      overCapped.issues.some((i) => i.code === "TOO_LONG" && i.path === "content.sources[0]"),
-      JSON.stringify(overCapped.issues),
-    );
+    // One source may give a public playbook 1,500 quoted characters, counted across every field that quotes it.
+    const quoting = (inProof, scope = "public") =>
+      validatePlaybookContent(
+        {
+          ...base,
+          why_it_works_quotes: [{ ref: "R1", text: "w".repeat(500) }],
+          proof: [
+            {
+              ...base.proof[0],
+              quotes: [
+                { ref: "R1", text: "a".repeat(500) },
+                { ref: "R1", text: "b".repeat(inProof - 500) },
+              ],
+            },
+          ],
+        },
+        {
+          title: "Ship standalone calculators",
+          summary: "Build free calculators that rank for task searches.",
+          scope,
+          todayIso: "2026-12-18",
+        },
+      );
+    const atCap = quoting(1_000);
+    assert.equal(atCap.ok, true, JSON.stringify(atCap.issues));
+    const overCap = quoting(1_001);
+    assert.equal(overCap.ok, false);
+    const tooLong = overCap.issues.filter((i) => i.code === "TOO_LONG");
+    assert.deepEqual(tooLong.map((i) => i.path), ["content.sources[0]"], JSON.stringify(overCap.issues));
+    assert.match(tooLong[0].message, /at most 1500 total quoted characters per source \(R1 currently has 1501\)/);
+    assert.equal(quoting(1_001, "private").ok, true, "a private playbook has no such cap");
   });
 
   test("3.0.0 intake rules: claim_check L4/L5 multi-source gate, deprecated fields, literal \\n unescape, stable step IDs, legacy reads, and my_notes validation", () => {

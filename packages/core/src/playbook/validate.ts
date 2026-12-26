@@ -62,7 +62,8 @@ const DAY_DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const PARTIAL_DATE_RE = /^\d{4}-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?$/;
 const REF_ID_RE = /^R[1-9]\d*$/;
 export const STEP_ID_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
-export const MAX_PUBLIC_SOURCE_QUOTES_CHARS = 400;
+/** The most a public playbook may quote from one source: room to check every claim against it, short of reprinting the page. */
+export const MAX_PUBLIC_SOURCE_QUOTES_CHARS = 1_500;
 /** A longer list of options than this is worth a second look: it may hold more than one decision. */
 const USUAL_OPTIONS = 5;
 // `[R1]`, `[R1, R2]`, `[R1 02:08]` (legacy bracket refs) and prose links to a source: `[their policy](R2)`.
