@@ -7248,7 +7248,7 @@
       "definition": {
         "name": "search_playbooks",
         "title": "Search founder playbooks",
-        "description": "Search Quiet Winners founder playbooks in three steps: browse live tags (`mode` `catalog`), filter paginated lists (`mode` `list`), or read a one-page topic overview (`mode` `summary` with `tag`). Read-only and spends no credits.\n\nPass the user's `language` on every call. Call `mode` `catalog` first to see live two-level tags, groups, counts, and notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, and `query` (or `project_id` / `context_override` for project-matched picks); page with `cursor` and `limit`.\n\nIn `list` mode, returns `catalog_size`, `total`, `next_cursor` while there is more, and compact summaries (`playbook_id`, `url`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `basis`, `evidence`, `rising_sites_count`, `is_sample`, `fit_reason`, `version_label`, `updated_at`, `see_also`, `requires_membership`) so you can pick 1 to 5 for `get_playbook`. `see_also` names up to 3 linked ones that may change the pick. `knowledge_status` says how far one is proven: `idea` (reasoned out), `has_cases` (real sites do it), or `proven` (it has a result of its own). `basis` says who tried it, on what product, how it was measured and when, or who suggested it (else see `evidence`). `best_for` and `skip_if` are a judgment of whom it suits. To recommend one, read it with `get_playbook`, link its title to its `url`, and give its `basis`, whether it suits this user and why, and what to try first. Free samples (`is_sample` true) open on any tier; other hosted bodies need Pro or Max (`MEMBERSHIP_REQUIRED`). With `include_private` true, also returns `private_playbooks` metadata only for local selection and never sends private playbook body content to external models; call `get_my_playbooks` for full bodies. Signed-in rows also include `my_version` and `invalidated_for_me`: open their version instead and skip invalidated ones.",
+        "description": "Search Quiet Winners founder playbooks in three steps: browse live tags (`mode` `catalog`), filter paginated lists (`mode` `list`), or read a one-page topic overview (`mode` `summary` with `tag`). Read-only and spends no credits.\n\nPass the user's `language` on every call. Call `mode` `catalog` first to see live two-level tags, groups, counts, and notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, and `query` (or `project_id` / `context_override` for project-matched picks); page with `cursor` and `limit`.\n\nIn `list` mode, returns `catalog_size`, `total`, `next_cursor` while there is more, and compact summaries (`playbook_id`, `url`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `basis`, `rising_sites_count`, `is_sample`, `fit_reason`, `version_label`, `updated_at`, `see_also`, `requires_membership`) so you can pick 1 to 5 for `get_playbook`. `see_also` names up to 3 linked ones that may change the pick. `knowledge_status` says how far one is proven: `idea` (reasoned out), `has_cases` (real sites do it), or `proven` (it has a result of its own). `basis` says who tried it, on what product, how it was measured and when, or who suggested it. `best_for` and `skip_if` are a judgment of whom it suits. To recommend one, read it with `get_playbook`, link its title to its `url`, and give its `basis`, whether it suits this user and why, and what to try first. Free samples (`is_sample` true) open on any tier; other hosted bodies need Pro or Max (`MEMBERSHIP_REQUIRED`). With `include_private` true, also returns `private_playbooks` metadata only for local selection and never sends private playbook body content to external models; call `get_my_playbooks` for full bodies. Signed-in rows also include `my_version` and `invalidated_for_me`: open their version instead and skip invalidated ones.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -7760,145 +7760,6 @@
                   "basis": {
                     "type": "string"
                   },
-                  "evidence": {
-                    "type": "object",
-                    "properties": {
-                      "level": {
-                        "type": "string",
-                        "enum": [
-                          "idea",
-                          "has_cases",
-                          "proven"
-                        ]
-                      },
-                      "cases": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "subject": {
-                              "type": "string"
-                            },
-                            "product": {
-                              "type": "string"
-                            },
-                            "outcome": {
-                              "type": "string",
-                              "enum": [
-                                "positive",
-                                "mixed",
-                                "cautionary",
-                                "reference"
-                              ]
-                            },
-                            "origin": {
-                              "type": "string",
-                              "enum": [
-                                "official_doc",
-                                "controlled_test",
-                                "first_party_internal",
-                                "observed_external",
-                                "author_claim",
-                                "synthesis"
-                              ]
-                            },
-                            "year": {
-                              "type": "integer"
-                            },
-                            "has_figure": {
-                              "type": "boolean"
-                            },
-                            "option": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "subject"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "case_count": {
-                        "type": "integer",
-                        "minimum": 1
-                      },
-                      "outcomes": {
-                        "type": "object",
-                        "properties": {
-                          "positive": {
-                            "type": "integer",
-                            "minimum": 1
-                          },
-                          "mixed": {
-                            "type": "integer",
-                            "minimum": 1
-                          },
-                          "cautionary": {
-                            "type": "integer",
-                            "minimum": 1
-                          },
-                          "reference": {
-                            "type": "integer",
-                            "minimum": 1
-                          }
-                        },
-                        "additionalProperties": false
-                      },
-                      "proposed_by": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "author": {
-                              "type": "string"
-                            },
-                            "publisher": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "author",
-                            "publisher"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "proposed_count": {
-                        "type": "integer",
-                        "minimum": 1
-                      },
-                      "opposed_by": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "author": {
-                              "type": "string"
-                            },
-                            "publisher": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "author",
-                            "publisher"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "opposed_count": {
-                        "type": "integer",
-                        "minimum": 1
-                      },
-                      "from_owner": {
-                        "type": "boolean"
-                      }
-                    },
-                    "required": [
-                      "level"
-                    ],
-                    "additionalProperties": false
-                  },
                   "is_sample": {
                     "type": "boolean"
                   },
@@ -7945,8 +7806,7 @@
                           "enum": [
                             "prerequisite",
                             "next_step",
-                            "same_source",
-                            "see_also"
+                            "alternative"
                           ]
                         }
                       },
@@ -8135,145 +7995,6 @@
                   "basis": {
                     "type": "string"
                   },
-                  "evidence": {
-                    "type": "object",
-                    "properties": {
-                      "level": {
-                        "type": "string",
-                        "enum": [
-                          "idea",
-                          "has_cases",
-                          "proven"
-                        ]
-                      },
-                      "cases": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "subject": {
-                              "type": "string"
-                            },
-                            "product": {
-                              "type": "string"
-                            },
-                            "outcome": {
-                              "type": "string",
-                              "enum": [
-                                "positive",
-                                "mixed",
-                                "cautionary",
-                                "reference"
-                              ]
-                            },
-                            "origin": {
-                              "type": "string",
-                              "enum": [
-                                "official_doc",
-                                "controlled_test",
-                                "first_party_internal",
-                                "observed_external",
-                                "author_claim",
-                                "synthesis"
-                              ]
-                            },
-                            "year": {
-                              "type": "integer"
-                            },
-                            "has_figure": {
-                              "type": "boolean"
-                            },
-                            "option": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "subject"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "case_count": {
-                        "type": "integer",
-                        "minimum": 1
-                      },
-                      "outcomes": {
-                        "type": "object",
-                        "properties": {
-                          "positive": {
-                            "type": "integer",
-                            "minimum": 1
-                          },
-                          "mixed": {
-                            "type": "integer",
-                            "minimum": 1
-                          },
-                          "cautionary": {
-                            "type": "integer",
-                            "minimum": 1
-                          },
-                          "reference": {
-                            "type": "integer",
-                            "minimum": 1
-                          }
-                        },
-                        "additionalProperties": false
-                      },
-                      "proposed_by": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "author": {
-                              "type": "string"
-                            },
-                            "publisher": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "author",
-                            "publisher"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "proposed_count": {
-                        "type": "integer",
-                        "minimum": 1
-                      },
-                      "opposed_by": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "author": {
-                              "type": "string"
-                            },
-                            "publisher": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "author",
-                            "publisher"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "opposed_count": {
-                        "type": "integer",
-                        "minimum": 1
-                      },
-                      "from_owner": {
-                        "type": "boolean"
-                      }
-                    },
-                    "required": [
-                      "level"
-                    ],
-                    "additionalProperties": false
-                  },
                   "source_urls": {
                     "type": "array",
                     "items": {
@@ -8302,8 +8023,7 @@
                           "enum": [
                             "prerequisite",
                             "next_step",
-                            "same_source",
-                            "see_also"
+                            "alternative"
                           ]
                         }
                       },
@@ -8416,7 +8136,7 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "Search the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder). Read-only and spends no credits.\n\nCall `mode` `list` with `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), and `query` (or `project_id` / `context_override`); page with `cursor` and `limit`. The official tag catalog (`catalog`), topic overviews (`summary`), and official library live in the Quiet Winners cloud version; here those modes return no entries plus `local_guidance`.\n\nIn `list` mode, returns `total`, `next_cursor` while there is more, compact summaries (`playbook_id`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `basis`, `evidence`, `version_label`, `updated_at`, `see_also`), and `local_guidance`; call `get_playbook` with a returned `playbook_id` to read one. `see_also` names up to 3 linked ones that may change the pick. `basis` says who tried it, on what product, how it was measured and when, or who suggested it (else see `evidence`). `best_for` and `skip_if` are a judgment of whom it suits. To recommend one, read it with `get_playbook`, then give its `basis`, whether it suits this user and why, and what to try first. With `include_private` true, also returns `private_playbooks` metadata only; call `get_my_playbooks` with `private_playbook_id` for the full body.",
+        "local_description": "Search the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder). Read-only and spends no credits.\n\nCall `mode` `list` with `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), and `query` (or `project_id` / `context_override`); page with `cursor` and `limit`. The official tag catalog (`catalog`), topic overviews (`summary`), and official library live in the Quiet Winners cloud version; here those modes return no entries plus `local_guidance`.\n\nIn `list` mode, returns `total`, `next_cursor` while there is more, compact summaries (`playbook_id`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `basis`, `version_label`, `updated_at`, `see_also`), and `local_guidance`; call `get_playbook` with a returned `playbook_id` to read one. `see_also` names up to 3 linked ones that may change the pick. `basis` says who tried it, on what product, how it was measured and when, or who suggested it. `best_for` and `skip_if` are a judgment of whom it suits. To recommend one, read it with `get_playbook`, then give its `basis`, whether it suits this user and why, and what to try first. With `include_private` true, also returns `private_playbooks` metadata only; call `get_my_playbooks` with `private_playbook_id` for the full body.",
         "local_parameters": {
           "mode": "Lookup mode: `list` (default) searches the user's own playbook files. `catalog` and `summary` live in the Quiet Winners cloud version and return no entries on a self-hosted server.",
           "tags": "Optional list of up to 10 tag slugs matching tags already carried by the user's own playbooks (see `get_my_playbooks`).",
@@ -8438,7 +8158,7 @@
       "definition": {
         "name": "get_playbook",
         "title": "Read one or more founder playbooks",
-        "description": "Read the full Quiet Winners founder playbook for one `playbook_id`, or a batch of up to 10 shortlisted playbooks via `playbook_ids`, including structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), the playbooks it links to (`related_playbooks`), monthly stats, and site examples. Read-only and spends no credits.\n\nCall this only for the 1 to 5 playbooks shortlisted via `search_playbooks` for the current question; do not bulk-export the library. Pass `project_id` or `context_override` so site examples match the user's product and stage; `project_id` also filters returned `my_notes` (omit to see all personal notes with `project_name`).\n\nA playbook records what others tried. `basis` in `content` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it (when absent, `evidence` has the facts). `best_for` and `skip_if` are a judgment of which products it suits, and which it does nothing for or works against. When you recommend one, give its `basis`, say whether it suits the user's product and why, and what to try first.\n\nHosted playbooks return structured `content`, monthly adoption/tracking `stats` (no causal win-rate claims), and `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free samples (`is_sample` true) open on any tier; other hosted playbooks need Pro or Max (`MEMBERSHIP_REQUIRED`). Signed-in users also get `my_version` (their copy and whether it is behind) and `invalidated_for_me` (an entry of theirs replaces or disproves it): advise from their copy and skip invalidated ones. Name versions to people by `version_label` (and `latest_version_label` on single reads).",
+        "description": "Read the full Quiet Winners founder playbook for one `playbook_id`, or a batch of up to 10 shortlisted playbooks via `playbook_ids`, including structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), the playbooks it links to (`related_playbooks`), monthly stats, and site examples. Read-only and spends no credits.\n\nCall this only for the 1 to 5 playbooks shortlisted via `search_playbooks` for the current question; do not bulk-export the library. Pass `project_id` or `context_override` so site examples match the user's product and stage; `project_id` also filters returned `my_notes` (omit to see all personal notes with `project_name`).\n\nA playbook records what others tried. `basis` in `content` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it. `best_for` and `skip_if` are a judgment of which products it suits, and which it does nothing for or works against. When you recommend one, give its `basis`, say whether it suits the user's product and why, and what to try first.\n\nHosted playbooks return structured `content`, monthly adoption/tracking `stats` (no causal win-rate claims), and `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free samples (`is_sample` true) open on any tier; other hosted playbooks need Pro or Max (`MEMBERSHIP_REQUIRED`). Signed-in users also get `my_version` (their copy and whether it is behind) and `invalidated_for_me` (an entry of theirs replaces or disproves it): advise from their copy and skip invalidated ones. Name versions to people by `version_label` (and `latest_version_label` on single reads).",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -8580,7 +8300,7 @@
               "default": true
             },
             "include_related": {
-              "description": "Include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), those to do first (`relation` `prerequisite`) at the top. One of them may change how you use this one, so read them before you advise. Set `false` for this playbook alone.",
+              "description": "Include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), those to do first (`relation` `prerequisite`) at the top, then other ways to do the same job (`alternative`). One of them may change how you use this one, or suit the user better, so read them before you advise. Set `false` for this playbook alone.",
               "type": "boolean",
               "default": true
             },
@@ -8676,145 +8396,6 @@
                       }
                     }
                   },
-                  "additionalProperties": false
-                },
-                "evidence": {
-                  "type": "object",
-                  "properties": {
-                    "level": {
-                      "type": "string",
-                      "enum": [
-                        "idea",
-                        "has_cases",
-                        "proven"
-                      ]
-                    },
-                    "cases": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "subject": {
-                            "type": "string"
-                          },
-                          "product": {
-                            "type": "string"
-                          },
-                          "outcome": {
-                            "type": "string",
-                            "enum": [
-                              "positive",
-                              "mixed",
-                              "cautionary",
-                              "reference"
-                            ]
-                          },
-                          "origin": {
-                            "type": "string",
-                            "enum": [
-                              "official_doc",
-                              "controlled_test",
-                              "first_party_internal",
-                              "observed_external",
-                              "author_claim",
-                              "synthesis"
-                            ]
-                          },
-                          "year": {
-                            "type": "integer"
-                          },
-                          "has_figure": {
-                            "type": "boolean"
-                          },
-                          "option": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "subject"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "case_count": {
-                      "type": "integer",
-                      "minimum": 1
-                    },
-                    "outcomes": {
-                      "type": "object",
-                      "properties": {
-                        "positive": {
-                          "type": "integer",
-                          "minimum": 1
-                        },
-                        "mixed": {
-                          "type": "integer",
-                          "minimum": 1
-                        },
-                        "cautionary": {
-                          "type": "integer",
-                          "minimum": 1
-                        },
-                        "reference": {
-                          "type": "integer",
-                          "minimum": 1
-                        }
-                      },
-                      "additionalProperties": false
-                    },
-                    "proposed_by": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "author": {
-                            "type": "string"
-                          },
-                          "publisher": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "author",
-                          "publisher"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "proposed_count": {
-                      "type": "integer",
-                      "minimum": 1
-                    },
-                    "opposed_by": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "author": {
-                            "type": "string"
-                          },
-                          "publisher": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "author",
-                          "publisher"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "opposed_count": {
-                      "type": "integer",
-                      "minimum": 1
-                    },
-                    "from_owner": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "level"
-                  ],
                   "additionalProperties": false
                 },
                 "content": {
@@ -8918,7 +8499,7 @@
                       "type": "object",
                       "additionalProperties": true
                     },
-                    "conflicts": {
+                    "objections": {
                       "type": "array",
                       "items": {
                         "type": "object",
@@ -9283,145 +8864,6 @@
                         },
                         "additionalProperties": false
                       },
-                      "evidence": {
-                        "type": "object",
-                        "properties": {
-                          "level": {
-                            "type": "string",
-                            "enum": [
-                              "idea",
-                              "has_cases",
-                              "proven"
-                            ]
-                          },
-                          "cases": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "subject": {
-                                  "type": "string"
-                                },
-                                "product": {
-                                  "type": "string"
-                                },
-                                "outcome": {
-                                  "type": "string",
-                                  "enum": [
-                                    "positive",
-                                    "mixed",
-                                    "cautionary",
-                                    "reference"
-                                  ]
-                                },
-                                "origin": {
-                                  "type": "string",
-                                  "enum": [
-                                    "official_doc",
-                                    "controlled_test",
-                                    "first_party_internal",
-                                    "observed_external",
-                                    "author_claim",
-                                    "synthesis"
-                                  ]
-                                },
-                                "year": {
-                                  "type": "integer"
-                                },
-                                "has_figure": {
-                                  "type": "boolean"
-                                },
-                                "option": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "subject"
-                              ],
-                              "additionalProperties": false
-                            }
-                          },
-                          "case_count": {
-                            "type": "integer",
-                            "minimum": 1
-                          },
-                          "outcomes": {
-                            "type": "object",
-                            "properties": {
-                              "positive": {
-                                "type": "integer",
-                                "minimum": 1
-                              },
-                              "mixed": {
-                                "type": "integer",
-                                "minimum": 1
-                              },
-                              "cautionary": {
-                                "type": "integer",
-                                "minimum": 1
-                              },
-                              "reference": {
-                                "type": "integer",
-                                "minimum": 1
-                              }
-                            },
-                            "additionalProperties": false
-                          },
-                          "proposed_by": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "author": {
-                                  "type": "string"
-                                },
-                                "publisher": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "author",
-                                "publisher"
-                              ],
-                              "additionalProperties": false
-                            }
-                          },
-                          "proposed_count": {
-                            "type": "integer",
-                            "minimum": 1
-                          },
-                          "opposed_by": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "author": {
-                                  "type": "string"
-                                },
-                                "publisher": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "author",
-                                "publisher"
-                              ],
-                              "additionalProperties": false
-                            }
-                          },
-                          "opposed_count": {
-                            "type": "integer",
-                            "minimum": 1
-                          },
-                          "from_owner": {
-                            "type": "boolean"
-                          }
-                        },
-                        "required": [
-                          "level"
-                        ],
-                        "additionalProperties": false
-                      },
                       "content": {
                         "type": "object",
                         "properties": {
@@ -9523,7 +8965,7 @@
                             "type": "object",
                             "additionalProperties": true
                           },
-                          "conflicts": {
+                          "objections": {
                             "type": "array",
                             "items": {
                               "type": "object",
@@ -9876,8 +9318,7 @@
                           "enum": [
                             "prerequisite",
                             "next_step",
-                            "same_source",
-                            "see_also"
+                            "alternative"
                           ]
                         },
                         "why": {
@@ -10030,8 +9471,7 @@
                     "enum": [
                       "prerequisite",
                       "next_step",
-                      "same_source",
-                      "see_also"
+                      "alternative"
                     ]
                   },
                   "why": {
@@ -10162,7 +9602,7 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "Read one Quiet Winners playbook from the user's local files on this self-hosted server by `playbook_id`, or a batch of up to 10 via `playbook_ids`, including its structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), and the playbooks it links to (`related_playbooks`). Read-only and spends no credits.\n\nCall this only for playbooks shortlisted via `search_playbooks` for the current question. `basis` in `content` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it (when absent, `evidence` has the facts). `best_for` and `skip_if` are a judgment of which products it suits, and which it does nothing for or works against. When you recommend one, give its `basis`, say whether it suits the user's product and why, and what to try first.\n\nReads matching Markdown or YAML files from the local playbooks folder and returns `PLAYBOOK_NOT_FOUND` for any other id. Name versions to people by `version_label` (such as 2.1). Official playbooks, monthly stats, and site examples live in the Quiet Winners cloud version.",
+        "local_description": "Read one Quiet Winners playbook from the user's local files on this self-hosted server by `playbook_id`, or a batch of up to 10 via `playbook_ids`, including its structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), and the playbooks it links to (`related_playbooks`). Read-only and spends no credits.\n\nCall this only for playbooks shortlisted via `search_playbooks` for the current question. `basis` in `content` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it. `best_for` and `skip_if` are a judgment of which products it suits, and which it does nothing for or works against. When you recommend one, give its `basis`, say whether it suits the user's product and why, and what to try first.\n\nReads matching Markdown or YAML files from the local playbooks folder and returns `PLAYBOOK_NOT_FOUND` for any other id. Name versions to people by `version_label` (such as 2.1). Official playbooks, monthly stats, and site examples live in the Quiet Winners cloud version.",
         "local_parameters": {
           "include_examples": "Ignored on a self-hosted server: site examples and monthly stats live in the Quiet Winners cloud version, and a local playbook returns its own content only.",
           "version": "Not used on a self-hosted server: earlier versions of official playbooks live in the Quiet Winners cloud version."
@@ -10178,7 +9618,7 @@
       "definition": {
         "name": "get_my_playbooks",
         "title": "Read, list, or audit private playbooks",
-        "description": "List, read, or audit the user's private Quiet Winners playbooks. Read-only and spends no credits.\n\nIn `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `tags`, `custom_tags`, `conditions`, `best_for`, `skip_if`, `basis`, `evidence`, `source_urls`, `related_ids`, and up to 3 linked titles in `see_also`) without full bodies. `basis` says who tried it, on what product, how it was measured and when, or who suggested it (else see `evidence`). Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), plus `related_playbooks` (the title, summary, `relation` and link reason of every playbook it links to), with optional `fields` and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (entries that fail validation and entries unverified for > 180 days).\n\nA `proven` entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one, and link the title to it when you name the entry. Name versions by `version_label` (such as 2.1); saves take integer `base_version`. Copies on an official playbook carry `upstream` (`version`, `behind`, `current_version`, `withdrawn`). `official_relations` lists official playbooks an entry replaces, disproves, or duplicates. Archived entries carry `archive_note` and, after a merge, `merged_into` (plus `merged_into_withdrawn`). `audit` also returns `upstream_behind_ids`, `upstream_withdrawn_ids`, `align_candidate_ids`, and `relation_recheck_ids`.",
+        "description": "List, read, or audit the user's private Quiet Winners playbooks. Read-only and spends no credits.\n\nIn `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `tags`, `custom_tags`, `conditions`, `best_for`, `skip_if`, `basis`, `source_urls`, `related_ids`, and up to 3 linked titles in `see_also`) without full bodies. `basis` says who tried it, on what product, how it was measured and when, or who suggested it. Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), plus `related_playbooks` (the title, summary, `relation` and link reason of every playbook it links to), with optional `fields` and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (entries that fail validation and entries unverified for > 180 days).\n\nA `proven` entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one, and link the title to it when you name the entry. Name versions by `version_label` (such as 2.1); saves take integer `base_version`. Copies on an official playbook carry `upstream` (`version`, `behind`, `current_version`, `withdrawn`). `official_relations` lists official playbooks an entry replaces, disproves, or duplicates. Archived entries carry `archive_note` and, after a merge, `merged_into` (plus `merged_into_withdrawn`). `audit` also returns `upstream_behind_ids`, `upstream_withdrawn_ids`, `align_candidate_ids`, and `relation_recheck_ids`.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -10288,7 +9728,7 @@
               "default": false
             },
             "include_related": {
-              "description": "With `private_playbook_id`, include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), those to do first (`relation` `prerequisite`) at the top. One of them may change how you use this one, so read them before you advise. Set `false` for this playbook alone.",
+              "description": "With `private_playbook_id`, include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), those to do first (`relation` `prerequisite`) at the top, then other ways to do the same job (`alternative`). One of them may change how you use this one, or suit the user better, so read them before you advise. Set `false` for this playbook alone.",
               "type": "boolean",
               "default": true
             },
@@ -10433,145 +9873,6 @@
                   "basis": {
                     "type": "string"
                   },
-                  "evidence": {
-                    "type": "object",
-                    "properties": {
-                      "level": {
-                        "type": "string",
-                        "enum": [
-                          "idea",
-                          "has_cases",
-                          "proven"
-                        ]
-                      },
-                      "cases": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "subject": {
-                              "type": "string"
-                            },
-                            "product": {
-                              "type": "string"
-                            },
-                            "outcome": {
-                              "type": "string",
-                              "enum": [
-                                "positive",
-                                "mixed",
-                                "cautionary",
-                                "reference"
-                              ]
-                            },
-                            "origin": {
-                              "type": "string",
-                              "enum": [
-                                "official_doc",
-                                "controlled_test",
-                                "first_party_internal",
-                                "observed_external",
-                                "author_claim",
-                                "synthesis"
-                              ]
-                            },
-                            "year": {
-                              "type": "integer"
-                            },
-                            "has_figure": {
-                              "type": "boolean"
-                            },
-                            "option": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "subject"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "case_count": {
-                        "type": "integer",
-                        "minimum": 1
-                      },
-                      "outcomes": {
-                        "type": "object",
-                        "properties": {
-                          "positive": {
-                            "type": "integer",
-                            "minimum": 1
-                          },
-                          "mixed": {
-                            "type": "integer",
-                            "minimum": 1
-                          },
-                          "cautionary": {
-                            "type": "integer",
-                            "minimum": 1
-                          },
-                          "reference": {
-                            "type": "integer",
-                            "minimum": 1
-                          }
-                        },
-                        "additionalProperties": false
-                      },
-                      "proposed_by": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "author": {
-                              "type": "string"
-                            },
-                            "publisher": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "author",
-                            "publisher"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "proposed_count": {
-                        "type": "integer",
-                        "minimum": 1
-                      },
-                      "opposed_by": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "author": {
-                              "type": "string"
-                            },
-                            "publisher": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "author",
-                            "publisher"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "opposed_count": {
-                        "type": "integer",
-                        "minimum": 1
-                      },
-                      "from_owner": {
-                        "type": "boolean"
-                      }
-                    },
-                    "required": [
-                      "level"
-                    ],
-                    "additionalProperties": false
-                  },
                   "applies_to": {
                     "type": "object",
                     "properties": {
@@ -10624,8 +9925,7 @@
                           "enum": [
                             "prerequisite",
                             "next_step",
-                            "same_source",
-                            "see_also"
+                            "alternative"
                           ]
                         }
                       },
@@ -10892,145 +10192,6 @@
                 "basis": {
                   "type": "string"
                 },
-                "evidence": {
-                  "type": "object",
-                  "properties": {
-                    "level": {
-                      "type": "string",
-                      "enum": [
-                        "idea",
-                        "has_cases",
-                        "proven"
-                      ]
-                    },
-                    "cases": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "subject": {
-                            "type": "string"
-                          },
-                          "product": {
-                            "type": "string"
-                          },
-                          "outcome": {
-                            "type": "string",
-                            "enum": [
-                              "positive",
-                              "mixed",
-                              "cautionary",
-                              "reference"
-                            ]
-                          },
-                          "origin": {
-                            "type": "string",
-                            "enum": [
-                              "official_doc",
-                              "controlled_test",
-                              "first_party_internal",
-                              "observed_external",
-                              "author_claim",
-                              "synthesis"
-                            ]
-                          },
-                          "year": {
-                            "type": "integer"
-                          },
-                          "has_figure": {
-                            "type": "boolean"
-                          },
-                          "option": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "subject"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "case_count": {
-                      "type": "integer",
-                      "minimum": 1
-                    },
-                    "outcomes": {
-                      "type": "object",
-                      "properties": {
-                        "positive": {
-                          "type": "integer",
-                          "minimum": 1
-                        },
-                        "mixed": {
-                          "type": "integer",
-                          "minimum": 1
-                        },
-                        "cautionary": {
-                          "type": "integer",
-                          "minimum": 1
-                        },
-                        "reference": {
-                          "type": "integer",
-                          "minimum": 1
-                        }
-                      },
-                      "additionalProperties": false
-                    },
-                    "proposed_by": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "author": {
-                            "type": "string"
-                          },
-                          "publisher": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "author",
-                          "publisher"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "proposed_count": {
-                      "type": "integer",
-                      "minimum": 1
-                    },
-                    "opposed_by": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "author": {
-                            "type": "string"
-                          },
-                          "publisher": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "author",
-                          "publisher"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "opposed_count": {
-                      "type": "integer",
-                      "minimum": 1
-                    },
-                    "from_owner": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "level"
-                  ],
-                  "additionalProperties": false
-                },
                 "applies_to": {
                   "type": "object",
                   "properties": {
@@ -11168,7 +10329,7 @@
                       "type": "object",
                       "additionalProperties": true
                     },
-                    "conflicts": {
+                    "objections": {
                       "type": "array",
                       "items": {
                         "type": "object",
@@ -11728,7 +10889,7 @@
                             "type": "object",
                             "additionalProperties": true
                           },
-                          "conflicts": {
+                          "objections": {
                             "type": "array",
                             "items": {
                               "type": "object",
@@ -11874,8 +11035,7 @@
                     "enum": [
                       "prerequisite",
                       "next_step",
-                      "same_source",
-                      "see_also"
+                      "alternative"
                     ]
                   },
                   "why": {
@@ -12099,7 +11259,7 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "List, read, or audit the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder, with `local_pb_<slug>` ids). Read-only and spends no credits.\n\nIn `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `tags`, `custom_tags`, `conditions`, `best_for`, `skip_if`, `basis`, `evidence`, `source_urls`, `related_ids`, and up to 3 linked titles in `see_also`) without full bodies. `basis` says who tried it, on what product, how it was measured and when, or who suggested it (else see `evidence`). Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), plus `related_playbooks` (the title, summary, `relation` and link reason of every playbook it links to), with optional `fields` and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (entries that fail validation and entries unverified for > 180 days). Official playbooks and forks live in the Quiet Winners cloud version. A `proven` entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one, and link the title to it when you name the entry. Name versions to people by `version_label` (such as 2.1); updates take integer `base_version`.",
+        "local_description": "List, read, or audit the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder, with `local_pb_<slug>` ids). Read-only and spends no credits.\n\nIn `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `tags`, `custom_tags`, `conditions`, `best_for`, `skip_if`, `basis`, `source_urls`, `related_ids`, and up to 3 linked titles in `see_also`) without full bodies. `basis` says who tried it, on what product, how it was measured and when, or who suggested it. Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), plus `related_playbooks` (the title, summary, `relation` and link reason of every playbook it links to), with optional `fields` and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (entries that fail validation and entries unverified for > 180 days). Official playbooks and forks live in the Quiet Winners cloud version. A `proven` entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one, and link the title to it when you name the entry. Name versions to people by `version_label` (such as 2.1); updates take integer `base_version`.",
         "local_parameters": {
           "tags": "Optional list of tag slugs to filter the user's playbooks in `list` or `dedup` mode.",
           "private_playbook_id": "Optional playbook id (`local_pb_<slug>`). Returns structured `content`, `my_notes`, and optional `revisions`; `body_markdown` too when the file was written or edited by hand and its text differs from `content`.",
@@ -12123,7 +11283,7 @@
       "definition": {
         "name": "save_my_playbook",
         "title": "Save a private playbook or personal notes",
-        "description": "Save a growth tactic or a checked claim as a private Quiet Winners playbook, or the user's own notes on one. Spends no credits and never deletes anything. `action` says what to do:\n- `create` with `title`, `summary`, `content`, and optional `my_notes`: a new private playbook.\n- `note` with `my_notes` and either `private_playbook_id` or `playbook_id`: notes on one of the user's playbooks or an official one.\n\nTo edit, fork, roll back, or archive one, call `update_my_playbook`.\n\nAsk the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A `proven` playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. The others and `note` return their `url` directly.\n\nPick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. The body says what to do and, in `proof`, who tried it on what product; the user's details, examples, `first_test`, and `runs` go in `my_notes`.\n\nWrite in the user's language, like a builder sharing notes with a peer:\n- Draft every field natively, and write `title` from the finished body (never translate the source's title).\n- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.\n- State who did what and what happened. No line that only says the evidence is thin.\n- A `proven` `tactic` needs `proof` with either of those, or `my_notes.runs`; a `proven` `claim_check` resting on author claims alone needs 2. `why_it_works`, `skip_if`, and `examples` are optional.\n\nSaves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Several tactics from one URL return `same_source_playbooks`.",
+        "description": "Save a growth tactic or a checked claim as a private Quiet Winners playbook, or the user's own notes on one. Spends no credits and never deletes anything. `action` says what to do:\n- `create` with `title`, `summary`, `content`, and optional `my_notes`: a new private playbook.\n- `note` with `my_notes` and either `private_playbook_id` or `playbook_id`: notes on one of the user's playbooks or an official one.\n\nTo edit, fork, roll back, or archive one, call `update_my_playbook`.\n\nAsk the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A `proven` playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. The others and `note` return their `url` directly.\n\nPick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. The body says what to do and, in `proof`, who tried it on what product; the user's details, examples, `first_test`, and `runs` go in `my_notes`.\n\nWrite in the user's language, like a builder sharing notes with a peer:\n- Draft every field natively, and write `title` from the finished body (never translate the source's title).\n- Ground `proof`, `comparison_table`, `why_it_works`, and `objections` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.\n- State who did what and what happened. No line that only says the evidence is thin.\n- A `proven` `tactic` needs `proof` with either of those, or `my_notes.runs`; a `proven` `claim_check` resting on author claims alone needs 2. `why_it_works`, `skip_if`, and `examples` are optional.\n\nSaves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Several tactics from one URL return `same_source_playbooks`.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -12288,7 +11448,7 @@
                   "additionalProperties": false
                 },
                 "at_a_glance": {
-                  "description": "Which products the playbook suits and which it does not. On a `tactic` this is your own judgment, and the page marks it as one: think through what makes the move work and for which products that is missing or turned around, then write down where that led you. It may reach further than the cases in `proof`, but never tells a judgment as something a product did. `best_for` is required on `proven` entries and worth writing on the others; `skip_if` is optional on `tactic` and omitted on `claim_check`.",
+                  "description": "Which products the playbook suits and which it does not. On a `tactic` this is your own judgment: think through what makes the move work and for which products that is missing or turned around, then write down where that led you. It may reach further than the cases in `proof`, but never tells a judgment as something a product did. `best_for` is required on `proven` entries and worth writing on the others; `skip_if` is optional on `tactic` and omitted on `claim_check`.",
                   "type": "object",
                   "properties": {
                     "best_for": {
@@ -12309,7 +11469,7 @@
                   "additionalProperties": false
                 },
                 "basis": {
-                  "description": "Where the evidence comes from, in one sentence that readers see next to the status, with a verb and names: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.` With no number of its own: who does it. On an `idea`: who suggested it, and who disagrees. When products went different ways: how many went which. Write it from `proof` and `sources` once they are done, leave out what they do not say, keep the result itself in `summary`, and never remark on how good the evidence is. Up to 300 characters.",
+                  "description": "Where the evidence comes from, in one sentence that readers see next to the status, with a verb and names: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.` With no number of its own: who does it. On an `idea`: who suggested it. When products went different ways: how many went which. Write it from `proof` and `sources` once they are done, leave out what they do not say, keep the result itself in `summary`, and never remark on how good the evidence is. Up to 300 characters.",
                   "type": "string"
                 },
                 "why_it_works": {
@@ -12599,7 +11759,7 @@
                   "type": "object",
                   "properties": {
                     "prerequisites": {
-                      "description": "Optional tools, accounts, or permissions needed before step 1.",
+                      "description": "Optional. What nobody can start without, such as an account, a permission, or an audience, as a state readers can hold their own product against: `Steady traffic from search every month`, not a task such as `Do SEO first`.",
                       "type": [
                         "string",
                         "null"
@@ -12836,22 +11996,22 @@
                   ],
                   "additionalProperties": false
                 },
-                "conflicts": {
-                  "description": "Both sides of a disagreement that no result settles, such as a source that argues against an `idea`: what the idea says in `side_a`, the objection in `side_b`. A result that points the other way is a case in `proof`. `knowledge_status` stays as the cases show it.",
+                "objections": {
+                  "description": "Who argues against the playbook, and what they say, each with a quote. Only when a source holds someone who does. A result that points the other way is a case in `proof`, and for which products they are right goes in `content.at_a_glance`. `knowledge_status` stays as it is.",
                   "type": "array",
                   "items": {
                     "type": "object",
                     "properties": {
-                      "side_a": {
-                        "description": "First conflicting observation or source position.",
+                      "by": {
+                        "description": "Who says it: a person or a publication, with a few words on who they are where readers would not know.",
                         "type": "string"
                       },
-                      "side_b": {
-                        "description": "Opposing observation or source position.",
+                      "says": {
+                        "description": "What they say against it and why, in a sentence or two.",
                         "type": "string"
                       },
-                      "side_a_quotes": {
-                        "description": "Verbatim source quotes supporting `side_a`. Same fields as `content.proof[].quotes`.",
+                      "quotes": {
+                        "description": "Their own words. Required on `proven` entries. Same fields as `content.proof[].quotes`.",
                         "type": "array",
                         "items": {
                           "type": "object",
@@ -12875,42 +12035,11 @@
                           ],
                           "additionalProperties": false
                         }
-                      },
-                      "side_b_quotes": {
-                        "description": "Verbatim source quotes supporting `side_b`. Same fields as `content.proof[].quotes`.",
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "ref": {
-                              "type": "string",
-                              "minLength": 2,
-                              "maxLength": 16
-                            },
-                            "text": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "from_image": {
-                              "type": "boolean"
-                            }
-                          },
-                          "required": [
-                            "ref",
-                            "text"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "open_question": {
-                        "description": "Specific question or test needed to settle the conflict.",
-                        "type": "string"
                       }
                     },
                     "required": [
-                      "side_a",
-                      "side_b",
-                      "open_question"
+                      "by",
+                      "says"
                     ],
                     "additionalProperties": false
                   }
@@ -13018,17 +12147,16 @@
                         "type": "string"
                       },
                       "why": {
-                        "description": "How the linked playbook relates to this one.",
+                        "description": "How the linked playbook relates to this one. On an `alternative`, readers see it next to the title: how that way differs, and when it is the better pick.",
                         "type": "string"
                       },
                       "relation": {
-                        "description": "What the linked playbook is to this one, when one of these fits: `prerequisite` (do that one first), `next_step` (do it after this one), `same_source` (split from the same article), or `see_also` (worth reading with this one). On the other side of the link, `prerequisite` becomes `next_step`.",
+                        "description": "What the linked playbook is to this one, when one of these fits: `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). That one came earlier somewhere is no reason for `prerequisite`. Leave it out of any other link. The linked playbook gets the matching link back: `alternative` on both, `next_step` opposite `prerequisite`.",
                         "type": "string",
                         "enum": [
                           "prerequisite",
                           "next_step",
-                          "same_source",
-                          "see_also"
+                          "alternative"
                         ]
                       }
                     },
@@ -14191,7 +13319,7 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "Save a growth tactic or a checked claim as a private Quiet Winners playbook in a local file (`local_pb_<slug>`), or the user's own notes on one. Spends no credits and never deletes anything. `action` says what to do:\n- `create` with `title`, `summary`, `content`, and optional `my_notes`: a new private playbook.\n- `note` with `my_notes` and either `private_playbook_id` or `playbook_id`: notes kept alongside a playbook.\n\nTo edit, fork, roll back, or archive one, call `update_my_playbook`.\n\nAsk the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A `proven` playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. The others and `note` return their `url` directly.\n\nPick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. The body says what to do and, in `proof`, who tried it on what product; the user's details, examples, `first_test`, and `runs` go in `my_notes`.\n\nWrite in the user's language, like a builder sharing notes with a peer:\n- Draft every field natively, and write `title` from the finished body (never translate the source's title).\n- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.\n- State who did what and what happened. No line that only says the evidence is thin.\n- A `proven` `tactic` needs `proof` with either of those, or `my_notes.runs`; a `proven` `claim_check` resting on author claims alone needs 2. `why_it_works`, `skip_if`, and `examples` are optional.\n\nSaves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Several tactics from one URL return `same_source_playbooks`.",
+        "local_description": "Save a growth tactic or a checked claim as a private Quiet Winners playbook in a local file (`local_pb_<slug>`), or the user's own notes on one. Spends no credits and never deletes anything. `action` says what to do:\n- `create` with `title`, `summary`, `content`, and optional `my_notes`: a new private playbook.\n- `note` with `my_notes` and either `private_playbook_id` or `playbook_id`: notes kept alongside a playbook.\n\nTo edit, fork, roll back, or archive one, call `update_my_playbook`.\n\nAsk the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A `proven` playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. The others and `note` return their `url` directly.\n\nPick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. The body says what to do and, in `proof`, who tried it on what product; the user's details, examples, `first_test`, and `runs` go in `my_notes`.\n\nWrite in the user's language, like a builder sharing notes with a peer:\n- Draft every field natively, and write `title` from the finished body (never translate the source's title).\n- Ground `proof`, `comparison_table`, `why_it_works`, and `objections` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.\n- State who did what and what happened. No line that only says the evidence is thin.\n- A `proven` `tactic` needs `proof` with either of those, or `my_notes.runs`; a `proven` `claim_check` resting on author claims alone needs 2. `why_it_works`, `skip_if`, and `examples` are optional.\n\nSaves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Several tactics from one URL return `same_source_playbooks`.",
         "local_parameters": {
           "content.official_relations": "Not used on a self-hosted server: official playbooks live in the Quiet Winners cloud version.",
           "content.upstream": "Not used on a self-hosted server: official bases live in the Quiet Winners cloud version.",
@@ -14387,7 +13515,7 @@
                   "additionalProperties": false
                 },
                 "at_a_glance": {
-                  "description": "Which products it suits (`best_for`) and which it does not (optional `skip_if`): on a `tactic` your own judgment, which the page marks as one. See `content.at_a_glance` on `save_my_playbook`.",
+                  "description": "Which products it suits (`best_for`) and which it does not (optional `skip_if`): on a `tactic` your own judgment. See `content.at_a_glance` on `save_my_playbook`.",
                   "type": "object",
                   "properties": {
                     "best_for": {
@@ -14698,7 +13826,7 @@
                   "type": "object",
                   "properties": {
                     "prerequisites": {
-                      "description": "Optional tools, accounts, or permissions needed before step 1.",
+                      "description": "Optional. What nobody can start without, as a state, not a task: `Steady traffic from search every month`.",
                       "type": [
                         "string",
                         "null"
@@ -14935,22 +14063,22 @@
                   ],
                   "additionalProperties": false
                 },
-                "conflicts": {
-                  "description": "Both sides of a disagreement that no result settles, such as a source that argues against an `idea`: what the idea says in `side_a`, the objection in `side_b`. A result that points the other way is a case in `proof`. `knowledge_status` stays as the cases show it.",
+                "objections": {
+                  "description": "Who argues against the playbook, and what they say, each with a quote. A result that points the other way is a case in `proof`. See `content.objections` on `save_my_playbook`.",
                   "type": "array",
                   "items": {
                     "type": "object",
                     "properties": {
-                      "side_a": {
-                        "description": "Position A.",
+                      "by": {
+                        "description": "Who says it.",
                         "type": "string"
                       },
-                      "side_b": {
-                        "description": "Position B.",
+                      "says": {
+                        "description": "What they say against it and why.",
                         "type": "string"
                       },
-                      "side_a_quotes": {
-                        "description": "Quotes for `side_a`. Same fields as `content.proof[].quotes`.",
+                      "quotes": {
+                        "description": "Their own words. Same fields as `content.proof[].quotes`.",
                         "type": "array",
                         "items": {
                           "type": "object",
@@ -14974,42 +14102,11 @@
                           ],
                           "additionalProperties": false
                         }
-                      },
-                      "side_b_quotes": {
-                        "description": "Quotes for `side_b`. Same fields as `content.proof[].quotes`.",
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "ref": {
-                              "type": "string",
-                              "minLength": 2,
-                              "maxLength": 16
-                            },
-                            "text": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "from_image": {
-                              "type": "boolean"
-                            }
-                          },
-                          "required": [
-                            "ref",
-                            "text"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "open_question": {
-                        "description": "Specific question or test needed to resolve the conflict.",
-                        "type": "string"
                       }
                     },
                     "required": [
-                      "side_a",
-                      "side_b",
-                      "open_question"
+                      "by",
+                      "says"
                     ],
                     "additionalProperties": false
                   }
@@ -15117,17 +14214,16 @@
                         "type": "string"
                       },
                       "why": {
-                        "description": "Relation note.",
+                        "description": "How the linked playbook relates to this one. On an `alternative`, readers see it: how that way differs, and when it is the better pick.",
                         "type": "string"
                       },
                       "relation": {
-                        "description": "What the linked playbook is to this one, when one of these fits: `prerequisite` (do that one first), `next_step` (do it after this one), `same_source` (split from the same article), or `see_also` (worth reading with this one). On the other side of the link, `prerequisite` becomes `next_step`.",
+                        "description": "What the linked playbook is to this one, when one of these fits: `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). That one came earlier somewhere is no reason for `prerequisite`. Leave it out of any other link. The linked playbook gets the matching link back: `alternative` on both, `next_step` opposite `prerequisite`.",
                         "type": "string",
                         "enum": [
                           "prerequisite",
                           "next_step",
-                          "same_source",
-                          "see_also"
+                          "alternative"
                         ]
                       }
                     },
@@ -15831,7 +14927,7 @@
                   "additionalProperties": false
                 },
                 "set_prerequisites": {
-                  "description": "Optional replacement `prerequisites` string for `how_to`, or null to clear.",
+                  "description": "Optional replacement `prerequisites` for `how_to`, or null to clear. Same as `content.how_to.prerequisites`.",
                   "type": [
                     "string",
                     "null"
@@ -16283,19 +15379,19 @@
                   ],
                   "additionalProperties": false
                 },
-                "add_conflicts": {
-                  "description": "New conflict entries to append, such as a source that argues against an `idea` (`evolution_action` `REFINE`; it stays an idea). When a new source found something else, append its result to `proof` instead. Same fields as `content.conflicts`.",
+                "append_objections": {
+                  "description": "Someone new who argues against the playbook (`evolution_action` `REFINE`; the status stays as it is). When a new source found something else, append its result to `proof` instead. Same fields as `content.objections`.",
                   "type": "array",
                   "items": {
                     "type": "object",
                     "properties": {
-                      "side_a": {
+                      "by": {
                         "type": "string"
                       },
-                      "side_b": {
+                      "says": {
                         "type": "string"
                       },
-                      "side_a_quotes": {
+                      "quotes": {
                         "type": "array",
                         "items": {
                           "type": "object",
@@ -16319,57 +15415,31 @@
                           ],
                           "additionalProperties": false
                         }
-                      },
-                      "side_b_quotes": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "ref": {
-                              "type": "string",
-                              "minLength": 2,
-                              "maxLength": 16
-                            },
-                            "text": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "from_image": {
-                              "type": "boolean"
-                            }
-                          },
-                          "required": [
-                            "ref",
-                            "text"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "open_question": {
-                        "type": "string"
                       }
                     },
                     "required": [
-                      "side_a",
-                      "side_b",
-                      "open_question"
+                      "by",
+                      "says"
                     ],
                     "additionalProperties": false
                   }
                 },
-                "set_conflicts": {
-                  "description": "Replacement list of conflict entries (or empty array once settled). Same fields as `content.conflicts`.",
-                  "type": "array",
+                "set_objections": {
+                  "description": "Replacement list of objections, or null to clear. Same fields as `content.objections`.",
+                  "type": [
+                    "array",
+                    "null"
+                  ],
                   "items": {
                     "type": "object",
                     "properties": {
-                      "side_a": {
+                      "by": {
                         "type": "string"
                       },
-                      "side_b": {
+                      "says": {
                         "type": "string"
                       },
-                      "side_a_quotes": {
+                      "quotes": {
                         "type": "array",
                         "items": {
                           "type": "object",
@@ -16393,46 +15463,17 @@
                           ],
                           "additionalProperties": false
                         }
-                      },
-                      "side_b_quotes": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "ref": {
-                              "type": "string",
-                              "minLength": 2,
-                              "maxLength": 16
-                            },
-                            "text": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "from_image": {
-                              "type": "boolean"
-                            }
-                          },
-                          "required": [
-                            "ref",
-                            "text"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "open_question": {
-                        "type": "string"
                       }
                     },
                     "required": [
-                      "side_a",
-                      "side_b",
-                      "open_question"
+                      "by",
+                      "says"
                     ],
                     "additionalProperties": false
                   }
                 },
                 "append_related": {
-                  "description": "New related playbook links to append. Same fields as `content.related`. Naming a linked id again changes only its `relation`.",
+                  "description": "New related playbook links to append. Same fields as `content.related`. Naming a linked id again changes its `relation` and `why`.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -16448,8 +15489,7 @@
                         "enum": [
                           "prerequisite",
                           "next_step",
-                          "same_source",
-                          "see_also"
+                          "alternative"
                         ]
                       }
                     },
@@ -16477,8 +15517,7 @@
                         "enum": [
                           "prerequisite",
                           "next_step",
-                          "same_source",
-                          "see_also"
+                          "alternative"
                         ]
                       }
                     },
@@ -17990,7 +17029,7 @@
                   "additionalProperties": false
                 },
                 "set_at_a_glance": {
-                  "description": "Replacement `at_a_glance` object, or null to clear: which products the playbook suits and which it does not. On a tactic that is a judgment, which the page marks as one. It replaces both fields, so send `best_for` along with `skip_if`.",
+                  "description": "Replacement `at_a_glance` object, or null to clear: which products the playbook suits and which it does not. On a tactic that is a judgment. It replaces both fields, so send `best_for` along with `skip_if`.",
                   "type": [
                     "object",
                     "null"
@@ -18014,7 +17053,7 @@
                   "additionalProperties": false
                 },
                 "set_basis": {
-                  "description": "The sentence readers see next to the status, on where the evidence comes from: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.`; or who does it, or who suggested it and who disagrees; and, when products went different ways, how many went which. Write it when the draft has none, and again when a fix changes what it tells. Nothing on how good the evidence is.",
+                  "description": "The sentence readers see next to the status, on where the evidence comes from: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.`; or who does it, or who suggested it; and, when products went different ways, how many went which. Write it when the draft has none, and again when a fix changes what it tells. Nothing on how good the evidence is.",
                   "type": [
                     "string",
                     "null"
@@ -18408,7 +17447,7 @@
                   "additionalProperties": false
                 },
                 "set_prerequisites": {
-                  "description": "Optional replacement `prerequisites` string for `how_to`, or null to clear.",
+                  "description": "What nobody can start without, or null to clear. Written as a state, not a task: `Steady traffic from search every month`, not `Do SEO first`.",
                   "type": [
                     "string",
                     "null"
@@ -18799,81 +17838,84 @@
                   ],
                   "additionalProperties": false
                 },
-                "set_conflicts": {
-                  "description": "Replacement list of conflict entries (or empty array once settled).",
+                "set_objections": {
+                  "description": "Replacement list of who argues against the playbook, or null to clear.",
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "description": "Who says it.",
+                        "type": "string"
+                      },
+                      "says": {
+                        "description": "What they say against it and why.",
+                        "type": "string"
+                      },
+                      "quotes": {
+                        "description": "Their own words. Same fields as `patch.set_proof[].quotes`.",
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "ref": {
+                              "type": "string",
+                              "minLength": 2,
+                              "maxLength": 16
+                            },
+                            "text": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "from_image": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "ref",
+                            "text"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "says"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "append_related": {
+                  "description": "What a playbook this one already links to is to it, when both come from the article you are reading. Give the linked `id`; the other links stay as they are. Add no new links.",
                   "type": "array",
                   "items": {
                     "type": "object",
                     "properties": {
-                      "side_a": {
-                        "description": "Position A.",
+                      "id": {
+                        "description": "The linked playbook, as in `content.related`.",
                         "type": "string"
                       },
-                      "side_b": {
-                        "description": "Position B.",
+                      "why": {
+                        "description": "On an `alternative`: how that way differs, and when it is the better pick (readers see it). On the others: what the one needs from the other. It replaces the reason given before.",
                         "type": "string"
                       },
-                      "side_a_quotes": {
-                        "description": "Quotes for `side_a`. Same fields as `patch.set_proof[].quotes`.",
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "ref": {
-                              "type": "string",
-                              "minLength": 2,
-                              "maxLength": 16
-                            },
-                            "text": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "from_image": {
-                              "type": "boolean"
-                            }
-                          },
-                          "required": [
-                            "ref",
-                            "text"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "side_b_quotes": {
-                        "description": "Quotes for `side_b`. Same fields as `patch.set_proof[].quotes`.",
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "ref": {
-                              "type": "string",
-                              "minLength": 2,
-                              "maxLength": 16
-                            },
-                            "text": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "from_image": {
-                              "type": "boolean"
-                            }
-                          },
-                          "required": [
-                            "ref",
-                            "text"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "open_question": {
-                        "description": "Specific question or test needed to settle the conflict.",
-                        "type": "string"
+                      "relation": {
+                        "description": "`alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). That one came earlier is no reason for `prerequisite`.",
+                        "type": "string",
+                        "enum": [
+                          "prerequisite",
+                          "next_step",
+                          "alternative"
+                        ]
                       }
                     },
                     "required": [
-                      "side_a",
-                      "side_b",
-                      "open_question"
+                      "id",
+                      "why"
                     ],
                     "additionalProperties": false
                   }
@@ -19384,7 +18426,7 @@
                                 "type": "object",
                                 "additionalProperties": true
                               },
-                              "conflicts": {
+                              "objections": {
                                 "type": "array",
                                 "items": {
                                   "type": "object",

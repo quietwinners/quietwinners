@@ -12,7 +12,6 @@ import type {
   PlaybookTeamSizeCondition,
   PlaybookTimeToResultsCondition,
 } from "./playbook/types.js";
-import type { PlaybookEvidence } from "./playbook/evidence.js";
 import type { PlaybookLink } from "./playbook/seeAlso.js";
 import { stripCitationTags } from "./playbook/validate.js";
 
@@ -49,8 +48,6 @@ export interface StoredPrivatePlaybookSummary {
   links?: PlaybookLink[];
   /** Where the evidence comes from, in the sentence readers see. */
   basis?: string | null;
-  /** The facts behind the evidence. */
-  evidence?: PlaybookEvidence;
   /** Official playbook and version this private copy started from or was last aligned to. */
   upstream?: { playbook_id: string; version: number } | null;
   /** Judgments about official playbooks (replaces, disproves, duplicates), each against one official version. */
@@ -105,7 +102,6 @@ export interface PrivatePlaybookSearchHit {
   best_for: string | null;
   skip_if: string | null;
   basis: string | null;
-  evidence?: PlaybookEvidence;
   source_urls: string[];
   related_ids: string[];
   version_label: string;
@@ -309,7 +305,6 @@ export function toPrivatePlaybookSearchHit(
     | "bestFor"
     | "skipIf"
     | "basis"
-    | "evidence"
     | "sourceUrls"
     | "relatedIds"
     | "versionLabel"
@@ -329,7 +324,6 @@ export function toPrivatePlaybookSearchHit(
     best_for: item.bestFor,
     skip_if: item.skipIf,
     basis: item.basis ?? null,
-    ...(item.evidence ? { evidence: item.evidence } : {}),
     source_urls: [...item.sourceUrls],
     related_ids: [...item.relatedIds],
     version_label: item.versionLabel,

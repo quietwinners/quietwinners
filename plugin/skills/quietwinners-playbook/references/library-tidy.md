@@ -10,7 +10,7 @@ Use this when the user asks to tidy up, merge, or go through their playbooks. It
 
 ## 2. Find what belongs together
 
-Look for groups by title and summary, then open every entry of a group in full before deciding. For each pair ask: is it the same move? Could a builder do both at the same time? If so, does one change how the other is used?
+Look for groups by title and summary, then open every entry of a group in full before deciding. For each pair, ask the questions under "What one entry is to another" in [playbook-rubric.md](playbook-rubric.md) §2, in that order.
 
 Go by what the entries have people do and why that works, more than by how they are worded. The cases with their `product`, `why_it_works`, `best_for` and `skip_if` tell you:
 
@@ -25,7 +25,7 @@ An entry with no `basis` in the list, unless it is a quick idea of the user's ow
 | The same move, saved twice, often in two languages | Keep the entry with the strongest evidence and add what the others have: cases with their sources, steps and cautions it lacks (`evolve`, `REINFORCE`, `addition`). Mark the others replaced by it (`SUPERSEDE`, with `patch.set_superseded.by` naming the one you kept) |
 | The same move with different results, on different products | The same: every result stays, with its `product` and its own `outcome` |
 | Ways that cannot be done at the same time | Turn one entry into a playbook about that choice ([choice-playbooks.md](choice-playbooks.md)), move the cases of the others into it, and mark those replaced by it |
-| Different moves, where one changes how the other is used | Link them both ways in `related` |
+| Different moves with a tie between them: both do the same job, one needs the other, or one changes how the other is used | Link them both ways, with the `relation` those questions give |
 | An entry a platform rule or a newer entry has overtaken | Correct it, or mark it replaced and say by what |
 | Only the tag in common | Leave them alone |
 
@@ -36,7 +36,11 @@ An entry with no `basis` in the list, unless it is a quick idea of the user's ow
 
 ## 3. One table, one yes
 
-Show one table in the user's chat language, a row per group: what the entries say, what you would do, and what will be left. Link the titles, and leave out ids, statuses and tool names. Say how many entries stay as they are. Then wait: they may strike a row or change one. Their yes covers every row it names.
+Show one table in the user's chat language, a row per group: what the entries say, what you would do, and what will be left. Link the titles, and leave out ids, statuses and tool names. Say how many entries stay as they are.
+
+Where the tag covers a job with stages, put the rows under them, in the order a builder gets to them, and name the entries that stay as they are under their stage too. For entries on paywalls: `1. When people see it`, `2. What it offers`, `3. Winning back those who said no`. The stages are for this table only: save them nowhere. Leave them out when the entries do not fall into any, as happens in a library of a few dozen.
+
+Then wait: they may strike a row or change one. Their yes covers every row it names.
 
 ## 4. Do it group by group
 

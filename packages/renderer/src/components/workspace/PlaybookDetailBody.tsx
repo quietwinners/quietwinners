@@ -1,6 +1,6 @@
 // Single playbook page in three layers: an overview band that answers "is this for me", the body
-// (how to do it, or the evidence when the entry corrects a belief, plus any conflicting findings
-// and the user's own project notes), and a closing part with related playbooks and sources.
+// (how to do it, or the evidence when the entry corrects a belief, plus who disagrees and the
+// user's own project notes), and a closing part with related playbooks and sources.
 // Fields that only help an AI assistant or a list filter (budget and cadence, history) stay hidden;
 // draft notes stand in for the body only until it is written.
 
@@ -10,12 +10,12 @@ import {
   type PlaybookClaimVerdictRecord,
   type PlaybookComparisonTable,
   type PlaybookConditions,
-  type PlaybookConflict,
   type PlaybookContent,
   type PlaybookExampleArtifact,
   type PlaybookFirstTest,
   type PlaybookFlowStep,
   type PlaybookLinkRelation,
+  type PlaybookObjection,
   type PlaybookOption,
   type PlaybookPersonalRun,
   type PlaybookProofItem,
@@ -47,7 +47,6 @@ import {
 } from "./PlaybookCitedText.js";
 import {
   ComparisonTable,
-  ConflictList,
   EvidenceList,
   type FactItem,
   FactGrid,
@@ -55,6 +54,7 @@ import {
   type Formatters,
   hasComparisonRows,
   MyNoteCard,
+  ObjectionList,
   type PlaybookDisplayRun,
   PlaybookLinks,
   ProjectMark,
@@ -69,6 +69,9 @@ import {
 } from "./PlaybookDetailParts.js";
 import { PlaybookStatsPanel } from "./PlaybookStatsPanel.js";
 import { joinClasses, WorkspaceMarkdown } from "./WorkspacePrimitives.js";
+
+/** The overview stays short: it names no more ways to do the same job than this, and the rest go with the related ones. */
+const OVERVIEW_ALTERNATIVES = 3;
 
 export function PlaybookDetailBody({
   playbook,
@@ -183,22 +186,6 @@ export function PlaybookDetailBody({
 
   const fact = (key: string, label: string, text: string): FactItem | null =>
     text ? { key, label: t(label), value: cited(text, `fact-${key}`) } : null;
-  // Which products it suits is the author's judgment, not something the evidence shows: said once, below both.
-  const suits = asTrimmedText(glance?.best_for);
-  const suitsNot = asTrimmedText(glance?.skip_if);
-  const fitFact = (key: string, label: string, text: string, last: boolean): FactItem | null =>
-    text
-      ? {
-          key,
-          label: t(label),
-          value: (
-            <>
-              {cited(text, `fact-${key}`)}
-              {last ? <p className="qw-pb-fit-note">{t("workspace.playbooks.atAGlance.note")}</p> : null}
-            </>
-          ),
-        }
-      : null;
   const horizon = asTrimmedText(conditions?.time_to_results);
   // How far it is proven, and the entry's own sentence on where that comes from: never one that would fit
   // any entry of its status. A superseded playbook says so in its own banner.
@@ -225,22 +212,22 @@ export function PlaybookDetailBody({
         fact("reality", "workspace.playbooks.facts.reality", asTrimmedText(claim?.reasoning)),
       ]
     : [
-        fitFact("best-for", "workspace.playbooks.atAGlance.bestFor", suits, !suitsNot),
-        fitFact("skip-if", "workspace.playbooks.atAGlance.skipIf", suitsNot, true),
-        fact(
-          "time",
-          "workspace.playbooks.facts.time",
-          resolveEnumLabel(messages, t, "workspace.playbooks.timeRange", horizon),
-        ),
+        fact("best-for", "workspace.playbooks.atAGlance.bestFor", asTrimmedText(glance?.best_for)),
+        fact("skip-if", "workspace.playbooks.atAGlance.skipIf", asTrimmedText(glance?.skip_if)),
       ];
+  const timeFact = isClaim
+    ? null
+    : fact(
+        "time",
+        "workspace.playbooks.facts.time",
+        resolveEnumLabel(messages, t, "workspace.playbooks.timeRange", horizon),
+      );
   const examples = detail?.examples ?? [];
   const table = record<PlaybookComparisonTable>(content?.comparison_table);
   const stats = playbook.latestStats ?? null;
   const reasons = asTextList(content?.why_it_works);
   const flow = records<PlaybookFlowStep>(content?.flow).filter((step) => asTrimmedText(step.label));
-  const conflicts = records<PlaybookConflict>(content?.conflicts).filter(
-    (item) => asTrimmedText(item.side_a) || asTrimmedText(item.side_b),
-  );
+  const objections = records<PlaybookObjection>(content?.objections).filter((item) => asTrimmedText(item.says));
   // On a tactic the table compares options; on a claim check it is part of the evidence.
   const hasEvidence = Boolean(proof.length || examples.length || stats || (isClaim && table));
   const tableHeading =
@@ -378,23 +365,29 @@ export function PlaybookDetailBody({
   const replacement = relatedItem(asTrimmedText(superseded?.by));
   const related = records<PlaybookContent["related"][number]>(content?.related).flatMap((item) => {
     const resolved = relatedItem(asTrimmedText(item.id));
-    return resolved ? [{ ...resolved, relation: item.relation }] : [];
+    // How another way differs is what a reader picks it by, so that one says why it is linked
+    const why = item.relation === "alternative" ? plainPlaybookText(asTrimmedText(item.why)) : "";
+    return resolved ? [{ ...resolved, relation: item.relation, why }] : [];
   });
-  // What to do before this playbook and after it changes how to use it, so it goes ahead of the text.
-  const linkFact = (relation: PlaybookLinkRelation, key: string, label: string): FactItem[] => {
-    const items = related.filter((item) => item.relation === relation);
-    if (items.length === 0) return [];
-    return [{ key, label: t(label), value: <PlaybookLinks items={items} /> }];
-  };
+  const linkedAs = (relation: PlaybookLinkRelation) => related.filter((item) => item.relation === relation);
+  const linkFact = (key: string, label: string, items: typeof related): FactItem | null =>
+    items.length > 0 ? { key, label: t(label), value: <PlaybookLinks items={items} /> } : null;
+  // What to do instead of this playbook, before it and after it: a reader needs to know ahead of the text.
+  const [instead, first, next] = [
+    linkedAs("alternative").slice(0, OVERVIEW_ALTERNATIVES),
+    linkedAs("prerequisite"),
+    linkedAs("next_step"),
+  ];
   const facts = [
     ...overviewFacts,
+    linkFact("alternatives", "workspace.playbooks.facts.alternatives", instead),
+    timeFact,
     evidenceFact,
-    ...linkFact("prerequisite", "do-first", "workspace.playbooks.facts.doFirst"),
-    ...linkFact("next_step", "do-next", "workspace.playbooks.facts.doNext"),
+    linkFact("do-first", "workspace.playbooks.facts.doFirst", first),
+    linkFact("do-next", "workspace.playbooks.facts.doNext", next),
   ].filter((item): item is FactItem => item !== null);
-  const alsoRelated = related.filter(
-    (item) => item.relation !== "prerequisite" && item.relation !== "next_step",
-  );
+  const inOverview = new Set([...instead, ...first, ...next]);
+  const alsoRelated = related.filter((item) => !inOverview.has(item));
 
   const evidence = hasEvidence ? (
     <>
@@ -561,11 +554,11 @@ export function PlaybookDetailBody({
             </>
           )}
 
-          {conflicts.length > 0
+          {objections.length > 0
             ? section(
-                "conflicts",
-                t("workspace.playbooks.secConflicts"),
-                <ConflictList conflicts={conflicts} cite={cite} />,
+                "objections",
+                t("workspace.playbooks.secObjections"),
+                <ObjectionList objections={objections} cite={cite} />,
               )
             : null}
 

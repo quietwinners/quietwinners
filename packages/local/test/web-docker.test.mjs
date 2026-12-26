@@ -1197,7 +1197,6 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
               note: "Single SaaS checkout funnel with seasonal traffic variation.",
             },
           ],
-          conflicts: [],
           related: [],
           history: [{ at: "2026-12-12", action: "NEW", summary: "Created structured pricing tactic." }],
         },

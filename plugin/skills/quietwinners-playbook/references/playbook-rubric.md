@@ -58,10 +58,26 @@ Extract every independent tactic the source supports; never pad.
    - If all three answers are yes, save them as separate playbooks.
    - Keep changes that ship together and are measured together in one playbook (such as several changes bundled into a single test), and never split sequential sub-steps of one tactic. Merge candidates that would give the reader the same advice (such as one belief told from two sides).
    - Put only the cases and numbers that prove that entry's own move in each playbook — never pile another tactic's evidence into it.
-   - Link entries split from the same source in `related` rather than merging them into one broad entry.
+   - Link entries split from the same source in `related` rather than merging them into one broad entry (what goes in `relation` is below).
    - *Example*: if a checkout study separately tests guest checkout, removing optional form fields, and showing total cost before checkout, save three playbooks, each with its own test numbers, linked in `related`.
 3. Fold a passing mention into a parent tactic, save it as an `idea`, or skip it.
 4. Check existing playbooks first and route matches to `update_my_playbook`.
+
+### What one entry is to another
+
+Ask in this order, and stop at the first yes:
+
+| Ask | If so |
+|---|---|
+| Is it the same move? | One entry |
+| Can one product do only one of the two? | One entry with both in `options` ([choice-playbooks.md](choice-playbooks.md)) |
+| Do both do the same job, each on its own? | Link them both ways as `alternative`. Each `why` says how the other way differs and when it is the better pick: readers see it next to the title |
+| Can B not be done without A, or does it not work without it? | On B, link A as `prerequisite`; on A, link B as `next_step` |
+| Does one change how the other is used, or do both come from one source? | Link them with no `relation` |
+
+- **Another way to do the job** shows readers a choice they did not think of. `Show a streak counter` and `Email players who stayed away for a week` both bring players back, and a game can do both. On the first, the `why` of the second is `Reaches players who no longer open the game, if you have their email address`. When there is no such entry, link none.
+- **Earlier is not the same as needed.** A company that did A and, two years later, B says nothing about the two. Mark it when the source says that B only worked because of A, or when the steps of B start from what A brings about: a referral offer in the monthly report takes a report that people open.
+- **Who marks it**: whoever saves an article marks the entries split from it, and the reviewer adds what is missing with the article open ([reviewer-brief.md](reviewer-brief.md)). Links across articles are marked when a tag is tidied ([library-tidy.md](library-tidy.md)).
 
 ### How far is it proven?
 
@@ -110,21 +126,21 @@ Write as an experienced builder sharing practical notes with a peer who never sa
 |---|---|
 | `title` | Standalone, reusable title drafted freshly from this language's body: one move (with scope, purpose, or boundary when helpful), or the targeted truth on a `claim_check`. Like `summary`, it reaches no further than the cases or, without one, than what the source argues for |
 | `summary` | Method and one observed result taken from `proof` (or `my_notes.runs`), or, when none is known, the method and who does it; when cases ended differently, both results, each with its product; on a `claim_check`, what to look at or do instead |
-| `at_a_glance` | `best_for` (required, one sentence): the products and the situation the move suits. `skip_if`: the products it does nothing for or works against, and what happens there, only when there are such products. Both are your own judgment, which the page marks as one, and may reach further than the cases ([basis-and-fit.md](basis-and-fit.md), with a list of what goes where) |
+| `at_a_glance` | `best_for` (required, one sentence): the products and the situation the move suits. `skip_if`: the products it does nothing for or works against, and what happens there, only when there are such products. Both are your own judgment and may reach further than the cases ([basis-and-fit.md](basis-and-fit.md), with a list of what goes where) |
 | `basis` | Where the evidence comes from, in one sentence that readers see next to the status ([basis-and-fit.md](basis-and-fit.md)) |
 | `options` | Only on a playbook about one choice: the ways that cannot be done at the same time ([choice-playbooks.md](choice-playbooks.md)) |
 | `proof` | What happened on real sites, studies, or platform rules (`reference` when no result was reported), with `product` (what the product is, in a few words, when the source says), `quotes`, optional `when` (if the event date differs from `published_at`), and, for the few cases that need one, a `caveat` (see below) |
 | `claim_verdict` | `claim_check` only: `statement` (the common belief), `verdict`, `reasoning` (using only facts backed by `proof` or `comparison_table`), and optional `exceptions` (only when stated in the source) |
-| `how_to` | Optional `prerequisites` (only what nobody can start without, such as a specific tool, account, or permission) and ordered `steps` (one step if one suffices; optional `caution` and optional `examples`) |
+| `how_to` | Optional `prerequisites` (only what nobody can start without, such as a specific tool, a permission, or an audience, told as a state, not a task) and ordered `steps` (one step if one suffices; optional `caution` and optional `examples`) |
 | `why_it_works` | Optional; include only when the source explains why, paired with verbatim `why_it_works_quotes`. What you work out yourself shows only in `best_for` and `skip_if` |
-| `comparison_table` | Use it whenever one case, main or supporting, holds three or more pairs of numbers (before and after, version A and B, a site and its industry average; prices and terms count) or compares three or more options on two or more metrics: readers compare those far faster in a table than in a sentence. One table per entry, the longer list in rows. `summary`, `takeaway`, and `caveat` then name only the headline pair; every other number stays in the table. Skip it for one or two pairs, or for lifts with no baseline, except on a playbook about a choice, where each product with a result gets a row |
-| `conflicts` | Both sides of a disagreement that no result settles, with `side_a_quotes` and `side_b_quotes`, such as a source that argues against an `idea`. A result that points the other way is a case in `proof` |
+| `comparison_table` | Use it only when one case, main or supporting, holds three or more pairs of numbers (before and after, version A and B, a site and its industry average; prices and terms count) or compares three or more options on two or more metrics: readers compare those far faster in a table than in a sentence. One table per entry, the longer list in rows. `summary`, `takeaway`, and `caveat` then name only the headline pair; every other number stays in the table. Skip it for one or two pairs, for lifts with no baseline, and for setting several cases side by side |
+| `objections` | Who argues against the playbook, and what they say, each with their own words in `quotes`. A result that points the other way is a case in `proof` |
 | `sources[].note` | AI-facing provenance notes only (such as commercial interest, a login wall, or how reliable the source is); never shown on the page |
 | `my_notes` | Separate personal layer (never in the body): project-tailored `step_notes`, user-product examples, `first_test`, and first-party `runs` |
 
 ### Quotes and links
 
-- Attach verbatim `quotes` (`{ ref, text, from_image? }`) directly on every field that states outside-source facts: `proof[].quotes`, `why_it_works_quotes`, `comparison_table.quotes`, and `conflicts[].side_a_quotes` / `side_b_quotes`.
+- Attach verbatim `quotes` (`{ ref, text, from_image? }`) directly on every field that states outside-source facts: `proof[].quotes`, `why_it_works_quotes`, `comparison_table.quotes`, and `objections[].quotes`.
 - Copy one continuous sentence per quote, in the source's original language, only as long as needed. Never join passages with "...", quote each list item separately, and keep the punctuation exactly as it appears. A standalone line of data (such as "Click-through rate: 2.4%") counts as a quote. If your page-reading tool caps verbatim quotes shorter, split into multiple quote entries instead of paraphrasing.
 - **Exact source URL match**: every quote's `ref` must point to the exact source page where that verbatim sentence actually appears. Never copy a sentence from a retelling, roundup, or saved transcript and point `ref` to a different product or homepage URL — either cite the retelling page (as an `author_claim`) or, when the original page cannot be fetched, pass the exact source passages to the reviewer.
 - **Quote public pages only.** What Site Research or a report says is our own wording: state the fact in `takeaway` and name `site_research` or `official_report` in `data_sources`, with no quote and no entry in `sources`. The page links the case to the report on that site.
@@ -181,6 +197,7 @@ Write like a teammate, not a marketing deck:
 | **Proof** | `Team reported v3-v5 ran with a 7-day trial and 11% conversion. Later v7 switched to annual-only.` | `In its public write-up, Northwind, a habit-tracking app, reported 11% trial-to-paid conversion when offering trials on both monthly and annual plans. After limiting trials to the annual plan, conversion reached 15% and revenue per 100 installs rose 38%.` *(with verbatim `quotes`)* |
 | **Numbers that line up** | **Takeaway:** `Completion went from 48% to 57%, time to pay from 190 to 125 seconds, and refunds from 6% to 4%.` | **Takeaway:** `Example Shop, an online store, merged checkout into one page and completion rose from 48% to 57%.` / **`comparison_table`:** one row per metric under `Metric`, `Three pages`, `One page` |
 | **Step** | **Title:** `Add a pre-billing notification trigger` / **Detail:** `Send users an automated notification trigger before their free trial ends so they know a charge is coming.` | **Title:** `Email trial users before their first charge` / **Detail:** *(omit — title says it all)* / **Caution:** `Link directly to one-click cancellation; burying the cancel link triggers chargebacks instead of saving renewals.` |
+| **Prerequisites** | `Do SEO first` *(a task: readers cannot tell whether theirs is done)* | `Steady traffic from search every month` |
 | **Example** | `snippet`: `"Hi {{name}}, your [Product] trial ends in [X] days. Click here to manage [plan]."` | `compare` — **Bad:** `"Your trial is ending soon. Upgrade today to keep enjoying all Pro features."` / **Good:** `"Your PulseMail trial ends Friday, and we will charge $29 for the annual plan then. Keep using it to stay on, or cancel in two clicks here."` |
 
 ### Field notes
@@ -330,7 +347,7 @@ Set the source aside and read the draft in the target language as a peer seeing 
 
 Then open the source again for the last check:
 
-6. **True to the source**: Check every claim and number in `title`, `summary`, `proof`, `why_it_works`, `comparison_table`, `conflicts`, `claim_verdict`, and any figures or rules in `how_to.steps` and `caution` against verbatim `quotes` copied directly from the page rather than recalled (for a case that rests on Site Research or a report, against that). If the page does not say it, remove it or omit the field. (Practical traps that prevent real loss may be written in `caution` from general experience without a source quote, but any number, limit, or claim attributed to the source or platform must come from a platform rule or a quote in `proof`.) Then check each quote against the prose beside it:
+6. **True to the source**: Check every claim and number in `title`, `summary`, `proof`, `why_it_works`, `comparison_table`, `objections`, `claim_verdict`, and any figures or rules in `how_to.steps` and `caution` against verbatim `quotes` copied directly from the page rather than recalled (for a case that rests on Site Research or a report, against that). If the page does not say it, remove it or omit the field. (Practical traps that prevent real loss may be written in `caution` from general experience without a source quote, but any number, limit, or claim attributed to the source or platform must come from a platform rule or a quote in `proof`.) Then check each quote against the prose beside it:
    - a percentage keeps what it is a share of: `18% of shoppers surveyed have abandoned an order over X` is not `18% of abandoned orders come from X`, and figures from two different counts are never nested in each other;
    - `title` and `summary` reach no further than the cases or, without a case, than what the source argues for, and each case says what product it was when the source does;
    - `basis` names the same products as the cases, with the way each was measured and the year;

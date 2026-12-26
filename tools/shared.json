@@ -571,22 +571,17 @@
       "required": ["statement", "verdict", "reasoning"],
       "additionalProperties": false
     },
-    "playbook_conflict": {
+    "playbook_objection": {
       "type": "object",
       "properties": {
-        "side_a": { "type": "string" },
-        "side_b": { "type": "string" },
-        "side_a_quotes": {
+        "by": { "type": "string" },
+        "says": { "type": "string" },
+        "quotes": {
           "type": "array",
           "items": { "$ref": "#/$defs/playbook_quote" }
-        },
-        "side_b_quotes": {
-          "type": "array",
-          "items": { "$ref": "#/$defs/playbook_quote" }
-        },
-        "open_question": { "type": "string" }
+        }
       },
-      "required": ["side_a", "side_b", "open_question"],
+      "required": ["by", "says"],
       "additionalProperties": false
     },
     "playbook_superseded": {
@@ -625,7 +620,7 @@
     },
     "playbook_link_relation": {
       "type": "string",
-      "enum": ["prerequisite", "next_step", "same_source", "see_also"]
+      "enum": ["prerequisite", "next_step", "alternative"]
     },
     "playbook_related_link": {
       "type": "object",
@@ -704,9 +699,9 @@
           "items": { "$ref": "#/$defs/playbook_source" }
         },
         "claim_verdict": { "$ref": "#/$defs/playbook_claim_verdict_record" },
-        "conflicts": {
+        "objections": {
           "type": "array",
-          "items": { "$ref": "#/$defs/playbook_conflict" }
+          "items": { "$ref": "#/$defs/playbook_objection" }
         },
         "superseded": { "$ref": "#/$defs/playbook_superseded" },
         "upstream": { "type": ["object", "null"], "properties": { "playbook_id": { "$ref": "#/$defs/playbook_id" }, "version": { "type": "integer", "minimum": 1 } }, "required": ["playbook_id", "version"], "additionalProperties": false },
@@ -787,7 +782,7 @@
           "type": "object",
           "additionalProperties": true
         },
-        "conflicts": {
+        "objections": {
           "type": "array",
           "items": { "type": "object", "additionalProperties": true }
         },
@@ -972,8 +967,8 @@
           "required": ["statement", "verdict", "reasoning"],
           "additionalProperties": false
         },
-        "add_conflicts": { "type": "array", "items": { "$ref": "#/$defs/playbook_conflict" } },
-        "set_conflicts": { "type": "array", "items": { "$ref": "#/$defs/playbook_conflict" } },
+        "append_objections": { "type": "array", "items": { "$ref": "#/$defs/playbook_objection" } },
+        "set_objections": { "type": ["array", "null"], "items": { "$ref": "#/$defs/playbook_objection" } },
         "append_related": { "type": "array", "items": { "$ref": "#/$defs/playbook_related_link" } },
         "set_related": { "type": "array", "items": { "$ref": "#/$defs/playbook_related_link" } },
         "set_superseded": {
@@ -1026,56 +1021,6 @@
         "relation": { "$ref": "#/$defs/playbook_link_relation" }
       },
       "required": ["id", "title"],
-      "additionalProperties": false
-    },
-    "playbook_evidence_voice": {
-      "type": "object",
-      "properties": {
-        "author": { "type": "string" },
-        "publisher": { "type": "string" }
-      },
-      "required": ["author", "publisher"],
-      "additionalProperties": false
-    },
-    "playbook_evidence": {
-      "type": "object",
-      "properties": {
-        "level": { "type": "string", "enum": ["idea", "has_cases", "proven"] },
-        "cases": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "subject": { "type": "string" },
-              "product": { "type": "string" },
-              "outcome": { "$ref": "#/$defs/playbook_proof_outcome" },
-              "origin": { "$ref": "#/$defs/playbook_data_origin" },
-              "year": { "type": "integer" },
-              "has_figure": { "type": "boolean" },
-              "option": { "type": "string" }
-            },
-            "required": ["subject"],
-            "additionalProperties": false
-          }
-        },
-        "case_count": { "type": "integer", "minimum": 1 },
-        "outcomes": {
-          "type": "object",
-          "properties": {
-            "positive": { "type": "integer", "minimum": 1 },
-            "mixed": { "type": "integer", "minimum": 1 },
-            "cautionary": { "type": "integer", "minimum": 1 },
-            "reference": { "type": "integer", "minimum": 1 }
-          },
-          "additionalProperties": false
-        },
-        "proposed_by": { "type": "array", "items": { "$ref": "#/$defs/playbook_evidence_voice" } },
-        "proposed_count": { "type": "integer", "minimum": 1 },
-        "opposed_by": { "type": "array", "items": { "$ref": "#/$defs/playbook_evidence_voice" } },
-        "opposed_count": { "type": "integer", "minimum": 1 },
-        "from_owner": { "type": "boolean" }
-      },
-      "required": ["level"],
       "additionalProperties": false
     },
     "playbook_related_summary": {
@@ -1190,7 +1135,6 @@
         "best_for": { "type": ["string", "null"] },
         "skip_if": { "type": ["string", "null"] },
         "basis": { "type": ["string", "null"] },
-        "evidence": { "$ref": "#/$defs/playbook_evidence" },
         "applies_to": { "$ref": "#/$defs/playbook_applies_to" },
         "source_urls": { "type": "array", "items": { "type": "string" } },
         "related_ids": { "type": "array", "items": { "type": "string" } },
@@ -1233,7 +1177,6 @@
         "best_for": { "type": ["string", "null"] },
         "skip_if": { "type": ["string", "null"] },
         "basis": { "type": ["string", "null"] },
-        "evidence": { "$ref": "#/$defs/playbook_evidence" },
         "applies_to": { "$ref": "#/$defs/playbook_applies_to" },
         "source_urls": { "type": "array", "items": { "type": "string" } },
         "related_ids": { "type": "array", "items": { "type": "string" } },
@@ -1294,7 +1237,6 @@
         "best_for": { "type": ["string", "null"] },
         "skip_if": { "type": ["string", "null"] },
         "basis": { "type": ["string", "null"] },
-        "evidence": { "$ref": "#/$defs/playbook_evidence" },
         "source_urls": { "type": "array", "items": { "type": "string" } },
         "related_ids": { "type": "array", "items": { "type": "string" } },
         "see_also": { "type": "array", "items": { "$ref": "#/$defs/playbook_see_also" } },

@@ -1498,7 +1498,7 @@ test("PlaybookCardView handles malformed hand-edited v3 fields, unknown enums, a
       by: { bad: 1 },
       reason: { nested: "bad" },
     },
-    conflicts: [{ side_a: 1, side_b: { bad: 1 }, open_question: "Still open?" }],
+    objections: [{ by: 1, says: "Still here?", quotes: [{ ref: { bad: 1 } }] }, { by: "Ben", says: { bad: 1 } }, "Ben"],
     related: [{ id: "pb_other", why: { bad: 1 } }],
     history: [{ at: 20261213, action: { nested: 1 }, summary: ["not-string"] }],
   };

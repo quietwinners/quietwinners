@@ -52,7 +52,6 @@ const tactic = (over = {}) => ({
   proof: [CASE],
   how_to: { steps: [{ title: "Open the first round without an account" }] },
   sources: [],
-  conflicts: [],
   related: [],
   history: [{ at: "2026-12-20", action: "NEW", summary: "Saved." }],
   ...over,

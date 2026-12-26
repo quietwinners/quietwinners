@@ -488,7 +488,6 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
             note: "Established domain authority.",
           },
         ],
-        conflicts: [],
         related: [{ id: "local_pb_annual-toggle", why: "Runs after this one" }],
         history: [{ at: "2026-12-01", action: "NEW", summary: "Initial distillation." }],
       };

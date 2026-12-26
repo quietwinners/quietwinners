@@ -89,7 +89,6 @@ function samplePlaybookContent(overrides = {}) {
         note: "Drafting provenance note from previous session",
       },
     ],
-    conflicts: [],
     related: [],
     history: [{ at: "2026-12-20", action: "NEW", summary: "Initial draft entry" }],
     ...overrides,
@@ -846,7 +845,7 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     assert.match(PLAYBOOK_REVIEW_CHECKLIST.method.join(" "), /filled in when the draft lacks them: a case's product.*and basis\./i);
     // Which products a tactic suits is a judgment (q1): it stays though no source says it, unless it goes against
     // one, and gains what is plainly missing, but never a line for the sake of having one.
-    assert.match(promptOf("q1"), /best_for and skip_if are a judgment, not evidence.*never take a point out or weaken it because no source says it.*go against the source or a case.*as something a product did.*plainly turns around.*Add it.*Take out a line that would fit any playbook, and add none/i);
+    assert.match(promptOf("q1"), /best_for and skip_if are a judgment, not evidence.*never take a point out or weaken it because no source says it.*go against the source or a case.*as something a product did.*plainly turns around.*Add it.*Take out a line that would fit any playbook or only turns best_for around, and add none/i);
     assert.doesNotMatch(promptOf("q1"), /the summary, or best_for reach/i);
     assert.match(reviewerBriefMd, /go over `best_for` and `skip_if` as part of `q1`.*never take a point out or weaken it because no source says it/i);
     assert.match(reviewerBriefMd, /take out a line that would fit any playbook.*never add one for the sake of having it/i);

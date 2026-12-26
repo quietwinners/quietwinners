@@ -763,7 +763,7 @@ Search Quiet Winners founder playbooks in three steps: browse live tags (`mode` 
 
 Pass the user's `language` on every call. Call `mode` `catalog` first to see live two-level tags, groups, counts, and notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, and `query` (or `project_id` / `context_override` for project-matched picks); page with `cursor` and `limit`.
 
-In `list` mode, returns `catalog_size`, `total`, `next_cursor` while there is more, and compact summaries (`playbook_id`, `url`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `basis`, `evidence`, `rising_sites_count`, `is_sample`, `fit_reason`, `version_label`, `updated_at`, `see_also`, `requires_membership`) so you can pick 1 to 5 for `get_playbook`. `see_also` names up to 3 linked ones that may change the pick. `knowledge_status` says how far one is proven: `idea` (reasoned out), `has_cases` (real sites do it), or `proven` (it has a result of its own). `basis` says who tried it, on what product, how it was measured and when, or who suggested it (else see `evidence`). `best_for` and `skip_if` are a judgment of whom it suits. To recommend one, read it with `get_playbook`, link its title to its `url`, and give its `basis`, whether it suits this user and why, and what to try first. Free samples (`is_sample` true) open on any tier; other hosted bodies need Pro or Max (`MEMBERSHIP_REQUIRED`). With `include_private` true, also returns `private_playbooks` metadata only for local selection and never sends private playbook body content to external models; call `get_my_playbooks` for full bodies. Signed-in rows also include `my_version` and `invalidated_for_me`: open their version instead and skip invalidated ones.
+In `list` mode, returns `catalog_size`, `total`, `next_cursor` while there is more, and compact summaries (`playbook_id`, `url`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `basis`, `rising_sites_count`, `is_sample`, `fit_reason`, `version_label`, `updated_at`, `see_also`, `requires_membership`) so you can pick 1 to 5 for `get_playbook`. `see_also` names up to 3 linked ones that may change the pick. `knowledge_status` says how far one is proven: `idea` (reasoned out), `has_cases` (real sites do it), or `proven` (it has a result of its own). `basis` says who tried it, on what product, how it was measured and when, or who suggested it. `best_for` and `skip_if` are a judgment of whom it suits. To recommend one, read it with `get_playbook`, link its title to its `url`, and give its `basis`, whether it suits this user and why, and what to try first. Free samples (`is_sample` true) open on any tier; other hosted bodies need Pro or Max (`MEMBERSHIP_REQUIRED`). With `include_private` true, also returns `private_playbooks` metadata only for local selection and never sends private playbook body content to external models; call `get_my_playbooks` for full bodies. Signed-in rows also include `my_version` and `invalidated_for_me`: open their version instead and skip invalidated ones.
 
 On a self-hosted server the description reads:
 
@@ -771,7 +771,7 @@ Search the user's own Quiet Winners playbooks on this self-hosted server (YAML o
 
 Call `mode` `list` with `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), and `query` (or `project_id` / `context_override`); page with `cursor` and `limit`. The official tag catalog (`catalog`), topic overviews (`summary`), and official library live in the Quiet Winners cloud version; here those modes return no entries plus `local_guidance`.
 
-In `list` mode, returns `total`, `next_cursor` while there is more, compact summaries (`playbook_id`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `basis`, `evidence`, `version_label`, `updated_at`, `see_also`), and `local_guidance`; call `get_playbook` with a returned `playbook_id` to read one. `see_also` names up to 3 linked ones that may change the pick. `basis` says who tried it, on what product, how it was measured and when, or who suggested it (else see `evidence`). `best_for` and `skip_if` are a judgment of whom it suits. To recommend one, read it with `get_playbook`, then give its `basis`, whether it suits this user and why, and what to try first. With `include_private` true, also returns `private_playbooks` metadata only; call `get_my_playbooks` with `private_playbook_id` for the full body.
+In `list` mode, returns `total`, `next_cursor` while there is more, compact summaries (`playbook_id`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `basis`, `version_label`, `updated_at`, `see_also`), and `local_guidance`; call `get_playbook` with a returned `playbook_id` to read one. `see_also` names up to 3 linked ones that may change the pick. `basis` says who tried it, on what product, how it was measured and when, or who suggested it. `best_for` and `skip_if` are a judgment of whom it suits. To recommend one, read it with `get_playbook`, then give its `basis`, whether it suits this user and why, and what to try first. With `include_private` true, also returns `private_playbooks` metadata only; call `get_my_playbooks` with `private_playbook_id` for the full body.
 
 Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, openWorldHint false.
 
@@ -828,7 +828,7 @@ Read the full Quiet Winners founder playbook for one `playbook_id`, or a batch o
 
 Call this only for the 1 to 5 playbooks shortlisted via `search_playbooks` for the current question; do not bulk-export the library. Pass `project_id` or `context_override` so site examples match the user's product and stage; `project_id` also filters returned `my_notes` (omit to see all personal notes with `project_name`).
 
-A playbook records what others tried. `basis` in `content` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it (when absent, `evidence` has the facts). `best_for` and `skip_if` are a judgment of which products it suits, and which it does nothing for or works against. When you recommend one, give its `basis`, say whether it suits the user's product and why, and what to try first.
+A playbook records what others tried. `basis` in `content` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it. `best_for` and `skip_if` are a judgment of which products it suits, and which it does nothing for or works against. When you recommend one, give its `basis`, say whether it suits the user's product and why, and what to try first.
 
 Hosted playbooks return structured `content`, monthly adoption/tracking `stats` (no causal win-rate claims), and `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free samples (`is_sample` true) open on any tier; other hosted playbooks need Pro or Max (`MEMBERSHIP_REQUIRED`). Signed-in users also get `my_version` (their copy and whether it is behind) and `invalidated_for_me` (an entry of theirs replaces or disproves it): advise from their copy and skip invalidated ones. Name versions to people by `version_label` (and `latest_version_label` on single reads).
 
@@ -836,7 +836,7 @@ On a self-hosted server the description reads:
 
 Read one Quiet Winners playbook from the user's local files on this self-hosted server by `playbook_id`, or a batch of up to 10 via `playbook_ids`, including its structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), and the playbooks it links to (`related_playbooks`). Read-only and spends no credits.
 
-Call this only for playbooks shortlisted via `search_playbooks` for the current question. `basis` in `content` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it (when absent, `evidence` has the facts). `best_for` and `skip_if` are a judgment of which products it suits, and which it does nothing for or works against. When you recommend one, give its `basis`, say whether it suits the user's product and why, and what to try first.
+Call this only for playbooks shortlisted via `search_playbooks` for the current question. `basis` in `content` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it. `best_for` and `skip_if` are a judgment of which products it suits, and which it does nothing for or works against. When you recommend one, give its `basis`, say whether it suits the user's product and why, and what to try first.
 
 Reads matching Markdown or YAML files from the local playbooks folder and returns `PLAYBOOK_NOT_FOUND` for any other id. Name versions to people by `version_label` (such as 2.1). Official playbooks, monthly stats, and site examples live in the Quiet Winners cloud version.
 
@@ -860,7 +860,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `context_override.exclusions.site_types` | array of string | no | at most 20 items | Optional site or product types to skip. |
 | `context_override.exclusions.notes` | array of string | no | at most 20 items | Optional short plain-language exclusion notes. |
 | `include_examples` | boolean | no | default true | Include site `examples` alongside the playbook (`true` by default). Set `false` for the guide and stats only. |
-| `include_related` | boolean | no | default true | Include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), those to do first (`relation` `prerequisite`) at the top. One of them may change how you use this one, so read them before you advise. Set `false` for this playbook alone. |
+| `include_related` | boolean | no | default true | Include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), those to do first (`relation` `prerequisite`) at the top, then other ways to do the same job (`alternative`). One of them may change how you use this one, or suit the user better, so read them before you advise. Set `false` for this playbook alone. |
 | `version` | integer | no | min 1 | Optional earlier official version to read, such as the base version a private copy was forked from (`upstream` in `get_my_playbooks`). Works with `playbook_id` only; returns `latest_version` and `latest_version_label` under the same access rules. |
 | `changes_since` | integer | no | min 1 | Optional version to list changes from, such as `upstream.version` or `official_relations[].version`. Works with `playbook_id` only; returns `changes` with each later official version's `version_label`, `change_type` (`new`, `wording`, `addition`, `correction`, `scope`, or `withdrawal`), and `note`. |
 | `fields` | array of string | no | at most 20 items | Optional list of top-level `content` sections (`at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `how_to`, `sources`) to keep while dropping the rest to save tokens. |
@@ -881,7 +881,7 @@ Errors: `INVALID_ARGUMENTS`, `MEMBERSHIP_REQUIRED`, `PLAYBOOK_NOT_FOUND`, `PLAYB
 
 List, read, or audit the user's private Quiet Winners playbooks. Read-only and spends no credits.
 
-In `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `tags`, `custom_tags`, `conditions`, `best_for`, `skip_if`, `basis`, `evidence`, `source_urls`, `related_ids`, and up to 3 linked titles in `see_also`) without full bodies. `basis` says who tried it, on what product, how it was measured and when, or who suggested it (else see `evidence`). Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.
+In `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `tags`, `custom_tags`, `conditions`, `best_for`, `skip_if`, `basis`, `source_urls`, `related_ids`, and up to 3 linked titles in `see_also`) without full bodies. `basis` says who tried it, on what product, how it was measured and when, or who suggested it. Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.
 
 Pass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), plus `related_playbooks` (the title, summary, `relation` and link reason of every playbook it links to), with optional `fields` and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (entries that fail validation and entries unverified for > 180 days).
 
@@ -891,7 +891,7 @@ On a self-hosted server the description reads:
 
 List, read, or audit the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder, with `local_pb_<slug>` ids). Read-only and spends no credits.
 
-In `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `tags`, `custom_tags`, `conditions`, `best_for`, `skip_if`, `basis`, `evidence`, `source_urls`, `related_ids`, and up to 3 linked titles in `see_also`) without full bodies. `basis` says who tried it, on what product, how it was measured and when, or who suggested it (else see `evidence`). Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.
+In `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `tags`, `custom_tags`, `conditions`, `best_for`, `skip_if`, `basis`, `source_urls`, `related_ids`, and up to 3 linked titles in `see_also`) without full bodies. `basis` says who tried it, on what product, how it was measured and when, or who suggested it. Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.
 
 Pass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), plus `related_playbooks` (the title, summary, `relation` and link reason of every playbook it links to), with optional `fields` and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (entries that fail validation and entries unverified for > 180 days). Official playbooks and forks live in the Quiet Winners cloud version. A `proven` entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one, and link the title to it when you name the entry. Name versions to people by `version_label` (such as 2.1); updates take integer `base_version`.
 
@@ -912,7 +912,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `include_archived` | boolean | no | default false | When true, include archived items in the returned list. Defaults to false. |
 | `include_superseded` | boolean | no | default false | Include entries with `knowledge_status` `superseded` in `list` or `dedup` mode. Defaults to false. |
 | `include_revisions` | boolean | no | default false | When true with `private_playbook_id`, returns up to five recent revisions (`revisions`) so the user can review history or pick a `rollback_to_version`. Each revision carries its `version_label` and the `change_type` that produced it, when one was recorded. Defaults to false. |
-| `include_related` | boolean | no | default true | With `private_playbook_id`, include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), those to do first (`relation` `prerequisite`) at the top. One of them may change how you use this one, so read them before you advise. Set `false` for this playbook alone. |
+| `include_related` | boolean | no | default true | With `private_playbook_id`, include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), those to do first (`relation` `prerequisite`) at the top, then other ways to do the same job (`alternative`). One of them may change how you use this one, or suit the user better, so read them before you advise. Set `false` for this playbook alone. |
 | `fields` | array of string | no | at most 20 items | Optional list of `content` sections (`at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `how_to`, `sources`) to keep in detail mode to save tokens. |
 | `limit` | integer | no | default 20; min 1; max 50 | Maximum items to return per page. Defaults and caps vary by tool; omit for the default. |
 | `cursor` | string | no | up to 512 characters | Opaque `next_cursor` token from the previous call. Pass it unchanged for the next page; omit on the first call. |
@@ -944,7 +944,7 @@ Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_
 
 Write in the user's language, like a builder sharing notes with a peer:
 - Draft every field natively, and write `title` from the finished body (never translate the source's title).
-- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.
+- Ground `proof`, `comparison_table`, `why_it_works`, and `objections` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.
 - State who did what and what happened. No line that only says the evidence is thin.
 - A `proven` `tactic` needs `proof` with either of those, or `my_notes.runs`; a `proven` `claim_check` resting on author claims alone needs 2. `why_it_works`, `skip_if`, and `examples` are optional.
 
@@ -964,7 +964,7 @@ Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_
 
 Write in the user's language, like a builder sharing notes with a peer:
 - Draft every field natively, and write `title` from the finished body (never translate the source's title).
-- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.
+- Ground `proof`, `comparison_table`, `why_it_works`, and `objections` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.
 - State who did what and what happened. No line that only says the evidence is thin.
 - A `proven` `tactic` needs `proof` with either of those, or `my_notes.runs`; a `proven` `claim_check` resting on author claims alone needs 2. `why_it_works`, `skip_if`, and `examples` are optional.
 
@@ -992,10 +992,10 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.conditions.cadence` | one of `one_off`, `monthly`, `weekly`, `daily`, `null` | no |  | Ongoing frequency once set up: `one_off`, `monthly`, `weekly`, or `daily`. |
 | `content.conditions.team_size` | one of `solo`, `small_team`, `large_team`, `null` | no |  | People needed on your side: `solo` (1), `small_team` (2 to 5), or `large_team` (6 or more). |
 | `content.conditions.time_to_results` | one of `short_term`, `mid_term`, `long_term`, `null` | no |  | Time until meaningful results appear: `short_term` (under 2 weeks), `mid_term` (2 weeks to 3 months), or `long_term` (over 3 months). |
-| `content.at_a_glance` | object | no |  | Which products the playbook suits and which it does not. On a `tactic` this is your own judgment, and the page marks it as one: think through what makes the move work and for which products that is missing or turned around, then write down where that led you. It may reach further than the cases in `proof`, but never tells a judgment as something a product did. `best_for` is required on `proven` entries and worth writing on the others; `skip_if` is optional on `tactic` and omitted on `claim_check`. |
+| `content.at_a_glance` | object | no |  | Which products the playbook suits and which it does not. On a `tactic` this is your own judgment: think through what makes the move work and for which products that is missing or turned around, then write down where that led you. It may reach further than the cases in `proof`, but never tells a judgment as something a product did. `best_for` is required on `proven` entries and worth writing on the others; `skip_if` is optional on `tactic` and omitted on `claim_check`. |
 | `content.at_a_glance.best_for` | string | yes |  | One sentence naming the products and the situation it suits, with a few words on why where readers would not see it themselves (or who tends to hold the belief on a `claim_check`). On a playbook with `options`, who faces the decision. |
 | `content.at_a_glance.skip_if` | string or null | no |  | Only when there are products the tactic does nothing for or works against: which they are, and what happens there, such as `Products in season, such as Christmas gifts: everyone bids for the same buyers, so ads only cost more`. Leave out a line that would fit any playbook. What nobody can start without goes in `content.how_to.prerequisites`, and what goes wrong along the way in the step's `caution`. |
-| `content.basis` | string | no |  | Where the evidence comes from, in one sentence that readers see next to the status, with a verb and names: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.` With no number of its own: who does it. On an `idea`: who suggested it, and who disagrees. When products went different ways: how many went which. Write it from `proof` and `sources` once they are done, leave out what they do not say, keep the result itself in `summary`, and never remark on how good the evidence is. Up to 300 characters. |
+| `content.basis` | string | no |  | Where the evidence comes from, in one sentence that readers see next to the status, with a verb and names: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.` With no number of its own: who does it. On an `idea`: who suggested it. When products went different ways: how many went which. Write it from `proof` and `sources` once they are done, leave out what they do not say, keep the result itself in `summary`, and never remark on how good the evidence is. Up to 300 characters. |
 | `content.why_it_works` | array of string | no |  | Only the reason the source itself gives. Omit when the source does not explain why. Goes with `why_it_works_quotes`. |
 | `content.why_it_works_quotes` | array of object | no |  | Required on `proven` entries whenever `why_it_works` is present. Same fields as `content.proof[].quotes`. |
 | `content.why_it_works_quotes[].ref` | string | yes | up to 16 characters |  |
@@ -1033,7 +1033,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.comparison_table.quotes[].text` | string | yes |  |  |
 | `content.comparison_table.quotes[].from_image` | boolean | no |  |  |
 | `content.how_to` | object | no |  | Execution instructions (`prerequisites` and ordered `steps`). Not allowed on a `claim_check`. |
-| `content.how_to.prerequisites` | string or null | no |  | Optional tools, accounts, or permissions needed before step 1. |
+| `content.how_to.prerequisites` | string or null | no |  | Optional. What nobody can start without, such as an account, a permission, or an audience, as a state readers can hold their own product against: `Steady traffic from search every month`, not a task such as `Do SEO first`. |
 | `content.how_to.steps` | array of object | no |  | Ordered execution steps. Server assigns stable step ids (`id`, such as s1, s2) so `my_notes.step_notes` can attach cleanly. |
 | `content.how_to.steps[].id` | string or null | no | up to 32 characters | Optional stable step identifier (server assigns s1, s2, ... when omitted). |
 | `content.how_to.steps[].title` | string | yes |  | Clear action-oriented title for this step. |
@@ -1063,18 +1063,13 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.claim_verdict.verdict` | one of `supported`, `partially_supported`, `contradicted`, `insufficient_evidence` | yes |  | `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`. |
 | `content.claim_verdict.reasoning` | string | yes |  | What is actually true and why the belief holds or fails. |
 | `content.claim_verdict.exceptions` | string or null | no |  | Only exceptions the source states. |
-| `content.conflicts` | array of object | no |  | Both sides of a disagreement that no result settles, such as a source that argues against an `idea`: what the idea says in `side_a`, the objection in `side_b`. A result that points the other way is a case in `proof`. `knowledge_status` stays as the cases show it. |
-| `content.conflicts[].side_a` | string | yes |  | First conflicting observation or source position. |
-| `content.conflicts[].side_b` | string | yes |  | Opposing observation or source position. |
-| `content.conflicts[].side_a_quotes` | array of object | no |  | Verbatim source quotes supporting `side_a`. Same fields as `content.proof[].quotes`. |
-| `content.conflicts[].side_a_quotes[].ref` | string | yes | up to 16 characters |  |
-| `content.conflicts[].side_a_quotes[].text` | string | yes |  |  |
-| `content.conflicts[].side_a_quotes[].from_image` | boolean | no |  |  |
-| `content.conflicts[].side_b_quotes` | array of object | no |  | Verbatim source quotes supporting `side_b`. Same fields as `content.proof[].quotes`. |
-| `content.conflicts[].side_b_quotes[].ref` | string | yes | up to 16 characters |  |
-| `content.conflicts[].side_b_quotes[].text` | string | yes |  |  |
-| `content.conflicts[].side_b_quotes[].from_image` | boolean | no |  |  |
-| `content.conflicts[].open_question` | string | yes |  | Specific question or test needed to settle the conflict. |
+| `content.objections` | array of object | no |  | Who argues against the playbook, and what they say, each with a quote. Only when a source holds someone who does. A result that points the other way is a case in `proof`, and for which products they are right goes in `content.at_a_glance`. `knowledge_status` stays as it is. |
+| `content.objections[].by` | string | yes |  | Who says it: a person or a publication, with a few words on who they are where readers would not know. |
+| `content.objections[].says` | string | yes |  | What they say against it and why, in a sentence or two. |
+| `content.objections[].quotes` | array of object | no |  | Their own words. Required on `proven` entries. Same fields as `content.proof[].quotes`. |
+| `content.objections[].quotes[].ref` | string | yes | up to 16 characters |  |
+| `content.objections[].quotes[].text` | string | yes |  |  |
+| `content.objections[].quotes[].from_image` | boolean | no |  |  |
 | `content.superseded` | object | no |  | Required when `knowledge_status` is `superseded`. |
 | `content.superseded.at` | string | yes |  | YYYY-MM-DD date when retired. |
 | `content.superseded.by` | string or null | no |  | Optional replacement playbook id, or null. |
@@ -1089,8 +1084,8 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.official_relations[].reason` | string | yes |  | Evidence-backed explanation. |
 | `content.related` | array of object | no |  | Optional links to related official or private playbooks (`id`, `why`, and a `relation` when one fits). |
 | `content.related[].id` | string | yes |  | Related playbook id. |
-| `content.related[].why` | string | yes |  | How the linked playbook relates to this one. |
-| `content.related[].relation` | one of `prerequisite`, `next_step`, `same_source`, `see_also` | no |  | What the linked playbook is to this one, when one of these fits: `prerequisite` (do that one first), `next_step` (do it after this one), `same_source` (split from the same article), or `see_also` (worth reading with this one). On the other side of the link, `prerequisite` becomes `next_step`. |
+| `content.related[].why` | string | yes |  | How the linked playbook relates to this one. On an `alternative`, readers see it next to the title: how that way differs, and when it is the better pick. |
+| `content.related[].relation` | one of `prerequisite`, `next_step`, `alternative` | no |  | What the linked playbook is to this one, when one of these fits: `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). That one came earlier somewhere is no reason for `prerequisite`. Leave it out of any other link. The linked playbook gets the matching link back: `alternative` on both, `next_step` opposite `prerequisite`. |
 | `content.history` | array of object | no |  | Optional chronological evolution log (`at`, `action`, `summary`); auto-filled on private creates. |
 | `content.history[].at` | string | yes |  | YYYY-MM-DD date of the event. |
 | `content.history[].action` | one of `NEW`, `REINFORCE`, `REFINE`, `SUPERSEDE`, `CHECK`, `ARCHIVE`, `RESTORE` | yes |  | `NEW`, `REINFORCE`, `REFINE`, or `SUPERSEDE`. |
@@ -1199,7 +1194,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.conditions.cadence` | one of `one_off`, `monthly`, `weekly`, `daily`, `null` | no |  | Cadence. |
 | `content.conditions.team_size` | one of `solo`, `small_team`, `large_team`, `null` | no |  | Team size. |
 | `content.conditions.time_to_results` | one of `short_term`, `mid_term`, `long_term`, `null` | no |  | Time to results. |
-| `content.at_a_glance` | object | no |  | Which products it suits (`best_for`) and which it does not (optional `skip_if`): on a `tactic` your own judgment, which the page marks as one. See `content.at_a_glance` on `save_my_playbook`. |
+| `content.at_a_glance` | object | no |  | Which products it suits (`best_for`) and which it does not (optional `skip_if`): on a `tactic` your own judgment. See `content.at_a_glance` on `save_my_playbook`. |
 | `content.at_a_glance.best_for` | string | yes |  | One sentence naming the products and the situation it suits. |
 | `content.at_a_glance.skip_if` | string or null | no |  | Only when there are products it does nothing for or works against: which they are, and what happens there. |
 | `content.basis` | string | no |  | Where the evidence comes from, in one sentence that readers see next to the status: who tried it, on what product, how it was measured and in which year, or who suggested it. See `content.basis` on `save_my_playbook`. |
@@ -1240,7 +1235,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.comparison_table.quotes[].text` | string | yes |  |  |
 | `content.comparison_table.quotes[].from_image` | boolean | no |  |  |
 | `content.how_to` | object | no |  | Execution instructions (`prerequisites` and ordered `steps`). Disallowed on `claim_check`. |
-| `content.how_to.prerequisites` | string or null | no |  | Optional tools, accounts, or permissions needed before step 1. |
+| `content.how_to.prerequisites` | string or null | no |  | Optional. What nobody can start without, as a state, not a task: `Steady traffic from search every month`. |
 | `content.how_to.steps` | array of object | no |  | Ordered execution steps with stable `id` values. |
 | `content.how_to.steps[].id` | string or null | no | up to 32 characters | Optional stable step identifier (keep existing ids so `my_notes.step_notes` stay attached). |
 | `content.how_to.steps[].title` | string | yes |  | Clear action-oriented step title. |
@@ -1270,18 +1265,13 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.claim_verdict.verdict` | one of `supported`, `partially_supported`, `contradicted`, `insufficient_evidence` | yes |  | Claim verdict. |
 | `content.claim_verdict.reasoning` | string | yes |  | What is actually true and why. |
 | `content.claim_verdict.exceptions` | string or null | no |  | Only exceptions the source states. |
-| `content.conflicts` | array of object | no |  | Both sides of a disagreement that no result settles, such as a source that argues against an `idea`: what the idea says in `side_a`, the objection in `side_b`. A result that points the other way is a case in `proof`. `knowledge_status` stays as the cases show it. |
-| `content.conflicts[].side_a` | string | yes |  | Position A. |
-| `content.conflicts[].side_b` | string | yes |  | Position B. |
-| `content.conflicts[].side_a_quotes` | array of object | no |  | Quotes for `side_a`. Same fields as `content.proof[].quotes`. |
-| `content.conflicts[].side_a_quotes[].ref` | string | yes | up to 16 characters |  |
-| `content.conflicts[].side_a_quotes[].text` | string | yes |  |  |
-| `content.conflicts[].side_a_quotes[].from_image` | boolean | no |  |  |
-| `content.conflicts[].side_b_quotes` | array of object | no |  | Quotes for `side_b`. Same fields as `content.proof[].quotes`. |
-| `content.conflicts[].side_b_quotes[].ref` | string | yes | up to 16 characters |  |
-| `content.conflicts[].side_b_quotes[].text` | string | yes |  |  |
-| `content.conflicts[].side_b_quotes[].from_image` | boolean | no |  |  |
-| `content.conflicts[].open_question` | string | yes |  | Specific question or test needed to resolve the conflict. |
+| `content.objections` | array of object | no |  | Who argues against the playbook, and what they say, each with a quote. A result that points the other way is a case in `proof`. See `content.objections` on `save_my_playbook`. |
+| `content.objections[].by` | string | yes |  | Who says it. |
+| `content.objections[].says` | string | yes |  | What they say against it and why. |
+| `content.objections[].quotes` | array of object | no |  | Their own words. Same fields as `content.proof[].quotes`. |
+| `content.objections[].quotes[].ref` | string | yes | up to 16 characters |  |
+| `content.objections[].quotes[].text` | string | yes |  |  |
+| `content.objections[].quotes[].from_image` | boolean | no |  |  |
 | `content.superseded` | object | no |  | Required when `knowledge_status` is `superseded`. |
 | `content.superseded.at` | string | yes |  | YYYY-MM-DD date retired. |
 | `content.superseded.by` | string or null | no |  | Optional replacement playbook id, or null. |
@@ -1296,8 +1286,8 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.official_relations[].reason` | string | yes |  | Evidence-backed explanation. |
 | `content.related` | array of object | no |  | Optional links to related official or private playbooks (`id`, `why`, and a `relation` when one fits). |
 | `content.related[].id` | string | yes |  | Playbook id. |
-| `content.related[].why` | string | yes |  | Relation note. |
-| `content.related[].relation` | one of `prerequisite`, `next_step`, `same_source`, `see_also` | no |  | What the linked playbook is to this one, when one of these fits: `prerequisite` (do that one first), `next_step` (do it after this one), `same_source` (split from the same article), or `see_also` (worth reading with this one). On the other side of the link, `prerequisite` becomes `next_step`. |
+| `content.related[].why` | string | yes |  | How the linked playbook relates to this one. On an `alternative`, readers see it: how that way differs, and when it is the better pick. |
+| `content.related[].relation` | one of `prerequisite`, `next_step`, `alternative` | no |  | What the linked playbook is to this one, when one of these fits: `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). That one came earlier somewhere is no reason for `prerequisite`. Leave it out of any other link. The linked playbook gets the matching link back: `alternative` on both, `next_step` opposite `prerequisite`. |
 | `content.history` | array of object | no |  | Chronological evolution log (`at`, `action`, `summary`). |
 | `content.history[].at` | string | yes |  | YYYY-MM-DD date of the event. |
 | `content.history[].action` | one of `NEW`, `REINFORCE`, `REFINE`, `SUPERSEDE`, `CHECK`, `ARCHIVE`, `RESTORE` | yes |  | History action. |
@@ -1390,7 +1380,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_comparison_table.quotes[].ref` | string | yes | up to 16 characters |  |
 | `patch.set_comparison_table.quotes[].text` | string | yes |  |  |
 | `patch.set_comparison_table.quotes[].from_image` | boolean | no |  |  |
-| `patch.set_prerequisites` | string or null | no |  | Optional replacement `prerequisites` string for `how_to`, or null to clear. |
+| `patch.set_prerequisites` | string or null | no |  | Optional replacement `prerequisites` for `how_to`, or null to clear. Same as `content.how_to.prerequisites`. |
 | `patch.append_steps` | array of object | no |  | Steps to add at the end. Same fields as `content.how_to.steps`. |
 | `patch.append_steps[].id` | string or null | no | up to 32 characters |  |
 | `patch.append_steps[].title` | string | yes |  |  |
@@ -1455,38 +1445,28 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_claim_verdict.verdict` | one of `supported`, `partially_supported`, `contradicted`, `insufficient_evidence` | yes |  |  |
 | `patch.set_claim_verdict.reasoning` | string | yes |  |  |
 | `patch.set_claim_verdict.exceptions` | string or null | no |  |  |
-| `patch.add_conflicts` | array of object | no |  | New conflict entries to append, such as a source that argues against an `idea` (`evolution_action` `REFINE`; it stays an idea). When a new source found something else, append its result to `proof` instead. Same fields as `content.conflicts`. |
-| `patch.add_conflicts[].side_a` | string | yes |  |  |
-| `patch.add_conflicts[].side_b` | string | yes |  |  |
-| `patch.add_conflicts[].side_a_quotes` | array of object | no |  |  |
-| `patch.add_conflicts[].side_a_quotes[].ref` | string | yes | up to 16 characters |  |
-| `patch.add_conflicts[].side_a_quotes[].text` | string | yes |  |  |
-| `patch.add_conflicts[].side_a_quotes[].from_image` | boolean | no |  |  |
-| `patch.add_conflicts[].side_b_quotes` | array of object | no |  |  |
-| `patch.add_conflicts[].side_b_quotes[].ref` | string | yes | up to 16 characters |  |
-| `patch.add_conflicts[].side_b_quotes[].text` | string | yes |  |  |
-| `patch.add_conflicts[].side_b_quotes[].from_image` | boolean | no |  |  |
-| `patch.add_conflicts[].open_question` | string | yes |  |  |
-| `patch.set_conflicts` | array of object | no |  | Replacement list of conflict entries (or empty array once settled). Same fields as `content.conflicts`. |
-| `patch.set_conflicts[].side_a` | string | yes |  |  |
-| `patch.set_conflicts[].side_b` | string | yes |  |  |
-| `patch.set_conflicts[].side_a_quotes` | array of object | no |  |  |
-| `patch.set_conflicts[].side_a_quotes[].ref` | string | yes | up to 16 characters |  |
-| `patch.set_conflicts[].side_a_quotes[].text` | string | yes |  |  |
-| `patch.set_conflicts[].side_a_quotes[].from_image` | boolean | no |  |  |
-| `patch.set_conflicts[].side_b_quotes` | array of object | no |  |  |
-| `patch.set_conflicts[].side_b_quotes[].ref` | string | yes | up to 16 characters |  |
-| `patch.set_conflicts[].side_b_quotes[].text` | string | yes |  |  |
-| `patch.set_conflicts[].side_b_quotes[].from_image` | boolean | no |  |  |
-| `patch.set_conflicts[].open_question` | string | yes |  |  |
-| `patch.append_related` | array of object | no |  | New related playbook links to append. Same fields as `content.related`. Naming a linked id again changes only its `relation`. |
+| `patch.append_objections` | array of object | no |  | Someone new who argues against the playbook (`evolution_action` `REFINE`; the status stays as it is). When a new source found something else, append its result to `proof` instead. Same fields as `content.objections`. |
+| `patch.append_objections[].by` | string | yes |  |  |
+| `patch.append_objections[].says` | string | yes |  |  |
+| `patch.append_objections[].quotes` | array of object | no |  |  |
+| `patch.append_objections[].quotes[].ref` | string | yes | up to 16 characters |  |
+| `patch.append_objections[].quotes[].text` | string | yes |  |  |
+| `patch.append_objections[].quotes[].from_image` | boolean | no |  |  |
+| `patch.set_objections` | array or null | no |  | Replacement list of objections, or null to clear. Same fields as `content.objections`. |
+| `patch.set_objections[].by` | string | yes |  |  |
+| `patch.set_objections[].says` | string | yes |  |  |
+| `patch.set_objections[].quotes` | array of object | no |  |  |
+| `patch.set_objections[].quotes[].ref` | string | yes | up to 16 characters |  |
+| `patch.set_objections[].quotes[].text` | string | yes |  |  |
+| `patch.set_objections[].quotes[].from_image` | boolean | no |  |  |
+| `patch.append_related` | array of object | no |  | New related playbook links to append. Same fields as `content.related`. Naming a linked id again changes its `relation` and `why`. |
 | `patch.append_related[].id` | string | yes |  |  |
 | `patch.append_related[].why` | string | yes |  |  |
-| `patch.append_related[].relation` | one of `prerequisite`, `next_step`, `same_source`, `see_also` | no |  |  |
+| `patch.append_related[].relation` | one of `prerequisite`, `next_step`, `alternative` | no |  |  |
 | `patch.set_related` | array of object | no |  | Replacement list of related links (or empty array to clear). Same fields as `content.related`. |
 | `patch.set_related[].id` | string | yes |  |  |
 | `patch.set_related[].why` | string | yes |  |  |
-| `patch.set_related[].relation` | one of `prerequisite`, `next_step`, `same_source`, `see_also` | no |  |  |
+| `patch.set_related[].relation` | one of `prerequisite`, `next_step`, `alternative` | no |  |  |
 | `patch.set_superseded` | object or null | no |  | Optional tombstone (`at`, `by`, `reason`); auto-filled from `change_reason` when `evolution_action` is `SUPERSEDE`. |
 | `patch.set_superseded.at` | string | yes |  | YYYY-MM-DD date retired. |
 | `patch.set_superseded.by` | string or null | no |  | Optional replacement playbook id, or null. |
@@ -1617,10 +1597,10 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_conditions.cadence` | one of `one_off`, `monthly`, `weekly`, `daily`, `null` | no |  | Cadence, or null. |
 | `patch.set_conditions.team_size` | one of `solo`, `small_team`, `large_team`, `null` | no |  | Team size, or null. |
 | `patch.set_conditions.time_to_results` | one of `short_term`, `mid_term`, `long_term`, `null` | no |  | Time to results, or null. |
-| `patch.set_at_a_glance` | object or null | no |  | Replacement `at_a_glance` object, or null to clear: which products the playbook suits and which it does not. On a tactic that is a judgment, which the page marks as one. It replaces both fields, so send `best_for` along with `skip_if`. |
+| `patch.set_at_a_glance` | object or null | no |  | Replacement `at_a_glance` object, or null to clear: which products the playbook suits and which it does not. On a tactic that is a judgment. It replaces both fields, so send `best_for` along with `skip_if`. |
 | `patch.set_at_a_glance.best_for` | string | yes |  | One sentence naming the products and the situation it suits. |
 | `patch.set_at_a_glance.skip_if` | string or null | no |  | Only when there are products it does nothing for or works against: which they are, and what happens there. Null or left out clears it. |
-| `patch.set_basis` | string or null | no |  | The sentence readers see next to the status, on where the evidence comes from: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.`; or who does it, or who suggested it and who disagrees; and, when products went different ways, how many went which. Write it when the draft has none, and again when a fix changes what it tells. Nothing on how good the evidence is. |
+| `patch.set_basis` | string or null | no |  | The sentence readers see next to the status, on where the evidence comes from: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.`; or who does it, or who suggested it; and, when products went different ways, how many went which. Write it when the draft has none, and again when a fix changes what it tells. Nothing on how good the evidence is. |
 | `patch.set_why_it_works` | array of string | no |  | Replacement list of source-backed reasons (`[]` with `set_why_it_works_quotes` null to clear). |
 | `patch.set_why_it_works_quotes` | array or null | no |  | Replacement list of verbatim quotes backing `why_it_works`, or null to clear when `why_it_works` is empty. Same fields as `patch.set_proof[].quotes`. |
 | `patch.set_why_it_works_quotes[].ref` | string | yes | up to 16 characters |  |
@@ -1672,7 +1652,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_comparison_table.quotes[].ref` | string | yes | up to 16 characters |  |
 | `patch.set_comparison_table.quotes[].text` | string | yes |  |  |
 | `patch.set_comparison_table.quotes[].from_image` | boolean | no |  |  |
-| `patch.set_prerequisites` | string or null | no |  | Optional replacement `prerequisites` string for `how_to`, or null to clear. |
+| `patch.set_prerequisites` | string or null | no |  | What nobody can start without, or null to clear. Written as a state, not a task: `Steady traffic from search every month`, not `Do SEO first`. |
 | `patch.set_steps` | array of object | no |  | Replacement ordered list of execution steps (keep each unchanged step's existing `id`). |
 | `patch.set_steps[].id` | string or null | no | up to 32 characters | Current step `id` (such as s1) to preserve note attachments, or omit for a new step. |
 | `patch.set_steps[].title` | string | yes |  | Step title. |
@@ -1725,18 +1705,17 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_claim_verdict.verdict` | one of `supported`, `partially_supported`, `contradicted`, `insufficient_evidence` | yes |  | Claim verdict. |
 | `patch.set_claim_verdict.reasoning` | string | yes |  | What is actually true and why. |
 | `patch.set_claim_verdict.exceptions` | string or null | no |  | Only exceptions the source states. |
-| `patch.set_conflicts` | array of object | no |  | Replacement list of conflict entries (or empty array once settled). |
-| `patch.set_conflicts[].side_a` | string | yes |  | Position A. |
-| `patch.set_conflicts[].side_b` | string | yes |  | Position B. |
-| `patch.set_conflicts[].side_a_quotes` | array of object | no |  | Quotes for `side_a`. Same fields as `patch.set_proof[].quotes`. |
-| `patch.set_conflicts[].side_a_quotes[].ref` | string | yes | up to 16 characters |  |
-| `patch.set_conflicts[].side_a_quotes[].text` | string | yes |  |  |
-| `patch.set_conflicts[].side_a_quotes[].from_image` | boolean | no |  |  |
-| `patch.set_conflicts[].side_b_quotes` | array of object | no |  | Quotes for `side_b`. Same fields as `patch.set_proof[].quotes`. |
-| `patch.set_conflicts[].side_b_quotes[].ref` | string | yes | up to 16 characters |  |
-| `patch.set_conflicts[].side_b_quotes[].text` | string | yes |  |  |
-| `patch.set_conflicts[].side_b_quotes[].from_image` | boolean | no |  |  |
-| `patch.set_conflicts[].open_question` | string | yes |  | Specific question or test needed to settle the conflict. |
+| `patch.set_objections` | array or null | no |  | Replacement list of who argues against the playbook, or null to clear. |
+| `patch.set_objections[].by` | string | yes |  | Who says it. |
+| `patch.set_objections[].says` | string | yes |  | What they say against it and why. |
+| `patch.set_objections[].quotes` | array of object | no |  | Their own words. Same fields as `patch.set_proof[].quotes`. |
+| `patch.set_objections[].quotes[].ref` | string | yes | up to 16 characters |  |
+| `patch.set_objections[].quotes[].text` | string | yes |  |  |
+| `patch.set_objections[].quotes[].from_image` | boolean | no |  |  |
+| `patch.append_related` | array of object | no |  | What a playbook this one already links to is to it, when both come from the article you are reading. Give the linked `id`; the other links stay as they are. Add no new links. |
+| `patch.append_related[].id` | string | yes |  | The linked playbook, as in `content.related`. |
+| `patch.append_related[].why` | string | yes |  | On an `alternative`: how that way differs, and when it is the better pick (readers see it). On the others: what the one needs from the other. It replaces the reason given before. |
+| `patch.append_related[].relation` | one of `prerequisite`, `next_step`, `alternative` | no |  | `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). That one came earlier is no reason for `prerequisite`. |
 | `patch.set_notes` | string or null | no |  | Optional replacement `notes` string, or null to clear. |
 | `my_notes` | object | no |  | Optional personal notes written during `submit` (for example moving user-product details out of the general body into `my_notes` for `q9`). |
 | `my_notes.project_id` | string or null | no | up to 64 characters | Matching `project_id` from the returned `projects` list, or null for general personal notes. |

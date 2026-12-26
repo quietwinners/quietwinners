@@ -1,6 +1,6 @@
 // Where a playbook's evidence comes from, as every tool that lists or opens a playbook says it: the sentence its
-// author wrote, the facts behind it, and the fields those come from (what product a case is about, the options
-// of a choice) kept in the user's own files.
+// author wrote, and the fields it sums up (what product a case is about, the options of a choice, who disagrees)
+// kept in the user's own files.
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -85,26 +85,19 @@ describe("where the evidence of a playbook comes from, over the tools", () => {
 
   it("comes with every list, search and read, the same each time", async () => {
     const id = await save("Let visitors play first", PLAIN);
-    const evidence = {
-      level: "has_cases",
-      cases: [{ subject: "Example Puzzle", outcome: "reference", origin: "controlled_test", year: 2021 }],
-      case_count: 1,
-    };
     const mine = (value) => value.find((item) => item.private_playbook_id === id);
-    const says = ({ basis, evidence: facts }) => ({ basis, evidence: facts });
-    const expected = { basis: PLAIN.basis, evidence };
     const listed = await call("get_my_playbooks", {});
-    assert.deepEqual(says(mine(listed.playbooks)), expected);
+    assert.equal(mine(listed.playbooks).basis, PLAIN.basis);
     const read = await call("get_my_playbooks", { private_playbook_id: id });
-    assert.deepEqual([says(read.playbook), says(read.playbooks[0])], [expected, expected]);
+    assert.deepEqual([read.playbook.basis, read.playbooks[0].basis], [PLAIN.basis, PLAIN.basis]);
     const found = await call("search_playbooks", { mode: "list", include_private: true });
-    assert.deepEqual(says(mine(found.private_playbooks)), expected);
+    assert.equal(mine(found.private_playbooks).basis, PLAIN.basis);
     const official = await call("search_playbooks", { mode: "list" });
-    assert.deepEqual(says(official.playbooks[0]), expected);
+    assert.equal(official.playbooks[0].basis, PLAIN.basis);
     const opened = await call("get_playbook", { playbook_id: official.playbooks[0].playbook_id, fields: ["how_to"] });
-    assert.deepEqual([opened.playbook.content.basis, opened.playbook.evidence], [PLAIN.basis, evidence], "a trimmed read still says it");
+    assert.equal(opened.playbook.content.basis, PLAIN.basis, "a trimmed read still says it");
     const dedup = await call("get_my_playbooks", { mode: "dedup" });
-    for (const key of ["basis", "evidence"]) assert.equal(key in mine(dedup.playbooks), false, "the short list for duplicates stays short");
+    assert.equal("basis" in mine(dedup.playbooks), false, "the short list for duplicates stays short");
   });
 
   it("says in every list and search which products a playbook suits and which not", async () => {
@@ -159,9 +152,8 @@ describe("where the evidence of a playbook comes from, over the tools", () => {
     const read = async () => (await call("get_my_playbooks", { private_playbook_id: id })).playbook;
     const first = await read();
     assert.deepEqual(first.content.options, CHOICE.options);
-    assert.equal(first.content.proof[0].product, "ski tracking app, subscription");
-    const told = ({ evidence }) => evidence.cases.map((item) => [item.subject, item.product, item.option]);
-    assert.deepEqual(told(first), [["Example Ski", "ski tracking app, subscription", "Ask before the first win"]]);
+    const told = ({ content }) => content.proof.map((item) => [item.subject, item.product, item.option]);
+    assert.deepEqual(told(first), [["Example Ski", "ski tracking app, subscription", "before"]]);
 
     const edit = async (patch) =>
       call("update_my_playbook", {
@@ -174,57 +166,41 @@ describe("where the evidence of a playbook comes from, over the tools", () => {
         patch,
       });
     await edit({ update_proof: [{ index: 0, product: "ski app", option: "after" }] });
-    assert.deepEqual(told(await read()), [["Example Ski", "ski app", "Ask after it"]]);
+    assert.deepEqual(told(await read()), [["Example Ski", "ski app", "after"]]);
     await assert.rejects(edit({ set_options: [{ id: "early", label: "Early" }, { id: "late", label: "Late" }] }), /UNKNOWN_OPTION/);
     await edit({ set_options: null });
     const plain = await read();
-    assert.deepEqual([plain.content.options, plain.content.proof[0].option], [undefined, undefined]);
-    assert.deepEqual(told(plain), [["Example Ski", "ski app", undefined]]);
+    assert.deepEqual([plain.content.options, told(plain)], [undefined, [["Example Ski", "ski app", undefined]]]);
   });
 
-  it("a note without any structure is the owner's own idea", async () => {
-    writeFileSync(join(dir, "playbooks", "streaks.md"), "---\ntitle: Try a streak counter\ntags: [retention]\n---\n\nPeople may come back so they do not lose a run.\n");
-    const found = await call("search_playbooks", { mode: "list" });
-    const row = found.playbooks.find((item) => item.playbook_id === "streaks");
-    assert.deepEqual(row.evidence, { level: "idea", from_owner: true });
-    rmSync(join(dir, "playbooks", "streaks.md"));
-  });
-
-  it("says who argues against an idea once that is on record, and keeps it an idea", async () => {
+  it("keeps who argues against an idea, in their own words, and keeps it an idea", async () => {
     const quotes = (ref, text) => [{ ref, text }];
     const id = await save("Add a streak counter", {
       entry_kind: "tactic",
       knowledge_status: "idea",
       tags: ["retention"],
+      basis: "Ann suggested it in her newsletter in 2021.",
       why_it_works: ["People come back so they do not lose a run they have built up."],
       why_it_works_quotes: quotes("R1", "Nobody wants to lose a streak."),
       sources: [{ ...source, author: "Ann", publisher: "Ann's Letter", origin: "author_claim" }],
     });
-    const read = async () => (await call("get_my_playbooks", { private_playbook_id: id })).playbook;
-    assert.deepEqual((await read()).evidence.proposed_by, [{ author: "Ann", publisher: "Ann's Letter" }]);
-    await call("update_my_playbook", {
+    const objection = { by: "Ben Cole", says: "A broken streak drives people away.", quotes: quotes("R2", "The day the streak broke was the day I left.") };
+    const saved = await call("update_my_playbook", {
       action: "evolve",
       private_playbook_id: id,
       base_version: 1,
-      evolution_action: "REINFORCE",
+      evolution_action: "REFINE",
       change_type: "addition",
       change_reason: "Read a post that disagrees.",
       patch: {
-        append_sources: [{ ...source, ref: "R2", author: "Ben", publisher: "Ben's Notes", url: "https://ben.example/streaks", origin: "author_claim" }],
-        add_conflicts: [
-          {
-            side_a: "A streak brings people back.",
-            side_b: "A broken streak drives them away.",
-            side_a_quotes: quotes("R1", "Nobody wants to lose a streak."),
-            side_b_quotes: quotes("R2", "The day the streak broke was the day I left."),
-            open_question: "Do more people stay for the streak than leave when it breaks?",
-          },
-        ],
+        append_sources: [{ ...source, ref: "R2", author: "Ben Cole", publisher: "Ben's Notes", url: "https://ben.example/streaks", origin: "author_claim" }],
+        append_objections: [objection],
       },
     });
-    const after = await read();
-    assert.deepEqual([after.knowledge_status, after.evidence.proposed_by, after.evidence.opposed_by], ["idea", [{ author: "Ann", publisher: "Ann's Letter" }], [{ author: "Ben", publisher: "Ben's Notes" }]]);
-    assert.deepEqual([after.evidence.proposed_count, after.evidence.opposed_count], [1, 1]);
+    assert.deepEqual(saved.quality_report.warnings, []);
+    const { playbook } = await call("get_my_playbooks", { private_playbook_id: id });
+    assert.deepEqual([playbook.knowledge_status, playbook.content.objections], ["idea", [objection]]);
+    assert.match(file(id), /objections:\n {4}- by: Ben Cole\n {6}says: A broken streak drives people away\./);
   });
 
   it("brings the playbooks a playbook links to along with every read, unless told not to", async () => {

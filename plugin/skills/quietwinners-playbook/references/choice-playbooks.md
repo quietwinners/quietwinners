@@ -13,7 +13,7 @@ Some things can only be done one way at a time: ask for payment before the first
 Ask whether a builder could do both at the same time, for the same people.
 
 - **No**: one playbook. List the ways in `options`, usually two or three. A long list often hides a second decision.
-- **Yes**: two playbooks. When one changes how the other is used, link them both ways in `related`.
+- **Yes**: two playbooks. When both do the same job, link them as another way to do it (`alternative`, [playbook-rubric.md](playbook-rubric.md) §2).
 - Doing one of the ways well (its wording, its layout, its timing) is still a playbook of its own. Link it.
 
 ## How to write it
@@ -23,8 +23,7 @@ Ask whether a builder could do both at the same time, for the same people.
 | `title` | The decision, not the way that did better: `Ask for payment before or after the first use` |
 | `summary` | What each way did, and on what product. When nobody reported a result: who does it which way |
 | `options` | The ways, each with a short `id` and a `label` of a few words, all worded alike |
-| `proof` | One case per product. `product` says what it is, `option` names the way it went with, and `outcome` says how that went (see below) |
-| `comparison_table` | From two products with a result on, one row each: the product, what it is, the way it went with, the result |
+| `proof` | One case per product. `product` says what it is, `option` names the way it went with, and `outcome` says how that went (see below). The page sets the cases side by side under their option, so write no table that does it again |
 | `basis` | Every product that reported a result, whichever way it went, and how each was measured |
 | `at_a_glance` | `best_for` names who faces the decision, such as `Subscription apps deciding where the paywall goes`. Which way suits whom is in the first step, so leave it out here |
 | `how_to.steps` | First, which way suits which product, and how readers find out which one theirs is: what to ask their users, or where to look. Draw it from what sets the cases apart (quote what each case says about its users). It is your own reading, so never tell it as something a source found. Then the smallest test of it: what to change, which number to watch, when to stop |
@@ -79,18 +78,6 @@ Never tell a way that is only in use as one that did better.
       ]
     }
   ],
-  "comparison_table": {
-    "caption": "Where each app asked, and what came of it",
-    "columns": ["App", "What it is", "Where it asks", "Result"],
-    "rows": [
-      { "cells": ["Example Ski", "Ski tracking", "Before the first use", "Trial starts +30%"] },
-      { "cells": ["Example Puzzle", "Daily word game", "After the first use", "Subscribers +12%"] }
-    ],
-    "quotes": [
-      { "ref": "R1", "text": "30% more of them started a trial" },
-      { "ref": "R2", "text": "subscribers were up 12% a month later" }
-    ]
-  },
   "how_to": {
     "steps": [
       {

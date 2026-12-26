@@ -8,7 +8,6 @@ import type {
   PlaybookComparisonTable,
   PlaybookComparisonTableRow,
   PlaybookConditions,
-  PlaybookConflict,
   PlaybookContent,
   PlaybookDuplicateMatch,
   PlaybookExampleArtifact,
@@ -16,6 +15,7 @@ import type {
   PlaybookFlowStep,
   PlaybookHistoryItem,
   PlaybookMyNotesInput,
+  PlaybookObjection,
   PlaybookOption,
   PlaybookPersonalRun,
   PlaybookProofItem,
@@ -34,8 +34,8 @@ import type {
   TermNormalization,
 } from "./types.js";
 import { clip } from "../text.js";
+import { basisLeftBehind, distilledFrom } from "./basis.js";
 import { caseRestsOnReport } from "./caseReports.js";
-import { basisLeftBehind, distilledFrom } from "./evidence.js";
 import { isPlaybookLinkRelation } from "./seeAlso.js";
 import {
   MAX_PLAYBOOK_CATALOG_TAGS,
@@ -1489,10 +1489,9 @@ function collectStatements(
     pushStr("content.claim_verdict.reasoning", content.claim_verdict.reasoning, true);
     pushStr("content.claim_verdict.exceptions", content.claim_verdict.exceptions, false);
   }
-  content.conflicts.forEach((conflict, idx) => {
-    pushStr(`content.conflicts[${idx}].side_a`, conflict.side_a, true);
-    pushStr(`content.conflicts[${idx}].side_b`, conflict.side_b, true);
-    pushStr(`content.conflicts[${idx}].open_question`, conflict.open_question, false);
+  content.objections?.forEach((objection, idx) => {
+    pushPlain(`content.objections[${idx}].by`, objection.by);
+    pushStr(`content.objections[${idx}].says`, objection.says, true);
   });
   if (content.superseded) {
     pushStr("content.superseded.reason", content.superseded.reason, false);
@@ -2311,7 +2310,7 @@ export function validatePlaybookContent(
     });
   }
 
-  // 6. Optional structured blocks: claim_verdict, conflicts, superseded, related, history, notes
+  // 6. Optional structured blocks: claim_verdict, objections, superseded, related, history, notes
   let claim_verdict: PlaybookClaimVerdictRecord | undefined;
   if (rawContent.claim_verdict !== undefined && rawContent.claim_verdict !== null) {
     if (!isPlainObject(rawContent.claim_verdict)) {
@@ -2351,46 +2350,34 @@ export function validatePlaybookContent(
     }
   }
 
-  const conflicts: PlaybookConflict[] = [];
-  if (
-    rawContent.conflicts !== undefined &&
-    rawContent.conflicts !== null &&
-    !Array.isArray(rawContent.conflicts)
-  ) {
-    issues.push({
-      severity: "error",
-      code: "INVALID_TYPE",
-      path: "content.conflicts",
-      message: "content.conflicts must be an array of conflict objects.",
-    });
-  } else if (Array.isArray(rawContent.conflicts)) {
-    rawContent.conflicts.forEach((c, idx) => {
-      const p = `content.conflicts[${idx}]`;
-      if (!isPlainObject(c)) {
-        issues.push({ severity: "error", code: "INVALID_TYPE", path: p, message: "Conflict must be an object." });
+  const objections: PlaybookObjection[] = [];
+  if (Array.isArray(rawContent.objections)) {
+    rawContent.objections.forEach((raw, idx) => {
+      const p = `content.objections[${idx}]`;
+      if (!isPlainObject(raw)) {
+        issues.push({ severity: "error", code: "INVALID_TYPE", path: p, message: "An objection must be an object with by and says." });
         return;
       }
-      const side_a = typeof c.side_a === "string" ? c.side_a.trim() : "";
-      const side_b = typeof c.side_b === "string" ? c.side_b.trim() : "";
-      const side_a_quotes = parseQuotes(c.side_a_quotes, `${p}.side_a_quotes`, issues);
-      const side_b_quotes = parseQuotes(c.side_b_quotes, `${p}.side_b_quotes`, issues);
-      const open_question = typeof c.open_question === "string" ? c.open_question.trim() : "";
-      if (!side_a || !side_b || !open_question) {
+      const by = cleanOptionalString(raw.by, `${p}.by`, issues)?.replace(/\s+/g, " ");
+      const says = cleanOptionalString(raw.says, `${p}.says`, issues);
+      const quotes = parseQuotes(raw.quotes, `${p}.quotes`, issues);
+      if (!by || !says) {
         issues.push({
           severity: "error",
           code: "REQUIRED_FIELD",
           path: p,
-          message: "Each conflict requires side_a, side_b, and open_question.",
+          message: "Each objection needs by (who argues against it) and says (what they say).",
         });
         return;
       }
-      conflicts.push({
-        side_a,
-        side_b,
-        ...(side_a_quotes.length > 0 ? { side_a_quotes } : {}),
-        ...(side_b_quotes.length > 0 ? { side_b_quotes } : {}),
-        open_question,
-      });
+      objections.push({ by, says, ...(quotes.length > 0 ? { quotes } : {}) });
+    });
+  } else if (rawContent.objections !== undefined && rawContent.objections !== null) {
+    issues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.objections",
+      message: "content.objections must be an array of { by, says, quotes? } objects.",
     });
   }
 
@@ -2631,7 +2618,7 @@ export function validatePlaybookContent(
     },
     sources,
     ...(claim_verdict ? { claim_verdict } : {}),
-    conflicts,
+    ...(objections.length > 0 ? { objections } : {}),
     ...(superseded ? { superseded } : {}),
     ...(upstream ? { upstream } : {}),
     ...(official_relations.length > 0 ? { official_relations } : {}),
@@ -2860,21 +2847,13 @@ export function validatePlaybookContent(
     }
   }
   if (writtenOut || publicIdea) {
-    conflicts.forEach((conflict, idx) => {
-      if (!conflict.side_a_quotes || conflict.side_a_quotes.length === 0) {
+    objections.forEach((objection, idx) => {
+      if (!objection.quotes) {
         issues.push({
           severity: "error",
           code: "MISSING_QUOTES",
-          path: `content.conflicts[${idx}].side_a_quotes`,
-          message: "Each conflict requires at least 1 verbatim quote in side_a_quotes.",
-        });
-      }
-      if (!conflict.side_b_quotes || conflict.side_b_quotes.length === 0) {
-        issues.push({
-          severity: "error",
-          code: "MISSING_QUOTES",
-          path: `content.conflicts[${idx}].side_b_quotes`,
-          message: "Each conflict requires at least 1 verbatim quote in side_b_quotes.",
+          path: `content.objections[${idx}].quotes`,
+          message: "Each objection needs at least 1 verbatim quote of whoever makes it.",
         });
       }
     });
@@ -2907,10 +2886,7 @@ export function validatePlaybookContent(
   if (comparison_table) {
     checkQuoteRefs(comparison_table.quotes, "content.comparison_table.quotes");
   }
-  conflicts.forEach((c, idx) => {
-    checkQuoteRefs(c.side_a_quotes, `content.conflicts[${idx}].side_a_quotes`);
-    checkQuoteRefs(c.side_b_quotes, `content.conflicts[${idx}].side_b_quotes`);
-  });
+  objections.forEach((objection, idx) => checkQuoteRefs(objection.quotes, `content.objections[${idx}].quotes`));
 
   // One author's word does not prove a claim_check: it takes a rule, a test or an observation, or a second
   // source. Sources count by distinct URL (or locator), so the same page listed as R1 and R2 is still one.
@@ -2948,7 +2924,7 @@ export function validatePlaybookContent(
           severity: "error",
           code: "MISSING_QUOTES",
           path: `content.sources[${idx}]`,
-          message: `Public playbooks require at least 1 verbatim quote for outside source ${src.ref} in proof, why_it_works_quotes, comparison_table, or conflicts.`,
+          message: `Public playbooks require at least 1 verbatim quote for outside source ${src.ref} in proof, why_it_works_quotes, comparison_table, or objections.`,
         });
       }
       if (totalChars > MAX_PUBLIC_SOURCE_QUOTES_CHARS) {
@@ -2972,7 +2948,7 @@ export function validatePlaybookContent(
         severity: "error",
         code: "DEPRECATED_INLINE_TAG",
         path: stmt.path,
-        message: `Inline bracket citation ${bracketRefs[0]} was removed and would show literally to readers. Move verbatim source sentences into quotes (on proof, why_it_works_quotes, comparison_table, or conflicts) or use [linked text](R1) for an inline source link.`,
+        message: `Inline bracket citation ${bracketRefs[0]} was removed and would show literally to readers. Move verbatim source sentences into quotes (on proof, why_it_works_quotes, comparison_table, or objections) or use [linked text](R1) for an inline source link.`,
       });
     }
     const attrTags = isExampleField ? [] : findLegacyAttributionTags(stmt.text);
@@ -3162,7 +3138,6 @@ function makeEmptyFallbackContent(): PlaybookContent {
     proof: [],
     how_to: { steps: [] },
     sources: [],
-    conflicts: [],
     related: [],
     history: [],
   };

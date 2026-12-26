@@ -16,7 +16,7 @@ A playbook says what others tried and on what product. Whether it fits does not 
 5. **Say which it is, with the condition that decides it**: it fits as it stands (`good_fit`), it fits once something changes (`conditional_fit`, and what), or it does not fit (`poor_fit`).
 6. **Give the smallest test**: one change, who sees it, the number to watch, the line where it counts as working, and the line where they stop. Offer to keep it in `my_notes.first_test`.
 
-A read also brings the playbooks it links to (`related_playbooks`). Look at them before you answer: one may have to come first (`relation` `prerequisite`), or change how this one is used.
+A read also brings the playbooks it links to (`related_playbooks`). Look at them before you answer: one may have to come first (`relation` `prerequisite`), or change how this one is used. When this one does not suit the product, look first at the other ways to do the same job (`alternative`): `why` says when each is the better pick. If one suits, read it and offer it instead.
 
 On a playbook about a choice (`options`), the first step says which option suits whom. Go by it and by the conditions to say which to try first. The option with more cases is not the better one for this product.
 
@@ -28,7 +28,7 @@ Answer in that order, in plain words: the verdict, the conditions one line each 
 
 Say three things with every one you name, without being asked, in a sentence or two:
 
-- **where its evidence comes from**: `basis`, put into the user's language. When it has none, say the same from the facts in `evidence`: who tried it, on what product, how it was measured and when;
+- **where its evidence comes from**: `basis`, put into the user's language. When it has none, say the same from `proof` and `sources`: who tried it, on what product, how it was measured and when;
 - **whether it suits the user's product, and why**: which side of `best_for` and `skip_if` it is on, and the condition it may not meet, or that it meets them all;
 - **what to try first**.
 

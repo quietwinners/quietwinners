@@ -91,8 +91,7 @@ export const PLAYBOOK_OFFICIAL_RELATIONS: readonly PlaybookOfficialRelationKind[
 export const PLAYBOOK_LINK_RELATIONS: readonly PlaybookLinkRelation[] = [
   "prerequisite",
   "next_step",
-  "same_source",
-  "see_also",
+  "alternative",
 ];
 
 export const PLAYBOOK_DATA_ORIGINS: readonly PlaybookDataOrigin[] = [

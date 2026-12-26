@@ -1186,7 +1186,6 @@ function makeSampleActiveContent() {
         note: "B2B SaaS dataset with existing DR 45 domain.",
       },
     ],
-    conflicts: [],
     related: [],
     history: [
       {
@@ -2447,7 +2446,6 @@ test("a playbook step without detail is written as its title alone", () => {
     proof: [],
     how_to: { steps: [{ title: "Pick ten directories" }, { title: "Check the links", detail: "Open the page source." }] },
     sources: [],
-    conflicts: [],
     related: [],
     history: [],
   });

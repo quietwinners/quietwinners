@@ -336,13 +336,11 @@ function buildStructuredPlaybookContent(overrides = {}) {
         note: "Domain already had 3-year age before scaling pages.",
       },
     ],
-    conflicts: [
+    objections: [
       {
-        side_a: "Open tools lift activation.",
-        side_b: "Gated tools lift recovery.",
-        side_a_quotes: [{ ref: "R1", text: "Open tools lifted first-session activation." }],
-        side_b_quotes: [{ ref: "R1", text: "Email-gated flows improved follow-up recovery." }],
-        open_question: "Does a hybrid beat both?",
+        by: "Ben Cole",
+        says: "Gated tools bring back more people later.",
+        quotes: [{ ref: "R1", text: "Email-gated flows improved follow-up recovery." }],
       },
     ],
     related: [{ id: "pb_free_tools_v1", why: "Upstream reference tactic forked for local testing." }],
@@ -514,39 +512,34 @@ test("the single playbook page says how far it is proven and where that comes fr
   assert.equal(row(summaryOnly), "From experience Example Puzzle does this.");
 });
 
-test("the overview says which products a tactic suits and which not, and once that this is a judgment", () => {
-  const note = "Who it suits is a judgment: check it against your own product";
+test("the overview says which products a tactic suits and which not", () => {
   const page = (at_a_glance, over = {}) =>
     renderPlaybook({ playbook: PLAYBOOK_SUMMARY, detail: { content: buildStructuredPlaybookContent({ at_a_glance, ...over }) } });
   const fact = (html, key) => new RegExp(`data-fact="${key}"><dt>([^<]*)</dt><dd>(.*?)</dd>`).exec(html)?.slice(1).map((part) => visibleText(part).replace(/\s+/g, " ").trim());
-  const notes = (html) => html.split('class="qw-pb-fit-note"').length - 1;
   const best = "Products that have little to do with [Christmas](R1)";
   const skip = "Christmas gifts: ads only cost more";
 
   const both = page({ best_for: best, skip_if: skip });
   assertOrder(both, ['data-fact="best-for"', 'data-fact="skip-if"', 'data-fact="time"', 'data-fact="evidence"']);
   assert.deepEqual(fact(both, "best-for"), ["Best for", "Products that have little to do with Christmas"]);
-  assert.match(both, /data-fact="skip-if"><dt>Not for<\/dt><dd>Christmas gifts: ads only cost more<p class="qw-pb-fit-note">Who it suits is a judgment: check it against your own product<\/p><\/dd>/);
-  assert.equal(notes(both), 1);
+  // The two rows hold what the entry says, and nothing else
+  assert.match(both, /data-fact="skip-if"><dt>Not for<\/dt><dd>Christmas gifts: ads only cost more<\/dd>/);
   // A link to a source works there as it does in the rest of the text.
   assert.match(both, /data-fact="best-for"><dt>Best for<\/dt><dd>[^<]*<a[^>]*href="https:\/\/safe-source\.example\/converter-analysis"/);
 
-  // Nobody to warn off: no row for it, and the note goes below the one there is.
+  // Nobody to warn off: no row for it.
   for (const glance of [{ best_for: skip }, { best_for: skip, skip_if: "  " }]) {
     const one = page(glance);
-    assert.equal(fact(one, "skip-if"), undefined);
-    assert.match(one, new RegExp(`data-fact="best-for"><dt>Best for</dt><dd>${skip}<p class="qw-pb-fit-note">${note}</p></dd>`));
-    assert.equal(notes(one), 1);
+    assert.deepEqual([fact(one, "best-for"), fact(one, "skip-if")], [["Best for", skip], undefined]);
   }
-  assert.equal(/data-fact="(?:best-for|skip-if)"|qw-pb-fit-note/.test(page({})), false);
+  assert.equal(/data-fact="(?:best-for|skip-if)"/.test(page({})), false);
   // Before the full text is open, the summary has both.
   const summaryOnly = renderPlaybook({ playbook: { ...PLAYBOOK_SUMMARY, atAGlance: { best_for: "Invoicing tools", skip_if: skip } } });
-  assert.deepEqual([fact(summaryOnly, "best-for"), notes(summaryOnly)], [["Best for", "Invoicing tools"], 1]);
-  assert.equal(fact(summaryOnly, "skip-if")[0], "Not for");
+  assert.deepEqual([fact(summaryOnly, "best-for"), fact(summaryOnly, "skip-if")], [["Best for", "Invoicing tools"], ["Not for", skip]]);
   // A claim check has nothing to carry over to another product.
   const claim = page({ best_for: "Teams that report page views" }, { entry_kind: "claim_check", claim_verdict: { statement: "Longer is better.", verdict: "contradicted", reasoning: "It is not." } });
-  assert.equal(/data-fact="(?:best-for|skip-if)"/.test(claim) || notes(claim) > 0, false);
-  const keys = ["bestFor", "skipIf", "note"].map((key) => `workspace.playbooks.atAGlance.${key}`);
+  assert.equal(/data-fact="(?:best-for|skip-if)"/.test(claim), false);
+  const keys = ["atAGlance.bestFor", "atAGlance.skipIf", "facts.alternatives"].map((key) => `workspace.playbooks.${key}`);
   for (const [locale, messages] of Object.entries(RENDERER_LOCALES)) {
     assert.equal(new Set(keys.map((key) => messages[key]).filter(Boolean)).size, keys.length, locale);
   }
@@ -613,7 +606,7 @@ test("PlaybookCardView draws a tactic as overview, body and closing, with materi
     'data-section-kind="why"',
     'data-section-kind="examples"',
     'data-section-kind="comparison"',
-    'data-section-kind="conflicts"',
+    'data-section-kind="objections"',
     'data-section-kind="how-to"',
     'data-section-kind="first-test"',
     'class="qw-pb-closing"',
@@ -668,8 +661,11 @@ test("PlaybookCardView draws a tactic as overview, body and closing, with materi
   assert.equal(html.includes("qw-cite-pill"), false);
   assert.match(html, /href="\/playbooks\/pb_free_tools_v1"[^>]*>[\s\S]*Free tools that rank/);
 
-  // Conflicting evidence now renders both sides and the open question visibly.
-  assert.match(html, /data-section-kind="conflicts"[\s\S]*Open tools lift activation[\s\S]*Gated tools lift recovery[\s\S]*Does a hybrid beat both\?/);
+  // Whoever disagrees is named, with a link to their own words.
+  assert.match(
+    html,
+    /data-section-kind="objections"><h2[^>]*>Who disagrees<\/h2>[\s\S]*<a href="https:\/\/safe-source\.example\/converter-analysis#:~:text=[^"]*" class="qw-pb-case-name"[^>]*>Ben Cole<\/a>[\s\S]*Gated tools bring back more people later\./,
+  );
 
   // Bookkeeping for assistants never reaches the reader.
   const text = visibleText(html);
@@ -923,7 +919,7 @@ test("a playbook about a choice sets its examples under the option each went wit
   assert.equal(/qw-pb-option|qw-pb-case-outcome/.test(plain), false);
 });
 
-test("what to do before a playbook and after it goes ahead of the text, the rest of the related ones at the end", () => {
+test("what to do instead of a playbook, before it and after it goes ahead of the text, the rest of the related ones at the end", () => {
   const page = (related) =>
     renderPlaybook({
       playbook: PLAYBOOK_SUMMARY,
@@ -935,10 +931,16 @@ test("what to do before a playbook and after it goes ahead of the text, the rest
   const html = page([
     { id: "pb_other", why },
     { id: "pb_next", why, relation: "next_step" },
-    { id: "pb_same", why, relation: "same_source" },
+    { id: "pb_later", why },
     { id: "pb_first", why, relation: "prerequisite" },
+    { id: "pb_instead", why: "Reaches [people](R1) who left.", relation: "alternative" },
   ]);
   assertOrder(html, [
+    'data-fact="skip-if"',
+    'data-fact="alternatives"><dt>Alternatives</dt>',
+    "Title of pb_instead",
+    "Reaches people who left.",
+    'data-fact="time"',
     'data-fact="evidence"',
     'data-fact="do-first"><dt>Do first</dt>',
     "Title of pb_first",
@@ -947,9 +949,15 @@ test("what to do before a playbook and after it goes ahead of the text, the rest
     'data-section-kind="why"',
     'data-section-kind="related"',
     "Title of pb_other",
-    "Title of pb_same",
+    "Title of pb_later",
   ]);
-  for (const id of ["pb_first", "pb_next"]) assert.equal(html.split(`Title of ${id}`).length, 2, id);
+  for (const id of ["pb_first", "pb_next", "pb_instead"]) assert.equal(html.split(`Title of ${id}`).length, 2, id);
+  // Only another way to do the job says why it is linked: that is what a reader picks it by.
+  assert.equal(html.includes(why), false);
+  // The overview names three of them. Any more go with the rest at the end, and none is lost.
+  const many = page([1, 2, 3, 4].map((n) => ({ id: `pb_way${n}`, why: `Way ${n}.`, relation: "alternative" })));
+  assertOrder(many, ["Title of pb_way1", "Way 1.", "Title of pb_way3", "Way 3.", 'data-fact="time"', 'data-section-kind="related"', "Title of pb_way4"]);
+  assert.equal(many.includes("Way 4."), false);
   // With nothing left for the end, the closing part has no such section.
   const aheadOnly = page([{ id: "pb_first", why, relation: "prerequisite" }]);
   assert.equal(aheadOnly.includes('data-section-kind="related"'), false);
@@ -1068,7 +1076,7 @@ test("PlaybookCardView renders hand-edited content with missing or malformed par
             published_at: null,
           },
         ],
-        conflicts: undefined,
+        objections: undefined,
         related: undefined,
         history: [{ summary: "Manual edit without date or action." }],
       },
@@ -1138,7 +1146,7 @@ test("shared citationLayout pure helpers compute phrase lead trim, row fit, exce
   assert.deepEqual(piles.joined, [true, false, false]);
 });
 
-test("PlaybookCardView renders the year of a case, caveats, text-fragment quote links, collapsed quotes, conflicts, and my_notes across all 7 locales", () => {
+test("PlaybookCardView renders the year of a case, caveats, text-fragment quote links, collapsed quotes, objections, and my_notes across all 7 locales", () => {
   const v3Content = {
     entry_kind: "tactic",
     knowledge_status: "proven",
@@ -1283,13 +1291,11 @@ test("PlaybookCardView renders the year of a case, caveats, text-fragment quote 
         verified_at: "2026-12-20",
       },
     ],
-    conflicts: [
+    objections: [
       {
-        side_a: "Showing prices directly on cards increased annual checkout starts by 14%.",
-        side_b: "Hiding card prices until click lifted top-of-funnel engagement on LeafNote Health.",
-        side_a_quotes: [{ ref: "R2", text: "Putting prices on cards boosted annual checkout starts by 14%." }],
-        side_b_quotes: [{ ref: "R1", text: "None of the three cards showed a price upfront." }],
-        open_question: "Does upfront pricing outperform hidden pricing for recurring SaaS vs one-time guides?",
+        by: "MarketPulse analyst",
+        says: "A price on every card scares off people who are only looking around.",
+        quotes: [{ ref: "R4", text: "Prices on every card put off visitors who had only come to look around." }],
       },
     ],
     related: [],
@@ -1417,14 +1423,14 @@ test("PlaybookCardView renders the year of a case, caveats, text-fragment quote 
   // 6. Quote disclosure toggles are intentionally hidden on the rendered page while proof title #:~:text= links remain active
   assert.equal(htmlEn.includes("data-quotes-toggle"), false);
   assert.equal(htmlEn.includes("qw-pb-quotes"), false);
-  // 7. Both sides of a disagreement sit between the examples and the steps, and change no other heading
+  // 7. Who disagrees sits between the examples and the steps, and changes no other heading
   assert.match(htmlEn, /data-fact="best-for"><dt>Best for<\/dt>/);
   assert.match(htmlEn, /data-fact="time"><dt>Time to results<\/dt>/);
   assert.match(htmlEn, /data-section-kind="why"><h2[^>]*>Why it works<\/h2>/);
   assert.match(htmlEn, /data-section-kind="examples"><h2[^>]*>Real examples<\/h2>/);
   assert.match(htmlEn, /data-section-kind="how-to"><h2[^>]*>Steps<\/h2>/);
-  assert.match(htmlEn, /data-section-kind="conflicts"><h2[^>]*>Conflicting results<\/h2>[\s\S]*data-conflict-side="a"[\s\S]*Showing prices directly on cards[\s\S]*data-conflict-side="b"[\s\S]*Hiding card prices until click[\s\S]*data-conflict-question="true"[\s\S]*Open question/);
-  assertOrder(htmlEn, ["why", "examples", "conflicts", "how-to"].map((kind) => `data-section-kind="${kind}"`));
+  assert.match(htmlEn, /data-section-kind="objections"><h2[^>]*>Who disagrees<\/h2>[\s\S]*href="https:\/\/marketpulse\.example\/pricing-study#:~:text=[\s\S]*MarketPulse analyst<\/a>[\s\S]*2023[\s\S]*A price on every card scares off/);
+  assertOrder(htmlEn, ["why", "examples", "objections", "how-to"].map((kind) => `data-section-kind="${kind}"`));
   assert.equal(htmlEn.includes("\u2014"), false, "rendered EN must not contain em-dash");
   // 8. my_notes renders step notes inside matching step with project favicon mark, letter fallback, and no logo for deleted project
   const stepOneSlice = htmlEn.slice(htmlEn.indexOf('data-step-id="s1"'), htmlEn.indexOf('data-step-id="s2"'));
@@ -1443,13 +1449,13 @@ test("PlaybookCardView renders the year of a case, caveats, text-fragment quote 
   // 9. my_notes first_test and runs (with project logo and labeled source_note) render cleanly
   assert.match(htmlEn, /data-section-kind="first-test"[\s\S]*data-project-logo="favicon"[\s\S]*<span>Acme App<\/span>[\s\S]*Test 3 rows on Acme App/);
   assert.match(htmlEn, /data-section-kind="my-runs"[\s\S]*data-project-logo="favicon"[\s\S]*<span>Acme App<\/span>[\s\S]*Checkout clicks rose 19%[\s\S]*Source: Measured on Acme App Stripe checkout funnel\./);
-  // 9b. Whatever the status, a disagreement on record is on the page
+  // 9b. Whatever the status, whoever disagrees is on the page
   for (const status of ["idea", "has_cases", "proven", "superseded"]) {
     const html = renderPlaybook({
       playbook: { ...PLAYBOOK_SUMMARY, knowledgeStatus: status },
       detail: { content: { ...v3Content, knowledge_status: status }, examples: [] },
     });
-    assert.match(html, /data-conflict-side="a"[\s\S]*Showing prices directly on cards[\s\S]*data-conflict-side="b"[\s\S]*Hiding card prices until click/, status);
+    assert.match(html, /data-section-kind="objections"[\s\S]*MarketPulse analyst[\s\S]*A price on every card scares off/, status);
   }
   // 10. Never shows dismissive boilerplate
   const plainEn = visibleText(htmlEn);
@@ -1481,9 +1487,7 @@ test("PlaybookCardView renders the year of a case, caveats, text-fragment quote 
     assert.equal(htmlLoc.includes("{source}"), false, `${locale} leaked {source}`);
     assert.equal(htmlLoc.includes("\u2014"), false, `${locale} leaked em-dash`);
     assert.equal(htmlLoc.includes("data-quotes-toggle"), false, `${locale} must not render quote disclosure toggle`);
-    for (const key of ["secConflicts", "conflicts.sideA", "conflicts.sideB", "conflicts.openQuestion"]) {
-      assert.ok(htmlLoc.includes(locMessages[`workspace.playbooks.${key}`]), `${locale} missing ${key}`);
-    }
+    assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.secObjections"]), `${locale} missing secObjections`);
     assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.myNotes.deletedProject"]), `${locale} missing deleted project label`);
     if (locale === "zh-Hans") {
       assert.match(htmlLoc, /2018 \u5e74/);
@@ -1499,16 +1503,7 @@ test("PlaybookCardView renders the year of a case, caveats, text-fragment quote 
       assert.match(htmlLoc, /\u4f86\u6e90\uff1aMeasured on Acme App Stripe checkout funnel\./);
     }
 
-    // The conflicts heading must not repeat the sideB label in Chinese
-    if (locale === "zh-Hans" || locale === "zh-Hant") {
-      assert.notEqual(
-        locMessages["workspace.playbooks.secConflicts"],
-        locMessages["workspace.playbooks.conflicts.sideB"],
-        `${locale} secConflicts heading must differ from conflicts.sideB`,
-      );
-    }
-
-    // A claim check shows both sides right after its evidence, under the usual headings
+    // A claim check shows who disagrees right after its evidence, under the usual headings
     const claimHtml = renderToString(
       createElement(
         RendererProvider,
@@ -1536,7 +1531,7 @@ test("PlaybookCardView renders the year of a case, caveats, text-fragment quote 
                 exceptions: "High-intent annual plans sometimes convert better with upfront cards.",
               },
               proof: [v3Content.proof[0]],
-              conflicts: v3Content.conflicts,
+              objections: v3Content.objections,
               sources: v3Content.sources,
               history: v3Content.history,
             },
@@ -1547,11 +1542,11 @@ test("PlaybookCardView renders the year of a case, caveats, text-fragment quote 
     );
     assert.equal(claimHtml.includes("workspace.playbooks."), false, `${locale} claim check leaked key`);
     assert.equal(claimHtml.includes("\u2014"), false, `${locale} claim check leaked em-dash`);
-    for (const key of ["facts.myth", "facts.reality", "secClaimEvidence", "secConflicts", "secExceptions"]) {
+    for (const key of ["facts.myth", "facts.reality", "secClaimEvidence", "secObjections", "secExceptions"]) {
       const words = locMessages[`workspace.playbooks.${key}`].replaceAll("'", "&#x27;");
       assert.ok(claimHtml.includes(words), `${locale} claim check missing ${key}`);
     }
-    assertOrder(claimHtml, ["claim-evidence", "conflicts", "exceptions"].map((kind) => `data-section-kind="${kind}"`));
+    assertOrder(claimHtml, ["claim-evidence", "objections", "exceptions"].map((kind) => `data-section-kind="${kind}"`));
   }
 });
 

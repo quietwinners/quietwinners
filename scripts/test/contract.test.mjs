@@ -530,8 +530,7 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
   assert.ok('caveat' in contentProps.proof.items.properties);
   assert.ok('why_it_works_quotes' in contentProps);
   assert.ok('quotes' in contentProps.comparison_table.properties);
-  assert.ok('side_a_quotes' in contentProps.conflicts.items.properties);
-  assert.ok('side_b_quotes' in contentProps.conflicts.items.properties);
+  assert.deepEqual(Object.keys(contentProps.objections.items.properties), ['by', 'says', 'quotes']);
   assert.ok('id' in contentProps.how_to.properties.steps.items.properties);
   assert.equal('primary_phase' in contentProps, false);
   assert.equal('secondary_phases' in contentProps, false);
@@ -591,7 +590,7 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
     'set_prerequisites',
     'set_steps',
     'set_claim_verdict',
-    'set_conflicts',
+    'set_objections',
     'set_related',
     'update_sources',
   ]) {

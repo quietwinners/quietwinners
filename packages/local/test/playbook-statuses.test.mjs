@@ -135,22 +135,20 @@ describe("how far a playbook is proven", () => {
     );
   });
 
-  it("keeps both sides of a disagreement next to the status the evidence gives", async () => {
-    const conflict = {
-      side_a: "Showing shipping early cut drop-off.",
-      side_b: "It changed nothing.",
-      side_a_quotes: measuredCase.quotes,
-      side_b_quotes: [{ ref: "R1", text: "Two other shops tried the same and saw no difference at all." }],
-      open_question: "Does it depend on the price of shipping?",
+  it("keeps who disagrees next to the status the evidence gives", async () => {
+    const objection = {
+      by: "Ben Cole, who runs two shops",
+      says: "Shoppers who mean to buy pay for shipping wherever they see it.",
+      quotes: [{ ref: "R1", text: "Two other shops tried the same and saw no difference at all." }],
     };
     for (const status of ["idea", "has_cases", "proven"]) {
       const { private_playbook_id: id } = await save(`Disputed ${status}`, { ...CONTENT[status], sources: [source], knowledge_status: status });
-      const edited = await edit(id, { change_type: "addition", patch: { add_conflicts: [conflict] } });
+      const edited = await edit(id, { change_type: "addition", patch: { append_objections: [objection] } });
       assert.equal(edited.knowledge_status, status);
       const read = await detail(id);
-      assert.deepEqual([read.knowledge_status, read.content.conflicts], [status, [conflict]]);
+      assert.deepEqual([read.knowledge_status, read.content.objections], [status, [objection]]);
     }
-    // There is no action for it: both sides are part of an ordinary edit.
+    // There is no action for it: it is part of an ordinary edit.
     assert.match(
       JSON.stringify(validateToolArguments("update_my_playbook", { action: "evolve", private_playbook_id: "local_pb_x", evolution_action: "CONFLICT" })),
       /evolution_action/,
@@ -211,6 +209,34 @@ describe("how far a playbook is proven", () => {
     const reviewed = await check(id, { patch: { knowledge_status: "has_cases" } });
     assert.deepEqual([reviewed.status, reviewed.applied_fixes, Boolean(reviewed.url)], ["verified", true, true]);
     assert.equal((await detail(id)).knowledge_status, "has_cases");
+  });
+
+  it("lets the reviewer say what a linked entry is, and what nobody can start without, in place", async () => {
+    const { private_playbook_id: other } = await save("Let them read first", CONTENT_AS("has_cases"));
+    const { private_playbook_id: plain } = await save("Greet them by name", CONTENT_AS("has_cases"));
+    const { private_playbook_id: id } = await save("Let them play first", {
+      ...written,
+      proof: [seenCase],
+      how_to: { ...written.how_to, prerequisites: "Do SEO first" },
+      related: [other, plain].map((linked) => ({ id: linked, why: "Split from the same article." })),
+      knowledge_status: "has_cases",
+    });
+    const before = await detail(id);
+    const why = "Works where there is nothing to play, such as a newsletter.";
+    const reviewed = await check(id, {
+      patch: {
+        append_related: [{ id: other, relation: "alternative", why }],
+        set_prerequisites: "Steady traffic from search every month",
+      },
+    });
+    assert.deepEqual([reviewed.status, reviewed.applied_fixes], ["verified", true]);
+    const read = await detail(id);
+    assert.deepEqual(read.content.related, [{ id: other, why, relation: "alternative" }, { id: plain, why: "Split from the same article." }]);
+    assert.equal(read.content.how_to.prerequisites, "Steady traffic from search every month");
+    assert.deepEqual([read.version_label, read.content.history], [before.version_label, before.content.history]);
+    // What is not a link yet stays the business of whoever saves the entry
+    const refused = JSON.stringify(validateToolArguments("verify_my_playbook", { action: "submit", private_playbook_id: id, patch: { set_related: [] } }));
+    assert.match(refused, /set_related/);
   });
 
   it("holds the link again after a rollback to a proven version that was never checked", async () => {

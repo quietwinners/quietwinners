@@ -158,7 +158,7 @@ Time to results, or null.
 
 ### patch.set_at_a_glance
 
-Replacement `at_a_glance` object, or null to clear: which products the playbook suits and which it does not. On a tactic that is a judgment, which the page marks as one. It replaces both fields, so send `best_for` along with `skip_if`.
+Replacement `at_a_glance` object, or null to clear: which products the playbook suits and which it does not. On a tactic that is a judgment. It replaces both fields, so send `best_for` along with `skip_if`.
 
 ### patch.set_at_a_glance.best_for
 
@@ -170,7 +170,7 @@ Only when there are products it does nothing for or works against: which they ar
 
 ### patch.set_basis
 
-The sentence readers see next to the status, on where the evidence comes from: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.`; or who does it, or who suggested it and who disagrees; and, when products went different ways, how many went which. Write it when the draft has none, and again when a fix changes what it tells. Nothing on how good the evidence is.
+The sentence readers see next to the status, on where the evidence comes from: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.`; or who does it, or who suggested it; and, when products went different ways, how many went which. Write it when the draft has none, and again when a fix changes what it tells. Nothing on how good the evidence is.
 
 ### patch.set_why_it_works
 
@@ -302,7 +302,7 @@ Verbatim original-language quotes backing table figures. Same fields as `patch.s
 
 ### patch.set_prerequisites
 
-Optional replacement `prerequisites` string for `how_to`, or null to clear.
+What nobody can start without, or null to clear. Written as a state, not a task: `Steady traffic from search every month`, not `Do SEO first`.
 
 ### patch.set_steps
 
@@ -428,29 +428,37 @@ What is actually true and why.
 
 Only exceptions the source states.
 
-### patch.set_conflicts
+### patch.set_objections
 
-Replacement list of conflict entries (or empty array once settled).
+Replacement list of who argues against the playbook, or null to clear.
 
-### patch.set_conflicts[].side_a
+### patch.set_objections[].by
 
-Position A.
+Who says it.
 
-### patch.set_conflicts[].side_b
+### patch.set_objections[].says
 
-Position B.
+What they say against it and why.
 
-### patch.set_conflicts[].side_a_quotes
+### patch.set_objections[].quotes
 
-Quotes for `side_a`. Same fields as `patch.set_proof[].quotes`.
+Their own words. Same fields as `patch.set_proof[].quotes`.
 
-### patch.set_conflicts[].side_b_quotes
+### patch.append_related
 
-Quotes for `side_b`. Same fields as `patch.set_proof[].quotes`.
+What a playbook this one already links to is to it, when both come from the article you are reading. Give the linked `id`; the other links stay as they are. Add no new links.
 
-### patch.set_conflicts[].open_question
+### patch.append_related[].id
 
-Specific question or test needed to settle the conflict.
+The linked playbook, as in `content.related`.
+
+### patch.append_related[].why
+
+On an `alternative`: how that way differs, and when it is the better pick (readers see it). On the others: what the one needs from the other. It replaces the reason given before.
+
+### patch.append_related[].relation
+
+`alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). That one came earlier is no reason for `prerequisite`.
 
 ### patch.set_notes
 

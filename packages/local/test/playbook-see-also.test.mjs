@@ -67,11 +67,11 @@ describe("linked playbooks in a list", () => {
     const thanks = await save("Say thanks in the app");
     const review = await save("Ask for a review a week later", {
       related: [
-        { id: thanks, why: "Split from the same post.", relation: "same_source" },
+        { id: thanks, why: "Asks people while they are still in the app.", relation: "alternative" },
         { id: receipt, why: "Its receipt is where the request goes.", relation: "prerequisite" },
       ],
     });
-    const seen = [[receipt, "prerequisite"], [thanks, "same_source"]];
+    const seen = [[receipt, "prerequisite"], [thanks, "alternative"]];
     for (const [where, row] of await rows(review)) assert.deepEqual(row.see_also.map((item) => [item.id, item.relation]), seen, where);
     const opened = review.replace(/^local_pb_/, "");
     for (const [tool, args] of [["get_my_playbooks", { private_playbook_id: review }], ["get_playbook", { playbook_id: opened }]]) {
@@ -79,7 +79,7 @@ describe("linked playbooks in a list", () => {
     }
     assert.match(readFileSync(join(dir, "playbooks", `${opened}.yaml`), "utf8"), /relation: prerequisite/);
 
-    // Told later what an old link is, nothing else about it changes
+    // Told later what a link is, it takes the reason that goes with that
     const { playbook } = await call("get_my_playbooks", { private_playbook_id: review });
     await call("update_my_playbook", {
       action: "evolve",
@@ -88,10 +88,13 @@ describe("linked playbooks in a list", () => {
       evolution_action: "REINFORCE",
       change_type: "wording",
       change_reason: "Said which one comes next.",
-      patch: { append_related: [{ id: thanks, why: "Not read.", relation: "next_step" }] },
+      patch: { append_related: [{ id: thanks, why: "Thank them once the review is in.", relation: "next_step" }] },
     });
     const after = (await call("get_my_playbooks", { private_playbook_id: review })).playbook.content.related;
-    assert.deepEqual(after[0], { id: thanks, why: "Split from the same post.", relation: "next_step" });
+    assert.deepEqual(after.map((item) => [item.id, item.why, item.relation]), [
+      [thanks, "Thank them once the review is in.", "next_step"],
+      [receipt, "Its receipt is where the request goes.", "prerequisite"],
+    ]);
   });
 
   it("reads a file whose link says a word it does not know", async () => {

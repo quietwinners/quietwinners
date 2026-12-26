@@ -139,7 +139,6 @@ function validActiveContent(overrides = {}) {
         note: "Author already had an existing SaaS domain with 400 referring domains.",
       },
     ],
-    conflicts: [],
     related: [{ id: "pb_programmatic_seo", why: "Related official pSEO playbook." }],
     history: [{ at: "2026-12-12", action: "NEW", summary: "Distilled from founder case study." }],
     ...overrides,
@@ -258,7 +257,6 @@ describe("@quietwinners/core/playbook engine", () => {
           verified_at: "2026-12-20",
         },
       ],
-      conflicts: [],
       related: [],
       history: [{ at: "2026-12-20", action: "NEW", summary: "Draft created." }],
     };
@@ -389,7 +387,6 @@ describe("@quietwinners/core/playbook engine", () => {
           verified_at: "2026-12-12",
         },
       ],
-      conflicts: [],
       related: [],
       history: [{ at: "2026-12-12", action: "NEW", summary: "Quick capture." }],
       notes: "Raw bookmark link for later deep distill.",
@@ -408,28 +405,28 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(validatePlaybookContent(supersededMissing, { title: "Missing Tombstone" }).ok, false);
   });
 
-  test("records a disagreement next to any status, and has no status for one", () => {
-    const sides = { side_a: "Calculators convert at 3%.", side_b: "They ranked nowhere on a new domain.", open_question: "Which domains rank?" };
+  test("records who disagrees next to any status, and has no status for it", () => {
+    const words = { by: "Ben Cole", says: "They rank nowhere on a new domain." };
     const quotes = [{ ref: "R1", text: "Users finish the calculation and immediately want the full workflow." }];
-    const check = (knowledge_status, conflict, scope = "private") =>
-      validatePlaybookContent(validActiveContent({ knowledge_status, conflicts: [conflict] }), {
+    const check = (knowledge_status, objection, scope = "private") =>
+      validatePlaybookContent(validActiveContent({ knowledge_status, objections: [objection] }), {
         title: "Ship standalone calculators",
         summary: "Build free calculators that rank for task searches.",
         scope,
         todayIso: "2026-12-18",
       });
     for (const knowledge_status of ["idea", "has_cases", "proven"]) {
-      const kept = check(knowledge_status, { ...sides, side_a_quotes: quotes, side_b_quotes: quotes }, "public");
+      const kept = check(knowledge_status, { ...words, quotes }, "public");
       assert.equal(kept.ok, true, JSON.stringify(kept.issues));
-      assert.deepEqual([kept.content.knowledge_status, kept.content.conflicts.length], [knowledge_status, 1]);
+      assert.deepEqual([kept.content.knowledge_status, kept.content.objections.length], [knowledge_status, 1]);
     }
-    // Once an entry is written out in full, both sides are quoted.
-    assert.equal(check("has_cases", sides).ok, true);
+    // Once an entry is written out in full, whoever disagrees is quoted.
+    assert.equal(check("has_cases", words).ok, true);
     assert.deepEqual(
-      check("proven", { ...sides, side_a_quotes: quotes }).issues.map((i) => `${i.code} ${i.path}`),
-      ["MISSING_QUOTES content.conflicts[0].side_b_quotes"],
+      check("proven", words).issues.map((i) => `${i.code} ${i.path}`),
+      ["MISSING_QUOTES content.objections[0].quotes"],
     );
-    const unknown = check("contested", { ...sides, side_a_quotes: quotes, side_b_quotes: quotes });
+    const unknown = check("contested", { ...words, quotes });
     assert.ok(unknown.issues.some((i) => i.code === "INVALID_ENUM" && i.path === "content.knowledge_status"));
   });
 
@@ -533,24 +530,16 @@ describe("@quietwinners/core/playbook engine", () => {
     );
     assert.equal(dupRef.ok, false);
 
-    // Both sides of a disagreement join the entry, and its status stays what the evidence shows.
+    // Whoever disagrees joins the entry, and its status stays what the evidence shows.
     const disputed = applyPlaybookEvolutionPatch(
       base,
-      {
-        add_conflicts: [
-          {
-            side_a: "Calculators convert at 3%+ on DR 40 domains [R1].",
-            side_b: "Zero rankings on fresh DR 5 domains in 2026 [Inference].",
-            open_question: "Minimum domain authority needed before calculators rank.",
-          },
-        ],
-      },
-      { action: "REFINE", changeReason: "Observed failure on fresh domain", todayIso: "2026-12-13T00:00:00Z" },
+      { append_objections: [{ by: "Ben Cole", says: "A new domain ranks for none of these searches." }] },
+      { action: "REFINE", changeReason: "Ben Cole argues against it", todayIso: "2026-12-13T00:00:00Z" },
     );
     assert.equal(disputed.ok, true);
     if (disputed.ok) {
       assert.equal(disputed.content.knowledge_status, "proven");
-      assert.equal(disputed.content.conflicts.length, 1);
+      assert.equal(disputed.content.objections.length, 1);
     }
 
     // SUPERSEDE auto-fills tombstone from changeReason.
@@ -1370,7 +1359,6 @@ describe("@quietwinners/core/playbook engine", () => {
           published_at: null,
         },
       ],
-      conflicts: [],
       related: [],
     };
     const tier2Res = validatePlaybookContent(privateActiveFirstParty, {
@@ -1654,10 +1642,10 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(validatePlaybookContent(emptied.content, { title: "Calculator pages" }).ok, false);
   });
 
-  test("corrects a listed source, conflicts and related links in place without touching the rest", () => {
+  test("corrects a listed source, objections and related links in place without touching the rest", () => {
     const base = {
       ...validActiveContent(),
-      conflicts: [{ side_a: "Old wording [R1].", side_b: "Other view [R1].", open_question: "Which one holds?" }],
+      objections: [{ by: "Ben Cole", says: "Old wording." }],
       related: [
         { id: "pb_one", why: "Old reason" },
         { id: "pb_two", why: "Kept" },
@@ -1669,7 +1657,7 @@ describe("@quietwinners/core/playbook engine", () => {
 
     const fixed = run({
       update_sources: [{ ref: base.sources[0].ref, note: "Updated December 14, 2025.", verified_at: "2026-12-20" }],
-      set_conflicts: [{ side_a: "New wording [R1].", side_b: "Other view [R1].", open_question: "Which one holds?" }],
+      set_objections: [{ by: "Ben Cole", says: "New wording." }],
       set_related: [{ id: " pb_one ", why: "New reason" }, { id: "pb_one", why: "Repeated" }],
     });
     assert.equal(fixed.ok, true, JSON.stringify(fixed));
@@ -1678,14 +1666,14 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(fixed.content.sources[0].verified_at, "2026-12-20");
     assert.equal(fixed.content.sources[0].url, base.sources[0].url);
     assert.equal(fixed.content.sources[0].title, base.sources[0].title);
-    assert.deepEqual(fixed.content.conflicts.map((c) => c.side_a), ["New wording [R1]."]);
+    assert.deepEqual(fixed.content.objections, [{ by: "Ben Cole", says: "New wording." }]);
     assert.deepEqual(fixed.content.related, [{ id: "pb_one", why: "New reason" }]);
     assert.deepEqual(base, before, "the stored entry must not change in place");
 
-    const cleared = run({ update_sources: [{ ref: base.sources[0].ref, note: null }], set_conflicts: [], set_related: [] });
+    const cleared = run({ update_sources: [{ ref: base.sources[0].ref, note: null }], set_objections: null, set_related: [] });
     assert.equal(cleared.ok, true, JSON.stringify(cleared));
     assert.equal("note" in cleared.content.sources[0], false);
-    assert.deepEqual(cleared.content.conflicts, []);
+    assert.equal("objections" in cleared.content, false);
     assert.deepEqual(cleared.content.related, []);
 
     const codes = (patch, overrides) => {
@@ -1702,13 +1690,13 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.ok(codes({ update_sources: [{ ref, note: "a" }, { ref, note: "b" }] }).includes("DUPLICATE_REF patch.update_sources[1].ref"));
     assert.ok(codes({ set_related: [{ why: "no id" }] }).includes("REQUIRED_FIELD patch.set_related[0].id"));
     assert.ok(codes({ set_related: [], append_related: [{ id: "pb_x", why: "x" }] }).includes("PATCH_CONFLICT patch.set_related"));
-    assert.ok(codes({ set_conflicts: [], add_conflicts: [base.conflicts[0]] }).includes("PATCH_CONFLICT patch.set_conflicts"));
+    assert.ok(codes({ set_objections: [], append_objections: [base.objections[0]] }).includes("PATCH_CONFLICT patch.set_objections"));
     // A source added in this patch is written right the first time; only sources already listed can be corrected.
     const added = { ...base.sources[0], ref: "R98", url: "https://example.org/new" };
     assert.ok(codes({ append_sources: [added], update_sources: [{ ref: "R98", note: "x" }] }).includes("REQUIRED_FIELD patch.update_sources[0].ref"));
   });
 
-  test("supports block-level set_* replacement in evolve while rejecting paired conflicts, deprecated fields, and sources/history wipes", () => {
+  test("supports block-level set_* replacement in evolve while rejecting paired keys, deprecated fields, and sources/history wipes", () => {
     const base = validActiveContent();
     const replaced = applyPlaybookEvolutionPatch(
       base,
@@ -1873,7 +1861,7 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(emptiedValidation.ok, false);
   });
 
-  test("escapes raw HTML in snippet examples with dynamic fences, enforces strict types on conflicts/superseded/related/examples, and validates rubric JSON with zero warnings", () => {
+  test("escapes raw HTML in snippet examples with dynamic fences, enforces strict types on objections/superseded/related/examples, and validates rubric JSON with zero warnings", () => {
     // 1. A dynamic fence keeps code and multi-line wording literal, line breaks included, and
     //    one-line wording escapes raw HTML.
     const htmlAttackMd = renderPlaybookMarkdown(
@@ -1913,17 +1901,17 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.match(htmlAttackMd, /^ {5}````\n {5}```\n {5}<img src=x onerror=alert\(1\)>\n {5}````$/m);
     assert.match(htmlAttackMd, /One-line attempt: Paste &lt;img src=y onerror=alert\(1\)> here/);
 
-    // 2. Wrong-type conflicts, superseded, related emit INVALID_TYPE; patch rejects bad set_superseded/set_notes.
+    // 2. Wrong-type objections, superseded, related emit INVALID_TYPE; patch rejects bad set_superseded/set_notes.
     const badMeta = validatePlaybookContent(
       validActiveContent({
-        conflicts: "bad",
+        objections: "bad",
         superseded: "bad",
         related: "bad",
       }),
       { title: "Bad Types", scope: "private", todayIso: "2026-12-14" },
     );
     assert.equal(badMeta.ok, false);
-    assert.ok(badMeta.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "content.conflicts"));
+    assert.ok(badMeta.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "content.objections"));
     assert.ok(badMeta.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "content.superseded"));
     assert.ok(badMeta.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "content.related"));
 

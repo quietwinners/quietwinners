@@ -21,9 +21,14 @@ export function isPlaybookLinkRelation(value: unknown): value is PlaybookLinkRel
   return (PLAYBOOK_LINK_RELATIONS as readonly unknown[]).includes(value);
 }
 
-/** What comes before a playbook, then what comes after it, then the rest as they were added. */
+/** What has to come before a playbook, other ways to do its job, what comes after it, then the rest as they were added. */
+const READING_ORDER: readonly PlaybookLinkRelation[] = ["prerequisite", "alternative", "next_step"];
+
 export function inReadingOrder<T extends { relation?: unknown }>(links: readonly T[]): T[] {
-  const place = (link: T) => (link?.relation === "prerequisite" ? 0 : link?.relation === "next_step" ? 1 : 2);
+  const place = (link: T) => {
+    const at = (READING_ORDER as readonly unknown[]).indexOf(link?.relation);
+    return at < 0 ? READING_ORDER.length : at;
+  };
   return [...links].sort((a, b) => place(a) - place(b));
 }
 

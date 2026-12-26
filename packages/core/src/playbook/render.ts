@@ -6,8 +6,7 @@ import type { PlaybookAppliesTo, PlaybookContent, PlaybookKnowledgeStatus, Playb
 const LINK_WORDS: Record<PlaybookLinkRelation, string> = {
   prerequisite: "do this first",
   next_step: "do this next",
-  same_source: "same source",
-  see_also: "see also",
+  alternative: "another way",
 };
 
 function safeText(value: unknown): string {
@@ -387,24 +386,17 @@ export function renderPlaybookMarkdown(
     lines.push("");
   }
 
-  const conflicts = Array.isArray(content?.conflicts) ? content.conflicts : [];
-  if (conflicts.length > 0) {
-    lines.push("## Open conflicts");
+  const objections = Array.isArray(content?.objections) ? content.objections : [];
+  if (objections.length > 0) {
+    lines.push("## Who disagrees");
     lines.push("");
-    for (const c of conflicts) {
-      lines.push(`- **Side A:** ${safeInlineMarkdown(c?.side_a)}`);
-      for (const q of Array.isArray(c?.side_a_quotes) ? c.side_a_quotes : []) {
+    for (const objection of objections) {
+      lines.push(`- **${safeInlineMarkdown(objection?.by)}:** ${safeInlineMarkdown(objection?.says)}`);
+      for (const q of Array.isArray(objection?.quotes) ? objection.quotes : []) {
         const qText = safeInlineMarkdown(q?.text);
         const qRef = safeInlineMarkdown(q?.ref);
         if (qText) lines.push(`  - Quote (${qRef}${q?.from_image ? ", from image" : ""}): "${qText}"`);
       }
-      lines.push(`  - **Side B:** ${safeInlineMarkdown(c?.side_b)}`);
-      for (const q of Array.isArray(c?.side_b_quotes) ? c.side_b_quotes : []) {
-        const qText = safeInlineMarkdown(q?.text);
-        const qRef = safeInlineMarkdown(q?.ref);
-        if (qText) lines.push(`  - Quote (${qRef}${q?.from_image ? ", from image" : ""}): "${qText}"`);
-      }
-      lines.push(`  - **Open question:** ${safeInlineMarkdown(c?.open_question)}`);
     }
     lines.push("");
   }

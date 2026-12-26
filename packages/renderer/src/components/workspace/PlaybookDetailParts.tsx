@@ -5,9 +5,9 @@ import {
   caseRestsOnReport,
   type PlaybookCaseReport,
   type PlaybookComparisonTable,
-  type PlaybookConflict,
   type PlaybookExampleArtifact,
   type PlaybookFlowStep,
+  type PlaybookObjection,
   type PlaybookOption,
   type PlaybookProofItem,
   type PlaybookQuote,
@@ -113,6 +113,17 @@ function formatProofYear(
   }
   const yearMatch = /^(\d{4})/.exec(sourcePublishedAt);
   return yearMatch?.[1] ? t("workspace.playbooks.proof.year", { year: yearMatch[1] }) : "";
+}
+
+/** The first quoted page a reader can open, with a link that scrolls to the words on it. */
+function quotedPage(quotes: readonly PlaybookQuote[], cite: PlaybookCiteContextValue) {
+  for (const quote of quotes) {
+    const entry = cite.entries.get(quote.ref);
+    if (entry?.url) {
+      return { entry, quote, source: cite.sources?.get(quote.ref) ?? null, href: buildQuoteHref(entry.url, quote) };
+    }
+  }
+  return null;
 }
 
 /** Shown where the names of the data sources go, to put links into a translated sentence. */
@@ -293,20 +304,10 @@ export function EvidenceList({
 
     // Resolve the primary source from `quotes[].ref` first (with text-fragment deep link),
     // falling back to inline `[label](R#)` or sole-source matching.
-    let primaryLinkEntry: MarginSourceEntry | null = null;
-    let primaryLinkQuote: PlaybookQuote | null = null;
-    let primaryMetaSource: PlaybookSource | null = null;
-
-    for (const q of quotes) {
-      if (!primaryMetaSource) {
-        primaryMetaSource = cite.sources?.get(q.ref) ?? null;
-      }
-      const entry = cite.entries.get(q.ref);
-      if (!primaryLinkEntry && entry?.url) {
-        primaryLinkEntry = entry;
-        primaryLinkQuote = q;
-      }
-    }
+    const quoted = quotedPage(quotes, cite);
+    let primaryLinkEntry: MarginSourceEntry | null = quoted?.entry ?? null;
+    let primaryMetaSource: PlaybookSource | null =
+      quotes.map((quote) => cite.sources?.get(quote.ref)).find(Boolean) ?? null;
 
     // The only page a playbook cites stands for every case, except one that rests on a report.
     const orSole = !caseRestsOnReport(item);
@@ -330,7 +331,7 @@ export function EvidenceList({
     }
 
     const rowHref = primaryLinkEntry
-      ? buildQuoteHref(primaryLinkEntry.url, primaryLinkQuote)
+      ? buildQuoteHref(primaryLinkEntry.url, quoted?.quote ?? null)
       : null;
     const yearLabel = formatProofYear(
       asTrimmedText(item.when),
@@ -545,50 +546,33 @@ export function ComparisonTable({
   );
 }
 
-/** Shows both sides of a disagreement along with any open question. */
-export function ConflictList({
-  conflicts,
+/** Who argues against the playbook, and what they say, each with a link to their own words. */
+export function ObjectionList({
+  objections,
   cite,
 }: {
-  conflicts: readonly PlaybookConflict[];
+  objections: readonly PlaybookObjection[];
   cite: PlaybookCiteContextValue;
 }) {
   const { t } = useRendererContext();
-  const valid = conflicts.filter((c) => asTrimmedText(c.side_a) || asTrimmedText(c.side_b));
-  if (valid.length === 0) return null;
   return (
-    <ul className="qw-pb-conflicts" data-subsection="conflicts">
-      {valid.map((item, idx) => {
-        const sideA = asTrimmedText(item.side_a);
-        const sideB = asTrimmedText(item.side_b);
-        const question = asTrimmedText(item.open_question);
+    <ul className="qw-pb-marked-list" data-subsection="objections">
+      {objections.map((item, idx) => {
+        const quoted = quotedPage(cleanQuotes(item.quotes), cite);
         return (
-          <PlaybookCitedBlock as="li" key={`conflict-${idx}`} className="qw-pb-conflict-card">
-            <div className="qw-pb-conflict-sides">
-              {sideA ? (
-                <div className="qw-pb-conflict-side" data-conflict-side="a">
-                  <span className="qw-pb-conflict-label">{t("workspace.playbooks.conflicts.sideA")}</span>
-                  <p className="qw-pb-text">
-                    <PlaybookCitedText text={sideA} cite={cite} scopeKey={`conflict-${idx}-a`} />
-                  </p>
-                </div>
-              ) : null}
-              {sideB ? (
-                <div className="qw-pb-conflict-side" data-conflict-side="b">
-                  <span className="qw-pb-conflict-label">{t("workspace.playbooks.conflicts.sideB")}</span>
-                  <p className="qw-pb-text">
-                    <PlaybookCitedText text={sideB} cite={cite} scopeKey={`conflict-${idx}-b`} />
-                  </p>
-                </div>
-              ) : null}
-            </div>
-            {question ? (
-              <p className="qw-pb-text qw-pb-conflict-question" data-conflict-question="true">
-                <strong>{t("workspace.playbooks.conflicts.openQuestion")}</strong>
-                <PlaybookCitedText text={question} cite={cite} scopeKey={`conflict-${idx}-q`} />
-              </p>
-            ) : null}
-          </PlaybookCitedBlock>
+          <CaseRow
+            key={`objection-${idx}`}
+            host={quoted?.entry.host ?? ""}
+            name={plainPlaybookText(asTrimmedText(item.by))}
+            meta={formatProofYear("", asTrimmedText(quoted?.source?.published_at), t) || undefined}
+            href={quoted?.href ?? null}
+            external
+            hrefTitle={quoted?.entry.title}
+          >
+            <p className="qw-pb-text">
+              <PlaybookCitedText text={asTrimmedText(item.says)} cite={cite} scopeKey={`objection-${idx}`} />
+            </p>
+          </CaseRow>
         );
       })}
     </ul>
@@ -927,7 +911,11 @@ export function TagPills({
 }
 
 /** Links on their own lines, by title: what to do before a playbook, or after it. */
-export function PlaybookLinks({ items }: { items: ReadonlyArray<{ id: string; href: string; title: string }> }) {
+export function PlaybookLinks({
+  items,
+}: {
+  items: ReadonlyArray<{ id: string; href: string; title: string; why?: string }>;
+}) {
   return (
     <ul className="qw-pb-links">
       {items.map((item) => (
@@ -935,6 +923,7 @@ export function PlaybookLinks({ items }: { items: ReadonlyArray<{ id: string; hr
           <RendererLink href={item.href} className="qw-pb-link">
             {item.title}
           </RendererLink>
+          {item.why ? <span className="qw-pb-link-why">{item.why}</span> : null}
         </li>
       ))}
     </ul>

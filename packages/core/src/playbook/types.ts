@@ -110,7 +110,7 @@ export interface PlaybookQuote {
 
 /**
  * Which products a playbook suits and which it does not. On a tactic this is the author's judgment, drawn from
- * the cases and from why the move works, and may reach further than the cases. Readers see it marked as one.
+ * the cases and from why the move works, and may reach further than the cases.
  */
 export interface PlaybookAtAGlance {
   best_for: string;
@@ -287,14 +287,14 @@ export interface PlaybookClaimVerdictRecord {
   exceptions?: string;
 }
 
-export interface PlaybookConflict {
-  side_a: string;
-  side_b: string;
-  /** Verbatim original-language quotes from `content.sources` backing side A. */
-  side_a_quotes?: PlaybookQuote[];
-  /** Verbatim original-language quotes from `content.sources` backing side B. */
-  side_b_quotes?: PlaybookQuote[];
-  open_question: string;
+/** Someone who argues against the playbook, and what they say. */
+export interface PlaybookObjection {
+  /** Who says it: a person, or a publication. */
+  by: string;
+  /** What they say against it. */
+  says: string;
+  /** Verbatim original-language quotes from `content.sources` backing it. */
+  quotes?: PlaybookQuote[];
 }
 
 export interface PlaybookStepNote {
@@ -352,12 +352,14 @@ export interface PlaybookSuperseded {
   reason: string;
 }
 
-/** What a linked playbook is to the one that links to it: done before it, done after it, from the same source, or worth reading with it. */
-export type PlaybookLinkRelation = "prerequisite" | "next_step" | "same_source" | "see_also";
+/** What a linked playbook is to the one that links to it: needed before it, done after it, or another way to do the same job. */
+export type PlaybookLinkRelation = "prerequisite" | "next_step" | "alternative";
 
 export interface PlaybookRelatedLink {
   id: string;
+  /** On an alternative, how it differs and when it is the better pick: readers see it next to the title. */
   why: string;
+  /** Left out on a playbook that is only related. */
   relation?: PlaybookLinkRelation;
 }
 
@@ -420,8 +422,8 @@ export interface PlaybookContent {
   sources: PlaybookSource[];
   /** Verdict record of a claim_check, required once it is written out in full. */
   claim_verdict?: PlaybookClaimVerdictRecord;
-  /** Both sides of a disagreement, such as an objection to an idea. Empty when nobody disagrees. */
-  conflicts: PlaybookConflict[];
+  /** Who argues against it, and what they say. A result that points the other way is a case in `proof`. */
+  objections?: PlaybookObjection[];
   /** Required retirement record when knowledge_status is superseded. */
   superseded?: PlaybookSuperseded;
   /** Private copies only: the official playbook and version this copy was forked from or last aligned to. */
@@ -460,8 +462,9 @@ export interface PlaybookEvolutionPatch {
   append_sources?: PlaybookSource[];
   update_sources?: PlaybookSourceUpdate[];
   set_claim_verdict?: PlaybookClaimVerdictRecord | null;
-  add_conflicts?: PlaybookConflict[];
-  set_conflicts?: PlaybookConflict[];
+  append_objections?: PlaybookObjection[];
+  /** Replaces the objections, or clears them with null. */
+  set_objections?: PlaybookObjection[] | null;
   append_related?: PlaybookRelatedLink[];
   set_related?: PlaybookRelatedLink[];
   set_superseded?: PlaybookSuperseded | null;

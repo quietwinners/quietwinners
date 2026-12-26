@@ -6,6 +6,7 @@ import type {
   PlaybookEvolutionPatch,
   PlaybookFlowStep,
   PlaybookHistoryAction,
+  PlaybookObjection,
   PlaybookOfficialRelation,
   PlaybookOption,
   PlaybookProofItem,
@@ -16,7 +17,6 @@ import type {
   PlaybookStep,
   PlaybookValidationIssue,
 } from "./types.js";
-import { type PlaybookEvidence, playbookEvidence } from "./evidence.js";
 import { type PlaybookLink, playbookLinks } from "./seeAlso.js";
 import { assignPlaybookStepIds, parsePlaybookOfficialRelations, STEP_ID_RE } from "./validate.js";
 import { normalizePlaybookSourceUrl } from "./vocab.js";
@@ -180,8 +180,8 @@ const ALLOWED_PATCH_KEYS: ReadonlySet<string> = new Set<keyof PlaybookEvolutionP
   "append_sources",
   "update_sources",
   "set_claim_verdict",
-  "add_conflicts",
-  "set_conflicts",
+  "append_objections",
+  "set_objections",
   "append_related",
   "set_related",
   "set_superseded",
@@ -198,7 +198,7 @@ const PAIRED_BLOCK_KEYS: ReadonlyArray<readonly [keyof PlaybookEvolutionPatch, k
   ["set_proof", "update_proof"],
   ["set_steps", "append_steps"],
   ["set_steps", "update_steps"],
-  ["set_conflicts", "add_conflicts"],
+  ["set_objections", "append_objections"],
   ["set_related", "append_related"],
 ];
 
@@ -337,7 +337,6 @@ export function applyPlaybookEvolutionPatch(
   if (!Array.isArray(next.why_it_works)) next.why_it_works = [];
   if (!Array.isArray(next.proof)) next.proof = [];
   if (!Array.isArray(next.sources)) next.sources = [];
-  if (!Array.isArray(next.conflicts)) next.conflicts = [];
   if (!Array.isArray(next.related)) next.related = [];
   if (!Array.isArray(next.history)) next.history = [];
   if (!isPlainObject(next.how_to)) {
@@ -739,21 +738,15 @@ export function applyPlaybookEvolutionPatch(
     }
   }
 
-  if (!conflictedSets.has("set_conflicts")) {
-    if (patch.set_conflicts !== undefined) {
-      const conflicts = checkObjectArrayField<PlaybookContent["conflicts"][number]>(
-        patch.set_conflicts,
-        "patch.set_conflicts",
-        issues,
-      );
-      if (conflicts) next.conflicts = conflicts;
+  if (!conflictedSets.has("set_objections")) {
+    if (patch.set_objections === null) {
+      delete next.objections;
+    } else if (patch.set_objections !== undefined) {
+      const objections = checkObjectArrayField<PlaybookObjection>(patch.set_objections, "patch.set_objections", issues);
+      if (objections) next.objections = objections;
     } else {
-      const conflicts = checkObjectArrayField<PlaybookContent["conflicts"][number]>(
-        patch.add_conflicts,
-        "patch.add_conflicts",
-        issues,
-      );
-      if (conflicts?.length) next.conflicts.push(...conflicts);
+      const objections = checkObjectArrayField<PlaybookObjection>(patch.append_objections, "patch.append_objections", issues);
+      if (objections?.length) next.objections = [...(next.objections ?? []), ...objections];
     }
   }
 
@@ -780,8 +773,8 @@ export function applyPlaybookEvolutionPatch(
         existingIds.add(relId);
         next.related.push({ ...rel, id: relId });
       } else if (rel.relation) {
-        // Linked already: its `why` stays, and it now says what the other one is to it
-        next.related.find((r) => r.id === relId)!.relation = rel.relation;
+        // Linked already: it now says what the other one is to it, in the words that go with that
+        Object.assign(next.related.find((r) => r.id === relId)!, { relation: rel.relation, why: rel.why });
       }
     }
   }
@@ -960,8 +953,6 @@ export function extractPlaybookContentMeta(content: PlaybookContent): {
   links: PlaybookLink[];
   upstream: { playbook_id: string; version: number } | null;
   official_relations: Array<Pick<PlaybookOfficialRelation, "playbook_id" | "version" | "relation">>;
-  /** The facts behind the evidence. */
-  evidence: PlaybookEvidence;
 } {
   const sourceUrls: string[] = [];
   const seenUrls = new Set<string>();
@@ -1022,7 +1013,6 @@ export function extractPlaybookContentMeta(content: PlaybookContent): {
           .filter((item) => item && typeof item.playbook_id === "string" && typeof item.version === "number")
           .map((item) => ({ playbook_id: item.playbook_id, version: item.version, relation: item.relation }))
       : [],
-    evidence: playbookEvidence(content),
   };
 }
 

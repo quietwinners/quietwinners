@@ -1,5 +1,5 @@
-// Where a playbook's evidence comes from: the facts a program reads (packages/core/src/playbook/evidence.ts), the
-// sentence its author writes, and what product a case is about and which option of a choice it went with.
+// Where a playbook's evidence comes from, in the sentence its author writes (`basis`), what product a case is about
+// and which option of a choice it went with, and who argues against the playbook.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
@@ -8,7 +8,6 @@ import {
   applyPlaybookEvolutionPatch,
   extractPlaybookContentMeta,
   parsePlaybookYaml,
-  playbookEvidence,
   projectPlaybookContentFields,
   renderPlaybookMarkdown,
   serializePlaybookYaml,
@@ -46,7 +45,6 @@ const entry = (over = {}) => ({
   proof: [aCase("Example Ski")],
   how_to: { steps: [{ id: "s1", title: "Show the paywall" }] },
   sources: [source("R1")],
-  conflicts: [],
   related: [],
   history: [{ at: "2026-12-01", action: "NEW", summary: "Created." }],
   ...over,
@@ -68,249 +66,6 @@ const errors = (content, scope = "private") =>
   validatePlaybookContent(content, { title: "When to ask for payment", summary: "Two places to ask.", scope })
     .issues.filter((issue) => issue.severity === "error")
     .map((issue) => `${issue.code} ${issue.path}`);
-
-describe("the facts behind a playbook's evidence", () => {
-  const names = (facts) => (facts.cases ?? []).map((item) => item.subject);
-
-  test("a proven one says who, on what product, how it was measured, and when", () => {
-    const facts = playbookEvidence(
-      entry({
-        proof: [aCase("Example Ski", { product: "ski tracking app, subscription" })],
-        sources: [source("R1", { origin: "controlled_test" })],
-      }),
-    );
-    assert.deepEqual(facts, {
-      level: "proven",
-      cases: [
-        {
-          subject: "Example Ski",
-          product: "ski tracking app, subscription",
-          outcome: "positive",
-          origin: "controlled_test",
-          year: 2021,
-          has_figure: true,
-        },
-      ],
-      case_count: 1,
-    });
-  });
-
-  test("a case that quotes several kinds of source goes by the one that measured it best", () => {
-    // An author and a live page: it rests on what the author said
-    const both = entry({
-      proof: [aCase("Example Ski", { quotes: [...quote("R2"), ...quote("R1")] })],
-      sources: [source("R1"), source("R2", { origin: "observed_external", published_at: "2024-01-01" })],
-    });
-    const [{ origin, year }] = playbookEvidence(both).cases;
-    assert.deepEqual([origin, year], ["author_claim", 2021]);
-  });
-
-  test("dates a case by when it happened, then by its source", () => {
-    const year = (over, sourceOver) =>
-      playbookEvidence(entry({ proof: [aCase("Example Ski", over)], sources: [source("R1", sourceOver)] })).cases[0].year;
-    assert.equal(year({ when: "2018-07" }), 2018);
-    assert.equal(year({ when: "from late 2018 to March 2019" }), 2019);
-    assert.equal(year({ when: "last spring" }), 2021);
-    assert.equal(year({}, { published_at: null, date_note: "No date on the page." }), undefined);
-    // The day we checked a case is not when it happened
-    const [own] = playbookEvidence(entry({ proof: [aCase("Example Ski", { quotes: undefined, data_sources: ["site_research"], verified_at: "2026-11-02" })] })).cases;
-    assert.deepEqual([own.origin, "year" in own], ["observed_external", false]);
-  });
-
-  test("lists the cases with a number of their own first, and counts how they differ", () => {
-    const facts = playbookEvidence(
-      entry({
-        proof: [
-          aCase("Example Photo", { outcome: "reference", metric: undefined }),
-          aCase("Example Notes", { metric: undefined }),
-          aCase("Example Ski"),
-          aCase("Example Calc"),
-          aCase("Example Shop", { outcome: "cautionary", metric: "Trial starts -5%" }),
-          aCase("Example Mail"),
-        ],
-      }),
-    );
-    assert.equal(facts.case_count, 6);
-    assert.deepEqual(facts.outcomes, { positive: 4, cautionary: 1, reference: 1 });
-    // The first few, with one for every way it went
-    assert.deepEqual(facts.cases.map((item) => [item.subject, item.has_figure]), [["Example Ski", true], ["Example Shop", true], ["Example Photo", undefined]]);
-    // All ending the same way: nothing to count
-    assert.equal(playbookEvidence(entry({ proof: [aCase("A"), aCase("B")] })).outcomes, undefined);
-    // Without a number of its own on any case, the ones that report a result come first
-    const unnumbered = entry({ proof: [aCase("Example Photo", { outcome: "reference", metric: undefined }), aCase("Example Notes", { metric: undefined })] });
-    assert.deepEqual(names(playbookEvidence(unnumbered)), ["Example Notes", "Example Photo"]);
-    // Only a proven one says which cases have a number: elsewhere a number may be the whole site's
-    assert.equal("has_figure" in playbookEvidence(entry({ knowledge_status: "has_cases" })).cases[0], false);
-  });
-
-  test("takes two tests on one product that agree as one case, and keeps two that do not", () => {
-    const two = (first, second) => playbookEvidence(entry({ proof: [aCase(...first), aCase(...second)] }));
-    // One of them names the site, the other does not
-    assert.equal(two(["Example Ski", { host: "ski.example" }], ["example ski", {}]).case_count, 1);
-    assert.deepEqual(two(["Example Ski", {}], ["Example Ski", { outcome: "cautionary" }]).outcomes, { positive: 1, cautionary: 1 });
-    // Two products of one company share its site
-    assert.equal(two(["Example Ads", { host: "example.com" }], ["Example Play", { host: "example.com" }]).case_count, 2);
-    // Of two that agree, the one with a number is the one listed
-    assert.equal(two(["Example Ski", { metric: undefined }], ["Example Ski", {}]).cases[0].has_figure, true);
-  });
-
-  test("a case in a file written by hand goes by its site when it names nobody, and is skipped when it has neither", () => {
-    const practice = (proof) => playbookEvidence(entry({ knowledge_status: "has_cases", proof }));
-    const nameless = (over) => aCase(undefined, { takeaway: "It changed its paywall.", metric: undefined, ...over });
-    assert.deepEqual(names(practice([nameless({ host: "www.ski.example", product: "ski app" })])), ["ski.example"]);
-    assert.deepEqual(practice([nameless({ product: "ski app" })]), { level: "has_cases" });
-    // Nor is what nobody can name told as the owner's own runs
-    assert.deepEqual(playbookEvidence(entry({ proof: [nameless({ metric: "Trial starts +30%" })] })), { level: "proven" });
-  });
-
-  test("an idea says who put it forward, each voice once, and who disagrees", () => {
-    const facts = playbookEvidence(
-      entry({
-        knowledge_status: "idea",
-        conflicts: [{ side_a: "It helps.", side_b: "It does not.", side_a_quotes: quote("R1"), side_b_quotes: quote("R5"), open_question: "For whom?" }],
-        sources: [
-          source("R1", { author: "Ann", publisher: "Ann's Letter" }),
-          source("R2", { author: "Ben", publisher: "Founder Review" }),
-          // Another writer of the same publication, the same author elsewhere, and a rule cited for a caution
-          source("R3", { author: "Cat", publisher: "Founder Review" }),
-          source("R4", { author: "Ann", publisher: "Podcast Hour" }),
-          source("R5", { author: "Carl", publisher: "Carl's Blog" }),
-          source("R6", { author: "Example Store", publisher: "Example Store", origin: "official_doc" }),
-        ],
-      }),
-    );
-    assert.deepEqual(facts, {
-      level: "idea",
-      proposed_by: [
-        { author: "Ann", publisher: "Ann's Letter" },
-        { author: "Ben", publisher: "Founder Review" },
-      ],
-      proposed_count: 2,
-      opposed_by: [{ author: "Carl", publisher: "Carl's Blog" }],
-      opposed_count: 1,
-    });
-  });
-
-  const publishers = (facts) => [facts.proposed_by, facts.opposed_by].map((voices) => (voices ?? []).map((voice) => voice.publisher));
-
-  test("whoever tells of a case that went wrong is not against the idea", () => {
-    // Often the very author who puts it forward: look at this page, it asks people things they cannot know
-    for (const entry_kind of ["tactic", "claim_check"]) {
-      const facts = playbookEvidence(
-        entry({
-          entry_kind,
-          knowledge_status: "idea",
-          proof: [aCase("Example Browser", { outcome: "cautionary", metric: undefined })],
-          sources: [source("R1", { author: "Dan", publisher: "Dan's Teardowns" })],
-        }),
-      );
-      assert.deepEqual(publishers(facts), [["Dan's Teardowns"], []], entry_kind);
-    }
-  });
-
-  test("whoever argues against an idea is not said to put it forward, also when they tell of a case", () => {
-    const facts = (over = {}, sources = []) =>
-      playbookEvidence(
-        entry({
-          knowledge_status: "idea",
-          proof: [aCase("Example Browser", { outcome: "cautionary", metric: undefined, quotes: quote("R2") })],
-          conflicts: [{ side_a: "It helps.", side_b: "It does not.", side_a_quotes: quote("R1"), side_b_quotes: quote("R2"), open_question: "For whom?" }],
-          sources: [source("R1", { author: "Ann", publisher: "Ann's Letter" }), source("R2", { author: "Ben", publisher: "Ben's Notes" }), ...sources],
-          ...over,
-        }),
-      );
-    const annAgainstBen = [["Ann's Letter"], ["Ben's Notes"]];
-    assert.deepEqual(publishers(facts()), annAgainstBen);
-    assert.deepEqual([facts().proposed_count, facts().opposed_count], [1, 1]);
-    // The same writer telling of the case in another post
-    const elsewhere = facts({ proof: [aCase("Example Browser", { outcome: "cautionary", quotes: quote("R3") })] }, [source("R3", { author: "Ben", publisher: "Podcast Hour" })]);
-    assert.deepEqual(publishers(elsewhere), annAgainstBen);
-    // An opponent who is also quoted on how it would work, and one who wrote for it before
-    const explains = facts({ proof: [], why_it_works: ["It helps."], why_it_works_quotes: quote("R2") });
-    assert.deepEqual(publishers(explains), annAgainstBen);
-    const sides = [{ side_a: "It helps.", side_b: "It does not.", side_a_quotes: [...quote("R1"), ...quote("R3")], side_b_quotes: quote("R2"), open_question: "For whom?" }];
-    const turned = facts({ proof: [], conflicts: sides }, [source("R3", { author: "Ben", publisher: "Podcast Hour" })]);
-    assert.deepEqual(publishers(turned), annAgainstBen);
-    // With nobody else to speak for it, both are told
-    const alone = facts({ proof: [], conflicts: [{ ...sides[0], side_a_quotes: quote("R3") }], sources: [source("R2", { author: "Ben", publisher: "Ben's Notes" }), source("R3", { author: "Ben", publisher: "Podcast Hour" })] });
-    assert.deepEqual(publishers(alone), [["Podcast Hour"], ["Ben's Notes"]]);
-    // Quoted on both sides, a writer weighs it up and is not against it
-    const weighs = facts({ proof: [], conflicts: [{ ...sides[0], side_a_quotes: quote("R1"), side_b_quotes: [...quote("R1"), ...quote("R2")] }] });
-    assert.deepEqual(publishers(weighs), annAgainstBen);
-    // Who puts it forward and names a drawback too is still the one who puts it forward
-    const both = facts({
-      proof: [],
-      why_it_works: ["It helps."],
-      why_it_works_quotes: quote("R1"),
-      conflicts: [{ side_a: "It helps.", side_b: "It costs time.", side_b_quotes: quote("R1"), open_question: "How much?" }],
-      sources: [source("R1", { author: "Ann", publisher: "Ann's Letter" })],
-    });
-    assert.deepEqual(publishers(both), [["Ann's Letter"], []]);
-  });
-
-  test("an idea counts people on one network apart, and never lists more than three", () => {
-    const post = (n) => source(`R${n}`, { author: `@maker${n}`, publisher: "X", url: `https://x.com/maker${n}/status/${n}` });
-    const facts = playbookEvidence(entry({ knowledge_status: "idea", proof: [], sources: [1, 2, 3, 4, 5].map(post) }));
-    assert.equal(facts.proposed_count, 5);
-    assert.deepEqual(facts.proposed_by.map((voice) => voice.author), ["@maker1", "@maker2", "@maker3"]);
-  });
-
-  test("says what is the owner's own, and nothing when nobody is named", () => {
-    const idea = (over) => playbookEvidence(entry({ knowledge_status: "idea", proof: [], sources: [], ...over }));
-    assert.deepEqual(idea({ notes: "Try a streak counter." }), { level: "idea", from_owner: true });
-    assert.deepEqual(idea({ why_it_works: ["Streaks bring people back."] }), { level: "idea" });
-    assert.deepEqual(idea({ sources: [source("R1", { origin: "synthesis", url: null })] }), { level: "idea" });
-    assert.deepEqual(playbookEvidence(entry({ proof: [], sources: [] })), { level: "proven", from_owner: true });
-  });
-
-  test("lists a case for every option of a choice, whether or not it has a number", () => {
-    const facts = playbookEvidence(choice());
-    assert.deepEqual(facts.cases.map((item) => item.option), ["Ask before the first win", "Ask after it"]);
-    const uneven = choice();
-    delete uneven.proof[1].metric;
-    const both = playbookEvidence(uneven);
-    assert.deepEqual(both.cases.map((item) => [item.option, item.has_figure]), [["Ask before the first win", true], ["Ask after it", undefined]]);
-    const many = choice({
-      proof: [
-        ...["A", "B", "C", "D"].map((name) => aCase(name, { option: "before" })),
-        aCase("Example Puzzle", { option: "after" }),
-        aCase("Example Mail", { outcome: "mixed" }),
-      ],
-    });
-    assert.deepEqual(names(playbookEvidence(many)), ["A", "Example Puzzle", "Example Mail"]);
-    assert.equal(playbookEvidence(many).case_count, 6);
-  });
-
-  test("an entry that rests on a table alone names who published it", () => {
-    const table = { columns: ["Page", "Sign-ups"], rows: [{ cells: ["A", "94"] }, { cells: ["B", "96"] }], quotes: quote("R1") };
-    const facts = playbookEvidence(entry({ entry_kind: "claim_check", proof: [], comparison_table: table }));
-    assert.deepEqual(facts.cases, [{ subject: "Ann Author (Example Blog)", origin: "author_claim", year: 2021 }]);
-  });
-
-  test("a replaced entry gets the level its cases show", () => {
-    const knowledge_status = "superseded";
-    const level = (proof) => playbookEvidence(entry({ knowledge_status, proof })).level;
-    assert.equal(level([aCase("A")]), "proven");
-    assert.equal(level([aCase("A", { outcome: "reference" })]), "has_cases");
-    assert.equal(level([]), "idea");
-    const table = { columns: ["Page", "Sign-ups"], rows: [{ cells: ["A", "94"] }, { cells: ["B", "96"] }], quotes: quote("R1") };
-    assert.equal(playbookEvidence(entry({ knowledge_status, proof: [], comparison_table: table })).level, "has_cases");
-  });
-
-  test("a disagreement on record leaves an entry with cases at its level", () => {
-    const conflicts = [{ side_a: "It worked.", side_b: "It did not.", side_a_quotes: quote("R1"), side_b_quotes: quote("R1"), open_question: "Where?" }];
-    for (const knowledge_status of ["has_cases", "proven"]) {
-      assert.deepEqual(playbookEvidence(entry({ knowledge_status, conflicts })), playbookEvidence(entry({ knowledge_status })));
-    }
-  });
-
-  test("reads entries stored before a field existed, and is part of an entry's metadata", () => {
-    for (const knowledge_status of ["idea", "has_cases", "proven", "superseded"]) {
-      assert.doesNotThrow(() => playbookEvidence({ entry_kind: "tactic", knowledge_status }));
-    }
-    assert.deepEqual(extractPlaybookContentMeta(choice()).evidence, playbookEvidence(choice()));
-  });
-});
 
 describe("the sentence on where the evidence comes from", () => {
   const BASIS = "Example Ski, a ski tracking app, ran a controlled test in 2021.";
@@ -389,16 +144,19 @@ describe("the sentence on where the evidence comes from", () => {
     // The fourth case onwards counts as well, though a list names only the first few
     const many = entry({ basis: "Five apps did it.", proof: ["A", "B", "C", "D", "E"].map((name) => aCase(name)) });
     assert.deepEqual(after({ update_proof: [{ index: 4, product: "photo app" }] }, many), STALE);
-    // On an idea it is who speaks for it and against it, and any case it lists
-    const idea = entry({ knowledge_status: "idea", basis: "Ann suggested it on her blog.", proof: [], sources: [source("R1"), source("R2", { author: "Ben", publisher: "Ben's Notes" })] });
-    const objection = { side_a: "It helps.", side_b: "It does not.", side_a_quotes: quote("R1"), side_b_quotes: quote("R2"), open_question: "For whom?" };
-    assert.deepEqual(after({ add_conflicts: [objection] }, idea), STALE);
+    // On an idea it is who suggested it, and any case it lists. Who argues against it has a place of its own
+    const idea = entry({ knowledge_status: "idea", basis: "Ann suggested it on her blog.", proof: [] });
+    const ben = source("R2", { author: "Ben", publisher: "Ben's Notes" });
+    assert.deepEqual(after({ append_sources: [ben] }, idea), STALE);
     assert.deepEqual(after({ append_proof: [aCase("Example Ski")] }, idea), STALE);
+    assert.deepEqual(after({ append_sources: [ben], append_objections: [{ by: "Ben", says: "It does not help.", quotes: quote("R2") }] }, idea), []);
 
     // Changed together, or an edit to anything else
     assert.deepEqual(after({ append_proof: [aCase("Example Photo", { option: "after" })], set_basis: "Three apps tried it." }), []);
     assert.deepEqual(after({ update_proof: [{ index: 0, takeaway: "Example Ski moved its paywall to the first screen." }] }), []);
     assert.deepEqual(after({ update_steps: [{ id: "s1", title: "Show the paywall early" }], set_tags: ["paywall", "onboarding"] }), []);
+    // A page that no case quotes, such as a rule cited for a caution, is not what the sentence is about
+    assert.deepEqual(after({ append_sources: [source("R3", { origin: "official_doc" })] }), []);
     // Clearing it asks for a new one, once
     assert.deepEqual(after({ set_basis: null, append_proof: [aCase("Example Photo", { option: "after" })] }), ["MISSING_BASIS"]);
   });
@@ -561,10 +319,10 @@ describe("ideas in the public library", () => {
     assert.deepEqual(errors(idea({ proof: [aCase("Example Ski", { quotes: undefined, data_sources: ["site_research"] })] }), "public"), ["MISSING_QUOTES content.proof[0].quotes"]);
     const table = { columns: ["Page", "Sign-ups"], rows: [{ cells: ["A", "94"] }, { cells: ["B", "96"] }] };
     assert.deepEqual(errors(idea({ comparison_table: table }), "public"), ["MISSING_QUOTES content.comparison_table.quotes"]);
-    const objection = { side_a: "It helps.", side_b: "It does not.", side_a_quotes: quote("R1"), open_question: "For whom?" };
-    assert.deepEqual(errors(idea({ conflicts: [objection] }), "public"), ["MISSING_QUOTES content.conflicts[0].side_b_quotes"]);
-    assert.deepEqual(errors(idea({ conflicts: [{ ...objection, side_b_quotes: quote("R1") }] }), "public"), []);
-    for (const over of [bare, { comparison_table: table }, { conflicts: [objection] }]) assert.deepEqual(errors(idea(over), "private"), []);
+    const objection = { by: "Ben Cole", says: "It does not help." };
+    assert.deepEqual(errors(idea({ objections: [objection] }), "public"), ["MISSING_QUOTES content.objections[0].quotes"]);
+    assert.deepEqual(errors(idea({ objections: [{ ...objection, quotes: quote("R1") }] }), "public"), []);
+    for (const over of [bare, { comparison_table: table }, { objections: [objection] }]) assert.deepEqual(errors(idea(over), "private"), []);
     // Calling a case without a quote an idea does not get it in
     const practice = entry({ ...bare, knowledge_status: "has_cases" });
     assert.ok(errors(practice, "public").includes("MISSING_QUOTES content.proof[0].quotes"));
@@ -578,5 +336,56 @@ describe("ideas in the public library", () => {
     assert.deepEqual(errors(belief(), "private"), []);
     const claim_verdict = { statement: "Ask early.", verdict: "contradicted", reasoning: "It depends on the product." };
     assert.deepEqual(errors(belief({ claim_verdict }), "public"), []);
+  });
+});
+
+describe("who argues against a playbook", () => {
+  const ben = source("R2", { author: "Ben Cole", publisher: "Ben's Notes" });
+  const against = { by: "Ben Cole", says: "People buy when they need it, whatever the first screen shows.", quotes: quote("R2") };
+  const disputed = (objection = against, over = {}) => entry({ sources: [source("R1"), ben], objections: [objection], ...over });
+  const patched = (content, patch) =>
+    applyPlaybookEvolutionPatch(content, patch, { action: "REFINE", changeReason: "Ben wrote against it.", todayIso: "2026-12-26" });
+
+  test("is kept with their words, in files and in Markdown, and left out where nobody does", () => {
+    const res = validatePlaybookContent(disputed({ ...against, by: " Ben \n Cole " }), { title: "Paywall", summary: "Show it.", scope: "private" });
+    assert.deepEqual([res.ok, res.content.objections], [true, [against]], JSON.stringify(res.issues));
+    const yaml = serializePlaybookYaml({ title: "Paywall", summary: "Show it.", content: res.content });
+    assert.deepEqual(parsePlaybookYaml(yaml).content.objections, [against]);
+    const page = renderPlaybookMarkdown("Paywall", "Show it.", res.content);
+    assert.match(page, /## Who disagrees\n\n- \*\*Ben Cole:\*\* People buy when they need it.*\n {2}- Quote \(R2\): "Trial starts went up\."/);
+    for (const objections of [undefined, null, []]) {
+      const none = validatePlaybookContent(entry({ objections }), { title: "Paywall", summary: "Show it.", scope: "private" });
+      assert.deepEqual([none.ok, "objections" in none.content], [true, false]);
+    }
+    assert.doesNotMatch(renderPlaybookMarkdown("Paywall", "Show it.", entry()), /disagrees/);
+    assert.deepEqual(projectPlaybookContentFields(res.content, ["objections"]).objections, [against]);
+    assert.equal("objections" in projectPlaybookContentFields(res.content, ["proof"]), false);
+  });
+
+  test("names who and what, and needs their words once a result is claimed or the playbook is public", () => {
+    assert.deepEqual(errors(disputed({ by: "Ben Cole" })), ["REQUIRED_FIELD content.objections[0]"]);
+    assert.deepEqual(errors(disputed({ says: "It does not." })), ["REQUIRED_FIELD content.objections[0]"]);
+    assert.deepEqual(errors(disputed("Ben")), ["INVALID_TYPE content.objections[0]"]);
+    assert.deepEqual(errors(entry({ objections: { ...against } })), ["INVALID_TYPE content.objections"]);
+    assert.deepEqual(errors(disputed({ ...against, quotes: quote("R9") })), ["DANGLING_REFERENCE content.objections[0].quotes[0].ref"]);
+    const unquoted = { by: "Ben Cole", says: "It does not." };
+    assert.deepEqual(errors(disputed(unquoted)), ["MISSING_QUOTES content.objections[0].quotes"]);
+    const idea = disputed(unquoted, { knowledge_status: "idea", basis: "Ann suggested it on her blog.", proof: [], why_it_works: ["It asks early."] });
+    assert.deepEqual(errors(idea), []);
+    assert.deepEqual(errors(idea, "public"), ["MISSING_QUOTES content.objections[0].quotes"]);
+    // Their words are what the source is listed for
+    const basis = "Example Ski ran a test in 2021.";
+    assert.deepEqual(errors(disputed(against, { basis }), "public"), []);
+  });
+
+  test("can be added to, replaced or cleared, and changes nothing about the status", () => {
+    const added = patched(entry(), { append_sources: [ben], append_objections: [against] });
+    assert.deepEqual([added.content.objections, added.content.knowledge_status], [[against], "proven"]);
+    const other = { by: "Cat Dow", says: "It costs trust." };
+    assert.deepEqual(patched(disputed(), { append_objections: [other] }).content.objections, [against, other]);
+    assert.deepEqual(patched(disputed(), { set_objections: [other] }).content.objections, [other]);
+    assert.equal("objections" in patched(disputed(), { set_objections: null }).content, false);
+    assert.deepEqual(patched(disputed(), { set_objections: [other], append_objections: [other] }).issues.map((issue) => issue.code), ["PATCH_CONFLICT"]);
+    assert.deepEqual(patched(entry(), { append_objections: "no" }).issues.map((issue) => issue.path), ["patch.append_objections"]);
   });
 });

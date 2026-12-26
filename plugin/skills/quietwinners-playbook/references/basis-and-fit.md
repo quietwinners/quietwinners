@@ -1,6 +1,6 @@
 # Where a result comes from, and where it carries over: `basis`, `best_for`, `skip_if`
 
-Readers want to know what someone else's result is worth on their own product. `basis` says where the evidence comes from, and every word of it is on record. `best_for` and `skip_if` say which products the move suits and which it does not. That part is your judgment, and the page marks it as one. Write all three once `proof` and `sources` are done.
+Readers want to know what someone else's result is worth on their own product. `basis` says where the evidence comes from, and every word of it is on record. `best_for` and `skip_if` say which products the move suits and which it does not. That part is your judgment. Write all three once `proof` and `sources` are done.
 
 ## `basis`: where the evidence comes from
 
@@ -12,7 +12,7 @@ Readers see this sentence next to the status. It tells them who tried the move, 
 | Numbers someone published | `Example Calc raised sign-ups by 34%.` The result is in `summary` | `Example Calc, a freelance invoicing app, reported its own before-and-after numbers in 2026.` |
 | Real sites, with no number of this move's own | `Only two small apps do it, so results may vary.` It rates the evidence | `Example Puzzle, a daily word game, and Example Forms, a form builder, both do this.` |
 | Products that went different ways | `Results were mixed.` | `Three apps tried it: two gained subscribers, and a photo app lost some.` |
-| An `idea` | `Suggested by several experts.` | `Ann Lee suggested it in her newsletter, and Ben Cole disagrees.` |
+| An `idea` | `Suggested by several experts.` | `Ann Lee suggested it in her newsletter in 2026.` |
 | A `claim_check` | `App store rules, controlled test, 2026` A list is no sentence | `The app store's own rules say so, and Example App saw it in a test in 2026.` |
 
 ## `best_for` and `skip_if`: where the move carries over
@@ -32,6 +32,7 @@ Example Ledger, an accounting tool, paid 22% less per click in the last two week
 |---|---|---|
 | `best_for` | `Accounting tools that advertise in December` It only repeats the case | `Products that have little to do with Christmas, such as tools for businesses: other advertisers pull back in those weeks, and the same money buys more clicks` |
 | `skip_if` | `It may not work for every product` It fits any playbook | `Products in season, such as Christmas gifts: everyone bids for the same buyers, so ads only cost more` |
+| `skip_if` | `Products that sell for Christmas` It only turns `best_for` around: say what happens there, or leave it out | The same as above |
 | `skip_if` | `Gift shops paid more for the same ads` It tells a judgment as something that was seen | The same as above |
 
 Asking on the cancel page why people leave is a move with nothing more to say: `best_for` is `Subscription products with a cancel page of their own`, and there is no `skip_if`.
@@ -41,10 +42,13 @@ Asking on the cancel page why people leave is a move with nothing more to say: `
 | What you know | Where it goes |
 |---|---|
 | Why it works, as the source tells it | `why_it_works`, with its quote. What you work out yourself shows only in what `best_for` and `skip_if` say |
-| Nobody can start without it, such as an account, a permission, or customers to ask | `how_to.prerequisites` |
+| Nobody can start without it, such as an account, a permission, or customers to ask | `how_to.prerequisites`, as a state readers can hold their own product against: `Steady traffic from search every month`, not `Do SEO first` |
 | It can be done, but does nothing or backfires | `skip_if` |
 | What goes wrong along the way | the `caution` of that step |
 | Something special about one case, such as a price cut the same week | the `caveat` of that case: it is a fact, with its quote |
+| It went the other way for someone | one more case in `proof`, with its `product` and its own `outcome` |
+| Someone argues against it, with nothing tried | `objections`: who says it, what they say, and their own words. Where you can tell for which products they are right, that is in `best_for` and `skip_if` |
+| Another move does the same job | a link in `related`, as an `alternative` ([playbook-rubric.md](playbook-rubric.md) §2) |
 | Which option suits whom, on a playbook about a choice | the first step, and the overview does not repeat it ([choice-playbooks.md](choice-playbooks.md)) |
 
 A `claim_check` has no `skip_if`, and its `best_for` names who tends to make the mistake.

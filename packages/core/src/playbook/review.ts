@@ -255,12 +255,12 @@ export const PLAYBOOK_REVIEW_CHECKLIST: PlaybookReviewChecklist = {
     {
       question: "q1",
       prompt:
-        "Does the source really say this without overstating it? Do steps add strategies or prerequisites the source never mentioned? On a playbook with options, the steps on telling which one suits a product and on testing it are our own reading of what sets the cases apart: check that they follow from the cases, and leave them in. Do the title or the summary reach further than the cases (without a case, than what the source argues for), such as a result from one kind of product told as if it held for every product? On a tactic, best_for and skip_if are a judgment, not evidence: which products the move suits, and which it does nothing for or works against. Write best_for when there is none. They may reach further than the cases, so never take a point out or weaken it because no source says it. Does either go against the source or a case, or tell a judgment as something a product did? Is there a kind of product for which the move plainly turns around, and skip_if does not say so? Add it, with what happens there. Take out a line that would fit any playbook, and add none where there is nobody to warn off (patch.set_at_a_glance).",
+        "Does the source really say this without overstating it? Do steps add strategies or prerequisites the source never mentioned? On a playbook with options, the steps on telling which one suits a product and on testing it are our own reading of what sets the cases apart: check that they follow from the cases, and leave them in. Do the title or the summary reach further than the cases (without a case, than what the source argues for), such as a result from one kind of product told as if it held for every product? On a tactic, best_for and skip_if are a judgment, not evidence: which products the move suits, and which it does nothing for or works against. Write best_for when there is none. They may reach further than the cases, so never take a point out or weaken it because no source says it. Does either go against the source or a case, or tell a judgment as something a product did? Is there a kind of product for which the move plainly turns around, and skip_if does not say so? Add it, with what happens there. Take out a line that would fit any playbook or only turns best_for around, and add none where there is nobody to warn off (patch.set_at_a_glance). Do prerequisites tell a state readers can hold their own product against, such as Steady traffic from search every month? Turn a task, such as Do SEO first, into the state it is meant to bring about (patch.set_prerequisites).",
     },
     {
       question: "q2",
       prompt:
-        "Who said it, and whose result is it (author, third party, specific site, or user segment)? Does each case's product match what the source says it is? Add it where the draft leaves it out and the source says it. On a playbook with options, does each case's option name the one it went with: the one that came out ahead where it compared them, otherwise the one it used or tried? A case that compared them with none ahead, or that is about none of them, such as a platform's rule, has no option: leave it that way. Does basis, the one short sentence readers see next to the status, tell of the same products as the cases, how each was measured, in which year, and how many went which way, and leave out how big the result was and how good the evidence is? Write it when the draft has none, and again when your fixes change what it tells (patch.set_basis).",
+        "Who said it, and whose result is it (author, third party, specific site, or user segment)? Does each case's product match what the source says it is? Add it where the draft leaves it out and the source says it. On a playbook with options, does each case's option name the one it went with: the one that came out ahead where it compared them, otherwise the one it used or tried? A case that compared them with none ahead, or that is about none of them, such as a platform's rule, has no option: leave it that way. Does each of objections name who says it, and say no more than their own words do? Does basis, the one short sentence readers see next to the status, tell of the same products as the cases, how each was measured, in which year, and how many went which way, and leave out how big the result was and how good the evidence is? Write it when the draft has none, and again when your fixes change what it tells (patch.set_basis).",
     },
     {
       question: "q3",
@@ -280,7 +280,7 @@ export const PLAYBOOK_REVIEW_CHECKLIST: PlaybookReviewChecklist = {
     {
       question: "q6",
       prompt:
-        "Does the draft contradict itself across sections (or between earlier and newly updated parts)?",
+        "Does the draft contradict itself across sections (or between earlier and newly updated parts)? Where it links to another entry from this article that you have read, does the link say what that one is to it: alternative (another way to do the same job, and a product can do both), prerequisite (this one cannot be done, or does not work, without it), or next_step (the other side of that)? Add it where one fits, and not because one came earlier (patch.append_related with the linked id, its relation and why; add no new links).",
     },
     {
       question: "q7",
@@ -525,18 +525,12 @@ export function collectPlaybookQuotes(content: PlaybookContent): CollectedPlaybo
       out.push({ path: `content.comparison_table.quotes[${idx}]`, quote });
     });
   }
-  if (Array.isArray(content.conflicts)) {
-    content.conflicts.forEach((conflict, i) => {
-      if (Array.isArray(conflict.side_a_quotes)) {
-        conflict.side_a_quotes.forEach((quote, j) => {
-          out.push({ path: `content.conflicts[${i}].side_a_quotes[${j}]`, quote });
-        });
-      }
-      if (Array.isArray(conflict.side_b_quotes)) {
-        conflict.side_b_quotes.forEach((quote, j) => {
-          out.push({ path: `content.conflicts[${i}].side_b_quotes[${j}]`, quote });
-        });
-      }
+  if (Array.isArray(content.objections)) {
+    content.objections.forEach((objection, i) => {
+      if (!Array.isArray(objection.quotes)) return;
+      objection.quotes.forEach((quote, j) => {
+        out.push({ path: `content.objections[${i}].quotes[${j}]`, quote });
+      });
     });
   }
   return out;

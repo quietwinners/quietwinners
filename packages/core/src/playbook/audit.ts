@@ -149,7 +149,7 @@ export function projectPlaybookContentFields(
     how_to: allow.has("how_to") ? content.how_to : { steps: [] },
     sources: allow.has("sources") ? content.sources : [],
     ...(allow.has("claim_verdict") && content.claim_verdict ? { claim_verdict: content.claim_verdict } : {}),
-    conflicts: allow.has("conflicts") ? content.conflicts : [],
+    ...(allow.has("objections") && content.objections?.length ? { objections: content.objections } : {}),
     ...(allow.has("superseded") && content.superseded ? { superseded: content.superseded } : {}),
     related: allow.has("related") ? content.related : [],
     history: allow.has("history") ? content.history : [],

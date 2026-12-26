@@ -27,7 +27,6 @@ import type {
   PlaybookConditions,
   PlaybookContent,
   PlaybookEntryKind,
-  PlaybookEvidence,
   PlaybookLink,
   PlaybookEvolutionPatch,
   PlaybookKnowledgeStatus,
@@ -591,8 +590,6 @@ export interface LocalPlaybookSummary {
   links: PlaybookLink[];
   /** Where the evidence comes from, in the sentence readers see. */
   basis: string | null;
-  /** The facts behind the evidence. */
-  evidence: PlaybookEvidence;
   stepsCount: number;
   /** Version label of the file's current version, such as 2.1. */
   versionLabel: string;

@@ -112,7 +112,7 @@ Time to results.
 
 ### content.at_a_glance
 
-Which products it suits (`best_for`) and which it does not (optional `skip_if`): on a `tactic` your own judgment, which the page marks as one. See `content.at_a_glance` on `save_my_playbook`.
+Which products it suits (`best_for`) and which it does not (optional `skip_if`): on a `tactic` your own judgment. See `content.at_a_glance` on `save_my_playbook`.
 
 ### content.at_a_glance.best_for
 
@@ -252,7 +252,7 @@ Execution instructions (`prerequisites` and ordered `steps`). Disallowed on `cla
 
 ### content.how_to.prerequisites
 
-Optional tools, accounts, or permissions needed before step 1.
+Optional. What nobody can start without, as a state, not a task: `Steady traffic from search every month`.
 
 ### content.how_to.steps
 
@@ -370,29 +370,21 @@ What is actually true and why.
 
 Only exceptions the source states.
 
-### content.conflicts
+### content.objections
 
-Both sides of a disagreement that no result settles, such as a source that argues against an `idea`: what the idea says in `side_a`, the objection in `side_b`. A result that points the other way is a case in `proof`. `knowledge_status` stays as the cases show it.
+Who argues against the playbook, and what they say, each with a quote. A result that points the other way is a case in `proof`. See `content.objections` on `save_my_playbook`.
 
-### content.conflicts[].side_a
+### content.objections[].by
 
-Position A.
+Who says it.
 
-### content.conflicts[].side_b
+### content.objections[].says
 
-Position B.
+What they say against it and why.
 
-### content.conflicts[].side_a_quotes
+### content.objections[].quotes
 
-Quotes for `side_a`. Same fields as `content.proof[].quotes`.
-
-### content.conflicts[].side_b_quotes
-
-Quotes for `side_b`. Same fields as `content.proof[].quotes`.
-
-### content.conflicts[].open_question
-
-Specific question or test needed to resolve the conflict.
+Their own words. Same fields as `content.proof[].quotes`.
 
 ### content.superseded
 
@@ -452,11 +444,11 @@ Playbook id.
 
 ### content.related[].why
 
-Relation note.
+How the linked playbook relates to this one. On an `alternative`, readers see it: how that way differs, and when it is the better pick.
 
 ### content.related[].relation
 
-What the linked playbook is to this one, when one of these fits: `prerequisite` (do that one first), `next_step` (do it after this one), `same_source` (split from the same article), or `see_also` (worth reading with this one). On the other side of the link, `prerequisite` becomes `next_step`.
+What the linked playbook is to this one, when one of these fits: `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). That one came earlier somewhere is no reason for `prerequisite`. Leave it out of any other link. The linked playbook gets the matching link back: `alternative` on both, `next_step` opposite `prerequisite`.
 
 ### content.history
 
@@ -560,7 +552,7 @@ Optional replacement comparison table, or null to remove. Same fields as `conten
 
 ### patch.set_prerequisites
 
-Optional replacement `prerequisites` string for `how_to`, or null to clear.
+Optional replacement `prerequisites` for `how_to`, or null to clear. Same as `content.how_to.prerequisites`.
 
 ### patch.append_steps
 
@@ -586,17 +578,17 @@ Corrections to existing sources, matched by `ref`; send only the fields that cha
 
 Optional replacement `claim_verdict` object, or null to clear. Same fields as `content.claim_verdict`.
 
-### patch.add_conflicts
+### patch.append_objections
 
-New conflict entries to append, such as a source that argues against an `idea` (`evolution_action` `REFINE`; it stays an idea). When a new source found something else, append its result to `proof` instead. Same fields as `content.conflicts`.
+Someone new who argues against the playbook (`evolution_action` `REFINE`; the status stays as it is). When a new source found something else, append its result to `proof` instead. Same fields as `content.objections`.
 
-### patch.set_conflicts
+### patch.set_objections
 
-Replacement list of conflict entries (or empty array once settled). Same fields as `content.conflicts`.
+Replacement list of objections, or null to clear. Same fields as `content.objections`.
 
 ### patch.append_related
 
-New related playbook links to append. Same fields as `content.related`. Naming a linked id again changes only its `relation`.
+New related playbook links to append. Same fields as `content.related`. Naming a linked id again changes its `relation` and `why`.
 
 ### patch.set_related
 

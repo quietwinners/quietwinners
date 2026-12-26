@@ -119,7 +119,6 @@ function makeActivePlaybookContent(overrides = {}) {
         note: "PRIVATE PROVENANCE NOTE DO NOT LEAK",
       },
     ],
-    conflicts: [],
     related: [],
     history: [{ at: "2026-12-20", action: "NEW", summary: "PRIVATE INITIAL HISTORY" }],
     ...overrides,
@@ -432,7 +431,6 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
       assert.match(caseAfter.takeaway, /renew at the lower price/);
       assert.deepEqual([caseAfter.subject, caseAfter.outcome], [caseBefore.subject, caseBefore.outcome]);
       assert.deepEqual([caseBefore.product, caseAfter.product], [undefined, "app store with paid subscriptions"]);
-      assert.equal(afterFixDetail.value.playbook.evidence.cases[0].product, "app store with paid subscriptions");
       assert.ok(
         afterFixDetail.value.playbook.my_notes.some((n) =>
           n.step_notes.some((sn) => sn.note?.includes("PulseBill")),

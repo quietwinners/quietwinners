@@ -18,7 +18,7 @@ Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_
 
 Write in the user's language, like a builder sharing notes with a peer:
 - Draft every field natively, and write `title` from the finished body (never translate the source's title).
-- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.
+- Ground `proof`, `comparison_table`, `why_it_works`, and `objections` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.
 - State who did what and what happened. No line that only says the evidence is thin.
 - A `proven` `tactic` needs `proof` with either of those, or `my_notes.runs`; a `proven` `claim_check` resting on author claims alone needs 2. `why_it_works`, `skip_if`, and `examples` are optional.
 
@@ -38,7 +38,7 @@ Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_
 
 Write in the user's language, like a builder sharing notes with a peer:
 - Draft every field natively, and write `title` from the finished body (never translate the source's title).
-- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.
+- Ground `proof`, `comparison_table`, `why_it_works`, and `objections` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.
 - State who did what and what happened. No line that only says the evidence is thin.
 - A `proven` `tactic` needs `proof` with either of those, or `my_notes.runs`; a `proven` `claim_check` resting on author claims alone needs 2. `why_it_works`, `skip_if`, and `examples` are optional.
 
@@ -120,7 +120,7 @@ Time until meaningful results appear: `short_term` (under 2 weeks), `mid_term` (
 
 ### content.at_a_glance
 
-Which products the playbook suits and which it does not. On a `tactic` this is your own judgment, and the page marks it as one: think through what makes the move work and for which products that is missing or turned around, then write down where that led you. It may reach further than the cases in `proof`, but never tells a judgment as something a product did. `best_for` is required on `proven` entries and worth writing on the others; `skip_if` is optional on `tactic` and omitted on `claim_check`.
+Which products the playbook suits and which it does not. On a `tactic` this is your own judgment: think through what makes the move work and for which products that is missing or turned around, then write down where that led you. It may reach further than the cases in `proof`, but never tells a judgment as something a product did. `best_for` is required on `proven` entries and worth writing on the others; `skip_if` is optional on `tactic` and omitted on `claim_check`.
 
 ### content.at_a_glance.best_for
 
@@ -132,7 +132,7 @@ Only when there are products the tactic does nothing for or works against: which
 
 ### content.basis
 
-Where the evidence comes from, in one sentence that readers see next to the status, with a verb and names: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.` With no number of its own: who does it. On an `idea`: who suggested it, and who disagrees. When products went different ways: how many went which. Write it from `proof` and `sources` once they are done, leave out what they do not say, keep the result itself in `summary`, and never remark on how good the evidence is. Up to 300 characters.
+Where the evidence comes from, in one sentence that readers see next to the status, with a verb and names: who tried it, on what product, how it was measured and in which year, such as `Example Ski, a ski tracking app, ran a controlled test in 2021.` With no number of its own: who does it. On an `idea`: who suggested it. When products went different ways: how many went which. Write it from `proof` and `sources` once they are done, leave out what they do not say, keep the result itself in `summary`, and never remark on how good the evidence is. Up to 300 characters.
 
 ### content.why_it_works
 
@@ -260,7 +260,7 @@ Execution instructions (`prerequisites` and ordered `steps`). Not allowed on a `
 
 ### content.how_to.prerequisites
 
-Optional tools, accounts, or permissions needed before step 1.
+Optional. What nobody can start without, such as an account, a permission, or an audience, as a state readers can hold their own product against: `Steady traffic from search every month`, not a task such as `Do SEO first`.
 
 ### content.how_to.steps
 
@@ -378,29 +378,21 @@ What is actually true and why the belief holds or fails.
 
 Only exceptions the source states.
 
-### content.conflicts
+### content.objections
 
-Both sides of a disagreement that no result settles, such as a source that argues against an `idea`: what the idea says in `side_a`, the objection in `side_b`. A result that points the other way is a case in `proof`. `knowledge_status` stays as the cases show it.
+Who argues against the playbook, and what they say, each with a quote. Only when a source holds someone who does. A result that points the other way is a case in `proof`, and for which products they are right goes in `content.at_a_glance`. `knowledge_status` stays as it is.
 
-### content.conflicts[].side_a
+### content.objections[].by
 
-First conflicting observation or source position.
+Who says it: a person or a publication, with a few words on who they are where readers would not know.
 
-### content.conflicts[].side_b
+### content.objections[].says
 
-Opposing observation or source position.
+What they say against it and why, in a sentence or two.
 
-### content.conflicts[].side_a_quotes
+### content.objections[].quotes
 
-Verbatim source quotes supporting `side_a`. Same fields as `content.proof[].quotes`.
-
-### content.conflicts[].side_b_quotes
-
-Verbatim source quotes supporting `side_b`. Same fields as `content.proof[].quotes`.
-
-### content.conflicts[].open_question
-
-Specific question or test needed to settle the conflict.
+Their own words. Required on `proven` entries. Same fields as `content.proof[].quotes`.
 
 ### content.superseded
 
@@ -460,11 +452,11 @@ Related playbook id.
 
 ### content.related[].why
 
-How the linked playbook relates to this one.
+How the linked playbook relates to this one. On an `alternative`, readers see it next to the title: how that way differs, and when it is the better pick.
 
 ### content.related[].relation
 
-What the linked playbook is to this one, when one of these fits: `prerequisite` (do that one first), `next_step` (do it after this one), `same_source` (split from the same article), or `see_also` (worth reading with this one). On the other side of the link, `prerequisite` becomes `next_step`.
+What the linked playbook is to this one, when one of these fits: `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it), or `next_step` (it starts from what this one brings about). That one came earlier somewhere is no reason for `prerequisite`. Leave it out of any other link. The linked playbook gets the matching link back: `alternative` on both, `next_step` opposite `prerequisite`.
 
 ### content.history
 
