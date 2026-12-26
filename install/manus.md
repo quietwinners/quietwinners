@@ -2,12 +2,12 @@
 
 <!-- Generated from install/hosts.json by npm run build. Edit that file instead of this one. -->
 
-Add the Quiet Winners MCP server to Manus as a custom connector and import the three skills from GitHub.
+Add the Quiet Winners MCP server to Manus as a custom connector and import the skills from GitHub.
 
 ## What you get
 
 - The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks (which automatically check saved playbooks against their original sources using your AI's own quota), project memory and teardown plans.
-- The teardown, leaderboard, and playbook skills, which tell your agent how to research sites, distill and verify growth playbooks against their original sources, and write reports.
+- The skills, which tell your agent how to research sites, find the playbooks that fit your product, save new ones and check them against their original sources, and write reports.
 
 ## Install
 
@@ -23,6 +23,12 @@ Import the leaderboard skill the same way:
 
 ```text
 https://github.com/quietwinners/quietwinners/tree/main/plugin/skills/quietwinners-board
+```
+
+Import the advisor skill the same way:
+
+```text
+https://github.com/quietwinners/quietwinners/tree/main/plugin/skills/quietwinners-advisor
 ```
 
 Import the playbook skill the same way:
@@ -46,11 +52,11 @@ Turn the connector on for your task. When Manus first uses it, choose Log in and
 
 ## Update
 
-To get the latest skills, remove the three on the Skills page and import them again.
+To get the latest skills, remove them on the Skills page and import them again.
 
 ## Remove
 
-Disconnect Quiet Winners under Connectors, then remove the three skills on the Skills page.
+Disconnect Quiet Winners under Connectors, then remove the skills on the Skills page.
 
 ## Check that it works
 

@@ -29,6 +29,7 @@ export * from "./params.js";
 export * from "./planner.js";
 export * from "./planStatus.js";
 export * from "./playbook/index.js";
+export * from "./playbookIndexCall.js";
 export * from "./ports.js";
 export * from "./posts.js";
 export * from "./privatePlaybooks.js";

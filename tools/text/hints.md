@@ -140,6 +140,18 @@ Call `plan_teardown` to start a new plan for the remaining work; fresh findings 
 
 Tell the user their credit balance is too low for this step, and share `top_up_url` (buy credits) and `plans_url` (compare memberships with monthly credits) from `args`.
 
+## OPEN_CATEGORIES
+
+Pick the 1 to 4 tags closest to where the user is stuck, one too many rather than one too few, and read every title under them: `mode` `index` with these `tags`.
+
+## OPEN_GROUPS
+
+More titles than one reply holds: each group gives its count and its first few. Call again with one of these `tags` and the `groups` you need.
+
+## READ_CARDS
+
+Pick the ones that may fit, by title, and read them side by side: `get_playbook` with `detail` `card` and up to 20 `playbook_ids`.
+
 ## READ_PLAYBOOK
 
 Call `get_playbook` with a returned `playbook_id` to read the full guide, benchmarks, and real site examples.

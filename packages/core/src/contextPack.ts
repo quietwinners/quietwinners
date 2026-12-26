@@ -30,10 +30,10 @@ export function estimateApproxTokens(text: string): number {
   return Math.ceil(Math.max(text.length / 4, words * (4 / 3)));
 }
 
-function activePlaybooksFromLogs(
+/** Where each playbook on a project stands, the latest change first. `logs` come newest first. */
+export function playbookStatesFromLogs(
   logs: readonly StoredProjectLog[],
 ): StoredProjectPlaybookState[] {
-  // Logs arrive newest-first; keep the most recent status per playbook_id.
   const latest = new Map<string, StoredProjectPlaybookState>();
   for (const log of logs) {
     if (log.logType !== "playbook_status" || !log.playbookId || !log.playbookStatus) continue;
@@ -69,7 +69,7 @@ export function formatProjectContextMarkdown(
   if (project.myDomain) lines.push(`Domain: ${project.myDomain}`);
   if (project.pitch) lines.push(`Pitch: ${project.pitch}`);
 
-  const playbooks = limits.playbookStates ?? activePlaybooksFromLogs(logs);
+  const playbooks = limits.playbookStates ?? playbookStatesFromLogs(logs);
   const maxPlaybooks = limits.maxPlaybooks ?? 8;
   if (playbooks.length && maxPlaybooks > 0) {
     lines.push("", "Playbooks:");

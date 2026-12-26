@@ -622,14 +622,14 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
   assert.equal(tools.search_playbooks.inputSchema.properties.include_private.type, 'boolean');
   assert.equal(tools.search_playbooks.inputSchema.properties.include_private.default, false);
   assert.equal(tools.search_playbooks.inputSchema.properties.language.type, 'string');
-  assert.deepEqual(tools.search_playbooks.inputSchema.properties.mode.enum, ['catalog', 'list']);
+  assert.deepEqual(tools.search_playbooks.inputSchema.properties.mode.enum, ['catalog', 'index', 'list']);
   // The server picks nothing for the user, so it asks for no more of the project than it filters by.
   assert.deepEqual(Object.keys(tools.search_playbooks.inputSchema.properties.context_override.properties), ['budget_tier', 'exclusions']);
   // Everything a call returns: the library's rows carry nothing written by a model for this one user.
   const found = tools.search_playbooks.outputSchema.properties;
   assert.deepEqual(Object.keys(found), [
-    'mode', 'as_of_month', 'source', 'catalog_size', 'total', 'next_cursor', 'catalog', 'matched_tags', 'tag_counts',
-    'playbooks', 'private_playbooks', 'local_guidance', 'notices', 'next',
+    'mode', 'as_of_month', 'source', 'catalog_size', 'total', 'next_cursor', 'catalog', 'index', 'matched_tags', 'tag_counts',
+    'playbooks', 'locked', 'private_playbooks', 'private_index', 'local_guidance', 'notices', 'next',
   ]);
   assert.deepEqual(Object.keys(found.playbooks.items.properties), [
     'playbook_id', 'url', 'title', 'summary', 'entry_kind', 'knowledge_status', 'tags', 'conditions', 'best_for', 'skip_if',
@@ -639,6 +639,11 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
   assert.deepEqual(Object.keys(found.catalog.properties.groups.items.properties.tags.items.properties), [
     'id', 'group_id', 'parent_id', 'name', 'description', 'ai_note', 'aliases', 'playbook_count',
   ]);
+  // Of a playbook the reader's plan does not open, a call names the title and little else, and the schema takes no more.
+  const locked = found.locked.properties.playbooks.items;
+  assert.deepEqual(Object.keys(locked.properties), ['title', 'url', 'knowledge_status', 'tags', 'requires_membership']);
+  assert.equal(locked.additionalProperties, false);
+  assert.equal(found.locked.properties.playbooks.maxItems, 3);
   // Thirty rows stay under what a client shows in the conversation; the order without a sort depends on the call.
   assert.deepEqual([tools.search_playbooks.inputSchema.properties.limit.default, tools.search_playbooks.inputSchema.properties.limit.maximum], [20, 30]);
   assert.equal(tools.search_playbooks.inputSchema.properties.sort.default, undefined);

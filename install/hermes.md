@@ -2,12 +2,12 @@
 
 <!-- Generated from install/hosts.json by npm run build. Edit that file instead of this one. -->
 
-Add the Quiet Winners MCP server to Hermes Agent and install the three skills.
+Add the Quiet Winners MCP server to Hermes Agent and install the skills.
 
 ## What you get
 
 - The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks (which automatically check saved playbooks against their original sources using your AI's own quota), project memory and teardown plans.
-- The teardown, leaderboard, and playbook skills, which tell your agent how to research sites, distill and verify growth playbooks against their original sources, and write reports.
+- The skills, which tell your agent how to research sites, find the playbooks that fit your product, save new ones and check them against their original sources, and write reports.
 
 ## Install
 
@@ -71,7 +71,7 @@ cp -R quietwinners-repo/plugin/skills/* ~/.hermes/skills/
 Delete the quietwinners entry from ~/.hermes/config.yaml, then remove the skills:
 
 ```bash
-rm -r ~/.hermes/skills/quietwinners-teardown ~/.hermes/skills/quietwinners-board ~/.hermes/skills/quietwinners-playbook
+rm -r ~/.hermes/skills/quietwinners-teardown ~/.hermes/skills/quietwinners-board ~/.hermes/skills/quietwinners-playbook ~/.hermes/skills/quietwinners-advisor
 ```
 
 ## Check that it works

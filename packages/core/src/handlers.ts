@@ -131,8 +131,10 @@ import {
   notice,
   isSkillOutdated,
   okOutcome,
+  resultText,
   taskFailedOutcome,
 } from "./outcome.js";
+import { playbookStatesFromLogs } from "./contextPack.js";
 import { buildOverview, nextOverviewArgs, readMark } from "./overview.js";
 import {
   type CanonicalParams,
@@ -225,12 +227,17 @@ import {
   type PlaybookTimeToResultsCondition,
   type PlaybookVerificationStateRecord,
   type StoredPlaybookMyNotes,
+  groupPlaybooks,
+  indexGroupKeys,
   inReadingOrder,
   isPlaybookLinkRelation,
   MATCHED_TAGS_FROM,
   MATCHED_TAGS_MOST,
   mixPlaybooks,
+  pagePlaybookIndex,
+  PLAYBOOK_ANSWER_CHARS,
   type PlaybookLink,
+  type PlaybookLinkRelation,
   type PlaybookRelatedLink,
   playbookSeeAlso,
   playbookTagWords,
@@ -238,6 +245,7 @@ import {
   rankPlaybooksByWords,
   reconcileMyNotesStepIds,
   renderPlaybookMarkdown,
+  rowsThatFit,
   ruledOut,
   sanitizePlaybookForReview,
   sanitizeProjectsForReview,
@@ -252,6 +260,7 @@ import {
   validatePlaybookReviewChecks,
   verifyPlaybookQuotesAgainstPages,
   withinBudget,
+  writePlaybookIndex,
   storedCaseArgs,
   toolCaseOutcome,
   joinReviewPackets,
@@ -259,12 +268,14 @@ import {
   reviewPacketChars,
   type BoundedInspectPayload,
 } from "./playbook/index.js";
+import { checkPlaybookLookup, readPlaybookIndexCall, writeIndexCursor } from "./playbookIndexCall.js";
 import type {
   AppendProjectLogInput,
   CollectedSourceItem,
   CorePorts,
   JudgmentRunResult,
   LocalPlaybookDetail,
+  LocalPlaybookSummary,
   NewEvidenceInput,
   PlanTokenPayload,
   SavePrivatePlaybookResult,
@@ -3918,14 +3929,26 @@ async function withSeeAlso(
   });
 }
 
+interface LocalRelatedPlaybook {
+  id: string;
+  storage: string;
+  title: string;
+  summary: string;
+  tags: string[];
+  knowledge_status: string;
+  relation?: PlaybookLinkRelation;
+  why: string;
+}
+
 async function resolveLocalRelatedPlaybooks(
   ports: CorePorts,
   // An entry stored without the field links to nothing
   related: readonly PlaybookRelatedLink[] | undefined,
-): Promise<Array<Record<string, unknown>>> {
+  library?: ReadonlyMap<string, StoredPrivatePlaybookSummary>,
+): Promise<LocalRelatedPlaybook[]> {
   if (!related?.length) return [];
-  const own = await ownPlaybooksByLink(ports);
-  const out: Array<Record<string, unknown>> = [];
+  const own = library ?? (await ownPlaybooksByLink(ports));
+  const out: LocalRelatedPlaybook[] = [];
   for (const rel of inReadingOrder(related)) {
     const relation = isPlaybookLinkRelation(rel.relation) ? { relation: rel.relation } : {};
     const priv = own.get(rel.id);
@@ -3981,6 +4004,12 @@ function newestPrivateFirst(items: readonly StoredPrivatePlaybookSummary[]): Sto
 /** Most playbooks one page of a search lists. */
 const SEARCH_PAGE_MOST = 30;
 
+/** What an answer about playbooks holds besides its rows: counts, the next step, where the files are. */
+const PLAYBOOK_ENVELOPE_CHARS = 2_500;
+
+/** Most logs of a project that are read for where its playbooks stand. */
+const PROJECT_LOGS_MOST = 200;
+
 const NO_WORD_MATCHED_LOCAL =
   "None of the user's playbooks has any of these words. Try other words they may have used, or list them all without `query`.";
 
@@ -4035,10 +4064,99 @@ function parseOptionalConditionFilters(args: Record<string, unknown>): {
 /** A local playbook's tag has no name but its slug. */
 const localTagName = (tag: string): { name: string; at: number } => ({ name: tag.replaceAll("_", " "), at: 0 });
 
+/** The library here is the user's own files. Their tags have no names, and nothing says which one is under which. */
+const LOCAL_INDEX_SHAPE = { children: [] };
+
+/** How far each playbook on a project has come, by the id its file is listed under. */
+async function localProjectStatuses(ports: CorePorts, projectId: unknown): Promise<(playbookId: string) => PlaybookStatus | null> {
+  if (typeof projectId !== "string" || !ports.projects) return () => null;
+  if (!(await ports.projects.getProjectById(projectId))) throw new McpToolError("PROJECT_NOT_FOUND", { project_id: projectId });
+  const own = await ownPlaybooksByLink(ports);
+  // A log may name a playbook by its id or by its file
+  const oneId = (id: string) => own.get(id)?.privatePlaybookId ?? id;
+  const states = playbookStatesFromLogs(await ports.projects.getProjectLogs(projectId, PROJECT_LOGS_MOST));
+  const byId = new Map(states.map((state) => [oneId(state.playbookId), state.status]));
+  return (playbookId) => byId.get(oneId(playbookId)) ?? null;
+}
+
+async function handlePlaybookIndex(ports: CorePorts, args: Record<string, unknown>): Promise<McpToolOutcome> {
+  const call = readPlaybookIndexCall(args);
+  const tags = [...new Set(call.tags.map((tag) => normalizePlaybookTagId(tag) ?? tag.toLowerCase()))];
+  const unknownGroups = (call.groups ?? []).filter((key) => !indexGroupKeys(LOCAL_INDEX_SHAPE).includes(key));
+  if (unknownGroups.length > 0) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: unknownGroups.map((key) => ({
+        path: "groups",
+        problem: `unknown group "${key}"; this tag has ${indexGroupKeys(LOCAL_INDEX_SHAPE).join(", ")}`,
+      })),
+    });
+  }
+  const statusOf = await localProjectStatuses(ports, args.project_id);
+  const library =
+    (await ports.playbooks?.searchLocalPlaybooks({ tags, includeSuperseded: false, limit: Number.MAX_SAFE_INTEGER })) ?? [];
+  const indexed = tags.map((tag) => {
+    const tagged = library.filter((item) => item.tags.includes(tag));
+    return {
+      tag,
+      name: localTagName(tag).name,
+      total: tagged.length,
+      groups: groupPlaybooks(
+        tagged,
+        (item) => ({ id: item.playbookId, tags: item.tags, status: item.knowledgeStatus, updatedAt: item.updatedAt }),
+        LOCAL_INDEX_SHAPE,
+        call.groups ?? undefined,
+      ),
+    };
+  });
+  const writer = {
+    id: (item: LocalPlaybookSummary) => item.playbookId,
+    row: (item: LocalPlaybookSummary) => ({
+      playbook_id: item.playbookId,
+      title: item.title,
+      knowledge_status: item.knowledgeStatus,
+      ...(item.entryKind === "claim_check" ? { entry_kind: item.entryKind } : {}),
+      ...(statusOf(item.playbookId) ? { project_status: statusOf(item.playbookId) } : {}),
+    }),
+    sizeOf: (value: unknown) => resultText(value, "index").length,
+  };
+  const chars = PLAYBOOK_ANSWER_CHARS - PLAYBOOK_ENVELOPE_CHARS;
+  const paged = call.groups ? pagePlaybookIndex(indexed[0]!, writer, { chars, from: call.from }) : null;
+  const { index, complete } = paged
+    ? { index: paged.index, complete: true }
+    : writePlaybookIndex(indexed, writer, { chars, titles: call.titles });
+  const next = [
+    ...(complete ? [] : [nextStep("OPEN_GROUPS")]),
+    ...(index.some((tag) => tag.groups.some((group) => group.playbooks?.length)) ? [nextStep("READ_CARDS", { detail: "card" })] : []),
+  ];
+  return okOutcome(
+    {
+      mode: "index",
+      as_of_month: null,
+      source: "local",
+      total: library.length,
+      next_cursor: paged?.next ? writeIndexCursor(paged.next) : null,
+      index,
+      playbooks: [],
+      local_guidance: localPlaybooksNote(ports),
+    },
+    next.length ? { next } : {},
+  );
+}
+
+/** Where the playbooks of this server come from, and what it does not have. */
+function localPlaybooksNote(ports: CorePorts): string {
+  const folder = ports.playbooks
+    ? `This self-hosted server reads only your own YAML or Markdown playbooks from ${ports.playbooks.playbooksDir} (set QUIETWINNERS_PLAYBOOKS_DIR to use another folder).`
+    : "This self-hosted server has no playbooks folder configured.";
+  return `${folder} The official playbook library with monthly stats and examples is part of the Quiet Winners cloud version.`;
+}
+
 async function handleSearchPlaybooks(
   ports: CorePorts,
   args: Record<string, unknown>,
 ): Promise<McpToolOutcome> {
+  if (args.mode === "index") return handlePlaybookIndex(ports, args);
+  checkPlaybookLookup(args);
   if (args.mode === "catalog") {
     let localCatalogSize = 0;
     if (ports.playbooks) {
@@ -4194,15 +4312,8 @@ async function handleSearchPlaybooks(
 
   const { items: localItems, next: nextCursor } = pageOf(matched, { ...args, limit }, SEARCH_PAGE_MOST);
 
-  const dirNote = ports.playbooks
-    ? `This self-hosted server reads only your own YAML or Markdown playbooks from ${ports.playbooks.playbooksDir} (set QUIETWINNERS_PLAYBOOKS_DIR to use another folder).`
-    : "This self-hosted server has no playbooks folder configured.";
-  const localGuidance = `${dirNote} The official playbook library with monthly stats and examples is part of the Quiet Winners cloud version.`;
-
   const next: McpNextStep[] = [];
-  if (localItems.length > 0) {
-    next.push(nextStep("READ_PLAYBOOK", { playbook_id: localItems[0]!.playbookId }));
-  }
+  if (localItems.length > 0) next.push(nextStep("READ_CARDS", { detail: "card" }));
   if (privateHits && privateHits.length > 0) {
     next.push(
       nextStep("INSPECT_PRIVATE_PLAYBOOKS", {
@@ -4256,7 +4367,7 @@ async function handleSearchPlaybooks(
             ),
           }
         : {}),
-      local_guidance: localGuidance,
+      local_guidance: localPlaybooksNote(ports),
     },
     {
       ...(next.length ? { next } : {}),
@@ -4272,6 +4383,66 @@ async function openLocalPlaybook(ports: CorePorts, id: string): Promise<LocalPla
   if (byName || !isLocalPrivatePlaybookId(id) || !ports.privatePlaybooks) return byName;
   const location = (await ownPlaybooksByLink(ports)).get(id)?.location;
   return location ? ports.playbooks.getLocalPlaybook(stripFileExtension(location)) : null;
+}
+
+/** A playbook in short, to choose from: whom it suits, what it needs first, and what it links to. */
+async function localPlaybookCard(
+  ports: CorePorts,
+  item: LocalPlaybookDetail,
+  own: ReadonlyMap<string, StoredPrivatePlaybookSummary>,
+): Promise<Record<string, unknown>> {
+  const saved = own.get(item.playbookId);
+  const related = await resolveLocalRelatedPlaybooks(ports, item.content.related, own);
+  return {
+    playbook_id: item.playbookId,
+    ...(saved ? playbookLink(ports, saved.privatePlaybookId, await isPrivatePlaybookUrlWithheld(ports, saved)) : {}),
+    title: item.title,
+    summary: item.summary,
+    entry_kind: item.entryKind,
+    knowledge_status: item.knowledgeStatus,
+    basis: item.basis,
+    best_for: item.bestFor,
+    skip_if: item.skipIf,
+    conditions: { ...item.conditions },
+    prerequisites: item.content.how_to?.prerequisites ?? null,
+    related: related.map(({ id, title, relation, why }) => ({ id, title, ...(relation ? { relation } : {}), why })),
+    has_objections: Boolean(item.content.objections?.length),
+  };
+}
+
+async function handlePlaybookCards(ports: CorePorts, args: Record<string, unknown>): Promise<McpToolOutcome> {
+  const ids = [...new Set((Array.isArray(args.playbook_ids) ? args.playbook_ids : [args.playbook_id]).map((id) => String(id).trim()))];
+  const unsafe = ids.filter((id) => !isSafePlaybookId(id));
+  if (unsafe.length > 0) {
+    throw new McpToolError("INVALID_ARGUMENTS", { fields: [{ path: "playbook_ids", problem: "invalid playbook identifier" }] });
+  }
+  const own = await ownPlaybooksByLink(ports);
+  const cards: Array<Record<string, unknown>> = [];
+  const missing: string[] = [];
+  for (const id of ids) {
+    const item = await openLocalPlaybook(ports, id);
+    if (item) cards.push(await localPlaybookCard(ports, item, own));
+    else missing.push(id);
+  }
+  if (cards.length === 0) {
+    throw new McpToolError(
+      "PLAYBOOK_NOT_FOUND",
+      { playbook_id: ids[0]! },
+      undefined,
+      `${localPlaybookMissingNote(ports, ids)} ${OFFICIAL_PLAYBOOKS_CLOUD_NOTE}`,
+    );
+  }
+  const shown = rowsThatFit(cards, PLAYBOOK_ANSWER_CHARS - PLAYBOOK_ENVELOPE_CHARS);
+  return okOutcome(
+    {
+      source: "local",
+      cards: cards.slice(0, shown),
+      ...(shown < cards.length ? { left_out_ids: cards.slice(shown).map((card) => card.playbook_id) } : {}),
+      ...(missing.length > 0 ? { not_found_ids: missing } : {}),
+      examples: [],
+    },
+    { next: [nextStep("READ_PLAYBOOK")] },
+  );
 }
 
 async function handleGetPlaybook(
@@ -4290,6 +4461,7 @@ async function handleGetPlaybook(
       ],
     });
   }
+  if (args.detail === "card") return handlePlaybookCards(ports, args);
   if (args.version !== undefined) {
     // Earlier versions live only in the hosted official library; local playbook files keep no history.
     throw new McpToolError("INVALID_ARGUMENTS", {
@@ -4416,11 +4588,15 @@ async function handleGetPlaybook(
       }
     }
     if (foundItems.length > 0) {
+      const shown = rowsThatFit(foundItems, PLAYBOOK_ANSWER_CHARS - PLAYBOOK_ENVELOPE_CHARS);
       return okOutcome({
         source: "local",
         playbook: null,
-        playbooks: foundItems,
+        playbooks: foundItems.slice(0, shown),
         examples: [],
+        ...(shown < foundItems.length
+          ? { left_out_ids: ids.filter((id) => !notFoundIds.includes(id)).slice(shown) }
+          : {}),
         ...(notFoundIds.length > 0 ? { not_found_ids: notFoundIds } : {}),
       });
     }
@@ -6968,12 +7144,14 @@ async function handleGetMyProjects(
     });
   }
 
+  const own = await ownPlaybooksByLink(ports);
   const formatted = [];
   for (const project of projects) {
-    const [dispositions, packetLogs] = await Promise.all([
+    const [dispositions, logs] = await Promise.all([
       ports.projects.getProjectDispositions(project.id),
-      ports.projects.getProjectLogs(project.id, Math.max(logsLimit, 50)),
+      ports.projects.getProjectLogs(project.id, PROJECT_LOGS_MOST),
     ]);
+    const packetLogs = logs.slice(0, Math.max(logsLimit, 50));
     const recentLogs = packetLogs.slice(0, logsLimit);
     const contextPacket = buildProjectContextPacket(project, dispositions, packetLogs);
     const matrixSnapshot = includeMatrix
@@ -6990,6 +7168,20 @@ async function handleGetMyProjects(
       base_version: project.baseVersion,
       updated_at: project.updatedAt,
       updated_via: project.updatedVia,
+      playbooks: playbookStatesFromLogs(logs).map((state) => {
+        const saved = own.get(state.playbookId);
+        return {
+          ...(saved
+            ? {
+                private_playbook_id: saved.privatePlaybookId,
+                ...(saved.upstream ? { playbook_id: saved.upstream.playbook_id } : {}),
+                title: saved.title,
+              }
+            : { playbook_id: state.playbookId }),
+          status: state.status,
+          updated_at: state.updatedAt!,
+        };
+      }),
       dispositions: dispositions.map((d) => ({
         site: d.host,
         status: d.status,

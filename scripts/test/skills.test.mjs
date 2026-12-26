@@ -44,11 +44,12 @@ const SERVER_PREFIX = 'mcp__quietwinners__';
 test('the repository as committed passes', () => {
   const r = check(copy());
   assert.equal(r.status, 0, r.out);
-  assert.match(r.out, /Skill check passed: 3 skills, 3 agents, 4 commands\./);
+  assert.match(r.out, /Skill check passed: 4 skills, 3 agents, 4 commands\./);
 });
 
 for (const [name, mutate, pattern] of [
   ['a missing skill', (d) => rmSync(join(d, 'plugin', 'skills', 'quietwinners-board'), { recursive: true }), /quietwinners-board: missing/],
+  ['a missing advisor skill', (d) => rmSync(join(d, 'plugin', 'skills', 'quietwinners-advisor'), { recursive: true }), /quietwinners-advisor: missing/],
   ['a missing playbook skill', (d) => rmSync(join(d, 'plugin', 'skills', 'quietwinners-playbook'), { recursive: true }), /quietwinners-playbook: missing/],
   ['a skill whose name does not match its folder', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace('name: quietwinners-teardown', 'name: teardown')), /front matter name must be "quietwinners-teardown"/],
   ['a description over 400 characters', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace(/^description: .*$/m, `description: ${'x'.repeat(401)}`)), /over the limit of 400/],

@@ -1,6 +1,6 @@
 # Evals
 
-Ten requests to try this plugin on with `claude plugin eval`: three for each skill, and one that none of the skills should take. Each case checks that Claude opens the right skill and takes the right first steps, such as naming a price and waiting for a yes.
+Thirteen requests to try this plugin on with `claude plugin eval`: three for each skill, and one that none of the skills should take. Each case checks that Claude opens the right skill and takes the right first steps, such as naming a price and waiting for a yes.
 
 The files in `mocks/` stand in for the Quiet Winners server, so a run reads no live data and spends no credits. It does call a model on your Claude account. Every site in the cases is made up.
 

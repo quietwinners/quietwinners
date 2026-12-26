@@ -166,7 +166,7 @@ export function isSkillOutdated(installed: unknown): boolean {
 }
 
 /** Lists whose items hold lists of their own; every other list keeps one item per line. */
-const OPEN_LISTS: ReadonlySet<string> = new Set(["results"]);
+const OPEN_LISTS: ReadonlySet<string> = new Set(["results", "index", "groups"]);
 const ONE_LINE_CHARS = 200;
 
 /**

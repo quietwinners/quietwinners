@@ -12,7 +12,7 @@
     "gets": "What you get",
     "parts": {
       "tools": "The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks (which automatically check saved playbooks against their original sources using your AI's own quota), project memory and teardown plans.",
-      "skills": "The teardown, leaderboard, and playbook skills, which tell your agent how to research sites, distill and verify growth playbooks against their original sources, and write reports.",
+      "skills": "The skills, which tell your agent how to research sites, find the playbooks that fit your product, save new ones and check them against their original sources, and write reports.",
       "commands": "Four slash commands: qw-teardown, qw-site, qw-board and qw-playbook.",
       "subagents": "The research, writing, and playbook-review subagents the teardown and playbook skills hand work to."
     },
@@ -44,7 +44,7 @@
       "id": "claude-code",
       "name": "Claude Code",
       "tier": 1,
-      "summary": "Install the Quiet Winners plugin. One install adds the MCP server, all three skills, the slash commands and the subagents.",
+      "summary": "Install the Quiet Winners plugin. One install adds the MCP server, the skills, the slash commands and the subagents.",
       "gets": [
         "tools",
         "skills",
@@ -181,7 +181,7 @@
       "id": "codex",
       "name": "Codex",
       "tier": 1,
-      "summary": "Install the Quiet Winners plugin from this repository. Codex reads the same marketplace as Claude Code, and one install adds the MCP server and all three skills.",
+      "summary": "Install the Quiet Winners plugin from this repository. Codex reads the same marketplace as Claude Code, and one install adds the MCP server and the skills.",
       "gets": [
         "tools",
         "skills"
@@ -291,7 +291,7 @@
       "id": "cursor",
       "name": "Cursor (now Grok Build)",
       "tier": 1,
-      "summary": "Install the Quiet Winners plugin in Cursor, which is now called Grok Build. One install adds the MCP server, all three skills, the slash commands and the subagents.",
+      "summary": "Install the Quiet Winners plugin in Cursor, which is now called Grok Build. One install adds the MCP server, the skills, the slash commands and the subagents.",
       "gets": [
         "tools",
         "skills",
@@ -451,7 +451,7 @@
       "id": "openclaw",
       "name": "OpenClaw",
       "tier": 2,
-      "summary": "Add the Quiet Winners MCP server to OpenClaw and install the three skills.",
+      "summary": "Add the Quiet Winners MCP server to OpenClaw and install the skills.",
       "gets": [
         "tools",
         "skills"
@@ -572,7 +572,7 @@
       "id": "hermes",
       "name": "Hermes Agent",
       "tier": 2,
-      "summary": "Add the Quiet Winners MCP server to Hermes Agent and install the three skills.",
+      "summary": "Add the Quiet Winners MCP server to Hermes Agent and install the skills.",
       "gets": [
         "tools",
         "skills"
@@ -646,7 +646,7 @@
           "text": "Delete the {{server_name}} entry from ~/.hermes/config.yaml, then remove the skills:",
           "lang": "bash",
           "code": [
-            "rm -r ~/.hermes/skills/quietwinners-teardown ~/.hermes/skills/quietwinners-board ~/.hermes/skills/quietwinners-playbook"
+            "rm -r ~/.hermes/skills/quietwinners-teardown ~/.hermes/skills/quietwinners-board ~/.hermes/skills/quietwinners-playbook ~/.hermes/skills/quietwinners-advisor"
           ]
         }
       ],
@@ -689,7 +689,7 @@
       "id": "antigravity",
       "name": "Antigravity",
       "tier": 2,
-      "summary": "Add the Quiet Winners MCP server to Antigravity and copy in the three skills. The App, the CLI, the IDE and the editor extensions share one configuration.",
+      "summary": "Add the Quiet Winners MCP server to Antigravity and copy in the skills. The App, the CLI, the IDE and the editor extensions share one configuration.",
       "gets": [
         "tools",
         "skills"
@@ -752,7 +752,7 @@
           "text": "Delete the {{server_name}} entry from mcp_config.json, then remove the skills:",
           "lang": "bash",
           "code": [
-            "rm -r ~/.gemini/config/skills/quietwinners-teardown ~/.gemini/config/skills/quietwinners-board ~/.gemini/config/skills/quietwinners-playbook"
+            "rm -r ~/.gemini/config/skills/quietwinners-teardown ~/.gemini/config/skills/quietwinners-board ~/.gemini/config/skills/quietwinners-playbook ~/.gemini/config/skills/quietwinners-advisor"
           ]
         }
       ],
@@ -801,7 +801,7 @@
       "id": "deepseek-harness",
       "name": "DeepSeek Harness",
       "tier": 2,
-      "summary": "Add the Quiet Winners MCP server from the Connectors page and copy in the three skills. DeepSeek Harness is a developer preview, so these steps may change.",
+      "summary": "Add the Quiet Winners MCP server from the Connectors page and copy in the skills. DeepSeek Harness is a developer preview, so these steps may change.",
       "gets": [
         "tools",
         "skills"
@@ -849,7 +849,7 @@
           "text": "Remove the server on the Connectors page, then remove the skills:",
           "lang": "bash",
           "code": [
-            "rm -r ~/.agents/skills/quietwinners-teardown ~/.agents/skills/quietwinners-board ~/.agents/skills/quietwinners-playbook"
+            "rm -r ~/.agents/skills/quietwinners-teardown ~/.agents/skills/quietwinners-board ~/.agents/skills/quietwinners-playbook ~/.agents/skills/quietwinners-advisor"
           ]
         }
       ],
@@ -868,7 +868,7 @@
       "id": "kimi-code",
       "name": "Kimi Code",
       "tier": 2,
-      "summary": "Add the Quiet Winners MCP server to Kimi Code and install the three skills. The CLI and the desktop app share one configuration.",
+      "summary": "Add the Quiet Winners MCP server to Kimi Code and install the skills. The CLI and the desktop app share one configuration.",
       "gets": [
         "tools",
         "skills"
@@ -974,7 +974,7 @@
       "id": "opencode",
       "name": "OpenCode",
       "tier": 2,
-      "summary": "Add the Quiet Winners MCP server to OpenCode and install the three skills.",
+      "summary": "Add the Quiet Winners MCP server to OpenCode and install the skills.",
       "gets": [
         "tools",
         "skills"
@@ -1066,7 +1066,7 @@
       "id": "gemini-cli",
       "name": "Gemini CLI",
       "tier": 2,
-      "summary": "Add the Quiet Winners MCP server to Gemini CLI and install the three skills.",
+      "summary": "Add the Quiet Winners MCP server to Gemini CLI and install the skills.",
       "gets": [
         "tools",
         "skills"
@@ -1144,7 +1144,7 @@
       "id": "vs-code",
       "name": "VS Code with GitHub Copilot",
       "tier": 2,
-      "summary": "Add the Quiet Winners MCP server to GitHub Copilot in VS Code and copy in the three skills.",
+      "summary": "Add the Quiet Winners MCP server to GitHub Copilot in VS Code and copy in the skills.",
       "gets": [
         "tools",
         "skills"
@@ -1194,7 +1194,7 @@
           "text": "Delete the {{server_name}} entry from the file you added it to, then remove the skills:",
           "lang": "bash",
           "code": [
-            "rm -r ~/.copilot/skills/quietwinners-teardown ~/.copilot/skills/quietwinners-board ~/.copilot/skills/quietwinners-playbook"
+            "rm -r ~/.copilot/skills/quietwinners-teardown ~/.copilot/skills/quietwinners-board ~/.copilot/skills/quietwinners-playbook ~/.copilot/skills/quietwinners-advisor"
           ]
         }
       ],
@@ -1233,7 +1233,7 @@
       "id": "manus",
       "name": "Manus",
       "tier": 2,
-      "summary": "Add the Quiet Winners MCP server to Manus as a custom connector and import the three skills from GitHub.",
+      "summary": "Add the Quiet Winners MCP server to Manus as a custom connector and import the skills from GitHub.",
       "gets": [
         "tools",
         "skills"
@@ -1254,6 +1254,13 @@
           "lang": "text",
           "code": [
             "{{repo_url}}/tree/main/plugin/skills/quietwinners-board"
+          ]
+        },
+        {
+          "text": "Import the advisor skill the same way:",
+          "lang": "text",
+          "code": [
+            "{{repo_url}}/tree/main/plugin/skills/quietwinners-advisor"
           ]
         },
         {
@@ -1280,12 +1287,12 @@
       ],
       "update": [
         {
-          "text": "To get the latest skills, remove the three on the Skills page and import them again."
+          "text": "To get the latest skills, remove them on the Skills page and import them again."
         }
       ],
       "remove": [
         {
-          "text": "Disconnect Quiet Winners under Connectors, then remove the three skills on the Skills page."
+          "text": "Disconnect Quiet Winners under Connectors, then remove the skills on the Skills page."
         }
       ],
       "self_hosted": "Manus connects from the cloud, so it cannot reach a self-hosted server on your machine. Use an agent that can start a local MCP server.",

@@ -6,19 +6,27 @@ Search founder playbooks
 
 ## Description
 
-Search Quiet Winners founder playbooks: `mode` `catalog` lists the live tags, `mode` `list` searches and filters the library. Read-only and spends no credits.
+Find Quiet Winners founder playbooks: what others tried, on what product, and what came of it. Read-only and spends no credits. Pass the user's `language` on every call.
 
-Pass the user's `language` on every call. Call `catalog` first (never guess tag slugs), then `list` with `tags`, `group`, `budget`, `cadence`, `team_size`, `time_to_results`, `site_only`, `sort` and `query`; page with `cursor` and `limit`.
+Two ways in:
+- The user names the thing (a trial that converts at 2%, a paywall before onboarding): `mode` `list` with `query`. Read the rows and judge for yourself; when they miss, take the other way.
+- They describe a symptom, want a whole area, or the search missed: `mode` `catalog` with `depth` `guide` says when to look under each tag, then `mode` `index` gives every title under 1 to 4 `tags`. Only the catalog can show that the library has nothing on it.
 
-`query` looks up words, not meaning: pass a few English terms of the trade, never the user's sentence, then read the rows and judge for yourself. One word in common is enough to be listed; more of them, rarer ones, and ones in a title or tag name come first. `total` counts the playbooks with at least half of the words, `matched_tags` the tags of the first 50. Without `query`, every tag puts one forward before any puts a second. `project_id` alone leaves out what the project cannot afford or has ruled out, and adds `tag_counts` to choose tags from.
+Read what may fit as cards (`get_playbook`, `detail` `card`), then the 1 to 3 to act on in full.
 
-Each row has `playbook_id`, `url`, `title`, `summary`, `tags`, `conditions`, `rising_sites_count`, `see_also` (up to 3 linked ones that may change the pick), `knowledge_status` (`idea`: reasoned out; `has_cases`: real sites do it; `proven`: it has a result of its own), `basis` (who tried it, on what product, how it was measured and when, or who suggested it), and `best_for` and `skip_if` (a judgment of whom it suits). Pick 1 to 5 for `get_playbook`. To recommend one, link its title to its `url` and give its `basis`, whether it suits this user and why, and what to try first. Free samples (`is_sample` true) open on any tier; other bodies need Pro or Max (`MEMBERSHIP_REQUIRED`). `my_version` is the user's own copy: open that instead; skip rows with `invalidated_for_me`. `include_private` adds `private_playbooks`, metadata only; `get_my_playbooks` has the full bodies.
+In `list`, `query` looks up words, not meaning. One word in common is enough to be listed; more of them, rarer ones, and ones in a title or tag name come first. `total` counts the playbooks with at least half of the words, `matched_tags` the tags of the first 50. Without `query`, every tag puts one forward before any puts a second. `project_id` alone leaves out what the project cannot afford or has ruled out, and adds `tag_counts`.
+
+In `index`, a group with fewer titles than its `total` was cut: ask for it with `groups`. `project_status` is what the user is trying or has dropped.
+
+`knowledge_status`: `idea`, reasoned out; `has_cases`, real sites do it; `proven`, it has a result of its own. `basis` says who tried it, on what product, how it was measured and when; `best_for` and `skip_if` judge whom it suits. When you recommend one, link its title to its `url`, give its `basis`, whether it suits this user and why, and what to try first. `my_version` is the user's own copy: open that instead; skip rows with `invalidated_for_me`.
+
+On a free account only the samples (`is_sample`) open; `locked` counts the rest and names up to 3. `include_private` adds the user's own playbooks, metadata only.
 
 ## Local description
 
 Search the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder). Read-only and spends no credits.
 
-Call `mode` `list` with `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), and `query`; page with `cursor` and `limit`. The official tag catalog (`catalog`) and official library live in the Quiet Winners cloud version; here `catalog` returns no entries plus `local_guidance`.
+`mode` `list` takes `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), and `query`; page with `cursor` and `limit`. `mode` `index` gives every title under 1 to 4 `tags`, one line each: read those, then the ones that may fit as cards (`get_playbook`, `detail` `card`). The official tag catalog (`catalog`) and official library live in the Quiet Winners cloud version; here `catalog` returns no entries plus `local_guidance`.
 
 `query` looks up words, not meaning: pass a few terms the playbooks would use, never the user's sentence. One word in common is enough to be listed; more of them, rarer ones, and ones in the title or a tag come first. `total` counts the playbooks with at least half of the words, `matched_tags` says which tags the first 50 carry, and `NO_WORD_MATCHED` means no playbook has any of them.
 
@@ -28,7 +36,11 @@ In `list` mode, returns `total`, `next_cursor` while there is more, compact summ
 
 ### mode
 
-Lookup mode: `list` (search and filter playbooks, default) or `catalog` (live two-level tag directory).
+`list` (default) looks up words and filters, `catalog` gives the live two-level tag directory, and `index` every title under `tags`.
+
+### depth
+
+With `catalog`: leave it out for every tag, to file a playbook under; `guide` for the tags that have playbooks, with when to look there; `steps` for the same with the steps each one is worked in. With `index`: `titles` (default), or `steps` for the groups and their counts alone.
 
 ### tag
 
@@ -40,7 +52,7 @@ A few words to look up, such as `churn cancellation win-back`. Use the English t
 
 ### project_id
 
-Optional project id from `get_my_projects`. On its own, without `query` and `tags`, it leaves out what the project cannot afford or has ruled out.
+Optional project id from `get_my_projects`. In `index` it marks what the project is trying or has dropped (`project_status`). In `list` on its own, without `query` and `tags`, it leaves out what the project cannot afford or has ruled out.
 
 ### context_override
 
@@ -60,7 +72,11 @@ Optional tags the user has ruled out, such as paid ads or cold email. A playbook
 
 ### tags
 
-Optional list of up to 10 tag slugs or aliases (read live slugs from `mode` `catalog`); a parent tag automatically includes its child tags.
+Optional list of up to 10 tag slugs or aliases (read live slugs from `mode` `catalog`), at most 4 with `index`; a parent tag automatically includes its child tags.
+
+### groups
+
+With `index` and one tag: the `key` of each group whose titles you want in full.
 
 ### group
 
@@ -92,7 +108,7 @@ Ordering in `list` mode. Leave it out for the closest match first with `query`, 
 
 ### include_private
 
-When true, include matching user private playbooks in `private_playbooks`, closest match first with `query`, as metadata only. Call `get_my_playbooks` for full bodies. Defaults to false.
+When true, also returns the user's own playbooks, as metadata only: in `list` as `private_playbooks`, closest match first with `query`; in `index` as `private_index`, the titles that carry these tags. Call `get_my_playbooks` for full bodies. Defaults to false.
 
 ### include_superseded
 
@@ -100,17 +116,21 @@ Include playbooks marked `superseded`. Defaults to false.
 
 ### language
 
-The user's language as a BCP 47 tag (such as zh-Hans). Tag names and notes in `catalog`, and titles and summaries in `list`, come back in it, or in English when omitted or not available. Use those names and titles when you write to the user.
+The user's language as a BCP 47 tag (such as zh-Hans). Tag names and notes, titles, and summaries come back in it, or in English when omitted or not available. Use those names and titles when you write to the user.
 
 ### cursor
 
-`next_cursor` from the last page of the same search, for `list` mode. Omit it for the first page.
+`next_cursor` from the last page of the same call, in `list`, or in `index` with `groups`. Omit it for the first page.
 
 ## Local parameters
 
 ### mode
 
-Lookup mode: `list` (default) searches the user's own playbook files. `catalog` lives in the Quiet Winners cloud version and returns no entries on a self-hosted server.
+`list` (default) searches the user's own playbook files, and `index` gives every title under `tags`. `catalog` lives in the Quiet Winners cloud version and returns no entries on a self-hosted server.
+
+### depth
+
+With `index`: `titles` (default), or `steps` for the groups and their counts alone. The other values belong to the tag catalog of the cloud version.
 
 ### tags
 

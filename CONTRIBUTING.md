@@ -25,6 +25,7 @@ Thanks for your interest in contributing to Quiet Winners.
 - `plugin/`: the plugin. Installing it copies this folder and nothing else of the repository, so what the plugin does not use stays out of it. `LICENSE` in it is a copy of the one at the root.
 - `plugin/skills/quietwinners-teardown/`: the skill an agent follows to research a site. `SKILL.md` covers the modes, the flow and how the work is split between the main agent and its subagents; `references/` holds the briefs for the research and writing subagents, the writing method, and one method file per unit (the unit's `method` in the registry names it).
 - `plugin/skills/quietwinners-board/`: browsing the leaderboard, traffic lookups, official reports, and the user's projects (`references/projects.md`).
+- `plugin/skills/quietwinners-advisor/`: finding the playbooks that touch what the user is stuck on, and judging whether one suits their product (`references/project-fit.md`).
 - `plugin/skills/quietwinners-playbook/`: the skill and rubric (`references/playbook-rubric.md`) for distilling, cross-verifying, forking, evolving, and auditing structured growth playbooks.
 - `plugin/agents/`: the research and writing subagents for Claude Code. Each one's tools match the brief it follows.
 - `plugin/commands/`: the Claude Code commands `qw-teardown`, `qw-site`, `qw-board` and `qw-playbook`.

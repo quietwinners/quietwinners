@@ -6,17 +6,21 @@ Read one or more founder playbooks
 
 ## Description
 
-Read the full Quiet Winners founder playbook for one `playbook_id`, or a batch of up to 10 shortlisted playbooks via `playbook_ids`, including structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), the playbooks it links to (`related_playbooks`), monthly stats, and site examples. Read-only and spends no credits.
+Read Quiet Winners founder playbooks found with `search_playbooks`, one by `playbook_id` or several by `playbook_ids`. Read-only and spends no credits.
 
-Call this only for the 1 to 5 playbooks shortlisted via `search_playbooks` for the current question; do not bulk-export the library. Pass `project_id` or `context_override` so site examples match the user's product and stage; `project_id` also filters returned `my_notes` (omit to see all personal notes with `project_name`).
+`detail` `card` puts up to 20 side by side to choose from: `summary`, `basis`, whom each suits (`best_for`, `skip_if`), `conditions`, what it needs first (`prerequisites`), the playbooks it links to (`related`), whether someone disagrees (`has_objections`), and how many rising sites do it (`rising_sites_count`).
 
-A playbook records what others tried. `basis` in `content` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it. `best_for` and `skip_if` are a judgment of which products it suits, and which it does nothing for or works against. When you recommend one, give its `basis`, say whether it suits the user's product and why, and what to try first.
+`full` (default) opens up to 10: structured `content` (why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), the playbooks it links to (`related_playbooks`), monthly stats, and site examples. Open the 1 to 5 the current question needs; do not bulk-export the library. Pass `project_id` or `context_override` so site examples match the user's product and stage; `project_id` also filters returned `my_notes` (omit to see all personal notes with `project_name`).
 
-Hosted playbooks return structured `content`, monthly adoption/tracking `stats` (no causal win-rate claims), and `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free samples (`is_sample` true) open on any tier; other hosted playbooks need Pro or Max (`MEMBERSHIP_REQUIRED`). Signed-in users also get `my_version` (their copy and whether it is behind) and `invalidated_for_me` (an entry of theirs replaces or disproves it): advise from their copy and skip invalidated ones. Name versions to people by `version_label` (and `latest_version_label` on single reads).
+A playbook records what others tried. `basis` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it. `best_for` and `skip_if` are a judgment of which products it suits, and which it does nothing for or works against. When you recommend one, give its `basis`, say whether it suits the user's product and why, and what to try first.
+
+Monthly adoption/tracking `stats` make no causal win-rate claims; `benchmark`, `crash`, and `recovery` examples come with `evidence_urls`. Free samples open on any tier; others need Pro or Max (`MEMBERSHIP_REQUIRED`), and of a sample's links to those a free account gets the number (`related_locked_count`). Signed-in users also get `my_version` (their copy and whether it is behind) and `invalidated_for_me` (an entry of theirs replaces or disproves it): advise from their copy and skip invalidated ones. Name versions to people by `version_label` (and `latest_version_label` on single reads).
 
 ## Local description
 
-Read one Quiet Winners playbook from the user's local files on this self-hosted server by `playbook_id`, or a batch of up to 10 via `playbook_ids`, including its structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), and the playbooks it links to (`related_playbooks`). Read-only and spends no credits.
+Read Quiet Winners playbooks from the user's local files on this self-hosted server, one by `playbook_id` or several by `playbook_ids`. Read-only and spends no credits.
+
+`detail` `card` puts up to 20 side by side to choose from: `summary`, `basis`, whom each suits (`best_for`, `skip_if`), `conditions`, what has to be in place first (`prerequisites`), the playbooks it links to (`related`), and whether someone disagrees (`has_objections`). `full` (default) opens up to 10 with their structured content (why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), and the playbooks they link to (`related_playbooks`).
 
 Call this only for playbooks shortlisted via `search_playbooks` for the current question. `basis` in `content` says in a sentence who tried it, on what product, how it was measured and when, or who suggested it. `best_for` and `skip_if` are a judgment of which products it suits, and which it does nothing for or works against. When you recommend one, give its `basis`, say whether it suits the user's product and why, and what to try first.
 
@@ -30,7 +34,11 @@ Single playbook id from `search_playbooks`. Pass either `playbook_id` or `playbo
 
 ### playbook_ids
 
-Batch of 1 to 10 shortlisted playbook ids to read together when comparing tactics. Pass either `playbook_id` or `playbook_ids`, not both.
+Shortlisted playbook ids to read together when comparing tactics: up to 10, or 20 with `detail` `card`. Those that did not fit in one reply are named in `left_out_ids`: ask for them next. Pass either `playbook_id` or `playbook_ids`, not both.
+
+### detail
+
+`full` (default) for the whole guide, or `card` for a short read of each, to choose which to open.
 
 ### context_override
 
@@ -95,6 +103,10 @@ Optional earlier official version to read, such as the base version a private co
 ### changes_since
 
 Optional version to list changes from, such as `upstream.version` or `official_relations[].version`. Works with `playbook_id` only; returns `changes` with each later official version's `version_label`, `change_type` (`new`, `wording`, `addition`, `correction`, `scope`, or `withdrawal`), and `note`.
+
+### language
+
+The user's language as a BCP 47 tag (such as zh-Hans), for cards: titles, summaries, whom they suit, and the `url` come back in it, or in English when omitted or not available.
 
 ### fields
 

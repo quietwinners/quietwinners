@@ -1557,8 +1557,8 @@ Local body.
       assert.equal(listed.source, "local");
       assert.deepEqual(listed.playbooks.map((p) => p.playbook_id), ["local-seo"]);
       assert.equal(listed.local_guidance, expectedGuidance);
-      assert.deepEqual(listed.next.map((s) => s.hint), ["READ_PLAYBOOK"]);
-      assert.deepEqual(listed.next[0].args, { playbook_id: "local-seo" });
+      assert.deepEqual(listed.next.map((s) => s.hint), ["READ_CARDS"]);
+      assert.deepEqual(listed.next[0].args, { detail: "card" });
 
       // include_private returns the same file as a private playbook with an inspect hint.
       const withPrivate = await callChecked(

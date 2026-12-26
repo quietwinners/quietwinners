@@ -32,12 +32,16 @@ For targeted questions, pass `focus` shortcuts (such as `how-much-it-makes`) wit
 
 Before spending credits, your agent shows the quote and your balance and waits for approval. Once confirmed, work stays within the plan's credit cap. Evidence and findings stay in your private site research for that site (reused on future follow-up teardowns), and finished reports save to **My reports** on [quietwinners.com](https://quietwinners.com), visible only to your account.
 
+### Find what to try next
+
+Ask about your own product ("my trial converts at 2%", "how do I get my first 100 users?") and your agent goes through the founder playbooks with `quietwinners-advisor`: what others tried, on what product, and what came of it. It searches them or opens whole tags, compares short cards, reads the few that fit in full, and tells you which to try first, why, and how to test it small. It also looks once when you have it write something others have tested, such as a pricing page.
+
 ### Build and evolve growth playbooks
 
 Turn external growth articles, social threads, completed teardowns, official Quiet Winners playbooks, and your own experiment results into structured, evidence-backed private playbooks using `quietwinners-playbook` (or `/qw-playbook`):
 
 - **Browse and fork official playbooks** (`search_playbooks`, `get_playbook`, `update_my_playbook`): filter by area (`research`, `product`, `qa_infra`, `acquisition`, `conversion`, `retention`, `analytics`, `ops`), tag, budget, or team size, inspect cohort stats and real examples, attach personal `my_notes`, or fork official playbooks into your private library.
-- **Distill articles, teardowns, and first-party notes** (`get_my_playbooks`, `save_my_playbook`, `verify_my_playbook`): run zero-friction Quick Capture (`draft` inbox) or Deep Distill (`active`) with quote-grounded evidence, automatic post-save source verification (using your AI's own quota), multi-tactic splitting, site cross-checking, separate personal `my_notes` (step notes, user-product examples, `first_test`, and own `runs`), and optional project fit checks.
+- **Distill articles, teardowns, and first-party notes** (`get_my_playbooks`, `save_my_playbook`, `verify_my_playbook`): run zero-friction Quick Capture (`draft` inbox) or Deep Distill (`active`) with quote-grounded evidence, automatic post-save source verification (using your AI's own quota), multi-tactic splitting, site cross-checking, separate personal `my_notes` (step notes, user-product examples, `first_test`, and own `runs`).
 - **Evolve with first-party evidence and audit library health** (`update_my_playbook`, `get_my_playbooks`): record post-test outcomes (`REINFORCE`, `REFINE`, or `SUPERSEDE`), roll back up to five revisions, or run `get_my_playbooks` (`mode: "audit"`) to catch stale or outdated entries. Save private playbooks to your hosted Quiet Winners account (available on Free, Pro, and Max) or keep them locally in `QUIETWINNERS_PLAYBOOKS_DIR` at zero credit cost.
 
 ## Quick start

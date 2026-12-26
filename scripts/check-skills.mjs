@@ -194,7 +194,7 @@ function briefTools(text, heading) {
 const skillDirs = exists(SKILLS_DIR)
   ? readdirSync(join(ROOT, SKILLS_DIR), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)
   : [];
-for (const required of ['quietwinners-teardown', 'quietwinners-board', 'quietwinners-playbook']) {
+for (const required of ['quietwinners-teardown', 'quietwinners-board', 'quietwinners-playbook', 'quietwinners-advisor']) {
   if (!skillDirs.includes(required)) fail(`${SKILLS_DIR}/${required}: missing`);
 }
 for (const name of skillDirs) {

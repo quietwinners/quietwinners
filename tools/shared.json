@@ -164,6 +164,128 @@
       "required": ["tag", "name", "count"],
       "additionalProperties": false
     },
+    "playbook_index_tag": {
+      "type": "object",
+      "properties": {
+        "tag": { "type": "string" },
+        "name": { "type": "string" },
+        "total": { "type": "integer", "minimum": 0 },
+        "when_not": { "type": ["string", "null"] },
+        "groups": { "type": "array", "items": { "$ref": "#/$defs/playbook_index_group" } },
+        "locked": { "$ref": "#/$defs/playbook_locked" }
+      },
+      "required": ["tag", "name", "total", "groups"],
+      "additionalProperties": false
+    },
+    "playbook_index_group": {
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["step", "subcategory", "status", "rest"] },
+        "key": { "type": "string" },
+        "name": { "type": ["string", "null"] },
+        "note": { "type": ["string", "null"] },
+        "total": { "type": "integer", "minimum": 0 },
+        "playbooks": { "type": "array", "items": { "$ref": "#/$defs/playbook_index_row" } }
+      },
+      "required": ["kind", "key", "total"],
+      "additionalProperties": false
+    },
+    "playbook_index_row": {
+      "type": "object",
+      "properties": {
+        "playbook_id": { "$ref": "#/$defs/playbook_id" },
+        "title": { "type": "string" },
+        "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
+        "entry_kind": { "$ref": "#/$defs/playbook_entry_kind" },
+        "project_status": { "$ref": "#/$defs/playbook_status" },
+        "my_version": { "$ref": "#/$defs/playbook_my_version" },
+        "invalidated_for_me": { "$ref": "#/$defs/playbook_invalidated_for_me" }
+      },
+      "required": ["playbook_id"],
+      "additionalProperties": false
+    },
+    "playbook_locked": {
+      "type": "object",
+      "properties": {
+        "total": { "type": "integer", "minimum": 0 },
+        "playbooks": { "type": "array", "maxItems": 3, "items": { "$ref": "#/$defs/playbook_locked_row" } }
+      },
+      "required": ["total", "playbooks"],
+      "additionalProperties": false
+    },
+    "playbook_locked_row": {
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "url": { "$ref": "#/$defs/url" },
+        "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "requires_membership": { "type": "boolean" }
+      },
+      "required": ["title", "url", "knowledge_status", "tags", "requires_membership"],
+      "additionalProperties": false
+    },
+    "private_playbook_index": {
+      "type": "object",
+      "properties": {
+        "total": { "type": "integer", "minimum": 0 },
+        "playbooks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "private_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
+              "title": { "type": "string" },
+              "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
+              "entry_kind": { "$ref": "#/$defs/playbook_entry_kind" },
+              "tags": { "type": "array", "items": { "type": "string" } },
+              "project_status": { "$ref": "#/$defs/playbook_status" }
+            },
+            "required": ["private_playbook_id", "title", "knowledge_status", "tags"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["total", "playbooks"],
+      "additionalProperties": false
+    },
+    "playbook_card": {
+      "type": "object",
+      "properties": {
+        "playbook_id": { "$ref": "#/$defs/playbook_id" },
+        "url": { "$ref": "#/$defs/url" },
+        "title": { "type": "string" },
+        "summary": { "type": "string" },
+        "entry_kind": { "$ref": "#/$defs/playbook_entry_kind" },
+        "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
+        "basis": { "type": ["string", "null"] },
+        "best_for": { "type": ["string", "null"] },
+        "skip_if": { "type": ["string", "null"] },
+        "conditions": { "$ref": "#/$defs/playbook_conditions" },
+        "prerequisites": { "type": ["string", "null"] },
+        "related": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "title": { "type": "string" },
+              "relation": { "$ref": "#/$defs/playbook_link_relation" },
+              "why": { "type": "string" }
+            },
+            "required": ["id", "title", "why"],
+            "additionalProperties": false
+          }
+        },
+        "related_locked_count": { "type": "integer", "minimum": 1 },
+        "has_objections": { "type": "boolean" },
+        "rising_sites_count": { "type": "integer", "minimum": 1 },
+        "my_version": { "$ref": "#/$defs/playbook_my_version" },
+        "invalidated_for_me": { "$ref": "#/$defs/playbook_invalidated_for_me" }
+      },
+      "required": ["playbook_id", "title", "summary", "entry_kind", "knowledge_status", "conditions", "has_objections"],
+      "additionalProperties": false
+    },
     "playbook_entry_kind": {
       "type": "string",
       "enum": [
@@ -1854,6 +1976,34 @@
         "updated_at"
       ]
     },
+    "project_playbook": {
+      "type": "object",
+      "properties": {
+        "playbook_id": {
+          "$ref": "#/$defs/playbook_id"
+        },
+        "private_playbook_id": {
+          "$ref": "#/$defs/private_playbook_id"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/playbook_status"
+        },
+        "updated_at": {
+          "$ref": "#/$defs/datetime"
+        }
+      },
+      "required": [
+        "status",
+        "updated_at"
+      ],
+      "additionalProperties": false
+    },
     "project_log_entry": {
       "type": "object",
       "properties": {
@@ -2064,6 +2214,12 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/project_disposition"
+          }
+        },
+        "playbooks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/project_playbook"
           }
         },
         "recent_logs": {
