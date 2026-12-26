@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
+import { formatYears } from "../../format.js";
 import { RendererLink, sanitizeRendererHref, useRendererContext } from "../../i18n.js";
 import { iconHost } from "../../urls.js";
 import type {
@@ -111,15 +112,6 @@ export function cleanQuotes(value: unknown): PlaybookQuote[] {
         : null;
     })
     .filter((q): q is PlaybookQuote => q !== null);
-}
-
-/** A date as the year it falls in, and anything else, such as "2018 Q3", as it was written. */
-function yearOf(
-  value: string,
-  t: (key: string, values?: Record<string, string | number>) => string,
-): string {
-  const date = /^(\d{4})(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?$/.exec(value);
-  return date?.[1] ? t("workspace.playbooks.proof.year", { year: date[1] }) : value;
 }
 
 /** The first quoted page a reader can open, with a link that scrolls to the words on it. */
@@ -332,7 +324,7 @@ export function EvidenceList({
         name={name || host}
         product={plainPlaybookText(asTrimmedText(item.product))}
         // Only when the source tells when it happened: the date of the article is with the sources.
-        meta={yearOf(asTrimmedText(item.when), t) || undefined}
+        meta={formatYears(asTrimmedText(item.when), t) || undefined}
         href={rowHref}
         external
         hrefTitle={primaryLinkEntry?.title}
@@ -513,7 +505,7 @@ export function ObjectionList({
             key={`objection-${idx}`}
             host={quoted?.entry.host ?? ""}
             name={plainPlaybookText(asTrimmedText(item.by))}
-            meta={yearOf(asTrimmedText(quoted?.source?.published_at), t) || undefined}
+            meta={formatYears(asTrimmedText(quoted?.source?.published_at), t) || undefined}
             href={quoted?.href ?? null}
             external
             hrefTitle={quoted?.entry.title}

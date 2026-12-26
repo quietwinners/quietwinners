@@ -200,6 +200,7 @@ export const KO_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.related.nextStep": "후속 단계",
   "workspace.playbooks.notesHeading": "메모",
   "workspace.playbooks.proof.year": "{year}년",
+  "workspace.playbooks.proof.years": "{from}~{to}년",
   "workspace.playbooks.proof.dataSources": "Quiet Winners 데이터: {sources}",
   "workspace.playbooks.proof.dataSourcesWithDate": "Quiet Winners 데이터: {sources} ({date})",
   "workspace.playbooks.proof.dataSourcesAdded": "Quiet Winners 추가 데이터: {sources}",

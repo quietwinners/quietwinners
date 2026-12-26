@@ -98,9 +98,11 @@ Ask in this order, and stop at the first yes:
 | `Example Calc published 69 calculators.` It counts the work, not what came of it | `proven` | `has_cases` |
 | `A new price, a shorter form and a trial together raised sales 30%.` | `proven` for each of the three | `has_cases` for each, or `proven` for one entry on the whole bundle |
 | `Every shop should show shipping early.` No shop is named that did | `has_cases` | `idea` |
+| `Keep product titles under 65 characters`, in the store's help pages. It is a rule, and names nobody who tried it | `has_cases` | `idea` |
+| `Apps that ask for payment first turn 11% of installs into payers, the others 2%.` A billing service compared different apps, not one app before and after | `proven` | `has_cases` |
 
 - Most moves from a teardown are `has_cases`: a site's growth comes from everything it did.
-- An official rule quoted in `proof` counts as a case. On a `claim_check` it settles the belief, which makes the entry `proven`.
+- An official rule is no case on a `tactic`, and what a platform counted is one ([§4](#official-rules-reports-and-a-platforms-own-numbers)). On a `claim_check` an official rule settles the belief, which makes the entry `proven`.
 - Sources that disagree do not lower the status. Put each result in `proof` with the product it came from, and go by the strongest one.
 - You set the status: do not ask the user about it or explain it in the entry.
 
@@ -131,7 +133,7 @@ Write as an experienced builder sharing practical notes with a peer who never sa
 | `summary` | What to do and one observed result taken from `proof` (or `my_notes.runs`), or, when none is known, what to do; when cases ended differently, both results, each with the kind of product. It names no company or person: `basis` and the cases do. On a `claim_check`, what to look at or do instead |
 | `at_a_glance` | `best_for` (required, one sentence): the products and the situation the move suits. `skip_if`: the products it does nothing for or works against, and what happens there, only when there are such products. Both are your own judgment and may reach further than the cases ([basis-and-fit.md](basis-and-fit.md), with a list of what goes where) |
 | `basis` | Where the evidence comes from, in one sentence that readers see next to the status ([basis-and-fit.md](basis-and-fit.md)) |
-| `proof` | What happened on real sites, studies, or platform rules (`reference` when no result was reported), with `subject` (the name alone), `site` (their website, which the page takes the logo from: the address the source gives, or one you have opened and seen to be the one the source means), `product` (what the product is, in a few words, when the source says), `quotes`, `when` (when it happened, as `2021` or `2021-02`, only where the source says so: the page shows no year without it), and, for the few cases that need one, a `caveat` (see below) |
+| `proof` | What someone tried or counted: real sites, studies, a platform's own numbers (`reference` when no result was reported) and, on a `claim_check` only, official rules. With `subject` (the name alone; for a report, whoever published it), `site` (their website, which the page takes the logo from: the address the source gives, or one you have opened and seen to be the one the source means), `product` (what the product is, in a few words, when the source says), `quotes`, `when` (when it happened: `2021`, `2021-02` when the source tells the month, or `2021-2022` when it ran across years, such as a winter season or a two-year study; only where the source says so: the page shows no year without it), and, for the few cases that need one, a `caveat` (see below) |
 | `claim_verdict` | `claim_check` only: `statement` (the common belief), `verdict`, `reasoning` (using only facts backed by `proof` or `comparison_table`), and optional `exceptions` (only when stated in the source) |
 | `how_to` | Optional `prerequisites` (only what nobody can start without, such as a specific tool, a permission, or an audience, told as a state, not a task) and ordered `steps` (one step if one suffices; optional `caution` and optional `examples`) |
 | `why_it_works` | Optional; include only when the source explains why, readers would not see it themselves, and `best_for` does not already say it, paired with verbatim `why_it_works_quotes`. What you work out yourself shows only in `best_for` and `skip_if` |
@@ -148,7 +150,7 @@ Write as an experienced builder sharing practical notes with a peer who never sa
 - **Quote public pages only.** What Site Research or a report says is our own wording: state the fact in `takeaway` and name `site_research` or `official_report` in `data_sources`, with no quote and no entry in `sources`. The page links the case to the report on that site.
 - When a number appears only in an image or chart, transcribe the text shown on the image and set `from_image` `true`.
 - Every number and causal claim in `takeaway`, `summary`, `why_it_works`, or `claim_verdict.reasoning` must appear in the attached `quotes`, or in the research a case names in `data_sources`; if it is in neither, leave it out.
-- For official rules with no site case, put the rule quote in `proof` with `subject` set to the platform name. When covering official rules of platforms, card networks, or app stores, state every condition and exception completely (such as price increases vs. decreases, all selectable durations, monthly vs. annual billing, or pause/eligibility limits) — never write half a rule.
+- When covering official rules of platforms, card networks, or app stores, state every condition and exception completely (such as price increases vs. decreases, all selectable durations, monthly vs. annual billing, or pause/eligibility limits) — never write half a rule. A step has no `quotes`: link the rule to its source there ("Official rules, reports, and a platform's own numbers" below).
 - User-run experiment results belong in `my_notes.runs` without quotes; a `proven` tactic backed only by `my_notes.runs` is valid with `proof: []`.
 - `[their spam policy](R2)` links words inline to a source (`ref` in parentheses, never a URL). Never write `R1`, `[R1]`, `[Inference]`, or `[Unverified]` in the body: readers never see `ref` ids. Name the source, or who reported an unverified claim, in words ("In its public write-up, Example reported...").
 - Keep schema keys, tag slugs, condition enums, and `[link text](R2)` `ref` ids in ASCII in every language. Wrap code and HTML in backticks.
@@ -156,14 +158,28 @@ Write as an experienced builder sharing practical notes with a peer who never sa
 ### Writing rules
 
 1. **Draft directly in the user's language from the substance**: do analysis and fact-checking however works best, then set the source wording aside and write every reader-facing field natively in the target language. Draft each language's `title` freshly from that language's completed body — never translate a title or carry over foreign phrasing. Use one name for one thing throughout, matching the catalog tag name in that language when one exists.
-2. **Steps stay strictly on how to do it**: one step if one suffices. You may add practical execution advice (the actions and order to carry the tactic out), but never invent strategies, features, or premises the source did not mention. Put what the source said or observed in `proof`, never retold in `steps`. Any number in `steps` or `caution` must come from platform rules or a quote in `proof`.
+2. **Steps stay strictly on how to do it**: one step if one suffices. You may add practical execution advice (the actions and order to carry the tactic out), but never invent strategies, features, or premises the source did not mention. Put what the source observed in `proof`, never retold in `steps`; an official rule goes with the step it governs. Any number in `steps` or `caution` must come from platform rules or a quote in `proof`.
 3. **Keep optional fields genuinely optional**:
-   - Write `caution` only for traps the source named or mistakes that cause real loss (follow the same number rule as `steps`).
+   - Write `caution` only for an official rule the step has to follow, traps the source named, or mistakes that cause real loss (follow the same number rule as `steps`).
    - When a step asks the reader to write copy, lay out a page, or paste code, give one short example with a made-up product. Otherwise leave examples out. Put user-product examples in `my_notes` (do not write both copies, and never invent prices, quotas, policies, or results for any real site or the user's product).
    - Write `why_it_works` only when the source explains why (with `why_it_works_quotes`).
    - Do not write `first_test` during intake; write `my_notes.first_test` only when the user asks to try the tactic on their product.
    - Omit a step's `detail` when its `title` already says enough.
 4. **Stay honest and self-contained**: credit a tactic for a number only when the source does; when metrics stayed flat or several changes ran together, report what happened before and after without claiming cause. Every `proof` row must stand on its own (who they are, what they did, and before/after merged per site, without internal version names like "v7"), and the sentence that reports something also says who said it and how many people. No to-dos.
+
+### Official rules, reports, and a platform's own numbers
+
+Ask what the page tells you. Did somebody do this move, does it tell others how, or did somebody count what came of it?
+
+- **Somebody did it: a case**, also when a company tells of its own product on its own pages, such as a game that explains on its about page how it makes the daily round.
+- **It tells others how: an official rule, and no case on a `tactic`.** A platform's policy, help page, review guideline, or notice of a new feature says how something works or has to be done, and nobody tried it there. Put what it says in the `caution` or `detail` of the step it governs, or in `best_for` or `skip_if` when it decides who can use the move at all, with a link on its name. An entry left without a case is an `idea`, and `basis` says whose rules or help pages it comes from. On a `claim_check` the rule is the evidence: it stays in `proof`, with its quote.
+- **Somebody counted it: a case.** That goes for a report, a survey, a study, and a platform's numbers on its own customers. `subject` is whoever published it, the name alone. `product` says what they are, `takeaway` what they counted and over how many, and `when` the time the numbers cover, not the day the report came out. When the numbers are a platform's own, `takeaway` and `basis` both say so. When they set products that do this beside others that do not, `caveat` says that. When they are about something else than what came of the move, such as why people cancel, `outcome` is `reference`.
+
+| The source | Avoid | Write instead |
+|---|---|---|
+| The app store's rules for subscription screens | A case named `Example Store`: `Its rules ask for the price, the length and a way to cancel on the subscription screen.` | On the step that builds the screen, **Caution:** `Show the full price, how long it lasts and how to cancel on this screen: [the store's subscription rules](R2) ask for all three.` |
+| The app store's help page on short titles, and nobody who tried them | A case named `Example Store help: short titles` | On the step that writes them, **Detail:** `Keep each under 65 characters, as [the store's help page](R1) asks.` No case is left, so the entry is an `idea`, with **`basis`:** `Example Store recommends it in its help pages for sellers.` |
+| A billing service compares the apps on its platform | A case named `Example Billing subscription app report`, with **Caveat:** `This is a correlation, so the cause is not proven.` | **Case:** `Example Billing`, `product` `billing service for subscription apps`, `when` `2025`, `outcome` `positive`, and no `metric`, which is for what this move itself brought about / **Takeaway:** `Example Billing compared the 4,000 apps it bills for: those that ask for payment before the first use turned 11% of installs into payers within 35 days, the others 2%.` / **Caveat:** `It compares different apps, not one app before and after the change.` |
 
 ### `caveat`: one concrete fact, or nothing
 
@@ -199,6 +215,7 @@ Write like a teammate, not a marketing deck:
 | **Proof** | `Team reported v3-v5 ran with a 7-day trial and 11% conversion. Later v7 switched to annual-only.` | `In its public write-up, Northwind, a habit-tracking app, reported 11% trial-to-paid conversion when offering trials on both monthly and annual plans. After limiting trials to the annual plan, conversion reached 15% and revenue per 100 installs rose 38%.` *(with verbatim `quotes`)* |
 | **Case name** | `Example Credit Union (via Example Agency, resource-page outreach)` | `Example Credit Union`, with `product` `credit union`. The agency and what it did are in `takeaway` |
 | **Case website** | `example-focus.com` for `Example Focus`, guessed from the name: two apps are called that, and readers see the logo of the other one | `example-ski.com` for `Example Ski`, the link on its name in the article. For `Example Focus`, no `site` until you have opened the right one |
+| **Year** | `2021-22` *(reads as a month)*, `2021/22 season`, or `2021-11` for a test that ran from November 2021 to February 2022 | `2021-2022`, with both years in full |
 | **Numbers that line up** | **Takeaway:** `Completion went from 48% to 57%, time to pay from 190 to 125 seconds, and refunds from 6% to 4%.` | **Takeaway:** `Example Shop, an online store, merged checkout into one page and completion rose from 48% to 57%.` / **`comparison_table`:** one row per metric under `Metric`, `Three pages`, `One page` |
 | **Step** | **Title:** `Add a pre-billing notification trigger` / **Detail:** `Send users an automated notification trigger before their free trial ends so they know a charge is coming.` | **Title:** `Email trial users before their first charge` / **Detail:** *(omit — title says it all)* / **Caution:** `Link directly to one-click cancellation; burying the cancel link triggers chargebacks instead of saving renewals.` |
 | **Prerequisites** | `Do SEO first` *(a task: readers cannot tell whether theirs is done)* | `Steady traffic from search every month` |
@@ -211,7 +228,7 @@ Write like a teammate, not a marketing deck:
 
 ## 5. Evidence and sources
 
-`origin` says what kind of evidence a source is. A tactic that rests only on `synthesis` is an `idea`. A `claim_check` that rests only on `author_claim` and `synthesis` needs two such sources to be `proven`.
+`origin` says what kind of evidence a source is. A founder writing about their own product is an `author_claim`: `first_party_internal` is only the user's own unpublished data. A tactic that rests only on `synthesis` is an `idea`. A `claim_check` that rests only on `author_claim` and `synthesis` needs two such sources to be `proven`.
 
 Readers see a source's `title`: copy it from the page (or the first line of a post that has none), leave it out when you cannot, and never make one up from the URL.
 
@@ -347,7 +364,7 @@ Set the source aside and read the draft in the target language as a peer seeing 
 2. **Honest and self-contained**: Are results credited only where the source credits them, and does every `proof` row make sense without opening the source or decoding internal version names? Is every `caveat` a concrete fact about its case? Delete any line, there or elsewhere, that only says the evidence is thin. If the status is `proven`, point to the number that is this move's own; if you cannot, it is `has_cases`.
 3. **Clean separation and examples**: Are steps strictly how-to with no retold source facts or invented numbers, and is everything from the user's project profile, words, or data in `my_notes` rather than the playbook body? Does every step that asks the reader to write copy, lay out a page, or paste code carry one short example?
 4. **Numbers that line up sit in a table**: Count the pairs in every case, supporting ones too. Are three or more still in a sentence? Does `summary`, `takeaway`, or `caveat` repeat a table number besides the headline pair? Move those into the table.
-5. **Clean structure and sources**: No steps or conditions inside a `claim_check`, no unbacked numbers or claims, and no contradictions across fields or sources.
+5. **Clean structure and sources**: No steps or conditions inside a `claim_check`, no official rule among the cases of a `tactic`, no unbacked numbers or claims, and no contradictions across fields or sources.
 
 Then open the source again for the last check:
 
