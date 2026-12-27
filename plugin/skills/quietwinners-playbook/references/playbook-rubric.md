@@ -162,7 +162,7 @@ Write as an experienced builder sharing practical notes with a peer who never sa
 1. **Draft directly in the user's language from the substance**: do analysis and fact-checking however works best, then set the source wording aside and write every reader-facing field natively in the target language. Draft each language's `title` freshly from that language's completed body — never translate a title or carry over foreign phrasing. Use one name for one thing throughout, matching the catalog tag name in that language when one exists.
 2. **Steps stay strictly on how to do it**: one step if one suffices. You may add practical execution advice (the actions and order to carry the tactic out), but never invent strategies, features, or premises the source did not mention. Put what the source observed in `proof`, never retold in `steps`; an official rule goes with the step it governs. Any number in `steps` or `caution` must come from platform rules or a quote in `proof`.
 3. **Keep optional fields genuinely optional**:
-   - Write `caution` only for an official rule the step has to follow, traps the source named, or mistakes that cause real loss (follow the same number rule as `steps`).
+   - Write `caution` only for an official rule the step has to follow, terms it rests on that may change (§5), traps the source named, or mistakes that cause real loss (follow the same number rule as `steps`).
    - When a step asks the reader to write copy, lay out a page, or paste code, give one short example with a made-up product. Otherwise leave examples out. Put user-product examples in `my_notes` (do not write both copies, and never invent prices, quotas, policies, or results for any real site or the user's product).
    - Write `why_it_works` only when the source explains why (with `why_it_works_quotes`).
    - Do not write `first_test` during intake; write `my_notes.first_test` only when the user asks to try the tactic on their product.
@@ -245,6 +245,12 @@ Check every outside source for these six issues and record what you find in `sou
 4. Commercial interest: sells a tool, course, agency, or slot.
 5. Missing denominators: relative lifts or gross revenue without baseline, churn, refunds, or spend.
 6. Age and drift: age alone is no reason to skip, since a move on pricing or testing can hold for decades. Ask whether a builder can still do it today: when the platform, channel, tool, price or rule it rests on is gone, leave it out. Open the official page the source cites; when it changed after publication, write the steps to the current version. A tactic that depends on a platform's ranking, ad auction, store review, or policy needs a source from the last two years or the platform's current page; with neither, skip it, or keep it private if the user wants it.
+
+**When a number, or the move itself, rests on terms somebody else sets**, such as a store's commission, a payment fee, a court order or a regulation, look up how they stand now. What changes a reader's sums, or whether they can do this at all, goes where readers see it: in `skip_if` when it decides who should do it, in the `caution` of the step it touches, or in `prerequisites`. Say which month it was so, what may change, and what to work out again, and list the official page or a solid report in `sources`. While it is still being argued, tell how it stood by that month and leave the end open. The note keeps the rest. An entry that rests on no such terms needs none of this.
+
+| What you know | Avoid | Write instead |
+|---|---|---|
+| Example Reads kept 17% more of a yearly plan sold on its website than of one sold in the Example Store, which may not charge for sales behind a link. A court has since allowed the store a fee, and nobody has set it yet | The body says only `A yearly plan earns 17% more on the website`, and a note that readers never see says `Check the commission before doing this.` | On the step that sends buyers to the website, **Caution:** `As of December 2026 the Example Store takes nothing on sales behind a link. [A court has allowed it a fee](R3) that is not set yet. Once it is, work out again whether the website still earns more.` |
 
 ## 6. Examples
 
