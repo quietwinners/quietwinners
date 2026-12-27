@@ -130,7 +130,7 @@ Optional fixes to the text, applied in place during `submit` without changing `b
 
 ### patch.knowledge_status
 
-Corrected status, when the source does not bear out the one saved: a `proven` `tactic` drops to `has_cases` when no number on the page is this move's own result, and a `tactic` left without a case is an `idea`. A `claim_check` stays `proven` when a test or an official rule settles the belief.
+The status the evidence bears out, higher or lower than the one saved. On a `tactic`, ask which number in the entry this move itself brought about. With one (a controlled test, published before-and-after numbers) it is `proven`, with none but a real site that does it `has_cases`, with neither `idea`. A `claim_check` is `proven` when a test or an official rule settles the belief.
 
 ### patch.set_tags
 

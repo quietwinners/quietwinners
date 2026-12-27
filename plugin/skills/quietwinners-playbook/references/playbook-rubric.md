@@ -100,6 +100,8 @@ Ask in this order, and stop at the first yes:
 | `Every shop should show shipping early.` No shop is named that did | `has_cases` | `idea` |
 | `Keep product titles under 65 characters`, in the store's help pages. It is a rule, and names nobody who tried it | `has_cases` | `idea` |
 | `Apps that ask for payment first turn 11% of installs into payers, the others 2%.` A billing service compared different apps, not one app before and after | `proven` | `has_cases` |
+| `Half our visitors saw the yearly price first: 14% of them paid, 9% of the others.` A test of this move alone | `has_cases`, because it is only one shop | `proven` |
+| `We moved the sign-up wall behind the first result, and sign-ups went from 3% to 5% of visitors.` The founder counted before and after | `has_cases`, because it was no split test | `proven` |
 
 - Most moves from a teardown are `has_cases`: a site's growth comes from everything it did.
 - An official rule is no case on a `tactic`, and what a platform counted is one ([§4](#official-rules-reports-and-a-platforms-own-numbers)). On a `claim_check` an official rule settles the belief, which makes the entry `proven`.

@@ -843,10 +843,14 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     assert.match(rubricMd, /An official rule is no case on a `tactic`, and what a platform counted is one.*On a `claim_check` an official rule settles the belief/);
     assert.match(rubricMd, /\]\(#official-rules-reports-and-a-platforms-own-numbers\)/);
     assert.match(rubricMd, /\n### Official rules, reports, and a platform's own numbers\n[\s\S]*Somebody did it: a case.*[\s\S]*It tells others how: an official rule, and no case[\s\S]*Somebody counted it: a case/);
+    // The status goes where the evidence points, up as well as down: told only when to lower it, a reviewer never raised one
+    assert.match(promptOf("q3"), /which number in the entry did this move itself bring about\? Set patch\.knowledge_status by the answer, up as well as down: proven with such a number .*has_cases with none but a real site doing it, idea with neither\. Up: .* Down: /);
+    assert.match(reviewerBriefMd, /on a tactic, which number this move itself brought about: set `patch\.knowledge_status` by it, up or down: `proven` with one, `has_cases` with none but a real site doing it, else `idea`/);
+    const statusText = readFileSync(resolve(REPO_ROOT, "tools/text/verify_my_playbook.md"), "utf8");
+    assert.match(statusText, /The status the evidence bears out, higher or lower than the one saved\./);
     // An official rule holds no number, and still settles a belief: a reviewer looking for one leaves that status alone.
-    assert.match(promptOf("q3"), /A tactic is proven only when a number in it is this move's own result.*A claim_check stays proven without a number when a test or an official rule settles the belief\./);
-    assert.match(reviewerBriefMd, /on a `proven` tactic, which number is this move's own result.*while a `claim_check` stays `proven` without a number when a test or an official rule settles the belief \(`q3`\)/);
-    assert.match(readFileSync(resolve(REPO_ROOT, "tools/text/verify_my_playbook.md"), "utf8"), /A `claim_check` stays `proven` when a test or an official rule settles the belief\./);
+    assert.match(promptOf("q3"), /A claim_check needs no number: it is proven when a test or an official rule settles the belief\./);
+    for (const text of [reviewerBriefMd, statusText]) assert.match(text, /`claim_check` is `proven` when a test or an official rule settles the belief/);
     // The quote behind a fix goes inside the check it backs: every place that asks for it says so.
     assert.match(PLAYBOOK_REVIEW_CHECKLIST.method.join(" "), /source_evidence \[\{ ref, text \}\] inside that same check, next to its note/);
     for (const text of [reviewerBriefMd, reviewerAgentMd]) assert.match(text, /It goes inside that check, never beside `checks` or in `patch`: `\{ "question": "q2", "verdict": "fixed"[^`]*"source_evidence": \[\{ "ref"/);
