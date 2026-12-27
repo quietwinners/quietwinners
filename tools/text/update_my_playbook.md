@@ -568,7 +568,7 @@ Replacement list of objections, or null to clear. Same fields as `content.object
 
 ### patch.append_related
 
-New related playbook links to append. Same fields as `content.related`. Naming a linked id again changes its `relation` and `why`.
+New related playbook links to append. Same fields as `content.related`. Naming a linked id again replaces its `why`, and its `relation` when you send one.
 
 ### patch.set_related
 

@@ -67,19 +67,56 @@ describe("links between playbooks", () => {
     ]);
   });
 
-  it("can be told later what a link is, with a reason to match, and stays as it is otherwise", () => {
-    const before = entry([link("a"), link("b")]);
-    const res = applyPlaybookEvolutionPatch(
-      before,
-      { append_related: [{ id: "b", why: "Another reason.", relation: "prerequisite" }, { id: "a", why: "Another reason." }, link("c", "next_step")] },
-      { action: "REINFORCE", changeReason: "Linked the steps.", todayIso: "2026-12-26" },
-    );
+  const append = (before, ...links) =>
+    applyPlaybookEvolutionPatch(before, { append_related: links }, { action: "REINFORCE", changeReason: "Linked the steps.", todayIso: "2026-12-26" });
+
+  it("can be told later what a link is, with a reason to match, and takes new links after the ones it has", () => {
+    const before = entry([link("a"), link("b"), link("d", "alternative")]);
+    const res = append(before, { id: "b", why: "Another reason.", relation: "prerequisite" }, { id: "d", why: "One or the other.", relation: "either_or" }, link("c", "next_step"), link("e"));
     assert.equal(res.ok, true, JSON.stringify(res.issues));
-    assert.deepEqual(res.content.related, [link("a"), { id: "b", why: "Another reason.", relation: "prerequisite" }, link("c", "next_step")]);
-    assert.deepEqual(before.related, [link("a"), link("b")]);
+    assert.deepEqual(res.content.related, [
+      link("a"),
+      { id: "b", why: "Another reason.", relation: "prerequisite" },
+      { id: "d", why: "One or the other.", relation: "either_or" },
+      link("c", "next_step"),
+      link("e"),
+    ]);
+    assert.deepEqual(before.related, [link("a"), link("b"), link("d", "alternative")]);
     assert.deepEqual(wrong(res.content.related), []);
-    const unknown = applyPlaybookEvolutionPatch(before, { append_related: [{ ...link("a"), relation: "later" }] }, { action: "REINFORCE", changeReason: "Linked it.", todayIso: "2026-12-26" });
-    assert.deepEqual(wrong(unknown.content.related), ["INVALID_ENUM content.related[0].relation"], "caught when the entry is checked");
+    for (const relation of ["later", ""]) {
+      const unknown = append(before, { ...link("a"), relation });
+      assert.deepEqual(wrong(unknown.content.related), ["INVALID_ENUM content.related[0].relation"], "caught when the entry is checked");
+    }
+  });
+
+  it("gives a link a new reason on its own, and leaves what it is to this one alone", () => {
+    const before = entry([link("a"), link("b", "prerequisite"), link("c")]);
+    const res = append(before, { id: " a ", why: "Another reason." }, { id: "b", why: "It needs the list from there." });
+    assert.equal(res.ok, true, JSON.stringify(res.issues));
+    assert.deepEqual(res.content.related, [
+      { id: "a", why: "Another reason." },
+      { id: "b", why: "It needs the list from there.", relation: "prerequisite" },
+      link("c"),
+    ]);
+    assert.deepEqual(Object.keys(res.content.related[0]), ["id", "why"], "a plain link stays one");
+    assert.deepEqual(wrong(res.content.related), []);
+  });
+
+  it("never drops a reason without saying so: an empty one and a link named twice are sent back", () => {
+    const before = entry([link("a"), link("b", "prerequisite")]);
+    const problems = (...links) => {
+      const res = append(before, ...links);
+      assert.equal(res.ok, false, JSON.stringify(links));
+      assert.deepEqual(before.related, [link("a"), link("b", "prerequisite")]);
+      return res.issues.map((issue) => `${issue.code} ${issue.path}`);
+    };
+    for (const item of [{ id: "a" }, { id: "a", why: "" }, { id: "b", why: "  " }, { id: "b", why: "", relation: "next_step" }, { id: "a", relation: "alternative" }]) {
+      assert.deepEqual(problems(item), ["REQUIRED_FIELD patch.append_related[0].why"], JSON.stringify(item));
+    }
+    assert.deepEqual(problems({ id: "a", why: "One." }, { id: "a", why: "Two." }), ["DUPLICATE_REF patch.append_related[1].id"]);
+    assert.deepEqual(problems(link("c"), { ...link("c"), relation: "next_step" }), ["DUPLICATE_REF patch.append_related[1].id"]);
+    // A new link with no reason is caught with the rest of the entry, as before
+    assert.deepEqual(wrong(append(before, { id: "c", why: "" }).content.related), ["REQUIRED_FIELD content.related[2]"]);
   });
 
   it("says it in the text of the page, and leaves the text of old links alone", () => {

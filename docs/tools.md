@@ -1462,7 +1462,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_objections[].quotes[].ref` | string | yes | up to 16 characters |  |
 | `patch.set_objections[].quotes[].text` | string | yes |  |  |
 | `patch.set_objections[].quotes[].from_image` | boolean | no |  |  |
-| `patch.append_related` | array of object | no |  | New related playbook links to append. Same fields as `content.related`. Naming a linked id again changes its `relation` and `why`. |
+| `patch.append_related` | array of object | no |  | New related playbook links to append. Same fields as `content.related`. Naming a linked id again replaces its `why`, and its `relation` when you send one. |
 | `patch.append_related[].id` | string | yes |  |  |
 | `patch.append_related[].why` | string | yes |  |  |
 | `patch.append_related[].relation` | one of `either_or`, `alternative`, `prerequisite`, `next_step` | no |  |  |
@@ -1713,7 +1713,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.append_related` | array of object | no |  | What a playbook this one already links to is to it, when both come from the article you are reading. Give the linked `id`; the other links stay as they are. Add no new links. |
 | `patch.append_related[].id` | string | yes |  | The linked playbook, as in `content.related`. |
 | `patch.append_related[].why` | string | yes |  | Readers see it under the title. On an `either_or`: which products should pick that one. On an `alternative`: how that way differs, and when it is the better pick. On the others: what the one needs from the other. It replaces the reason given before. |
-| `patch.append_related[].relation` | one of `either_or`, `alternative`, `prerequisite`, `next_step` | no |  | `either_or` (the other side of the same decision: a product can do only one of the two), `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it: say what it needs from there in `patch.set_prerequisites`), or `next_step` (it starts from what this one brings about). That one came earlier is no reason for `prerequisite`. |
+| `patch.append_related[].relation` | one of `either_or`, `alternative`, `prerequisite`, `next_step` | no |  | `either_or` (the other side of the same decision: a product can do only one of the two), `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it: say what it needs from there in `patch.set_prerequisites`), or `next_step` (it starts from what this one brings about). That one came earlier is no reason for `prerequisite`. Left out, the link keeps the `relation` it has, if any. |
 | `patch.set_notes` | string or null | no |  | Optional replacement `notes` string, or null to clear. |
 | `my_notes` | object | no |  | Optional personal notes written during `submit` (for example moving user-product details out of the general body into `my_notes` for `q9`). |
 | `my_notes.project_id` | string or null | no | up to 64 characters | Matching `project_id` from the returned `projects` list, or null for general personal notes. |

@@ -744,26 +744,45 @@ export function applyPlaybookEvolutionPatch(
     : checkObjectArrayField<PlaybookContent["related"][number]>(patch[relatedKey], `patch.${relatedKey}`, issues);
   if (incomingRelated) {
     if (relatedKey === "set_related") next.related = [];
-    const existingIds = new Set(next.related.map((r) => r.id));
+    const named = new Set<string>();
     for (let i = 0; i < incomingRelated.length; i += 1) {
+      const path = `patch.${relatedKey}[${i}]`;
       const rel = incomingRelated[i]!;
       const relId = typeof rel.id === "string" ? rel.id.trim() : "";
       if (!relId) {
         issues.push({
           severity: "error",
           code: "REQUIRED_FIELD",
-          path: `patch.${relatedKey}[${i}].id`,
-          message: `patch.${relatedKey}[${i}].id must be a non-empty playbook identifier.`,
+          path: `${path}.id`,
+          message: `${path}.id must be a non-empty playbook identifier.`,
         });
         continue;
       }
-      if (!existingIds.has(relId)) {
-        existingIds.add(relId);
+      const linked = next.related.find((r) => r.id === relId);
+      if (!linked) {
         next.related.push({ ...rel, id: relId });
-      } else if (rel.relation) {
-        // Linked already: it now says what the other one is to it, in the words that go with that
-        Object.assign(next.related.find((r) => r.id === relId)!, { relation: rel.relation, why: rel.why });
+      } else if (relatedKey === "set_related") {
+        // Listed twice in the new list: the later one counts only when it says what the other playbook is
+        if (rel.relation) Object.assign(linked, { relation: rel.relation, why: rel.why });
+      } else if (named.has(relId)) {
+        issues.push({
+          severity: "error",
+          code: "DUPLICATE_REF",
+          path: `${path}.id`,
+          message: `Playbook "${relId}" is linked twice in this patch; put its reason and relation in one item.`,
+        });
+      } else if (typeof rel.why !== "string" || !rel.why.trim()) {
+        issues.push({
+          severity: "error",
+          code: "REQUIRED_FIELD",
+          path: `${path}.why`,
+          message: `${path}.why must say how the two relate; it replaces the reason this link has now.`,
+        });
+      } else {
+        // Linked already: the new reason replaces the old one, and a relation left out stays as it was
+        Object.assign(linked, rel, { id: relId });
       }
+      named.add(relId);
     }
   }
 

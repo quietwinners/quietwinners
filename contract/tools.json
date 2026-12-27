@@ -15813,7 +15813,7 @@
                   }
                 },
                 "append_related": {
-                  "description": "New related playbook links to append. Same fields as `content.related`. Naming a linked id again changes its `relation` and `why`.",
+                  "description": "New related playbook links to append. Same fields as `content.related`. Naming a linked id again replaces its `why`, and its `relation` when you send one.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -18208,7 +18208,7 @@
                         "type": "string"
                       },
                       "relation": {
-                        "description": "`either_or` (the other side of the same decision: a product can do only one of the two), `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it: say what it needs from there in `patch.set_prerequisites`), or `next_step` (it starts from what this one brings about). That one came earlier is no reason for `prerequisite`.",
+                        "description": "`either_or` (the other side of the same decision: a product can do only one of the two), `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it: say what it needs from there in `patch.set_prerequisites`), or `next_step` (it starts from what this one brings about). That one came earlier is no reason for `prerequisite`. Left out, the link keeps the `relation` it has, if any.",
                         "type": "string",
                         "enum": [
                           "either_or",

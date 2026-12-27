@@ -239,6 +239,33 @@ describe("how far a playbook is proven", () => {
     assert.match(refused, /set_related/);
   });
 
+  it("corrects only the reason of a link, in a review or in an edit, and the entry stays checked", async () => {
+    const { private_playbook_id: other } = await save("Show the rules first", CONTENT_AS("has_cases"));
+    const { private_playbook_id: plain } = await save("Say who else is playing", CONTENT_AS("has_cases"));
+    const { private_playbook_id: id } = await save("Keep the score on screen", {
+      ...CONTENT_AS("proven"),
+      related: [{ id: other, why: "Old words.", relation: "alternative" }, { id: plain, why: "Old words." }],
+    });
+    const links = async () => (await detail(id)).content.related;
+
+    const reviewed = await check(id, { patch: { append_related: [{ id: plain, why: "Both keep a round going." }] } });
+    assert.deepEqual([reviewed.status, reviewed.applied_fixes, Boolean(reviewed.url)], ["verified", true, true]);
+    assert.deepEqual(await links(), [{ id: other, why: "Old words.", relation: "alternative" }, { id: plain, why: "Both keep a round going." }]);
+
+    const edited = await edit(id, { patch: { append_related: [{ id: other, why: "Suits people who have never played." }] } });
+    assert.deepEqual([edited.status, Boolean(edited.url), checkState(id)], ["saved", true, "verified"]);
+    const now = [{ id: other, why: "Suits people who have never played.", relation: "alternative" }, { id: plain, why: "Both keep a round going." }];
+    assert.deepEqual(await links(), now);
+
+    for (const send of [edit, check]) {
+      await assert.rejects(
+        () => send(id, { patch: { append_related: [{ id: plain, why: " " }] } }),
+        (error) => error.code === "PLAYBOOK_VALIDATION_FAILED" && /patch\.append_related\[0\]\.why must say how the two relate/.test(JSON.stringify(error)),
+      );
+    }
+    assert.deepEqual(await links(), now);
+  });
+
   it("holds the link again after a rollback to a proven version that was never checked", async () => {
     const { private_playbook_id: id } = await save("Goes back up", CONTENT_AS("proven"));
     const lowered = await edit(id, { change_type: "correction", patch: { knowledge_status: "has_cases", set_proof: [seenCase] } });
