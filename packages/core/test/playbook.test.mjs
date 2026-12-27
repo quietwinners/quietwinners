@@ -366,6 +366,23 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(validatePlaybookContent(bare, { ...at, scope: "public" }).content.knowledge_status, "has_cases");
   });
 
+  test("names a tag the catalog lacks, and lets it be", () => {
+    const tagCatalog = [
+      { id: "paywall", aliases: ["pay wall"] },
+      { id: "free_trial" },
+      { id: "trials", merged_into_id: "free_trial" },
+    ];
+    const check = (tags, options) => validatePlaybookContent(validActiveContent({ tags }), { title: "Calculator pages", scope: "private", ...options });
+    const said = (res) => res.issues.filter((issue) => issue.code === "UNKNOWN_TAG");
+    const res = check(["Pay Wall", "trials", "pay-walls"], { tagCatalog });
+    assert.deepEqual([res.ok, res.content.tags], [true, ["paywall", "free_trial", "pay_walls"]]);
+    assert.deepEqual(said(res).map((issue) => `${issue.severity} ${issue.path}`), ["warning content.tags[2]"], "an alias or a merged tag is the catalog's own");
+    assert.match(said(res)[0].message, /^"pay_walls" is not in the tag catalog/);
+    assert.ok(res.quality_report.warnings.some((issue) => issue.code === "UNKNOWN_TAG"));
+    assert.deepEqual(said(check(["pay-walls"])), [], "without a catalog there is nothing to compare with");
+    assert.deepEqual(said(check(["pay-walls"], { tagCatalog, scope: "public" })), [], "publishing has its own word on new tags");
+  });
+
   test("allows quick ideas while requiring complete fields for proven and superseded", () => {
     const draft = {
       entry_kind: "tactic",

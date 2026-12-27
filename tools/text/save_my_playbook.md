@@ -432,7 +432,7 @@ Optional links to related official or private playbooks (`id`, `why`, and a `rel
 
 ### content.related[].id
 
-Related playbook id.
+The linked playbook's id, copied from what the tools returned. An id no playbook has is sent back.
 
 ### content.related[].why
 

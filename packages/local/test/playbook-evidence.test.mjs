@@ -196,13 +196,15 @@ describe("where the evidence of a playbook comes from, over the tools", () => {
 
   it("brings the playbooks a playbook links to along with every read, unless told not to", async () => {
     const first = await save("Send the receipt right away", PLAIN);
+    const gone = await save("Ask for a review every day", PLAIN);
     const second = await save("Ask for a review a week later", {
       ...PLAIN,
       related: [
         { id: first, why: "Its receipt is where the request goes." },
-        { id: "local_pb_gone", why: "Not there any more." },
+        { id: gone, why: "Not there any more." },
       ],
     });
+    rmSync(join(dir, "playbooks", `${gone.replace(/^local_pb_/, "")}.yaml`));
     const linked = { id: first, storage: "local", title: "Send the receipt right away", summary: "Send the receipt right away.", tags: ["onboarding"], knowledge_status: "has_cases", why: "Its receipt is where the request goes." };
     const opened = second.replace(/^local_pb_/, "");
     assert.deepEqual((await call("get_my_playbooks", { private_playbook_id: second })).related_playbooks, [linked]);

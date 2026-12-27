@@ -1606,10 +1606,19 @@ export function validatePlaybookContent(
         for (const norm of resolved.normalizations) {
           normalizations.push({ field: "content.tags", from: norm.from, to: norm.to });
         }
-        // Check any raw strings that failed both catalog lookup and slug format.
+        // Check any raw strings that failed both catalog lookup and slug format. In private, also name a tag the
+        // catalog lacks: whoever publishes an entry is told about new tags there.
+        const inCatalog = new Set(options.tagCatalog.map((node) => node.id));
         for (const { raw: rawStr, origIdx } of validRawEntries) {
-          const single = resolvePlaybookTagIds([rawStr], options.tagCatalog, 1);
-          if (single.tags.length === 0) {
+          const [tag] = resolvePlaybookTagIds([rawStr], options.tagCatalog, 1).tags;
+          if (tag !== undefined && isPrivateScope && !inCatalog.has(tag)) {
+            issues.push({
+              severity: "warning",
+              code: "UNKNOWN_TAG",
+              path: `content.tags[${origIdx}]`,
+              message: `"${tag}" is not in the tag catalog, and was kept as a tag of its own. Use the catalog's tag when one fits.`,
+            });
+          } else if (tag === undefined) {
             issues.push({
               severity: "error",
               code: "INVALID_VALUE",

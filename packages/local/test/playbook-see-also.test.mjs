@@ -34,6 +34,8 @@ describe("linked playbooks in a list", () => {
   };
   const save = async (title, extra = {}) =>
     (await call("save_my_playbook", { action: "create", title, summary: `${title}.`, content: { ...PLAIN, ...extra } })).private_playbook_id;
+  /** Deletes the file of an entry, which leaves the links to it leading nowhere. */
+  const remove = (id) => rmSync(join(dir, "playbooks", `${id.replace(/^local_pb_/, "")}.yaml`));
   /** Every list that names playbooks, as [where, its row for this playbook]. */
   const rows = async (id) => {
     const mine = (items) => items.find((item) => item.private_playbook_id === id);
@@ -48,12 +50,14 @@ describe("linked playbooks in a list", () => {
 
   it("names the ones that can be opened, and leaves the field out when there are none", async () => {
     const before = await save("Ask before the first win");
+    const gone = await save("Ask every day");
     const after = await save("Ask after it", {
       related: [
         { id: before, why: "The other way to time it." },
-        { id: "local_pb_gone", why: "Not there any more." },
+        { id: gone, why: "Not there any more." },
       ],
     });
+    remove(gone);
     for (const [where, row] of await rows(after)) {
       assert.deepEqual(row.see_also, [{ id: before, title: "Ask before the first win" }], where);
     }
@@ -95,6 +99,54 @@ describe("linked playbooks in a list", () => {
       [thanks, "Thank them once the review is in.", "next_step"],
       [receipt, "Its receipt is where the request goes.", "prerequisite"],
     ]);
+  });
+
+  it("sends back a new link that leads nowhere, and says which one", async () => {
+    const real = await save("Show the first result");
+    const page = await save("Ask for the address after it", { related: [{ id: real, why: "It comes first." }] });
+    const wrong = `${real}x`;
+    const refused = async (tool, args) => {
+      let said;
+      await assert.rejects(() => call(tool, args), (error) => {
+        said = error;
+        return error.code === "PLAYBOOK_VALIDATION_FAILED";
+      });
+      return said.data.issues.map((issue) => `${issue.code} ${issue.path}`);
+    };
+    const edit = async (id, patch, more = {}) => ({
+      action: "evolve",
+      private_playbook_id: id,
+      base_version: (await call("get_my_playbooks", { private_playbook_id: id })).playbook.base_version,
+      evolution_action: "REFINE",
+      change_type: "wording",
+      change_reason: "Linked another one.",
+      patch,
+      ...more,
+    });
+    const links = async (id) => (await call("get_my_playbooks", { private_playbook_id: id })).playbook.content.related;
+    const fresh = { action: "create", title: "Copied wrong", summary: "Copied wrong.", content: { ...PLAIN, related: [{ id: real, why: "Right." }, { id: wrong, why: "Copied wrong." }] } };
+    for (const more of [{}, { validate_only: true }, { import_key: "wrong-link" }]) {
+      assert.deepEqual(await refused("save_my_playbook", { ...fresh, ...more }), ["UNKNOWN_LINK content.related[1].id"], JSON.stringify(more));
+    }
+    const bad = { id: wrong, why: "Copied wrong." };
+    assert.deepEqual(await refused("update_my_playbook", await edit(page, { append_related: [bad] })), ["UNKNOWN_LINK patch.append_related[0].id"]);
+    assert.deepEqual(await refused("update_my_playbook", await edit(page, { set_related: [{ id: real, why: "Right." }, bad] })), ["UNKNOWN_LINK patch.set_related[1].id"]);
+    const copy = { action: "fork", source_playbook_id: page.replace(/^local_pb_/, ""), title: "My way to ask", change_type: "addition", change_reason: "Mine.", allow_duplicate: true };
+    assert.deepEqual(await refused("update_my_playbook", { ...copy, patch: { append_related: [bad] } }), ["UNKNOWN_LINK patch.append_related[0].id"]);
+    assert.deepEqual(await links(page), [{ id: real, why: "It comes first." }]);
+
+    // What a link led to can be deleted later. That entry can still be edited, saved again and copied, link and all
+    const imported = { ...fresh, title: "Kept in a file", summary: "Kept in a file.", import_key: "kept", content: { ...PLAIN, related: [{ id: real, why: "Right." }] } };
+    const { private_playbook_id: kept } = await call("save_my_playbook", imported);
+    remove(real);
+    const other = await save("Send it by email");
+    await call("update_my_playbook", await edit(page, { append_related: [{ id: real, why: "It came first." }, { id: other, why: "Another way." }] }));
+    assert.deepEqual(await links(page), [{ id: real, why: "It came first." }, { id: other, why: "Another way." }]);
+    await call("update_my_playbook", await edit(page, { set_related: [{ id: real, why: "Still here." }] }));
+    assert.deepEqual(await links(page), [{ id: real, why: "Still here." }]);
+    assert.equal((await call("save_my_playbook", imported)).private_playbook_id, kept);
+    const forked = await call("update_my_playbook", { ...copy, patch: { set_notes: "Mine." } });
+    assert.ok((await links(forked.private_playbook_id)).some((link) => link.id === real));
   });
 
   it("reads a file whose link says a word it does not know", async () => {

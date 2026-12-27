@@ -5,11 +5,13 @@ import { describe, it } from "node:test";
 import {
   applyPlaybookEvolutionPatch,
   extractPlaybookContentMeta,
+  newPlaybookLinks,
   parsePlaybookYaml,
   playbookLinks,
   playbookSeeAlso,
   renderPlaybookMarkdown,
   serializePlaybookYaml,
+  unknownLinkIssues,
   validatePlaybookContent,
 } from "../dist/browser.js";
 
@@ -117,6 +119,34 @@ describe("links between playbooks", () => {
     assert.deepEqual(problems(link("c"), { ...link("c"), relation: "next_step" }), ["DUPLICATE_REF patch.append_related[1].id"]);
     // A new link with no reason is caught with the rest of the entry, as before
     assert.deepEqual(wrong(append(before, { id: "c", why: "" }).content.related), ["REQUIRED_FIELD content.related[2]"]);
+  });
+
+  it("takes no new link in a review, and names the ones there are", () => {
+    const review = (before, ...links) =>
+      applyPlaybookEvolutionPatch(before, { append_related: links }, { action: "REFINE", changeReason: "Checked.", todayIso: "2026-12-26", recordHistory: false });
+    const before = entry([link("a"), link("b", "prerequisite")]);
+    const res = review(before, { id: "a", why: "Another reason." }, link("bb"));
+    assert.equal(res.ok, false);
+    assert.deepEqual(res.issues.map((issue) => `${issue.code} ${issue.path}`), ["UNKNOWN_LINK patch.append_related[1].id"]);
+    assert.match(res.issues[0].message, /no link to "bb".*\(a, b\)/);
+    assert.match(review(entry(), link("a")).issues[0].message, /\(none\)/);
+    assert.deepEqual(review(before, { id: "a", why: "Another reason." }).content.related, [{ id: "a", why: "Another reason." }, link("b", "prerequisite")]);
+    assert.deepEqual(append(before, link("bb")).content.related.map((item) => item.id), ["a", "b", "bb"], "an edit still can");
+  });
+
+  it("picks out the links a call brings in, and says where one that leads nowhere stands", () => {
+    const had = entry([link("a"), link("b")]);
+    const patch = { set_related: [link("b"), link(" c ")], append_related: [link("a"), null, { why: "No id." }, link("d")] };
+    const brought = newPlaybookLinks({ content: { related: [link("e"), link("a")] }, patch }, had);
+    assert.deepEqual(brought, [
+      { id: "e", path: "content.related[0].id" },
+      { id: "c", path: "patch.set_related[1].id" },
+      { id: "d", path: "patch.append_related[3].id" },
+    ]);
+    assert.deepEqual([newPlaybookLinks({}, had), newPlaybookLinks({ content: "a", patch: {} }, null), newPlaybookLinks({ content: { related: "a" } }, undefined)], [[], [], []]);
+    const [issue] = unknownLinkIssues(brought.slice(2));
+    assert.deepEqual([issue.severity, issue.code, issue.path], ["error", "UNKNOWN_LINK", "patch.append_related[3].id"]);
+    assert.match(issue.message, /"d"/);
   });
 
   it("says it in the text of the page, and leaves the text of old links alone", () => {

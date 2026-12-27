@@ -12551,7 +12551,7 @@
                     "type": "object",
                     "properties": {
                       "id": {
-                        "description": "Related playbook id.",
+                        "description": "The linked playbook's id, copied from what the tools returned. An id no playbook has is sent back.",
                         "type": "string"
                       },
                       "why": {
@@ -14590,7 +14590,7 @@
                     "type": "object",
                     "properties": {
                       "id": {
-                        "description": "Playbook id.",
+                        "description": "The linked playbook's id, copied from what the tools returned. An id no playbook has is sent back.",
                         "type": "string"
                       },
                       "why": {
@@ -18194,7 +18194,7 @@
                   }
                 },
                 "append_related": {
-                  "description": "What a playbook this one already links to is to it, when both come from the article you are reading. Give the linked `id`; the other links stay as they are. Add no new links.",
+                  "description": "What a playbook this one already links to is to it, when both come from the article you are reading. Give the linked `id`; the other links stay as they are. Add no new links: an `id` this one does not link to is sent back.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -19507,6 +19507,29 @@
                     "warnings"
                   ],
                   "additionalProperties": false
+                },
+                "normalizations": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "field": {
+                        "type": "string"
+                      },
+                      "from": {
+                        "type": "string"
+                      },
+                      "to": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "field",
+                      "from",
+                      "to"
+                    ],
+                    "additionalProperties": false
+                  }
                 },
                 "my_notes_error": {
                   "type": "string"

@@ -759,7 +759,16 @@ export function applyPlaybookEvolutionPatch(
         continue;
       }
       const linked = next.related.find((r) => r.id === relId);
-      if (!linked) {
+      if (!linked && !shouldRecordHistory) {
+        // Most likely an id copied wrong: added as a new link, it would lead nowhere and leave the one it meant as it was
+        const ids = next.related.map((r) => r.id).join(", ");
+        issues.push({
+          severity: "error",
+          code: "UNKNOWN_LINK",
+          path: `${path}.id`,
+          message: `This playbook has no link to "${relId}", and a review adds none. Name one of the links it has (${ids || "none"}), or leave this one out.`,
+        });
+      } else if (!linked) {
         next.related.push({ ...rel, id: relId });
       } else if (relatedKey === "set_related") {
         // Listed twice in the new list: the later one counts only when it says what the other playbook is

@@ -430,7 +430,7 @@ Their own words. Same fields as `patch.set_proof[].quotes`.
 
 ### patch.append_related
 
-What a playbook this one already links to is to it, when both come from the article you are reading. Give the linked `id`; the other links stay as they are. Add no new links.
+What a playbook this one already links to is to it, when both come from the article you are reading. Give the linked `id`; the other links stay as they are. Add no new links: an `id` this one does not link to is sent back.
 
 ### patch.append_related[].id
 

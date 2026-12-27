@@ -263,7 +263,27 @@ describe("how far a playbook is proven", () => {
         (error) => error.code === "PLAYBOOK_VALIDATION_FAILED" && /patch\.append_related\[0\]\.why must say how the two relate/.test(JSON.stringify(error)),
       );
     }
+    // A reviewer means a link the entry has: any other id was copied wrong, also when a playbook goes by it
+    const { private_playbook_id: apart } = await save("Pick a colour first", CONTENT_AS("has_cases"));
+    for (const wrong of [`${plain}x`, apart]) {
+      await assert.rejects(
+        () => check(id, { patch: { append_related: [{ id: wrong, why: "Copied wrong." }] } }),
+        (error) => error.data.issues.map((issue) => `${issue.code} ${issue.path}`).join() === "UNKNOWN_LINK patch.append_related[0].id" && error.data.issues[0].message.includes(`(${other}, ${plain})`),
+      );
+    }
     assert.deepEqual(await links(), now);
+  });
+
+  it("tells the reviewer what the server wrote instead of what was sent", async () => {
+    const { private_playbook_id: id } = await save("Count the days", CONTENT_AS("idea"));
+    const raised = await check(id, { patch: { knowledge_status: "has_cases" } });
+    assert.deepEqual([raised.status, raised.normalizations], ["verified", [{ field: "content.knowledge_status", from: "has_cases", to: "idea" }]]);
+    assert.equal((await detail(id)).knowledge_status, "idea");
+    const tagged = await check(id, { patch: { set_tags: ["Free Trial"] } });
+    assert.deepEqual(tagged.normalizations, [{ field: "content.tags[0]", from: "Free Trial", to: "free_trial" }]);
+    // There is no catalog here to miss a tag from, and nothing to tell when everything was kept as sent
+    const plain = await check(id, { patch: { set_tags: ["free_trial"], set_notes: "Count days, not visits." } });
+    assert.deepEqual([plain.status, "normalizations" in plain, /UNKNOWN_TAG/.test(JSON.stringify([tagged, plain]))], ["verified", false, false]);
   });
 
   it("holds the link again after a rollback to a proven version that was never checked", async () => {

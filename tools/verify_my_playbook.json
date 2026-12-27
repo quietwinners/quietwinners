@@ -143,6 +143,19 @@
           "applied_fixes": { "type": "boolean" },
           "quote_summary": { "$ref": "#/$defs/playbook_review_quote_summary" },
           "quality_report": { "$ref": "#/$defs/playbook_quality_report" },
+          "normalizations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": { "type": "string" },
+                "from": { "type": "string" },
+                "to": { "type": "string" }
+              },
+              "required": ["field", "from", "to"],
+              "additionalProperties": false
+            }
+          },
           "my_notes_error": { "type": ["string", "null"] },
           "verified_at": { "$ref": "#/$defs/datetime" }
         },

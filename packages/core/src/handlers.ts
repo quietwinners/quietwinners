@@ -234,6 +234,7 @@ import {
   MATCHED_TAGS_FROM,
   MATCHED_TAGS_MOST,
   mixPlaybooks,
+  newPlaybookLinks,
   pagePlaybookIndex,
   PLAYBOOK_ANSWER_CHARS,
   type PlaybookLink,
@@ -254,6 +255,8 @@ import {
   shouldIncrementReadNudge,
   shouldWithholdPrivatePlaybookUrl,
   tallyTags,
+  type TermNormalization,
+  unknownLinkIssues,
   validateMyNotesStepIds,
   validatePlaybookContent,
   validatePlaybookMyNotes,
@@ -3910,6 +3913,24 @@ async function ownPlaybooksByLink(ports: CorePorts): Promise<Map<string, StoredP
   return byLink;
 }
 
+/** Sends back a new link that leads to no playbook here, such as one whose id was copied wrong: nobody could open it. */
+async function refuseUnknownLinks(
+  ports: CorePorts,
+  written: { content?: unknown; patch?: unknown },
+  had: Pick<PlaybookContent, "related"> | null | undefined,
+): Promise<void> {
+  const links = newPlaybookLinks({ content: written.content, patch: written.patch as PlaybookEvolutionPatch | undefined }, had);
+  if (links.length === 0) return;
+  const own = await ownPlaybooksByLink(ports);
+  const found = await Promise.all(
+    links.map(async ({ id }) => own.has(id) || Boolean(await ports.playbooks?.getLocalPlaybook(id))),
+  );
+  const issues = unknownLinkIssues(links.filter((_, at) => !found[at]));
+  if (issues.length === 0) return;
+  const said = issues.slice(0, 3).map((issue) => `${issue.code} (${issue.path}): ${issue.message}`);
+  throw new McpToolError("PLAYBOOK_VALIDATION_FAILED", { issues }, undefined, said.join("; "));
+}
+
 /** An archived playbook, or one another has replaced, is no longer worth following a link to. */
 const isCurrent = (item: StoredPrivatePlaybookSummary): boolean => !item.archived && item.knowledgeStatus !== "superseded";
 
@@ -5589,18 +5610,20 @@ async function handleSaveMyPlaybook(
   }
 
   const cleanImportKey = typeof args.import_key === "string" && args.import_key.trim() ? args.import_key.trim() : null;
-  const existingImportCandidates: string[] = [];
-  if (cleanImportKey && parsedMyNotes?.notes.project_id) {
-    const existingList = await ports.privatePlaybooks.listPrivatePlaybooks({
-      includeArchived: true,
-      includeSuperseded: true,
-    });
-    const matched = existingList.find((item) => item.importKey === cleanImportKey);
-    if (matched) existingImportCandidates.push(matched.privatePlaybookId);
-  }
+  // Saved again under its import key, an entry replaces the one it was saved as
+  const replaced = cleanImportKey
+    ? (await ports.privatePlaybooks.listPrivatePlaybooks({ includeArchived: true, includeSuperseded: true })).find(
+        (item) => item.importKey === cleanImportKey,
+      )
+    : undefined;
   if (parsedMyNotes) {
-    await verifyMyNotesProjectId(ports, parsedMyNotes.notes.project_id, existingImportCandidates);
+    await verifyMyNotesProjectId(ports, parsedMyNotes.notes.project_id, replaced ? [replaced.privatePlaybookId] : []);
   }
+  await refuseUnknownLinks(
+    ports,
+    { content: args.content },
+    replaced ? (await ports.privatePlaybooks.getPrivatePlaybook(replaced.privatePlaybookId))?.content : null,
+  );
 
   const customTags = Array.isArray(args.custom_tags)
     ? normalizePrivateCustomTags(args.custom_tags.map(String))
@@ -5840,6 +5863,7 @@ async function handleUpdateMyPlaybook(
     if (!sourceContent) {
       throw new McpToolError("PLAYBOOK_NOT_FOUND", { playbook_id: sourceId });
     }
+    await refuseUnknownLinks(ports, { content: args.content, patch: args.patch }, sourceContent);
 
     // Look up existing notes under both the raw source ID and its local_pb_<slug> alias so local forks carry notes over.
     const sourceNoteCandidateIds = new Set<string>([resolvedSourceId, sourceId]);
@@ -6207,6 +6231,7 @@ async function handleUpdateMyPlaybook(
         for (const step of ensurePlaybookStepIds(existingDetail.content, reservedStepIds).how_to?.steps ?? []) {
           if (step.id) removableStepIds.add(step.id);
         }
+        await refuseUnknownLinks(ports, { patch: args.patch }, existingDetail.content);
       }
 
       const evolveInput = {
@@ -6857,6 +6882,7 @@ async function handleVerifyMyPlaybook(
 
   let finalContent = candidateContent;
   let finalAppliesTo = candidateAppliesTo;
+  let normalizations: TermNormalization[] = [];
   if (hasBodyEdit) {
     const validated = validatePlaybookContent(candidateContent, {
       title: candidateTitle,
@@ -6883,6 +6909,7 @@ async function handleVerifyMyPlaybook(
     }
     finalContent = validated.content;
     finalAppliesTo = validated.applies_to ?? candidateAppliesTo;
+    normalizations = validated.normalizations;
     const tooBig = playbookSizeProblem({
       title: candidateTitle,
       summary: candidateSummary,
@@ -7052,6 +7079,7 @@ async function handleVerifyMyPlaybook(
       applied_fixes: hasAnyMutation,
       quote_summary: quoteReport.quote_summary,
       ...(reminders ? { quality_report: reminders } : {}),
+      ...(normalizations.length > 0 ? { normalizations } : {}),
       ...(myNotesError ? { my_notes_error: myNotesError } : {}),
       verified_at: nowIso,
     },
