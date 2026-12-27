@@ -218,7 +218,7 @@ Standalone factual summary.
 
 ### patch.set_proof[].site
 
-The website of the product or company in `subject`, such as example.com, for the logo next to the name. Add one that is missing when the source gives the address (in the text, as the link on the name, or by being their own page) or your task does; otherwise leave it out. Right: example-ski.com, from `[Example Ski](https://example-ski.com)`. Wrong: example-focus.com, guessed from the name `Example Focus`.
+The website of exactly what `subject` names (a product, a company or a platform), for the logo next to the name. Add one that is missing when the source gives the address (in the text, as the link on the name, or by being their own page) or your task does; otherwise leave it out. An app that has none goes without (`null`), even when the company that makes it has one. Right: example-ski.com, from `[Example Ski](https://example-ski.com)`. Wrong: example-focus.com, guessed from the name `Example Focus`, or example-studio.com for `Example Puzzle`, a game that studio makes.
 
 ### patch.set_proof[].when
 

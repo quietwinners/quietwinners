@@ -1015,14 +1015,17 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     // The page takes the logo of a case from its site. A reviewer opens no website, so it goes by the source and by
     // the addresses its task gives, and leaves the rest out: a guess could show somebody else's logo.
     for (const text of [PLAYBOOK_REVIEW_CHECKLIST.method.join(" "), reviewerBriefMd, reviewerAgentMd]) {
-      assert.match(text, /proof\[\]\.site`? is the website of the product or company in `?subject`?.*The site hosting the article is not theirs unless they wrote it/);
+      assert.match(text, /proof\[\]\.site`? is the website of exactly what `?subject`? names \(a product, a company or a platform\).*The site hosting the article is not theirs unless they wrote it/);
+      // A company that is the case itself has its own; the one that makes an app does not lend it its logo.
+      assert.match(text, /An app that has none goes without, even when the company that makes it has one.*Right: example-billing\.com for `?Example Billing`?, a company that is the case itself\. Wrong: example-studio\.com for `?Example Puzzle`?/);
       assert.match(text, /when the source gives the address, in the text, as the link on the name.* or by being their own page, or when your task does\. Otherwise leave it out/);
       assert.match(text, /guessed from the name may be somebody else's/);
     }
-    assert.match(reviewerBriefMd, /Cases with no `site`.*the reviewer opens no website\. Include the address.*once you have opened it/);
+    assert.match(reviewerBriefMd, /Cases with no `site`.*the reviewer opens no website\. Include the subject's own website, not that of the company behind an app, once you have opened it/);
+    assert.match(rubricMd, /an app that has none goes without, even when the company that makes it has one[\s\S]*\*\*Case website\*\*[^\n]*`example-studio\.com` for `Example Puzzle`[^\n]*`example-studio\.com` for a case on `Example Studio` itself/);
     for (const tool of ["save_my_playbook", "update_my_playbook", "verify_my_playbook"]) {
       const site = readFileSync(resolve(REPO_ROOT, `tools/text/${tool}.md`), "utf8").split(/\n(?=### )/).find((part) => /^### \S*proof\[\]\.site\n/.test(part));
-      assert.match(site ?? "", /leave it out.*Right: example-ski\.com.*Wrong: example-focus\.com, guessed from the name/is, tool);
+      assert.match(site ?? "", /exactly what `subject` names.*leave it out.*an app that has none.*even when the company that makes it has one.*Right: example-ski\.com.*Wrong: example-focus\.com, guessed from the name.*or example-studio\.com for `Example Puzzle`, a game that studio makes/is, tool);
     }
     // A source the server read only in part is checked like one it could not fetch, for the part that is missing.
     for (const text of [PLAYBOOK_REVIEW_CHECKLIST.method.join(" "), reviewerBriefMd, reviewerAgentMd])

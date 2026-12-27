@@ -172,7 +172,7 @@ Standalone factual summary.
 
 ### content.proof[].site
 
-The website of the product or company in `subject`, such as example.com, for the logo next to the name: the address the source gives (in the text, as the link on the name, or by being their own page), or one you have opened and seen to be the one the source means. Leave it out when you cannot tell, and when `subject` is a person or names nobody. Right: example-ski.com, the link on `Example Ski`. Wrong: example-focus.com, guessed from the name `Example Focus`.
+The website of exactly what `subject` names (a product, a company or a platform), for the logo next to the name: the address the source gives (in the text, as the link on the name, or as their own page), or one you have opened and seen to be the one the source means. Leave it out when you cannot tell, for a person or an unnamed case, and for an app that has none, even when the company that makes it has one. Right: example-ski.com, the link on `Example Ski`. Wrong: example-focus.com, guessed from the name `Example Focus`, or example-studio.com for `Example Puzzle`, a game that studio makes.
 
 ### content.proof[].when
 
