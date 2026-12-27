@@ -286,6 +286,26 @@ describe("how far a playbook is proven", () => {
     assert.deepEqual([plain.status, "normalizations" in plain, /UNKNOWN_TAG/.test(JSON.stringify([tagged, plain]))], ["verified", false, false]);
   });
 
+  it("says where an entry in English still has em dashes, and takes it all the same", async () => {
+    const dashes = (reply) =>
+      (reply.quality_report?.warnings ?? [])
+        .filter((issue) => issue.code === "EM_DASHES")
+        .map((issue) => /own words: (.*?)\. Write none/.exec(issue.message)[1]);
+    const saved = await save("Show the rules with the first round \u2014 not before", {
+      ...CONTENT_AS("proven"),
+      how_to: { steps: [{ title: "Open the first round", detail: "Skip the tour \u2014 it can wait." }] },
+    });
+    assert.deepEqual([saved.status, dashes(saved)], ["pending_verification", ["title, summary, content.how_to.steps[0].detail"]]);
+    const id = saved.private_playbook_id;
+    // A reviewer who overlooks one hears which, in the reply that marks the entry as checked
+    const some = await check(id, { title: "Show the rules with the first round", summary: "Not before the first round." });
+    assert.deepEqual([some.status, dashes(some)], ["verified", ["content.how_to.steps[0].detail"]]);
+    const all = await check(id, { patch: { update_steps: [{ id: "s1", detail: "Skip the tour: it can wait." }] } });
+    assert.deepEqual([all.status, dashes(all)], ["verified", []]);
+    const edited = await edit(id, { patch: { set_prerequisites: "A first round \u2014 however short" } });
+    assert.deepEqual([edited.status, dashes(edited)], ["pending_verification", ["content.how_to.prerequisites"]]);
+  });
+
   it("holds the link again after a rollback to a proven version that was never checked", async () => {
     const { private_playbook_id: id } = await save("Goes back up", CONTENT_AS("proven"));
     const lowered = await edit(id, { change_type: "correction", patch: { knowledge_status: "has_cases", set_proof: [seenCase] } });

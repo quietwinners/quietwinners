@@ -12,12 +12,12 @@ Save a growth tactic or a checked claim as a private Quiet Winners playbook, or 
 
 To edit, fork, roll back, or archive one, call `update_my_playbook`.
 
-Ask the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A `proven` playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. The others and `note` return their `url` directly.
+Ask the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A `proven` playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. The others and `note` return theirs directly.
 
 Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. The body says what to do and, in `proof`, who tried it on what product; the user's details, examples, `first_test`, and `runs` go in `my_notes`.
 
 Write in the user's language, like a builder sharing notes with a peer:
-- Draft every field natively, and write `title` from the finished body (never translate the source's title).
+- Draft every field natively, and write `title` from the finished body (never translate the source's title). No em dashes in English.
 - Ground `proof`, `comparison_table`, `why_it_works`, and `objections` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.
 - State who did what and what happened. No line that only says the evidence is thin.
 - A `proven` `tactic` needs `proof` with either of those, or `my_notes.runs`; a `proven` `claim_check` resting on author claims alone needs 2. `why_it_works`, `skip_if`, and `examples` are optional.
@@ -26,18 +26,18 @@ Saves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDA
 
 ## Local description
 
-Save a growth tactic or a checked claim as a private Quiet Winners playbook in a local file (`local_pb_<slug>`), or the user's own notes on one. Spends no credits and never deletes anything. `action` says what to do:
+Save a growth tactic or a checked claim as a private Quiet Winners playbook in a local file (`local_pb_<slug>`), or the user's notes on one. Spends no credits and never deletes anything. `action` says what to do:
 - `create` with `title`, `summary`, `content`, and optional `my_notes`: a new private playbook.
 - `note` with `my_notes` and either `private_playbook_id` or `playbook_id`: notes kept alongside a playbook.
 
 To edit, fork, roll back, or archive one, call `update_my_playbook`.
 
-Ask the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A `proven` playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. The others and `note` return their `url` directly.
+Ask the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A `proven` playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. The others and `note` return theirs directly.
 
 Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. The body says what to do and, in `proof`, who tried it on what product; the user's details, examples, `first_test`, and `runs` go in `my_notes`.
 
 Write in the user's language, like a builder sharing notes with a peer:
-- Draft every field natively, and write `title` from the finished body (never translate the source's title).
+- Draft every field natively, and write `title` from the finished body (never translate the source's title). No em dashes in English.
 - Ground `proof`, `comparison_table`, `why_it_works`, and `objections` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.
 - State who did what and what happened. No line that only says the evidence is thin.
 - A `proven` `tactic` needs `proof` with either of those, or `my_notes.runs`; a `proven` `claim_check` resting on author claims alone needs 2. `why_it_works`, `skip_if`, and `examples` are optional.
@@ -84,7 +84,7 @@ Optional list of BCP 47 language tags (such as en or zh-Hans).
 
 ### content
 
-Shareable playbook body (never put the user's private product details here; put those in `my_notes`). Write it in the language the user is using in this chat. Required for `create`.
+Shareable playbook body (never put the user's private product details here; put those in `my_notes`). Write it in the language the user is using in this chat. In English, nothing you write here, in `title` or in `summary` has an em dash (—): use a comma, a colon, parentheses or two sentences, as in `Example Puzzle dropped its sign-up wall. Plays rose from 1.2 to 2.1, but only 3–4% of players signed up.` Quotes, source titles and names keep theirs, and ranges their short dash. Required for `create`.
 
 ### content.entry_kind
 

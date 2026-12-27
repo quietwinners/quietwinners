@@ -955,12 +955,12 @@ Save a growth tactic or a checked claim as a private Quiet Winners playbook, or 
 
 To edit, fork, roll back, or archive one, call `update_my_playbook`.
 
-Ask the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A `proven` playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. The others and `note` return their `url` directly.
+Ask the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A `proven` playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. The others and `note` return theirs directly.
 
 Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. The body says what to do and, in `proof`, who tried it on what product; the user's details, examples, `first_test`, and `runs` go in `my_notes`.
 
 Write in the user's language, like a builder sharing notes with a peer:
-- Draft every field natively, and write `title` from the finished body (never translate the source's title).
+- Draft every field natively, and write `title` from the finished body (never translate the source's title). No em dashes in English.
 - Ground `proof`, `comparison_table`, `why_it_works`, and `objections` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.
 - State who did what and what happened. No line that only says the evidence is thin.
 - A `proven` `tactic` needs `proof` with either of those, or `my_notes.runs`; a `proven` `claim_check` resting on author claims alone needs 2. `why_it_works`, `skip_if`, and `examples` are optional.
@@ -969,18 +969,18 @@ Saves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDA
 
 On a self-hosted server the description reads:
 
-Save a growth tactic or a checked claim as a private Quiet Winners playbook in a local file (`local_pb_<slug>`), or the user's own notes on one. Spends no credits and never deletes anything. `action` says what to do:
+Save a growth tactic or a checked claim as a private Quiet Winners playbook in a local file (`local_pb_<slug>`), or the user's notes on one. Spends no credits and never deletes anything. `action` says what to do:
 - `create` with `title`, `summary`, `content`, and optional `my_notes`: a new private playbook.
 - `note` with `my_notes` and either `private_playbook_id` or `playbook_id`: notes kept alongside a playbook.
 
 To edit, fork, roll back, or archive one, call `update_my_playbook`.
 
-Ask the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A `proven` playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. The others and `note` return their `url` directly.
+Ask the user once before saving, with one plain line for each playbook. Never call from scheduled runs. A `proven` playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. The others and `note` return theirs directly.
 
 Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. The body says what to do and, in `proof`, who tried it on what product; the user's details, examples, `first_test`, and `runs` go in `my_notes`.
 
 Write in the user's language, like a builder sharing notes with a peer:
-- Draft every field natively, and write `title` from the finished body (never translate the source's title).
+- Draft every field natively, and write `title` from the finished body (never translate the source's title). No em dashes in English.
 - Ground `proof`, `comparison_table`, `why_it_works`, and `objections` with verbatim `quotes` whose `ref` points to the exact source page containing each quote. Quote public pages only: what Site Research or a report says is named in `data_sources`.
 - State who did what and what happened. No line that only says the evidence is thin.
 - A `proven` `tactic` needs `proof` with either of those, or `my_notes.runs`; a `proven` `claim_check` resting on author claims alone needs 2. `why_it_works`, `skip_if`, and `examples` are optional.
@@ -1000,7 +1000,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `applies_to` | object | no |  | Optional geographic or language scope (`markets` and `languages`). |
 | `applies_to.markets` | array of string | no | at most 30 items | Optional list of two-letter ISO country codes (such as US or GB). |
 | `applies_to.languages` | array of string | no | at most 20 items | Optional list of BCP 47 language tags (such as en or zh-Hans). |
-| `content` | object | no |  | Shareable playbook body (never put the user's private product details here; put those in `my_notes`). Write it in the language the user is using in this chat. Required for `create`. |
+| `content` | object | no |  | Shareable playbook body (never put the user's private product details here; put those in `my_notes`). Write it in the language the user is using in this chat. In English, nothing you write here, in `title` or in `summary` has an em dash (—): use a comma, a colon, parentheses or two sentences, as in `Example Puzzle dropped its sign-up wall. Plays rose from 1.2 to 2.1, but only 3–4% of players signed up.` Quotes, source titles and names keep theirs, and ranges their short dash. Required for `create`. |
 | `content.entry_kind` | one of `tactic`, `claim_check` | yes |  | Entry type: `tactic` (an action a builder can try) or `claim_check` (market or platform belief that needs checking, with no conditions or steps). |
 | `content.knowledge_status` | one of `idea`, `has_cases`, `proven`, `superseded` | yes |  | How far it is proven. `idea`: reasoned out, no site known to do it. `has_cases`: a real site does it (its case is in `proof`), and no number says what this move did on its own. `proven`: this move has its own result: a controlled test, published before-and-after numbers, or the user's own run (on a `claim_check`: a test or official rule). Ask which number in `proof` this move brought about; a site's total traffic or revenue is not one, nor is a comparison of different products. Results that disagree all go in `proof` and do not lower it. `superseded` (requires `superseded`): replaced or retired. |
 | `content.tags` | array of string | no | at most 3 items | Ordered list of 1 to 3 catalog tag slugs (0 to 3 on an `idea` or `has_cases`; first is primary). Call `search_playbooks` with `mode` `catalog` first instead of guessing slugs. |
@@ -1168,7 +1168,7 @@ To create a playbook, or save notes on one, call `save_my_playbook`.
 
 Ask the user before applying changes; never call from scheduled or automated runs. Content edits to a `proven` playbook, raising one to that status, and forking one come back as `pending_verification`, without a `url`: run `verify_my_playbook` to check the text against its source and get the `url`. Tags, `my_notes`, `CHECK`, `archive`, `rollback`, and edits to any other playbook skip that and return `saved`.
 
-The body says what to do and, in `proof`, who tried it on what product; user-specific step notes, project-tailored examples, `first_test`, and `runs` go in `my_notes`. Step ids (`id`, such as s1, s2) stay the same across edits, so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
+The body says what to do and, in `proof`, who tried it on what product; user-specific step notes, project-tailored examples, `first_test`, and `runs` go in `my_notes`. In an English playbook nothing you write has an em dash (—): use a comma, a colon, parentheses or two sentences. Quotes, source titles and names keep theirs, and ranges such as 2025–2026 their short dash. Step ids (`id`, such as s1, s2) stay the same across edits, so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
 
 On a self-hosted server the description reads:
 
@@ -1182,7 +1182,7 @@ To create a playbook, or save notes on one, call `save_my_playbook`.
 
 Ask the user before applying changes; never call from scheduled or automated runs. Content edits to a `proven` playbook, raising one to that status, and forking one come back as `pending_verification`, without a `url`: run `verify_my_playbook` to check the text against its source and get the `url`. Tags, `my_notes`, `CHECK`, `archive`, `rollback`, and edits to any other playbook skip that and return `saved`.
 
-The body says what to do and, in `proof`, who tried it on what product; user-specific step notes, project-tailored examples, `first_test`, and `runs` go in `my_notes`. Step ids (`id`, such as s1, s2) stay the same across edits, so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
+The body says what to do and, in `proof`, who tried it on what product; user-specific step notes, project-tailored examples, `first_test`, and `runs` go in `my_notes`. In an English playbook nothing you write has an em dash (—): use a comma, a colon, parentheses or two sentences. Quotes, source titles and names keep theirs, and ranges such as 2025–2026 their short dash. Step ids (`id`, such as s1, s2) stay the same across edits, so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
 
 Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, openWorldHint false.
 
@@ -1710,7 +1710,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_objections[].quotes[].ref` | string | yes | up to 16 characters |  |
 | `patch.set_objections[].quotes[].text` | string | yes |  |  |
 | `patch.set_objections[].quotes[].from_image` | boolean | no |  |  |
-| `patch.append_related` | array of object | no |  | What a playbook this one already links to is to it, when both come from the article you are reading. Give the linked `id`; the other links stay as they are. Add no new links: an `id` this one does not link to is sent back. |
+| `patch.append_related` | array of object | no |  | What a playbook this one already links to is to it, when both come from the article you are reading. Also, on an English playbook, a `why` without its em dashes. Give the linked `id`; the other links stay as they are. Add no new links: an `id` this one does not link to is sent back. |
 | `patch.append_related[].id` | string | yes |  | The linked playbook, as in `content.related`. |
 | `patch.append_related[].why` | string | yes |  | Readers see it under the title. On an `either_or`: which products should pick that one. On an `alternative`: how that way differs, and when it is the better pick. On the others: what the one needs from the other. It replaces the reason given before. |
 | `patch.append_related[].relation` | one of `either_or`, `alternative`, `prerequisite`, `next_step` | no |  | `either_or` (the other side of the same decision: a product can do only one of the two), `alternative` (another way to do the same job, and one product can do both), `prerequisite` (this one cannot be done, or does not work, without it: say what it needs from there in `patch.set_prerequisites`), or `next_step` (it starts from what this one brings about). That one came earlier is no reason for `prerequisite`. Left out, the link keeps the `relation` it has, if any. |

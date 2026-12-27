@@ -35,6 +35,7 @@ import type {
 import { clip } from "../text.js";
 import { basisLeftBehind, distilledFrom } from "./basis.js";
 import { caseRestsOnReport } from "./caseReports.js";
+import { emDashReminder } from "./dashes.js";
 import { isPlaybookLinkRelation } from "./seeAlso.js";
 import {
   MAX_PLAYBOOK_CATALOG_TAGS,
@@ -2844,6 +2845,13 @@ export function validatePlaybookContent(
   }
 
   const statements = collectStatements(options.title, options.summary, content);
+
+  // How the page reads, so a reminder at most. A replaced entry is no longer read, and `raw` text is the user's own.
+  const dashes =
+    knowledge_status === "superseded"
+      ? null
+      : emDashReminder(options.title, options.summary, statements.filter((stmt) => stmt.form !== "raw"));
+  if (dashes) issues.push(dashes);
 
   if (!isPrivateScope) {
     // Cases, reasons, tables and objections have quotes of their own. Steps, limits and verdicts have no place for one, so

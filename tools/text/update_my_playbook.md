@@ -16,7 +16,7 @@ To create a playbook, or save notes on one, call `save_my_playbook`.
 
 Ask the user before applying changes; never call from scheduled or automated runs. Content edits to a `proven` playbook, raising one to that status, and forking one come back as `pending_verification`, without a `url`: run `verify_my_playbook` to check the text against its source and get the `url`. Tags, `my_notes`, `CHECK`, `archive`, `rollback`, and edits to any other playbook skip that and return `saved`.
 
-The body says what to do and, in `proof`, who tried it on what product; user-specific step notes, project-tailored examples, `first_test`, and `runs` go in `my_notes`. Step ids (`id`, such as s1, s2) stay the same across edits, so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
+The body says what to do and, in `proof`, who tried it on what product; user-specific step notes, project-tailored examples, `first_test`, and `runs` go in `my_notes`. In an English playbook nothing you write has an em dash (—): use a comma, a colon, parentheses or two sentences. Quotes, source titles and names keep theirs, and ranges such as 2025–2026 their short dash. Step ids (`id`, such as s1, s2) stay the same across edits, so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
 
 ## Local description
 
@@ -30,7 +30,7 @@ To create a playbook, or save notes on one, call `save_my_playbook`.
 
 Ask the user before applying changes; never call from scheduled or automated runs. Content edits to a `proven` playbook, raising one to that status, and forking one come back as `pending_verification`, without a `url`: run `verify_my_playbook` to check the text against its source and get the `url`. Tags, `my_notes`, `CHECK`, `archive`, `rollback`, and edits to any other playbook skip that and return `saved`.
 
-The body says what to do and, in `proof`, who tried it on what product; user-specific step notes, project-tailored examples, `first_test`, and `runs` go in `my_notes`. Step ids (`id`, such as s1, s2) stay the same across edits, so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
+The body says what to do and, in `proof`, who tried it on what product; user-specific step notes, project-tailored examples, `first_test`, and `runs` go in `my_notes`. In an English playbook nothing you write has an em dash (—): use a comma, a colon, parentheses or two sentences. Quotes, source titles and names keep theirs, and ranges such as 2025–2026 their short dash. Step ids (`id`, such as s1, s2) stay the same across edits, so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
 
 ## Parameters
 
