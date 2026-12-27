@@ -2846,17 +2846,24 @@ export function validatePlaybookContent(
   const statements = collectStatements(options.title, options.summary, content);
 
   if (!isPrivateScope) {
-    // A step has no quotes, so the official rule it follows is linked there instead
-    const linkedRefs = new Set(statements.flatMap((stmt) => extractSourceLinkRefs(stmt.text)));
+    // Cases, reasons, tables and objections have quotes of their own. Steps, limits and verdicts have no place for one, so
+    // a page linked there needs none: the rule a step follows, or a report on how that rule stands now
+    const officialRefs = new Set(sources.filter((src) => src.origin === "official_doc").map((src) => src.ref));
+    const linkIsEnough = new Set(
+      statements.flatMap((stmt) =>
+        extractSourceLinkRefs(stmt.text).filter(
+          (ref) => /^content\.(?:how_to|at_a_glance|claim_verdict)\./.test(stmt.path) || officialRefs.has(ref),
+        ),
+      ),
+    );
     sources.forEach((src, idx) => {
       const totalChars = quotedCharsByRef.get(src.ref) ?? 0;
-      const linkedRule = src.origin === "official_doc" && linkedRefs.has(src.ref);
-      if (knowledge_status !== "idea" && src.url && src.origin !== "synthesis" && totalChars === 0 && !linkedRule) {
+      if (knowledge_status !== "idea" && src.url && src.origin !== "synthesis" && totalChars === 0 && !linkIsEnough.has(src.ref)) {
         issues.push({
           severity: "error",
           code: "MISSING_QUOTES",
           path: `content.sources[${idx}]`,
-          message: `Public playbooks require at least 1 verbatim quote for outside source ${src.ref} in proof, why_it_works_quotes, comparison_table, or objections. The official rule a step follows needs none: link it there, as in [the store's rules](${src.ref}).`,
+          message: `Public playbooks require at least 1 verbatim quote for outside source ${src.ref} in proof, why_it_works_quotes, comparison_table, or objections. A page that a step, a limit or the verdict rests on needs none: link it there, as in [the store's rules](${src.ref}).`,
         });
       }
       if (totalChars > PUBLIC_SOURCE_QUOTES_REMINDER_CHARS) {
