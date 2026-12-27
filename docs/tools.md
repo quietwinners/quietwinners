@@ -1062,14 +1062,14 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.sources` | array of object | no |  | Source records for the exact pages where each quoted sentence appears. Every `ref` cited in `quotes` must point to the page that actually contains that quote (never attribute a quote taken from a retelling to a different site's URL). |
 | `content.sources[].ref` | string | yes |  | Unique citation identifier (R1, R2, R3, ...). |
 | `content.sources[].title` | string or null | no |  | Title of the article, post, doc, or note, as it stands there. Leave it out when there is none or you could not open the page, and never make one up from the URL: the page then shows the publisher and the address. |
-| `content.sources[].author` | string or null | no |  | Author or handle (auto-filled for private first-party or synthesis notes when omitted). |
-| `content.sources[].publisher` | string or null | no |  | Publisher or platform name (auto-filled for private first-party or synthesis notes when omitted). |
+| `content.sources[].author` | string or null | no |  | Required, but auto-filled for private first-party or synthesis notes: who signed the page or, when nobody did, as on a help page, a rule or a company report, the organization behind it, such as `Example Store`. |
+| `content.sources[].publisher` | string or null | no |  | Required, but auto-filled for private first-party or synthesis notes: publisher or platform name. It may be the same as `author`. |
 | `content.sources[].url` | string or null | no |  | Public http(s) URL, or null when offline or internal (requires `locator`). |
 | `content.sources[].locator` | string or null | no |  | Human-readable location for a non-URL source. |
 | `content.sources[].origin` | one of `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, `synthesis` | yes |  | What kind of evidence this is: `official_doc` (a platform's own rules or docs), `controlled_test` (the page reports a test against a control group), `first_party_internal` (the user's own unpublished data, such as their analytics), `observed_external` (seen live or measured from outside), `author_claim` (what an author says), or `synthesis` (deduced from several sources). What stands on a public page is never `first_party_internal`. Right: `author_claim` for a founder's post on the numbers of their own app, or `controlled_test` when the post reports one. Wrong: `first_party_internal` for that post, since the numbers are the founder's, not the user's. |
-| `content.sources[].published_at` | string or null | no |  | Publication date in YYYY-MM-DD or YYYY-MM format, or null when undated (requires `date_note`). |
-| `content.sources[].date_note` | string or null | no |  | Timing explanation when `published_at` is null or month-only. |
-| `content.sources[].verified_at` | string or null | no |  | Exact YYYY-MM-DD date when this source was read. |
+| `content.sources[].published_at` | string or null | no |  | Publication date in YYYY-MM-DD format. When the page gives less, YYYY-MM or null, either one with a `date_note`. |
+| `content.sources[].date_note` | string or null | no |  | Required unless `published_at` is a full date: what the page says about its date, such as `Dated September 2026, no day given` or `Undated help page, read in December 2026`. |
+| `content.sources[].verified_at` | string or null | no |  | Required: exact YYYY-MM-DD date when this source was read. |
 | `content.sources[].note` | string or null | no |  | Optional AI-facing provenance note (never shown on the page), such as commercial interest, login wall, or which original a retelling summarizes. |
 | `content.claim_verdict` | object | no |  | Required on a `proven` `claim_check` and disallowed on a `tactic`. |
 | `content.claim_verdict.statement` | string | yes |  | The belief as people commonly state it. |
@@ -1260,14 +1260,14 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.sources` | array of object | no |  | Grounded source records read from the original pages. |
 | `content.sources[].ref` | string | yes |  | Unique citation id (R1, R2, ...). |
 | `content.sources[].title` | string or null | no |  | Title of the source as it stands there. Leave it out when there is none, and never make one up from the URL. |
-| `content.sources[].author` | string or null | no |  | Author or handle. |
-| `content.sources[].publisher` | string or null | no |  | Publisher or platform name. |
+| `content.sources[].author` | string or null | no |  | Required: who signed the page or, when nobody did, as on a help page, a rule or a company report, the organization behind it, such as `Example Store`. |
+| `content.sources[].publisher` | string or null | no |  | Required: publisher or platform name. It may be the same as `author`. |
 | `content.sources[].url` | string or null | no |  | http(s) URL, or null (with `locator`). |
 | `content.sources[].locator` | string or null | no |  | Location for non-URL source. |
 | `content.sources[].origin` | one of `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, `synthesis` | yes |  | What kind of evidence this is: `official_doc` (a platform's own rules or docs), `controlled_test` (the page reports a test against a control group), `first_party_internal` (the user's own unpublished data, such as their analytics), `observed_external` (seen live or measured from outside), `author_claim` (what an author says), or `synthesis` (deduced from several sources). What stands on a public page is never `first_party_internal`. Right: `author_claim` for a founder's post on the numbers of their own app, or `controlled_test` when the post reports one. Wrong: `first_party_internal` for that post, since the numbers are the founder's, not the user's. |
-| `content.sources[].published_at` | string or null | no |  | YYYY-MM-DD, YYYY-MM, or null (with `date_note`). |
-| `content.sources[].date_note` | string or null | no |  | Timing note when undated/month-only. |
-| `content.sources[].verified_at` | string or null | no |  | YYYY-MM-DD read date. |
+| `content.sources[].published_at` | string or null | no |  | YYYY-MM-DD. When the page gives less, YYYY-MM or null, either one with a `date_note`. |
+| `content.sources[].date_note` | string or null | no |  | Required unless `published_at` is a full date: what the page says about its date, such as `Dated September 2026, no day given` or `Undated help page, read in December 2026`. |
+| `content.sources[].verified_at` | string or null | no |  | Required: YYYY-MM-DD read date. |
 | `content.sources[].note` | string or null | no |  | Optional AI-facing provenance note (never shown on the page), such as commercial interest, login wall, or retelling source. |
 | `content.claim_verdict` | object | no |  | Required on a `proven` `claim_check`; disallowed on a `tactic`. |
 | `content.claim_verdict.statement` | string | yes |  | The belief as people state it. |
@@ -1678,14 +1678,14 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.append_sources` | array of object | no |  | New source records to append using unused ref ids (R2, R3, ...). |
 | `patch.append_sources[].ref` | string | yes |  | Unique unused citation id. |
 | `patch.append_sources[].title` | string or null | no |  | Source title, copied from the page. Leave it out when there is none. |
-| `patch.append_sources[].author` | string or null | no |  | Author or handle. |
-| `patch.append_sources[].publisher` | string or null | no |  | Publisher or platform. |
-| `patch.append_sources[].url` | string or null | no |  | http(s) URL, or null. |
+| `patch.append_sources[].author` | string or null | no |  | Required: who signed the page or, when nobody did, as on a help page, a rule or a company report, the organization behind it, such as `Example Store`. |
+| `patch.append_sources[].publisher` | string or null | no |  | Required: publisher or platform. It may be the same as `author`. |
+| `patch.append_sources[].url` | string or null | no |  | http(s) URL, or null (with `locator`). |
 | `patch.append_sources[].locator` | string or null | no |  | Non-URL location. |
 | `patch.append_sources[].origin` | one of `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, `synthesis` | yes |  | What kind of evidence this is: `official_doc` (a platform's own rules or docs), `controlled_test` (the page reports a test against a control group), `first_party_internal` (the user's own unpublished data, such as their analytics), `observed_external` (seen live or measured from outside), `author_claim` (what an author says), or `synthesis` (deduced from several sources). What stands on a public page is never `first_party_internal`. Right: `author_claim` for a founder's post on the numbers of their own app, or `controlled_test` when the post reports one. Wrong: `first_party_internal` for that post, since the numbers are the founder's, not the user's. |
-| `patch.append_sources[].published_at` | string or null | no |  | YYYY-MM-DD, YYYY-MM, or null (with `date_note`). |
-| `patch.append_sources[].date_note` | string or null | no |  | Timing note when undated/month-only. |
-| `patch.append_sources[].verified_at` | string or null | no |  | YYYY-MM-DD read date. |
+| `patch.append_sources[].published_at` | string or null | no |  | YYYY-MM-DD. When the page gives less, YYYY-MM or null, either one with a `date_note`. |
+| `patch.append_sources[].date_note` | string or null | no |  | Required unless `published_at` is a full date: what the page says about its date, such as `Dated September 2026, no day given` or `Undated help page, read in December 2026`. |
+| `patch.append_sources[].verified_at` | string or null | no |  | Required: YYYY-MM-DD read date. |
 | `patch.append_sources[].note` | string or null | no |  | Optional AI-facing provenance note (never shown on the page). |
 | `patch.update_sources` | array of object | no |  | Corrections to existing sources, matched by `ref`; send only the fields that change, and null to clear an optional one. Same fields as `patch.append_sources`. |
 | `patch.update_sources[].ref` | string | yes |  |  |

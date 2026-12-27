@@ -300,11 +300,11 @@ Title of the source as it stands there. Leave it out when there is none, and nev
 
 ### content.sources[].author
 
-Author or handle.
+Required: who signed the page or, when nobody did, as on a help page, a rule or a company report, the organization behind it, such as `Example Store`.
 
 ### content.sources[].publisher
 
-Publisher or platform name.
+Required: publisher or platform name. It may be the same as `author`.
 
 ### content.sources[].url
 
@@ -320,15 +320,15 @@ What kind of evidence this is: `official_doc` (a platform's own rules or docs), 
 
 ### content.sources[].published_at
 
-YYYY-MM-DD, YYYY-MM, or null (with `date_note`).
+YYYY-MM-DD. When the page gives less, YYYY-MM or null, either one with a `date_note`.
 
 ### content.sources[].date_note
 
-Timing note when undated/month-only.
+Required unless `published_at` is a full date: what the page says about its date, such as `Dated September 2026, no day given` or `Undated help page, read in December 2026`.
 
 ### content.sources[].verified_at
 
-YYYY-MM-DD read date.
+Required: YYYY-MM-DD read date.
 
 ### content.sources[].note
 

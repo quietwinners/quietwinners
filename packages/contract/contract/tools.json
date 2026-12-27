@@ -12292,14 +12292,14 @@
                         ]
                       },
                       "author": {
-                        "description": "Author or handle (auto-filled for private first-party or synthesis notes when omitted).",
+                        "description": "Required, but auto-filled for private first-party or synthesis notes: who signed the page or, when nobody did, as on a help page, a rule or a company report, the organization behind it, such as `Example Store`.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "publisher": {
-                        "description": "Publisher or platform name (auto-filled for private first-party or synthesis notes when omitted).",
+                        "description": "Required, but auto-filled for private first-party or synthesis notes: publisher or platform name. It may be the same as `author`.",
                         "type": [
                           "string",
                           "null"
@@ -12332,21 +12332,21 @@
                         ]
                       },
                       "published_at": {
-                        "description": "Publication date in YYYY-MM-DD or YYYY-MM format, or null when undated (requires `date_note`).",
+                        "description": "Publication date in YYYY-MM-DD format. When the page gives less, YYYY-MM or null, either one with a `date_note`.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "date_note": {
-                        "description": "Timing explanation when `published_at` is null or month-only.",
+                        "description": "Required unless `published_at` is a full date: what the page says about its date, such as `Dated September 2026, no day given` or `Undated help page, read in December 2026`.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "verified_at": {
-                        "description": "Exact YYYY-MM-DD date when this source was read.",
+                        "description": "Required: exact YYYY-MM-DD date when this source was read.",
                         "type": [
                           "string",
                           "null"
@@ -14331,14 +14331,14 @@
                         ]
                       },
                       "author": {
-                        "description": "Author or handle.",
+                        "description": "Required: who signed the page or, when nobody did, as on a help page, a rule or a company report, the organization behind it, such as `Example Store`.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "publisher": {
-                        "description": "Publisher or platform name.",
+                        "description": "Required: publisher or platform name. It may be the same as `author`.",
                         "type": [
                           "string",
                           "null"
@@ -14371,21 +14371,21 @@
                         ]
                       },
                       "published_at": {
-                        "description": "YYYY-MM-DD, YYYY-MM, or null (with `date_note`).",
+                        "description": "YYYY-MM-DD. When the page gives less, YYYY-MM or null, either one with a `date_note`.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "date_note": {
-                        "description": "Timing note when undated/month-only.",
+                        "description": "Required unless `published_at` is a full date: what the page says about its date, such as `Dated September 2026, no day given` or `Undated help page, read in December 2026`.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "verified_at": {
-                        "description": "YYYY-MM-DD read date.",
+                        "description": "Required: YYYY-MM-DD read date.",
                         "type": [
                           "string",
                           "null"
@@ -17961,21 +17961,21 @@
                         ]
                       },
                       "author": {
-                        "description": "Author or handle.",
+                        "description": "Required: who signed the page or, when nobody did, as on a help page, a rule or a company report, the organization behind it, such as `Example Store`.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "publisher": {
-                        "description": "Publisher or platform.",
+                        "description": "Required: publisher or platform. It may be the same as `author`.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "url": {
-                        "description": "http(s) URL, or null.",
+                        "description": "http(s) URL, or null (with `locator`).",
                         "type": [
                           "string",
                           "null"
@@ -18001,21 +18001,21 @@
                         ]
                       },
                       "published_at": {
-                        "description": "YYYY-MM-DD, YYYY-MM, or null (with `date_note`).",
+                        "description": "YYYY-MM-DD. When the page gives less, YYYY-MM or null, either one with a `date_note`.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "date_note": {
-                        "description": "Timing note when undated/month-only.",
+                        "description": "Required unless `published_at` is a full date: what the page says about its date, such as `Dated September 2026, no day given` or `Undated help page, read in December 2026`.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "verified_at": {
-                        "description": "YYYY-MM-DD read date.",
+                        "description": "Required: YYYY-MM-DD read date.",
                         "type": [
                           "string",
                           "null"

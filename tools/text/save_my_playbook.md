@@ -308,11 +308,11 @@ Title of the article, post, doc, or note, as it stands there. Leave it out when 
 
 ### content.sources[].author
 
-Author or handle (auto-filled for private first-party or synthesis notes when omitted).
+Required, but auto-filled for private first-party or synthesis notes: who signed the page or, when nobody did, as on a help page, a rule or a company report, the organization behind it, such as `Example Store`.
 
 ### content.sources[].publisher
 
-Publisher or platform name (auto-filled for private first-party or synthesis notes when omitted).
+Required, but auto-filled for private first-party or synthesis notes: publisher or platform name. It may be the same as `author`.
 
 ### content.sources[].url
 
@@ -328,15 +328,15 @@ What kind of evidence this is: `official_doc` (a platform's own rules or docs), 
 
 ### content.sources[].published_at
 
-Publication date in YYYY-MM-DD or YYYY-MM format, or null when undated (requires `date_note`).
+Publication date in YYYY-MM-DD format. When the page gives less, YYYY-MM or null, either one with a `date_note`.
 
 ### content.sources[].date_note
 
-Timing explanation when `published_at` is null or month-only.
+Required unless `published_at` is a full date: what the page says about its date, such as `Dated September 2026, no day given` or `Undated help page, read in December 2026`.
 
 ### content.sources[].verified_at
 
-Exact YYYY-MM-DD date when this source was read.
+Required: exact YYYY-MM-DD date when this source was read.
 
 ### content.sources[].note
 

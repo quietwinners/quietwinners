@@ -35,6 +35,7 @@ import {
   shouldWithholdPrivatePlaybookUrl,
   sourceWithOffsets,
   splitEllipsisSegments,
+  validatePlaybookContent,
   validatePlaybookReviewChecks,
   verifyPlaybookQuotesAgainstPages,
 } from "../dist/index.js";
@@ -809,6 +810,48 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     assert.equal(fakeRes.issues.length, 0);
     assert.equal(fakeRes.unmatched_evidence.length, 1);
     assert.equal(fakeRes.unmatched_evidence[0].reason, "not_found");
+  });
+
+  test("the tools say which details of a source an entry is sent back without", () => {
+    const [{ note: _note, ...source }] = samplePlaybookContent().sources;
+    const sentBackFor = (over) =>
+      validatePlaybookContent(samplePlaybookContent({ sources: [{ ...source, ...over }] }), {
+        title: "Review both rules before editing prices",
+        summary: "Review both rules before editing prices.",
+        scope: "private",
+        todayIso: "2026-12-27",
+      })
+        .issues.filter((issue) => issue.severity === "error")
+        .map((issue) => issue.path.replace("content.sources[0].", ""));
+    assert.deepEqual(sentBackFor({}), []);
+    const missing = {
+      author: { author: undefined },
+      publisher: { publisher: undefined },
+      verified_at: { verified_at: undefined },
+      date_note: { published_at: null },
+    };
+    const said = (tool, field) => {
+      const prefix = tool === "verify_my_playbook" ? "patch.append_sources[]." : "content.sources[].";
+      const text = readFileSync(resolve(REPO_ROOT, `tools/text/${tool}.md`), "utf8");
+      return text.split(`\n### ${prefix}${field}\n\n`)[1]?.split("\n")[0] ?? "";
+    };
+    for (const [field, over] of Object.entries(missing)) {
+      assert.deepEqual(sentBackFor(over), [field]);
+      for (const tool of ["save_my_playbook", "update_my_playbook", "verify_my_playbook"]) assert.match(said(tool, field), /^Required\b/, `${tool} ${field}`);
+    }
+    // A month without a day takes a note as well, and a page nobody signed goes by whoever is behind it.
+    assert.deepEqual(sentBackFor({ published_at: "2026-09" }), ["date_note"]);
+    assert.deepEqual(sentBackFor({ published_at: "2026-09", date_note: "Dated September 2026, no day given" }), []);
+    assert.deepEqual(sentBackFor({ url: null }), ["locator"]);
+    for (const tool of ["save_my_playbook", "update_my_playbook", "verify_my_playbook"]) {
+      assert.match(said(tool, "published_at"), /YYYY-MM or null, either one with a `date_note`/, tool);
+      assert.match(said(tool, "date_note"), /unless `published_at` is a full date/, tool);
+      assert.match(said(tool, "author"), /who signed the page or, when nobody did.*the organization behind it/, tool);
+      assert.match(said(tool, "url"), /null.*`locator`/, tool);
+    }
+    // The user's own notes go without: the server fills these in.
+    for (const origin of ["first_party_internal", "synthesis"])
+      assert.deepEqual(sentBackFor({ origin, author: undefined, publisher: undefined, verified_at: undefined, published_at: null, url: null }), []);
   });
 
   test("offers only what passes the bar of public playbooks after a teardown, and writes each from the research, with no metric where there is no result", () => {
