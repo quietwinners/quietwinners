@@ -137,7 +137,7 @@ export class LocalSourcePageFetcher {
     const makeResult = (
       status: SourcePageFetchStatus,
       detail: string | null,
-      extra?: { finalUrl?: string | null; title?: string | null; text?: string | null },
+      extra?: Partial<Pick<FetchedSourcePage, "finalUrl" | "title" | "text" | "unreadChars">>,
     ): FetchedSourcePage => ({
       url: rawUrl,
       normalizedUrl,
@@ -145,6 +145,7 @@ export class LocalSourcePageFetcher {
       status,
       title: extra?.title ?? null,
       text: extra?.text ?? null,
+      ...(extra?.unreadChars === undefined ? {} : { unreadChars: extra.unreadChars }),
       detail,
       fetchedAt,
     });
@@ -221,6 +222,7 @@ export class LocalSourcePageFetcher {
         finalUrl: res.url,
         title: extracted.title,
         text: extracted.text,
+        ...(res.truncated ? { unreadChars: null } : {}),
       });
     } catch (error) {
       if (error instanceof SafeFetchError) {

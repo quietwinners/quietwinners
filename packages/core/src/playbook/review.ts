@@ -118,6 +118,11 @@ export interface FetchedSourcePage {
   status: SourcePageFetchStatus;
   title: string | null;
   text: string | null;
+  /**
+   * Set when `text` is only the beginning of the page: how many characters follow, or null when that is
+   * not known. Left out when `text` is all of it.
+   */
+  unreadChars?: number | null;
   detail: string | null;
   fetchedAt: string;
 }
@@ -249,7 +254,7 @@ export const PLAYBOOK_REVIEW_CHECKLIST: PlaybookReviewChecklist = {
     "Quotes marked from_image are words readers see on the page but the page text lacks: in an image or a chart, or in a part that only shows up with scripts, such as a footnote that opens on a click. When an unmarked quote is not in the page text and your task gives those words as part of that page, keep it and set from_image to true on it (patch.update_proof, with every quote of that case in quotes).",
     "proof[].site is the website of the product or company in subject, and the page takes the logo next to the name from it. The site hosting the article is not theirs unless they wrote it, such as a study on the site of the company that ran it. Add one that is missing when the source gives the address, in the text, as the link on the name or by being their own page, or when your task does. Otherwise leave it out: an address guessed from the name may be somebody else's.",
     "When a source is flagged possible_unreadable_page, inspect it with read_source: if the server only captured a bot check, login wall, or empty JS shell without article text, list it in unreadable_sources on submit as { ref, reason, detail }, with reason blocked, login_wall, empty_shell, or not_text, and check against any raw source excerpts provided alongside the task; never mark a page unreadable when it actually contains readable content or when any quote matched on it.",
-    "When a source page could not be fetched, check against any raw source excerpts provided alongside the task; do not invent fixes without evidence.",
+    "When a source page could not be fetched, or its detail says the server read only the beginning, check what is missing against any raw source excerpts provided alongside the task; do not invent fixes without evidence, and say in the note what you could not read.",
   ],
   questions: [
     {
@@ -544,16 +549,42 @@ function getPreparedPage(cache: Map<string, QuotablePage>, normUrl: string, text
   return page;
 }
 
+/** How much of a source the server read, when that is only its beginning; null when it read all of it. */
+function partRead(page: FetchedSourcePage): string | null {
+  if (page.unreadChars === undefined || !page.text) return null;
+  const read = page.text.length;
+  const all = page.unreadChars === null ? "" : ` of the ${read + page.unreadChars}`;
+  return `the first ${read}${all} characters of this source`;
+}
+
+/** What a reviewer is told about a source of which the server read only the beginning; null for any other. */
+function unreadNote(page: FetchedSourcePage): string | null {
+  const part = partRead(page);
+  return part && `The server read only ${part}: no page or query here reaches the rest.`;
+}
+
+/** The sentences there are, one after the other; null when there are none. */
+const sentences = (...parts: Array<string | null>): string | null => parts.filter(Boolean).join(" ") || null;
+
 /** What to tell the reviewer about a quote whose words are not on the page it cites. */
-function notFound(page: QuotablePage, ref: string, text: string): { detail: string; closest?: ClosestPassage } {
-  const closest = closestPassage(page, text);
+function notFound(
+  prepared: QuotablePage,
+  page: FetchedSourcePage,
+  ref: string,
+  text: string,
+): { detail: string; closest?: ClosestPassage } {
+  const closest = closestPassage(prepared, text);
+  const part = partRead(page);
   if (!closest) {
+    const searched = part ? `in what the server read for ${ref}: ${part}` : `on the page the server read for ${ref}`;
+    const elsewhere = part ? "the rest, or from a part the server cannot read" : "a part of that page the server cannot read";
     return {
-      detail: `Nothing like this is on the page the server read for ${ref}. If your task gives these words from a part of that page the server cannot read (an image, or a part that only shows up with scripts, such as a footnote), keep them and set from_image to true. Otherwise quote a passage that is on that page, point ref to the source that has it, or remove the claim. If the page read is only a login wall, bot check, or empty shell, list ${ref} in unreadable_sources.`,
+      detail: `Nothing like this is ${searched}. If your task gives these words from ${elsewhere} (an image, or a part that only shows up with scripts, such as a footnote), keep them and set from_image to true. Otherwise quote a passage that is on that page, point ref to the source that has it, or remove the claim. If the page read is only a login wall, bot check, or empty shell, list ${ref} in unreadable_sources.`,
     };
   }
+  const unread = part ? ` The server read only ${part}, so the words you sent may stand in the rest.` : "";
   return {
-    detail: `Not word for word on the page: ${closest.differences.join("; ")}. If closest.text is the passage you meant and it supports the claim, add this path to accept_closest and the server copies the exact text; do not type it again. If the words you sent stand in a part of that page the server cannot read and your task gives them from there, keep them and set from_image to true. Otherwise quote another passage or remove the claim.`,
+    detail: `Not word for word on the page: ${closest.differences.join("; ")}.${unread} If closest.text is the passage you meant and it supports the claim, add this path to accept_closest and the server copies the exact text; do not type it again. If the words you sent stand in a part of that page the server cannot read and your task gives them from there, keep them and set from_image to true. Otherwise quote another passage or remove the claim.`,
     closest,
   };
 }
@@ -725,7 +756,7 @@ export function verifyPlaybookQuotesAgainstPages(
         url,
         text,
         reason: "not_found",
-        ...notFound(prepared, ref, text),
+        ...notFound(prepared, page, ref, text),
       });
     }
   }
@@ -1147,8 +1178,10 @@ export interface PaginateSourcePageOptions {
  * Formats a source page for `verify_my_playbook` (`read_source`):
  * - Pages `<= pageSize` (default ~30,000 chars) return full text on page 1 (`total_pages: 1`, `truncated: false`).
  * - Longer pages walk full text sequentially across `page 1..total_pages` (~30,000 chars/page),
- *   strictly bounded so every response stays well under 40,000 characters.
+ *   strictly bounded so every response stays well under 40,000 characters. A page past the last one has
+ *   no content, and `detail` says so.
  * - Optional `query` returns matching paragraphs with +/-1 neighboring paragraph.
+ * - When the server read only the beginning of a source, every reply says how much that was.
  */
 export function paginateSourcePage(
   source: PlaybookSource,
@@ -1193,8 +1226,28 @@ export function paginateSourcePage(
   const requestedPage = Math.max(1, options.page ?? 1);
   const rawQuery = typeof options.query === "string" ? options.query.trim() : "";
   const possibleUnreadable = options.possibleUnreadablePage === true;
+  const note = unreadNote(fetchedPage);
+
+  /** The answer to a page number past the last page there is. */
+  const noSuchPage = (totalPages: number, why: string): PlaybookReviewSourcePage => ({
+    ref: source.ref,
+    url,
+    final_url: fetchedPage.finalUrl,
+    fetch_status: "ok",
+    title: fetchedPage.title,
+    page: requestedPage,
+    total_pages: totalPages,
+    total_chars: totalChars,
+    truncated: true,
+    content: null,
+    ...(possibleUnreadable ? { possible_unreadable_page: true } : {}),
+    detail: sentences(`There is no page ${requestedPage}: ${why}.`, note),
+  });
 
   if (rawQuery) {
+    const part = partRead(fetchedPage);
+    const searched = (left: string): string | null =>
+      part && `Only ${part} were searched: ${left} in the rest, which the server did not read.`;
     const paragraphs = splitParagraphsWithOffsets(fullText);
     const lowerQuery = rawQuery.toLowerCase();
     const tokens = lowerQuery
@@ -1218,11 +1271,11 @@ export function paginateSourcePage(
         page: 1,
         total_pages: 0,
         total_chars: totalChars,
-        truncated: false,
+        truncated: part !== null,
         content: "",
         query_matches: 0,
         ...(possibleUnreadable ? { possible_unreadable_page: true } : {}),
-        detail: `No paragraphs matched query "${rawQuery}".`,
+        detail: sentences(`No paragraphs matched query "${rawQuery}".`, searched("the words may stand")),
       };
     }
     const expanded = new Set<number>();
@@ -1241,25 +1294,30 @@ export function paginateSourcePage(
       prev = idx;
     }
     const queryChunks = splitIntoSequentialChunks(joinedParts.join("\n\n"), pageSize);
-    const clampedPage = Math.min(requestedPage, queryChunks.length);
+    if (requestedPage > queryChunks.length) {
+      return noSuchPage(queryChunks.length, `what matched query "${rawQuery}" takes ${queryChunks.length} page(s)`);
+    }
     return {
       ref: source.ref,
       url,
       final_url: fetchedPage.finalUrl,
       fetch_status: "ok",
       title: fetchedPage.title,
-      page: clampedPage,
+      page: requestedPage,
       total_pages: queryChunks.length,
       total_chars: totalChars,
-      truncated: queryChunks.length > 1 || expanded.size < paragraphs.length,
-      content: queryChunks[clampedPage - 1] ?? "",
+      truncated: queryChunks.length > 1 || expanded.size < paragraphs.length || part !== null,
+      content: queryChunks[requestedPage - 1] ?? "",
       query_matches: hitIndices.length,
       ...(possibleUnreadable ? { possible_unreadable_page: true } : {}),
-      detail: null,
+      detail: searched("there may be more"),
     };
   }
 
   const fullChunks = splitIntoSequentialChunks(fullText, pageSize, MAX_SOURCE_PAGE_JSON_CHARS);
+  if (requestedPage > fullChunks.length && options.mode !== "digest") {
+    return noSuchPage(fullChunks.length, `this source has ${fullChunks.length} page(s)`);
+  }
   if (fullChunks.length === 1 && options.mode !== "digest") {
     return {
       ref: source.ref,
@@ -1270,10 +1328,10 @@ export function paginateSourcePage(
       page: 1,
       total_pages: 1,
       total_chars: totalChars,
-      truncated: false,
+      truncated: note !== null,
       content: fullChunks[0]!,
       ...(possibleUnreadable ? { possible_unreadable_page: true } : {}),
-      detail: null,
+      detail: note,
     };
   }
 
@@ -1298,27 +1356,26 @@ export function paginateSourcePage(
       truncated: true,
       content: digest,
       ...(possibleUnreadable ? { possible_unreadable_page: true } : {}),
-      detail: `Showing digest (total ${totalChars} chars across ${fullChunks.length} page(s)); call read_source with source_ref="${source.ref}" page=1..${fullChunks.length} for full text.`,
+      detail: sentences(
+        `Showing digest (total ${totalChars} chars across ${fullChunks.length} page(s)); call read_source with source_ref="${source.ref}" page=1..${fullChunks.length} for full text.`,
+        note,
+      ),
     };
   }
 
-  const clampedPage = Math.min(requestedPage, fullChunks.length);
   return {
     ref: source.ref,
     url,
     final_url: fetchedPage.finalUrl,
     fetch_status: "ok",
     title: fetchedPage.title,
-    page: clampedPage,
+    page: requestedPage,
     total_pages: fullChunks.length,
     total_chars: totalChars,
-    truncated: fullChunks.length > 1,
-    content: fullChunks[clampedPage - 1] ?? "",
+    truncated: true,
+    content: fullChunks[requestedPage - 1] ?? "",
     ...(possibleUnreadable ? { possible_unreadable_page: true } : {}),
-    detail:
-      fullChunks.length > 1
-        ? `Page ${clampedPage} of ${fullChunks.length} (${totalChars} total chars).`
-        : null,
+    detail: sentences(`Page ${requestedPage} of ${fullChunks.length} (${totalChars} total chars).`, note),
   };
 }
 
@@ -1472,6 +1529,7 @@ export function buildBoundedInspectPayload(
 
     const fullText = meta.page.text;
     const totalChars = fullText.length;
+    const note = unreadNote(meta.page);
 
     if (meta.possibleUnreadable) {
       const previewCap = Math.min(excerptBudget, INSPECT_UNREADABLE_PREVIEW_CHARS);
@@ -1491,10 +1549,13 @@ export function buildBoundedInspectPayload(
         page: 1,
         total_pages: meta.totalPages,
         total_chars: totalChars,
-        truncated: !fitsFull,
+        truncated: !fitsFull || note !== null,
         content,
         possible_unreadable_page: true,
-        detail: `No cited quotes matched this page (${totalChars} chars, ${meta.totalPages} page(s)). Inspect via read_source: if it is only a bot check, login wall, or JS shell without article text, list ref "${meta.source.ref}" in unreadable_sources on submit.`,
+        detail: sentences(
+          `No cited quotes matched this page (${totalChars} chars, ${meta.totalPages} page(s)). Inspect via read_source: if it is only a bot check, login wall, or JS shell without article text, list ref "${meta.source.ref}" in unreadable_sources on submit.`,
+          note,
+        ),
       };
     }
 
@@ -1509,9 +1570,9 @@ export function buildBoundedInspectPayload(
         page: 1,
         total_pages: meta.totalPages,
         total_chars: totalChars,
-        truncated: false,
+        truncated: note !== null,
         content: fullText,
-        detail: null,
+        detail: note,
       };
     }
 
@@ -1530,9 +1591,12 @@ export function buildBoundedInspectPayload(
       total_chars: totalChars,
       truncated: true,
       content: excerpt,
-      detail: excerpt
-        ? `Showing matched-quote excerpts only (${totalChars} chars, ${meta.totalPages} page(s)); call read_source with source_ref="${meta.source.ref}" page=1..${meta.totalPages} to read the full page.`
-        : `Call read_source with source_ref="${meta.source.ref}" page=1..${meta.totalPages} (${totalChars} chars) to read this source page.`,
+      detail: sentences(
+        excerpt
+          ? `Showing matched-quote excerpts only (${totalChars} chars, ${meta.totalPages} page(s)); call read_source with source_ref="${meta.source.ref}" page=1..${meta.totalPages} to read ${note ? "more of it" : "the full page"}.`
+          : `Call read_source with source_ref="${meta.source.ref}" page=1..${meta.totalPages} (${totalChars} chars) to read this source page.`,
+        note,
+      ),
     };
   };
 
@@ -1590,7 +1654,8 @@ export function buildBoundedInspectPayload(
   if (JSON.stringify(payload).length > maxChars) {
     const compactUnmatched = input.quoteReport.unmatched_quotes.map((q) => ({
       ...q,
-      detail: q.reason === "bad_source_url" ? "Invalid source URL." : "Quote not found on source page.",
+      detail:
+        q.reason === "bad_source_url" ? "Invalid source URL." : "Quote not found in what the server read of this source.",
     }));
     const compactUnverified = input.quoteReport.unverified_quotes.map((q) => ({
       ...q,
@@ -1602,7 +1667,10 @@ export function buildBoundedInspectPayload(
     }));
     const compactSources = metas.map((m) => ({
       ...buildSourceRow(m, 0),
-      detail: m.possibleUnreadable ? "Zero quote matches; inspect via read_source." : null,
+      detail: sentences(
+        m.possibleUnreadable ? "Zero quote matches; inspect via read_source." : null,
+        m.page ? unreadNote(m.page) : null,
+      ),
     }));
     payload = makePayload(compactSources, compactUnmatched, compactUnverified, compactProjects);
   }
@@ -1792,7 +1860,7 @@ export function validatePlaybookReviewChecks(
         if (page.status !== "ok" || !page.text) continue;
         const prepared = getPreparedPage(preparedCache, normUrl, page.text);
         if (!locateQuote(prepared, evText)) {
-          const missing = notFound(prepared, evRef, evText);
+          const missing = notFound(prepared, page, evRef, evText);
           if (missing.closest && options.acceptClosest?.has(evPath)) continue;
           unmatched_evidence.push({
             path: evPath,

@@ -56,6 +56,8 @@ export interface SafeFetchResponse {
   url: string;
   headers: Headers;
   text: string;
+  /** The body was longer than `maxBytes`, and `text` is only its beginning. */
+  truncated: boolean;
   redirectChain: string[];
 }
 
@@ -420,11 +422,12 @@ async function readBoundedWebResponse(
   maxBytes: number,
   deadline: number,
   urlHref: string,
-): Promise<string> {
-  if (!res.body) return "";
+): Promise<{ text: string; truncated: boolean }> {
+  if (!res.body) return { text: "", truncated: false };
   const reader = res.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
+  let truncated = false;
   try {
     while (true) {
       const remaining = deadline - Date.now();
@@ -440,6 +443,7 @@ async function readBoundedWebResponse(
           await reader.cancel();
           const keep = maxBytes - (total - value.byteLength);
           if (keep > 0) chunks.push(value.subarray(0, keep));
+          truncated = true;
           break;
         }
         chunks.push(value);
@@ -457,7 +461,7 @@ async function readBoundedWebResponse(
   } finally {
     reader.releaseLock();
   }
-  return Buffer.concat(chunks).toString("utf8");
+  return { text: Buffer.concat(chunks).toString("utf8"), truncated };
 }
 
 /** How many times `maxBytes` a compressed body may unpack to; only its first `maxBytes` are kept. */
@@ -481,8 +485,8 @@ function decoded(body: Buffer, contentType: string | null): string {
 }
 
 /**
- * The body as served, unpacked. Some servers compress it without being asked, and archived copies keep
- * the compression they were saved with. A body cut at `maxBytes` still yields its beginning.
+ * The body as served, unpacked, however long. Some servers compress it without being asked, and archived
+ * copies keep the compression they were saved with. A body cut at `maxBytes` still yields its beginning.
  */
 function unpacked(body: Buffer, encoding: string | null, maxBytes: number, urlHref: string): Buffer {
   const name = (encoding ?? "").trim().toLowerCase();
@@ -491,13 +495,10 @@ function unpacked(body: Buffer, encoding: string | null, maxBytes: number, urlHr
   try {
     if (name === "gzip" || name === "x-gzip" || name === "deflate") {
       const inflate = name === "deflate" ? inflateSync : gunzipSync;
-      return inflate(body, { ...limits, finishFlush: constants.Z_SYNC_FLUSH }).subarray(0, maxBytes);
+      return inflate(body, { ...limits, finishFlush: constants.Z_SYNC_FLUSH });
     }
     if (name === "br") {
-      return brotliDecompressSync(body, {
-        ...limits,
-        finishFlush: constants.BROTLI_OPERATION_FLUSH,
-      }).subarray(0, maxBytes);
+      return brotliDecompressSync(body, { ...limits, finishFlush: constants.BROTLI_OPERATION_FLUSH });
     }
   } catch (error) {
     const tooLarge = (error as NodeJS.ErrnoException).code === "ERR_BUFFER_TOO_LARGE";
@@ -518,7 +519,7 @@ function pinnedNodeRequest(
     deadline: number;
     maxBytes: number;
   },
-): Promise<{ status: number; headers: Headers; text: string }> {
+): Promise<Pick<SafeFetchResponse, "status" | "headers" | "text" | "truncated">> {
   return new Promise((resolve, reject) => {
     const remainingMs = options.deadline - Date.now();
     if (remainingMs <= 0) {
@@ -582,7 +583,7 @@ function pinnedNodeRequest(
             res.on("error", () => {});
             res.destroy();
             req.destroy();
-            resolve({ status, headers, text: "" });
+            resolve({ status, headers, text: "", truncated: false });
           }
           return;
         }
@@ -595,10 +596,10 @@ function pinnedNodeRequest(
           try {
             const encoding = headers.get("content-encoding");
             const body = unpacked(Buffer.concat(chunks), encoding, options.maxBytes, url.href);
-            const text = decoded(body, headers.get("content-type"));
+            const text = decoded(body.subarray(0, options.maxBytes), headers.get("content-type"));
             settled = true;
             clearTimeout(timer);
-            resolve({ status, headers, text });
+            resolve({ status, headers, text, truncated: truncated || body.byteLength > options.maxBytes });
           } catch (error) {
             fail(error as SafeFetchError);
           }
@@ -679,6 +680,7 @@ export async function safeFetch(
     let status: number;
     let headers: Headers;
     let text: string;
+    let truncated = false;
 
     if (options.fetchImpl) {
       const controller = new AbortController();
@@ -697,7 +699,7 @@ export async function safeFetch(
           void response.body?.cancel().catch(() => {});
           text = "";
         } else {
-          text = await readBoundedWebResponse(response, maxBytes, deadline, currentUrl.href);
+          ({ text, truncated } = await readBoundedWebResponse(response, maxBytes, deadline, currentUrl.href));
         }
       } catch (error) {
         if (error instanceof SafeFetchError) throw error;
@@ -718,9 +720,7 @@ export async function safeFetch(
         deadline,
         maxBytes,
       });
-      status = res.status;
-      headers = res.headers;
-      text = res.text;
+      ({ status, headers, text, truncated } = res);
     }
 
     if (status >= 300 && status < 400) {
@@ -747,6 +747,7 @@ export async function safeFetch(
       url: currentUrl.href,
       headers,
       text,
+      truncated,
       redirectChain,
     };
   }

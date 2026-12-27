@@ -8,7 +8,7 @@ Verify a private playbook against its original sources
 
 Check a saved private Quiet Winners playbook against its original source pages. A `proven` playbook gets its shareable `url` only here. Spends no credits. `action` says what to do, in this order:
 - `inspect` with `private_playbook_id`, or `private_playbook_ids` for all entries of one article: fetches every public source and looks up each quote word for word on the page it cites. `reviews` has, for each, the draft, a `review_token`, page overviews with matched excerpts, and the quotes that did not match with the closest passage on the page. The 9 review questions, short project briefs, and a `submit_template` to fill in come once. While it answers `fetching`, call it again right away.
-- `read_source` with `private_playbook_id`, `source_ref` and `page` (about 30,000 characters each) or `query`: reads a source in full. Do this for official platform, store, or card rules before answering `q5`, and for any source flagged `possible_unreadable_page`.
+- `read_source` with `private_playbook_id`, `source_ref` and `page` (about 30,000 characters each) or `query`: reads a source page by page, or finds words in it. Do this for official platform, store, or card rules before answering `q5`, and for any source flagged `possible_unreadable_page`. Of a very long source the server reads only the beginning: `detail` says how much that was.
 - `submit` with `private_playbook_id`, its `review_token` and the answers to all 9 questions (`checks`). Also takes `accept_closest` (unmatched quotes to replace with that passage), `unreadable_sources` (only pages with no match that you confirmed cannot be read), and fixes in place (`title`, `summary`, `applies_to`, `patch`, `my_notes`), which leave `base_version`, `version_label`, and `content.history` as they are.
 
 Once every quote on a readable page matches word for word, the playbook is marked verified and its `url` comes back. If the playbook changed after `inspect`, `submit` fails with `PRIVATE_PLAYBOOK_VERSION_CONFLICT`: call `inspect` again.
@@ -17,7 +17,7 @@ Once every quote on a readable page matches word for word, the playbook is marke
 
 Check a saved private Quiet Winners playbook (`local_pb_<slug>`) on this self-hosted server against its original source pages. A `proven` playbook gets its viewer `url` only here. Spends no credits. `action` says what to do, in this order:
 - `inspect` with `private_playbook_id`, or `private_playbook_ids` for all entries of one article: fetches every public source and looks up each quote word for word on the page it cites. `reviews` has, for each, the draft, a `review_token`, page overviews with matched excerpts, and the quotes that did not match with the closest passage on the page. The 9 review questions, short briefs of local projects, and a `submit_template` to fill in come once. While it answers `fetching`, call it again right away.
-- `read_source` with `private_playbook_id`, `source_ref` and `page` (about 30,000 characters each) or `query`: reads a source in full. Do this for official platform, store, or card rules before answering `q5`, and for any source flagged `possible_unreadable_page`.
+- `read_source` with `private_playbook_id`, `source_ref` and `page` (about 30,000 characters each) or `query`: reads a source page by page, or finds words in it. Do this for official platform, store, or card rules before answering `q5`, and for any source flagged `possible_unreadable_page`. Of a very long source the server reads only the beginning: `detail` says how much that was.
 - `submit` with `private_playbook_id`, its `review_token` and the answers to all 9 questions (`checks`). Also takes `accept_closest` (unmatched quotes to replace with that passage), `unreadable_sources` (only pages with no match that you confirmed cannot be read), and fixes in place (`title`, `summary`, `applies_to`, `patch`, `my_notes`), which leave `base_version`, `version_label`, and `content.history` as they are.
 
 Once every quote on a readable page matches word for word, the playbook is marked verified and its `url` comes back. If the playbook changed after `inspect`, `submit` fails with `PRIVATE_PLAYBOOK_VERSION_CONFLICT`: call `inspect` again.
@@ -42,11 +42,11 @@ Source citation id (such as R1) to read when `action` is `read_source`.
 
 ### page
 
-1-based page number for `action` `read_source` (each page holds up to about 30,000 characters of sequential source text). Defaults to 1.
+1-based page number for `action` `read_source`, up to the `total_pages` of that source (each page holds up to about 30,000 characters of sequential source text). Defaults to 1.
 
 ### query
 
-Optional plain-text search phrase for `action` `read_source` to return matching paragraphs from that fetched source.
+Optional plain-text search phrase for `action` `read_source` to return matching paragraphs from what the server read of that source.
 
 ### review_token
 

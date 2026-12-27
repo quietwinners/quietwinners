@@ -65,8 +65,12 @@ describe("compressed bodies", () => {
         res.end(req.url === "/gzip" ? gzipSync(long) : long);
       },
       async (base) => {
-        for (const kind of ["plain", "gzip"])
-          assert.equal((await open(`${base}/${kind}`, { maxBytes: 100_000 })).text, long.slice(0, 100_000), kind);
+        for (const kind of ["plain", "gzip"]) {
+          const cut = await open(`${base}/${kind}`, { maxBytes: 100_000 });
+          assert.equal(cut.text, long.slice(0, 100_000), kind);
+          assert.equal(cut.truncated, true, `${kind}: a page cut short says so`);
+          assert.equal((await open(`${base}/${kind}`, { maxBytes: long.length })).truncated, false, kind);
+        }
       },
     );
   });

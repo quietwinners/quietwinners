@@ -545,6 +545,98 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     assert.deepEqual(validatePlaybookReviewChecks(filledIn, checkOptions).issues, []);
   });
 
+  test("says how much of a source was read when the server stopped before its end, and that a page past the last one is not there", () => {
+    const source = samplePlaybookContent().sources[0];
+    const whole = Array.from({ length: 1_200 }, (_, i) => `Clause ${i}. ${"Terms a reader has to know. ".repeat(18)}${i % 1_000 === 40 ? "Refunds" : ""}`).join("\n\n");
+    const text = whole.slice(0, 250_000);
+    const page = (over = {}) => ({
+      url: source.url,
+      normalizedUrl: normalizeSourceFetchUrl(source.url),
+      finalUrl: source.url,
+      status: "ok",
+      title: "License agreement",
+      text,
+      unreadChars: whole.length - text.length,
+      detail: null,
+      fetchedAt: "2026-12-27T00:00:00.000Z",
+      ...over,
+    });
+    const inspectRow = (fetched, quotes, maxResponseChars) => {
+      const content = samplePlaybookContent({ why_it_works: [], why_it_works_quotes: [], proof: [{ subject: "Example Store", outcome: "reference", takeaway: "It says so.", quotes: quotes.map((q) => ({ ref: "R1", text: q })) }] });
+      const pages = new Map([[fetched.normalizedUrl, fetched]]);
+      const quoteReport = verifyPlaybookQuotesAgainstPages(content, pages);
+      const payload = buildBoundedInspectPayload({
+        storage: "local",
+        privatePlaybookId: "local_pb_terms",
+        reviewToken: "rev_v1_abcdef123456_0011223344556677",
+        playbook: { private_playbook_id: "local_pb_terms", title: "Terms", summary: "Summary.", base_version: 1, version_label: "1.0", content },
+        projects: [],
+        sources: [source],
+        pagesByNormalizedUrl: pages,
+        quoteReport,
+        maxResponseChars,
+      });
+      return { row: payload.sources[0], quoteReport };
+    };
+
+    const readOnly = `The server read only the first 250000 of the ${whole.length} characters of this source: no page or query here reaches the rest.`;
+    const { row } = inspectRow(page(), ["Clause 3. Terms a reader has to know."]);
+    assert.ok(row.total_pages > 1);
+    assert.ok(row.detail.endsWith(readOnly), row.detail);
+    assert.doesNotMatch(row.detail, /the full page/);
+
+    // Every page inspect counts is there, and together they hold all that was read.
+    const pages = Array.from({ length: row.total_pages }, (_, i) => paginateSourcePage(source, page(), { page: i + 1 }));
+    assert.deepEqual(pages.map((p) => [p.page, p.total_pages]), pages.map((_, i) => [i + 1, row.total_pages]));
+    for (const p of pages) assert.ok(p.content.length > 0 && p.truncated && p.detail.endsWith(readOnly), p.detail);
+    assert.equal(pages.map((p) => p.content).join("").replace(/\s/g, ""), text.replace(/\s/g, ""));
+
+    // Past the last page there is nothing, and the reply says that instead of giving the last page again.
+    for (const n of [row.total_pages + 1, 22]) {
+      const none = paginateSourcePage(source, page(), { page: n });
+      assert.equal(none.content, null);
+      assert.equal(none.page, n);
+      assert.equal(none.total_pages, row.total_pages);
+      assert.equal(none.detail, `There is no page ${n}: this source has ${row.total_pages} page(s). ${readOnly}`);
+    }
+
+    // A search covers what was read, and says so with or without a match.
+    const searched = `Only the first 250000 of the ${whole.length} characters of this source were searched:`;
+    const missed = paginateSourcePage(source, page(), { query: "Clause 1100." });
+    assert.equal(missed.query_matches, 0);
+    assert.equal(missed.truncated, true);
+    assert.equal(missed.detail, `No paragraphs matched query "Clause 1100.". ${searched} the words may stand in the rest, which the server did not read.`);
+    const hit = paginateSourcePage(source, page(), { query: "refunds" });
+    assert.equal(hit.query_matches, 1);
+    assert.equal(hit.detail, `${searched} there may be more in the rest, which the server did not read.`);
+    assert.match(paginateSourcePage(source, page(), { query: "refunds", page: 2 }).detail, /^There is no page 2: what matched query "refunds" takes 1 page\(s\)\./);
+
+    // A quote from the part nobody read is not told off as made up.
+    const { quoteReport, row: unmatchedRow } = inspectRow(page(), ["Clause 3. Terms a reader has to know.", "Zebra crossings need a separate licence."]);
+    assert.equal(quoteReport.unmatched_quotes.length, 1);
+    assert.match(quoteReport.unmatched_quotes[0].detail, new RegExp(`in what the server read for R1: the first 250000 of the ${whole.length} characters of this source\\. If your task gives these words from the rest,`));
+    assert.equal(unmatchedRow.possible_unreadable_page, undefined);
+    const { quoteReport: near } = inspectRow(page(), ["Clause 3. Terms every reader has to know."]);
+    assert.match(near.unmatched_quotes[0].detail, /so the words you sent may stand in the rest\. If closest\.text is the passage you meant/);
+
+    // The short form of a reply that has no room left still says it.
+    assert.ok(inspectRow(page(), ["Clause 3. Terms a reader has to know."], 8_000).row.detail.includes(readOnly));
+
+    // How much follows is not always known; and a short beginning is still only the beginning.
+    const cutPage = page({ text: "Clause 0. Terms a reader has to know.", unreadChars: null });
+    const unknown = "The server read only the first 37 characters of this source: no page or query here reaches the rest.";
+    assert.deepEqual(
+      [paginateSourcePage(source, cutPage), inspectRow(cutPage, ["Clause 0. Terms a reader has to know."]).row].map((r) => [r.truncated, r.detail]),
+      [[true, unknown], [true, unknown]],
+    );
+
+    // A source read to its end says nothing of the kind.
+    const { unreadChars: _unread, ...full } = page();
+    for (const reply of [inspectRow(full, ["Clause 3. Terms a reader has to know."]).row, paginateSourcePage(source, full, { page: 2 }), paginateSourcePage(source, full, { query: "Clause 1100." })])
+      assert.doesNotMatch(reply.detail, /read only|were searched/);
+    assert.equal(paginateSourcePage(source, { ...full, text: "One short page." }, { page: 2 }).detail, "There is no page 2: this source has 1 page(s).");
+  });
+
   test("classifies dns_failed as source_unfetchable (not bad_source_url) and allows reviewer unreadable_sources ONLY for zero-match pages", () => {
     const content = samplePlaybookContent({
       sources: [
@@ -889,6 +981,10 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
       const site = readFileSync(resolve(REPO_ROOT, `tools/text/${tool}.md`), "utf8").split(/\n(?=### )/).find((part) => /^### \S*proof\[\]\.site\n/.test(part));
       assert.match(site ?? "", /leave it out.*Right: example-ski\.com.*Wrong: example-focus\.com, guessed from the name/is, tool);
     }
+    // A source the server read only in part is checked like one it could not fetch, for the part that is missing.
+    for (const text of [PLAYBOOK_REVIEW_CHECKLIST.method.join(" "), reviewerBriefMd, reviewerAgentMd])
+      assert.match(text, /could not be fetched.*detail`? says the server read only the beginning, check what is missing against.*raw source excerpts.*say in the `?note`? what you could not read/);
+    assert.match(readFileSync(resolve(REPO_ROOT, "tools/text/verify_my_playbook.md"), "utf8"), /Of a very long source the server reads only the beginning: `detail` says how much that was\./);
     // Which products a tactic suits is a judgment (q1): it stays though no source says it, unless it goes against
     // one, and gains what is plainly missing, but never a line for the sake of having one.
     assert.match(promptOf("q1"), /best_for and skip_if are a judgment, not evidence.*never take a point out or weaken it because no source says it.*go against the source or a case.*as something a product did.*plainly turns around.*Add it.*Take out a line that would fit any playbook or only turns best_for around, and add none/i);

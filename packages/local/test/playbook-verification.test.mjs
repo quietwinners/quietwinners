@@ -1195,6 +1195,49 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
     }
   });
 
+  it("tells the reviewer when a page is longer than the server reads, and gives no page it does not have", async () => {
+    const clauses = Array.from({ length: 900 }, (_, i) => `<p>Clause ${i}. ${"Terms a reader has to know. ".repeat(12)}</p>`);
+    const html = `<html><head><title>License agreement</title></head><body>${clauses.join("")}</body></html>`;
+    const tmpDir = makeTempDir("qw-verify-long-");
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir: join(tmpDir, "playbooks"),
+      viewerOrigin: "http://127.0.0.1:3478",
+      fetchOptions: { fetchImpl: async () => makeHtmlResponse(html), allowPrivateHosts: true, maxBytes: 100_000 },
+    });
+    try {
+      const quotes = [{ ref: "R1", text: "Clause 3. Terms a reader has to know." }];
+      const created = await callChecked(rt.dispatch, "save_my_playbook", {
+        action: "create",
+        title: "Read the whole agreement before you ship",
+        summary: "Read the whole agreement before you ship.",
+        content: makeActivePlaybookContent({
+          why_it_works: ["The agreement says so."],
+          why_it_works_quotes: quotes,
+          proof: [{ subject: "Example Store", outcome: "positive", takeaway: "The agreement says so.", quotes }],
+          sources: [{ ref: "R1", title: "License agreement", author: "Example Store", publisher: "Example Store", url: "https://203.0.113.21/agreement", origin: "author_claim", published_at: "2026-11-01", verified_at: "2026-12-20" }],
+        }),
+      });
+      const id = created.value.private_playbook_id;
+      const row = (await callChecked(rt.dispatch, "verify_my_playbook", { action: "inspect", private_playbook_id: id })).value.reviews[0].sources[0];
+      const read = async (args) => (await callChecked(rt.dispatch, "verify_my_playbook", { action: "read_source", private_playbook_id: id, source_ref: "R1", ...args })).value.source;
+      const note = `The server read only the first ${row.total_chars} characters of this source: no page or query here reaches the rest.`;
+      assert.ok(row.detail.endsWith(note), row.detail);
+      const last = await read({ page: row.total_pages });
+      assert.equal(last.page, row.total_pages);
+      assert.ok(last.content.length > 0 && last.detail.endsWith(note), last.detail);
+      const past = await read({ page: row.total_pages + 1 });
+      assert.equal(past.content, null);
+      assert.equal(past.detail, `There is no page ${row.total_pages + 1}: this source has ${row.total_pages} page(s). ${note}`);
+      const missed = await read({ query: "Clause 899." });
+      assert.equal(missed.query_matches, 0);
+      assert.match(missed.detail, /Only the first \d+ characters of this source were searched: the words may stand in the rest/);
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
   it("preserves inline punctuation, table cells without pipes, <template>/<noscript> text, and reviewer unreadable_sources for zero-match JS shells", async () => {
     const html = `<html><head><title>Checkout Guide</title></head><body>
       <h2>Heading</h2>
