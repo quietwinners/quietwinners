@@ -114,6 +114,7 @@ Judge edge cases by the reason a rule gives, not by its wording.
 - Why: Readers want the site, not an investigator's work log.
 - Bad: "We were stopped by a signup wall before seeing export pricing, and our sample of the top 30 forum threads detected 17 refund complaints [e19]."
 - Good: "Export pricing appears only after account creation [e18]. Public forum threads mention at least 17 refund complaints [e19]."
+- Bad: "There is no public pricing page: /pricing and /plans both return 404 [e6]." Good: "No page names a fixed price: the FAQ says it depends on the number of labels and the country, and buyers see the amount at checkout [e6]." Readers want to know where the price is written, how it is set and when a buyer sees it, not which addresses fail to open.
 - Bad: "The app is free (`hasInAppPurchases` is false) [e9]." Good: "The app is free and sells nothing inside it [e9]."
 - Bad: "It has nine templates, correcting an earlier count of seven [e29]." Good: "It has nine templates [e29]."
 

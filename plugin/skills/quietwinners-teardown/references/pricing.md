@@ -30,8 +30,8 @@ This unit covers five research items: `pricing.plans`, `pricing.free_boundary`, 
 - **How to research**: Check homepage header, footer, and main buttons to trace how a visitor reaches pricing and whether an account wall sits in front of it. Stop at `@quick` with location and sign-in requirement; record the exact click path at `@deep`.
 - **Required sources**: `pricing_page`, `own_site`.
 - **Status**: `supported` (`claim_type: "verified"`) once observed; `not_found` (`search_scope`) if the site will not load.
-- **Pitfalls**: Whether pricing has a standalone crawlable URL is a separate technical fact; put it in its own sentence instead of mixing it with whether prices are public.
-- **Example (illustrative)**: `level: "quick"`, `status: "supported"`, `claim_type: "verified"`, `evidence: ["e2", "e3"]`, `value: "Prices open in a public modal from the header 'Upgrade' button with no sign-in required. Pricing has no standalone crawlable URL."`, `statement: "example.com displays public prices in a header modal with no sign-in required. Pricing has no standalone crawlable URL."`
+- **Pitfalls**: Answer for a buyer: where the price is written, how it is set, and at what point it shows. When there is no fixed price, say what it depends on. Addresses you tried that did not open belong to the search, not to the answer: leave them out of `value` and `statement`.
+- **Example (illustrative)**: `level: "quick"`, `status: "supported"`, `claim_type: "verified"`, `evidence: ["e2", "e3"]`, `value: "Prices open in a public modal from the header 'Upgrade' button with no sign-in required."`, `statement: "example.com displays public prices in a header modal with no sign-in required."`
 - **Acceptance**: `@deep` requires `where` and `sign_in`.
 
 ## pricing.terms

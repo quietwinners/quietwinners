@@ -105,6 +105,23 @@ for (const [name, mutate, pattern] of [
   });
 }
 
+test('the answer on where prices show is about the buyer, not about addresses that fail to open', () => {
+  const failed = /\b404\b|\bURL\b|(?:^|\s)\/(?:pricing|plans)\b/;
+  const method = read(ROOT, `${TEARDOWN}/references/pricing.md`).split('\n## pricing.visibility\n')[1].split('\n## ')[0];
+  const line = (label) => method.split('\n').find((l) => l.startsWith(`- **${label}`)) ?? '';
+  // Agents copy the example, so it carries no address, and the pitfalls say where a failed one belongs.
+  assert.match(line('Example'), /statement: "/);
+  assert.doesNotMatch(line('Example'), failed);
+  assert.match(line('Pitfalls'), /did not open belong to the search, not to the answer/);
+
+  // The writing rules show the same answer wrong and right.
+  const rule = read(ROOT, `${TEARDOWN}/references/writing.md`).split('\n### 3. ')[1].split('\n### ')[0];
+  const [, bad, good] = rule.match(/^- Bad: "(There is no public pricing page[^"]*)" Good: "([^"]*)"/m) ?? [];
+  assert.match(bad ?? '', failed);
+  assert.match(good ?? '', /price/);
+  assert.doesNotMatch(good, failed);
+});
+
 test('parameter names that look like tool names are allowed', () => {
   const dir = copy();
   edit(dir, 'plugin/skills/quietwinners-board/SKILL.md', (s) => `${s}\nKeep \`plan_id\` and \`plan_token\` apart, and set \`search_scope\`.\n`);
