@@ -740,8 +740,8 @@ export function hostEffortMinutes(input: HostEffortInput): { low: number; high: 
     baseLow = 12;
     baseHigh = 22;
   } else if (input.mode === "find-a-direction") {
-    baseLow = 6;
-    baseHigh = 12;
+    baseLow = 7;
+    baseHigh = 14;
   } else if (input.mode === "quick") {
     baseLow = 3;
     baseHigh = 6;

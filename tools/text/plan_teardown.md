@@ -44,7 +44,7 @@ Examples:
 
 ### mode
 
-Teardown preset: `full` (default; all units at `deep`, six chapters, and scorecard), `find-a-direction` (one-page summary plus deep work on voices, acquisition, revenue claims, rivals, entry angles, and build cost), or `quick` (one-page summary with `quick` answers only, lowest cost). Passing only `focus` scopes strictly to those angles without `one_pager` or automatic screenshots. Never combine `quick` with `focus`. Left out for a site with an `unfinished` teardown, the scope is that one's.
+Teardown preset: `full` (default; all units at `deep`, six chapters, and scorecard), `find-a-direction` (one-page summary and scorecard, plus deep work on voices, acquisition, revenue claims, rivals, entry angles, and build cost), or `quick` (one-page summary with `quick` answers only, lowest cost). Passing only `focus` scopes strictly to those angles without `one_pager` or automatic screenshots. Never combine `quick` with `focus`. Left out for a site with an `unfinished` teardown, the scope is that one's.
 
 ### focus
 

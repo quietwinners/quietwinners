@@ -30,7 +30,7 @@ Required to save. `headline` is the report's title, `intro` stands under it, and
 
 ### Words for key facts and scores (`cover_lines`, `score_basis`)
 
-The report opens with key facts and, in `full`, the scorecard. Findings hold research shorthand, so you supply the words, in `language`:
+The report opens with key facts and, except in `quick`, the scorecard; each score basis also heads its chapter. Findings hold research shorthand, so you supply the words, in `language`:
 
 | Field | What it says | Source research item |
 |---|---|---|

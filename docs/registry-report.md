@@ -82,7 +82,7 @@ Counts are after adding every prerequisite. "Agent" questions are answered by th
 | capability:what-it-depends-on | 13 | 7 | 6 | 0 | yes | 6 |  |  |
 | capability:how-it-converts | 12 | 6 | 6 | 0 | yes | 5 |  |  |
 | preset:quick | 24 | 12 | 9 | 3 | yes | 13 | none | 24 |
-| preset:find-a-direction | 58 | 35 | 20 | 3 | yes | 27 | free | 62 |
+| preset:find-a-direction | 67 | 43 | 21 | 3 | yes | 29 | free | 71 |
 | preset:due-diligence | 49 | 28 | 18 | 3 | yes | 20 | free | 53 |
 | preset:full | 101 | 70 | 27 | 4 | yes | 33 | free | 105 |
 | view:one-pager | 24 | 12 | 9 | 3 | yes | 13 |  |  |

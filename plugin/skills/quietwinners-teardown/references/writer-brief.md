@@ -4,7 +4,7 @@ For the main agent: fill every `{placeholder}` once all research and judgments a
 
 - Set `{writing_method_path}` to the absolute path of [writing.md](writing.md) in the installed skill directory.
 - Generate a fresh `{idempotency_key}` (8-64 chars) per draft.
-- Set `{views}` by `mode` (`focus`-only plans close via `confirm_teardown_plan` `complete` instead): `one-pager` for `quick`; `one-pager`, `chapter-demand`, `chapter-growth`, `chapter-entry`, `chapter-playbook`, `chapter-build` (plus chapters expanded by `focus`) for `find-a-direction`; and `one-pager`, all six `chapter-*` views, and `scorecard` for `full`.
+- Set `{views}` by `mode` (`focus`-only plans close via `confirm_teardown_plan` `complete` instead): `one-pager` for `quick`; `one-pager`, `chapter-demand`, `chapter-growth`, `chapter-entry`, `chapter-playbook`, `chapter-build` (plus chapters expanded by `focus`), and `scorecard` for `find-a-direction`; and `one-pager`, all six `chapter-*` views, and `scorecard` for `full`.
 - Set `{screenshots}` to the evidence ID of each image you sent from the hands-on test and what it shows (`e31` finished label, `e33` upgrade box), or to `none`. When the home or pricing page shows nudity or sexual content, add `leave out product-panel`: the server captured both pages, and the writer cannot see what is in a picture.
 - Set `{draft_id}` to `none`, or, when an earlier writer began this report, to the last `draft_id` it gave.
 - If the writer hands back open research items instead of a link, answer the ones you can and dispatch it again with the same `{idempotency_key}` (checks do not use it up) and the `draft_id` it gave, or tell it to save without them.
@@ -60,7 +60,7 @@ When your assignment names a draft to go on with, another writer began this repo
 Draft `one_pager`, `cover_lines`, `timeline` (when `overview` is in scope), and in-scope chapters directly in `{language}` around the locked figures per `writing.md`.
 
 - Start with `one_pager`: keep to the lengths in `writing.md`. Add it alone first (`draft_id` and `one_pager`) and clear its length errors.
-- What goes in, by mode: `quick` takes `one_pager` and `cover_lines` only. `find-a-direction` adds the chapters in your views, deeply researched, with only sections backed by real conclusions. `full` takes all six chapters, the `timeline`, and `include_scorecard` `true` with `score_basis`.
+- What goes in, by mode: `quick` takes `one_pager` and `cover_lines` only. `find-a-direction` adds the chapters in your views, deeply researched, with only sections backed by real conclusions. `full` takes all six chapters and the `timeline`. Both take `include_scorecard` `true` with `score_basis`.
 - Word the key facts in `cover_lines`, and add `timeline` for `full` and whenever `overview` is written.
 - Lead into every figure and give each chapter its analysis, both as `writing.md` shows: facts in a row are not a report.
 - Cite every factual sentence, double-check every number in prose and `text` cells against site research before saving, and never add facts outside it.

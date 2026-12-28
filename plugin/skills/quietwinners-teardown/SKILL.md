@@ -14,7 +14,7 @@ Tool descriptions, `next` hints, and error messages explain how each call works 
 ## Pick the scope
 
 - Default ("tear down example.com", general breakdown): leave `mode` out. That is `full` (all six chapters, five-dimension scorecard, and hands-on testing when a browser is available), or, when a teardown of this site is not finished, the scope of that one.
-- Entry angle or "should I build something like this?": `find-a-direction`.
+- Entry angle or "should I build something like this?": `find-a-direction` (the same scorecard, but no chapter on product and team and no hands-on testing).
 - Fast check on whether a site is worth deeper work: `quick`.
 - Specific question(s): `focus` (takes multiple ids). Answers go in chat.
 

@@ -122,6 +122,21 @@ test('the answer on where prices show is about the buyer, not about addresses th
   assert.doesNotMatch(good, failed);
 });
 
+test('the brief for the writer asks for a scorecard in every mode whose plan has scores', () => {
+  const { presets } = JSON.parse(read(ROOT, 'contract/snapshots.json'));
+  const brief = read(ROOT, `${TEARDOWN}/references/writer-brief.md`);
+  const views = brief.split('\n').find((l) => l.startsWith('- Set `{views}` by `mode`'));
+  const taken = brief.split('\n').find((l) => l.startsWith('- What goes in, by mode'));
+  for (const [mode, { offered, closure }] of Object.entries(presets)) {
+    if (!offered) continue;
+    // Each list of views ends in the mode it is for
+    const list = views.slice(0, views.indexOf(`for \`${mode}\``)).split('for `').at(-1);
+    const scored = Object.keys(closure).some((id) => id.startsWith('scores.'));
+    assert.equal(list.includes('`scorecard`'), scored, `${mode}: ${list}`);
+  }
+  assert.match(taken, /`find-a-direction`.*`full`.*Both take `include_scorecard` `true` with `score_basis`/);
+});
+
 test('parameter names that look like tool names are allowed', () => {
   const dir = copy();
   edit(dir, 'plugin/skills/quietwinners-board/SKILL.md', (s) => `${s}\nKeep \`plan_id\` and \`plan_token\` apart, and set \`search_scope\`.\n`);

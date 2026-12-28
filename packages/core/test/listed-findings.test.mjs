@@ -7,8 +7,10 @@ import {
   handleMcpMessage,
   listedQuestions,
   mcpToolDefinition,
+  normalizeScope,
   okOutcome,
   resultText,
+  scopeRequirement,
   toolsListResult,
 } from "../dist/index.js";
 
@@ -80,6 +82,23 @@ test("a full report read view by view shows every finding, and few of them twice
   assert.equal(perView.reduce((sum, count) => sum + count, 0), 180);
   assert.equal(perView.at(-1), 5);
   assert.deepEqual(unread, []);
+});
+
+test("a direction has no chapter on the team, so its writer gets that research with the chapter that builds on it", () => {
+  const views = ["one-pager", ...CHAPTERS.filter((id) => id !== "chapter-overview"), "scorecard"];
+  const { scope } = normalizeScope(reg, { mode: "find-a-direction" });
+  const { required, background } = scopeRequirement(reg, scope, { browser: true, subagents: true });
+  const listed = listedQuestions(reg, views, [], "find-a-direction");
+  assert.deepEqual([...required.keys(), ...background.keys()].filter((id) => !listed.has(id)), []);
+
+  const playbook = (mode) => listedQuestions(reg, ["chapter-playbook"], [], mode);
+  for (const id of ["team.founders", "team.channels"]) {
+    assert.ok(playbook("find-a-direction").has(id), id);
+    // A full report writes them up in the chapter on the team
+    assert.equal(playbook("full").has(id), false, id);
+  }
+  // Research another chapter of the report writes up still stays there
+  assert.equal(playbook("find-a-direction").has("usage.voices"), false);
 });
 
 test("a view lists its own questions and the data behind them, and leaves other research to its chapter", () => {

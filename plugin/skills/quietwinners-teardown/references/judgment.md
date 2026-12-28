@@ -2,7 +2,7 @@
 
 Quotes stay word for word. Write finding statements and sub-item answers in English by default.
 
-This file defines the four host-run judgments evaluated after research finishes: `top_dependency.fact` and `build_time.estimate` (from `quick` onward), `direction_verdict.verdict` (from `find-a-direction` onward), and the five-dimension scorecard (`scores.demand`, `scores.growth`, `scores.entry`, `scores.playbook`, `scores.build` in `full`). Save every judgment via `record_findings` (`card` `judgments`). Stop at `@quick` once the main question is answered from recorded quick findings; at `@deep`, fill every listed sub-item with permanent site research evidence IDs.
+This file defines the four host-run judgments evaluated after research finishes: `top_dependency.fact` and `build_time.estimate` (from `quick` onward), `direction_verdict.verdict` (from `find-a-direction` onward), and the five-dimension scorecard (`scores.demand`, `scores.growth`, `scores.entry`, `scores.playbook`, `scores.build`: `@quick` in `find-a-direction`, `@deep` in `full`). Save every judgment via `record_findings` (`card` `judgments`). Stop at `@quick` once the main question is answered from recorded quick findings; at `@deep`, fill every listed sub-item with permanent site research evidence IDs.
 
 ## Contents
 
@@ -63,12 +63,16 @@ This file defines the four host-run judgments evaluated after research finishes:
 - **Always include `value`, `claim_type: "estimated"`, and `derivation`**: Every score carries `value` (`1`-`5`, `"undetermined"`, or `"not_applicable"` on `scores.playbook` only), `claim_type: "estimated"`, and `derivation` naming the prerequisite research items read and how the score follows. Cite permanent evidence IDs (`e<N>`) from those findings in `evidence` (and in `sub_items` `basis` at `@deep`; omit `sub_items` at `@quick`), never temporary `ref` IDs.
 - **Status pairing**: Pair `1`-`5` and `"not_applicable"` with **`status: "supported"`**; pair `"undetermined"` with **`status: "uncertain"`** (`derivation` naming what is missing). **Never use `status: "not_found"` or `status: "not_applicable"` on scores**: scorecards render from recorded `value` fields (`save_teardown_report` with `include_scorecard: true`), so missing evidence uses `value: "undetermined"` (`status: "uncertain"`), and an inapplicable playbook uses `value: "not_applicable"` (`status: "supported"`).
 - **Sentinels**: `"undetermined"` is not a low score; use it whenever key evidence is missing, checks failed, scope is unclear, or coverage is thin. Only `scores.playbook` allows `"not_applicable"`, and only when no evaluable playbook exists (unverified effect, unclear mechanics, or missing evidence all take `"undetermined"`).
+- **In `find-a-direction`** the same rubric applies to fewer answers: nothing on conversion, launch and pivots, funding, team size or hands-on tests, and only the main answer on the user's job, the core product and why now. What this scope never asks is not missing evidence in itself. Score what the recorded answers settle, and name in `derivation` what you went without. When the level turns on one of those, it is `"undetermined"`, never the higher of the two.
+  - Good: search pages have brought most visits for a year, and nobody looked at the checkout. `scores.growth` gets its number, scored on visits.
+  - Good: visits jumped in the month a well-known newsletter wrote about the site, and whose contact that was is unknown. `scores.playbook` is `"undetermined"`: a newcomer may or may not get the same mention.
+  - Bad: all five `"undetermined"`, because this scope is narrower than `full`.
 - **Fixed scope and time**: anchor every score to one product line, scenario, and time window; old facts do not become current just because you read them today.
 
 ## scores.demand
 
-- **What to answer**: Demand proof: is there solid evidence real users need and use it, and does usage hold up? (`@quick` and `@deep`; `full` uses `@deep`). `value`: `enum` `[1, 2, 3, 4, 5, "undetermined"]`. Deep `sub_items`: `basis`.
-- **Inputs and rubric**: Read `audience.*` and `usage.*`.
+- **What to answer**: Demand proof: is there solid evidence real users need and use it, and does usage hold up? (`@quick` in `find-a-direction`, `@deep` in `full`). `value`: `enum` `[1, 2, 3, 4, 5, "undetermined"]`. Deep `sub_items`: `basis`.
+- **Inputs and rubric**: Read `usage.*` and `audience.*` (`@quick`: `audience.job`).
   - `5` Sustained demand verified: repeat use across periods, repeat purchases, or ongoing core tasks across distinct users or reliable cohort data (subscriber counts or total revenue show payment happened, not repeat retention).
   - `4` Real demand verified: verifiable actual usage or transactions, persistence unverified.
   - `3` Early signals: independent trial feedback, concrete buying intent, or specific actions without verified usage/transactions.
@@ -82,8 +86,8 @@ This file defines the four host-run judgments evaluated after research finishes:
 
 ## scores.growth
 
-- **What to answer**: Growth proof: in a clear time window, which moves brought what acquisition result, and can the same method repeat? (`@quick` and `@deep`; `full` uses `@deep`). `value`: `enum` `[1, 2, 3, 4, 5, "undetermined"]`. Deep `sub_items`: `basis`.
-- **Inputs and rubric**: Read `traffic.visits`, `traffic.channels`, `traction.time`, `acquisition.*`, `conversion.*`, and `origin.*`.
+- **What to answer**: Growth proof: in a clear time window, which moves brought what acquisition result, and can the same method repeat? (`@quick` in `find-a-direction`, `@deep` in `full`). `value`: `enum` `[1, 2, 3, 4, 5, "undetermined"]`. Deep `sub_items`: `basis`.
+- **Inputs and rubric**: Read `traffic.visits`, `traffic.channels`, `traction.time`, `acquisition.*`, and (`@deep`) `conversion.*` and `origin.*`.
   - `5` Repeatable effect verified: same method steadily brought verifiable acquisition across multiple cycles/cohorts, main rival explanations checked.
   - `4` Mechanism effect verified: move, path, and result line up and can repeat; cross-cycle repeatability unverified.
   - `3` Partial proof: result signals with incomplete attribution, or one-off spike only.
@@ -97,8 +101,8 @@ This file defines the four host-run judgments evaluated after research finishes:
 
 ## scores.entry
 
-- **What to answer**: Room to enter: in a clear audience, scenario, geography, and window, is there a reachable opening with real demand for a newcomer? (`@quick` and `@deep`; `full` uses `@deep`). `value`: `enum` `[1, 2, 3, 4, 5, "undetermined"]`. Deep `sub_items`: `basis`.
-- **Inputs and rubric**: Read `rivals.*`, `category.*`, and (`@deep`) `direction_verdict.verdict`.
+- **What to answer**: Room to enter: in a clear audience, scenario, geography, and window, is there a reachable opening with real demand for a newcomer? (`@quick` in `find-a-direction`, `@deep` in `full`). `value`: `enum` `[1, 2, 3, 4, 5, "undetermined"]`. Deep `sub_items`: `basis`.
+- **Inputs and rubric**: Read `rivals.*`, `direction_verdict.verdict`, and `category.*` (`@quick`: `category.why_now`).
   - `5` Clear, reachable opening: unmet demand independently backed, current options have concrete flaws, buyers reachable, prerequisites obtainable.
   - `4` Clear gap: concrete audience/scenario/delivery gap with demand proof; some entry conditions still unverified.
   - `3` Enterable, edge unproven: no confirmed blocker and category demand exists, but no backed differentiation.
@@ -112,8 +116,8 @@ This file defines the four host-run judgments evaluated after research finishes:
 
 ## scores.playbook
 
-- **What to answer**: Playbook learnability: can a newcomer get what is needed to run the verified acquisition method in a similar niche, and does it still work? (`@quick` and `@deep`; `full` uses `@deep`). `value`: `enum` `[1, 2, 3, 4, 5, "undetermined", "not_applicable"]`. Deep `sub_items`: `basis`.
-- **Inputs and rubric**: Read `acquisition.*`, `team.*`, and `deps.*`.
+- **What to answer**: Playbook learnability: can a newcomer get what is needed to run the verified acquisition method in a similar niche, and does it still work? (`@quick` in `find-a-direction`, `@deep` in `full`). `value`: `enum` `[1, 2, 3, 4, 5, "undetermined", "not_applicable"]`. Deep `sub_items`: `basis`.
+- **Inputs and rubric**: Read `acquisition.*`, `deps.*`, and `team.*` (`@quick`: `team.unfair_edge` and the two answers it builds on).
   - `5` Directly learnable: clear core steps, widely obtainable prerequisites, no major blocker, no known adverse rule change since verification.
   - `4` Learnable with investment: transferable with clear budget, skills, content work, or ramp time; same rule-stability check.
   - `3` Partly transferable: some pieces usable, key parts need substitute resources or another wedge.
@@ -122,14 +126,14 @@ This file defines the four host-run judgments evaluated after research finishes:
   - `"not_applicable"`: no evaluable playbook exists (record with `status: "supported"`).
 - **Required sources**: `our_data`.
 - **Status**: See `Scorecard rules`: always include `value`, `claim_type: "estimated"`, and `derivation` (`1`-`5` and `"not_applicable"` use `supported`; `"undetermined"` uses `uncertain`).
-- **Pitfalls**: Cite both the playbook's latest check date (`acquisition.verified_at`) and dependent platform rules (`deps.rule_changes`) in `basis`. **If dependent rules changed after verification with no newer proof it still works, do not assign 4 or 5.** If acquisition effect is unverified, mechanics are unclear, or inputs are missing, score `"undetermined"` (`status: "uncertain"`), not `"not_applicable"`. Stopping acquisition today does not bar scoring a historical playbook; market room goes in `scores.entry`.
+- **Pitfalls**: Start from `team.unfair_edge`: steps anyone can follow do not make a playbook learnable when what the founder already had did the work. Bad: `4`, because anyone can post videos, for a launch that ran on the founder's 400,000 followers. Good: `2` for the same facts. Cite both the playbook's latest check date (`acquisition.verified_at`) and dependent platform rules (`deps.rule_changes`) in `basis` (`@quick`: in `derivation`). **If dependent rules changed after verification with no newer proof it still works, do not assign 4 or 5.** If acquisition effect is unverified, mechanics are unclear, or inputs are missing, score `"undetermined"` (`status: "uncertain"`), not `"not_applicable"`. Stopping acquisition today does not bar scoring a historical playbook; market room goes in `scores.entry`.
 - **Example (illustrative)**: `level: "deep"`, `status: "uncertain"`, `claim_type: "estimated"`, `evidence: ["e6", "e16"]`, `value: "undetermined"`, `sub_items: [{ "id": "basis", "status": "inferred", "answer": "Creator videos line up with the September jump, but the founder also bought ads that month and the ad library could not be read, so what worked is unknown.", "evidence": ["e6", "e16"] }]`, `derivation: "From acquisition.content, traction.time, and acquisition.paid_read: two moves share one jump and the paid side could not be read (source_failed), so neither can be called learnable."`, `statement: "scores.playbook is undetermined for example.com: videos and ads ran in the same month, and the ads could not be checked."`
 - **Acceptance**: Shared/scorecard rules; `value` in `[1, 2, 3, 4, 5, "undetermined", "not_applicable"]`; `@deep` requires `basis`.
 
 ## scores.build
 
-- **What to answer**: Ease of building: can **one person with an AI coding assistant**, using obtainable tech, content, and data, deliver the same core value? (`@quick` and `@deep`; `full` uses `@deep`). `value`: `enum` `[1, 2, 3, 4, 5, "undetermined"]`. Deep `sub_items`: `basis`.
-- **Inputs and rubric**: Read `build.*`, `product.*`, (`@deep`) `build_time.estimate`, and `hands_on.core_flow` when available.
+- **What to answer**: Ease of building: can **one person with an AI coding assistant**, using obtainable tech, content, and data, deliver the same core value? (`@quick` in `find-a-direction`, `@deep` in `full`). `value`: `enum` `[1, 2, 3, 4, 5, "undetermined"]`. Deep `sub_items`: `basis`.
+- **Inputs and rubric**: Read `build.*`, `build_time.estimate`, `product.*` (`@quick`: `product.core`), and `hands_on.core_flow` when available.
   - `5` Assemblable with off-the-shelf tools and AI coding.
   - `4` Needs modest custom code or content work.
   - `3` Real technical or content hurdles (complex integrations, specialist content, data pipelines, accuracy review).

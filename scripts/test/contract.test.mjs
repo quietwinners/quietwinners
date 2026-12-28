@@ -788,6 +788,33 @@ test('the snapshots give quick the same closure as the one-page conclusion', () 
   assert.equal(snap.presets['build-one'], undefined);
 });
 
+test('a direction is scored on what it researches anyway, plus the head start of the founders', () => {
+  const { presets } = json(join(ROOT, 'contract', 'snapshots.json'));
+  const direction = presets['find-a-direction'];
+  const scores = ['scores.demand', 'scores.growth', 'scores.entry', 'scores.playbook', 'scores.build'];
+  const levels = (closure, ids) => ids.map((id) => closure[id]);
+  assert.deepEqual(levels(direction.closure, scores), Array(5).fill('quick'));
+  // Whether a newcomer can get what the playbook runs on, and what that answer builds on
+  assert.equal(direction.closure['team.unfair_edge'], 'deep');
+  const team = Object.keys({ ...direction.closure, ...direction.context }).filter((id) => /^(team|team_data|social)\./.test(id));
+  assert.deepEqual(team.sort(), [
+    'social.founder_accounts', 'social.mentions', 'social.site_mentions',
+    'team.channels', 'team.founders', 'team.unfair_edge',
+  ]);
+  // The scores bring in nothing else: no browser test, conversion or history of the site, not even as background.
+  const units = new Set(Object.keys({ ...direction.closure, ...direction.context }).map((id) => id.split('.')[0]));
+  for (const unit of ['hands_on', 'conversion', 'origin', 'team_data']) assert.ok(!units.has(unit), unit);
+  for (const id of ['audience.motive', 'category.history', 'product.diff', 'pricing.terms']) assert.equal(direction.closure[id], undefined, id);
+
+  // A full teardown still scores on whole units, at deep.
+  assert.deepEqual(levels(presets.full.closure, scores), Array(5).fill('deep'));
+  for (const id of ['conversion.path', 'origin.pivots', 'team.shape', 'hands_on.core_flow', 'audience.motive', 'category.history'])
+    assert.equal(presets.full.closure[id], 'deep', id);
+  assert.equal(Object.keys(presets.full.closure).length, 101);
+  // A fast check has no scores.
+  assert.ok(!Object.keys(presets.quick.closure).some((id) => id.startsWith('scores.')));
+});
+
 test('a registry change without a rebuild fails the checks', () => {
   const dir = copyRepo();
   const path = join(dir, 'registry', 'registry.json');

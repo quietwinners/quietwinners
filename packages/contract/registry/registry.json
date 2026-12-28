@@ -3150,7 +3150,7 @@
     {
       "when": "scores.demand@quick",
       "needs": [
-        "audience.*@quick",
+        "audience.job@quick",
         "usage.*@quick"
       ]
     },
@@ -3167,8 +3167,6 @@
         "traffic.visits@quick",
         "traffic.channels@quick",
         "acquisition.*@quick",
-        "conversion.*@quick",
-        "origin.*@quick",
         "traction.time@quick"
       ]
     },
@@ -3184,22 +3182,22 @@
       "when": "scores.entry@quick",
       "needs": [
         "rivals.*@quick",
-        "category.*@quick"
+        "category.why_now@quick",
+        "direction_verdict.verdict@deep"
       ]
     },
     {
       "when": "scores.entry@deep",
       "needs": [
         "rivals.*@deep",
-        "category.*@deep",
-        "direction_verdict.verdict@deep"
+        "category.*@deep"
       ]
     },
     {
       "when": "scores.playbook@quick",
       "needs": [
         "acquisition.*@quick",
-        "team.*@quick",
+        "team.unfair_edge@quick",
         "deps.*@quick"
       ]
     },
@@ -3215,7 +3213,8 @@
       "when": "scores.build@quick",
       "needs": [
         "build.*@quick",
-        "product.*@quick"
+        "product.core@quick",
+        "build_time.estimate@quick"
       ]
     },
     {
@@ -3543,7 +3542,7 @@
       ]
     },
     {
-      "when": "scores.build@quick",
+      "when": "scores.build@deep",
       "uses": [
         "hands_on.core_flow@deep"
       ]
@@ -3953,7 +3952,9 @@
       ],
       "needs": [
         "direction_verdict.verdict@deep",
-        "category.why_now@quick"
+        "category.why_now@quick",
+        "team.unfair_edge@deep",
+        "scores.*@quick"
       ],
       "include": [
         "one-pager"

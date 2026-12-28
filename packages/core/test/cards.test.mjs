@@ -130,6 +130,46 @@ describe("cards by unit", () => {
     assert.ok(cards.filter((c) => c.runner === "subagent").length === 14);
   });
 
+  test("a direction is scored last, and its one new card runs beside the others", () => {
+    const { req, cards } = planned({ mode: "find-a-direction" });
+    const by = new Map(cards.map((c) => [c.card, c]));
+    // The founders first, then how many people they reach, then what that means for a newcomer
+    assert.deepEqual(by.get("team").questions, ["team.founders@quick", "team.channels@quick", "team.unfair_edge@deep"]);
+    assert.equal(by.get("team").step, 1);
+    assert.deepEqual(by.get("team").waitsFor, []);
+    const judgments = by.get("judgments");
+    assert.equal(judgments.step, Math.max(...cards.map((c) => c.step)));
+    for (const card of ["team", "usage", "acquisition", "rivals", "deps", "build", "directions"])
+      assert.ok(judgments.waitsFor.includes(card), card);
+    assert.deepEqual(judgments.questions.slice(-5), ["demand", "growth", "entry", "playbook", "build"].map((key) => `scores.${key}@quick`));
+    // Scoring how easy it is to build brings no browser test along
+    assert.equal(by.has("hands_on"), false);
+    assert.equal(req.handsOn, "not_in_scope");
+    // The scores take a little longer; the new card does not, since it runs beside longer ones
+    const minutes = (list) => hostEffortMinutes({ cards: list, mode: "find-a-direction" });
+    assert.deepEqual(minutes(cards), { low: 14, high: 30 });
+    assert.deepEqual(minutes(cards.filter((c) => c.card !== "team")), { low: 14, high: 30 });
+  });
+
+  test("a score of a direction waits for the answers its scope has, and goes stale when one changes", () => {
+    const { req } = planned({ mode: "find-a-direction" });
+    const required = asRecord(req.required);
+    const answers = [...req.required.keys()].filter((id) => !id.startsWith("scores."));
+    const ready = (findings) =>
+      readyJudgments(reg, { required, coverage: coverageOf(reg, findings, NOW), settledData: new Set() }).filter((ref) => ref.startsWith("scores."));
+    const all = answersTo(answers);
+    assert.equal(ready(all).length, 5);
+    assert.deepEqual(ready(all.filter((f) => f.question !== "team.unfair_edge")), ["demand", "growth", "entry", "build"].map((key) => `scores.${key}@quick`));
+
+    const score = finding("scores.playbook", { level: "quick", value: 2 });
+    score.extra = { input_versions: judgmentInputSignatures(reg, score, all, NOW) };
+    assert.deepEqual(outdatedJudgments(reg, [...all, score], NOW), []);
+    const revised = all.map((f) => (f.question === "team.unfair_edge" ? { ...f, version: 2 } : f));
+    assert.deepEqual(outdatedJudgments(reg, [...revised, score], NOW), [
+      { question: "scores.playbook", param: null, changed: ["team.unfair_edge"] },
+    ]);
+  });
+
   test("every open question is on exactly one card, after the questions of that card it builds on", () => {
     for (const input of [
       ...["quick", "find-a-direction", "full"].map((mode) => ({ mode })),

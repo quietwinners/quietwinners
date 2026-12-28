@@ -363,15 +363,22 @@ export function readableQuestions(reg: Registry, selected: ReadonlySet<string>):
 /** The scorecard lists its scores alone: each score comes with its own reasons. */
 const SCORES_ONLY_VIEW = "scorecard";
 
-/** Modes whose report has chapters, so that every view of the plan is read in turn. */
-const CHAPTER_MODES: ReadonlySet<string> = new Set(["find-a-direction", "full"]);
+/**
+ * Modes whose report has chapters, so that every view of the plan is read in turn, each with the
+ * chapters its report leaves out.
+ */
+const CHAPTERS_LEFT_OUT: Readonly<Record<string, readonly string[]>> = {
+  "find-a-direction": ["chapter-overview"],
+  full: [],
+};
 
 /**
  * Question ids whose findings are listed for some views and units of a plan; null lists everything.
  * A view lists its own questions and the data behind them. In a report with chapters, the research
  * its judgments build on is left to the chapter that writes it up, so reading view by view does not
- * repeat it. Anywhere else that research comes with the view: a quick teardown reads the one-page
- * view alone, and still has to say what the product is and costs.
+ * repeat it. Where the report has no such chapter, that research comes with the view: a quick teardown
+ * reads the one-page view alone, and still has to say what the product is and costs, and a direction
+ * has no chapter on the team, whose head start decides what a newcomer can copy.
  */
 export function listedQuestions(
   reg: Registry,
@@ -386,13 +393,16 @@ export function listedQuestions(
     reg,
     new Set(requirementOf(reg, units.map((id) => `${id}.*@deep`)).keys()),
   );
-  const byChapter = mode !== null && CHAPTER_MODES.has(mode);
+  const leftOut = mode === null ? undefined : CHAPTERS_LEFT_OUT[mode];
+  const noChapter = mergeRequirements(...(leftOut ?? []).map((id) => viewRequirement(reg, id)));
+  const writtenElsewhere = (id: string) =>
+    !!leftOut && !noChapter.has(id) && reg.questions.get(id)?.kind !== "data";
   for (const view of views) {
     const own = viewRequirement(reg, view);
     for (const id of own.keys()) out.add(id);
     if (view === SCORES_ONLY_VIEW) continue;
     for (const id of readableQuestions(reg, new Set(closeRequirement(reg, own).keys())))
-      if (!byChapter || reg.questions.get(id)?.kind === "data") out.add(id);
+      if (!writtenElsewhere(id)) out.add(id);
   }
   for (const id of questions) out.add(id);
   return out;
