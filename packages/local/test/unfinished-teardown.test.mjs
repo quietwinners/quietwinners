@@ -96,7 +96,7 @@ describe("a teardown that was left half done", () => {
     const { conversation, close, minutes } = folder();
     try {
       const first = conversation();
-      const quote = await first.plan({ mode: "find-a-direction" });
+      const quote = await first.plan({ focus: ["is-there-room"] });
       assert.equal("unfinished" in quote.value, false);
       assert.deepEqual(codes(quote.next), ["CONFIRM_FREE_PLAN"]);
       const { value: old } = await first.confirm(quote);
@@ -115,8 +115,8 @@ describe("a teardown that was left half done", () => {
       const second = conversation();
       const again = await second.plan();
       const { unfinished } = again.value;
-      assert.equal(again.value.scope.mode, "find-a-direction");
-      assert.deepEqual([unfinished.mode, unfinished.started_minutes_ago, unfinished.last_active_minutes_ago], ["find-a-direction", 184, 180]);
+      assert.deepEqual(again.value.scope.focus, ["is-there-room"]);
+      assert.deepEqual([unfinished.mode, unfinished.started_minutes_ago, unfinished.last_active_minutes_ago], [null, 184, 180]);
       assert.deepEqual([unfinished.questions, unfinished.answered], [before.value.coverage.required, before.value.coverage.answered]);
       assert.equal(unfinished.start_over.credits, 0);
       // Nothing to pay is no reason to confirm unasked: confirming ends the other one

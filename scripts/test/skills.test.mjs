@@ -134,7 +134,7 @@ test('the brief for the writer asks for a scorecard in every mode whose plan has
     const scored = Object.keys(closure).some((id) => id.startsWith('scores.'));
     assert.equal(list.includes('`scorecard`'), scored, `${mode}: ${list}`);
   }
-  assert.match(taken, /`find-a-direction`.*`full`.*Both take `include_scorecard` `true` with `score_basis`/);
+  assert.match(taken, /`full` adds.*`include_scorecard` `true` with `score_basis`/);
 });
 
 test('parameter names that look like tool names are allowed', () => {

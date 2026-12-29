@@ -49,21 +49,21 @@ test("a request that names no scope goes on with the scope of the unfinished tea
     assert.ok(asked.ok, JSON.stringify(asked));
     return [asked.scope.mode, asked.scope.focus];
   };
-  const entry = { mode: "find-a-direction", focus: [] };
+  const entry = { mode: "quick", focus: [] };
   const angles = { mode: null, focus: ["how-it-grew", "who-built-it"] };
   assert.deepEqual(scope({}, null), ["full", []]);
-  assert.deepEqual(scope({}, entry), ["find-a-direction", []]);
+  assert.deepEqual(scope({}, entry), ["quick", []]);
   assert.deepEqual(scope({}, angles), [null, ["how-it-grew", "who-built-it"]]);
   // Naming one, wider or narrower, always wins
   assert.deepEqual(scope({ mode: "full" }, entry), ["full", []]);
   assert.deepEqual(scope({ mode: "quick" }, angles), ["quick", []]);
   assert.deepEqual(scope({ focus: ["how-much-it-makes"] }, entry), [null, ["how-much-it-makes"]]);
   // A scope that is no longer offered is not carried on
-  assert.deepEqual(scope({}, { mode: "gone", focus: [] }), ["full", []]);
+  for (const mode of ["gone", "find-a-direction"]) assert.deepEqual(scope({}, { mode, focus: [] }), ["full", []], mode);
   // What else the call asks for is kept
   const again = askedScope(reg, { startOver: true, forceRefreshQuestions: ["traffic.visits"] }, entry);
   assert.deepEqual(again.scope, {
-    mode: "find-a-direction",
+    mode: "quick",
     focus: [],
     forceRefreshQuestions: ["traffic.visits"],
     startOver: true,

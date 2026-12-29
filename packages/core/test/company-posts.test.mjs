@@ -6,7 +6,6 @@ import {
   checkQueryItems,
   COMPANY_ACCOUNTS_QUESTION,
   COMPANY_POSTS_QUESTION,
-  defaultRegistry,
   hasTextRecords,
   normalizeScope,
   planDelta,
@@ -16,8 +15,10 @@ import {
   scopeRequirement,
   zeroPriceList,
 } from "../dist/index.js";
+import { registryOffering } from "./registry.mjs";
 
-const reg = defaultRegistry();
+// The direction scope is switched off in the registry; what it plans is tested all the same.
+const reg = registryOffering("find-a-direction");
 const HOST = { browser: true, subagents: true };
 const scopeOf = (input) => scopeRequirement(reg, normalizeScope(reg, input).scope, HOST);
 

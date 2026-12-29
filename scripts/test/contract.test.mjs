@@ -264,6 +264,15 @@ test('save_teardown_report returns spent_credits, and the registry has no learn-
   assert.equal(snap.presets['due-diligence'].offered, false);
 });
 
+test('plan_teardown offers a quick look and the full teardown, and the scopes that are switched off stay in the registry', () => {
+  const snap = json(join(ROOT, 'contract', 'snapshots.json'));
+  const off = Object.keys(snap.presets).filter((id) => !snap.presets[id].offered);
+  assert.deepEqual(off.sort(), ['due-diligence', 'find-a-direction']);
+  const contract = json(join(ROOT, 'contract', 'tools.json'));
+  const { definition } = contract.tools.find((t) => t.definition.name === 'plan_teardown');
+  assert.deepEqual(definition.inputSchema.properties.mode.enum, ['quick', 'full']);
+});
+
 test('get_task_result can say that a queued task has not started', () => {
   const tool = json(join(ROOT, 'tools', 'get_task_result.json'));
   assert.deepEqual(tool.notices, ['TASK_NOT_STARTED']);

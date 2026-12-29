@@ -8,7 +8,7 @@ Plan and quote a site teardown
 
 Plan and price a Quiet Winners teardown of a website: its research items, cards and automatic data. Read-only: nothing is spent until `confirm_teardown_plan`. For the main agent.
 
-Use when the user asks to tear down a site, see how it grew or makes money, or decide whether to build one, also when one was started before: what is known is reused and only the rest priced. Default `mode` is `full`, or the scope of what is `unfinished`; set it only for entry angles (`find-a-direction`) or a fast check (`quick`). For traffic or age alone use `lookup_site_traffic`.
+Use when the user asks to tear down a site, see how it grew or makes money, or decide whether to build one, also when one was started before: what is known is reused and only the rest priced. Default `mode` is `full`, or the scope of what is `unfinished`; set it only for a fast check (`quick`). For traffic or age alone use `lookup_site_traffic`.
 
 Returns `scope`, `cards_preview`, `auto_fetched_on_confirm`, `agent_triggered_sources` (items alike in `batch_by` bill as one), `usage_charges` (`site_screenshots`, `evidence_screenshots`), `judgments`, `quote` (`credits`, the cap `max_credits`, `balance_credits`), `host_effort` (`tokens_low`-`tokens_high`, mostly cached; `minutes_low`-`minutes_high`), `full_mode_comparison` and `plan_token`. A source with `max_items` is quoted at most; unused credits return. `official_report` (`exists`, `purchased`, `price_credits`, `freshness`) is Quiet Winners' own. If it `exists`, say so first: it may already answer the question. `exists` or `on_board` `false` means this account sees none, not that there is none: never bring it up.
 
@@ -19,7 +19,7 @@ Put price, cap, balance and time in the question itself; confirm after a yes. A 
 Examples:
 ```json
 {"site":"example.com","mode":"full","host_capabilities":{"browser":true,"subagents":true},"skill_version":"0.1.0"}
-{"site":"example.com","mode":"find-a-direction","host_capabilities":{"browser":true,"subagents":false}}
+{"site":"example.com","mode":"quick","host_capabilities":{"browser":true,"subagents":false}}
 {"site":"example.com","focus":["how-much-it-makes"],"host_capabilities":{"browser":false,"subagents":false}}
 ```
 
@@ -36,7 +36,7 @@ Returns `scope` (research items vs. reused local findings and `hands_on` status)
 Examples:
 ```json
 {"site":"example.com","mode":"full","host_capabilities":{"browser":true,"subagents":true},"skill_version":"0.1.0"}
-{"site":"example.com","mode":"find-a-direction","host_capabilities":{"browser":true,"subagents":false}}
+{"site":"example.com","mode":"quick","host_capabilities":{"browser":true,"subagents":false}}
 {"site":"example.com","focus":["how-much-it-makes"],"host_capabilities":{"browser":false,"subagents":false}}
 ```
 
@@ -44,11 +44,11 @@ Examples:
 
 ### mode
 
-Teardown preset: `full` (default; all units at `deep`, six chapters, and scorecard), `find-a-direction` (one-page summary and scorecard, plus deep work on voices, acquisition, revenue claims, rivals, entry angles, and build cost), or `quick` (one-page summary with `quick` answers only, lowest cost). Passing only `focus` scopes strictly to those angles without `one_pager` or automatic screenshots. Never combine `quick` with `focus`. Left out for a site with an `unfinished` teardown, the scope is that one's.
+Teardown preset: `full` (default; all units at `deep`, six chapters, and scorecard) or `quick` (one-page summary with `quick` answers only, lowest cost). Passing only `focus` scopes strictly to those angles without `one_pager` or automatic screenshots. Never combine `quick` with `focus`. Left out for a site with an `unfinished` teardown, the scope is that one's.
 
 ### focus
 
-Shortcuts for targeted questions: `who-built-it`, `how-much-it-makes`, `how-it-grew`, `how-big-is-demand`, `is-there-room`, `how-long-to-build`, `what-it-depends-on`, or `how-it-converts`. Alone (without `mode`), answers only those angles in chat, saves findings for reuse, and closes via `confirm_teardown_plan` `complete`. May combine with `find-a-direction` or `full`, never `quick`.
+Shortcuts for targeted questions: `who-built-it`, `how-much-it-makes`, `how-it-grew`, `how-big-is-demand`, `is-there-room`, `how-long-to-build`, `what-it-depends-on`, or `how-it-converts`. Alone (without `mode`), answers only those angles in chat, saves findings for reuse, and closes via `confirm_teardown_plan` `complete`. `full` covers them all; never combine them with `quick`.
 
 ### force_refresh_questions
 

@@ -3270,7 +3270,7 @@ async function handleSaveTeardownReport(
         {
           path: "plan_id",
           problem:
-            "focused plans (without a mode) cannot be saved as a teardown report; complete the plan with confirm_teardown_plan (action `complete`) or plan a `quick`, `find-a-direction`, or `full` teardown to save a report (existing findings are reused)",
+            "focused plans (without a mode) cannot be saved as a teardown report; complete the plan with confirm_teardown_plan (action `complete`) or plan a `quick` or `full` teardown to save a report (existing findings are reused)",
         },
       ],
     });

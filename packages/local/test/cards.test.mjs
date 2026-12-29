@@ -272,7 +272,7 @@ describe("one card from start to follow-up", () => {
     for (const status of ["not_applicable", "uncertain"]) {
       const { call, close } = open();
       try {
-        const { planId } = await confirmed(call, { mode: "find-a-direction" });
+        const { planId } = await confirmed(call, { mode: "full" });
         const evidence = [{ ref: "q1", kind: "quote", url: "https://example.com/", quote: "Paste a recipe and print an FDA label." }];
         const base = { finding_id: "dirs", question: "directions.candidates", level: "deep", statement: "The site has shut down." };
         const finding = {

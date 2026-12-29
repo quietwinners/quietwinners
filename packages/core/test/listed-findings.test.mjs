@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  defaultRegistry,
   handleMcpMessage,
   listedQuestions,
   mcpToolDefinition,
@@ -13,8 +12,10 @@ import {
   scopeRequirement,
   toolsListResult,
 } from "../dist/index.js";
+import { registryOffering } from "./registry.mjs";
 
-const reg = defaultRegistry();
+// The direction scope is switched off in the registry; what it plans is tested all the same.
+const reg = registryOffering("find-a-direction");
 
 /** The 118 findings of one full teardown: questions with one finding each, by unit, and the rest. */
 const SINGLE = {

@@ -2,7 +2,7 @@
 
 Quotes stay word for word. Write finding statements and sub-item answers in English by default.
 
-This unit covers three research items placing the site in its market: `category.why_now`, `category.history`, and `category.numbers`. `find-a-direction` requires `category.why_now@quick`; `full` deepens all three. Read existing findings via `get_site_research` (`detail: "findings"`, filtered by `units`) first, then check authoritative external sources: reliable trade press, consultancy reports, public-company filings, or investor research. Stop at `@quick` once the main timing or history driver is backed by site research plus one or two pages; at `@deep`, read two to four external pages, fill every sub-item with original-page evidence, and apply strict source checks on market numbers.
+This unit covers three research items placing the site in its market: `category.why_now`, `category.history`, and `category.numbers`. `full` deepens all three. Read existing findings via `get_site_research` (`detail: "findings"`, filtered by `units`) first, then check authoritative external sources: reliable trade press, consultancy reports, public-company filings, or investor research. Stop at `@quick` once the main timing or history driver is backed by site research plus one or two pages; at `@deep`, read two to four external pages, fill every sub-item with original-page evidence, and apply strict source checks on market numbers.
 
 ## category.why_now
 

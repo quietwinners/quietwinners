@@ -62,7 +62,7 @@ body:
     id: steps
     attributes:
       label: Steps to reproduce
-      description: Share the prompt, mode (`quick`, `find-a-direction`, `full`), command, or tool call that reproduces the issue.
+      description: Share the prompt, mode (`quick`, `full`), command, or tool call that reproduces the issue.
     validations:
       required: false
   - type: textarea

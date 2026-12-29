@@ -55,7 +55,7 @@ describe("a post longer than what a reader is shown of it", () => {
       assert.equal(validateToolResult(name, value), null, name);
       return value;
     };
-    const plan = await call("plan_teardown", { site: "acme.example", mode: "find-a-direction", host_capabilities: { browser: false, subagents: false } });
+    const plan = await call("plan_teardown", { site: "acme.example", mode: "full", host_capabilities: { browser: false, subagents: false } });
     planId = (await call("confirm_teardown_plan", { action: "confirm", plan_token: plan.plan_token })).plan_id;
     const found = await call("query_data_source", { plan_id: planId, question: "social.mentions", items: [{ query: "acme", platform: "x", since: "2026-01-01" }] });
     assert.equal(found.results[0].records[0].ref, "s1-1");

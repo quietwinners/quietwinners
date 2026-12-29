@@ -72,7 +72,7 @@ Use `get_site_research`, `query_data_source`, `record_findings`, `get_task_resul
   - Bad: `["Main agent's browser check, window 1280x800, passed to this card as notes.", "Fetched /pricing (HTTP 200), compared with e15."]`
   - Good: `["Opened the pricing page signed out.", "It lists three plans, the cheapest at $9 a month."]`
 - **Language**: write `statement` and `sub_items` in English unless both the site and the report are Chinese, but the `steps` of an observation in the report's language.
-- **Screenshots**: on the cloud version, `find-a-direction` and `full` capture the home and pricing pages by themselves, so `screenshot` `true` is only for one or two other public pages that show the key result or the paywall; each new one costs credits. A self-hosted server takes none.
+- **Screenshots**: on the cloud version, `full` captures the home and pricing pages by itself, so `screenshot` `true` is only for one or two other public pages that show the key result or the paywall; each new one costs credits. A self-hosted server takes none.
 - Web searches and page reads can go side by side. Keep one `query_data_source` call in flight at a time, with several lookups in its `items`; a `record_findings` call can go beside it. On `RATE_LIMITED`, wait `retry_after_seconds` and send the same call again.
 
 ## What the main agent has to act on

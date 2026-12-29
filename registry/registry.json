@@ -3943,6 +3943,7 @@
     },
     "find-a-direction": {
       "title": "Find a direction",
+      "status": "planned",
       "deep": [
         "usage",
         "acquisition",

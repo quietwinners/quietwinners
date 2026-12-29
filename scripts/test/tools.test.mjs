@@ -114,7 +114,7 @@ test('known names, wildcards and new-style levels pass', () => {
     setSection(
       md,
       '## Description',
-      'Quiet Winners records findings. Answer `usage.voices@deep` and `usage.*` for `find-a-direction`. Call `get_site_research` after `PLAN_CAP_REACHED`.',
+      'Quiet Winners records findings. Answer `usage.voices@deep` and `usage.*` for `full`. Call `get_site_research` after `PLAN_CAP_REACHED`.',
     ),
   );
   const r = run(dir, 'check-tools.mjs');

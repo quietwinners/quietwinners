@@ -90,7 +90,7 @@ describe("only a checked draft can be saved", () => {
       return structuredContent;
     };
     quick = await openPlan("other.example", "quick");
-    direction = await openPlan("acme.example", "find-a-direction");
+    direction = await openPlan("acme.example", "full");
     const recorded = await recordPlans(direction.plan_id, true);
     evidenceId = recorded.evidence[0].evidence_id;
     const noted = await call("record_findings", {

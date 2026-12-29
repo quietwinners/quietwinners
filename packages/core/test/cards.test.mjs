@@ -18,7 +18,6 @@ import {
   coverageOf,
   failedOnServer,
   currentAnswer,
-  defaultRegistry,
   fitExcerpts,
   foldNotes,
   hostEffortMinutes,
@@ -55,8 +54,10 @@ import {
   unreadSourceTypes,
   wrapUpEntry,
 } from "../dist/index.js";
+import { registryOffering } from "./registry.mjs";
 
-const reg = defaultRegistry();
+// The direction scope is switched off in the registry; what it plans is tested all the same.
+const reg = registryOffering("find-a-direction");
 const NOW = new Date("2026-12-23T00:00:00Z");
 const TODAY = "2026-12-23";
 const FULL_HOST = { browser: true, subagents: true };

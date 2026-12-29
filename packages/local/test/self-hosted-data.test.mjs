@@ -100,6 +100,16 @@ function swVisitsOk(url) {
       ],
     });
   }
+  if (url.pathname.endsWith("/geo/traffic-by-country")) {
+    assert.equal(url.searchParams.get("api_key"), SW_KEY);
+    return jsonResponse(200, {
+      meta: { last_updated: "2026-11-30" },
+      records: [
+        { country_code: "us", country_name: "United States", share: 0.6 },
+        { country_code: "gb", country_name: "United Kingdom", share: 0.4 },
+      ],
+    });
+  }
   return jsonResponse(404, { error: "unknown endpoint" });
 }
 
@@ -172,7 +182,7 @@ function makeRuntime({ providers, fetchImpl, viewerCommand }) {
 async function teardown(runtime) {
   const plan = await runtime.dispatch("plan_teardown", {
     site: "example.com",
-    mode: "find-a-direction",
+    mode: "full",
     host_capabilities: { browser: true, subagents: true },
   });
   assert.equal(plan.type, "ok", JSON.stringify(plan));

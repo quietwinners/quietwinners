@@ -13,12 +13,11 @@ Tool descriptions, `next` hints, and error messages explain how each call works 
 
 ## Pick the scope
 
-- Default ("tear down example.com", general breakdown): leave `mode` out. That is `full` (all six chapters, five-dimension scorecard, and hands-on testing when a browser is available), or, when a teardown of this site is not finished, the scope of that one.
-- Entry angle or "should I build something like this?": `find-a-direction` (the same scorecard, but no chapter on product and team and no hands-on testing).
+- Default ("tear down example.com", "should I build something like this?", general breakdown): leave `mode` out. That is `full` (all six chapters, five-dimension scorecard, and hands-on testing when a browser is available), or, when a teardown of this site is not finished, the scope of that one.
 - Fast check on whether a site is worth deeper work: `quick`.
 - Specific question(s): `focus` (takes multiple ids). Answers go in chat.
 
-Combine `focus` with `find-a-direction` or `full`, never `quick`. Read credit costs from `plan_teardown`, never from memory.
+Never combine `focus` with `quick`; `full` covers every one of them. Read credit costs from `plan_teardown`, never from memory.
 
 Use a lighter tool when it is enough. On the cloud version: `lookup_site_traffic` for traffic or registration date, `get_teardown_report` for an official report. On either: `query_site_data` for a few figures about one site.
 

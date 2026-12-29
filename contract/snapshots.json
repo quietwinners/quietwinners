@@ -33,7 +33,7 @@
       "context": {}
     },
     "find-a-direction": {
-      "offered": true,
+      "offered": false,
       "context_policy": "free",
       "closure": {
         "acquisition.ai_channel": "deep",

@@ -4,7 +4,7 @@ For the main agent: fill every `{placeholder}` once all research and judgments a
 
 - Set `{writing_method_path}` to the absolute path of [writing.md](writing.md) in the installed skill directory.
 - Generate a fresh `{idempotency_key}` (8-64 chars) per draft.
-- Set `{views}` by `mode` (`focus`-only plans close via `confirm_teardown_plan` `complete` instead): `one-pager` for `quick`; `one-pager`, `chapter-demand`, `chapter-growth`, `chapter-entry`, `chapter-playbook`, `chapter-build` (plus chapters expanded by `focus`), and `scorecard` for `find-a-direction`; and `one-pager`, all six `chapter-*` views, and `scorecard` for `full`.
+- Set `{views}` by `mode` (`focus`-only plans close via `confirm_teardown_plan` `complete` instead): `one-pager` for `quick`; `one-pager`, all six `chapter-*` views, and `scorecard` for `full`.
 - Set `{screenshots}` to the evidence ID of each image you sent from the hands-on test and what it shows (`e31` finished label, `e33` upgrade box), or to `none`. When the home or pricing page shows nudity or sexual content, add `leave out product-panel`: the server captured both pages, and the writer cannot see what is in a picture.
 - Set `{draft_id}` to `none`, or, when an earlier writer began this report, to the last `draft_id` it gave.
 - If the writer hands back open research items instead of a link, answer the ones you can and dispatch it again with the same `{idempotency_key}` (checks do not use it up) and the `draft_id` it gave, or tell it to save without them.
@@ -47,7 +47,7 @@ When your assignment names a draft to go on with, another writer began this repo
      - Bad: the path fails, so you fetch the same findings again by unit, then by research item, then one by one.
    - After that, use `questions` to reread single answers, and only those no longer in your context.
 3. For `quick`, skip figures and go straight to Step 2 with `one_pager` and `cover_lines` only.
-4. For other modes, plan every figure upfront, screenshots included (`id`, `chapter`, `kind`, takeaway-style `title`, columns/rows, optional `takeaway`) per `writing.md`: use `data_block` only for blocks in `available_blocks`; use `f:` / `b:` refs in numeric figures (plus positive `value` constants, `ops`, and `result` for `calc`; lists in figure-level `refs`), and in `table`, `bull_bear` and `probe_log` write what cells say as `text` in `{language}`, with `e12` only where a source's own wording is the point, and `refs` on every row whose words state a fact to check.
+4. For `full`, plan every figure upfront, screenshots included (`id`, `chapter`, `kind`, takeaway-style `title`, columns/rows, optional `takeaway`) per `writing.md`: use `data_block` only for blocks in `available_blocks`; use `f:` / `b:` refs in numeric figures (plus positive `value` constants, `ops`, and `result` for `calc`; lists in figure-level `refs`), and in `table`, `bull_bear` and `probe_log` write what cells say as `text` in `{language}`, with `e12` only where a source's own wording is the point, and `refs` on every row whose words state a fact to check.
    - The moves worth borrowing are one of these figures: a `table` in `playbook`, laid out in `writing.md`. A row holds one move. When a reader could take one part and skip the others, give each its own row, even if the site did them together:
      - Bad: `A free first label, a watermark on free downloads, and half off the first year`
      - Good, three rows: `Let visitors finish one result before asking for an account` / `Sell the clean file on the screen that shows the watermark` / `Offer new customers half off the first year`
@@ -60,7 +60,7 @@ When your assignment names a draft to go on with, another writer began this repo
 Draft `one_pager`, `cover_lines`, `timeline` (when `overview` is in scope), and in-scope chapters directly in `{language}` around the locked figures per `writing.md`.
 
 - Start with `one_pager`: keep to the lengths in `writing.md`. Add it alone first (`draft_id` and `one_pager`) and clear its length errors.
-- What goes in, by mode: `quick` takes `one_pager` and `cover_lines` only. `find-a-direction` adds the chapters in your views, deeply researched, with only sections backed by real conclusions. `full` takes all six chapters and the `timeline`. Both take `include_scorecard` `true` with `score_basis`.
+- What goes in, by mode: `quick` takes `one_pager` and `cover_lines` only. `full` adds all six chapters, with only sections backed by real conclusions, the `timeline`, and `include_scorecard` `true` with `score_basis`.
 - Word the key facts in `cover_lines`, and add `timeline` for `full` and whenever `overview` is written.
 - Lead into every figure and give each chapter its analysis, both as `writing.md` shows: facts in a row are not a report.
 - Cite every factual sentence, double-check every number in prose and `text` cells against site research before saving, and never add facts outside it.
@@ -94,7 +94,7 @@ Use `get_site_research` (all views in one call), `save_teardown_report` and `get
 
 If you stopped for open research items, return only their IDs and your last `draft_id`, if there is one, so the main agent can answer them and dispatch you again with the same `{idempotency_key}`. Otherwise, reply briefly in plain words with: the **My reports** `url`, actual credits spent (`spent_credits`), chapters written, any warnings left intentionally (and why), any chapter left short or screenshot left out (and why), and the topics that narrowed coverage because they stayed open, failed or came back `not_found`, by name and not as a count.
 
-For `find-a-direction` and `full` (never `quick`), also give every row of the table of moves worth borrowing, and nothing else, in its order, so the main agent can pick from them what to offer the user without rereading the research. One line a row: its three cells as they stand there, then whether a result of this move alone was seen, and the finding IDs it rests on (omit if none).
+For `full` (never `quick`), also give every row of the table of moves worth borrowing, and nothing else, in its order, so the main agent can pick from them what to offer the user without rereading the research. One line a row: its three cells as they stand there, then whether a result of this move alone was seen, and the finding IDs it rests on (omit if none).
 - Good: `1. Let visitors finish one result before asking for an account | The maker opens without sign-up and asks at the second label; sign-ups went from 40 to 95 a day in June 2026 | Tools that give a result within a minute | result seen | f_12, f_40`
 
 End with this line, because the main agent answers the user right after reading it: "Next: send the user the link, the takeaways and, as a numbered list, the moves among these that are worth a playbook (the playbook skill sets the bar), then ask with your choice tool which ones to save."

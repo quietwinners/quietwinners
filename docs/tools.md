@@ -159,7 +159,7 @@ Errors: `INVALID_ARGUMENTS`, `SITE_RESTRICTED`, `DAILY_FREE_LIMIT_REACHED`, `FRE
 
 Plan and price a Quiet Winners teardown of a website: its research items, cards and automatic data. Read-only: nothing is spent until `confirm_teardown_plan`. For the main agent.
 
-Use when the user asks to tear down a site, see how it grew or makes money, or decide whether to build one, also when one was started before: what is known is reused and only the rest priced. Default `mode` is `full`, or the scope of what is `unfinished`; set it only for entry angles (`find-a-direction`) or a fast check (`quick`). For traffic or age alone use `lookup_site_traffic`.
+Use when the user asks to tear down a site, see how it grew or makes money, or decide whether to build one, also when one was started before: what is known is reused and only the rest priced. Default `mode` is `full`, or the scope of what is `unfinished`; set it only for a fast check (`quick`). For traffic or age alone use `lookup_site_traffic`.
 
 Returns `scope`, `cards_preview`, `auto_fetched_on_confirm`, `agent_triggered_sources` (items alike in `batch_by` bill as one), `usage_charges` (`site_screenshots`, `evidence_screenshots`), `judgments`, `quote` (`credits`, the cap `max_credits`, `balance_credits`), `host_effort` (`tokens_low`-`tokens_high`, mostly cached; `minutes_low`-`minutes_high`), `full_mode_comparison` and `plan_token`. A source with `max_items` is quoted at most; unused credits return. `official_report` (`exists`, `purchased`, `price_credits`, `freshness`) is Quiet Winners' own. If it `exists`, say so first: it may already answer the question. `exists` or `on_board` `false` means this account sees none, not that there is none: never bring it up.
 
@@ -170,7 +170,7 @@ Put price, cap, balance and time in the question itself; confirm after a yes. A 
 Examples:
 ```json
 {"site":"example.com","mode":"full","host_capabilities":{"browser":true,"subagents":true},"skill_version":"0.1.0"}
-{"site":"example.com","mode":"find-a-direction","host_capabilities":{"browser":true,"subagents":false}}
+{"site":"example.com","mode":"quick","host_capabilities":{"browser":true,"subagents":false}}
 {"site":"example.com","focus":["how-much-it-makes"],"host_capabilities":{"browser":false,"subagents":false}}
 ```
 
@@ -187,7 +187,7 @@ Returns `scope` (research items vs. reused local findings and `hands_on` status)
 Examples:
 ```json
 {"site":"example.com","mode":"full","host_capabilities":{"browser":true,"subagents":true},"skill_version":"0.1.0"}
-{"site":"example.com","mode":"find-a-direction","host_capabilities":{"browser":true,"subagents":false}}
+{"site":"example.com","mode":"quick","host_capabilities":{"browser":true,"subagents":false}}
 {"site":"example.com","focus":["how-much-it-makes"],"host_capabilities":{"browser":false,"subagents":false}}
 ```
 
@@ -196,8 +196,8 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | parameter | type | required | limits | description |
 |---|---|---|---|---|
 | `site` | string | yes | up to 253 characters | Target website hostname, such as example.com. The server strips any scheme or path; reuse the normalized hostname returned by the server. |
-| `mode` | one of `quick`, `find-a-direction`, `full` | no |  | Teardown preset: `full` (default; all units at `deep`, six chapters, and scorecard), `find-a-direction` (one-page summary and scorecard, plus deep work on voices, acquisition, revenue claims, rivals, entry angles, and build cost), or `quick` (one-page summary with `quick` answers only, lowest cost). Passing only `focus` scopes strictly to those angles without `one_pager` or automatic screenshots. Never combine `quick` with `focus`. Left out for a site with an `unfinished` teardown, the scope is that one's. |
-| `focus` | array of one of `who-built-it`, `how-much-it-makes`, `how-it-grew`, `how-big-is-demand`, `is-there-room`, `how-long-to-build`, `what-it-depends-on`, `how-it-converts` | no | at least 1 item; at most 8 items | Shortcuts for targeted questions: `who-built-it`, `how-much-it-makes`, `how-it-grew`, `how-big-is-demand`, `is-there-room`, `how-long-to-build`, `what-it-depends-on`, or `how-it-converts`. Alone (without `mode`), answers only those angles in chat, saves findings for reuse, and closes via `confirm_teardown_plan` `complete`. May combine with `find-a-direction` or `full`, never `quick`. |
+| `mode` | one of `quick`, `full` | no |  | Teardown preset: `full` (default; all units at `deep`, six chapters, and scorecard) or `quick` (one-page summary with `quick` answers only, lowest cost). Passing only `focus` scopes strictly to those angles without `one_pager` or automatic screenshots. Never combine `quick` with `focus`. Left out for a site with an `unfinished` teardown, the scope is that one's. |
+| `focus` | array of one of `who-built-it`, `how-much-it-makes`, `how-it-grew`, `how-big-is-demand`, `is-there-room`, `how-long-to-build`, `what-it-depends-on`, `how-it-converts` | no | at least 1 item; at most 8 items | Shortcuts for targeted questions: `who-built-it`, `how-much-it-makes`, `how-it-grew`, `how-big-is-demand`, `is-there-room`, `how-long-to-build`, `what-it-depends-on`, or `how-it-converts`. Alone (without `mode`), answers only those angles in chat, saves findings for reuse, and closes via `confirm_teardown_plan` `complete`. `full` covers them all; never combine them with `quick`. |
 | `force_refresh_questions` | array of string | no | at least 1 item; at most 30 items | Optional list of research item ids to fetch fresh instead of reusing recent findings. Bypasses reuse and bills at current prices; free ones cannot be force-refreshed. |
 | `start_over` | boolean | no |  | True when the user wants nothing reused: everything in scope is looked up again at the full price, and earlier answers stay on file as older versions. Leave it out otherwise. |
 | `max_credits` | number | no | min 0 | Optional custom credit cap inside `quote.max_credits_min` to `quote.max_credits_max` (else `MAX_CREDITS_OUT_OF_RANGE`). Call `plan_teardown` again with a new cap to change it before confirming. |
@@ -2005,7 +2005,7 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `RAISE_CAP_AFTER_USER_AGREES` | `confirm_teardown_plan` | The plan hit its credit cap. In the question you ask the user, not in the text before it, say what it spent, its cap and the proposed one. Call `confirm_teardown_plan` with `action` `raise_cap` and `confirm_code` only after they agree. |  |
 | `COMPLETE_PLAN` | `confirm_teardown_plan` | Call `confirm_teardown_plan` with `action` `complete` and `plan_id` to close this focused plan, then share the findings directly in chat (recorded findings stay saved in site research). |  |
 | `CHECK_SITE_RESEARCH` | `get_site_research` | Call `get_site_research` to check remaining gaps and plan status before moving on. |  |
-| `WRITE_FIGURES_FIRST` | `save_teardown_report` | Write the report: for `find-a-direction` and `full`, check `figures` alone with `save_teardown_report` before drafting prose, then add the rest to that `draft_id`; for `quick`, check `one_pager`. A call that carries a draft only checks it. |  |
+| `WRITE_FIGURES_FIRST` | `save_teardown_report` | Write the report: for `full`, check `figures` alone with `save_teardown_report` before drafting prose, then add the rest to that `draft_id`; for `quick`, check `one_pager`. A call that carries a draft only checks it. |  |
 | `FIX_AND_RECHECK` | `save_teardown_report` | Fix every item in `errors` and review `warnings`: call `save_teardown_report` with this `draft_id` and only what changes (the chapter, the figure, or `edits` of single passages). |  |
 | `SAVE_AFTER_CHECK` | `save_teardown_report` | The draft is checked but not saved yet. Look through `warnings`, then call `save_teardown_report` with only `plan_id`, `idempotency_key`, and `draft_id` to save it to My reports. |  |
 | `SHARE_LINK` |  | Give the user the returned `url` as a link. A report is in their My reports: next, offer the moves worth saving, as the teardown skill says. A playbook is in their My playbooks: put the link on its title and do not repeat its content. | Share the returned `url`. It opens while the local viewer runs, as it does if this server was started with `quietwinners serve --mcp`; otherwise run `quietwinners serve` with the same data folder. After a report, offer moves worth saving. |
