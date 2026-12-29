@@ -1,0 +1,17 @@
+# Made-up keys and tokens in tests, not real ones. One line each: commit:file:rule:line.
+827641d6a3f6f989c62d9dff7321c4fd41cd0592:packages/local/test/watch-web-docker.test.mjs:generic-api-key:1152
+77cbed67a1df15b80c67e25ed8388756b04918f2:packages/core/test/saved-teardown.test.mjs:generic-api-key:279
+809a40097dcbfd11c2e1e28fe65802d7ce4b4ef7:packages/local/test/private-playbooks-version-check.test.mjs:generic-api-key:1859
+8909ef4d29d1eff6cd302f83f25c412fb7a1b16d:packages/core/test/playbook-verification.test.mjs:generic-api-key:571
+8c22b83554f82c3fddef89b429736acf1c495cef:packages/local/test/watch-web-docker.test.mjs:generic-api-key:1167
+acf9aaf3f6a8762457da73e7a627db7a176af557:packages/local/test/watch-web-docker.test.mjs:generic-api-key:1152
+cb618727d09c8fa056164ea566d1deebfe6f41df:packages/local/test/local.test.mjs:generic-api-key:1027
+46caf2bd1f6f964c494057f71decfd753199a3e4:packages/local/test/providers.test.mjs:generic-api-key:2235
+46caf2bd1f6f964c494057f71decfd753199a3e4:packages/local/test/web-docker.test.mjs:generic-api-key:1274
+4ee2d0c5ac1876e0ec3aac418c41c1f284cff285:packages/local/test/watch-web-docker.test.mjs:generic-api-key:716
+cc69ad44c4df0395718cdfe35fb16e7f8a3d60f5:packages/core/test/playbook-verification.test.mjs:generic-api-key:561
+fea3d30b01c6044fb649f86aef82fafbc97751bf:packages/core/test/playbook-verification.test.mjs:generic-api-key:586
+97aead983883ec80ccf4a52786710d62d2528d54:packages/local/test/providers.test.mjs:generic-api-key:1270
+97aead983883ec80ccf4a52786710d62d2528d54:packages/local/test/providers.test.mjs:generic-api-key:1271
+97aead983883ec80ccf4a52786710d62d2528d54:packages/local/test/providers.test.mjs:generic-api-key:1272
+97aead983883ec80ccf4a52786710d62d2528d54:packages/local/test/providers.test.mjs:generic-api-key:1273
