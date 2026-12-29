@@ -19,7 +19,7 @@ describe("only a checked draft can be saved", () => {
   let runtime;
   let call;
   let quick;
-  let direction;
+  let fullPlan;
   let evidenceId, signupsId;
   let now = Date.parse("2026-12-01T08:00:00.000Z");
 
@@ -90,15 +90,15 @@ describe("only a checked draft can be saved", () => {
       return structuredContent;
     };
     quick = await openPlan("other.example", "quick");
-    direction = await openPlan("acme.example", "full");
-    const recorded = await recordPlans(direction.plan_id, true);
+    fullPlan = await openPlan("acme.example", "full");
+    const recorded = await recordPlans(fullPlan.plan_id, true);
     evidenceId = recorded.evidence[0].evidence_id;
     const noted = await call("record_findings", {
-      plan_id: direction.plan_id,
+      plan_id: fullPlan.plan_id,
       evidence: [{ ref: "q1", kind: "quote", url: "https://acme.example/blog", quote: "2140 signups in May." }],
     });
     signupsId = noted.evidence[0].evidence_id;
-    await answerOpenQuestions(runtime, direction.plan_id);
+    await answerOpenQuestions(runtime, fullPlan.plan_id);
   });
 
   after(async () => {
@@ -114,7 +114,7 @@ describe("only a checked draft can be saved", () => {
     build_your_own: `Weeks, and it hangs on search ranking [${e}].`,
   });
   const complete = (key = "acme-save-1") => ({
-    plan_id: direction.plan_id,
+    plan_id: fullPlan.plan_id,
     idempotency_key: key,
     language: "en",
     one_pager: onePager(evidenceId),
@@ -137,7 +137,7 @@ describe("only a checked draft can be saved", () => {
   });
   const save = (draftId, over = {}) =>
     call("save_teardown_report", {
-      plan_id: direction.plan_id,
+      plan_id: fullPlan.plan_id,
       idempotency_key: "acme-save-1",
       draft_id: draftId,
       ...over,
@@ -171,7 +171,7 @@ describe("only a checked draft can be saved", () => {
     assert.equal(ready.ok, true, JSON.stringify(ready.errors));
     assert.equal(ready.complete, true);
     assert.deepEqual(ready.next.map((n) => [n.hint, n.args]), [
-      ["SAVE_AFTER_CHECK", { plan_id: direction.plan_id, idempotency_key: "acme-save-1", draft_id: ready.draft_id }],
+      ["SAVE_AFTER_CHECK", { plan_id: fullPlan.plan_id, idempotency_key: "acme-save-1", draft_id: ready.draft_id }],
     ]);
     assert.equal(saved().length, 0);
   });
@@ -248,7 +248,7 @@ describe("only a checked draft can be saved", () => {
   it("brings back a figure whose values changed since the last check, and only once", async () => {
     const { one_pager, chapters: [growth], figures, ...head } = complete("acme-changed");
     const first = await call("save_teardown_report", { ...head, figures });
-    await recordPlans(direction.plan_id, true, 29);
+    await recordPlans(fullPlan.plan_id, true, 29);
     const second = await save(first.draft_id, { one_pager });
     const shows = [{ label: "Starter", value: "price: 29, currency: USD, period: month", source: evidenceId }];
     assert.deepEqual([second.ok, second.figures], [true, [{ id: "price", shows }]]);
@@ -256,7 +256,7 @@ describe("only a checked draft can be saved", () => {
     assert.equal(third.figures, undefined);
     // The draft as it was checked first still tells what it showed then
     assert.match(JSON.stringify((await call("get_task_result", { task_id: first.draft_id })).result.figures), /price: 19/);
-    await recordPlans(direction.plan_id, true);
+    await recordPlans(fullPlan.plan_id, true);
   });
 
   it("says one mistake once, by the names of the figures and chapters it is in", async () => {
@@ -408,16 +408,16 @@ describe("only a checked draft can be saved", () => {
     assert.equal(early.status, "checked");
     assert.ok(early.errors.some((e) => e.code === "DRAFT_INCOMPLETE"));
     assert.equal(early.draft_id, id);
-    const bare = await call("save_teardown_report", { plan_id: direction.plan_id, idempotency_key: "acme-save-1" });
+    const bare = await call("save_teardown_report", { plan_id: fullPlan.plan_id, idempotency_key: "acme-save-1" });
     assert.match(refused(bare, "draft_id"), /send a draft to check it/);
-    const loose = await call("save_teardown_report", { plan_id: direction.plan_id, idempotency_key: "acme-save-1", remove_figures: ["price"] });
+    const loose = await call("save_teardown_report", { plan_id: fullPlan.plan_id, idempotency_key: "acme-save-1", remove_figures: ["price"] });
     assert.match(refused(loose, "remove_figures"), /needs the `draft_id`/);
     assert.equal(saved().length, 0);
   });
 
   it("refuses the id of anything else, of another plan's draft, and of a draft checked a day ago", async () => {
     const { draft_id: id } = await call("save_teardown_report", complete());
-    for (const other of ["task_none", direction.task_id]) {
+    for (const other of ["task_none", fullPlan.task_id]) {
       assert.match(refused(await save(other), "draft_id"), /send the complete draft again/);
     }
     refused(await save(id, { plan_id: quick.plan_id }), "draft_id");
@@ -427,7 +427,7 @@ describe("only a checked draft can be saved", () => {
     // The next check drops drafts too old to save; other tasks stay.
     const { draft_id: fresh } = await call("save_teardown_report", complete());
     assert.equal((await call("get_task_result", { task_id: id })).failed?.code, "TASK_NOT_FOUND");
-    assert.equal((await call("get_task_result", { task_id: direction.task_id })).status, "done");
+    assert.equal((await call("get_task_result", { task_id: fullPlan.task_id })).status, "done");
     assert.equal((await call("get_task_result", { task_id: fresh })).status, "done");
     assert.equal(saved().length, 0);
   });
@@ -445,7 +445,7 @@ describe("only a checked draft can be saved", () => {
     const { draft_id: id } = await call("save_teardown_report", complete());
 
     // The finding the table draws no longer has a price.
-    await recordPlans(direction.plan_id, false);
+    await recordPlans(fullPlan.plan_id, false);
     const stale = await save(id);
     assert.equal(stale.status, "checked");
     assert.equal(stale.ok, false);
@@ -457,7 +457,7 @@ describe("only a checked draft can be saved", () => {
     assert.equal(saved().length, 0);
 
     now += 24 * HOUR_MS - 1000;
-    await recordPlans(direction.plan_id, true);
+    await recordPlans(fullPlan.plan_id, true);
     const done = await save(id);
     assert.equal(done.status, "saved", JSON.stringify(done));
     assert.equal(done.replayed, false);
