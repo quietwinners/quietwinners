@@ -412,6 +412,23 @@ function valueSchema(node) {
   return out;
 }
 
+// What a server sends may get new fields later, and a client may check it against a tool list it fetched
+// before that. So nothing published about a reply forbids a field it does not name, whatever tools/*.json
+// says; parameters stay closed. The checks here and in the packages still refuse such a field
+// (closedSchema), so a reply cannot carry one the contract leaves out.
+function openObjects(node) {
+  if (Array.isArray(node)) return node.map(openObjects);
+  if (!node || typeof node !== 'object') return node;
+  return Object.fromEntries(
+    Object.entries(node)
+      .filter(([k, v]) => k !== 'additionalProperties' || v !== false)
+      .map(([k, v]) => [k, openObjects(v)]),
+  );
+}
+
+// The published schema of something a server sends.
+const sentSchema = (schema) => openObjects(withoutNulls(schema));
+
 // Output schema for MCP: one object with the shared envelope; tools with more than one
 // shape (or slow tools, which can also answer "pending") get a "status" discriminator.
 function composeOutput(src, context, problems, where) {
@@ -427,7 +444,7 @@ function composeOutput(src, context, problems, where) {
     for (const k of ENVELOPE_KEYS) {
       if (body.properties?.[k]) problems.push(`${where}: output field "${k}" is reserved for the shared envelope`);
     }
-    return withoutNulls({
+    return sentSchema({
       type: 'object',
       properties: { ...body.properties, ...envelope.properties },
       required: body.required ?? [],
@@ -447,7 +464,7 @@ function composeOutput(src, context, problems, where) {
       required: ['status', ...(body.required ?? [])],
     };
   });
-  return withoutNulls({
+  return sentSchema({
     type: 'object',
     properties: { status: { type: 'string', enum: names }, ...envelope.properties },
     required: ['status'],
@@ -550,7 +567,7 @@ export function buildContract(c, { tools: toolNames = c.index.tools } = {}) {
         errors: src.errors ?? [],
         ...(src.item_errors ? { item_errors: src.item_errors } : {}),
         ...(src.background_result
-          ? { background_result: withoutNulls(applyMarkers(resolveRefs(clone(src.background_result), c.shared.$defs, problems, `${where} background_result`), { ...toolCtx, openLists: true }, problems, where)) }
+          ? { background_result: sentSchema(applyMarkers(resolveRefs(clone(src.background_result), c.shared.$defs, problems, `${where} background_result`), { ...toolCtx, openLists: true }, problems, where)) }
           : {}),
         ...(src.background_errors ? { background_errors: src.background_errors } : {}),
         ...(isPlaceholder(localDescription) ? {} : { local_description: localDescription }),
@@ -569,7 +586,7 @@ export function buildContract(c, { tools: toolNames = c.index.tools } = {}) {
     message: message(c.text.errors, code),
     data: {
       type: 'object',
-      properties: applyMarkers(resolveRefs(clone(e.data ?? {}), c.shared.$defs, problems, `tools/messages.json ${code}`), sent, problems, code),
+      properties: openObjects(applyMarkers(resolveRefs(clone(e.data ?? {}), c.shared.$defs, problems, `tools/messages.json ${code}`), sent, problems, code)),
     },
   }));
   const notices = codes.notices.map((code) => ({ code, message: message(c.text.notices, code) }));
@@ -579,7 +596,7 @@ export function buildContract(c, { tools: toolNames = c.index.tools } = {}) {
   });
   const schemas = {};
   for (const key of ['error', 'pending', 'versions']) {
-    schemas[key] = applyMarkers(resolveRefs(clone(c.shared.$defs[key]), c.shared.$defs, problems, `tools/shared.json ${key}`), sent, problems, key);
+    schemas[key] = openObjects(applyMarkers(resolveRefs(clone(c.shared.$defs[key]), c.shared.$defs, problems, `tools/shared.json ${key}`), sent, problems, key));
   }
 
   const contract = {

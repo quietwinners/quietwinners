@@ -65,6 +65,7 @@ test('a change to a mocked tool reaches the tool list, and one to another tool d
 for (const [name, mutate, pattern] of [
   ['a result its tool would not return', (d) => edit(d, `${MOCKS}/lookup_site_traffic.md`, (s) => s.replace('"registered_on"', '"registered"').replace('"visits": 48200', '"visits": "48200"')), /lookup_site_traffic\.md: /],
   ['a result without a field its tool always gives', (d) => edit(d, `${MOCKS}/plan_teardown.md`, (s) => s.replace('"on_board": false,', '')), /plan_teardown\.md: .*missing "on_board"/],
+  ['a result with a field its tool does not have', (d) => edit(d, `${MOCKS}/search_leaderboard.md`, (s) => s.replace('"latest": true', '"latest": true, "month": "2026-11"')), /search_leaderboard\.md: \$\.issue: unknown field "month"/],
   ['a mock that is not JSON', (d) => edit(d, `${MOCKS}/get_my_projects.md`, (s) => s.replace('[]', '[')), /get_my_projects\.md: not JSON/],
   ['a mock for a tool the contract does not have', (d) => renameSync(join(d, MOCKS, 'get_my_projects.md'), join(d, MOCKS, 'get_projects.md')), /get_projects\.md: no such tool in the contract/],
   ['an error its tool does not return', (d) => edit(d, `${RESTRICTED}/mocks/quietwinners/get_teardown_report.md`, (s) => s.replace('REPORT_NOT_FOUND', 'SITE_RESTRICTED')), /get_teardown_report does not return SITE_RESTRICTED/],

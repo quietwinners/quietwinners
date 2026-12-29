@@ -3,16 +3,19 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
 import {
+  closedSchema,
   errorOutcome,
   formatMcpToolOutcome,
   handleMcpMessage,
   isSkillOutdated,
   isTaskFailure,
   MCP_CONTRACT,
+  mcpToolDefinition,
   okOutcome,
   parseToolResultText,
   taskFailedOutcome,
   toolResultText,
+  validateSchema,
   validateToolResult,
   withoutEmptyFields,
 } from "../dist/index.js";
@@ -87,6 +90,41 @@ describe("a field without a value", () => {
   test("does not stand in for one the result has to have", () => {
     const problems = validateToolResult("search_leaderboard", { rows: null, facets: {} });
     assert.ok(problems?.some((p) => /rows/.test(p.path + p.problem)), JSON.stringify(problems));
+  });
+});
+
+describe("a field the contract does not name", () => {
+  test("passes a client that checks the published schema, and fails our own check of what we send", () => {
+    const issue = { id: "2026-11", latest: true };
+    const access = { tier: "free", all_rows: false, filters: false, past_issues: false };
+    const board = { issue, access, rows: [], total_rows: 0 };
+    assert.equal(validateToolResult("search_leaderboard", board), null);
+    for (const [path, reply] of [
+      ["later", { ...board, later: 1 }],
+      ["issue.later", { ...board, issue: { ...issue, later: 1 } }],
+      ["rows[0].later", { ...board, rows: [{ rank: 1, open: true, locked: false, later: 1 }] }],
+    ]) {
+      assert.deepEqual(validateSchema(mcpToolDefinition("search_leaderboard").outputSchema, reply), [], path);
+      assert.deepEqual(validateToolResult("search_leaderboard", reply).map((p) => p.path), [path]);
+    }
+  });
+
+  test("is caught in a reply with more than one shape too, while the fields all shapes share are not", () => {
+    const pending = { status: "pending", task_id: "t1", retry_after_seconds: 5, notices: [{ code: "PARTIAL_FAILURE", message: "m" }] };
+    assert.equal(validateToolResult("lookup_site_traffic", pending), null);
+    assert.ok(validateToolResult("lookup_site_traffic", { ...pending, later: 1 }));
+  });
+
+  test("is let through where the schema says itself that it takes any", () => {
+    const schema = {
+      type: "object",
+      properties: {
+        map: { type: "object", additionalProperties: { type: "string" } },
+        open: { type: "object", properties: { a: { type: "integer" } }, additionalProperties: true },
+        raw: { type: "object" },
+      },
+    };
+    assert.deepEqual(validateSchema(closedSchema(schema), { map: { x: "1" }, open: { a: 1, b: 2 }, raw: { c: 3 } }), []);
   });
 });
 

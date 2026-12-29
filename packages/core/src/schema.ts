@@ -474,12 +474,39 @@ function dropEmpty(schemas: readonly unknown[], value: unknown): unknown {
   );
 }
 
-/** Checks a result the way it is sent, without its empty fields. */
+/**
+ * The schema of a reply without room for a field it does not name. The published one leaves that room, so
+ * that a field added later passes a client with an older tool list; a server that checks what it sends
+ * itself has to hear of a field the contract leaves out. An object that says itself what else it takes
+ * stays as it is, and a shape under `oneOf` or `anyOf` also takes the fields of the object it belongs to.
+ */
+export function closedSchema(schema: Record<string, unknown>): Record<string, unknown> {
+  return closed(schema, {}) as Record<string, unknown>;
+}
+
+function closed(schema: unknown, around: Record<string, unknown>): unknown {
+  if (typeof schema !== "object" || schema === null) return schema;
+  const s = schema as Record<string, unknown>;
+  const fields =
+    s.properties &&
+    Object.fromEntries(Object.entries(s.properties).map(([key, child]) => [key, closed(child, {})]));
+  const shapes = ["oneOf", "anyOf"].filter((key) => Array.isArray(s[key]));
+  const taken = { ...around, ...Object.fromEntries(Object.keys(fields ?? {}).map((key) => [key, true])) };
+  return {
+    ...s,
+    ...(fields ? { properties: { ...around, ...fields } } : {}),
+    ...(s.items ? { items: closed(s.items, {}) } : {}),
+    ...Object.fromEntries(shapes.map((key) => [key, (s[key] as unknown[]).map((shape) => closed(shape, taken))])),
+    ...(fields && !shapes.length && s.additionalProperties === undefined ? { additionalProperties: false } : {}),
+  };
+}
+
+/** Checks a result the way it is sent, without its empty fields, against `closedSchema`. */
 export function validateToolResult(
   tool: McpToolName,
   result: Record<string, unknown>,
 ): McpFieldProblem[] | null {
   const schema = mcpToolDefinition(tool).outputSchema;
-  const problems = validateSchema(schema, withoutEmptyFields(schema, result), schema, "");
+  const problems = validateSchema(closedSchema(schema), withoutEmptyFields(schema, result));
   return problems.length ? summarizeFieldProblems(problems) : null;
 }

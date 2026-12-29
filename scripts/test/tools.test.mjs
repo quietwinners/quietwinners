@@ -247,6 +247,13 @@ test('query_data_source item fields must match the registry parameters', () => {
   assert.match(out(r), /items lack the registry parameter "since"/);
 });
 
+// Every published schema of something a server sends, with the name of what it belongs to.
+const sentSchemas = (contract) => [
+  ...contract.tools.flatMap((t) => [[t.definition.name, t.definition.outputSchema], [t.definition.name, t.contract.background_result]]),
+  ...contract.errors.map((e) => [e.code, e.data]),
+  ...Object.entries(contract.schemas),
+];
+
 test('a result never pins a list that grows: codes, tool names and registry ids stay open', () => {
   const contract = JSON.parse(readFileSync(join(ROOT, 'contract', 'tools.json'), 'utf8'));
   const registry = JSON.parse(readFileSync(join(ROOT, 'registry', 'registry.json'), 'utf8'));
@@ -258,17 +265,26 @@ test('a result never pins a list that grows: codes, tool names and registry ids 
   ]);
   const enums = (node) =>
     !node || typeof node !== 'object' ? [] : [...(Array.isArray(node.enum) ? [node.enum] : []), ...Object.values(node).flatMap(enums)];
-  const sent = [
-    ...contract.tools.flatMap((t) => [[t.definition.name, t.definition.outputSchema], [t.definition.name, t.contract.background_result]]),
-    ...contract.errors.map((e) => [e.code, e.data]),
-    ...Object.entries(contract.schemas),
-  ];
-  for (const [name, schema] of sent) {
+  for (const [name, schema] of sentSchemas(contract)) {
     for (const values of enums(schema)) assert.ok(!values.some((v) => growing.has(v)), `${name}: ${values.slice(0, 3)}`);
   }
   // The values are in the reference instead, one heading or row each
   const reference = readFileSync(join(ROOT, 'docs', 'tools.md'), 'utf8');
   for (const entry of [contract.errors, contract.notices, contract.hints].flat()) assert.ok(reference.includes(`\`${entry.code}\``), entry.code);
+});
+
+test('a result leaves room for fields added later, and a call takes no parameter it does not know', () => {
+  const contract = JSON.parse(readFileSync(join(ROOT, 'contract', 'tools.json'), 'utf8'));
+  const closed = (node, path = '') => {
+    if (!node || typeof node !== 'object') return [];
+    return [...(node.additionalProperties === false ? [path] : []), ...Object.entries(node).flatMap(([key, child]) => closed(child, `${path}/${key}`))];
+  };
+  for (const [name, schema] of sentSchemas(contract)) assert.deepEqual(closed(schema), [], name);
+  for (const { definition: d } of contract.tools) assert.equal(d.inputSchema.additionalProperties, false, d.name);
+  // Down to the objects inside a parameter, as tools/ has them
+  const { save_my_playbook: save } = Object.fromEntries(contract.tools.map((t) => [t.definition.name, t.definition.inputSchema.properties]));
+  assert.equal(save.content.properties.proof.items.additionalProperties, false);
+  assert.equal(save.my_notes.additionalProperties, false);
 });
 
 test('the codes one item of a call can fail with are declared by its tool and are contract errors', () => {

@@ -6,19 +6,18 @@ import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { buildUnreleased, loadContract } from "../../../scripts/lib/contract.mjs";
-import { validateSchema, withoutEmptyFields } from "../dist/index.js";
+import { closedSchema, validateSchema, withoutEmptyFields } from "../dist/index.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const definitions = new Map(
   buildUnreleased(loadContract(ROOT)).contract.tools.map((tool) => [tool.definition.name, tool.definition]),
 );
-const checker = (schema) => (name, value) => {
-  const shape = definitions.get(name)[schema];
-  const problems = validateSchema(shape, schema === "outputSchema" ? withoutEmptyFields(shape, value) : value);
-  return problems.length ? problems : null;
+const problemsOf = (problems) => (problems.length ? problems : null);
+const validateToolArguments = (name, value) => problemsOf(validateSchema(definitions.get(name).inputSchema, value));
+const validateToolResult = (name, value) => {
+  const { outputSchema } = definitions.get(name);
+  return problemsOf(validateSchema(closedSchema(outputSchema), withoutEmptyFields(outputSchema, value)));
 };
-const validateToolArguments = checker("inputSchema");
-const validateToolResult = checker("outputSchema");
 
 describe("unreleased tools", () => {
   test("watch tools accept their arguments and results, and take change types added later", () => {
@@ -75,7 +74,6 @@ describe("unreleased tools", () => {
           },
         ],
         next_cursor: null,
-        versions: { registry: "1.4.0", interface: "1.4.0" },
       }),
       null,
     );
@@ -96,7 +94,6 @@ describe("unreleased tools", () => {
             message: "Only the unlinked monitoring items were stopped.",
           },
         ],
-        versions: { registry: "2.8.0", interface: "2.8.0" },
       }),
       null,
     );
@@ -156,7 +153,6 @@ describe("unreleased tools", () => {
             },
           ],
         },
-        versions: { registry: "2.2.0", interface: "2.2.0" },
       }),
       null,
     );
@@ -173,7 +169,6 @@ describe("unreleased tools", () => {
         balance_credits: 50,
         sufficient_credits: true,
         signals_preview: [{ signal_type: "analytics_id", signal_display_masked: "G-XXXX1234" }],
-        versions: { registry: "2.2.0", interface: "2.2.0" },
       }),
       null,
     );
@@ -204,7 +199,6 @@ describe("unreleased tools", () => {
             rationale: "Live site shares the same masked analytics identifier.",
           },
         ],
-        versions: { registry: "2.2.0", interface: "2.2.0" },
       }),
       null,
     );
@@ -224,7 +218,6 @@ describe("unreleased tools", () => {
             message: "Part of this request failed or was unavailable without charging credits.",
           },
         ],
-        versions: { registry: "2.2.0", interface: "2.2.0" },
       }),
       null,
     );
@@ -241,7 +234,6 @@ describe("unreleased tools", () => {
             args: { task_id: "task_xray_001" },
           },
         ],
-        versions: { registry: "2.2.0", interface: "2.2.0" },
       }),
       null,
     );
@@ -255,7 +247,6 @@ describe("unreleased tools", () => {
         refunded_credits: 0,
         coverage: "invalid_mode",
         candidate_sites: [],
-        versions: { registry: "2.2.0", interface: "2.2.0" },
       }),
       "invalid coverage enum should fail",
     );
@@ -313,7 +304,6 @@ describe("unreleased tools", () => {
         ],
         estimated_monthly_credits: 0,
         cooldown_until: null,
-        versions: { registry: "2.2.0", interface: "2.2.0" },
       }),
       null,
     );
@@ -383,7 +373,6 @@ describe("unreleased tools", () => {
             },
           ],
         },
-        versions: { registry: "2.2.0", interface: "2.2.0" },
       }),
       null,
     );
@@ -410,7 +399,6 @@ describe("unreleased tools", () => {
           },
         ],
         next_cursor: null,
-        versions: { registry: "2.2.0", interface: "2.2.0" },
       }),
       null,
     );

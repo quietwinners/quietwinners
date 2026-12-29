@@ -58,3 +58,21 @@ export function validate(schema, value, root = schema, path = '$') {
   if (schema.oneOf && schema.oneOf.filter((s) => !validate(s, value, root, path).length).length !== 1) out.push(`${path}: must match exactly one of the allowed shapes`);
   return out;
 }
+
+// The schema of a reply without room for a field it does not name. The published one leaves that room, so
+// that a field added later passes a client with an older tool list; a check of what we send ourselves has
+// to catch a field the contract leaves out. An object that says itself what else it takes stays as it is,
+// and a shape under oneOf or anyOf also takes the fields of the object it belongs to.
+export function closedSchema(schema, around = {}) {
+  if (!schema || typeof schema !== 'object') return schema;
+  const fields = schema.properties && Object.fromEntries(Object.entries(schema.properties).map(([k, v]) => [k, closedSchema(v)]));
+  const shapes = ['oneOf', 'anyOf'].filter((k) => schema[k]);
+  const taken = { ...around, ...Object.fromEntries(Object.keys(fields ?? {}).map((k) => [k, true])) };
+  return {
+    ...schema,
+    ...(fields ? { properties: { ...around, ...fields } } : {}),
+    ...(schema.items ? { items: closedSchema(schema.items) } : {}),
+    ...Object.fromEntries(shapes.map((k) => [k, schema[k].map((shape) => closedSchema(shape, taken))])),
+    ...(fields && !shapes.length && schema.additionalProperties === undefined ? { additionalProperties: false } : {}),
+  };
+}

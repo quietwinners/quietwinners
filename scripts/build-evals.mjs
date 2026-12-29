@@ -3,14 +3,14 @@
 // eval", from the contract, and checks the cases against the contract:
 // - every case has a prompt and a grader, and every skill has at least three cases that expect it;
 // - a grader that counts calls names a tool that is mocked, so it cannot pass or fail by a typo;
-// - a mock answers the way its tool does: a result fits the output schema of the tool, and an error is
-//   one the tool returns, in the words of the contract.
+// - a mock answers the way its tool does: a result fits the output schema of the tool and has no field
+//   that schema leaves out, and an error is one the tool returns, in the words of the contract.
 // Usage: node scripts/build-evals.mjs [--check]
 //   --check  fail if _tools.json is out of date, instead of writing it
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { validate } from './lib/schema.mjs';
+import { closedSchema, validate } from './lib/schema.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CHECK = process.argv.includes('--check');
@@ -57,7 +57,7 @@ for (const dir of ['evals', ...cases.map((name) => `evals/${name}`)].map((base) 
       continue;
     }
     if (head.error !== 'true') {
-      for (const problem of validate(tool.definition.outputSchema, result)) fail(`${path}: ${problem}`);
+      for (const problem of validate(closedSchema(tool.definition.outputSchema), result)) fail(`${path}: ${problem}`);
       continue;
     }
     const { code, retryable, message } = result.error ?? {};

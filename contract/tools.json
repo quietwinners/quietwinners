@@ -1764,8 +1764,7 @@
                   "quote_items",
                   "credits",
                   "max_items"
-                ],
-                "additionalProperties": false
+                ]
               }
             },
             "judgments": {
@@ -1929,8 +1928,7 @@
                     "max_credits",
                     "minutes_low",
                     "minutes_high"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               },
               "required": [
@@ -1942,8 +1940,7 @@
                 "answered",
                 "spent_credits",
                 "start_over"
-              ],
-              "additionalProperties": false
+              ]
             },
             "official_report": {
               "type": "object",
@@ -2042,8 +2039,7 @@
                 "max_credits",
                 "questions",
                 "hands_on"
-              ],
-              "additionalProperties": false
+              ]
             },
             "plan_token": {
               "type": "string",
@@ -5822,8 +5818,7 @@
                     "required": [
                       "missing",
                       "next_step"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "leads": {
@@ -5900,8 +5895,7 @@
                       "target",
                       "source",
                       "result"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 }
               },
@@ -7656,8 +7650,7 @@
                                 },
                                 "required": [
                                   "private_playbook_id"
-                                ],
-                                "additionalProperties": false
+                                ]
                               },
                               "invalidated_for_me": {
                                 "type": "object",
@@ -7678,14 +7671,12 @@
                                 "required": [
                                   "by_private_playbook_id",
                                   "relation"
-                                ],
-                                "additionalProperties": false
+                                ]
                               }
                             },
                             "required": [
                               "playbook_id"
-                            ],
-                            "additionalProperties": false
+                            ]
                           }
                         }
                       },
@@ -7693,8 +7684,7 @@
                         "kind",
                         "key",
                         "total"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   },
                   "locked": {
@@ -7743,16 +7733,14 @@
                             "knowledge_status",
                             "tags",
                             "requires_membership"
-                          ],
-                          "additionalProperties": false
+                          ]
                         }
                       }
                     },
                     "required": [
                       "total",
                       "playbooks"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "required": [
@@ -7760,8 +7748,7 @@
                   "name",
                   "total",
                   "groups"
-                ],
-                "additionalProperties": false
+                ]
               }
             },
             "matched_tags": {
@@ -7785,8 +7772,7 @@
                   "tag",
                   "name",
                   "count"
-                ],
-                "additionalProperties": false
+                ]
               }
             },
             "tag_counts": {
@@ -7809,8 +7795,7 @@
                   "tag",
                   "name",
                   "count"
-                ],
-                "additionalProperties": false
+                ]
               }
             },
             "playbooks": {
@@ -7892,8 +7877,7 @@
                           "long_term"
                         ]
                       }
-                    },
-                    "additionalProperties": false
+                    }
                   },
                   "best_for": {
                     "type": "string"
@@ -7955,8 +7939,7 @@
                       "required": [
                         "id",
                         "title"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   },
                   "steps_count": {
@@ -7992,8 +7975,7 @@
                     },
                     "required": [
                       "private_playbook_id"
-                    ],
-                    "additionalProperties": false
+                    ]
                   },
                   "invalidated_for_me": {
                     "type": "object",
@@ -8014,8 +7996,7 @@
                     "required": [
                       "by_private_playbook_id",
                       "relation"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "required": [
@@ -8079,16 +8060,14 @@
                       "knowledge_status",
                       "tags",
                       "requires_membership"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 }
               },
               "required": [
                 "total",
                 "playbooks"
-              ],
-              "additionalProperties": false
+              ]
             },
             "private_playbooks": {
               "type": "array",
@@ -8182,8 +8161,7 @@
                           "long_term"
                         ]
                       }
-                    },
-                    "additionalProperties": false
+                    }
                   },
                   "best_for": {
                     "type": "string"
@@ -8230,8 +8208,7 @@
                       "required": [
                         "id",
                         "title"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   },
                   "version_label": {
@@ -8257,8 +8234,7 @@
                   "related_ids",
                   "version_label",
                   "updated_at"
-                ],
-                "additionalProperties": false
+                ]
               }
             },
             "private_index": {
@@ -8318,16 +8294,14 @@
                       "title",
                       "knowledge_status",
                       "tags"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 }
               },
               "required": [
                 "total",
                 "playbooks"
-              ],
-              "additionalProperties": false
+              ]
             },
             "local_guidance": {
               "type": "string"
@@ -8684,8 +8658,7 @@
                         "maxLength": 16
                       }
                     }
-                  },
-                  "additionalProperties": false
+                  }
                 },
                 "content": {
                   "type": "object",
@@ -8799,8 +8772,7 @@
                       "required": [
                         "playbook_id",
                         "version"
-                      ],
-                      "additionalProperties": false
+                      ]
                     },
                     "official_relations": {
                       "type": "array",
@@ -8941,12 +8913,10 @@
                                 "required": [
                                   "kind",
                                   "label"
-                                ],
-                                "additionalProperties": false
+                                ]
                               }
                             }
-                          },
-                          "additionalProperties": false
+                          }
                         }
                       },
                       "first_test": {
@@ -8970,8 +8940,7 @@
                             "required": [
                               "experiment",
                               "kill_criteria"
-                            ],
-                            "additionalProperties": false
+                            ]
                           },
                           {
                             "type": "null"
@@ -9008,8 +8977,7 @@
                             "date",
                             "outcome",
                             "summary"
-                          ],
-                          "additionalProperties": false
+                          ]
                         }
                       },
                       "updated_at": {
@@ -9024,8 +8992,7 @@
                       "step_notes",
                       "runs",
                       "updated_at"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "my_version": {
@@ -9042,8 +9009,7 @@
                   },
                   "required": [
                     "private_playbook_id"
-                  ],
-                  "additionalProperties": false
+                  ]
                 },
                 "invalidated_for_me": {
                   "type": "object",
@@ -9064,8 +9030,7 @@
                   "required": [
                     "by_private_playbook_id",
                     "relation"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               },
               "required": [
@@ -9131,8 +9096,7 @@
                               "maxLength": 16
                             }
                           }
-                        },
-                        "additionalProperties": false
+                        }
                       },
                       "content": {
                         "type": "object",
@@ -9246,8 +9210,7 @@
                             "required": [
                               "playbook_id",
                               "version"
-                            ],
-                            "additionalProperties": false
+                            ]
                           },
                           "official_relations": {
                             "type": "array",
@@ -9388,12 +9351,10 @@
                                       "required": [
                                         "kind",
                                         "label"
-                                      ],
-                                      "additionalProperties": false
+                                      ]
                                     }
                                   }
-                                },
-                                "additionalProperties": false
+                                }
                               }
                             },
                             "first_test": {
@@ -9417,8 +9378,7 @@
                                   "required": [
                                     "experiment",
                                     "kill_criteria"
-                                  ],
-                                  "additionalProperties": false
+                                  ]
                                 },
                                 {
                                   "type": "null"
@@ -9455,8 +9415,7 @@
                                   "date",
                                   "outcome",
                                   "summary"
-                                ],
-                                "additionalProperties": false
+                                ]
                               }
                             },
                             "updated_at": {
@@ -9471,8 +9430,7 @@
                             "step_notes",
                             "runs",
                             "updated_at"
-                          ],
-                          "additionalProperties": false
+                          ]
                         }
                       },
                       "my_version": {
@@ -9489,8 +9447,7 @@
                         },
                         "required": [
                           "private_playbook_id"
-                        ],
-                        "additionalProperties": false
+                        ]
                       },
                       "invalidated_for_me": {
                         "type": "object",
@@ -9511,8 +9468,7 @@
                         "required": [
                           "by_private_playbook_id",
                           "relation"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "required": [
@@ -9583,8 +9539,7 @@
                         "title",
                         "summary",
                         "why"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   },
                   "related_locked_count": {
@@ -9681,8 +9636,7 @@
                           "long_term"
                         ]
                       }
-                    },
-                    "additionalProperties": false
+                    }
                   },
                   "prerequisites": {
                     "type": "string"
@@ -9715,8 +9669,7 @@
                         "id",
                         "title",
                         "why"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   },
                   "related_locked_count": {
@@ -9744,8 +9697,7 @@
                     },
                     "required": [
                       "private_playbook_id"
-                    ],
-                    "additionalProperties": false
+                    ]
                   },
                   "invalidated_for_me": {
                     "type": "object",
@@ -9766,8 +9718,7 @@
                     "required": [
                       "by_private_playbook_id",
                       "relation"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "required": [
@@ -9778,8 +9729,7 @@
                   "knowledge_status",
                   "conditions",
                   "has_objections"
-                ],
-                "additionalProperties": false
+                ]
               }
             },
             "left_out_ids": {
@@ -9931,8 +9881,7 @@
                   "title",
                   "summary",
                   "why"
-                ],
-                "additionalProperties": false
+                ]
               }
             },
             "related_locked_count": {
@@ -9975,8 +9924,7 @@
                   "version",
                   "version_label",
                   "at"
-                ],
-                "additionalProperties": false
+                ]
               }
             },
             "notices": {
@@ -10312,8 +10260,7 @@
                           "long_term"
                         ]
                       }
-                    },
-                    "additionalProperties": false
+                    }
                   },
                   "best_for": {
                     "type": "string"
@@ -10345,8 +10292,7 @@
                           "maxLength": 16
                         }
                       }
-                    },
-                    "additionalProperties": false
+                    }
                   },
                   "source_urls": {
                     "type": "array",
@@ -10384,8 +10330,7 @@
                       "required": [
                         "id",
                         "title"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   },
                   "base_version": {
@@ -10454,15 +10399,13 @@
                         "required": [
                           "kind",
                           "note"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "required": [
                       "playbook_id",
                       "version"
-                    ],
-                    "additionalProperties": false
+                    ]
                   },
                   "official_relations": {
                     "type": "array",
@@ -10491,8 +10434,7 @@
                         "playbook_id",
                         "version",
                         "relation"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   },
                   "merged_into_playbook_id": {
@@ -10520,8 +10462,7 @@
                     "required": [
                       "kind",
                       "note"
-                    ],
-                    "additionalProperties": false
+                    ]
                   },
                   "archive_note": {
                     "type": "string"
@@ -10538,8 +10479,7 @@
                   "entry_kind",
                   "tags",
                   "source_urls"
-                ],
-                "additionalProperties": false
+                ]
               }
             },
             "playbook": {
@@ -10632,8 +10572,7 @@
                         "long_term"
                       ]
                     }
-                  },
-                  "additionalProperties": false
+                  }
                 },
                 "best_for": {
                   "type": "string"
@@ -10665,8 +10604,7 @@
                         "maxLength": 16
                       }
                     }
-                  },
-                  "additionalProperties": false
+                  }
                 },
                 "source_urls": {
                   "type": "array",
@@ -10792,8 +10730,7 @@
                       "required": [
                         "playbook_id",
                         "version"
-                      ],
-                      "additionalProperties": false
+                      ]
                     },
                     "official_relations": {
                       "type": "array",
@@ -10934,12 +10871,10 @@
                                 "required": [
                                   "kind",
                                   "label"
-                                ],
-                                "additionalProperties": false
+                                ]
                               }
                             }
-                          },
-                          "additionalProperties": false
+                          }
                         }
                       },
                       "first_test": {
@@ -10963,8 +10898,7 @@
                             "required": [
                               "experiment",
                               "kill_criteria"
-                            ],
-                            "additionalProperties": false
+                            ]
                           },
                           {
                             "type": "null"
@@ -11001,8 +10935,7 @@
                             "date",
                             "outcome",
                             "summary"
-                          ],
-                          "additionalProperties": false
+                          ]
                         }
                       },
                       "updated_at": {
@@ -11017,8 +10950,7 @@
                       "step_notes",
                       "runs",
                       "updated_at"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "base_version": {
@@ -11087,15 +11019,13 @@
                       "required": [
                         "kind",
                         "note"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   },
                   "required": [
                     "playbook_id",
                     "version"
-                  ],
-                  "additionalProperties": false
+                  ]
                 },
                 "official_relations": {
                   "type": "array",
@@ -11124,8 +11054,7 @@
                       "playbook_id",
                       "version",
                       "relation"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "merged_into_playbook_id": {
@@ -11153,8 +11082,7 @@
                   "required": [
                     "kind",
                     "note"
-                  ],
-                  "additionalProperties": false
+                  ]
                 },
                 "archive_note": {
                   "type": "string"
@@ -11218,8 +11146,7 @@
                               "maxLength": 16
                             }
                           }
-                        },
-                        "additionalProperties": false
+                        }
                       },
                       "content": {
                         "type": "object",
@@ -11333,8 +11260,7 @@
                             "required": [
                               "playbook_id",
                               "version"
-                            ],
-                            "additionalProperties": false
+                            ]
                           },
                           "official_relations": {
                             "type": "array",
@@ -11463,8 +11389,7 @@
                   "title",
                   "summary",
                   "why"
-                ],
-                "additionalProperties": false
+                ]
               }
             },
             "audit": {
@@ -11558,8 +11483,7 @@
                       "code",
                       "path",
                       "message"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 }
               },
@@ -11574,8 +11498,7 @@
                 "stale_ids",
                 "superseded_ids",
                 "issues"
-              ],
-              "additionalProperties": false
+              ]
             },
             "next_cursor": {
               "type": "string",
@@ -12990,8 +12913,7 @@
                         "long_term"
                       ]
                     }
-                  },
-                  "additionalProperties": false
+                  }
                 },
                 "best_for": {
                   "type": "string"
@@ -13066,15 +12988,13 @@
                       "required": [
                         "kind",
                         "note"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   },
                   "required": [
                     "playbook_id",
                     "version"
-                  ],
-                  "additionalProperties": false
+                  ]
                 },
                 "official_relations": {
                   "type": "array",
@@ -13103,8 +13023,7 @@
                       "playbook_id",
                       "version",
                       "relation"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "merged_into_playbook_id": {
@@ -13134,8 +13053,7 @@
                       "private_playbook_id",
                       "title",
                       "matched_url"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "my_notes": {
@@ -13174,15 +13092,13 @@
                           "code",
                           "path",
                           "message"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     }
                   },
                   "required": [
                     "warnings"
-                  ],
-                  "additionalProperties": false
+                  ]
                 },
                 "normalizations": {
                   "type": "array",
@@ -13203,8 +13119,7 @@
                       "field",
                       "from",
                       "to"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "pending_verification_ids": {
@@ -13309,8 +13224,7 @@
                       "private_playbook_id",
                       "title",
                       "matched_url"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "my_notes": {
@@ -13349,15 +13263,13 @@
                           "code",
                           "path",
                           "message"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     }
                   },
                   "required": [
                     "warnings"
-                  ],
-                  "additionalProperties": false
+                  ]
                 },
                 "normalizations": {
                   "type": "array",
@@ -13378,8 +13290,7 @@
                       "field",
                       "from",
                       "to"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "pending_verification_ids": {
@@ -13577,8 +13488,7 @@
                         "long_term"
                       ]
                     }
-                  },
-                  "additionalProperties": false
+                  }
                 },
                 "best_for": {
                   "type": "string"
@@ -13604,8 +13514,7 @@
                       "private_playbook_id",
                       "title",
                       "matched_url"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "quality_report": {
@@ -13638,15 +13547,13 @@
                           "code",
                           "path",
                           "message"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     }
                   },
                   "required": [
                     "warnings"
-                  ],
-                  "additionalProperties": false
+                  ]
                 },
                 "normalizations": {
                   "type": "array",
@@ -13667,8 +13574,7 @@
                       "field",
                       "from",
                       "to"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 }
               },
@@ -16360,8 +16266,7 @@
                         "long_term"
                       ]
                     }
-                  },
-                  "additionalProperties": false
+                  }
                 },
                 "best_for": {
                   "type": "string"
@@ -16436,15 +16341,13 @@
                       "required": [
                         "kind",
                         "note"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   },
                   "required": [
                     "playbook_id",
                     "version"
-                  ],
-                  "additionalProperties": false
+                  ]
                 },
                 "official_relations": {
                   "type": "array",
@@ -16473,8 +16376,7 @@
                       "playbook_id",
                       "version",
                       "relation"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "merged_into_playbook_id": {
@@ -16504,8 +16406,7 @@
                       "private_playbook_id",
                       "title",
                       "matched_url"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "my_notes": {
@@ -16551,15 +16452,13 @@
                           "code",
                           "path",
                           "message"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     }
                   },
                   "required": [
                     "warnings"
-                  ],
-                  "additionalProperties": false
+                  ]
                 },
                 "normalizations": {
                   "type": "array",
@@ -16580,8 +16479,7 @@
                       "field",
                       "from",
                       "to"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "pending_verification_ids": {
@@ -16685,8 +16583,7 @@
                       "private_playbook_id",
                       "title",
                       "matched_url"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "my_notes": {
@@ -16725,15 +16622,13 @@
                           "code",
                           "path",
                           "message"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     }
                   },
                   "required": [
                     "warnings"
-                  ],
-                  "additionalProperties": false
+                  ]
                 },
                 "normalizations": {
                   "type": "array",
@@ -16754,8 +16649,7 @@
                       "field",
                       "from",
                       "to"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "pending_verification_ids": {
@@ -16878,8 +16772,7 @@
                         "long_term"
                       ]
                     }
-                  },
-                  "additionalProperties": false
+                  }
                 },
                 "best_for": {
                   "type": "string"
@@ -16905,8 +16798,7 @@
                       "private_playbook_id",
                       "title",
                       "matched_url"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "quality_report": {
@@ -16939,15 +16831,13 @@
                           "code",
                           "path",
                           "message"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     }
                   },
                   "required": [
                     "warnings"
-                  ],
-                  "additionalProperties": false
+                  ]
                 },
                 "normalizations": {
                   "type": "array",
@@ -16968,8 +16858,7 @@
                       "field",
                       "from",
                       "to"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 }
               },
@@ -18591,8 +18480,7 @@
                                   "maxLength": 16
                                 }
                               }
-                            },
-                            "additionalProperties": false
+                            }
                           },
                           "base_version": {
                             "type": "integer",
@@ -18714,8 +18602,7 @@
                                 "required": [
                                   "playbook_id",
                                   "version"
-                                ],
-                                "additionalProperties": false
+                                ]
                               },
                               "official_relations": {
                                 "type": "array",
@@ -18756,8 +18643,7 @@
                           "base_version",
                           "version_label",
                           "content"
-                        ],
-                        "additionalProperties": false
+                        ]
                       },
                       "sources": {
                         "type": "array",
@@ -18829,8 +18715,7 @@
                             "total_pages",
                             "total_chars",
                             "truncated"
-                          ],
-                          "additionalProperties": false
+                          ]
                         }
                       },
                       "quote_summary": {
@@ -18868,8 +18753,7 @@
                           "from_image",
                           "source_unfetchable",
                           "bad_source_url"
-                        ],
-                        "additionalProperties": false
+                        ]
                       },
                       "unmatched_quotes": {
                         "type": "array",
@@ -18914,8 +18798,7 @@
                               "required": [
                                 "text",
                                 "differences"
-                              ],
-                              "additionalProperties": false
+                              ]
                             }
                           },
                           "required": [
@@ -18924,8 +18807,7 @@
                             "text",
                             "reason",
                             "detail"
-                          ],
-                          "additionalProperties": false
+                          ]
                         }
                       },
                       "unverified_quotes": {
@@ -18962,8 +18844,7 @@
                             "text",
                             "reason",
                             "detail"
-                          ],
-                          "additionalProperties": false
+                          ]
                         }
                       }
                     },
@@ -19001,8 +18882,7 @@
                     "required": [
                       "project_id",
                       "name"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "checklist": {
@@ -19040,16 +18920,14 @@
                         "required": [
                           "question",
                           "prompt"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     }
                   },
                   "required": [
                     "method",
                     "questions"
-                  ],
-                  "additionalProperties": false
+                  ]
                 },
                 "submit_template": {
                   "type": "object",
@@ -19099,8 +18977,7 @@
                           "question",
                           "verdict",
                           "note"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     }
                   },
@@ -19109,8 +18986,7 @@
                     "private_playbook_id",
                     "review_token",
                     "checks"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               },
               "required": [
@@ -19201,8 +19077,7 @@
                     "total_pages",
                     "total_chars",
                     "truncated"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               },
               "required": [
@@ -19269,8 +19144,7 @@
                         "required": [
                           "text",
                           "differences"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "required": [
@@ -19279,8 +19153,7 @@
                       "text",
                       "reason",
                       "detail"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "unmatched_evidence": {
@@ -19341,8 +19214,7 @@
                         "required": [
                           "text",
                           "differences"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "required": [
@@ -19352,8 +19224,7 @@
                       "text",
                       "reason",
                       "detail"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 }
               },
@@ -19437,8 +19308,7 @@
                     "from_image",
                     "source_unfetchable",
                     "bad_source_url"
-                  ],
-                  "additionalProperties": false
+                  ]
                 },
                 "quality_report": {
                   "type": "object",
@@ -19470,15 +19340,13 @@
                           "code",
                           "path",
                           "message"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     }
                   },
                   "required": [
                     "warnings"
-                  ],
-                  "additionalProperties": false
+                  ]
                 },
                 "normalizations": {
                   "type": "array",
@@ -19499,8 +19367,7 @@
                       "field",
                       "from",
                       "to"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "my_notes_error": {
@@ -19725,8 +19592,7 @@
                       "required": [
                         "status",
                         "updated_at"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   },
                   "recent_logs": {
@@ -21437,8 +21303,7 @@
                 "code",
                 "path",
                 "message"
-              ],
-              "additionalProperties": false
+              ]
             }
           }
         }
