@@ -131,7 +131,7 @@ Counts are after adding every prerequisite. "Agent" questions are answered by th
 | `social.founder_accounts` | on_demand | name, url | 2 |  |
 | `social.site_mentions` | auto_on_confirm |  | at most 21 |  |
 | `social.company_posts` | auto_on_confirm |  | at most 4 |  |
-| `social.mentions` | on_demand | query, platform, since; or url | 2, 36 in full |  |
+| `social.mentions` | on_demand | query, platform, since; or url | 2, 36 in find-a-direction, 36 in full |  |
 | `team_data.headcount` | auto_on_confirm |  |  | url |
 | `team_data.distribution` | auto_on_confirm |  |  | url |
 | `stack.fingerprint` | auto_on_confirm |  |  |  |
