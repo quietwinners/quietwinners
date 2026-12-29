@@ -22,7 +22,6 @@
   "output": {
     "type": "object",
     "properties": {
-      "format_version": { "type": "string", "enum": ["v1_legacy", "v2_mcp"] },
       "site": { "$ref": "#/$defs/site" },
       "report": {
         "type": "object",
@@ -80,10 +79,10 @@
                 "required": ["id", "answer"]
               }
             },
-            "evidence_ids": { "type": "array", "items": { "$ref": "#/$defs/evidence_id" } },
+            "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence_id" } },
             "as_of": { "type": ["string", "null"] }
           },
-          "required": ["question", "status", "claim_type", "value", "statement", "sub_items", "evidence_ids"]
+          "required": ["question", "status", "claim_type", "value", "statement", "sub_items", "evidence"]
         }
       },
       "overview_evidence": {

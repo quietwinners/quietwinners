@@ -212,7 +212,7 @@ Optional YYYY-MM-DD date when this observation was checked.
 
 ### content.proof[].data_sources
 
-Name the Quiet Winners data this row draws on, if any: `site_research` (a teardown or Site Research of the site), `official_report`, `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_diffs`, or `public_playbook_stats`. With `site_research` or `official_report` and a `site`, the page links the row to the report on that site, so our research needs no entry in `sources`.
+Name the Quiet Winners data this row draws on, if any: `site_research` (a teardown or Site Research of the site), `official_report` (`get_teardown_report`), `live_traffic_lookup` (visits from `lookup_site_traffic`), `traffic_history` (monthly visits from `query_site_data`), `leaderboard` (`search_leaderboard`), or `public_playbook_stats` (`stats` of `get_playbook`). With `site_research` or `official_report` and a `site`, the page links the row to the report on that site, so our research needs no entry in `sources`.
 
 ### content.comparison_table
 
@@ -594,7 +594,7 @@ Ordered list of 1 to 3 lowercase underscore tag slugs (0 to 3 on an `idea` or `h
 
 ### content.proof[].data_sources
 
-Name the Quiet Winners data this row draws on, if any: `site_research` (a teardown or Site Research of the site) or `site_diffs`. With `site_research` and a `site`, the page links the row to the report saved on that site, so your research needs no entry in `sources`.
+Name `site_research` when this row draws on a teardown or Site Research of the site. With it and a `site`, the page links the row to the report saved on that site, so your research needs no entry in `sources`.
 
 ### content.related
 

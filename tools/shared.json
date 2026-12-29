@@ -58,7 +58,7 @@
       "minLength": 1,
       "maxLength": 80
     },
-    "playbook_tag_group": {
+    "playbook_area": {
       "type": "string",
       "enum": [
         "research",
@@ -135,7 +135,7 @@
       "type": "object",
       "properties": {
         "id": { "type": "string" },
-        "group_id": { "$ref": "#/$defs/playbook_tag_group" },
+        "area_id": { "$ref": "#/$defs/playbook_area" },
         "parent_id": { "type": ["string", "null"] },
         "name": { "type": "string" },
         "description": { "type": "string" },
@@ -146,12 +146,12 @@
         "when_not": { "type": "string" },
         "steps": { "type": "array", "items": { "type": "string" } }
       },
-      "required": ["id", "group_id", "parent_id", "name", "description", "playbook_count"]
+      "required": ["id", "area_id", "parent_id", "name", "description", "playbook_count"]
     },
-    "playbook_catalog_group": {
+    "playbook_catalog_area": {
       "type": "object",
       "properties": {
-        "id": { "$ref": "#/$defs/playbook_tag_group" },
+        "id": { "$ref": "#/$defs/playbook_area" },
         "name": { "type": "string" },
         "tags": { "type": "array", "items": { "$ref": "#/$defs/playbook_catalog_tag" } }
       },
@@ -408,11 +408,10 @@
       "type": "string",
       "enum": [
         "live_traffic_lookup",
-        "graph_traffic",
+        "traffic_history",
         "leaderboard",
         "site_research",
         "official_report",
-        "site_diffs",
         "public_playbook_stats"
       ]
     },
@@ -1157,12 +1156,12 @@
           "items": {
             "type": "object",
             "properties": {
-              "playbook_id": { "type": "string" },
+              "private_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
               "code": { "type": "string" },
               "path": { "type": "string" },
               "message": { "type": "string" }
             },
-            "required": ["playbook_id", "code", "path", "message"],
+            "required": ["private_playbook_id", "code", "path", "message"],
             "additionalProperties": false
           }
         }
@@ -1244,7 +1243,7 @@
         "location": { "type": ["string", "null"] },
         "upstream": { "anyOf": [{ "$ref": "#/$defs/playbook_upstream_status" }, { "type": "null" }] },
         "official_relations": { "type": "array", "items": { "$ref": "#/$defs/playbook_official_relation_summary" } },
-        "merged_into": { "type": ["string", "null"] },
+        "merged_into_playbook_id": { "type": ["string", "null"] },
         "merged_into_withdrawn": { "anyOf": [{ "$ref": "#/$defs/playbook_official_withdrawal" }, { "type": "null" }] },
         "archive_note": { "type": ["string", "null"] },
         "updated_at": { "$ref": "#/$defs/datetime" }
@@ -1291,7 +1290,7 @@
         "location": { "type": ["string", "null"] },
         "upstream": { "anyOf": [{ "$ref": "#/$defs/playbook_upstream_status" }, { "type": "null" }] },
         "official_relations": { "type": "array", "items": { "$ref": "#/$defs/playbook_official_relation_summary" } },
-        "merged_into": { "type": ["string", "null"] },
+        "merged_into_playbook_id": { "type": ["string", "null"] },
         "merged_into_withdrawn": { "anyOf": [{ "$ref": "#/$defs/playbook_official_withdrawal" }, { "type": "null" }] },
         "archive_note": { "type": ["string", "null"] },
         "updated_at": { "$ref": "#/$defs/datetime" },
@@ -1833,8 +1832,7 @@
       "type": "string",
       "enum": [
         "user_ui",
-        "ai_via_mcp",
-        "local_cli"
+        "ai_via_mcp"
       ]
     },
     "attribution_confidence": {

@@ -12,7 +12,7 @@ export interface PlaybookIndexCall {
 }
 
 /** An index gives every title of its tags. A call that also filters or sorts expects something else, so it is told. */
-const LIST_ONLY = ["query", "group", "budget", "cadence", "team_size", "time_to_results", "context_override", "sort"];
+const LIST_ONLY = ["query", "area", "budget", "cadence", "team_size", "time_to_results", "context_override", "sort"];
 /** The same for a card, which is the short read of one playbook as it stands. */
 const WHOLE_ONLY = ["version", "changes_since", "fields", "project_id", "context_override"];
 
@@ -61,7 +61,7 @@ export function readPlaybookIndexCall(args: Record<string, unknown>): PlaybookIn
       ? [{ path: "groups", problem: "goes with one tag; ask for the groups of each tag in a call of its own" }]
       : []),
     ...LIST_ONLY.filter((path) => args[path] !== undefined).map((path) => ({ path, problem: "goes with mode list" })),
-    ...(args.site_only === true ? [{ path: "site_only", problem: "goes with mode list" }] : []),
+    ...(args.with_rising_sites === true ? [{ path: "with_rising_sites", problem: "goes with mode list" }] : []),
     ...(args.cursor !== undefined && !from
       ? [{ path: "cursor", problem: "not a cursor this server returned" }]
       : from && !groups.includes(from.group)

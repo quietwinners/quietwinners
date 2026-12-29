@@ -461,8 +461,8 @@ export function isEligibleForSaveCatchupNudge(
 
 /**
  * Strips private-only metadata (`sources[].note`, `history`, `revisions`, `custom_tags`,
- * `my_notes`, `url`, `archive_note`, `merged_into`, `import_key`, `location`) before passing a
- * draft to the reviewer.
+ * `my_notes`, `url`, `archive_note`, `merged_into_playbook_id`, `import_key`, `location`) before
+ * passing a draft to the reviewer.
  */
 export function sanitizePlaybookForReview(detail: StoredPrivatePlaybookDetail): PlaybookReviewDraft {
   const cloned = JSON.parse(

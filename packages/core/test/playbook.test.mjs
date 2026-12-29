@@ -486,7 +486,7 @@ describe("@quietwinners/core/playbook engine", () => {
       },
       existing,
     );
-    assert.equal(titleDup?.existing_playbook_id, "local_pb_free-calculators");
+    assert.equal(titleDup?.existing_id, "local_pb_free-calculators");
     assert.equal(titleDup.matched_url, null);
     assert.equal(
       detectDuplicatePlaybook({ title: existing[0].title, source_urls: ["https://example.com/posts/free-calculators#top"] }, existing)?.matched_url,
@@ -692,7 +692,7 @@ describe("@quietwinners/core/playbook engine", () => {
     );
     assert.equal(mixed.total_playbooks, 2);
     assert.equal(mixed.ok, false);
-    assert.deepEqual([...new Set(mixed.issues.map((i) => i.playbook_id))], ["local_pb_incomplete"]);
+    assert.deepEqual([...new Set(mixed.issues.map((i) => i.private_playbook_id))], ["local_pb_incomplete"]);
 
     const projected = projectPlaybookContentFields(active, ["why_it_works", "proof"]);
     assert.equal(projected.why_it_works.length, 1);
@@ -737,7 +737,7 @@ describe("@quietwinners/core/playbook engine", () => {
     );
     // The same Chinese title blocks; one with two more characters does not.
     const cjkDup = detectDuplicatePlaybook({ title: cjkExisting[1].title, source_urls: ["https://b.example.com/2"] }, cjkExisting);
-    assert.equal(cjkDup?.existing_playbook_id, "local_pb_cjk-2");
+    assert.equal(cjkDup?.existing_id, "local_pb_cjk-2");
     assert.equal(
       detectDuplicatePlaybook({ title: `${cjkExisting[1].title}\u6307\u5357`, source_urls: ["https://b.example.com/2"] }, cjkExisting),
       null,

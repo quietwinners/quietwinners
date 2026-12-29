@@ -26,7 +26,6 @@
         "properties": {
           "id": { "$ref": "#/$defs/issue" },
           "published_at": { "$ref": "#/$defs/date" },
-          "data_month": { "$ref": "#/$defs/month" },
           "latest": { "type": "boolean" }
         },
         "required": ["id", "latest"]

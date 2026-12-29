@@ -323,16 +323,16 @@ function PlaybookAuditBanner({
               <span className="qw-audit-group-label">{t("playbooks.audit.group.issues")}</span>
               <ul className="qw-audit-issue-list">
                 {audit.issues.map((issue, idx) => {
-                  const matched = itemById.get(issue.playbook_id);
-                  const targetSlug = matched?.slug ?? issue.playbook_id;
+                  const matched = itemById.get(issue.private_playbook_id);
+                  const targetSlug = matched?.slug ?? issue.private_playbook_id;
                   return (
-                    <li key={`${issue.playbook_id}-${issue.code}-${idx}`} className="qw-audit-issue-row">
+                    <li key={`${issue.private_playbook_id}-${issue.code}-${idx}`} className="qw-audit-issue-row">
                       <button
                         type="button"
                         className="qw-audit-id-btn"
                         onClick={() => onNavigate(`/playbooks/${encodeURIComponent(targetSlug)}`)}
                       >
-                        {issue.playbook_id}
+                        {issue.private_playbook_id}
                       </button>
                       <span className="qw-meta-chip">{issue.code}</span>
                       <span>

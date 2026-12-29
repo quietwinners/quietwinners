@@ -14,8 +14,7 @@
   },
   "usage_level": {
     "level": 0,
-    "data_calls_per_minute": 10,
-    "hosted_concurrency": 1
+    "data_calls_per_minute": 10
   },
   "this_month": {
     "spent_credits": 0

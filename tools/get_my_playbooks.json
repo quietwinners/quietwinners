@@ -48,7 +48,7 @@
   "output": {
     "type": "object",
     "properties": {
-      "storage": { "type": "string", "enum": ["hosted", "local", "hybrid"] },
+      "storage": { "type": "string", "enum": ["hosted", "local"] },
       "playbooks": {
         "type": "array",
         "items": { "$ref": "#/$defs/private_playbook_summary" }
@@ -97,5 +97,5 @@
     "INTERNAL_ERROR"
   ],
   "notices": ["PARTIAL_FAILURE"],
-  "hints": ["INSPECT_PRIVATE_PLAYBOOKS", "VERIFY_PLAYBOOK", "CONNECT_ACCOUNT", "MERGE_OFFICIAL_UPDATE", "ALIGN_WITH_OFFICIAL", "OFFICIAL_WITHDRAWN", "RECHECK_OFFICIAL_RELATION"]
+  "hints": ["INSPECT_PRIVATE_PLAYBOOKS", "VERIFY_PLAYBOOK", "MERGE_OFFICIAL_UPDATE", "ALIGN_WITH_OFFICIAL", "OFFICIAL_WITHDRAWN", "RECHECK_OFFICIAL_RELATION"]
 }

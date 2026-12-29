@@ -2,7 +2,6 @@
   "issue": {
     "id": "2026-11",
     "published_at": "2026-12-08",
-    "data_month": "2026-11",
     "latest": true
   },
   "access": {

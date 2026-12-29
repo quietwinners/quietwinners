@@ -12,7 +12,7 @@ Call this before spending credits when you need the current balance, or when the
 
 `active_plans` lists teardowns that are not finished. Work on a `plan_id` from there only when this conversation confirmed it and lost the id: any other may be running in another conversation. To go on with such a site, call `plan_teardown`, which says where it stands and what is left to pay.
 
-Returns `balance` (total plus `batches` by kind: `signup`, `subscription`, `top_up`, `grant`, with expiry dates), `membership`, `usage_level` (`level`, `data_calls_per_minute`, `hosted_concurrency`), `this_month` spend, `traffic_lookups` (`used_today`, `daily_limit`, `months_of_history`), `active_plans`, and paginated `purchased_reports` (`cursor`, `limit` apply only to `purchased_reports`).
+Returns `balance` (total plus `batches` by kind: `signup`, `subscription`, `top_up`, `grant`, with expiry dates), `membership`, `usage_level` (`level`, `data_calls_per_minute`), `this_month` spend, `traffic_lookups` (`used_today`, `daily_limit`, `months_of_history`), `active_plans`, and paginated `purchased_reports` (`cursor`, `limit` apply only to `purchased_reports`).
 
 ## Parameters
 

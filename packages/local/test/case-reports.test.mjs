@@ -60,7 +60,7 @@ it("links each case to the teardown it was written from", async () => {
   try {
     const { private_playbook_id: id } = await save(
       "Play first, sign up later",
-      draft([CASE, { ...CASE, data_sources: ["site_diffs"] }, { ...CASE, site: "elsewhere.example" }]),
+      draft([CASE, { ...CASE, data_sources: ["traffic_history"] }, { ...CASE, site: "elsewhere.example" }]),
     );
     // Nothing saved yet: nothing to open
     assert.deepEqual(await reportsOf(id), []);

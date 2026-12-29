@@ -63,7 +63,7 @@
           "rolled_back_from_version": { "type": ["integer", "null"], "minimum": 1 },
           "upstream": { "anyOf": [{ "$ref": "#/$defs/playbook_upstream_status" }, { "type": "null" }] },
           "official_relations": { "type": "array", "items": { "$ref": "#/$defs/playbook_official_relation_summary" } },
-          "merged_into": { "type": ["string", "null"] },
+          "merged_into_playbook_id": { "type": ["string", "null"] },
           "archive_note": { "type": ["string", "null"] },
           "same_source_playbooks": {
             "type": "array",
@@ -226,5 +226,5 @@
     "INTERNAL_ERROR"
   ],
   "notices": [],
-  "hints": ["SHARE_LINK", "VERIFY_PLAYBOOK", "INSPECT_PRIVATE_PLAYBOOKS", "CONNECT_ACCOUNT"]
+  "hints": ["SHARE_LINK", "VERIFY_PLAYBOOK", "INSPECT_PRIVATE_PLAYBOOKS"]
 }

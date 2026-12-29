@@ -333,7 +333,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
         "PLAYBOOK_DUPLICATE_DETECTED",
         seq,
       );
-      assert.equal(dupErr.data.existing_playbook_id, pbId);
+      assert.equal(dupErr.data.existing_private_playbook_id, pbId);
 
       // 1c. Invalid (R9) dangling reference triggers PLAYBOOK_VALIDATION_FAILED.
       await callExpectError(
@@ -1056,14 +1056,14 @@ CONFIDENTIAL_LOCAL_BODY_TWO
         { query: "SEO", include_private: true },
         seq,
       );
-      assert.equal(privateSearch.source, "local");
+      assert.equal(privateSearch.storage, "local");
       assert.ok(privateSearch.private_playbooks.some((p) => p.private_playbook_id === "local_pb_local-one"));
       for (const hit of privateSearch.private_playbooks) {
         assert.equal(hit.storage, "local");
         assert.equal("body_markdown" in hit, false);
         assert.equal("content" in hit, false);
       }
-      assert.doesNotMatch(JSON.stringify(privateSearch), /CONFIDENTIAL_LOCAL_BODY|SecretBodyToken|CONNECT_ACCOUNT/);
+      assert.doesNotMatch(JSON.stringify(privateSearch), /CONFIDENTIAL_LOCAL_BODY|SecretBodyToken/);
 
       // 7. No playbook call reached the network, although a data key is configured.
       assert.equal(dataEndpoint.calls.length, 0);
@@ -1496,7 +1496,7 @@ Copied SEO body.
       assert.deepEqual(shadow.data, { playbook_id: "a-symlink-shadow" });
       assert.equal(shadow.next, undefined);
       const canonical = await callChecked(rt.dispatch, "get_playbook", { playbook_id: "seo-guide" }, seq);
-      assert.equal(canonical.source, "local");
+      assert.equal(canonical.storage, "local");
       assert.equal(canonical.playbook.title, "Canonical SEO Guide");
 
       const updated = await callChecked(
@@ -1554,7 +1554,7 @@ Local body.
     try {
       // List mode searches the local folder and points at the local result.
       const listed = await callChecked(rt.dispatch, "search_playbooks", { query: "SEO" }, seq);
-      assert.equal(listed.source, "local");
+      assert.equal(listed.storage, "local");
       assert.deepEqual(listed.playbooks.map((p) => p.playbook_id), ["local-seo"]);
       assert.equal(listed.local_guidance, expectedGuidance);
       assert.deepEqual(listed.next.map((s) => s.hint), ["READ_CARDS"]);
@@ -1567,7 +1567,7 @@ Local body.
         { query: "SEO", include_private: true },
         seq,
       );
-      assert.equal(withPrivate.source, "local");
+      assert.equal(withPrivate.storage, "local");
       assert.deepEqual(withPrivate.private_playbooks.map((p) => p.private_playbook_id), ["local_pb_local-seo"]);
       assert.equal(withPrivate.local_guidance, expectedGuidance);
       assert.ok(withPrivate.next.some((s) => s.hint === "INSPECT_PRIVATE_PLAYBOOKS"));
@@ -1593,12 +1593,11 @@ Local body.
       assert.equal(catalog.mode, "catalog");
       assert.equal(catalog.total, 0);
       assert.deepEqual(catalog.playbooks, []);
-      assert.deepEqual(catalog.catalog, { groups: [] });
+      assert.deepEqual(catalog.catalog, { areas: [] });
       assert.equal(catalog.next, undefined);
       assert.match(catalog.local_guidance, /part of the Quiet Winners cloud version/);
 
       for (const res of [listed, withPrivate, catalog]) assert.equal(res.notices, undefined);
-      for (const res of [listed, withPrivate, empty, catalog]) assert.doesNotMatch(JSON.stringify(res), /CONNECT_ACCOUNT/);
 
       // get_playbook reads only the local folder, for single and batch calls.
       const missing = await callExpectError(
@@ -1619,7 +1618,7 @@ Local body.
         { playbook_ids: ["local-seo", "pb_official_sample"] },
         seq,
       );
-      assert.equal(mixed.source, "local");
+      assert.equal(mixed.storage, "local");
       assert.deepEqual(mixed.playbooks.map((p) => p.playbook.playbook_id), ["local-seo"]);
       assert.deepEqual(mixed.not_found_ids, ["pb_official_sample"]);
 
@@ -2260,17 +2259,17 @@ content:
       assert.equal(audited.audit.ok, false);
       assert.ok(
         audited.audit.issues.some(
-          (i) => i.playbook_id === "local_pb_broken-syntax" && i.code === "YAML_PARSE_ERROR",
+          (i) => i.private_playbook_id === "local_pb_broken-syntax" && i.code === "YAML_PARSE_ERROR",
         ),
       );
       assert.ok(
         audited.audit.issues.some(
-          (i) => i.playbook_id === "local_pb_hand-yaml" && i.path === "content.knowledge_status",
+          (i) => i.private_playbook_id === "local_pb_hand-yaml" && i.path === "content.knowledge_status",
         ),
       );
       assert.ok(
         audited.audit.issues.some(
-          (i) => i.playbook_id === "local_pb_hand-yaml" && i.path.startsWith("content.how_to.steps"),
+          (i) => i.private_playbook_id === "local_pb_hand-yaml" && i.path.startsWith("content.how_to.steps"),
         ),
       );
 
@@ -2537,7 +2536,7 @@ content:
 
       // Audit catches >3 tags, invalid condition enum, string related[], numeric notes, and invalid applies_to.markets.
       const audited = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
-      const extraIssues = audited.audit.issues.filter((i) => i.playbook_id === "local_pb_extra-coercion");
+      const extraIssues = audited.audit.issues.filter((i) => i.private_playbook_id === "local_pb_extra-coercion");
       assert.ok(extraIssues.some((i) => i.path.startsWith("content.tags")));
       assert.ok(extraIssues.some((i) => i.path === "content.conditions.budget"));
       assert.ok(extraIssues.some((i) => i.path.startsWith("content.related")));
@@ -2978,7 +2977,7 @@ content:
       assert.ok(listed.playbooks.some((p) => p.private_playbook_id === "local_pb_obsidian-props"));
 
       const audited = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
-      const issuesFor = (id) => audited.audit.issues.filter((i) => i.playbook_id === id);
+      const issuesFor = (id) => audited.audit.issues.filter((i) => i.private_playbook_id === id);
 
       // A long summary is the writer's choice, so it is neither reported nor cut.
       assert.deepEqual(issuesFor("local_pb_long-summary").filter((i) => i.path === "summary"), []);
@@ -3160,7 +3159,7 @@ content:
       const auditHandEdited = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
       assert.equal(auditHandEdited.audit.ok, false);
       const conflictAuditIssue = auditHandEdited.audit.issues.find(
-        (i) => i.playbook_id === id && i.code === "HAND_EDITED_MARKDOWN_CONFLICT",
+        (i) => i.private_playbook_id === id && i.code === "HAND_EDITED_MARKDOWN_CONFLICT",
       );
       assert.ok(
         conflictAuditIssue,
@@ -3290,7 +3289,7 @@ content:
       const auditAfterRestore = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
       assert.ok(
         auditAfterRestore.audit.issues.some(
-          (i) => i.playbook_id === id && i.code === "HAND_EDITED_MARKDOWN_CONFLICT",
+          (i) => i.private_playbook_id === id && i.code === "HAND_EDITED_MARKDOWN_CONFLICT",
         ),
         "Archive + restore must not silence hand-edited Markdown conflict",
       );
@@ -3495,7 +3494,7 @@ content:
         "      host: example.com",
         "      verified_at: 2026-12-13",
         "      data_sources:",
-        "        - graph_traffic",
+        "        - traffic_history",
         "  superseded:",
         "    at: 2026-12-13",
         "    by: 12345",
@@ -3588,7 +3587,7 @@ content:
       // 3a. Dash-prefixed summary without .revisions/ has zero conflict and evolves cleanly.
       const auditDash = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
       assert.deepEqual(
-        auditDash.audit.issues.filter((i) => i.playbook_id === "local_pb_dash-summary"),
+        auditDash.audit.issues.filter((i) => i.private_playbook_id === "local_pb_dash-summary"),
         [],
       );
       await callChecked(
@@ -3618,7 +3617,7 @@ content:
       const beforeCycleAudit = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
       assert.ok(
         beforeCycleAudit.audit.issues.some(
-          (i) => i.playbook_id === "local_pb_dash-summary" && i.code === "HAND_EDITED_MARKDOWN_CONFLICT",
+          (i) => i.private_playbook_id === "local_pb_dash-summary" && i.code === "HAND_EDITED_MARKDOWN_CONFLICT",
         ),
       );
       const arch1 = await callChecked(
@@ -3636,7 +3635,7 @@ content:
       const afterCycleAudit = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
       assert.ok(
         afterCycleAudit.audit.issues.some(
-          (i) => i.playbook_id === "local_pb_dash-summary" && i.code === "HAND_EDITED_MARKDOWN_CONFLICT",
+          (i) => i.private_playbook_id === "local_pb_dash-summary" && i.code === "HAND_EDITED_MARKDOWN_CONFLICT",
         ),
         "Archive + unarchive must not silence Markdown body header/summary hand edits",
       );
@@ -3652,7 +3651,7 @@ content:
 
       // 5. Numeric optional string fields surface INVALID_TYPE in audit and block evolve.
       const numericIssues = afterCycleAudit.audit.issues.filter(
-        (i) => i.playbook_id === "local_pb_numeric-optionals",
+        (i) => i.private_playbook_id === "local_pb_numeric-optionals",
       );
       assert.ok(numericIssues.some((i) => i.path === "content.sources[0].locator" && i.code === "INVALID_TYPE"));
       assert.ok(numericIssues.some((i) => i.path === "content.sources[0].date_note" && i.code === "INVALID_TYPE"));
@@ -3842,7 +3841,7 @@ content:
       );
       const auditEmoji = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
       assert.deepEqual(
-        auditEmoji.audit.issues.filter((i) => i.playbook_id === emojiCreated.private_playbook_id),
+        auditEmoji.audit.issues.filter((i) => i.private_playbook_id === emojiCreated.private_playbook_id),
         [],
       );
       await callChecked(
@@ -4689,7 +4688,7 @@ describe("Version labels on self-hosted private playbooks", () => {
       // Earlier versions of this store kept a revision for each archive; put one back as they left it.
       const archivedRevision = JSON.parse(readFileSync(revPath, "utf8")).revisions.at(-1);
       assert.match(archivedRevision.raw_text, /archive_note:/);
-      assert.match(archivedRevision.raw_text, /merged_into:/);
+      assert.match(archivedRevision.raw_text, /merged_into_playbook_id:/);
       await t.save({ action: "archive", private_playbook_id: id, base_version: 2, archived: false, change_reason: "The official one was withdrawn" });
       const store = JSON.parse(readFileSync(revPath, "utf8"));
       store.revisions = [archivedRevision, ...store.revisions].sort((a, b) => a.version - b.version);
@@ -4698,19 +4697,19 @@ describe("Version labels on self-hosted private playbooks", () => {
       const rolled = await t.save({ action: "rollback", private_playbook_id: id, base_version: 3, rollback_to_version: 2 });
       assert.equal(rolled.archived, false);
       assert.equal(rolled.archive_note, undefined);
-      assert.equal(rolled.merged_into, undefined);
+      assert.equal(rolled.merged_into_playbook_id, undefined);
       const disk = readFileSync(file, "utf8");
       assert.match(disk, /^archived: false$/m);
-      assert.doesNotMatch(disk, /archive_note|merged_into/);
+      assert.doesNotMatch(disk, /archive_note|merged_into_playbook_id/);
       assert.match(disk, /^restore_note: "?The official one was withdrawn"?$/m);
       const listed = await t.read("get_my_playbooks", {});
       const row = listed.playbooks.find((p) => p.private_playbook_id === id);
-      assert.deepEqual([row.archived, row.archive_note, row.merged_into], [false, undefined, undefined]);
+      assert.deepEqual([row.archived, row.archive_note, row.merged_into_playbook_id], [false, undefined, undefined]);
 
       // A note left in the header of an entry that is not archived is not reported as its archive reason.
       writeFileSync(file, readFileSync(file, "utf8").replace(/^restore_note: .*$/m, 'archive_note: "Left over"\nmerged_into: "pb_old"'), "utf8");
       const read = await t.read("get_my_playbooks", { private_playbook_id: id });
-      assert.deepEqual([read.playbook.archive_note, read.playbook.merged_into], [undefined, undefined]);
+      assert.deepEqual([read.playbook.archive_note, read.playbook.merged_into_playbook_id], [undefined, undefined]);
     } finally {
       t.rt.close();
       rmSync(t.tmpDir, { recursive: true, force: true });

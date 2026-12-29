@@ -1,5 +1,5 @@
 {
-  "source": "hosted",
+  "storage": "hosted",
   "cards": [
     {
       "playbook_id": "pb_trial_reminder",

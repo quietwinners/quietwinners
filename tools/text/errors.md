@@ -32,10 +32,6 @@ The shared free allowance is paused. The same call works after `resets_at`; a pa
 
 Accounts without a paid membership or credit purchase have an hourly cap on starting teardowns for new sites. Wait `retry_after_seconds`, then send the same call again; a membership or a credit purchase lifts the cap.
 
-## CLIENT_OUTDATED
-
-The installed Quiet Winners skill is too old for this server. Stop and tell the user to update it: the same call fails until they do.
-
 ## SITE_UNREACHABLE
 
 The target site could not be reached just now. Check the hostname; if it is right, wait a minute and send the same call again.
@@ -218,7 +214,7 @@ Playbook content, notes, review checks, or the local file failed the checks in `
 
 ## PLAYBOOK_DUPLICATE_DETECTED
 
-A playbook with the same title already exists (`existing_playbook_id`). Read it via `get_my_playbooks` and call `update_my_playbook` with `action` `evolve`, or pass `allow_duplicate` true for a distinct tactic.
+A playbook with the same title already exists (`existing_private_playbook_id`). Read it via `get_my_playbooks` and call `update_my_playbook` with `action` `evolve`, or pass `allow_duplicate` true for a distinct tactic.
 
 ## OPERATOR_NOT_FOUND
 

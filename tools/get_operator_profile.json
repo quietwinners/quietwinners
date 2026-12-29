@@ -139,5 +139,5 @@
     "INTERNAL_ERROR"
   ],
   "notices": [],
-  "hints": ["QUOTE_OPERATOR_XRAY", "INSPECT_WATCHLIST", "CONNECT_ACCOUNT"]
+  "hints": ["QUOTE_OPERATOR_XRAY", "INSPECT_WATCHLIST"]
 }

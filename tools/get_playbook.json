@@ -36,7 +36,7 @@
   "output": {
     "type": "object",
     "properties": {
-      "source": { "type": "string", "enum": ["hosted", "local"] },
+      "storage": { "type": "string", "enum": ["hosted", "local"] },
       "playbook": {
         "anyOf": [
           {
@@ -118,9 +118,9 @@
           "adopted_count": { "type": "integer", "minimum": 0 },
           "adopted_board_rate": { "type": ["number", "null"] },
           "non_adopted_board_rate": { "type": ["number", "null"] },
-          "tracked_growing_pct": { "type": ["number", "null"] },
-          "tracked_crash_pct": { "type": ["number", "null"] },
-          "tracked_recovery_pct": { "type": ["number", "null"] },
+          "tracked_growing_rate": { "type": ["number", "null"] },
+          "tracked_crash_rate": { "type": ["number", "null"] },
+          "tracked_recovery_rate": { "type": ["number", "null"] },
           "note": { "type": ["string", "null"] }
         },
         "required": ["period", "candidate_denominator", "adopted_count"]
@@ -150,9 +150,9 @@
         "items": { "$ref": "#/$defs/official_playbook_change" }
       }
     },
-    "required": ["source", "examples"]
+    "required": ["storage", "examples"]
   },
   "errors": ["INVALID_ARGUMENTS", "MEMBERSHIP_REQUIRED", "PLAYBOOK_NOT_FOUND", "PLAYBOOK_READ_LIMIT_REACHED", "PROJECT_NOT_FOUND", "RATE_LIMITED", "SERVICE_UNAVAILABLE", "INTERNAL_ERROR"],
   "notices": [],
-  "hints": ["READ_PLAYBOOK", "TEARDOWN_THIS_SITE", "CONNECT_ACCOUNT"]
+  "hints": ["READ_PLAYBOOK", "TEARDOWN_THIS_SITE"]
 }

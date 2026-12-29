@@ -52,7 +52,7 @@ function open() {
   const call = async (name, args) => {
     const out = await runtime.dispatch(name, args);
     assert.equal(out.type, "ok", JSON.stringify(out));
-    assert.equal(validateToolResult(name, { ...out.value, ...(out.notices ? { notices: out.notices } : {}), ...(out.next ? { next: out.next } : {}), versions: { registry: runtime.registry.version, interface: "1.0.0", min_skill_version: null } }), null);
+    assert.equal(validateToolResult(name, { ...out.value, ...(out.notices ? { notices: out.notices } : {}), ...(out.next ? { next: out.next } : {}) }), null);
     for (const step of out.next ?? []) assert.deepEqual(nextStepProblems(step), [], `${name}: the arguments of ${step.hint}`);
     return out;
   };
@@ -486,7 +486,7 @@ describe("one card from start to follow-up", () => {
       assert.equal(unclear.value.findings[0].result, "accepted");
       const { value } = await call("get_site_research", { site: "example.com", plan_id: planId, detail: "overview", units: ["acquisition"] });
       const row = value.overview.answers.find((a) => a.question === "acquisition.search_read@quick");
-      assert.deepEqual(row.marks, ["source_failed", "estimated_only", "exhausted"]);
+      assert.deepEqual(row.weak_points, ["source_failed", "estimated_only", "exhausted"]);
       const full = await call("get_site_research", { site: "example.com", plan_id: planId, detail: "findings", questions: ["acquisition.search_read"] });
       assert.match(full.value.findings[0].derivation, /could not be fetched/);
       assert.deepEqual(full.value.findings[0].search_scope.failed_source_types, ["our_data"]);

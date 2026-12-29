@@ -14,7 +14,7 @@ Read Quiet Winners founder playbooks found via `search_playbooks`, one by `playb
 
 A playbook records what others tried. `basis` states in one sentence who tried it, on what product, how it was measured and when, or who proposed it. `best_for` and `skip_if` judge which products it suits and which it hurts or does nothing for. When recommending one, cite its `basis`, explain whether it fits this user and why, and give a first test.
 
-Monthly adoption and tracking `stats` make no causal win-rate claims; `benchmark`, `crash`, and `recovery` examples include `evidence_urls`. Free samples open on any tier; other hosted playbooks require Pro or Max (`MEMBERSHIP_REQUIRED`), and a sample's links to locked playbooks return only their count (`related_locked_count`) on a free account. Signed-in users also get `my_version` (their copy and whether it is behind) and `invalidated_for_me` (a private entry replaces or disproves it): advise from their copy and skip invalidated ones. Name versions to users by `version_label` (and `latest_version_label` on single reads).
+Monthly adoption and tracking `stats` make no causal win-rate claims, and their rates run from 0 to 1 (0.34 is 34%); `benchmark`, `crash`, and `recovery` examples include `evidence_urls`. Free samples open on any tier; other hosted playbooks require Pro or Max (`MEMBERSHIP_REQUIRED`), and a sample's links to locked playbooks return only their count (`related_locked_count`) on a free account. Signed-in users also get `my_version` (their copy and whether it is behind) and `invalidated_for_me` (a private entry replaces or disproves it): advise from their copy and skip invalidated ones. Name versions to users by `version_label` (and `latest_version_label` on single reads).
 
 ## Local description
 

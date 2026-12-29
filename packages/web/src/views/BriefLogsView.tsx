@@ -82,7 +82,7 @@ export function BriefLogsView({
         playbookStatus: l.playbook_status,
         host: l.site,
         note: l.note,
-        source: l.source as "user_ui" | "ai_via_mcp" | "local_cli",
+        source: l.source as "user_ui" | "ai_via_mcp",
         createdAt: l.created_at,
       })),
     );

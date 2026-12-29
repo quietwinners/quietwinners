@@ -8,7 +8,7 @@ Update, fork, roll back, or archive a private playbook
 
 Change one of the user's private Quiet Winners playbooks: edit, fork, roll back, or archive it. Spends no credits and never deletes anything. `action` says what to do:
 - `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `change_reason`, a partial `patch`, and `change_type` (not for `CHECK`): edits the content.
-- `fork` with `source_playbook_id` and `change_type`: the user's own copy of an official playbook or of one of theirs.
+- `fork` with `source_playbook_id` and `change_type`: the user's own copy of an official playbook.
 - `rollback` with `private_playbook_id`, `base_version`, and `rollback_to_version`: brings back an earlier text.
 - `archive` with `private_playbook_id`, `base_version`, `archived`, and `change_reason`: archives it, or restores it with `archived` false.
 
@@ -192,7 +192,7 @@ Source ref.
 
 ### content.proof[].quotes[].text
 
-Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
+Exact continuous quote in source language (no "..." joins; one list item per quote).
 
 ### content.proof[].quotes[].from_image
 
@@ -786,7 +786,7 @@ Existing local playbook id (`local_pb_<slug>`). Required for `evolve`, `rollback
 
 ### content.proof[].data_sources
 
-Optional Quiet Winners data sources (`site_research` or `site_diffs` on a self-hosted server).
+Name `site_research` when this row draws on a teardown or Site Research of the site. With it and a `site`, the page links the row to the report saved on that site.
 
 ### content.upstream
 

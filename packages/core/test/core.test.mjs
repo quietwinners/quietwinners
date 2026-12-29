@@ -124,7 +124,7 @@ describe("registry & closure snapshots", () => {
     assert.equal(MCP_CONTRACT.interfaceVersion, "8.0.0");
     assert.equal(MCP_CONTRACT.tools.length, 23);
     assert.equal(MCP_TOOL_NAMES.length, 23);
-    assert.equal(MCP_ERROR_CODES.length, 46);
+    assert.equal(MCP_ERROR_CODES.length, 45);
     assert.equal(reg.questions.get("traffic.visits")?.watchMaxFrequency, "monthly");
     assert.equal(reg.questions.get("pricing.plans")?.watchDetect, "host_ai_only");
     assert.equal(reg.questions.get("pricing.plans")?.watchPricingBasis, "not_watchable");
@@ -1312,7 +1312,7 @@ describe("contract 1.7.0 structured private playbooks", () => {
         query: "calculators",
         tag: "programmatic_seo",
         budget: "zero_budget",
-        site_only: false,
+        with_rising_sites: false,
         sort: "updated",
         cursor: encodeCursor(5),
         include_private: true,
@@ -1324,7 +1324,7 @@ describe("contract 1.7.0 structured private playbooks", () => {
     assert.equal(
       validateToolResult("search_playbooks", {
         mode: "list",
-        source: "local",
+        storage: "local",
         catalog_size: 0,
         total: 0,
         playbooks: [],
@@ -1352,14 +1352,13 @@ describe("contract 1.7.0 structured private playbooks", () => {
             updated_at: "2026-12-12T08:00:00.000Z",
           },
         ],
-        versions: { registry: "2.8.0", interface: "2.8.0" },
       }),
       null,
     );
     assert.ok(
       validateToolResult("search_playbooks", {
         mode: "list",
-        source: "local",
+        storage: "local",
         playbooks: [],
         private_playbooks: [
           {
@@ -1379,7 +1378,6 @@ describe("contract 1.7.0 structured private playbooks", () => {
             updated_at: "2026-12-12T08:00:00.000Z",
           },
         ],
-        versions: { registry: "2.8.0", interface: "2.8.0" },
       }),
       "search_playbooks private_playbooks output schema must reject body_markdown",
     );
@@ -1830,7 +1828,6 @@ describe("contract 1.7.0 structured private playbooks", () => {
             args: { site: "new.example" },
           },
         ],
-        versions: { registry: "2.0.0", interface: "2.0.0" },
       }),
       null,
     );
@@ -2232,7 +2229,6 @@ describe("operator clues, watch estimates and the tools a self-hosted server off
           },
         },
         next_cursor: null,
-        versions: { registry: "2.2.0", interface: "2.2.0" },
       }),
       null,
     );
@@ -2274,7 +2270,7 @@ describe("operator clues, watch estimates and the tools a self-hosted server off
           err.code === "SERVICE_UNAVAILABLE" &&
           /cloud version/.test(err.message) &&
           !/login/i.test(err.message) &&
-          !(err.next ?? []).some((n) => n.hint === "CONNECT_ACCOUNT"),
+          err.next === undefined,
       );
     }
 

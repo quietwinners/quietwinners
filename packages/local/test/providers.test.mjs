@@ -2176,7 +2176,7 @@ describe("Provider routing: free, keyed and custom tiers, strict no-silent-fallb
       assert.match(visitsErr.message, /SIMILARWEB_API_KEY/);
       for (const err of [adsErr, visitsErr]) {
         assert.doesNotMatch(err.message, /login/i);
-        assert.equal((err.next ?? []).some((n) => n.hint === "CONNECT_ACCOUNT"), false);
+        assert.equal(err.next, undefined);
       }
 
       // Register a custom provider -> the unconfigured Quiet Winners data key falls through to the custom tier.
@@ -3128,7 +3128,6 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
         assert.equal(fakeFail.count(DATA_KEY_HOST), 1);
         assert.equal(out.status, "done");
         assert.ok(out.notices?.some((n) => n.code === "PARTIAL_FAILURE"));
-        assert.equal((out.next ?? []).some((n) => n.hint === "CONNECT_ACCOUNT"), false);
         const visitsRes = out.results.find((r) => r.question === "traffic.visits");
         const searchRes = out.results.find((r) => r.question === "search.overview");
         assert.equal(visitsRes?.status, "ok");
@@ -3457,11 +3456,6 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
         assert.match(checkStep.message ?? "", /traffic\.visits/);
         assert.match(checkStep.message ?? "", /similarweb/);
         assert.match(checkStep.message ?? "", /AUTH_INVALID/);
-        assert.equal(
-          (out.next ?? []).some((n) => n.hint === "CONNECT_ACCOUNT"),
-          false,
-          `No account sign-in hint is expected, got ${JSON.stringify(out.next)}`,
-        );
         assert.equal(fake.count(SIMILARWEB_HOST), 1);
         assert.equal(fake.count(DATA_KEY_HOST), 1);
 

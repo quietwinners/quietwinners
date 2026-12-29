@@ -24,7 +24,7 @@ export interface PlaybookConditions {
 
 export interface PlaybookCatalogTag {
   id: string;
-  group_id: PlaybookTagGroupId;
+  area_id: PlaybookTagGroupId;
   parent_id: string | null;
   name: string;
   description: string;
@@ -38,7 +38,7 @@ export interface PlaybookCatalogTag {
   steps?: string[];
 }
 
-export interface PlaybookCatalogGroup {
+export interface PlaybookCatalogArea {
   id: PlaybookTagGroupId;
   name: string;
   tags: PlaybookCatalogTag[];
@@ -80,11 +80,10 @@ export type PlaybookDataOrigin =
 
 export type PlaybookVerificationSource =
   | "live_traffic_lookup"
-  | "graph_traffic"
+  | "traffic_history"
   | "leaderboard"
   | "site_research"
   | "official_report"
-  | "site_diffs"
   | "public_playbook_stats";
 
 /** The `data_sources` a report page stands behind: a teardown the user saved, or an official report. */
@@ -487,7 +486,7 @@ export interface PlaybookValidationResult {
 }
 
 export interface PlaybookDuplicateMatch {
-  existing_playbook_id: string;
+  existing_id: string;
   reason: string;
   matched_url: string | null;
 }
@@ -499,7 +498,7 @@ export interface PlaybookSameSourceMatch {
 }
 
 export interface PlaybookAuditIssue {
-  playbook_id: string;
+  private_playbook_id: string;
   code: string;
   path: string;
   message: string;

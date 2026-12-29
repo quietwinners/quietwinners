@@ -14,7 +14,7 @@ export type BudgetTier = "bootstrapped" | "low" | "medium" | "high";
 export type SiteDispositionStatus = "core_rival" | "reference" | "dismissed" | "due_diligence";
 export type PlaybookStatus = "considering" | "testing" | "working" | "dropped";
 export type ProjectLogType = "playbook_status" | "launch_change" | "decision_note";
-export type ProjectSource = "user_ui" | "ai_via_mcp" | "local_cli";
+export type ProjectSource = "user_ui" | "ai_via_mcp";
 export type ProjectStatus = "active" | "frozen" | "archived";
 
 export interface StoredProject {

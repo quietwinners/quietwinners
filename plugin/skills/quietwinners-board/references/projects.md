@@ -6,7 +6,7 @@ When the user asks what to do for their own product, which playbooks to try, or 
 
 To look something up in the Quiet Winners library (read-only, no credits):
 
-1. `search_playbooks` with `query`: a few standard English terms for the topic, not a full sentence. Narrow it with `tags`, `group`, `budget`, `cadence`, `team_size`, `time_to_results`, or `site_only`.
+1. `search_playbooks` with `query`: a few standard English terms for the topic, not a full sentence. Narrow it with `tags`, `area`, `budget`, `cadence`, `team_size`, `time_to_results`, or `with_rising_sites` (only those a rising site is known to use).
 2. Or browse by tag: `mode` `catalog` with `depth` `guide` shows when each tag applies, and `mode` `index` lists every title under 1 to 4 `tags`. Never guess a tag.
 3. `get_playbook` with `detail` `card` compares up to 20 side by side. Open the 1 to 5 the question needs in full. Free accounts open samples only; on `PLAYBOOK_READ_LIMIT_REACHED`, share `resets_at`.
 

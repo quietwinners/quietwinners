@@ -144,6 +144,7 @@ describe("choosing among the user's own playbooks", () => {
       [{ tags: ["paywall"], groups: ["steps_of_nothing"] }, ["groups"]],
       [{ tags: ["paywall"], groups: ["rest"], depth: "steps" }, ["depth"]],
       [{ tags: ["paywall"], query: "price", budget: "zero_budget" }, ["query", "budget"]],
+      [{ tags: ["paywall"], area: "conversion", sort: "rising_sites", with_rising_sites: true }, ["area", "sort", "with_rising_sites"]],
       [{ tags: ["paywall"], cursor: "abc" }, ["cursor"]],
       [{ tags: ["paywall"], groups: ["rest"], cursor: "abc" }, ["cursor"]],
       [{ tags: ["paywall"], groups: ["idea"], cursor: writeIndexCursor({ group: "rest", after: "one", at: 1 }) }, ["cursor"]],
@@ -158,7 +159,7 @@ describe("choosing among the user's own playbooks", () => {
     }
     for (const depth of ["guide", "steps"]) {
       const catalog = await call("search_playbooks", { mode: "catalog", depth });
-      assert.deepEqual([catalog.catalog, catalog.playbooks], [{ groups: [] }, []]);
+      assert.deepEqual([catalog.catalog, catalog.playbooks], [{ areas: [] }, []]);
     }
   });
 

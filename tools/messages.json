@@ -65,13 +65,6 @@
         "retry_after_seconds": { "type": "integer", "minimum": 1 }
       }
     },
-    "CLIENT_OUTDATED": {
-      "retryable": false,
-      "data": {
-        "min_skill_version": { "$ref": "#/$defs/semver" },
-        "registry_version": { "$ref": "#/$defs/semver" }
-      }
-    },
     "SITE_UNREACHABLE": {
       "retryable": true,
       "data": {}
@@ -106,10 +99,6 @@
     "QUOTE_CHANGED": {
       "retryable": false,
       "data": {
-        "plan_token": { "$ref": "#/$defs/plan_token" },
-        "plan_token_expires_at": { "$ref": "#/$defs/datetime" },
-        "confirm_token": { "$ref": "#/$defs/confirm_token" },
-        "confirm_token_expires_at": { "$ref": "#/$defs/datetime" },
         "quoted_credits": { "$ref": "#/$defs/credits" },
         "new_credits": { "$ref": "#/$defs/credits" }
       }
@@ -359,7 +348,7 @@
     "PLAYBOOK_DUPLICATE_DETECTED": {
       "retryable": false,
       "data": {
-        "existing_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
+        "existing_private_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
         "reason": { "type": "string" },
         "matched_url": { "type": ["string", "null"] }
       }
@@ -434,7 +423,6 @@
     "READ_CARD_EVIDENCE": { "tool": "get_site_research" },
     "CHECK_TASK": { "tool": "get_task_result" },
     "QUERY_SUGGESTED_SOURCE": { "tool": "query_data_source" },
-    "RECORD_FINDINGS": { "tool": "record_findings" },
     "UPLOAD_IMAGES": { "tool": null },
     "RECORD_MISSING_QUESTIONS": { "tool": "record_findings" },
     "READ_METHOD_SECTION": { "tool": null },
@@ -460,7 +448,6 @@
     "OFFICIAL_WITHDRAWN": { "tool": "get_my_playbooks" },
     "RECHECK_OFFICIAL_RELATION": { "tool": "get_playbook" },
     "INSPECT_PROJECTS": { "tool": "get_my_projects" },
-    "CONNECT_ACCOUNT": { "tool": null },
     "INSPECT_WATCHLIST": { "tool": "get_watchlist" },
     "CONFIRM_WATCHLIST_AFTER_USER_AGREES": { "tool": "update_watchlist" },
     "LOOKUP_REDIRECT_TARGET": { "tool": "lookup_site_traffic" },

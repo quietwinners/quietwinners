@@ -92,7 +92,7 @@ export function auditPlaybooks(
     for (const issue of check.issues) {
       if (issue.severity === "error") {
         issues.push({
-          playbook_id: record.id,
+          private_playbook_id: record.id,
           code: issue.code,
           path: issue.path,
           message: issue.message,

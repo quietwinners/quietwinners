@@ -68,10 +68,6 @@ Call `query_data_source` with the suggested parameters to fetch the next on-dema
 
 Call `query_data_source` with the suggested parameters to fetch the next on-demand source.
 
-## RECORD_FINDINGS
-
-Call `record_findings` to save the new evidence and conclusions to site research.
-
 ## UPLOAD_IMAGES
 
 Send each file with `curl -sS -X PUT -H "Content-Type: <content_type>" --data-binary @<file> "<upload_url>"`, then cite the `evidence_id` it prints. If the command is blocked or declined, continue with the written steps.
@@ -130,11 +126,11 @@ Share `confirm_url` so the user can review options and confirm the hosted teardo
 
 ## REPLAN
 
-Call `plan_teardown` to start a new plan for the remaining work (fresh findings already in site research are reused at no extra charge).
+Call `plan_teardown` for a new quote on this site. Findings that are still fresh in site research are reused at no extra charge, so it covers only the work that is left.
 
 ### Local
 
-Call `plan_teardown` to start a new plan for the remaining work; fresh findings already in site research are reused.
+Call `plan_teardown` to plan this site again. Findings that are still fresh in site research are reused, so it covers only the work that is left.
 
 ## ADD_CREDITS
 
@@ -187,10 +183,6 @@ An official playbook that one of the user's entries replaces, disproves, or dupl
 ## INSPECT_PROJECTS
 
 Call `get_my_projects` to read the current project profile, `base_version`, `updated_at`, and `updated_via` before editing.
-
-## CONNECT_ACCOUNT
-
-This belongs to the Quiet Winners cloud version: use the website or connect your AI to the hosted MCP server. A self-hosted server stores private playbooks locally as Markdown or YAML files.
 
 ## INSPECT_WATCHLIST
 

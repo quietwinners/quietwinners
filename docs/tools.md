@@ -36,7 +36,7 @@ Search the Quiet Winners monthly leaderboard of fast-growing websites, filter by
 
 Use this when the user asks which sites are rising this month, wants growing sites in a category, engine, or market, or checks whether a site made the leaderboard. Use `lookup_site_traffic` for traffic history or domain age, `query_data_source` for paid sources inside a plan, and `get_teardown_report` for official reports.
 
-Call once without filters first to inspect valid values in `facets`, then pass exact facet strings in `category`, `growth_engine`, or `market`. Returns `rows` (rank, hostname, summary, category, growth engine, market, monthly visits, `open`/`locked` flags, `rows[].report.exists`), optional `site_status` when `site` is passed (`found`, `not_on_leaderboard`, `filtered_out`, or `not_visible` on free accounts without exposing locked rows), `access`, `facets`, and `rows_today`.
+Call once without filters first to inspect valid values in `facets`, then pass exact facet strings in `category`, `growth_engine`, or `market`. Returns `rows` (rank, hostname, summary, category, growth engine, market, monthly visits, `growth_pct` over the month before as a percentage (34 is 34%), `open`/`locked` flags, `rows[].report.exists`), optional `site_status` when `site` is passed (`found`, `not_on_leaderboard`, `filtered_out`, or `not_visible` on free accounts without exposing locked rows), `access`, `facets`, and `rows_today`.
 
 Free accounts see only the `open` rows shown on the free web leaderboard (up to 20 rows) with `locked` rows hidden; filters and past `issue` months require a paid membership (`MEMBERSHIP_REQUIRED`). Returned rows count toward a daily cap (`DAILY_ROW_LIMIT_REACHED`, blocking all further `search_leaderboard` calls including single-site checks until 00:00 UTC); full bulk exports are not supported.
 
@@ -61,7 +61,7 @@ Errors: `INVALID_ARGUMENTS`, `MEMBERSHIP_REQUIRED`, `DAILY_ROW_LIMIT_REACHED`, `
 
 **Read an official teardown report**
 
-Read an official Quiet Winners teardown report for a website, returning `one_pager` (its `intro` says what the site is, before how it grew, what it earns, and what building one takes) and the `chapters` list by default (`chapters[].available` shows whether each chapter is readable) or one `chapter` with cited evidence. Newer reports (`format_version` `v2_mcp`) also return structured `overview_findings` and public `overview_evidence` on overview and locked responses. Read-only and spends no credits.
+Read an official Quiet Winners teardown report for a website, returning `one_pager` (its `intro` says what the site is, before how it grew, what it earns, and what building one takes) and the `chapters` list by default (`chapters[].available` shows whether each chapter is readable) or one `chapter` with cited evidence. Newer reports also return structured `overview_findings` and public `overview_evidence` on overview and locked responses. Read-only and spends no credits.
 
 Use when an official report exists (`rows[].report.exists` on the leaderboard or `official_report.exists` in `plan_teardown`). Read one `chapter` at a time; full reports are too large for one call. Use `get_site_research` for private research or in-progress findings; on `REPORT_NOT_FOUND`, offer a self-run teardown with `plan_teardown`.
 
@@ -79,7 +79,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | Preferred report language as a BCP 47 tag (such as en or zh-Hans). Omit for the default; available languages appear in `report.languages`. |
 | `cursor` | string | no | up to 512 characters | Opaque `chapter.next_cursor` token from the previous response for the next part of a long chapter; omit on the first part. Matches the resolved report, language, and chapter rather than raw input spelling. Changing site, chapter, or language, or passing a stale pre-revision cursor, returns `INVALID_ARGUMENTS` (restart without `cursor`). Ignored when `access.purchased` is false. |
 
-Returns: `format_version`, `site`, `report`, `access`, `one_pager`, `overview_findings`, `overview_evidence`, `chapters`, `chapter`.
+Returns: `site`, `report`, `access`, `one_pager`, `overview_findings`, `overview_evidence`, `chapters`, `chapter`.
 Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `REPORT_NOT_FOUND`, `MEMBERSHIP_REQUIRED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
@@ -116,7 +116,7 @@ Call this before spending credits when you need the current balance, or when the
 
 `active_plans` lists teardowns that are not finished. Work on a `plan_id` from there only when this conversation confirmed it and lost the id: any other may be running in another conversation. To go on with such a site, call `plan_teardown`, which says where it stands and what is left to pay.
 
-Returns `balance` (total plus `batches` by kind: `signup`, `subscription`, `top_up`, `grant`, with expiry dates), `membership`, `usage_level` (`level`, `data_calls_per_minute`, `hosted_concurrency`), `this_month` spend, `traffic_lookups` (`used_today`, `daily_limit`, `months_of_history`), `active_plans`, and paginated `purchased_reports` (`cursor`, `limit` apply only to `purchased_reports`).
+Returns `balance` (total plus `batches` by kind: `signup`, `subscription`, `top_up`, `grant`, with expiry dates), `membership`, `usage_level` (`level`, `data_calls_per_minute`), `this_month` spend, `traffic_lookups` (`used_today`, `daily_limit`, `months_of_history`), `active_plans`, and paginated `purchased_reports` (`cursor`, `limit` apply only to `purchased_reports`).
 
 Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, openWorldHint false.
 
@@ -215,7 +215,7 @@ On a self-hosted server these parameters read:
 Returns: `site`, `on_board`, `scope`, `cards_preview`, `auto_fetched_on_confirm`, `agent_triggered_sources`, `usage_charges`, `judgments`, `quote`, `host_effort`, `unfinished`, `official_report`, `full_mode_comparison`, `plan_token`, `plan_token_expires_at`, `quick_guide`.
 Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
-Errors: `INVALID_ARGUMENTS`, `MAX_CREDITS_OUT_OF_RANGE`, `SITE_RESTRICTED`, `SITE_UNREACHABLE`, `CLIENT_OUTDATED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
+Errors: `INVALID_ARGUMENTS`, `MAX_CREDITS_OUT_OF_RANGE`, `SITE_RESTRICTED`, `SITE_UNREACHABLE`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
 ## confirm_teardown_plan
 
@@ -286,7 +286,7 @@ Returns one of: `collecting`, `cancelled`, `cap_raised`, `completed`.
 - `completed`: `plan_id`, `spent_credits`, `released_credits`
 Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
-Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `PAT_DAILY_LIMIT_REACHED`, `PLAN_TOKEN_INVALID`, `PLAN_TOKEN_EXPIRED`, `QUOTE_CHANGED`, `INSUFFICIENT_CREDITS`, `TEARDOWN_ELSEWHERE`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `PLAN_REPLACED`, `CONFIRM_CODE_INVALID`, `NEW_SITE_HOURLY_LIMIT`, `SITE_RESTRICTED`, `CLIENT_OUTDATED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
+Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `PAT_DAILY_LIMIT_REACHED`, `PLAN_TOKEN_INVALID`, `PLAN_TOKEN_EXPIRED`, `QUOTE_CHANGED`, `INSUFFICIENT_CREDITS`, `TEARDOWN_ELSEWHERE`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `PLAN_REPLACED`, `CONFIRM_CODE_INVALID`, `NEW_SITE_HOURLY_LIMIT`, `SITE_RESTRICTED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 When that task is done, `get_task_result` returns: `plan_id`, `admission`, `collected`, `charged_credits`, `released_credits`.
 The background task it starts can end with: `SITE_NOT_ACCEPTED`, `SOURCE_UNAVAILABLE`, `PLAN_REPLACED` (read it with `get_task_result`).
 
@@ -567,7 +567,7 @@ Read your private Quiet Winners site research for a site you tear down or tore d
 
 `detail` picks how much:
 - `gaps` (default): `plan` status and spend, `coverage` (`required`, `answered`, `missing`, `failed`: the server could not, `expired`, `not_tested`), `auto_data` statuses (`empty`: looked up, has nothing; `note`: what a source lacks, why, and how to retry) and `available_blocks`, blocks this site can draw. Use it to pick up your plan after compaction, or before saving.
-- `overview`: one line per research item to compare answers: status, basis, conclusion, evidence ids, version, its card if not the unit's own, and `marks` on weak answers (a source unread, only self-reported, only estimated, searched to the end, expired), then `ready_cards`, `cards_out` (fetched, not finished), `waiting_cards`, `ready_judgments`, `outdated_judgments` (their inputs changed since) and `open_leads`. Send its `mark` back as `since` for only what is newer.
+- `overview`: one line per research item to compare answers: status, basis, conclusion, evidence ids, version, its card if not the unit's own, and `weak_points` (a source unread, only self-reported, only estimated, searched to the end, expired), then `ready_cards`, `cards_out` (fetched, not finished), `waiting_cards`, `ready_judgments`, `outdated_judgments` (their inputs changed since) and `open_leads`. Send its `mark` back as `since` for only what is newer.
 - `card`: what one card starts from: the site baseline (page excerpts read when the plan was confirmed, names, posts, real page addresses, what is missing or unreadable), the links read so far (`already_read`), the answers it builds on, and what earlier cards left.
 - `findings`: full findings, paginated (`cursor`, `limit`). `social.mentions` is listed only when asked for by name.
 - `evidence`: what you can quote and cite, paginated.
@@ -587,7 +587,7 @@ Read the Quiet Winners site research this self-hosted server stores for a site. 
 
 `detail` picks how much:
 - `gaps` (default): `plan` status, `coverage` (`required`, `answered`, `missing`, `failed`: the server could not get it, `expired`, `not_tested`), `auto_data` statuses (`empty`: looked up, has nothing; a failed source says why in `note`: a key is missing, which it names, or the source could not be reached) and `available_blocks`, blocks this site can draw. Use it to pick up your plan after compaction, or before saving.
-- `overview`: one line per research item to compare answers: status, basis, conclusion, evidence ids, version, its card if not the unit's own, and `marks` on weak answers (a source unread, only self-reported, only estimated, searched to the end, expired), then `ready_cards`, `cards_out` (fetched, not finished), `waiting_cards`, `ready_judgments`, `outdated_judgments` (their inputs changed since) and `open_leads`. Send its `mark` back as `since` for only what is newer.
+- `overview`: one line per research item to compare answers: status, basis, conclusion, evidence ids, version, its card if not the unit's own, and `weak_points` (a source unread, only self-reported, only estimated, searched to the end, expired), then `ready_cards`, `cards_out` (fetched, not finished), `waiting_cards`, `ready_judgments`, `outdated_judgments` (their inputs changed since) and `open_leads`. Send its `mark` back as `since` for only what is newer.
 - `card`: what one card starts from: the site baseline (page excerpts read when the plan was confirmed, names, posts, real page addresses, what is missing or unreadable), the links read so far (`already_read`), the answers it builds on, and what earlier cards left.
 - `findings`: full findings, paginated (`cursor`, `limit`). `social.mentions` is listed only when asked for by name.
 - `evidence`: what you can quote and cite, paginated.
@@ -800,13 +800,13 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `context_override.exclusions.channels` | array of string | no | at most 20 items | Optional tags the user has ruled out (such as paid ads or cold email). Excludes a playbook when all of its tags are ruled out. |
 | `tags` | array of string | no | at least 1 item; at most 10 items | Optional list of up to 10 tag slugs or aliases (read live slugs from `mode` `catalog`), or up to 4 with `index`. Parent tags automatically include their child tags. |
 | `groups` | array of string | no | at least 1 item; at most 21 items | With `index` and a single tag: the `key` of each group whose full title list you want. Requires Pro or Max. |
-| `group` | one of `research`, `product`, `qa_infra`, `acquisition`, `conversion`, `retention`, `analytics`, `ops` | no |  | Optional top-level tag group filter: `research`, `product`, `qa_infra`, `acquisition`, `conversion`, `retention`, `analytics`, or `ops`. |
+| `area` | one of `research`, `product`, `qa_infra`, `acquisition`, `conversion`, `retention`, `analytics`, `ops` | no |  | Optional filter by the area of work that tags belong to: `research`, `product`, `qa_infra`, `acquisition`, `conversion`, `retention`, `analytics`, or `ops`. |
 | `budget` | one of `zero_budget`, `low_budget`, `high_budget` | no |  | Optional filter on what a tactic costs to run: `zero_budget`, `low_budget`, or `high_budget`. The user's own marketing budget goes in `context_override.budget_tier`. |
 | `cadence` | one of `one_off`, `monthly`, `weekly`, `daily` | no |  | Optional cadence filter: `one_off`, `monthly`, `weekly`, or `daily`. |
 | `team_size` | one of `solo`, `small_team`, `large_team` | no |  | Optional minimum team size filter: `solo`, `small_team`, or `large_team`. |
 | `time_to_results` | one of `short_term`, `mid_term`, `long_term` | no |  | Optional time-to-results filter: `short_term`, `mid_term`, or `long_term`. |
-| `site_only` | boolean | no | default false | Return only playbooks with at least one verified rising site example (`rising_sites_count` > 0). Defaults to false. |
-| `sort` | one of `updated`, `sites` | no |  | Sort order in `list` mode. Omit for closest match first with `query`, or category-balanced rotation without `query`. `updated` puts newest first and `sites` puts the most rising site examples first; with `query`, playbooks matching fewer than half the terms still rank last. |
+| `with_rising_sites` | boolean | no | default false | Return only playbooks that at least one rising site is known to use (`rising_sites_count` above 0). It drops every other one, however well it fits, so set it only when the user asks for such examples. Defaults to false. |
+| `sort` | one of `updated`, `rising_sites` | no |  | Sort order in `list` mode. Omit for closest match first with `query`, or category-balanced rotation without `query`. `updated` puts newest first and `rising_sites` puts those with the most rising site examples first; with `query`, playbooks matching fewer than half the terms still rank last. |
 | `include_private` | boolean | no | default false | When true, also includes the user's own playbooks (metadata only): as `private_playbooks` in `list` (closest match first with `query`), or `private_index` (titles carrying these tags) in `index`. Call `get_my_playbooks` for full bodies. Defaults to false. |
 | `include_superseded` | boolean | no | default false | Include playbooks marked `superseded`. Defaults to false. |
 | `language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | The user's language as a BCP 47 tag (such as zh-Hans). Tag names, notes, titles, and summaries return in that language when available, otherwise English. Use the returned names and titles when replying to the user. |
@@ -821,11 +821,11 @@ On a self-hosted server these parameters read:
 - `mode`: `list` (default) searches the user's local playbook files, and `index` lists every title under `tags`. `catalog` exists only in the Quiet Winners cloud version and returns no entries on a self-hosted server.
 - `depth`: With `index`: `titles` (default), or `steps` for group names and counts only. Other values belong to the cloud tag catalog.
 - `tags`: Optional list of up to 10 tag slugs matching tags already carried by the user's own playbooks (see `get_my_playbooks`).
-- `site_only`: Rising site examples live in the Quiet Winners cloud version, so `true` returns no playbooks on a self-hosted server. Defaults to false.
+- `with_rising_sites`: Rising site examples live in the Quiet Winners cloud version, so `true` returns no playbooks on a self-hosted server. Defaults to false.
 - `language`: No effect on a self-hosted server: the named tag catalog lives in the Quiet Winners cloud version.
-- `sort`: Sort order in `list` mode. Omit for closest match first with `query`, or category-balanced rotation without `query`. `updated` puts newest first; with `query`, playbooks matching fewer than half the terms still rank last. `sites` relies on rising site examples, available only in the cloud version.
+- `sort`: Sort order in `list` mode. Omit for closest match first with `query`, or category-balanced rotation without `query`. `updated` puts newest first; with `query`, playbooks matching fewer than half the terms still rank last. `rising_sites` relies on rising site examples, available only in the cloud version.
 
-Returns: `mode`, `as_of_month`, `source`, `catalog_size`, `total`, `next_cursor`, `catalog`, `index`, `matched_tags`, `tag_counts`, `playbooks`, `locked`, `private_playbooks`, `private_index`, `local_guidance`.
+Returns: `mode`, `as_of_month`, `storage`, `catalog_size`, `total`, `next_cursor`, `catalog`, `index`, `matched_tags`, `tag_counts`, `playbooks`, `locked`, `private_playbooks`, `private_index`, `local_guidance`.
 Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `MEMBERSHIP_REQUIRED`, `PROJECT_NOT_FOUND`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
@@ -842,7 +842,7 @@ Read Quiet Winners founder playbooks found via `search_playbooks`, one by `playb
 
 A playbook records what others tried. `basis` states in one sentence who tried it, on what product, how it was measured and when, or who proposed it. `best_for` and `skip_if` judge which products it suits and which it hurts or does nothing for. When recommending one, cite its `basis`, explain whether it fits this user and why, and give a first test.
 
-Monthly adoption and tracking `stats` make no causal win-rate claims; `benchmark`, `crash`, and `recovery` examples include `evidence_urls`. Free samples open on any tier; other hosted playbooks require Pro or Max (`MEMBERSHIP_REQUIRED`), and a sample's links to locked playbooks return only their count (`related_locked_count`) on a free account. Signed-in users also get `my_version` (their copy and whether it is behind) and `invalidated_for_me` (a private entry replaces or disproves it): advise from their copy and skip invalidated ones. Name versions to users by `version_label` (and `latest_version_label` on single reads).
+Monthly adoption and tracking `stats` make no causal win-rate claims, and their rates run from 0 to 1 (0.34 is 34%); `benchmark`, `crash`, and `recovery` examples include `evidence_urls`. Free samples open on any tier; other hosted playbooks require Pro or Max (`MEMBERSHIP_REQUIRED`), and a sample's links to locked playbooks return only their count (`related_locked_count`) on a free account. Signed-in users also get `my_version` (their copy and whether it is behind) and `invalidated_for_me` (a private entry replaces or disproves it): advise from their copy and skip invalidated ones. Name versions to users by `version_label` (and `latest_version_label` on single reads).
 
 On a self-hosted server the description reads:
 
@@ -887,7 +887,7 @@ On a self-hosted server these parameters read:
 - `include_examples`: Ignored on a self-hosted server: site examples and monthly stats live in the Quiet Winners cloud version, and a local playbook returns its own content only.
 - `version`: Not used on a self-hosted server: earlier versions of official playbooks live in the Quiet Winners cloud version.
 
-Returns: `source`, `playbook`, `playbooks`, `cards`, `left_out_ids`, `not_found_ids`, `stats`, `examples`, `related_playbooks`, `related_locked_count`, `changes`.
+Returns: `storage`, `playbook`, `playbooks`, `cards`, `left_out_ids`, `not_found_ids`, `stats`, `examples`, `related_playbooks`, `related_locked_count`, `changes`.
 Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `MEMBERSHIP_REQUIRED`, `PLAYBOOK_NOT_FOUND`, `PLAYBOOK_READ_LIMIT_REACHED`, `PROJECT_NOT_FOUND`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
@@ -902,7 +902,7 @@ In `list` mode (default without `private_playbook_id`), returns compact metadata
 
 Pass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), plus `related_playbooks` (the title, summary, `relation` and link reason of every playbook it links to), with optional `fields` and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (entries that fail validation and entries unverified for > 180 days).
 
-A `proven` entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one, and link the title to it when you name the entry. Name versions by `version_label` (such as 2.1); saves take integer `base_version`. Copies on an official playbook carry `upstream` (`version`, `behind`, `current_version`, `withdrawn`). `official_relations` lists official playbooks an entry replaces, disproves, or duplicates. Archived entries carry `archive_note` and, after a merge, `merged_into` (plus `merged_into_withdrawn`). `audit` also returns `upstream_behind_ids`, `upstream_withdrawn_ids`, `align_candidate_ids`, and `relation_recheck_ids`.
+A `proven` entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one, and link the title to it when you name the entry. Name versions by `version_label` (such as 2.1); saves take integer `base_version`. Copies on an official playbook carry `upstream` (`version`, `behind`, `current_version`, `withdrawn`). `official_relations` lists official playbooks an entry replaces, disproves, or duplicates. Archived entries carry `archive_note` and, after a merge, `merged_into_playbook_id` (plus `merged_into_withdrawn`). `audit` also returns `upstream_behind_ids`, `upstream_withdrawn_ids`, `align_candidate_ids`, and `relation_recheck_ids`.
 
 On a self-hosted server the description reads:
 
@@ -1035,7 +1035,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.proof[].quotes[].text` | string | yes |  | One continuous passage copied exactly from the source, in its original language, no longer than it takes to prove the point. No "..." joins; one list item per quote. |
 | `content.proof[].quotes[].from_image` | boolean | no |  | Set true for words readers see on the page but the page text lacks: in an image or a chart, or in a part that only shows up with scripts, such as a footnote that opens on a click. Copy them exactly as the page shows them. Leave it out for every other quote: a check looks those up word for word. |
 | `content.proof[].verified_at` | string or null | no |  | Optional YYYY-MM-DD date when this observation was checked. |
-| `content.proof[].data_sources` | array of one of `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, `public_playbook_stats` | no |  | Name the Quiet Winners data this row draws on, if any: `site_research` (a teardown or Site Research of the site), `official_report`, `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_diffs`, or `public_playbook_stats`. With `site_research` or `official_report` and a `site`, the page links the row to the report on that site, so our research needs no entry in `sources`. |
+| `content.proof[].data_sources` | array of one of `live_traffic_lookup`, `traffic_history`, `leaderboard`, `site_research`, `official_report`, `public_playbook_stats` | no |  | Name the Quiet Winners data this row draws on, if any: `site_research` (a teardown or Site Research of the site), `official_report` (`get_teardown_report`), `live_traffic_lookup` (visits from `lookup_site_traffic`), `traffic_history` (monthly visits from `query_site_data`), `leaderboard` (`search_leaderboard`), or `public_playbook_stats` (`stats` of `get_playbook`). With `site_research` or `official_report` and a `site`, the page links the row to the report on that site, so our research needs no entry in `sources`. |
 | `content.comparison_table` | object | no |  | Optional table for benchmarks, tiers, or trade-offs from sources. A phone fits about 4 columns; leave out rows that do not help the reader decide. Use it whenever one case, main or supporting, holds three or more pairs of numbers (before and after, version A and B, a site and its industry average; prices and terms count) or compares three or more options on two or more metrics; `summary` and `proof` then name only the headline pair. Skip it for one or two pairs, or for lifts with no baseline. |
 | `content.comparison_table.caption` | string or null | no |  | Optional short heading for the table. |
 | `content.comparison_table.columns` | array of string | yes | at least 2 items | Column header labels, at least 2. |
@@ -1139,14 +1139,14 @@ On a self-hosted server these parameters read:
 - `content.official_relations`: Not used on a self-hosted server: official playbooks live in the Quiet Winners cloud version.
 - `content.upstream`: Not used on a self-hosted server: official bases live in the Quiet Winners cloud version.
 - `content.tags`: Ordered list of 1 to 3 lowercase underscore tag slugs (0 to 3 on an `idea` or `has_cases`; first is primary). Reuse tags from `get_my_playbooks` where they fit.
-- `content.proof[].data_sources`: Name the Quiet Winners data this row draws on, if any: `site_research` (a teardown or Site Research of the site) or `site_diffs`. With `site_research` and a `site`, the page links the row to the report saved on that site, so your research needs no entry in `sources`.
+- `content.proof[].data_sources`: Name `site_research` when this row draws on a teardown or Site Research of the site. With it and a `site`, the page links the row to the report saved on that site, so your research needs no entry in `sources`.
 - `content.related`: Optional links to your other local playbooks (`id`, `why`, and a `relation` when one fits).
 - `playbook_id`: Target local playbook id (`local_pb_<slug>`) when `action` is `note`.
 - `private_playbook_id`: Target local playbook id (`local_pb_<slug>`) when `action` is `note`. Omit for `create`.
 - `import_key`: Not used on a self-hosted server.
 
 Returns one of: `saved`, `pending_verification`, `note_saved`, `validated`.
-- `saved`: `storage`, `created`, `private_playbook_id`, `url`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `conditions`, `best_for`, `base_version`, `version_label`, `archived`, `import_key`, `location`, `rolled_back_from_version`, `upstream`, `official_relations`, `merged_into`, `archive_note`, `same_source_playbooks`, `my_notes`, `my_notes_error`, `quality_report`, `normalizations`, `pending_verification_ids`, `updated_at`
+- `saved`: `storage`, `created`, `private_playbook_id`, `url`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `conditions`, `best_for`, `base_version`, `version_label`, `archived`, `import_key`, `location`, `rolled_back_from_version`, `upstream`, `official_relations`, `merged_into_playbook_id`, `archive_note`, `same_source_playbooks`, `my_notes`, `my_notes_error`, `quality_report`, `normalizations`, `pending_verification_ids`, `updated_at`
 - `pending_verification`: `storage`, `created`, `private_playbook_id`, `title`, `entry_kind`, `knowledge_status`, `base_version`, `version_label`, `same_source_playbooks`, `my_notes`, `my_notes_error`, `quality_report`, `normalizations`, `pending_verification_ids`, `updated_at`
 - `note_saved`: `storage`, `playbook_id`, `private_playbook_id`, `playbook_scope`, `target_verified`, `notes_notice`, `redirected_from_playbook_id`, `url`, `my_notes`, `updated_at`
 - `validated`: `storage`, `action`, `playbook_id`, `private_playbook_id`, `playbook_scope`, `target_verified`, `notes_notice`, `redirected_from_playbook_id`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `conditions`, `best_for`, `same_source_playbooks`, `quality_report`, `normalizations`
@@ -1160,7 +1160,7 @@ Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `MEMBERSHIP_REQUIRED`, `PLAYB
 
 Change one of the user's private Quiet Winners playbooks: edit, fork, roll back, or archive it. Spends no credits and never deletes anything. `action` says what to do:
 - `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `change_reason`, a partial `patch`, and `change_type` (not for `CHECK`): edits the content.
-- `fork` with `source_playbook_id` and `change_type`: the user's own copy of an official playbook or of one of theirs.
+- `fork` with `source_playbook_id` and `change_type`: the user's own copy of an official playbook.
 - `rollback` with `private_playbook_id`, `base_version`, and `rollback_to_version`: brings back an earlier text.
 - `archive` with `private_playbook_id`, `base_version`, `archived`, and `change_reason`: archives it, or restores it with `archived` false.
 
@@ -1230,10 +1230,10 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.proof[].caveat` | string or null | no |  | One concrete fact that changes how a reader would use the tactic, such as another change that went live the same week or a number counted in an unusual way. Most cases have none: leave it out. Never a remark that the evidence is thin (a few people's words, cause unproven, effect not published). |
 | `content.proof[].quotes` | array of object | no |  | Source quotes, copied from public pages only. |
 | `content.proof[].quotes[].ref` | string | yes | up to 16 characters | Source ref. |
-| `content.proof[].quotes[].text` | string | yes |  | Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote). |
+| `content.proof[].quotes[].text` | string | yes |  | Exact continuous quote in source language (no "..." joins; one list item per quote). |
 | `content.proof[].quotes[].from_image` | boolean | no |  | True for words readers see on the page but the page text lacks: in an image or a chart, or in a part that only shows up with scripts, such as a footnote that opens on a click. |
 | `content.proof[].verified_at` | string or null | no |  | YYYY-MM-DD checked. |
-| `content.proof[].data_sources` | array of one of `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, `public_playbook_stats` | no |  | Quiet Winners data this row draws on, if any. With `site_research` or `official_report` and a `site`, the page links the row to the report on that site, so our research needs no entry in `sources`. |
+| `content.proof[].data_sources` | array of one of `live_traffic_lookup`, `traffic_history`, `leaderboard`, `site_research`, `official_report`, `public_playbook_stats` | no |  | Quiet Winners data this row draws on, if any. With `site_research` or `official_report` and a `site`, the page links the row to the report on that site, so our research needs no entry in `sources`. |
 | `content.comparison_table` | object | no |  | Optional comparison table. A phone fits about 4 columns; leave out rows that do not help the reader decide. Use it whenever one case, main or supporting, holds three or more pairs of numbers or compares three or more options on two or more metrics; `summary` and `proof` then name only the headline pair. |
 | `content.comparison_table.caption` | string or null | no |  | Optional short heading for the table. |
 | `content.comparison_table.columns` | array of string | yes | at least 2 items | Column header labels, at least 2. |
@@ -1344,7 +1344,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.append_proof[].quotes[].text` | string | yes |  |  |
 | `patch.append_proof[].quotes[].from_image` | boolean | no |  |  |
 | `patch.append_proof[].verified_at` | string or null | no |  |  |
-| `patch.append_proof[].data_sources` | array of one of `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, `public_playbook_stats` | no |  |  |
+| `patch.append_proof[].data_sources` | array of one of `live_traffic_lookup`, `traffic_history`, `leaderboard`, `site_research`, `official_report`, `public_playbook_stats` | no |  |  |
 | `patch.set_proof` | array of object | no |  | Replaces the whole list of cases (not together with `append_proof`). Same fields as `content.proof`. |
 | `patch.set_proof[].subject` | string | yes |  |  |
 | `patch.set_proof[].product` | string or null | no |  |  |
@@ -1359,7 +1359,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_proof[].quotes[].text` | string | yes |  |  |
 | `patch.set_proof[].quotes[].from_image` | boolean | no |  |  |
 | `patch.set_proof[].verified_at` | string or null | no |  |  |
-| `patch.set_proof[].data_sources` | array of one of `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, `public_playbook_stats` | no |  |  |
+| `patch.set_proof[].data_sources` | array of one of `live_traffic_lookup`, `traffic_history`, `leaderboard`, `site_research`, `official_report`, `public_playbook_stats` | no |  |  |
 | `patch.update_proof` | array of object | no |  | Changes to single cases, matched by `index`; send only the fields that change, and null to clear an optional one. Prefer it over `set_proof` for a fix; `quotes` replaces the quotes of that case only. Same fields as `content.proof`. |
 | `patch.update_proof[].index` | integer | yes | min 0 | Position of the case in `proof`, counting from 0. |
 | `patch.update_proof[].subject` | string | no |  |  |
@@ -1529,14 +1529,14 @@ On a self-hosted server these parameters read:
 - `source_playbook_id`: Another local playbook (`local_pb_<slug>`) to fork when `action` is `fork`.
 - `import_key`: Not used on a self-hosted server.
 - `private_playbook_id`: Existing local playbook id (`local_pb_<slug>`). Required for `evolve`, `rollback`, or `archive`.
-- `content.proof[].data_sources`: Optional Quiet Winners data sources (`site_research` or `site_diffs` on a self-hosted server).
+- `content.proof[].data_sources`: Name `site_research` when this row draws on a teardown or Site Research of the site. With it and a `site`, the page links the row to the report saved on that site.
 - `content.upstream`: Not used on a self-hosted server.
 - `content.related`: Optional links to your other local playbooks (`id`, `why`, and a `relation` when one fits).
 - `patch.set_upstream`: Not used on a self-hosted server.
 - `change_reason`: Concise explanation of why the playbook is changing. Required for `evolve` and `archive`. An `evolve` appends it to `content.history`. Archiving and restoring keep it in the file header instead (`archive_note: <reason>` while archived and `restore_note: <reason>` after restore).
 
 Returns one of: `saved`, `pending_verification`, `validated`.
-- `saved`: `storage`, `created`, `private_playbook_id`, `url`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `conditions`, `best_for`, `base_version`, `version_label`, `archived`, `import_key`, `location`, `rolled_back_from_version`, `upstream`, `official_relations`, `merged_into`, `archive_note`, `same_source_playbooks`, `my_notes`, `my_notes_error`, `preserved_notes_count`, `notes_notice`, `quality_report`, `normalizations`, `pending_verification_ids`, `updated_at`
+- `saved`: `storage`, `created`, `private_playbook_id`, `url`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `conditions`, `best_for`, `base_version`, `version_label`, `archived`, `import_key`, `location`, `rolled_back_from_version`, `upstream`, `official_relations`, `merged_into_playbook_id`, `archive_note`, `same_source_playbooks`, `my_notes`, `my_notes_error`, `preserved_notes_count`, `notes_notice`, `quality_report`, `normalizations`, `pending_verification_ids`, `updated_at`
 - `pending_verification`: `storage`, `created`, `private_playbook_id`, `title`, `entry_kind`, `knowledge_status`, `base_version`, `version_label`, `same_source_playbooks`, `my_notes`, `my_notes_error`, `quality_report`, `normalizations`, `pending_verification_ids`, `updated_at`
 - `validated`: `storage`, `action`, `private_playbook_id`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `conditions`, `best_for`, `same_source_playbooks`, `quality_report`, `normalizations`
 Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
@@ -1623,10 +1623,10 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_proof[].caveat` | string or null | no |  | One concrete fact that changes how a reader would use the tactic, such as another change the same week; `null` when there is none. Never a remark that the evidence is thin. |
 | `patch.set_proof[].quotes` | array of object | no |  | Source quotes. |
 | `patch.set_proof[].quotes[].ref` | string | yes | up to 16 characters | Source ref. |
-| `patch.set_proof[].quotes[].text` | string | yes |  | Exact continuous quote in source language (max 500 chars). |
+| `patch.set_proof[].quotes[].text` | string | yes |  | Exact continuous quote in source language. |
 | `patch.set_proof[].quotes[].from_image` | boolean | no |  | True for words readers see on the page but the page text lacks: in an image or a chart, or in a part that only shows up with scripts, such as a footnote that opens on a click. Right: on a quote that is not in the page text, when your task gives those words as part of that page; do not take it out. Wrong: on a sentence the page has in slightly other words (use `accept_closest`), or on one neither the page nor your task has. |
 | `patch.set_proof[].verified_at` | string or null | no |  | YYYY-MM-DD checked. |
-| `patch.set_proof[].data_sources` | array of one of `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, `public_playbook_stats` | no |  | Data sources. |
+| `patch.set_proof[].data_sources` | array of one of `live_traffic_lookup`, `traffic_history`, `leaderboard`, `site_research`, `official_report`, `public_playbook_stats` | no |  | Data sources. |
 | `patch.update_proof` | array of object | no |  | Changes to single cases, matched by `index`; send only the fields that change, and null to clear an optional one. Prefer it over `set_proof` for a fix; `quotes` replaces the quotes of that case only. Same fields as `patch.set_proof`. |
 | `patch.update_proof[].index` | integer | yes | min 0 | Position of the case in `proof`, counting from 0. |
 | `patch.update_proof[].subject` | string | no |  |  |
@@ -1919,7 +1919,6 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `DAILY_ROW_LIMIT_REACHED` | no | `daily_limit`, `resets_at` | The daily leaderboard row cap is reached, and every `search_leaderboard` call is blocked, single-site lookups included. The same call works after `resets_at` (00:00 UTC). |
 | `FREE_POOL_PAUSED` | no | `resets_at` | The shared free allowance is paused. The same call works after `resets_at`; a paid membership keeps going now. |
 | `NEW_SITE_HOURLY_LIMIT` | yes | `hourly_limit`, `retry_after_seconds` | Accounts without a paid membership or credit purchase have an hourly cap on starting teardowns for new sites. Wait `retry_after_seconds`, then send the same call again; a membership or a credit purchase lifts the cap. |
-| `CLIENT_OUTDATED` | no | `min_skill_version`, `registry_version` | The installed Quiet Winners skill is too old for this server. Stop and tell the user to update it: the same call fails until they do. |
 | `SITE_UNREACHABLE` | yes |  | The target site could not be reached just now. Check the hostname; if it is right, wait a minute and send the same call again. |
 | `SITE_RESTRICTED` | no |  | Quiet Winners does not analyze this site (outside covered categories or owner opt-out). Tell the user why and stop; never write a teardown from memory or web search, or try to identify who runs it. |
 | `SITE_NOT_ACCEPTED` | no | `reason`, `released_credits` | The site did not pass admission checks after confirmation, so the plan closed and all reserved credits were returned. |
@@ -1927,7 +1926,7 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `CONFIRM_CODE_INVALID` | no |  | This confirmation code is invalid, expired, or for a different action; get a fresh code from the previous tool and reconfirm with the user. |
 | `PLAN_TOKEN_INVALID` | no |  | This `plan_token` is invalid or belongs to another account; call `plan_teardown` for a fresh quote and token. |
 | `PLAN_TOKEN_EXPIRED` | no |  | This quote expired. Get a new one from the tool that gave it, such as `plan_teardown`, and confirm it with the user. |
-| `QUOTE_CHANGED` | no | `plan_token`, `plan_token_expires_at`, `confirm_token`, `confirm_token_expires_at`, `quoted_credits`, `new_credits` | The price went up before confirmation, so nothing was charged. For a teardown, call `plan_teardown` again and ask the user with the new quote. Otherwise ask with the new price in the question, then send `max_credits` set to it. |
+| `QUOTE_CHANGED` | no | `quoted_credits`, `new_credits` | The price went up before confirmation, so nothing was charged. For a teardown, call `plan_teardown` again and ask the user with the new quote. Otherwise ask with the new price in the question, then send `max_credits` set to it. |
 | `MAX_CREDITS_OUT_OF_RANGE` | no | `min_credits`, `max_credits` | `max_credits` is outside the allowed range (`min_credits` to `max_credits`). Send the call with a cap inside that range. |
 | `TEARDOWN_ELSEWHERE` | no | `state`, `url` | Since this quote, another conversation started or finished a teardown of this site (`state`), so nothing was confirmed or charged. `running`: call `plan_teardown` again and ask the user. `finished`: tell the user, with `url` if given. |
 | `PLAN_NOT_FOUND` | no | `plan_id` | No teardown plan with this `plan_id` exists on your account; call `get_account_credits` to list active plans or start one with `plan_teardown`. |
@@ -1956,7 +1955,7 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `PRIVATE_PLAYBOOK_LIMIT_REACHED` | no | `max_playbooks`, `active_playbooks`, `plans_url` | You hit the private playbook cap (`active_playbooks` of `max_playbooks`) for your tier; archive or update an existing one, store playbooks locally, or upgrade at `plans_url`. |
 | `PRIVATE_PLAYBOOK_REVISION_NOT_FOUND` | no | `private_playbook_id`, `requested_version`, `available_versions` | Revision `requested_version` is no longer available for this private playbook; check `available_versions` or call `get_my_playbooks` with `include_revisions` true to see kept versions. |
 | `PLAYBOOK_VALIDATION_FAILED` | no | `issues` | Playbook content, notes, review checks, or the local file failed the checks in `issues`. Fix each reported `path` and send the call with the fixes. |
-| `PLAYBOOK_DUPLICATE_DETECTED` | no | `existing_playbook_id`, `reason`, `matched_url` | A playbook with the same title already exists (`existing_playbook_id`). Read it via `get_my_playbooks` and call `update_my_playbook` with `action` `evolve`, or pass `allow_duplicate` true for a distinct tactic. |
+| `PLAYBOOK_DUPLICATE_DETECTED` | no | `existing_private_playbook_id`, `reason`, `matched_url` | A playbook with the same title already exists (`existing_private_playbook_id`). Read it via `get_my_playbooks` and call `update_my_playbook` with `action` `evolve`, or pass `allow_duplicate` true for a distinct tactic. |
 
 ## Notices
 
@@ -1999,7 +1998,6 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `READ_CARD_EVIDENCE` | `get_site_research` | Read this once before you research: the quotes behind the answers in `inputs`, to cite by number. With these `args` it leaves out what the card has no use for; follow `next_cursor` if there is one. |  |
 | `CHECK_TASK` | `get_task_result` | Work on something that does not need this result first; with nothing else to do, call `get_task_result` with `task_id`, which waits until the result is there. |  |
 | `QUERY_SUGGESTED_SOURCE` | `query_data_source` | Call `query_data_source` with the suggested parameters to fetch the next on-demand paid source. | Call `query_data_source` with the suggested parameters to fetch the next on-demand source. |
-| `RECORD_FINDINGS` | `record_findings` | Call `record_findings` to save the new evidence and conclusions to site research. |  |
 | `UPLOAD_IMAGES` |  | Send each file with `curl -sS -X PUT -H "Content-Type: <content_type>" --data-binary @<file> "<upload_url>"`, then cite the `evidence_id` it prints. If the command is blocked or declined, continue with the written steps. |  |
 | `RECORD_MISSING_QUESTIONS` | `record_findings` | Call `record_findings` to answer and save the research items still listed as `missing`. |  |
 | `READ_METHOD_SECTION` |  | Read the `method_ref` section in the unit method file, fix the rejected finding, and resubmit it with `record_findings`. |  |
@@ -2011,7 +2009,7 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `FIX_AND_RECHECK` | `save_teardown_report` | Fix every item in `errors` and review `warnings`: call `save_teardown_report` with this `draft_id` and only what changes (the chapter, the figure, or `edits` of single passages). |  |
 | `SAVE_AFTER_CHECK` | `save_teardown_report` | The draft is checked but not saved yet. Look through `warnings`, then call `save_teardown_report` with only `plan_id`, `idempotency_key`, and `draft_id` to save it to My reports. |  |
 | `SHARE_LINK` |  | Give the user the returned `url` as a link. A report is in their My reports: next, offer the moves worth saving, as the teardown skill says. A playbook is in their My playbooks: put the link on its title and do not repeat its content. | Share the returned `url`. It opens while the local viewer runs, as it does if this server was started with `quietwinners serve --mcp`; otherwise run `quietwinners serve` with the same data folder. After a report, offer moves worth saving. |
-| `REPLAN` | `plan_teardown` | Call `plan_teardown` to start a new plan for the remaining work (fresh findings already in site research are reused at no extra charge). | Call `plan_teardown` to start a new plan for the remaining work; fresh findings already in site research are reused. |
+| `REPLAN` | `plan_teardown` | Call `plan_teardown` for a new quote on this site. Findings that are still fresh in site research are reused at no extra charge, so it covers only the work that is left. | Call `plan_teardown` to plan this site again. Findings that are still fresh in site research are reused, so it covers only the work that is left. |
 | `ADD_CREDITS` |  | Tell the user their credit balance is too low for this step, and share `top_up_url` (buy credits) and `plans_url` (compare memberships with monthly credits) from `args`. |  |
 | `OPEN_CATEGORIES` | `search_playbooks` | Pick the 1 to 4 tags closest to the user's problem (or the tactic you are saving), erring on the side of one extra tag rather than missing one, and read all titles under them via `mode` `index` with those `tags`. |  |
 | `OPEN_GROUPS` | `search_playbooks` | Too many titles for one reply: each group shows its count and first few titles. Call again with one tag in `tags` and the `groups` you need. |  |
@@ -2024,6 +2022,5 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `OFFICIAL_WITHDRAWN` | `get_my_playbooks` | An official playbook that a private copy builds on was withdrawn. Read `upstream.withdrawn` and, after asking the user, follow its `kind` per the playbook skill guide. |  |
 | `RECHECK_OFFICIAL_RELATION` | `get_playbook` | An official playbook that one of the user's entries replaces, disproves, or duplicates has changed. Read the changes via `get_playbook` with `changes_since`, then confirm or drop the link. |  |
 | `INSPECT_PROJECTS` | `get_my_projects` | Call `get_my_projects` to read the current project profile, `base_version`, `updated_at`, and `updated_via` before editing. |  |
-| `CONNECT_ACCOUNT` |  | This belongs to the Quiet Winners cloud version: use the website or connect your AI to the hosted MCP server. A self-hosted server stores private playbooks locally as Markdown or YAML files. |  |
 | `LOOKUP_REDIRECT_TARGET` | `lookup_site_traffic` | Call `lookup_site_traffic` on `redirect_target` to check monthly visits and domain age for the destination site instead. |  |
 

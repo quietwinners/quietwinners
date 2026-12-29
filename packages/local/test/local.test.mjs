@@ -76,7 +76,7 @@ function cloudOnlyMessage(name) {
 function assertNoAccountSignIn(text, where) {
   assert.doesNotMatch(
     text,
-    /quietwinners log(in|out)|QUIETWINNERS_TOKEN|CONNECT_ACCOUNT|requires a connected|connected Quiet Winners account/i,
+    /quietwinners log(in|out)|QUIETWINNERS_TOKEN|requires a connected|connected Quiet Winners account/i,
     `${where} must not point at an account sign-in`,
   );
 }
@@ -1430,7 +1430,7 @@ describe("Local projects SQLite boundary and local playbooks guidance", () => {
       // search_playbooks reads only local playbook files, even with a data key; the official
       // library is part of the cloud version.
       const localPlaybooks = await callChecked("search_playbooks", { query: "utility tools" });
-      assert.equal(localPlaybooks.source, "local");
+      assert.equal(localPlaybooks.storage, "local");
       assert.deepEqual(localPlaybooks.playbooks, []);
       assert.match(localPlaybooks.local_guidance, /part of the Quiet Winners cloud version/);
       assertNoAccountSignIn(localPlaybooks.local_guidance, "search_playbooks guidance");
@@ -1487,7 +1487,7 @@ describe("Local projects SQLite boundary and local playbooks guidance", () => {
       // 1. Without any local playbook files -> clear guidance that the official library is the
       // cloud version's, and nothing that points at an account.
       const emptySearch = await callChecked("search_playbooks", { query: "seo" });
-      assert.equal(emptySearch.source, "local");
+      assert.equal(emptySearch.storage, "local");
       assert.deepEqual(emptySearch.playbooks, []);
       assert.ok(emptySearch.local_guidance.includes("QUIETWINNERS_PLAYBOOKS_DIR"));
       assert.match(
@@ -1552,7 +1552,7 @@ Ship clean, fast calculators paired with a contextual CTA to your core product.
         tag: "free_tools",
         budget: "zero_budget",
       });
-      assert.equal(found.source, "local");
+      assert.equal(found.storage, "local");
       assert.equal(found.playbooks.length, 1);
       assert.equal(found.playbooks[0].playbook_id, "free-calculators");
       assert.equal(found.playbooks[0].requires_membership, false);
@@ -1560,7 +1560,7 @@ Ship clean, fast calculators paired with a contextual CTA to your core product.
       assertNoAccountSignIn(found.local_guidance, "search_playbooks guidance");
 
       const detail = await callChecked("get_playbook", { playbook_id: "free-calculators" });
-      assert.equal(detail.source, "local");
+      assert.equal(detail.storage, "local");
       assert.equal(detail.playbook.title, "Free Calculator Micro-Tools");
       assert.ok(detail.playbook.body_markdown.includes("Ship clean, fast calculators"));
       assert.equal(detail.stats, undefined);

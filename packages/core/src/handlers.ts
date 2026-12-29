@@ -1007,29 +1007,13 @@ async function executeConfirmPlan(
     now,
   });
 
+  // The user has to be asked again, with every amount: a new quote gives them, this error only the price
   if (quote.totalUnits > payload.quoteUnits) {
-    const freshRange = capRangeUnits(quote);
-    const freshCap = Math.min(payload.maxUnits, freshRange.max);
-    const refreshed = await ports.billing.issuePlanToken(
-      {
-        host: payload.host,
-        scope: scoped.scope,
-        replaces: open?.id ?? null,
-        hostCaps: payload.hostCaps,
-        quoteUnits: quote.totalUnits,
-        reserveUnits: quote.autoUnits,
-        maxUnits: Math.max(freshRange.min, freshCap),
-        pricesVersion: prices.version,
-        skillVersion: payload.skillVersion,
-      },
-      now,
+    throw new McpToolError(
+      "QUOTE_CHANGED",
+      { quoted_credits: credits(payload.quoteUnits), new_credits: credits(quote.totalUnits) },
+      [nextStep("REPLAN", { site: payload.host })],
     );
-    throw new McpToolError("QUOTE_CHANGED", {
-      plan_token: refreshed.token,
-      plan_token_expires_at: refreshed.expiresAt.toISOString(),
-      quoted_credits: credits(payload.quoteUnits),
-      new_credits: credits(quote.totalUnits),
-    });
   }
 
   const range = capRangeUnits(quote);
@@ -3751,7 +3735,7 @@ function formatPrivatePlaybookSummary(
     location: item.location,
     upstream: localUpstreamStatus(item.upstream),
     official_relations: (item.officialRelations ?? []).map((rel) => ({ ...rel })),
-    merged_into: item.mergedInto ?? null,
+    merged_into_playbook_id: item.mergedInto ?? null,
     archive_note: item.archiveNote ?? null,
     updated_at: item.updatedAt,
   };
@@ -4164,7 +4148,7 @@ async function handlePlaybookIndex(ports: CorePorts, args: Record<string, unknow
     {
       mode: "index",
       as_of_month: null,
-      source: "local",
+      storage: "local",
       total: library.length,
       next_cursor: paged?.next ? writeIndexCursor(paged.next) : null,
       index,
@@ -4204,11 +4188,11 @@ async function handleSearchPlaybooks(
       {
         mode: "catalog",
         as_of_month: null,
-        source: "local",
+        storage: "local",
         catalog_size: localCatalogSize,
         total: 0,
         playbooks: [],
-        catalog: { groups: [] },
+        catalog: { areas: [] },
         local_guidance:
           "The official tag catalog is part of the Quiet Winners cloud version; this self-hosted server only reads your own playbook files.",
       },
@@ -4224,14 +4208,14 @@ async function handleSearchPlaybooks(
 
   const includePrivate = args.include_private === true;
   const includeSuperseded = args.include_superseded === true;
-  const siteOnly = args.site_only === true;
+  const withRisingSites = args.with_rising_sites === true;
   const limit = Math.min(typeof args.limit === "number" ? args.limit : 20, SEARCH_PAGE_MOST);
   const query = typeof args.query === "string" ? args.query.trim() : "";
 
-  const rawGroup = typeof args.group === "string" && args.group.trim() ? args.group.trim() : undefined;
-  if (rawGroup && !normalizePlaybookTagGroup(rawGroup)) {
+  const rawArea = typeof args.area === "string" && args.area.trim() ? args.area.trim() : undefined;
+  if (rawArea && !normalizePlaybookTagGroup(rawArea)) {
     throw new McpToolError("INVALID_ARGUMENTS", {
-      fields: [{ path: "group", problem: `unknown tag group "${rawGroup}"` }],
+      fields: [{ path: "area", problem: `unknown area "${rawArea}"` }],
     });
   }
 
@@ -4293,7 +4277,7 @@ async function handleSearchPlaybooks(
     }
   }
   let listed =
-    ports.playbooks && !sameLocalStore && !siteOnly
+    ports.playbooks && !sameLocalStore && !withRisingSites
       ? await ports.playbooks.searchLocalPlaybooks({ ...filters, limit: Number.MAX_SAFE_INTEGER })
       : [];
   if (includePrivate && listed.length > 0 && localPrivateRaw.length > 0) {
@@ -4394,7 +4378,7 @@ async function handleSearchPlaybooks(
     {
       mode: "list",
       as_of_month: null,
-      source: "local",
+      storage: "local",
       catalog_size: localCatalogSize,
       total: ranked ? ranked.close.size : matched.length,
       next_cursor: shown.length < rows.length ? encodeCursor(offset + shown.length) : nextCursor,
@@ -4471,7 +4455,7 @@ async function handlePlaybookCards(ports: CorePorts, args: Record<string, unknow
   const shown = rowsThatFit(cards, PLAYBOOK_ANSWER_CHARS - PLAYBOOK_ENVELOPE_CHARS);
   return okOutcome(
     {
-      source: "local",
+      storage: "local",
       cards: cards.slice(0, shown),
       ...(shown < cards.length ? { left_out_ids: cards.slice(shown).map((card) => card.playbook_id) } : {}),
       ...(missing.length > 0 ? { not_found_ids: missing } : {}),
@@ -4626,7 +4610,7 @@ async function handleGetPlaybook(
     if (foundItems.length > 0) {
       const shown = rowsThatFit(foundItems, PLAYBOOK_ANSWER_CHARS - PLAYBOOK_ENVELOPE_CHARS);
       return okOutcome({
-        source: "local",
+        storage: "local",
         playbook: null,
         playbooks: foundItems.slice(0, shown),
         examples: [],
@@ -4656,7 +4640,7 @@ async function handleGetPlaybook(
   ): Promise<McpToolOutcome> => {
     const payload = await formatLocalPlaybookPayload(localMatch);
     return okOutcome({
-      source: "local",
+      storage: "local",
       ...payload,
     });
   };
@@ -5046,7 +5030,7 @@ function mapSavePrivatePlaybookResult(
       throw new McpToolError(
         "PLAYBOOK_DUPLICATE_DETECTED",
         {
-          existing_playbook_id: result.existingPlaybookId,
+          existing_private_playbook_id: result.existingPlaybookId,
           reason: result.reason,
           matched_url: result.matchedUrl,
         },
@@ -5154,7 +5138,7 @@ function mapSavePrivatePlaybookResult(
     rolled_back_from_version: result.rolledBackFromVersion,
     upstream: localUpstreamStatus(pb.upstream),
     official_relations: (pb.officialRelations ?? []).map((rel) => ({ ...rel })),
-    merged_into: pb.mergedInto ?? null,
+    merged_into_playbook_id: pb.mergedInto ?? null,
     archive_note: pb.archiveNote ?? null,
     ...(sameSource ? { same_source_playbooks: sameSource } : {}),
     ...(savedMyNotes ? { my_notes: savedMyNotes } : {}),

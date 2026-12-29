@@ -22,11 +22,11 @@ export function failedSourceTypes(extra: Record<string, unknown> | null | undefi
 }
 
 /**
- * Short marks on an answer the main agent should weigh: `source_failed` (a source it needed could not
+ * What is weak about an answer, for the main agent to weigh: `source_failed` (a source it needed could not
  * be read), `self_reported_only` and `estimated_only` (nothing stronger backs it), `exhausted` (every
  * sensible source was checked and it is still thin) and `expired`.
  */
-export function answerMarks(
+export function answerWeakPoints(
   reg: Registry,
   f: Pick<ResearchFinding, "question" | "claimType" | "status" | "extra">,
   fresh: boolean,
@@ -93,7 +93,7 @@ function answerRow<F extends ResearchFinding>(
   input: OverviewInput<F>,
   f: F,
 ): Record<string, unknown> {
-  const marks = answerMarks(reg, f, findingIsFresh(reg, f, input.now));
+  const weakPoints = answerWeakPoints(reg, f, findingIsFresh(reg, f, input.now));
   const failed = failedSourceTypes(f.extra);
   // Sub-items answered from evidence are the normal case; only the others are worth a look.
   const subs = (f.subItems ?? []).filter((s) => (s.status ?? "found") !== "found");
@@ -106,7 +106,7 @@ function answerRow<F extends ResearchFinding>(
     statement: shorten(f.statement, STATEMENT_MAX_CHARS),
     ...(evidence.length ? { evidence } : {}),
     ...(subs.length ? { sub_items: Object.fromEntries(subs.map((s) => [s.id, s.status])) } : {}),
-    ...(marks.length ? { marks } : {}),
+    ...(weakPoints.length ? { weak_points: weakPoints } : {}),
     ...(failed.length ? { failed_source_types: failed } : {}),
     // A unit's own card is the usual one to answer its questions; only another card is worth naming.
     ...(f.assignmentId && f.assignmentId !== reg.questions.get(f.question)?.unit ? { card: f.assignmentId } : {}),

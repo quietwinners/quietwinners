@@ -112,7 +112,7 @@ const KNOWN_TOP_LEVEL_KEYS = new Set([
   "version_label",
   "archived",
   "archive_note",
-  "merged_into",
+  "merged_into_playbook_id",
   "restore_note",
   "import_key",
   "updated_at",
@@ -694,7 +694,7 @@ function patchYamlStatusLines(
       key === "archived" ||
       key === "updated_at" ||
       (key === "archive_note" && updates.archiveNote !== undefined) ||
-      (key === "merged_into" && updates.mergedInto !== undefined) ||
+      (key === "merged_into_playbook_id" && updates.mergedInto !== undefined) ||
       (key === "restore_note" && updates.restoreNote !== undefined)
     ) {
       if (key === "base_version" && !sawVersion) {
@@ -714,9 +714,9 @@ function patchYamlStatusLines(
           out.push(`${pad}archive_note: ${JSON.stringify(updates.archiveNote)}`);
         }
         sawArchiveNote = true;
-      } else if (key === "merged_into" && !sawMergedInto) {
+      } else if (key === "merged_into_playbook_id" && !sawMergedInto) {
         if (typeof updates.mergedInto === "string") {
-          out.push(`${pad}merged_into: ${JSON.stringify(updates.mergedInto)}`);
+          out.push(`${pad}merged_into_playbook_id: ${JSON.stringify(updates.mergedInto)}`);
         }
         sawMergedInto = true;
       } else if (key === "restore_note" && !sawRestoreNote) {
@@ -755,7 +755,7 @@ function patchYamlStatusLines(
     missing.push(`${pad}archive_note: ${JSON.stringify(updates.archiveNote)}`);
   }
   if (!sawMergedInto && typeof updates.mergedInto === "string") {
-    missing.push(`${pad}merged_into: ${JSON.stringify(updates.mergedInto)}`);
+    missing.push(`${pad}merged_into_playbook_id: ${JSON.stringify(updates.mergedInto)}`);
   }
   if (!sawRestoreNote && typeof updates.restoreNote === "string") {
     missing.push(`${pad}restore_note: ${JSON.stringify(updates.restoreNote)}`);
@@ -823,7 +823,7 @@ function patchYamlDocumentStatus(
     });
     for (const [key, value] of [
       ["archive_note", updates.archiveNote],
-      ["merged_into", updates.mergedInto],
+      ["merged_into_playbook_id", updates.mergedInto],
       ["restore_note", updates.restoreNote],
     ] as const) {
       if (value === undefined) continue;
@@ -1820,7 +1820,7 @@ function parseLocalRecord(
   const archived = boolVal(meta, "archived", false);
   // Only the latest archive or restore reason counts: a note left over from the other state is ignored.
   const archiveNote = archived ? strVal(meta, "archive_note") : null;
-  const mergedInto = archived ? strVal(meta, "merged_into") : null;
+  const mergedInto = archived ? strVal(meta, "merged_into_playbook_id") : null;
   const restoreNote = archived ? null : strVal(meta, "restore_note");
   const importKey = strVal(meta, "import_key");
 
@@ -2007,7 +2007,7 @@ function serializeRecordForExt(
     version_label: record.versionLabel,
     archived: record.archived,
     ...(record.archiveNote ? { archive_note: record.archiveNote } : {}),
-    ...(record.mergedInto ? { merged_into: record.mergedInto } : {}),
+    ...(record.mergedInto ? { merged_into_playbook_id: record.mergedInto } : {}),
     ...(record.restoreNote ? { restore_note: record.restoreNote } : {}),
     ...(record.importKey ? { import_key: record.importKey } : {}),
     updated_at: record.updatedAt,
@@ -3004,7 +3004,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         return {
           ok: false,
           code: "PLAYBOOK_DUPLICATE_DETECTED",
-          existingPlaybookId: dup.existing_playbook_id,
+          existingPlaybookId: dup.existing_id,
           reason: dup.reason,
           matchedUrl: dup.matched_url,
         };
@@ -4124,7 +4124,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       if (r.parseError) {
         parseFailedIds.add(r.privatePlaybookId);
         extraIssues.push({
-          playbook_id: r.privatePlaybookId,
+          private_playbook_id: r.privatePlaybookId,
           code: "YAML_PARSE_ERROR",
           path: r.fileName,
           message: r.parseError,
@@ -4133,7 +4133,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         if (r.coercionIssues.length > 0) {
           for (const issue of r.coercionIssues) {
             extraIssues.push({
-              playbook_id: r.privatePlaybookId,
+              private_playbook_id: r.privatePlaybookId,
               code: issue.code,
               path: issue.path,
               message: issue.message,
@@ -4142,7 +4142,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         }
         if (rootReal && this.hasHandEditedMarkdownBody(rootReal, r)) {
           extraIssues.push({
-            playbook_id: r.privatePlaybookId,
+            private_playbook_id: r.privatePlaybookId,
             code: "HAND_EDITED_MARKDOWN_CONFLICT",
             path: r.fileName,
             message: buildHandEditedMarkdownConflictMessage(),
@@ -4169,11 +4169,11 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     );
 
     const seenKeys = new Set(
-      report.issues.map((i) => `${i.playbook_id}|${i.code}|${i.path}|${i.message}`),
+      report.issues.map((i) => `${i.private_playbook_id}|${i.code}|${i.path}|${i.message}`),
     );
     const mergedIssues = [...report.issues];
     for (const issue of extraIssues) {
-      const key = `${issue.playbook_id}|${issue.code}|${issue.path}|${issue.message}`;
+      const key = `${issue.private_playbook_id}|${issue.code}|${issue.path}|${issue.message}`;
       if (!seenKeys.has(key)) {
         seenKeys.add(key);
         mergedIssues.push(issue);

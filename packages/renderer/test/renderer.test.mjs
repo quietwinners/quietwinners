@@ -1573,11 +1573,10 @@ test("PlaybookCardView renders the year of a case, caveats, text-fragment quote 
 test("PlaybookCardView renders proof data_sources distinctly from cited external sources across all 7 locales", () => {
   const allDataSourceTokens = [
     "live_traffic_lookup",
-    "graph_traffic",
+    "traffic_history",
     "leaderboard",
     "site_research",
     "official_report",
-    "site_diffs",
     "public_playbook_stats",
   ];
   const content = buildStructuredPlaybookContent({
@@ -1597,7 +1596,7 @@ test("PlaybookCardView renders proof data_sources distinctly from cited external
         host: "boardwave.example",
         outcome: "reference",
         metric: "3 consecutive board appearances",
-        takeaway: "Tracked directly in Quiet Winners across traffic, research, reports, site changes, and playbook stats.",
+        takeaway: "Tracked directly in Quiet Winners across traffic, research, reports, and playbook stats.",
         data_sources: allDataSourceTokens.slice(1),
       },
       {
@@ -1648,7 +1647,7 @@ test("PlaybookCardView renders proof data_sources distinctly from cited external
   // Row 2 has no external source and renders pure Quiet Winners attribution for all remaining source kinds.
   assert.match(
     secondRow,
-    /data-proof-data-sources="graph_traffic,leaderboard,site_research,official_report,site_diffs,public_playbook_stats"[\s\S]*Data from Quiet Winners: Traffic history, Rising sites, Site research, Official report, Observed site changes, Playbook stats/,
+    /data-proof-data-sources="traffic_history,leaderboard,site_research,official_report,public_playbook_stats"[\s\S]*Data from Quiet Winners: Traffic history, Rising sites, Site research, Official report, Playbook stats/,
   );
   // Row 3 has no data_sources and renders no attribution line.
   assert.equal(thirdRow.includes("data-proof-data-sources"), false);

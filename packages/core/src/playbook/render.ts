@@ -268,11 +268,10 @@ export function renderPlaybookMarkdown(
     lines.push("");
     const proofDataSourceLabels: Record<string, string> = {
       live_traffic_lookup: "Traffic checker",
-      graph_traffic: "Traffic history",
+      traffic_history: "Traffic history",
       leaderboard: "Rising sites",
       site_research: "Site research",
       official_report: "Official report",
-      site_diffs: "Observed site changes",
       public_playbook_stats: "Playbook stats",
     };
     for (const item of proofList) {
@@ -556,7 +555,7 @@ export interface PlaybookYamlDocument {
   /** Why an archived entry was archived. */
   archive_note?: string | null;
   /** Official playbook an archived entry was merged into. */
-  merged_into?: string | null;
+  merged_into_playbook_id?: string | null;
   /** Why a restored entry was restored. */
   restore_note?: string | null;
   import_key?: string | null;
@@ -580,7 +579,7 @@ export function serializePlaybookYaml(doc: PlaybookYamlDocument): string {
   if (doc.base_version !== undefined) ordered.base_version = doc.base_version;
   if (doc.version_label !== undefined) ordered.version_label = doc.version_label;
   if (doc.archived !== undefined) ordered.archived = doc.archived;
-  for (const key of ["archive_note", "merged_into", "restore_note"] as const) {
+  for (const key of ["archive_note", "merged_into_playbook_id", "restore_note"] as const) {
     const note = doc[key];
     if (typeof note === "string" && note) ordered[key] = note;
   }

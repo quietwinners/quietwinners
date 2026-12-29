@@ -238,7 +238,7 @@ Source ref.
 
 ### patch.set_proof[].quotes[].text
 
-Exact continuous quote in source language (max 500 chars).
+Exact continuous quote in source language.
 
 ### patch.set_proof[].quotes[].from_image
 

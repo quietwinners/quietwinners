@@ -78,9 +78,9 @@ Optional list of up to 10 tag slugs or aliases (read live slugs from `mode` `cat
 
 With `index` and a single tag: the `key` of each group whose full title list you want. Requires Pro or Max.
 
-### group
+### area
 
-Optional top-level tag group filter: `research`, `product`, `qa_infra`, `acquisition`, `conversion`, `retention`, `analytics`, or `ops`.
+Optional filter by the area of work that tags belong to: `research`, `product`, `qa_infra`, `acquisition`, `conversion`, `retention`, `analytics`, or `ops`.
 
 ### budget
 
@@ -98,13 +98,13 @@ Optional minimum team size filter: `solo`, `small_team`, or `large_team`.
 
 Optional time-to-results filter: `short_term`, `mid_term`, or `long_term`.
 
-### site_only
+### with_rising_sites
 
-Return only playbooks with at least one verified rising site example (`rising_sites_count` > 0). Defaults to false.
+Return only playbooks that at least one rising site is known to use (`rising_sites_count` above 0). It drops every other one, however well it fits, so set it only when the user asks for such examples. Defaults to false.
 
 ### sort
 
-Sort order in `list` mode. Omit for closest match first with `query`, or category-balanced rotation without `query`. `updated` puts newest first and `sites` puts the most rising site examples first; with `query`, playbooks matching fewer than half the terms still rank last.
+Sort order in `list` mode. Omit for closest match first with `query`, or category-balanced rotation without `query`. `updated` puts newest first and `rising_sites` puts those with the most rising site examples first; with `query`, playbooks matching fewer than half the terms still rank last.
 
 ### include_private
 
@@ -148,7 +148,7 @@ With `index`: `titles` (default), or `steps` for group names and counts only. Ot
 
 Optional list of up to 10 tag slugs matching tags already carried by the user's own playbooks (see `get_my_playbooks`).
 
-### site_only
+### with_rising_sites
 
 Rising site examples live in the Quiet Winners cloud version, so `true` returns no playbooks on a self-hosted server. Defaults to false.
 
@@ -158,4 +158,4 @@ No effect on a self-hosted server: the named tag catalog lives in the Quiet Winn
 
 ### sort
 
-Sort order in `list` mode. Omit for closest match first with `query`, or category-balanced rotation without `query`. `updated` puts newest first; with `query`, playbooks matching fewer than half the terms still rank last. `sites` relies on rising site examples, available only in the cloud version.
+Sort order in `list` mode. Omit for closest match first with `query`, or category-balanced rotation without `query`. `updated` puts newest first; with `query`, playbooks matching fewer than half the terms still rank last. `rising_sites` relies on rising site examples, available only in the cloud version.

@@ -9,7 +9,7 @@ import {
   findingIdFor,
   storable,
   answerConflict,
-  answerMarks,
+  answerWeakPoints,
   buildBaseline,
   buildOverview,
   cardInputs,
@@ -519,14 +519,14 @@ describe("the overview", () => {
       finding("category.history", { asOf: "2020-01-01" }),
     ]);
     const row = answers.find((a) => a.question === "pricing.terms@deep");
-    assert.deepEqual(row.marks, ["source_failed", "self_reported_only", "exhausted"]);
+    assert.deepEqual(row.weak_points, ["source_failed", "self_reported_only", "exhausted"]);
     assert.deepEqual(row.failed_source_types, ["community"]);
     assert.deepEqual(row.sub_items, { practice: "not_found" });
     assert.deepEqual(row.evidence, ["e1", "e2"]);
-    assert.deepEqual(answers.find((a) => a.question === "category.history@deep").marks, ["expired"]);
+    assert.deepEqual(answers.find((a) => a.question === "category.history@deep").weak_points, ["expired"]);
     // Scores and traffic are estimates by nature; saying so on every row would only be noise.
-    assert.deepEqual(answerMarks(reg, finding("scores.demand", { claimType: "estimated" }), true), []);
-    assert.deepEqual(answerMarks(reg, finding("traffic.visits", { claimType: "estimated" }), true), []);
+    assert.deepEqual(answerWeakPoints(reg, finding("scores.demand", { claimType: "estimated" }), true), []);
+    assert.deepEqual(answerWeakPoints(reg, finding("traffic.visits", { claimType: "estimated" }), true), []);
   });
 
   test("folds many answers to one data question, and keeps one row per direction", () => {

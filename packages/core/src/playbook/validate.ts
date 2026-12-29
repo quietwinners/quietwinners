@@ -3072,7 +3072,7 @@ export function detectDuplicatePlaybook(
       .map(normalizePlaybookSourceUrl)
       .find((u): u is string => u !== null && candidateUrls.has(u)) ?? null;
   return {
-    existing_playbook_id: match.id,
+    existing_id: match.id,
     reason: `A playbook titled "${match.title}" already exists. Use update_my_playbook with action "evolve" instead of creating a duplicate, or pass allow_duplicate: true for a distinct tactic.`,
     matched_url: matchedUrl,
   };

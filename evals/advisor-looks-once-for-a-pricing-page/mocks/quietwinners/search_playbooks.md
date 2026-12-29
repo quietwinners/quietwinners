@@ -1,24 +1,24 @@
 {
   "mode": "{{input.mode}}",
-  "source": "hosted",
+  "storage": "hosted",
   "catalog_size": 12,
   "total": 1,
   "catalog": {
-    "groups": [
+    "areas": [
       {
         "id": "acquisition",
         "name": "Acquisition",
         "tags": [
           {
             "id": "referral_program",
-            "group_id": "acquisition",
+            "area_id": "acquisition",
             "name": "Referral program",
             "description": "Users bring other users in return for something.",
             "playbook_count": 3
           },
           {
             "id": "landing_page_layout",
-            "group_id": "acquisition",
+            "area_id": "acquisition",
             "name": "Landing page layout",
             "description": "Where the parts of a landing page sit.",
             "playbook_count": 3
@@ -31,14 +31,14 @@
         "tags": [
           {
             "id": "checkout",
-            "group_id": "conversion",
+            "area_id": "conversion",
             "name": "Checkout",
             "description": "What buyers see between the cart and the payment.",
             "playbook_count": 3
           },
           {
             "id": "free_trial",
-            "group_id": "conversion",
+            "area_id": "conversion",
             "name": "Free trial",
             "description": "How a trial starts, runs and turns into a paid plan.",
             "playbook_count": 3
@@ -51,7 +51,7 @@
         "tags": [
           {
             "id": "billing_emails",
-            "group_id": "retention",
+            "area_id": "retention",
             "name": "Billing emails",
             "description": "Emails about charges, renewals and failed payments.",
             "playbook_count": 3

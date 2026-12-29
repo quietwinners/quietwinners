@@ -115,4 +115,4 @@ In any other conversation the plan is not yours to work on, even when a reply sh
 
 ## Updates
 
-On `CLIENT_OUTDATED` (rejected), stop and point the user to their client's **Update** section under `install/` in `quietwinners/quietwinners`. On `SKILL_OUTDATED`, finish first, then mention the same.
+On `SKILL_OUTDATED`, finish first, then point the user to their client's **Update** section under `install/` in `quietwinners/quietwinners`.

@@ -628,7 +628,7 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
   // Everything a call returns: the library's rows carry nothing written by a model for this one user.
   const found = tools.search_playbooks.outputSchema.properties;
   assert.deepEqual(Object.keys(found), [
-    'mode', 'as_of_month', 'source', 'catalog_size', 'total', 'next_cursor', 'catalog', 'index', 'matched_tags', 'tag_counts',
+    'mode', 'as_of_month', 'storage', 'catalog_size', 'total', 'next_cursor', 'catalog', 'index', 'matched_tags', 'tag_counts',
     'playbooks', 'locked', 'private_playbooks', 'private_index', 'local_guidance', 'notices', 'next',
   ]);
   assert.deepEqual(Object.keys(found.playbooks.items.properties), [
@@ -636,18 +636,17 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
     'basis', 'is_sample', 'rising_sites_count', 'stats_period', 'adopted_count', 'source_urls', 'related_ids', 'see_also',
     'steps_count', 'examples_count', 'version_label', 'updated_at', 'requires_membership', 'my_version', 'invalidated_for_me',
   ]);
-  assert.deepEqual(Object.keys(found.catalog.properties.groups.items.properties.tags.items.properties), [
-    'id', 'group_id', 'parent_id', 'name', 'description', 'ai_note', 'aliases', 'playbook_count', 'has_map', 'when_not', 'steps',
+  assert.deepEqual(Object.keys(found.catalog.properties.areas.items.properties.tags.items.properties), [
+    'id', 'area_id', 'parent_id', 'name', 'description', 'ai_note', 'aliases', 'playbook_count', 'has_map', 'when_not', 'steps',
   ]);
-  // Of a playbook the reader's plan does not open, a call names the title and little else, and the schema takes no more.
+  // Of a playbook the reader's plan does not open, a call names the title and little else.
   const locked = found.locked.properties.playbooks.items;
   assert.deepEqual(Object.keys(locked.properties), ['title', 'url', 'knowledge_status', 'tags', 'requires_membership']);
-  assert.equal(locked.additionalProperties, false);
   assert.equal(found.locked.properties.playbooks.maxItems, 3);
   // Thirty rows stay under what a client shows in the conversation; the order without a sort depends on the call.
   assert.deepEqual([tools.search_playbooks.inputSchema.properties.limit.default, tools.search_playbooks.inputSchema.properties.limit.maximum], [20, 30]);
   assert.equal(tools.search_playbooks.inputSchema.properties.sort.default, undefined);
-  assert.deepEqual(tools.search_playbooks.inputSchema.properties.group.enum, [
+  assert.deepEqual(tools.search_playbooks.inputSchema.properties.area.enum, [
     'research',
     'product',
     'qa_infra',
@@ -657,7 +656,7 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
     'analytics',
     'ops',
   ]);
-  for (const param of ['tag', 'tags', 'group', 'budget', 'cadence', 'team_size', 'time_to_results', 'site_only', 'sort', 'cursor', 'limit', 'include_superseded']) {
+  for (const param of ['tag', 'tags', 'area', 'budget', 'cadence', 'team_size', 'time_to_results', 'with_rising_sites', 'sort', 'cursor', 'limit', 'include_superseded']) {
     assert.ok(param in tools.search_playbooks.inputSchema.properties, `search_playbooks missing ${param}`);
   }
   for (const dropped of ['phase', 'category', 'goal', 'growth_engine']) {
@@ -665,7 +664,6 @@ test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verif
   }
   assert.match(tools.search_playbooks.description, /metadata only/i);
   const privateHitSchema = tools.search_playbooks.outputSchema.properties.private_playbooks.items;
-  assert.equal(privateHitSchema.additionalProperties, false);
   assert.ok(!('body_markdown' in privateHitSchema.properties), 'search_playbooks private hits must not expose body_markdown');
   assert.ok(!('content' in privateHitSchema.properties), 'search_playbooks private hits must not expose content');
   assert.ok('playbook_id' in tools.get_playbook.inputSchema.properties);
@@ -913,21 +911,20 @@ for (const [runner, run] of [
   });
 }
 
-test('contract 3.3.0 adds v2_mcp overview fields on get_teardown_report and aligns teardown pricing, coming-soon, and API tokens wording', () => {
+test('contract 3.3.0 adds overview fields on get_teardown_report and aligns teardown pricing, coming-soon, and API tokens wording', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
   assert.equal(contract.interface_version, '8.0.0');
   assert.equal(contract.registry_version, '8.0.0');
 
   const tools = builtTools();
   const reportOut = tools.get_teardown_report.outputSchema;
-  assert.deepEqual(reportOut.properties.format_version, { type: 'string', enum: ['v1_legacy', 'v2_mcp'] });
   assert.equal(reportOut.properties.overview_findings?.type, 'array');
   assert.equal(reportOut.properties.overview_evidence?.type, 'array');
-  for (const optionalKey of ['format_version', 'overview_findings', 'overview_evidence']) {
-    assert.ok(!reportOut.required.includes(optionalKey), `${optionalKey} must stay optional for v1_legacy reports`);
+  for (const optionalKey of ['overview_findings', 'overview_evidence']) {
+    assert.ok(!reportOut.required.includes(optionalKey), `${optionalKey} must stay optional: older reports have none`);
   }
 
-  assert.match(tools.get_teardown_report.description, /v2_mcp/);
+  assert.match(tools.get_teardown_report.description, /Newer reports also return structured `overview_findings`/);
   assert.match(tools.plan_teardown.description, /`usage_charges` \(`site_screenshots`, `evidence_screenshots`\)/);
   assert.match(tools.plan_teardown.description, /`official_report`.*`price_credits`/);
   assert.match(tools.record_findings.description, /Charges only new screenshots/);

@@ -107,11 +107,10 @@ export const PLAYBOOK_DATA_ORIGINS: readonly PlaybookDataOrigin[] = [
 
 export const PLAYBOOK_VERIFICATION_SOURCES: readonly PlaybookVerificationSource[] = [
   "live_traffic_lookup",
-  "graph_traffic",
+  "traffic_history",
   "leaderboard",
   "site_research",
   "official_report",
-  "site_diffs",
   "public_playbook_stats",
 ];
 

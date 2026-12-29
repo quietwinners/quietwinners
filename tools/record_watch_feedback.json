@@ -50,5 +50,5 @@
     "INTERNAL_ERROR"
   ],
   "notices": [],
-  "hints": ["INSPECT_WATCHLIST", "CONNECT_ACCOUNT"]
+  "hints": ["INSPECT_WATCHLIST"]
 }

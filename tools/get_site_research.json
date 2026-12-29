@@ -146,7 +146,7 @@
                 "statement": { "type": "string" },
                 "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence_id" } },
                 "sub_items": { "type": "object" },
-                "marks": { "type": "array", "items": { "type": "string" } },
+                "weak_points": { "type": "array", "items": { "type": "string" } },
                 "failed_source_types": { "type": "array", "items": { "type": "string" } },
                 "card": { "type": "string" },
                 "version": { "type": "integer", "minimum": 1 }
