@@ -170,7 +170,7 @@ An official playbook that a private copy builds on has changed. Call `get_playbo
 
 ## ALIGN_WITH_OFFICIAL
 
-New official playbooks match the type and main tag of some private entries. Offer once to review them per the playbook skill guide: merge, rebuild, or mark checked.
+Some of the user's playbooks were never compared with the official library. Once their request is done, compare them in the same turn per the playbook skill guide. No match: mark them checked, and you are done. Ask once, about real matches only.
 
 ## OFFICIAL_WITHDRAWN
 

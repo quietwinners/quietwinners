@@ -82,10 +82,12 @@ export const PLAYBOOK_HISTORY_ACTIONS: readonly PlaybookHistoryAction[] = [
   "RESTORE",
 ];
 
+/** `kept_separate` is an answer, not a finding: the user was asked about the pair and keeps both. */
 export const PLAYBOOK_OFFICIAL_RELATIONS: readonly PlaybookOfficialRelationKind[] = [
   "replaces",
   "disproves",
   "duplicates",
+  "kept_separate",
 ];
 
 /** In the order readers meet them: what they would do instead first, then what comes before and after. */

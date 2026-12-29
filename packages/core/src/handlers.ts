@@ -4905,7 +4905,8 @@ async function handleGetMyPlaybooks(
     offset = decoded;
   }
 
-  const listed = ports.privatePlaybooks
+  // There is no official library here to compare an entry with.
+  const listed = ports.privatePlaybooks && args.needs_official_check !== true
     ? newestPrivateFirst(
         await ports.privatePlaybooks.listPrivatePlaybooks({
           tags: tags.length ? tags : undefined,
@@ -5713,6 +5714,23 @@ async function handleUpdateMyPlaybook(
   const problems: Array<{ path: string; problem: string }> = [];
   const playbookUrl = ports.privatePlaybooks?.playbookUrl?.bind(ports.privatePlaybooks);
 
+  if (args.action === "mark_official_checked") {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [
+        {
+          path: "action",
+          problem:
+            "mark_official_checked is not used on a self-hosted server: official playbooks live in the Quiet Winners cloud version",
+        },
+      ],
+    });
+  }
+  if (args.private_playbook_ids !== undefined) {
+    problems.push({
+      path: "private_playbook_ids",
+      problem: "only used with mark_official_checked; pass one private_playbook_id",
+    });
+  }
   if (args.title !== undefined && String(args.title).trim().length === 0) {
     problems.push({ path: "title", problem: "must not be empty" });
   }

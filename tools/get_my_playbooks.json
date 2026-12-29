@@ -33,6 +33,7 @@
       "time_to_results": { "$ref": "#/$defs/playbook_time_to_results_condition" },
       "include_archived": { "type": "boolean", "default": false },
       "include_superseded": { "type": "boolean", "default": false },
+      "needs_official_check": { "type": "boolean", "default": false },
       "include_revisions": { "type": "boolean", "default": false },
       "include_related": { "type": "boolean", "default": true },
       "fields": {

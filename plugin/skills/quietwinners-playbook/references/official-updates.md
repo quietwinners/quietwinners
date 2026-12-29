@@ -47,19 +47,21 @@ Run it when an entry shows `behind` `true` (the audit lists these in `upstream_b
 
 Never merge field by field or line by line. Two edits in different places can still contradict each other.
 
-## 2. Check the user's entries against new official playbooks
+## 2. Compare the user's entries with the official library
 
-Offer this once when the audit carries the `ALIGN_WITH_OFFICIAL` hint, or when the user asks. Never start it unasked. `align_candidate_ids` lists entries with no official base whose type and tags match official playbooks published since the entry was last checked.
+Entries saved before the user had a membership were never compared with it: most official playbooks were locked to you then. The `ALIGN_WITH_OFFICIAL` hint says that some are left. Once the user's own request is done, compare them in the same turn. This only reads, so it needs no question first. Bring up what the user has to decide, and if they ask what you are doing, tell them. When the user asks for an audit, `align_candidate_ids` also lists entries that official playbooks published since may cover, and the same steps apply. That new official playbooks came out is no reason to bring any of this up.
 
-1. For each candidate, find the official playbooks that cover the same tactic with the same-tag sweep (SKILL.md step 3), and read them.
-2. Ask one question per pair: does the user's entry hold anything the official one lacks, such as their own runs, project evidence, steps, limits or sources? Rewording does not count. Their own runs always count.
-3. Put each candidate in one row:
-   - **Covered** (the same tactic, nothing more): archive it via `update_my_playbook` (`action` `archive`, `archived` `true`, `merged_into_playbook_id`, and a `change_reason` naming the official playbook). The projects it was in move to the official playbook, and it shows again on its own if that playbook is withdrawn or the user can no longer read it.
+1. List the entries: `get_my_playbooks` (`mode` `dedup`, `needs_official_check` `true`, `limit` 50), or those in `align_candidate_ids` after an audit.
+2. Read the official titles under their tags: `search_playbooks` (`mode` `index`, up to 4 tags per call, `groups` for a cut group). A shared tag means little, since dozens of playbooks carry it. Pick only titles that could be the same move as an entry.
+3. Open just those: cards first (`get_playbook`, `detail` `card`), then both texts in full where it may really be the same move. An official playbook already in the entry's `official_relations` is settled: leave that pair alone. When you are still not sure, it is not a match.
+4. Mark every entry you went through, matched or not: `update_my_playbook` (`action` `mark_official_checked`, `private_playbook_ids`). This changes nothing the user sees, so it needs no approval. Do it before you ask anything, so that no pair comes up twice. If the list had more than 50, start again from step 1.
+5. **No match**: you are done. There is nothing to decide, so it needs no report of its own.
+6. **Matches**: for each pair, does the user's entry hold anything the official one lacks, such as their own runs, project evidence, steps, limits or sources? Rewording does not count. Their own runs always count.
+   - **Covered** (nothing more): archive it via `update_my_playbook` (`action` `archive`, `archived` `true`, `merged_into_playbook_id`, and a `change_reason` naming the official playbook). The projects it was in move to the official playbook, and it shows again on its own if that playbook is withdrawn or the user can no longer read it.
    - **Adds something**: rebuild it on the current official version and keep the additions: `update_my_playbook` (`action` `fork`, `source_playbook_id`, its `private_playbook_id`, and `base_version`), following steps 4 to 7 of the merge above.
    - **Contradicts**: see section 5.
-   - **Different tactic**, or no official counterpart: keep it, and mark it checked with `update_my_playbook` (`action` `evolve`, `evolution_action` `CHECK`, `patch.mark_official_checked` `true`, and a `change_reason` naming what was compared).
-   - **Unsure**: leave it as it is and tell the user.
-4. Show one plain list (which entry, which official playbook covers it, what you would do, what is kept) and get one approval for it. Then work through the approved ones and report once.
+7. Ask once, with one plain list for all of them: which entry, which official playbook covers it, what you would do, what is kept. Work through what they approve and report once. If they do not answer, leave everything as it is.
+8. Where they would rather keep both, record that so nobody asks again: `update_my_playbook` (`action` `evolve`, `evolution_action` `CHECK`, `patch.set_official_relations`: the judgments the entry already has, plus this official playbook with its `version`, `relation` `kept_separate`, and what the user said as the `reason`).
 
 ## 3. An official base was withdrawn
 
@@ -73,7 +75,7 @@ An entry the user archived into an official playbook (`merged_into_playbook_id`)
 
 ## 4. Recheck a judgment about an official playbook
 
-`content.official_relations` records the official version each judgment was made against. When that official playbook changes later (the audit lists these in `relation_recheck_ids`), read the changes with `get_playbook` and `changes_since` set to that version. If a correction fixed what the user's evidence disproved, drop the judgment; if it still holds, record it again with the new version. Save with `update_my_playbook` (`action` `evolve`, `evolution_action` `CHECK`, `patch.set_official_relations`).
+`content.official_relations` records the official version each judgment was made against. When that official playbook changes later (the audit lists these in `relation_recheck_ids`, never a pair the user chose to keep apart), read the changes with `get_playbook` and `changes_since` set to that version. If a correction fixed what the user's evidence disproved, drop the judgment; if it still holds, record it again with the new version. Save with `update_my_playbook` (`action` `evolve`, `evolution_action` `CHECK`, `patch.set_official_relations`).
 
 ## 5. The user's evidence contradicts an official playbook
 

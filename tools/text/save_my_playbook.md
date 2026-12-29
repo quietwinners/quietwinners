@@ -408,7 +408,7 @@ Official version number.
 
 ### content.official_relations
 
-Private playbooks only: explicit judgments (`replaces`, `disproves`, or `duplicates`) against official playbooks.
+Private playbooks only: explicit judgments (`replaces`, `disproves`, `duplicates`, or `kept_separate`) against official playbooks.
 
 ### content.official_relations[].playbook_id
 
@@ -420,7 +420,7 @@ Official version reviewed.
 
 ### content.official_relations[].relation
 
-`disproves` (it does not hold where it says it holds), `replaces` (yours does the same thing better, shown in the same situation), or `duplicates`. A different result on another product, or another way of making the same decision, is none of these: fork the official playbook and add it there.
+`disproves` (it does not hold where it says it holds), `replaces` (yours does the same thing better, shown in the same situation), `duplicates`, or `kept_separate` (the same tactic, but the user chose to keep both: never raise the pair again). A different result on another product, or another way of making the same decision, is none of these: fork the official playbook and add it there.
 
 ### content.official_relations[].reason
 

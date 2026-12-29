@@ -8,8 +8,15 @@
   "input": {
     "type": "object",
     "properties": {
-      "action": { "type": "string", "enum": ["evolve", "fork", "rollback", "archive"] },
+      "action": { "type": "string", "enum": ["evolve", "fork", "rollback", "archive", "mark_official_checked"] },
       "private_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
+      "private_playbook_ids": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 50,
+        "uniqueItems": true,
+        "items": { "$ref": "#/$defs/private_playbook_id" }
+      },
       "source_playbook_id": { "$ref": "#/$defs/playbook_id" },
       "base_version": { "type": "integer", "minimum": 1 },
       "title": { "type": "string", "minLength": 1 },
@@ -160,6 +167,14 @@
           "quality_report",
           "updated_at"
         ]
+      },
+      "checked": {
+        "type": "object",
+        "properties": {
+          "storage": { "type": "string", "enum": ["hosted", "local"] },
+          "private_playbook_ids": { "type": "array", "items": { "$ref": "#/$defs/private_playbook_id" } }
+        },
+        "required": ["storage", "private_playbook_ids"]
       },
       "validated": {
         "type": "object",

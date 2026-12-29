@@ -1243,6 +1243,15 @@ describe("structured private playbooks", () => {
       null,
     );
     assert.ok(validateToolArguments("get_my_playbooks", { unknown: true }));
+    assert.equal(validateToolArguments("get_my_playbooks", { mode: "dedup", needs_official_check: true, limit: 50 }), null);
+    assert.equal(
+      validateToolArguments("update_my_playbook", {
+        action: "mark_official_checked",
+        private_playbook_ids: ["0195a3b2-0000-7000-8000-000000000001"],
+      }),
+      null,
+    );
+    assert.ok(validateToolArguments("update_my_playbook", { action: "mark_official_checked", private_playbook_ids: [] }));
 
     assert.equal(
       validateToolArguments("save_my_playbook", {
@@ -1774,6 +1783,23 @@ describe("structured private playbooks", () => {
       () => dispatch("update_my_playbook", { action: "archive", private_playbook_id: id, base_version: 3, archived: true, change_reason: "Retired", change_type: "wording" }),
       changeTypeProblem,
     );
+    // There is no official library to compare with on a self-hosted server.
+    await assert.rejects(
+      () => dispatch("update_my_playbook", { action: "mark_official_checked", private_playbook_ids: [id] }),
+      (err) => err.code === "INVALID_ARGUMENTS" && err.data.fields.some((f) => f.path === "action" && f.problem.includes("self-hosted")),
+    );
+    await assert.rejects(
+      () =>
+        dispatch("update_my_playbook", {
+          ...evolveArgs,
+          evolution_action: "CHECK",
+          patch: { mark_official_checked: true },
+          private_playbook_ids: [id],
+        }),
+      (err) => err.code === "INVALID_ARGUMENTS" && err.data.fields.some((f) => f.path === "private_playbook_ids"),
+    );
+    const neverCompared = await dispatch("get_my_playbooks", { mode: "dedup", needs_official_check: true });
+    assert.deepEqual(neverCompared.value.playbooks, []);
     await assert.rejects(
       () => dispatch("update_my_playbook", { action: "rollback", private_playbook_id: id, base_version: 3, rollback_to_version: 1, change_type: "addition" }),
       changeTypeProblem,

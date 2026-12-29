@@ -336,7 +336,7 @@
     },
     "playbook_official_relation_kind": {
       "type": "string",
-      "enum": ["replaces", "disproves", "duplicates"]
+      "enum": ["replaces", "disproves", "duplicates", "kept_separate"]
     },
     "playbook_official_relation": {
       "type": "object",

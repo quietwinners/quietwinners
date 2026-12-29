@@ -444,7 +444,7 @@
     "INSPECT_PRIVATE_PLAYBOOKS": { "tool": "get_my_playbooks" },
     "VERIFY_PLAYBOOK": { "tool": "verify_my_playbook" },
     "MERGE_OFFICIAL_UPDATE": { "tool": "get_playbook" },
-    "ALIGN_WITH_OFFICIAL": { "tool": "search_playbooks" },
+    "ALIGN_WITH_OFFICIAL": { "tool": "get_my_playbooks" },
     "OFFICIAL_WITHDRAWN": { "tool": "get_my_playbooks" },
     "RECHECK_OFFICIAL_RELATION": { "tool": "get_playbook" },
     "INSPECT_PROJECTS": { "tool": "get_my_projects" },

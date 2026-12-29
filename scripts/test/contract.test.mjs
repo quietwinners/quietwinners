@@ -376,6 +376,7 @@ test('creating, updating and verifying a private playbook are tools of their own
     'time_to_results',
     'include_archived',
     'include_superseded',
+    'needs_official_check',
     'include_revisions',
     'include_related',
     'fields',
@@ -583,7 +584,16 @@ test('creating, updating and verifying a private playbook are tools of their own
   assert.equal(byName.update_my_playbook.definition.annotations.destructiveHint, false);
   assert.equal(byName.update_my_playbook.contract.spends_credits, false);
   assert.equal(byName.update_my_playbook.contract.caller, 'main');
-  assert.deepEqual(tools.update_my_playbook.inputSchema.properties.action.enum, ['evolve', 'fork', 'rollback', 'archive']);
+  assert.deepEqual(tools.update_my_playbook.inputSchema.properties.action.enum, ['evolve', 'fork', 'rollback', 'archive', 'mark_official_checked']);
+  // Comparing with the official library: list what was never compared, then record it all in one call.
+  assert.equal(tools.get_my_playbooks.inputSchema.properties.needs_official_check.default, false);
+  assert.equal(tools.update_my_playbook.inputSchema.properties.private_playbook_ids.maxItems, tools.get_my_playbooks.inputSchema.properties.limit.maximum);
+  const updateChecked = tools.update_my_playbook.outputSchema.oneOf.find((s) => s.properties.status.const === 'checked');
+  assert.deepEqual(updateChecked.required.filter((key) => key !== 'status'), ['storage', 'private_playbook_ids']);
+  assert.equal(contract.hints.find((h) => h.code === 'ALIGN_WITH_OFFICIAL')?.tool, 'get_my_playbooks');
+  for (const name of ['get_my_playbooks', 'search_playbooks', 'save_my_playbook']) {
+    assert.ok(byName[name].contract.hints.includes('ALIGN_WITH_OFFICIAL'), `${name} can carry ALIGN_WITH_OFFICIAL`);
+  }
   const patchProps = tools.update_my_playbook.inputSchema.properties.patch.properties;
   assert.equal(patchProps.append_proof.items.properties.outcome.type, 'string');
   assert.deepEqual(patchProps.set_claim_verdict.type, ['object', 'null']);

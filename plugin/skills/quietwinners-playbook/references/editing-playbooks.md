@@ -4,7 +4,7 @@ Read this only when editing an existing private playbook, forking an official pl
 
 ## Tools
 
-- `update_my_playbook`: edit (`evolve`), `fork`, `rollback`, or soft-`archive` an existing private playbook. Accepts optional `my_notes` in the same call. On a `proven` entry, content edits, forks, and raising it to that status return `pending_verification` (no `url` yet) and `VERIFY_PLAYBOOK`. Edits to any other entry, metadata-only updates (`tags`, `custom_tags`, `conditions`, `applies_to`, `my_notes`, `CHECK`), `archive`, and `rollback` return `saved` directly.
+- `update_my_playbook`: edit (`evolve`), `fork`, `rollback`, or soft-`archive` an existing private playbook, or record that entries were compared with the official library (`mark_official_checked`). Accepts optional `my_notes` with `evolve` and `fork`. On a `proven` entry, content edits, forks, and raising it to that status return `pending_verification` (no `url` yet) and `VERIFY_PLAYBOOK`. Edits to any other entry, metadata-only updates (`tags`, `custom_tags`, `conditions`, `applies_to`, `my_notes`, `CHECK`), `archive`, and `rollback` return `saved` directly.
 - `verify_my_playbook`: run post-save verification via [reviewer-brief.md](reviewer-brief.md) whenever `update_my_playbook` or `get_my_playbooks` returns `VERIFY_PLAYBOOK`, applying any needed fixes in place without bumping `version_label` or `history`.
 - `save_my_playbook` (`action` `note`): attach or update personal notes (`my_notes`: `step_notes`, `first_test`, `runs`, `append_runs`) on an existing private playbook (`private_playbook_id`) or an official playbook (`playbook_id`) without touching the playbook body. When the user already has an active fork of that official playbook, notes attach to the active fork (`redirected_from_playbook_id`).
 
@@ -82,4 +82,4 @@ Find official playbooks with `search_playbooks` (`query`, or `mode` `catalog` ->
 
 ## Official updates, withdrawals, overlaps, and conflicts
 
-When a forked copy shows `upstream.behind` or `upstream.withdrawn`, when `audit` surfaces `ALIGN_WITH_OFFICIAL`, `OFFICIAL_WITHDRAWN`, or `RECHECK_OFFICIAL_RELATION`, or when the user's evidence contradicts an official playbook, follow [official-updates.md](official-updates.md). The user's own verified version comes first: advise from it, and note where an official playbook disagrees with their results.
+When a forked copy shows `upstream.behind` or `upstream.withdrawn`, when a result carries `ALIGN_WITH_OFFICIAL`, `OFFICIAL_WITHDRAWN`, or `RECHECK_OFFICIAL_RELATION`, or when the user's evidence contradicts an official playbook, follow [official-updates.md](official-updates.md). The user's own verified version comes first: advise from it, and note where an official playbook disagrees with their results.

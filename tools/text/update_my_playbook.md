@@ -11,10 +11,11 @@ Change one of the user's private Quiet Winners playbooks: edit, fork, roll back,
 - `fork` with `source_playbook_id` and `change_type`: the user's own copy of an official playbook.
 - `rollback` with `private_playbook_id`, `base_version`, and `rollback_to_version`: brings back an earlier text.
 - `archive` with `private_playbook_id`, `base_version`, `archived`, and `change_reason`: archives it, or restores it with `archived` false.
+- `mark_official_checked` with `private_playbook_ids`: records that you compared these with the official library. It changes no text and needs no yes.
 
 To create a playbook, or save notes on one, call `save_my_playbook`.
 
-Ask the user before applying changes; never call from scheduled or automated runs. Content edits to a `proven` playbook, raising one to that status, and forking one come back as `pending_verification`, without a `url`: run `verify_my_playbook` to check the text against its source and get the `url`. Tags, `my_notes`, `CHECK`, `archive`, `rollback`, and edits to any other playbook skip that and return `saved`.
+Ask the user before applying any other change; never call from scheduled or automated runs. Content edits to a `proven` playbook, raising one to that status, and forking one come back as `pending_verification`, without a `url`: run `verify_my_playbook` to check the text against its source and get the `url`. Tags, `my_notes`, `CHECK`, `archive`, `rollback`, and edits to any other playbook skip that and return `saved`.
 
 The body says what to do and, in `proof`, who tried it on what product; user-specific step notes, project-tailored examples, `first_test`, and `runs` go in `my_notes`. In an English playbook nothing you write has an em dash (—): use a comma, a colon, parentheses or two sentences. Quotes, source titles and names keep theirs, and ranges such as 2025–2026 their short dash. Step ids (`id`, such as s1, s2) stay the same across edits, so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
 
@@ -36,11 +37,15 @@ The body says what to do and, in `proof`, who tried it on what product; user-spe
 
 ### action
 
-`evolve` edits the content, `fork` makes a copy, `rollback` brings back an earlier text, and `archive` archives or restores. Each takes the fields listed for it in the description.
+`evolve` edits the content, `fork` makes a copy, `rollback` brings back an earlier text, `archive` archives or restores, and `mark_official_checked` records a comparison with the official library. Each takes the fields listed for it in the description.
 
 ### private_playbook_id
 
 Existing private playbook identifier from `get_my_playbooks` (`local_pb_<slug>` locally or a hosted UUID). Required for `evolve`, `rollback`, and `archive`; optional on hosted `fork` to rebuild an existing copy on the latest official version while keeping its id.
+
+### private_playbook_ids
+
+With `mark_official_checked` only: up to 50 entries you compared with the official library, matched or not. Mark them before you ask the user about a match, so that no pair comes up twice.
 
 ### source_playbook_id
 
@@ -400,7 +405,7 @@ Official version.
 
 ### content.official_relations
 
-Explicit judgments (`replaces`, `disproves`, or `duplicates`) about official playbooks.
+Explicit judgments (`replaces`, `disproves`, `duplicates`, or `kept_separate`) about official playbooks.
 
 ### content.official_relations[].playbook_id
 
@@ -412,7 +417,7 @@ Official version reviewed.
 
 ### content.official_relations[].relation
 
-`disproves` (it does not hold where it says it holds), `replaces` (yours does the same thing better, shown in the same situation), or `duplicates`. A different result on another product, or another way of making the same decision, is none of these: fork the official playbook and add it there.
+`disproves` (it does not hold where it says it holds), `replaces` (yours does the same thing better, shown in the same situation), `duplicates`, or `kept_separate` (the same tactic, but the user chose to keep both: never raise the pair again). A different result on another product, or another way of making the same decision, is none of these: fork the official playbook and add it there.
 
 ### content.official_relations[].reason
 
@@ -608,7 +613,7 @@ Replace judgments about official playbooks, or null to clear. Same fields as `co
 
 ### patch.mark_official_checked
 
-Set true with `evolution_action` `CHECK` after reviewing this entry against newer official playbooks and keeping it as is.
+Set true with `evolution_action` `CHECK` to mark this entry compared with the official library along with another `CHECK` change. To only mark entries, use `action` `mark_official_checked`.
 
 ### patch.set_notes
 
@@ -747,6 +752,14 @@ Prior version number from recent revisions to restore when `action` is `rollback
 Optional stable key (such as `local_pb_<slug>`) for idempotent local-to-hosted import.
 
 ## Local parameters
+
+### action
+
+`evolve` edits the content, `fork` makes a copy, `rollback` brings back an earlier text, and `archive` archives or restores. Each takes the fields listed for it in the description. `mark_official_checked` is not used on a self-hosted server.
+
+### private_playbook_ids
+
+Not used on a self-hosted server: official playbooks live in the Quiet Winners cloud version.
 
 ### merged_into_playbook_id
 

@@ -901,11 +901,11 @@ Errors: `INVALID_ARGUMENTS`, `MEMBERSHIP_REQUIRED`, `PLAYBOOK_NOT_FOUND`, `PLAYB
 
 List, read, or audit the user's private Quiet Winners playbooks. Read-only and spends no credits.
 
-In `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `tags`, `custom_tags`, `conditions`, `best_for`, `skip_if`, `basis`, `source_urls`, `related_ids`, and up to 3 linked titles in `see_also`) without full bodies. `basis` says who tried it, on what product, how it was measured and when, or who suggested it. Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.
+In `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `tags`, `custom_tags`, `conditions`, `best_for`, `skip_if`, `basis`, `source_urls`, `related_ids`, and up to 3 linked titles in `see_also`) without full bodies. `basis` says who tried it, on what product, how it was measured and when, or who suggested it. Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `needs_official_check`, `include_archived`, or `include_superseded`.
 
 Pass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), plus `related_playbooks` (the title, summary, `relation` and link reason of every playbook it links to), with optional `fields` and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (entries that fail validation and entries unverified for > 180 days).
 
-A `proven` entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one, and link the title to it when you name the entry. Name versions by `version_label` (such as 2.1); saves take integer `base_version`. Copies on an official playbook carry `upstream` (`version`, `behind`, `current_version`, `withdrawn`). `official_relations` lists official playbooks an entry replaces, disproves, or duplicates. Archived entries carry `archive_note` and, after a merge, `merged_into_playbook_id` (plus `merged_into_withdrawn`). `audit` also returns `upstream_behind_ids`, `upstream_withdrawn_ids`, `align_candidate_ids`, and `relation_recheck_ids`.
+A `proven` entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one, and link the title to it when you name the entry. Name versions by `version_label` (such as 2.1); saves take integer `base_version`. Copies on an official playbook carry `upstream` (`version`, `behind`, `current_version`, `withdrawn`). `official_relations` lists official playbooks an entry replaces, disproves, or duplicates, and those the user keeps beside it (`kept_separate`). Archived entries carry `archive_note` and, after a merge, `merged_into_playbook_id` (plus `merged_into_withdrawn`). `audit` also returns `upstream_behind_ids`, `upstream_withdrawn_ids`, `align_candidate_ids`, and `relation_recheck_ids`.
 
 On a self-hosted server the description reads:
 
@@ -931,6 +931,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `time_to_results` | one of `short_term`, `mid_term`, `long_term` | no |  | Optional time-to-results filter: `short_term`, `mid_term`, or `long_term`. |
 | `include_archived` | boolean | no | default false | When true, include archived items in the returned list. Defaults to false. |
 | `include_superseded` | boolean | no | default false | Include entries with `knowledge_status` `superseded` in `list` or `dedup` mode. Defaults to false. |
+| `needs_official_check` | boolean | no | default false | When true with `list` or `dedup`, returns only entries never compared with the official library, saved while the user had no membership to read it. Read the official titles under their tags (`search_playbooks`, `mode` `index`), open those that could be the same move, then mark every entry you went through (`update_my_playbook`, `action` `mark_official_checked`). Defaults to false. |
 | `include_revisions` | boolean | no | default false | When true with `private_playbook_id`, returns up to five recent revisions (`revisions`) so the user can review history or pick a `rollback_to_version`. Each revision carries its `version_label` and the `change_type` that produced it, when one was recorded. Defaults to false. |
 | `include_related` | boolean | no | default true | With `private_playbook_id`, include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), the other side of the same decision (`relation` `either_or`) at the top, then other ways to do the same job (`alternative`). Read them before you advise: weigh an `either_or` against this one for the user's product, and let the user hear of the other ways even when this one suits them. Set `false` for this playbook alone. |
 | `fields` | array of string | no | at most 20 items | Optional list of `content` sections (`at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `how_to`, `sources`) to keep in detail mode to save tokens. |
@@ -939,6 +940,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 
 On a self-hosted server these parameters read:
 
+- `needs_official_check`: Official playbooks live in the Quiet Winners cloud version, so `true` returns no playbooks on a self-hosted server. Defaults to false.
 - `tags`: Optional list of tag slugs to filter the user's playbooks in `list` or `dedup` mode.
 - `private_playbook_id`: Optional playbook id (`local_pb_<slug>`). Returns structured `content`, `my_notes`, and optional `revisions`; `body_markdown` too when the file was written or edited by hand and its text differs from `content`.
 - `include_revisions`: When true with `private_playbook_id`, returns the five most recent content versions (`revisions`) for review or `rollback_to_version`. Archiving, restoring, and checks change no text, so they renumber the current version's revision instead of adding one. Each revision carries its `version_label` and the `change_type` that produced it, when one was recorded. Defaults to false.
@@ -1093,10 +1095,10 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.upstream` | object or null | no |  | Private copies only: official playbook id and version this copy builds on. |
 | `content.upstream.playbook_id` | string | yes | up to 80 characters | Official playbook identifier. |
 | `content.upstream.version` | integer | yes | min 1 | Official version number. |
-| `content.official_relations` | array of object | no |  | Private playbooks only: explicit judgments (`replaces`, `disproves`, or `duplicates`) against official playbooks. |
+| `content.official_relations` | array of object | no |  | Private playbooks only: explicit judgments (`replaces`, `disproves`, `duplicates`, or `kept_separate`) against official playbooks. |
 | `content.official_relations[].playbook_id` | string | yes | up to 80 characters | Official playbook identifier. |
 | `content.official_relations[].version` | integer | yes | min 1 | Official version reviewed. |
-| `content.official_relations[].relation` | one of `replaces`, `disproves`, `duplicates` | yes |  | `disproves` (it does not hold where it says it holds), `replaces` (yours does the same thing better, shown in the same situation), or `duplicates`. A different result on another product, or another way of making the same decision, is none of these: fork the official playbook and add it there. |
+| `content.official_relations[].relation` | one of `replaces`, `disproves`, `duplicates`, `kept_separate` | yes |  | `disproves` (it does not hold where it says it holds), `replaces` (yours does the same thing better, shown in the same situation), `duplicates`, or `kept_separate` (the same tactic, but the user chose to keep both: never raise the pair again). A different result on another product, or another way of making the same decision, is none of these: fork the official playbook and add it there. |
 | `content.official_relations[].reason` | string | yes |  | Evidence-backed explanation. |
 | `content.related` | array of object | no |  | Optional links to related official or private playbooks (`id`, `why`, and a `relation` when one fits). |
 | `content.related[].id` | string | yes |  | The linked playbook's id, copied from what the tools returned. An id no playbook has is sent back. |
@@ -1166,10 +1168,11 @@ Change one of the user's private Quiet Winners playbooks: edit, fork, roll back,
 - `fork` with `source_playbook_id` and `change_type`: the user's own copy of an official playbook.
 - `rollback` with `private_playbook_id`, `base_version`, and `rollback_to_version`: brings back an earlier text.
 - `archive` with `private_playbook_id`, `base_version`, `archived`, and `change_reason`: archives it, or restores it with `archived` false.
+- `mark_official_checked` with `private_playbook_ids`: records that you compared these with the official library. It changes no text and needs no yes.
 
 To create a playbook, or save notes on one, call `save_my_playbook`.
 
-Ask the user before applying changes; never call from scheduled or automated runs. Content edits to a `proven` playbook, raising one to that status, and forking one come back as `pending_verification`, without a `url`: run `verify_my_playbook` to check the text against its source and get the `url`. Tags, `my_notes`, `CHECK`, `archive`, `rollback`, and edits to any other playbook skip that and return `saved`.
+Ask the user before applying any other change; never call from scheduled or automated runs. Content edits to a `proven` playbook, raising one to that status, and forking one come back as `pending_verification`, without a `url`: run `verify_my_playbook` to check the text against its source and get the `url`. Tags, `my_notes`, `CHECK`, `archive`, `rollback`, and edits to any other playbook skip that and return `saved`.
 
 The body says what to do and, in `proof`, who tried it on what product; user-specific step notes, project-tailored examples, `first_test`, and `runs` go in `my_notes`. In an English playbook nothing you write has an em dash (—): use a comma, a colon, parentheses or two sentences. Quotes, source titles and names keep theirs, and ranges such as 2025–2026 their short dash. Step ids (`id`, such as s1, s2) stay the same across edits, so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
 
@@ -1191,8 +1194,9 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 
 | parameter | type | required | limits | description |
 |---|---|---|---|---|
-| `action` | one of `evolve`, `fork`, `rollback`, `archive` | yes |  | `evolve` edits the content, `fork` makes a copy, `rollback` brings back an earlier text, and `archive` archives or restores. Each takes the fields listed for it in the description. |
+| `action` | one of `evolve`, `fork`, `rollback`, `archive`, `mark_official_checked` | yes |  | `evolve` edits the content, `fork` makes a copy, `rollback` brings back an earlier text, `archive` archives or restores, and `mark_official_checked` records a comparison with the official library. Each takes the fields listed for it in the description. |
 | `private_playbook_id` | string | no | up to 80 characters | Existing private playbook identifier from `get_my_playbooks` (`local_pb_<slug>` locally or a hosted UUID). Required for `evolve`, `rollback`, and `archive`; optional on hosted `fork` to rebuild an existing copy on the latest official version while keeping its id. |
+| `private_playbook_ids` | array of string | no | at least 1 item; at most 50 items | With `mark_official_checked` only: up to 50 entries you compared with the official library, matched or not. Mark them before you ask the user about a match, so that no pair comes up twice. |
 | `source_playbook_id` | string | no | up to 80 characters | Official playbook to fork when `action` is `fork` (for example pb_programmatic_seo or a slug). Pass either `patch` (applied to the official text) or rebuilt `content`, not both. |
 | `base_version` | integer | no | min 1 | Current `base_version` from `get_my_playbooks`. Required for `evolve`, `rollback`, `archive`, or a `fork` into an existing entry (`PRIVATE_PLAYBOOK_VERSION_CONFLICT` if stale). |
 | `title` | string | no |  | Optional updated display title, drafted freshly from the body. Write it in the language the playbook is already in; for a new fork, in the language the user is using in this chat. |
@@ -1291,10 +1295,10 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.upstream` | object or null | no |  | Official playbook and version this private copy builds on. |
 | `content.upstream.playbook_id` | string | yes | up to 80 characters | Official id. |
 | `content.upstream.version` | integer | yes | min 1 | Official version. |
-| `content.official_relations` | array of object | no |  | Explicit judgments (`replaces`, `disproves`, or `duplicates`) about official playbooks. |
+| `content.official_relations` | array of object | no |  | Explicit judgments (`replaces`, `disproves`, `duplicates`, or `kept_separate`) about official playbooks. |
 | `content.official_relations[].playbook_id` | string | yes | up to 80 characters | Official id. |
 | `content.official_relations[].version` | integer | yes | min 1 | Official version reviewed. |
-| `content.official_relations[].relation` | one of `replaces`, `disproves`, `duplicates` | yes |  | `disproves` (it does not hold where it says it holds), `replaces` (yours does the same thing better, shown in the same situation), or `duplicates`. A different result on another product, or another way of making the same decision, is none of these: fork the official playbook and add it there. |
+| `content.official_relations[].relation` | one of `replaces`, `disproves`, `duplicates`, `kept_separate` | yes |  | `disproves` (it does not hold where it says it holds), `replaces` (yours does the same thing better, shown in the same situation), `duplicates`, or `kept_separate` (the same tactic, but the user chose to keep both: never raise the pair again). A different result on another product, or another way of making the same decision, is none of these: fork the official playbook and add it there. |
 | `content.official_relations[].reason` | string | yes |  | Evidence-backed explanation. |
 | `content.related` | array of object | no |  | Optional links to related official or private playbooks (`id`, `why`, and a `relation` when one fits). |
 | `content.related[].id` | string | yes |  | The linked playbook's id, copied from what the tools returned. An id no playbook has is sent back. |
@@ -1483,9 +1487,9 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_official_relations` | array or null | no |  | Replace judgments about official playbooks, or null to clear. Same fields as `content.official_relations`. |
 | `patch.set_official_relations[].playbook_id` | string | yes | up to 80 characters |  |
 | `patch.set_official_relations[].version` | integer | yes | min 1 |  |
-| `patch.set_official_relations[].relation` | one of `replaces`, `disproves`, `duplicates` | yes |  |  |
+| `patch.set_official_relations[].relation` | one of `replaces`, `disproves`, `duplicates`, `kept_separate` | yes |  |  |
 | `patch.set_official_relations[].reason` | string | yes |  |  |
-| `patch.mark_official_checked` | boolean | no |  | Set true with `evolution_action` `CHECK` after reviewing this entry against newer official playbooks and keeping it as is. |
+| `patch.mark_official_checked` | boolean | no |  | Set true with `evolution_action` `CHECK` to mark this entry compared with the official library along with another `CHECK` change. To only mark entries, use `action` `mark_official_checked`. |
 | `patch.set_notes` | string or null | no |  | Optional replacement `notes` string, or null to clear. |
 | `my_notes` | object | no |  | Optional personal and project-specific notes updated alongside `evolve` or `fork` (stored separately from the general body). |
 | `my_notes.project_id` | string or null | no | up to 64 characters | Optional project id (or a deleted project's id with existing notes), or null for general notes. On hosted storage, non-empty notes with an existing `project_id` attach the playbook as `considering` if unlinked, keeping any existing status (clearing never attaches). Never auto-create missing projects: save with null and ask; once created, save again with the new id and clear only the entries you just wrote under null, leaving earlier notes intact. |
@@ -1523,6 +1527,8 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 
 On a self-hosted server these parameters read:
 
+- `action`: `evolve` edits the content, `fork` makes a copy, `rollback` brings back an earlier text, and `archive` archives or restores. Each takes the fields listed for it in the description. `mark_official_checked` is not used on a self-hosted server.
+- `private_playbook_ids`: Not used on a self-hosted server: official playbooks live in the Quiet Winners cloud version.
 - `merged_into_playbook_id`: Not used on a self-hosted server: official playbooks live in the Quiet Winners cloud version.
 - `content.official_relations`: Not used on a self-hosted server: official playbooks live in the Quiet Winners cloud version.
 - `patch.set_official_relations`: Not used on a self-hosted server: official playbooks live in the Quiet Winners cloud version.
@@ -1538,9 +1544,10 @@ On a self-hosted server these parameters read:
 - `patch.set_upstream`: Not used on a self-hosted server.
 - `change_reason`: Concise explanation of why the playbook is changing. Required for `evolve` and `archive`. An `evolve` appends it to `content.history`. Archiving and restoring keep it in the file header instead (`archive_note: <reason>` while archived and `restore_note: <reason>` after restore).
 
-Returns one of: `saved`, `pending_verification`, `validated`.
+Returns one of: `saved`, `pending_verification`, `checked`, `validated`.
 - `saved`: `storage`, `created`, `private_playbook_id`, `url`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `conditions`, `best_for`, `base_version`, `version_label`, `archived`, `import_key`, `location`, `rolled_back_from_version`, `upstream`, `official_relations`, `merged_into_playbook_id`, `archive_note`, `same_source_playbooks`, `my_notes`, `my_notes_error`, `preserved_notes_count`, `notes_notice`, `quality_report`, `normalizations`, `pending_verification_ids`, `updated_at`
 - `pending_verification`: `storage`, `created`, `private_playbook_id`, `title`, `entry_kind`, `knowledge_status`, `base_version`, `version_label`, `same_source_playbooks`, `my_notes`, `my_notes_error`, `quality_report`, `normalizations`, `pending_verification_ids`, `updated_at`
+- `checked`: `storage`, `private_playbook_ids`
 - `validated`: `storage`, `action`, `private_playbook_id`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `conditions`, `best_for`, `same_source_playbooks`, `quality_report`, `normalizations`
 Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
@@ -2021,7 +2028,7 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `INSPECT_PRIVATE_PLAYBOOKS` | `get_my_playbooks` | Call `get_my_playbooks` with `private_playbook_id` to read the full entry, `base_version`, or recent revisions before editing. |  |
 | `VERIFY_PLAYBOOK` | `verify_my_playbook` | Check the playbook against its source with `verify_my_playbook` (`action` `inspect` first), directly or through the reviewer subagent. It gives the `url` to share. |  |
 | `MERGE_OFFICIAL_UPDATE` | `get_playbook` | An official playbook that a private copy builds on has changed. Call `get_playbook` with `changes_since` set to `upstream.version`, merge per the playbook skill guide, and save only after the user agrees. |  |
-| `ALIGN_WITH_OFFICIAL` | `search_playbooks` | New official playbooks match the type and main tag of some private entries. Offer once to review them per the playbook skill guide: merge, rebuild, or mark checked. |  |
+| `ALIGN_WITH_OFFICIAL` | `get_my_playbooks` | Some of the user's playbooks were never compared with the official library. Once their request is done, compare them in the same turn per the playbook skill guide. No match: mark them checked, and you are done. Ask once, about real matches only. |  |
 | `OFFICIAL_WITHDRAWN` | `get_my_playbooks` | An official playbook that a private copy builds on was withdrawn. Read `upstream.withdrawn` and, after asking the user, follow its `kind` per the playbook skill guide. |  |
 | `RECHECK_OFFICIAL_RELATION` | `get_playbook` | An official playbook that one of the user's entries replaces, disproves, or duplicates has changed. Read the changes via `get_playbook` with `changes_since`, then confirm or drop the link. |  |
 | `INSPECT_PROJECTS` | `get_my_projects` | Call `get_my_projects` to read the current project profile, `base_version`, `updated_at`, and `updated_via` before editing. |  |

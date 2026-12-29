@@ -68,7 +68,7 @@ export type PlaybookHistoryAction = PlaybookEvolutionAction | "ARCHIVE" | "RESTO
  */
 export type PlaybookChangeType = "wording" | "addition" | "correction" | "scope";
 /** How a private playbook relates to an official one: it replaces it, disproves it, or says the same thing. */
-export type PlaybookOfficialRelationKind = "replaces" | "disproves" | "duplicates";
+export type PlaybookOfficialRelationKind = "replaces" | "disproves" | "duplicates" | "kept_separate";
 
 export type PlaybookDataOrigin =
   | "official_doc"
