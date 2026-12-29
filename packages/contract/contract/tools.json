@@ -51,7 +51,7 @@
               "maxLength": 80
             },
             "sort": {
-              "description": "Field to sort by, highest or newest first; rows without that value come last. The default `rank` is the leaderboard's own order. Use `visits_gained` for the most visits gained in the month, `growth_pct` for the steepest growth, `monthly_visits` for the largest sites, `monthly_revenue_usd` for the top earners (only sites with an official report have it), or `registered_on` for the newest domains. Free accounts sort only the rows they can see.",
+              "description": "Field to sort by, highest or newest first; rows without that value come last. The default `rank` is the leaderboard's own order. Use `visits_gained` for the most visits gained in the month, the usual answer to which sites are growing fastest; `growth_pct` for the steepest growth, which favors sites that had almost no visits the month before; `monthly_visits` for the largest sites; `monthly_revenue_usd` for the top earners (only sites with an official report have it); or `registered_on` for the newest domains. Free accounts sort only the rows they can see.",
               "type": "string",
               "enum": [
                 "rank",
