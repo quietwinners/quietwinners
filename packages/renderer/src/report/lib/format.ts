@@ -203,8 +203,10 @@ export function formatCompact(
   return pinned(callKey("c", lang, [n, precise, code ?? null]), () => {
     if (code && !isCurrencyCode(code))
       return settle(`${code} ${formatCompact(n, lang, { precise })}`, lang);
+    // Without a minimum, some engines pad amounts of money to the decimals of the currency: "$1.20M".
     const base: Intl.NumberFormatOptions = {
       notation: "compact",
+      minimumFractionDigits: 0,
       ...(code ? currencyOptions(code) : {}),
     };
     const parts = numberFormat(lang, {

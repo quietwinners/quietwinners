@@ -57,7 +57,12 @@ test("amounts that two decimals can hold are written as ever in every language",
     ["es", ["0 $", "0,05 $", "0,50 $", "9,99 $", "19 $", "716,40 $", "1234,57 $", "1,2 M $"]],
     ["pt-BR", ["$ 0", "$ 0,05", "$ 0,50", "$ 9,99", "$ 19", "$ 716,40", "$ 1.234,57", "$ 1,2 mi"]],
   ])
-    assert.deepEqual(amounts.map((amount) => usd(amount, language)), expected, language);
+    // Engines differ in the space Spanish has between a shortened amount and its symbol: "1,2 M$"
+    assert.deepEqual(
+      amounts.map((amount) => usd(amount, language).replace(/(?<=[a-z])(?=\$)/i, " ")),
+      expected,
+      language,
+    );
 });
 
 test("percentages, plain numbers, and both ends of a range follow the same rule", () => {
