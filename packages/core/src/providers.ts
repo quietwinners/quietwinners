@@ -494,14 +494,19 @@ export function missingKeyReason(
   candidates: readonly DataSourceProvider[],
   places: KeyPlaces = {},
 ): string {
-  const names = [...new Set(candidates.map((p) => p.displayName))];
+  // Named first because it answers the most questions. Routing still tries the user's other keys before it.
+  const named = [
+    ...candidates.filter((p) => p.id === "quietwinners"),
+    ...candidates.filter((p) => p.id !== "quietwinners"),
+  ];
+  const names = [...new Set(named.map((p) => p.displayName))];
   const envVars = [
-    ...new Set(candidates.map((p) => p.keyEnvVar).filter((v): v is string => !!v)),
+    ...new Set(named.map((p) => p.keyEnvVar).filter((v): v is string => !!v)),
   ].map((v) => `\`${v}\``);
   const keysFile = places.keysFile ?? DEFAULT_KEYS_FILE;
   const settingsPage = places.settingsPage ?? "the Settings page of `quietwinners serve`";
-  // How an entry in that file looks, for the first built-in provider that could answer.
-  const builtIn = candidates.find((p) => p.tier === "byok");
+  // How an entry in that file looks, for the first built-in provider named.
+  const builtIn = named.find((p) => p.tier === "byok");
   const example = builtIn
     ? ` (for example \`{"version": 1, "byok": {"${builtIn.id}": {"enabled": true, "apiKey": "..."}}}\`)`
     : "";

@@ -197,15 +197,15 @@ describe("self-hosted data providers in teardowns", () => {
       assert.equal(auto.get("admission.identity")?.status, "ok");
       assert.equal(auto.get("stack.fingerprint")?.status, "empty", "the page shows no known tool");
       // HOME is the test folder, so the providers.json this server reads shows as ~/providers.json.
-      // The example entry names the first built-in provider that would answer.
+      // The Quiet Winners data key is named first, also in the example entry.
       const where = (vars, id) =>
         `in \`~/providers\\.json\` \\(for example \`\\{"version": 1, "byok": \\{"${id}": \\{"enabled": true, "apiKey": "\\.\\.\\."\\}\\}\\}\`\\) or on the Settings page of the local viewer \\(start it with \`quietwinners serve\`\\), which apply to the next call, or as an environment variable of this server \\(${vars}\\), which applies once the server restarts\\. To have it fetched again, call \`query_data_source\``;
       const expectations = {
-        "traffic.visits": new RegExp(`Add a key for Similarweb or Quiet Winners data ${where("`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`", "similarweb")}`),
-        "traffic.channels": new RegExp(`Add a key for Similarweb or Quiet Winners data ${where("`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`", "similarweb")}`),
-        "search.overview": new RegExp(`Add a key for Ahrefs, Semrush or Quiet Winners data ${where("`AHREFS_API_KEY`, `SEMRUSH_API_KEY` or `QUIETWINNERS_API_KEY`", "ahrefs")}`),
+        "traffic.visits": new RegExp(`Add a key for Quiet Winners data or Similarweb ${where("`QUIETWINNERS_API_KEY` or `SIMILARWEB_API_KEY`", "quietwinners")}`),
+        "traffic.channels": new RegExp(`Add a key for Quiet Winners data or Similarweb ${where("`QUIETWINNERS_API_KEY` or `SIMILARWEB_API_KEY`", "quietwinners")}`),
+        "search.overview": new RegExp(`Add a key for Quiet Winners data, Ahrefs or Semrush ${where("`QUIETWINNERS_API_KEY`, `AHREFS_API_KEY` or `SEMRUSH_API_KEY`", "quietwinners")}`),
         "ads.libraries": new RegExp(`Add a key for Quiet Winners data ${where("`QUIETWINNERS_API_KEY`", "quietwinners")}`),
-        "reviews_data.ratings": new RegExp(`Add a key for Tavily or Quiet Winners data ${where("`TAVILY_API_KEY` or `QUIETWINNERS_API_KEY`", "tavily")}`),
+        "reviews_data.ratings": new RegExp(`Add a key for Quiet Winners data or Tavily ${where("`QUIETWINNERS_API_KEY` or `TAVILY_API_KEY`", "quietwinners")}`),
         "traction.time": /^This self-hosted server does not estimate traction\.time \(time from launch to clear traction, .*\), so it stays a gap\.$/,
       };
       for (const [question, note] of Object.entries(expectations)) {

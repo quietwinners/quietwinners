@@ -489,7 +489,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       // The note names the providers.json this server reads (under QUIETWINNERS_HOME here).
       assert.equal(
         autoData.get("traffic.visits").note,
-        `No key is configured for traffic.visits. Add a key for Similarweb or Quiet Winners data in \`${join(tmpDir, "providers.json")}\` (for example \`{"version": 1, "byok": {"similarweb": {"enabled": true, "apiKey": "..."}}}\`) or on the Settings page of the local viewer (start it with \`quietwinners serve\`), which apply to the next call, or as an environment variable of this server (\`SIMILARWEB_API_KEY\` or \`QUIETWINNERS_API_KEY\`), which applies once the server restarts. To have it fetched again, call \`query_data_source\` with \`question\` \`traffic.visits\` and \`retry\` true.`,
+        `No key is configured for traffic.visits. Add a key for Quiet Winners data or Similarweb in \`${join(tmpDir, "providers.json")}\` (for example \`{"version": 1, "byok": {"quietwinners": {"enabled": true, "apiKey": "..."}}}\`) or on the Settings page of the local viewer (start it with \`quietwinners serve\`), which apply to the next call, or as an environment variable of this server (\`QUIETWINNERS_API_KEY\` or \`SIMILARWEB_API_KEY\`), which applies once the server restarts. To have it fetched again, call \`query_data_source\` with \`question\` \`traffic.visits\` and \`retry\` true.`,
       );
       assert.equal(autoData.get("traction.time")?.status, "failed");
       assert.match(autoData.get("traction.time").note, /does not estimate traction\.time .*, so it stays a gap\.$/);
@@ -800,7 +800,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         // where a key goes.
         const missingMentionsKey =
           // By now this runtime serves the viewer itself, so the note points at its own Settings page.
-          /^No key is configured for social\.mentions\. Add a key for (?:.+ or )?Quiet Winners data in `[^`]+providers\.json` \(for example `[^`]+`\) or on the Settings page of the local viewer this server runs, which apply to the next call, or as an environment variable of this server \(.*`QUIETWINNERS_API_KEY`\), which applies once the server restarts\.$/;
+          /^No key is configured for social\.mentions\. Add a key for Quiet Winners data(?: or .+)? in `[^`]+providers\.json` \(for example `[^`]+`\) or on the Settings page of the local viewer this server runs, which apply to the next call, or as an environment variable of this server \(`QUIETWINNERS_API_KEY`.*\), which applies once the server restarts\.$/;
         for (const platform of ["reddit", "x"]) {
           const mentionsQuery = await callToolChecked("query_data_source", {
             plan_id: fullPlanId,

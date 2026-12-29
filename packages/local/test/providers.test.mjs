@@ -2171,7 +2171,7 @@ describe("Provider routing: free, keyed and custom tiers, strict no-silent-fallb
       assert.equal(visitsErr.data?.provider, "similarweb");
       assert.match(
         visitsErr.message,
-        /^No key is configured for traffic\.visits\. Add a key for Similarweb or Quiet Winners data in `[^`]+providers\.json` \(for example `\{"version": 1, "byok": \{"similarweb": [^`]+`\) or on the Settings page of the local viewer/,
+        /^No key is configured for traffic\.visits\. Add a key for Quiet Winners data or Similarweb in `[^`]+providers\.json` \(for example `\{"version": 1, "byok": \{"quietwinners": [^`]+`\) or on the Settings page of the local viewer/,
       );
       assert.match(visitsErr.message, /SIMILARWEB_API_KEY/);
       for (const err of [adsErr, visitsErr]) {
@@ -2255,7 +2255,7 @@ describe("Provider routing: free, keyed and custom tiers, strict no-silent-fallb
     assert.equal(neither.status, "unconfigured");
     assert.equal(
       neither.reason,
-      'No key is configured for traffic.visits. Add a key for Similarweb or Quiet Winners data in `~/.quietwinners/providers.json` (for example `{"version": 1, "byok": {"similarweb": {"enabled": true, "apiKey": "..."}}}`) or on the Settings page of `quietwinners serve`, which apply to the next call, or as an environment variable of this server (`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`), which applies once the server restarts.',
+      'No key is configured for traffic.visits. Add a key for Quiet Winners data or Similarweb in `~/.quietwinners/providers.json` (for example `{"version": 1, "byok": {"quietwinners": {"enabled": true, "apiKey": "..."}}}`) or on the Settings page of `quietwinners serve`, which apply to the next call, or as an environment variable of this server (`QUIETWINNERS_API_KEY` or `SIMILARWEB_API_KEY`), which applies once the server restarts.',
     );
     assert.equal(guardCalls, 0);
   });

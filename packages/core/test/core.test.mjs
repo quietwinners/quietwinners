@@ -905,22 +905,22 @@ describe("planner hooks, watch helpers, contextPack, providers, and browser subp
     );
     assert.equal(noKeys.status, "unconfigured");
     assert.equal(noKeys.providerId, "similarweb");
-    assert.match(noKeys.reason, /Add a key for Similarweb or Quiet Winners data/);
+    assert.match(noKeys.reason, /Add a key for Quiet Winners data or Similarweb/);
     assert.equal(
       missingKeyReason(["search.overview"], [
-        { displayName: "Ahrefs" },
-        { displayName: "Semrush" },
-        { displayName: "Quiet Winners data" },
+        { id: "ahrefs", displayName: "Ahrefs" },
+        { id: "semrush", displayName: "Semrush" },
+        { id: "quietwinners", displayName: "Quiet Winners data" },
       ]),
-      "No key is configured for search.overview. Add a key for Ahrefs, Semrush or Quiet Winners data in `~/.quietwinners/providers.json` or on the Settings page of `quietwinners serve`; it applies to the next call.",
+      "No key is configured for search.overview. Add a key for Quiet Winners data, Ahrefs or Semrush in `~/.quietwinners/providers.json` or on the Settings page of `quietwinners serve`; it applies to the next call.",
     );
     // Providers that name their key variable are listed, so the user knows where the key goes
     assert.equal(
       missingKeyReason(["traffic.visits"], [
-        { displayName: "Similarweb", keyEnvVar: "SIMILARWEB_API_KEY" },
-        { displayName: "Quiet Winners data", keyEnvVar: "QUIETWINNERS_API_KEY" },
+        { id: "similarweb", displayName: "Similarweb", keyEnvVar: "SIMILARWEB_API_KEY" },
+        { id: "quietwinners", displayName: "Quiet Winners data", keyEnvVar: "QUIETWINNERS_API_KEY" },
       ]),
-      "No key is configured for traffic.visits. Add a key for Similarweb or Quiet Winners data in `~/.quietwinners/providers.json` or on the Settings page of `quietwinners serve`, which apply to the next call, or as an environment variable of this server (`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`), which applies once the server restarts.",
+      "No key is configured for traffic.visits. Add a key for Quiet Winners data or Similarweb in `~/.quietwinners/providers.json` or on the Settings page of `quietwinners serve`, which apply to the next call, or as an environment variable of this server (`QUIETWINNERS_API_KEY` or `SIMILARWEB_API_KEY`), which applies once the server restarts.",
     );
     // The file named is the one the server reads, wherever its data folder is.
     assert.match(
