@@ -836,6 +836,7 @@
       "texts": true,
       "quote_items": 2,
       "quote_items_by_mode": {
+        "find-a-direction": 36,
         "full": 36
       },
       "format": {

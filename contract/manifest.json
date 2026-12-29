@@ -3,7 +3,7 @@
   "registry_version": "1.0.0",
   "mcp_spec": "2026-07-28",
   "files": {
-    "registry/registry.json": "sha256:42b06ce97634ce98b9bdb4d77edac44a702ad1c532870d7af63ba2d0458df3f8",
+    "registry/registry.json": "sha256:e445a8d1a3f5244a4bda222ac7cabf2829aaae14eee7a895341f2c9d1d5bd59e",
     "contract/tools.json": "sha256:c4442dc1d2ceb199711ba25dceb60184127806271a61ab81f5d1af8239bd7f91",
     "contract/snapshots.json": "sha256:fa1899c74c124e6e3227108c016b8851d1b5cf1f736c3d890eff986ee2a425e3",
     "contract/answers.schema.json": "sha256:92fb6c5ffcaa553e41e27c4dbc34c8255b679c4d6627fe86a3e370fcb4cc2b4e"

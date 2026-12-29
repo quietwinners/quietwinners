@@ -486,17 +486,18 @@ describe("querying posts", () => {
     assert.equal(rival.problem, "required by traffic.rivals");
   });
 
-  it("quotes a full teardown for the searches it makes, and other modes for a few", () => {
+  it("quotes full and direction-finding teardowns for the searches they make, and other scopes for a few", () => {
     const prices = { version: "test", data: {}, judgments: {} };
     for (const q of reg.questions.values()) if (q.kind === "data") prices.data[q.id] = 5;
     for (const unit of ["revenue", "engine"]) prices.judgments[unit] = { quick: 0, deep: 0 };
-    const quoted = (mode) => {
-      const scope = scopeRequirement(reg, { mode, focus: [] }, { browser: true, subagents: true });
+    const quoted = (mode, focus = []) => {
+      const scope = scopeRequirement(reg, { mode, focus }, { browser: true, subagents: true });
       const delta = { required: scope.required, background: new Map() };
       const quote = quotePlan(reg, scope, delta, prices, undefined, mode);
       return quote.onDemand.find((o) => o.question === "social.mentions")?.quoteItems;
     };
     assert.equal(quoted("full"), 36);
-    assert.equal(quoted("find-a-direction"), 2);
+    assert.equal(quoted("find-a-direction"), 36);
+    assert.equal(quoted(null, ["how-big-is-demand"]), 2);
   });
 });
