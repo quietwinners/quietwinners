@@ -1,4 +1,4 @@
-// What contract 4.0.0 asks of a call, through a running self-hosted server: one name for a website,
+// What the contract asks of a call, through a running self-hosted server: one name for a website,
 // an `action` that is always said, pages by cursor, and questions picked from a list.
 import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

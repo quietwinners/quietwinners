@@ -121,7 +121,7 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 107 questions, blocks, watch metadata, and 23 tools", () => {
     assert.equal(reg.questions.size, 107);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "8.0.0");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "1.0.0");
     assert.equal(MCP_CONTRACT.tools.length, 23);
     assert.equal(MCP_TOOL_NAMES.length, 23);
     assert.equal(MCP_ERROR_CODES.length, 45);
@@ -457,7 +457,7 @@ describe("dual-generation MCP protocol", () => {
   });
 });
 
-describe("contract 1.3.0 playbooks and project memory validation", () => {
+describe("playbooks and project memory validation", () => {
   test("validates search_playbooks, get_playbook, get_my_projects, and save_my_project arguments", () => {
     assert.equal(
       validateToolArguments("search_playbooks", {
@@ -580,7 +580,7 @@ describe("contract 1.3.0 playbooks and project memory validation", () => {
   });
 });
 
-describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, and browser subpath", () => {
+describe("planner hooks, watch helpers, contextPack, providers, and browser subpath", () => {
   test("planDelta honors forceRefreshQuestions and quotePlan delegates to injectable PricingStrategy", () => {
     const now = new Date("2026-12-11T00:00:00Z");
     const scoped = scopeRequirement(
@@ -1211,8 +1211,8 @@ function makeSampleActiveContent() {
   };
 }
 
-describe("contract 1.7.0 structured private playbooks", () => {
-  test("validates 1.7.0 tool arguments, results, and browser-safe private playbook helpers", () => {
+describe("structured private playbooks", () => {
+  test("validates tool arguments, results, and browser-safe private playbook helpers", () => {
     assert.equal(
       validateToolArguments("get_my_playbooks", {
         mode: "list",

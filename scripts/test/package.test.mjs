@@ -52,6 +52,21 @@ test('the contract package version, "files" and "exports" follow the contract', 
   assert.match(pkg.scripts.prepublishOnly, /check-package\.mjs --release/);
 });
 
+test('npm can publish the packages people install, and never the dashboard, which ships inside one of them', () => {
+  const read = (name) => json(join(ROOT, 'packages', name, 'package.json'));
+  for (const name of ['contract', 'core', 'renderer', 'local']) {
+    const pkg = read(name);
+    assert.equal(pkg.private, undefined, name);
+    assert.deepEqual(pkg.publishConfig, { access: 'public', registry: 'https://registry.npmjs.org/' }, name);
+    // What a package needs from here is on npm too, in the version this repository has
+    for (const [dep, version] of Object.entries(pkg.dependencies ?? {}).filter(([key]) => key.startsWith('@quietwinners/'))) {
+      const own = read(dep.slice('@quietwinners/'.length));
+      assert.deepEqual([own.private, own.version], [undefined, version], `${name} needs ${dep}`);
+    }
+  }
+  assert.equal(read('web').private, true);
+});
+
 test('a version that is not the contract version fails before anything is packed', () => {
   const dir = copyRepo();
   edit(join(dir, PKG_REL, 'package.json'), (p) => {
@@ -100,6 +115,10 @@ test('a file npm adds on its own, or a contract file that does not match the man
 
 test('the release check wants the tag of the version, the same contract files and a clean tree', () => {
   const repo = copyRepo();
+  // Left in by mistake, it blocks the publish, and a dry run of npm does not say so
+  edit(join(repo, PKG_REL, 'package.json'), (p) => {
+    p.private = true;
+  });
   const git = gitIn(repo);
   const tag = `contract-v${json(join(repo, PKG_REL, 'package.json')).version}`;
   git('init', '-q');

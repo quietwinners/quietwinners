@@ -1,4 +1,4 @@
-// End-to-end local tests for 3.0.0 playbook intake overhaul:
+// End-to-end local tests of taking in playbooks:
 // split save_my_playbook/update_my_playbook, quotes, removed-field migration hints,
 // same-URL multi-tactic intake, dedup mode, literal \n unescape, stable step IDs,
 // separate local my_notes storage, fork redirect, project detach, and legacy file compatibility.
@@ -119,7 +119,7 @@ function makeQuotedTactic(overrides = {}) {
   };
 }
 
-describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
+describe("taking in playbooks (E2E local MCP)", () => {
   it("enforces proof/own-run gate, optional fields, deprecated-field errors, claim_check multi-source gate, and newline unescaping", async () => {
     const tmpDir = makeTempDir("qw-intake-v3-gates-");
     const playbooksDir = join(tmpDir, "playbooks");

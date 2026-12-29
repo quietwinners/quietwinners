@@ -232,6 +232,18 @@ describe("what a teardown costs the user's AI", () => {
   };
   const ALONE = { browser: true, subagents: false };
 
+  test("the range has fixed ends for a full teardown, and shrinks with the scope", () => {
+    const full = effort({ mode: "full" });
+    assert.deepEqual(full, { low: 28_000_000, high: 71_000_000 });
+    const direction = effort({ mode: "find-a-direction" });
+    const quick = effort({ mode: "quick" });
+    const question = effort({ focus: ["how-much-it-makes"] });
+    for (const [less, more] of [[direction, full], [quick, direction], [question, full]]) {
+      assert.ok(less.low < more.low && less.high < more.high);
+    }
+    assert.deepEqual(hostEffortTokens({ cards: [], mode: "full" }), { low: 0, high: 0 });
+  });
+
   test("no mode and no single question is given a range too wide to plan by", () => {
     const scopes = [...["quick", "find-a-direction", "full"].map((mode) => ({ mode })), ...Object.keys(reg.raw.capabilities).map((id) => ({ focus: [id] }))];
     for (const input of scopes) {

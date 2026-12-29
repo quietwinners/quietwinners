@@ -1,7 +1,6 @@
 {
   "name": "@quietwinners/renderer",
   "version": "0.1.0",
-  "private": true,
   "description": "React report, figure, data-block, and site-research renderer with standalone HTML export for Quiet Winners.",
   "license": "MIT",
   "type": "module",
@@ -56,6 +55,10 @@
     "LICENSE",
     "README.md"
   ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "peerDependencies": {
     "@types/react": "^19.0.0",
     "react": "^19.0.0",

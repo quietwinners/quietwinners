@@ -630,6 +630,7 @@ interface ClientEffort {
   handsOn: number;
 }
 
+// The two ends of the range: a client whose agents read little each turn, and one whose agents read a lot.
 const LEAN_CLIENT: ClientEffort = {
   cardTurns: 12,
   quickCardTurns: 8,
