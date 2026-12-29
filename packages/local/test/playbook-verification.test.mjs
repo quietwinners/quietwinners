@@ -509,7 +509,12 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
               set_steps: inspectBeforeRace.value.reviews[0].playbook.content.how_to.steps,
             },
           }),
-        (err) => err?.code === "PRIVATE_PLAYBOOK_VERSION_CONFLICT",
+        (err) => {
+          assert.equal(err?.code, "PRIVATE_PLAYBOOK_VERSION_CONFLICT");
+          // The message of this error sends the agent to `current_version`
+          assert.deepEqual(err.data, { private_playbook_id: pbId, current_version: raceWriterEdit.value.base_version });
+          return true;
+        },
       );
       const afterRaceRead = await callChecked(rt.dispatch, "get_my_playbooks", { private_playbook_id: pbId });
       assert.ok(

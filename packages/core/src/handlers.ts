@@ -3544,7 +3544,7 @@ async function handleGetTaskResult(
     task = await ports.siteResearch.getTask(taskId);
   }
   if (!task) {
-    throw new McpToolError("TASK_NOT_FOUND", { task_id: taskId });
+    throw new McpToolError("TASK_NOT_FOUND");
   }
   if (task.status === "pending") {
     return okOutcome(
@@ -6792,7 +6792,7 @@ async function handleVerifyMyPlaybook(
       "PRIVATE_PLAYBOOK_VERSION_CONFLICT",
       {
         private_playbook_id: detail.privatePlaybookId,
-        current_base_version: detail.baseVersion,
+        current_version: detail.baseVersion,
       },
       [nextStep("VERIFY_PLAYBOOK", { action: "inspect", private_playbook_id: detail.privatePlaybookId })],
       'The playbook changed after inspect or the review_token is invalid/expired. Call verify_my_playbook with action "inspect" first and submit against the current version.',
