@@ -13,6 +13,11 @@
       "category": { "type": "string", "minLength": 1, "maxLength": 80 },
       "growth_engine": { "type": "string", "minLength": 1, "maxLength": 80 },
       "market": { "type": "string", "minLength": 1, "maxLength": 80 },
+      "sort": {
+        "type": "string",
+        "enum": ["rank", "monthly_visits", "visits_gained", "growth_pct", "monthly_revenue_usd", "registered_on"],
+        "default": "rank"
+      },
       "cursor": { "$ref": "#/$defs/cursor" },
       "limit": { "type": "integer", "minimum": 1, "maximum": 25, "default": 10 }
     },

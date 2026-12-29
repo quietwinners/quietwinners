@@ -21,6 +21,8 @@
       "market": "United States",
       "monthly_visits": 61800,
       "growth_pct": 38,
+      "visits_gained": 17000,
+      "registered_on": "2026-02-11",
       "open": true,
       "locked": false,
       "report": {
@@ -37,6 +39,10 @@
       "market": "United States",
       "monthly_visits": 48200,
       "growth_pct": 16,
+      "visits_gained": 6600,
+      "monthly_revenue_usd": 1900,
+      "revenue_status": "estimated",
+      "registered_on": "2025-06-03",
       "open": true,
       "locked": false,
       "report": {
@@ -55,6 +61,8 @@
       "market": "United States",
       "monthly_visits": 22500,
       "growth_pct": 41,
+      "visits_gained": 6500,
+      "registered_on": "2026-07-22",
       "open": true,
       "locked": false,
       "report": {
@@ -71,6 +79,8 @@
       "market": "United States",
       "monthly_visits": 17900,
       "growth_pct": 27,
+      "visits_gained": 3800,
+      "registered_on": "2025-11-18",
       "open": true,
       "locked": false,
       "report": {

@@ -2526,6 +2526,34 @@
             "null"
           ]
         },
+        "visits_gained": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "monthly_revenue_usd": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "revenue_status": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "registered_on": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "open": {
           "type": "boolean"
         },
