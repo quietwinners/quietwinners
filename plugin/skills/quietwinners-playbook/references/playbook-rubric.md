@@ -75,7 +75,7 @@ Ask in this order, and stop at the first yes:
 | Can B not be done without A, or does it not work without it? | On B, link A as `prerequisite`; on A, link B as `next_step` |
 | Does one change how the other is used, or do both come from one source? | Link them with no `relation` |
 
-- **Readers see the `why` of a link that has a `relation`**, under the title of the linked entry. On an `either_or` it says which products should pick that one, on an `alternative` how that way differs and when it is the better pick, on the other two what one needs from the other.
+- **Readers see the `why` of a link that has a `relation`**, under the title of the linked entry. Write it for them, never as a note to yourself such as `Sibling tactic from the same article`: on an `either_or` it says which products should pick that one, on an `alternative` how that way differs and when it is the better pick, on the other two what one needs from the other.
 - **Two sides of one decision** each suit different products, and `best_for` and `skip_if` of each say which. The link lets readers weigh them: on `Ask for payment before the first use`, the `why` of `Ask after the first use` is `For apps people try out of curiosity: they pay once they have seen it work`. With three ways or more, link each to all the others.
 - **Another way to do the job** is there for every reader, whether or not this one suits them: it shows a way they did not think of. `Show a streak counter` and `Email players who stayed away for a week` both bring players back, and a game can do both. On the first, the `why` of the second is `Reaches players who no longer open the game, if you have their email address`. The job is the narrow one both do, not the aim of a whole tag, such as more paying users. When there is no such entry, link none.
 - **What B needs from A** goes into the `prerequisites` of B as well, as a state: readers see that line ahead of the steps, and the link only at the end of the page.
@@ -125,7 +125,7 @@ Set `applies_to` (`markets`, `languages`) only when the tactic is tied to a spec
 
 ## 4. How to write it
 
-Write as an experienced builder sharing practical notes with a peer who never saw the source or this chat. Keep simple tactics brief, and explain complex ones thoroughly enough to carry out.
+Write as an experienced builder sharing practical notes with a peer who never saw the source or this chat and may not work in this field. Keep simple tactics brief, and explain complex ones thoroughly enough to carry out.
 
 ### What each field holds
 
@@ -197,17 +197,15 @@ Never write a sentence, or the tail of one, that only says the evidence is thin,
 | Two things happened at once | **Caveat:** `The link is inferred from timing, so the cause is not proven.` | **Caveat:** `Example Puzzle also cut its price from $9 to $5 that week.` |
 | A number counts something unusual | **Caveat:** `The figure is self-reported, so read it with care.` | **Caveat:** `Example Puzzle counts a player only when a score is submitted, so people who quit midway are missing.` |
 
-### Plain words over jargon
+### Clear on the first read
 
-Write like a teammate, not a marketing deck:
+Write like a teammate, not a marketing deck. Nobody should have to stop or read a line twice:
 
-| Avoid | Write instead |
-|---|---|
-| `monetization friction audit` | `check where people drop off before paying` |
-| `pre-billing notification trigger` | `email before the first charge` |
-| `top-of-funnel interactive lead magnet` | `free calculator on the landing page` |
-| `lifecycle activation sequence` | `emails sent during the first week after sign-up` |
-| `pricing-tier value-anchoring matrix` | `pricing table comparing the plans` |
+| Where readers stop | Avoid | Write instead |
+|---|---|---|
+| **Stacked nouns** | `monetization friction audit` | `check where people drop off before paying` |
+| **A word the entry depends on**, such as an abbreviation, an in-house name, a figure of speech, a little-known product or person. Use a plain one, or say what it is where it first comes up, from common knowledge or the source. Words every builder knows (SEO, API) need nothing | `Start dunning within a day` | `Start dunning (reminders to customers whose card payment failed) within a day` |
+| **A line with two readings**, above all one that tells a result | `Sign-ups rose 3% to 5%` *(by that much, or from one to the other?)* | `Sign-ups rose from 3% to 5% of visitors` |
 
 ### Good vs. bad
 
@@ -371,7 +369,7 @@ A claim check (`title` and `summary` are top-level arguments; the JSON below is 
 
 Set the source aside and read the draft in the target language as a peer seeing it for the first time:
 
-1. **Natural voice and fresh title**: Does every field read like natural, plain prose written directly in this language, free of translated phrasing, jargon, or repeated templates from earlier entries? Was `title` drafted freshly from this language's body? In English, is every em dash gone?
+1. **Clear on the first read**: Would someone from another field have to stop anywhere, at a word nothing explains, a line with two readings, or one thing under two names? Does every field, `title` included, read like prose written directly in this language, free of translated phrasing or repeated templates from earlier entries? In English, is every em dash gone?
 2. **Honest and self-contained**: Are results credited only where the source credits them, and does every `proof` row make sense without opening the source or decoding internal version names? Is every `caveat` a concrete fact about its case? Delete any line, there or elsewhere, that only says the evidence is thin. If the status is `proven`, point to the number that is this move's own; if you cannot, it is `has_cases`.
 3. **Clean separation and examples**: Are steps strictly how-to with no retold source facts or invented numbers, and is everything from the user's project profile, words, or data in `my_notes` rather than the playbook body? Does every step that asks the reader to write copy, lay out a page, or paste code carry one short example?
 4. **Numbers that line up sit in a table**: Count the pairs in every case, supporting ones too. Are three or more still in a sentence? Does `summary`, `takeaway`, or `caveat` repeat a table number besides the headline pair? Move those into the table.

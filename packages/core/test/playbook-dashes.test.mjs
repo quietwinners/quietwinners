@@ -161,7 +161,7 @@ describe("em dashes in a playbook written in English", () => {
     // A cloud and a self-hosted description each, word for word the same
     for (const [text, rule] of [[saving, "No em dashes in English."], [editing, "In an English playbook nothing you write has an em dash"]]) assert.equal(text.split(rule).length - 1, 2, rule);
     // An agent writes the way its instructions are written: they have one only where they show what is meant
-    const shown = /\(\u2014\)|`[^`\n]*\u2014[^`\n]*`|Wrong: Example Puzzle [^.]*?1\.2 to 2\.1\u2014[^.]*\./g;
+    const shown = /\(\u2014\)|`[^`\n]*\u2014[^`\n]*`/g;
     const files = ["SKILL.md", ...["playbook-rubric", "basis-and-fit", "batch-intake", "editing-playbooks", "library-tidy", "official-updates", "reviewer-brief", "teardown-handoff"].map((name) => `references/${name}.md`)];
     const texts = [...files.map((name) => [name, read(`${skill}/${name}`)]), ["checklist", JSON.stringify(PLAYBOOK_REVIEW_CHECKLIST)], ["save", saving], ["update", editing], ["verify", read("tools/text/verify_my_playbook.md")]];
     for (const [name, text] of texts) assert.doesNotMatch(text.replace(shown, ""), /\u2014/, name);

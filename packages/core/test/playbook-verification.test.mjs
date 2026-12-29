@@ -1108,4 +1108,33 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
       assert.equal(plainAnswer.test(content), relPath.startsWith("plugin/skills/"), `${relPath}: the plain answer when the user asks`);
     }
   });
+
+  test("a place where a first-time reader gets stuck is an error to fix, wherever the review is described", () => {
+    const text = (path) => readFileSync(resolve(REPO_ROOT, path), "utf8");
+    const [rubric, brief] = ["playbook-rubric", "reviewer-brief"].map((name) => text(`plugin/skills/quietwinners-playbook/references/${name}.md`));
+    const method = PLAYBOOK_REVIEW_CHECKLIST.method.join(" ");
+    const q8 = PLAYBOOK_REVIEW_CHECKLIST.questions.find((q) => q.question === "q8").prompt;
+    // Told to skip polish, a reviewer left what nobody could follow. The two are told apart in one sentence.
+    for (const said of [method, brief]) assert.match(said, /Fix only what would mislead a reader, cause wrong execution or leave a first-time reader stuck[^.]*optional polish/);
+    // The first read comes before the source: whoever knows the source no longer sees what is missing.
+    assert.match(PLAYBOOK_REVIEW_CHECKLIST.method[0], /^Before you open any source, read the draft once as q8 says\. Then do q5 first/);
+    assert.match(brief, /Before you open a source, read each draft once as someone new to it and to this field[^.]*`q8`/);
+    assert.match(q8, /^Where would someone who never saw the source, and may not work in this field, have to stop or take the draft the wrong way\?/);
+    // What a reviewer adds with the source in mind is where the next reader gets stuck
+    assert.match(q8, /read your own fixes that way before you submit: once you know the source, you no longer notice/);
+    assert.match(brief, /\*\*Submit\*\*: first read your own fixes as you read the draft in step 3/);
+    // What a fix may not touch, and where it stops
+    assert.match(q8, /Numbers, conditions, qualifiers \(about, some, in one test\) and who said it stay as they are\. Bring in no action, time or reason that the source does not give, explain no word that every builder knows \(SEO, API\), and leave alone what reads clearly/);
+    // Whoever writes the entry gets the same places named, with an example of each
+    const example = (from, to) => `\`${from}\`[^\n]*\`${to}`;
+    assert.match(rubric, new RegExp(`### Clear on the first read\n[\\s\\S]*${example("Start dunning within a day", "Start dunning \\(")}[\\s\\S]*${example("Sign-ups rose 3% to 5%", "Sign-ups rose from 3% to 5% of visitors")}`));
+    assert.match(rubric, /\*\*Clear on the first read\*\*: Would someone from another field have to stop anywhere/);
+    // Readers see why a link is there once it has a relation, and get no note between editors
+    for (const tool of ["save_my_playbook", "update_my_playbook", "verify_my_playbook"]) {
+      const why = text(`tools/text/${tool}.md`).split(/\n(?=### )/).find((part) => /^### \S*related\[\]\.why\n/.test(part));
+      assert.match(why ?? "", /`relation`[^.]*readers see it|Readers see it[^.]*`relation`/, tool);
+      assert.match(why, /write it for them[\s\S]*never as a[^.]* note such as `Sibling tactic from the same article`/i, tool);
+    }
+    assert.match(rubric, /Write it for them, never as a note to yourself such as `Sibling tactic from the same article`/);
+  });
 });

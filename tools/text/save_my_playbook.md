@@ -436,7 +436,7 @@ The linked playbook's id, copied from what the tools returned. An id no playbook
 
 ### content.related[].why
 
-How the linked playbook relates to this one. With a `relation`, readers see it under the title: on an `either_or`, which products should pick that one; on an `alternative`, how that way differs and when it is the better pick; on the others, what the one needs from the other.
+How the linked playbook relates to this one. With a `relation`, readers see it under the title: on an `either_or`, which products should pick that one; on an `alternative`, how that way differs and when it is the better pick; on the others, what the one needs from the other. Write it for them, such as `Reaches players who no longer open the game, if you have their email address`, never as a note such as `Sibling tactic from the same article`. Without a `relation`, only AI reads it: say in a few words what the two have to do with each other.
 
 ### content.related[].relation
 
