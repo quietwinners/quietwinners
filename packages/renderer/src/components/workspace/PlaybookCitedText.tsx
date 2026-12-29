@@ -1,6 +1,6 @@
 // Text helpers for playbook prose: source links, quote deep links, and code spans.
 
-import type { PlaybookQuote, PlaybookSource } from "@quietwinners/core/browser";
+import { type PlaybookQuote, type PlaybookSource, SOURCE_LINK_WORDS } from "@quietwinners/core/browser";
 import { Fragment, type ReactNode, useId, useMemo } from "react";
 
 import { RendererLink, sanitizeRendererHref } from "../../i18n.js";
@@ -8,9 +8,9 @@ import { BlockContext } from "../CiteScope.js";
 import type { MarginSourceEntry } from "../MarginCitations.js";
 
 const CODE_SPAN = "`[^`\\n]+`";
-const SOURCE_LINK = "\\[[^\\]\\n]{1,120}\\]\\(R[1-9]\\d*\\)";
+const SOURCE_LINK = String.raw`\[${SOURCE_LINK_WORDS}\]\(R[1-9]\d*\)`;
 const INLINE_TOKEN_RE = new RegExp(`(${CODE_SPAN}|${SOURCE_LINK})`, "g");
-const SOURCE_LINK_RE = /^\[([^\]\n]{1,120})\]\((R[1-9]\d*)\)$/;
+const SOURCE_LINK_RE = new RegExp(String.raw`^\[(${SOURCE_LINK_WORDS})\]\((R[1-9]\d*)\)$`);
 const CODE_SPAN_SPLIT_RE = new RegExp(`(${CODE_SPAN})`);
 
 type CitedDisplayToken =

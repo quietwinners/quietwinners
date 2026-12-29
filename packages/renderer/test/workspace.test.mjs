@@ -687,6 +687,39 @@ test("PlaybookCardView renders list/grid and detail views with prevalence bars, 
   assert.equal(citedDrawerHtml.includes("qw-pb-rail"), false);
 });
 
+test("a link to a source shows as a link when a whole clause carries it", () => {
+  const url = "https://study.example/seo";
+  const shown = (words) =>
+    assertSsrAndHydrationParity(() =>
+      createElement(
+        RendererProvider,
+        null,
+        createElement(PlaybookCardView, {
+          mode: "detail",
+          playbook: { id: "tool-pages", title: "Tool pages", summary: "One page for each task.", tags: [] },
+          detail: {
+            content: {
+              entry_kind: "tactic",
+              knowledge_status: "proven",
+              tags: ["programmatic_seo"],
+              why_it_works: [`People search for it, see [${words}](R1).`],
+              sources: [{ ref: "R1", title: "Search Intent Study", url }],
+            },
+          },
+        }),
+      ),
+    );
+  for (const length of [1, 120, 121, 400]) {
+    const words = "w".repeat(length);
+    const html = shown(words);
+    const link = /<a [^>]*class="qw-pb-link"[^>]*>(.*?)<\/a>/.exec(html);
+    assert.equal(link?.[1], words, String(length));
+    assert.ok(link[0].includes(`href="${url}"`), link[0].slice(0, 200));
+    assert.equal(html.includes("](R1)"), false, String(length));
+  }
+  assert.ok(shown("w".repeat(401)).includes("](R1)"), "more words than the checks take for a link stay as typed");
+});
+
 test("SiteTimelineFeed renders pricing structuredDiff, variants, collapsible promos, unknown diff_type fallback, insight split, divider, and keyboard navigation", () => {
   const items = [
     {

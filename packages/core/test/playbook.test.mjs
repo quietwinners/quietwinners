@@ -47,6 +47,7 @@ import {
   resolvePlaybookTimeToResultsCondition,
   rollbackChangeType,
   serializePlaybookDocumentMarkdown,
+  stripCitationTags,
   unescapeLiteralNewlines,
   validateMyNotesStepIds,
   validateToolArguments,
@@ -2124,7 +2125,18 @@ describe("@quietwinners/core/playbook engine", () => {
     );
     assert.deepEqual(code.issues, []);
 
-    const unreadable = ["[policy](R1, R2)", "[policy](https://example.com/policy)", "[R1-R3]", `[${"long ".repeat(30)}](R1)`];
+    // A whole clause can carry the link, and it cites the source it points to.
+    for (const length of [120, 121, 400]) {
+      const words = "w".repeat(length);
+      const linked = validatePlaybookContent(
+        { ...withUnusedSource, how_to: { steps: [{ ...base.how_to.steps[0], detail: `Read [${words}](R2) first.` }, base.how_to.steps[1]] } },
+        opts,
+      );
+      assert.deepEqual([linked.ok, linked.issues], [true, []], String(length));
+      assert.equal(stripCitationTags(`Read [${words}](R2) first.`), `Read ${words} first.`);
+    }
+
+    const unreadable = ["[policy](R1, R2)", "[policy](https://example.com/policy)", "[R1-R3]", `[${"w".repeat(401)}](R1)`];
     for (const token of unreadable) {
       const res = validatePlaybookContent({ ...base, why_it_works: [`It ranks well, see ${token}.`] }, opts);
       assert.deepEqual(warned(res, "MALFORMED_CITATION"), ["content.why_it_works[0]"], token);

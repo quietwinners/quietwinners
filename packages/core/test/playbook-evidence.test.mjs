@@ -86,10 +86,22 @@ describe("the sentence on where the evidence comes from", () => {
     assert.equal("basis" in projectPlaybookContentFields(entry(), ["proof"]), false);
   });
 
-  test("is checked for its form only: text, and one sentence long", () => {
-    assert.deepEqual(errors(entry({ basis: "x".repeat(300) })), []);
-    assert.deepEqual(errors(entry({ basis: "\u{1F3BF}".repeat(300) })), []);
-    assert.deepEqual(errors(entry({ basis: "x".repeat(301) })), ["TOO_LONG content.basis"]);
+  test("is checked for its form only: a long one is kept, with a reminder", () => {
+    for (const scope of ["private", "public"]) {
+      for (const character of ["x", "\u{1F3BF}"]) {
+        const saved = (length) => check(entry({ basis: character.repeat(length) }), { scope });
+        assert.deepEqual([saved(300).ok, reminders(saved(300))], [true, []], scope);
+        for (const length of [301, 600]) {
+          const res = saved(length);
+          assert.equal(res.ok, true, JSON.stringify(res.issues));
+          assert.equal(res.content.basis, character.repeat(length));
+          assert.deepEqual(reminders(res), ["LONG_BASIS"], scope);
+          const { path, message } = res.quality_report.warnings.find((issue) => issue.code === "LONG_BASIS");
+          assert.equal(path, "content.basis");
+          assert.match(message, new RegExp(`^basis has ${length} characters, and 300 are usually enough.*who tried it`));
+        }
+      }
+    }
     assert.deepEqual(errors(entry({ basis: 7 })), ["INVALID_TYPE content.basis"]);
     // Readers see it as it stands, so a source goes by its name
     assert.deepEqual(errors(entry({ basis: "Example Ski ran a test [R1]." })), ["DEPRECATED_INLINE_TAG content.basis"]);

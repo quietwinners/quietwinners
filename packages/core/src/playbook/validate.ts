@@ -37,6 +37,7 @@ import { basisLeftBehind, distilledFrom } from "./basis.js";
 import { caseRestsOnReport } from "./caseReports.js";
 import { emDashReminder } from "./dashes.js";
 import { isPlaybookLinkRelation } from "./seeAlso.js";
+import { SOURCE_LINK_WORDS } from "./sourceLink.js";
 import {
   MAX_PLAYBOOK_CATALOG_TAGS,
   PLAYBOOK_CLAIM_VERDICTS,
@@ -65,18 +66,21 @@ const REF_ID_RE = /^R[1-9]\d*$/;
 export const STEP_ID_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 /** Past this many characters quoted from one source, a public playbook gets a reminder: that is room to check every claim. */
 export const PUBLIC_SOURCE_QUOTES_REMINDER_CHARS = 1_500;
-/** Room for one sentence that names a few products, short enough to read in a tooltip. */
-export const MAX_PLAYBOOK_BASIS_CHARS = 300;
+/** Past this many characters `basis` gets a reminder: that is room for one sentence that names a few products, short enough to read in a tooltip. */
+export const PLAYBOOK_BASIS_REMINDER_CHARS = 300;
 // `[R1]`, `[R1, R2]`, `[R1 02:08]` (legacy bracket refs) and prose links to a source: `[their policy](R2)`.
 const STRICT_BRACKET_REF_RE = /\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)*)\]/g;
-const INLINE_REF_RE =
-  /\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)+)\]|\[(R[1-9]\d*)(?:\s+[^\]]{1,80})?\]|\[[^\]\n]{1,120}\]\((R[1-9]\d*)\)/g;
-const SOURCE_LINK_RE = /\[([^\]\n]{1,120})\]\((R[1-9]\d*)\)/g;
+const INLINE_REF_RE = new RegExp(
+  String.raw`\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)+)\]|\[(R[1-9]\d*)(?:\s+[^\]]{1,80})?\]|\[${SOURCE_LINK_WORDS}\]\((R[1-9]\d*)\)`,
+  "g",
+);
+const SOURCE_LINK_RE = new RegExp(String.raw`\[(${SOURCE_LINK_WORDS})\]\((R[1-9]\d*)\)`, "g");
 const FENCED_CODE_RE = /```[\s\S]*?```/g;
 const CODE_SPAN_RE = /`[^`\n]+`/g;
-// What is left once valid citations are gone but still looks like one: `[R1-R3]`, `[text](R1, R2)`, `[text](https://...)`.
+// What is left once valid citations are gone but still looks like one: `[R1-R3]`, `[text](R1, R2)`, `[text](https://...)`,
+// or a link to a source with too many words on it, which is why this one reaches further than `SOURCE_LINK_WORDS`.
 // Lengths are capped so that a pasted page full of brackets still scans in linear time.
-const MALFORMED_CITATION_RE = /\[[^\]\n]{1,400}\]\([^)\n]{0,400}\)|\[R\d[^\]\n]{0,200}\]/g;
+const MALFORMED_CITATION_RE = /\[[^\]\n]{1,1000}\]\([^)\n]{0,400}\)|\[R\d[^\]\n]{0,200}\]/g;
 
 // Legacy attribution tags kept for stripping older playbooks when rendering plain text.
 const ASCII_ATTRIBUTION_TAG_RE = /\[(?:inference|unverified)\]/gi;
@@ -1688,12 +1692,12 @@ export function validatePlaybookContent(
 
   const basis = cleanOptionalString(rawContent.basis, "content.basis", issues)?.replace(/\s+/g, " ");
   const basisLength = Array.from(basis ?? "").length;
-  if (basisLength > MAX_PLAYBOOK_BASIS_CHARS) {
+  if (basisLength > PLAYBOOK_BASIS_REMINDER_CHARS) {
     issues.push({
-      severity: "error",
-      code: "TOO_LONG",
+      severity: "warning",
+      code: "LONG_BASIS",
       path: "content.basis",
-      message: `basis is one sentence of at most ${MAX_PLAYBOOK_BASIS_CHARS} characters, and this one has ${basisLength}: say who tried it, on what product, how it was measured and when, and leave the results to summary and proof.`,
+      message: `basis has ${basisLength} characters, and ${PLAYBOOK_BASIS_REMINDER_CHARS} are usually enough for its one sentence. Say who tried it, on what product, how it was measured and when, and leave the results to summary and proof.`,
     });
   }
 
