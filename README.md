@@ -74,11 +74,10 @@ Teardowns and saved playbooks need an agent that can load skills, such as Claude
 | 4,000+ ready-to-use playbooks | ✅ | Cloud only |
 | Research methods and skills | ✅ | ✅ Edit them as you like |
 | Project memory for your AI | ✅ | ✅ |
-| Traffic and search data | Built in, paid with credits | Your own API keys |
-| Custom data sources | No | ✅ Write your own |
+| Traffic and search data | Built in, paid with credits | One key from us, or your own |
 | Reports | Online, in My reports | Local viewer and offline HTML |
 | Cost | Free to start, paid plans for more | Free, MIT licensed |
-| Setup | Paste one line, then sign in | Node.js or Docker, no account |
+| Setup | Paste one line, then sign in | Node.js or Docker |
 | Your data | In your private account | On your own machine |
 | Updates | Automatic | Pull new versions yourself |
 
@@ -98,20 +97,20 @@ npx -y quietwinners serve
 
 Then add `npx -y quietwinners` to your agent as a local MCP server. The [self-hosting guide](packages/local/README.md) covers that step and Docker.
 
-### Bring your own data keys
+### Add data keys
 
-Free public sources work out of the box. Add a key to get more, and pay the provider directly.
+Free public sources work out of the box. Add a key to get more. One Quiet Winners key covers the most, and your agent asks before it spends any credits.
 
 | Key | What it adds |
 | --- | --- |
+| [Quiet Winners](https://quietwinners.com/api-tokens) | Traffic, search, ads, social, and more, paid with credits |
 | [Similarweb](https://docs.similarweb.com/) | Visits, traffic channels, countries, and rivals |
 | [Ahrefs](https://docs.ahrefs.com/) | Backlinks and search rankings |
 | [Semrush](https://developer.semrush.com/) | Search rankings and keyword volume |
 | [Firecrawl](https://docs.firecrawl.dev/) | Pricing and product pages that need a browser to load |
 | [Tavily](https://docs.tavily.com/) | Mentions, reviews, and similar sites from web search |
-| [Quiet Winners](packages/local/README.md#quiet-winners-data-key) | Traffic, search, ads, social, and more with one key, paid with credits |
 
-Set keys on the Settings page of the report viewer or as environment variables. Similarweb, Ahrefs, and Semrush support is experimental. See [how keys are used](packages/local/README.md#data-provider-routing).
+Set keys on the Settings page of the report viewer or as environment variables. For Quiet Winners, create a Data-only token and use it as the key. Similarweb, Ahrefs, and Semrush support is experimental. See [how keys are used](packages/local/README.md#data-provider-routing).
 
 ## Privacy
 
