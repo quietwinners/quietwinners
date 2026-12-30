@@ -16,10 +16,6 @@
   <a href="packages/local/README.md">Self-hosting</a>
 </p>
 
-<p align="center">
-  <a href="https://quietwinners.com"><img src="docs/images/overview.webp" alt="Quiet Winners connects your projects, playbooks, and teardown reports to Claude Code, ChatGPT, Codex, Cursor (now Grok Build), OpenClaw, Hermes Agent, and any other MCP agent"></a>
-</p>
-
 ## Install
 
 Paste this into Claude Code, Codex, Cursor (now Grok Build), or any other agent:
