@@ -101,7 +101,7 @@ export function EditorialIdent({
   return (
     <>
       <div className={className ? `rq-ident ${className}` : "rq-ident"}>
-        <SiteMark domain={domain} prefix="rq-ident" size={24} />
+        <SiteMark domain={domain} prefix="rq-ident" size={40} />
         <div>
           <span className="rq-ident-head">
             <span

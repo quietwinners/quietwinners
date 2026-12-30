@@ -38,22 +38,38 @@
   align-items: center;
 }
 
-/* Drawn at 24px in a tile of 40px: icons come in all resolutions, and at this size 48 pixels are
-   enough for dense screens. Without a usable icon the tile shows the first letter of the site. */
+/* The icon fills a tile of 40px. Without a usable icon the tile shows the first letter of the site. */
 .rq-ident-icon {
+  position: relative;
   display: grid;
   place-items: center;
   width: 40px;
   height: 40px;
+  overflow: hidden;
   border-radius: 10px;
   background: var(--rq-card);
-  box-shadow: inset 0 0 0 1px var(--rq-rule);
+}
+
+/* The hairline lies over the icon: it outlines light icons and leaves no ring around dark ones */
+.rq-ident-icon::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rq-ink) 8%, transparent);
+  pointer-events: none;
 }
 
 .rq-ident-icon img {
   display: block;
-  width: 24px;
-  height: 24px;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* SiteMark draws icons under 32px at their own size, as they blur when enlarged */
+.rq-ident-icon:has(img[style]) {
+  background: var(--rq-panel-2);
 }
 
 .rq-ident-mark {
