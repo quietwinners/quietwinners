@@ -65,6 +65,7 @@ Teardowns and saved playbooks need an agent that can load skills, such as Claude
 | | Cloud | Self-hosted |
 | --- | :---: | :---: |
 | In-depth teardowns of any site, run by your own AI | ✅ Uses credits | ✅ No credits |
+| Revenue and growth engine estimates | ✅ Uses credits | Cloud only |
 | A private playbook library that learns from your own results | ✅ | ✅ Markdown files you own |
 | Monthly leaderboard and official reports | ✅ | Cloud only |
 | 4,000+ ready-to-use playbooks | ✅ | Cloud only |
