@@ -3,6 +3,9 @@
     "generated": "Generated from install/hosts.json by npm run build. Edit that file instead of this one.",
     "index_title": "Install Quiet Winners",
     "index_intro": "Quiet Winners works in any agent that can connect to a remote MCP server. The server is {{server_url}}. Agents that load skills can also run teardowns; the rest can use the tools.",
+    "manual_title": "Manual setup",
+    "manual_intro": "For a client without a guide, add this server to its MCP settings. The exact syntax varies by client.",
+    "manual_limit": "If too many requests from one IP address fail to sign in within a minute, the server answers HTTP 429 before any tool runs. Wait a minute, then reconnect.",
     "host": "Agent",
     "tiers": {
       "1": "Plugins and one-step installs",

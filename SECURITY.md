@@ -31,3 +31,9 @@ Please include as much of the following as you can so we can reproduce and fix t
 - Please allow reasonable time to investigate and resolve the issue before disclosing it publicly.
 
 We will acknowledge your report, investigate, and keep you updated as we work on a fix.
+
+## Data and privacy
+
+- **Client plugins**: no session hooks, no telemetry, and no reading of files outside your project.
+- **Cloud server logs**: for each call, the tool, how long it took, how long the reply was, credits spent, error codes and which parameters they are about, the kind of client, and the account, plan, and token ids. They leave out site names, URLs, quotes, and report text.
+- **Account data**: your reports and private site research are visible only to your account and are deleted if you delete your account.

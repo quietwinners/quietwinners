@@ -15,4 +15,4 @@ To install it in Claude Code:
 /plugin install quietwinners --marketplace quietwinners/quietwinners
 ```
 
-The [README of the repository](https://github.com/quietwinners/quietwinners#readme) covers other clients, prompts to try, credits, privacy, and the self-hosted server.
+The [README of the repository](https://github.com/quietwinners/quietwinners#readme) covers other clients, what to ask, and the self-hosted server.

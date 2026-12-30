@@ -11,3 +11,16 @@ Its package version is the contract version, independent of the CLI and runtime 
 - `@quietwinners/contract/contract/snapshots.json`
 - `@quietwinners/contract/contract/answers.schema.json`
 - `@quietwinners/contract/contract/manifest.json`
+
+## Use
+
+```bash
+npm install @quietwinners/contract
+```
+
+```js
+import tools from '@quietwinners/contract/contract/tools.json' with { type: 'json' };
+import registry from '@quietwinners/contract/registry/registry.json' with { type: 'json' };
+```
+
+The contract only grows: a minor release adds tools, parameters, codes, or research items, a patch release changes wording, and nothing is renamed or removed.

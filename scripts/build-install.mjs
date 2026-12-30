@@ -127,12 +127,13 @@ function overview(hosts) {
     for (const h of group) lines.push(`| [${h.name}](${h.id}.md) | ${(h.gets ?? []).map((p) => labels.short[p]).join(', ')} |`);
     lines.push('');
   }
+  lines.push(`## ${labels.manual_title}`, '', labels.manual_intro, '', '```json', JSON.stringify({ mcpServers: { quietwinners: { type: 'http', url: VALUES.server_url } } }, null, 2), '```', '', labels.manual_limit, '');
   return `${lines.join('\n').trimEnd()}\n`;
 }
 
 // ---------------------------------------------------------------- checks on the data
 
-for (const key of ['generated', 'gets', 'requirements', 'install', 'install_more', 'sign_in', 'update', 'remove', 'try', 'try_text', 'scheduled_tasks', 'self_hosted', 'self_hosted_intro', 'self_hosted_fallback', 'self_hosted_try', 'notes', 'docs', 'index_title', 'index_intro', 'host']) {
+for (const key of ['generated', 'gets', 'requirements', 'install', 'install_more', 'sign_in', 'update', 'remove', 'try', 'try_text', 'scheduled_tasks', 'self_hosted', 'self_hosted_intro', 'self_hosted_fallback', 'self_hosted_try', 'notes', 'docs', 'index_title', 'index_intro', 'manual_title', 'manual_intro', 'manual_limit', 'host']) {
   if (typeof labels[key] !== 'string' || !labels[key]) fail(`install/hosts.json: labels.${key} is missing`);
 }
 for (const key of ['parts', 'short', 'tiers']) if (typeof labels[key] !== 'object') fail(`install/hosts.json: labels.${key} is missing`);

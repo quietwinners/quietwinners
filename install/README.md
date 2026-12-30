@@ -36,3 +36,20 @@ Quiet Winners works in any agent that can connect to a remote MCP server. The se
 | [Perplexity](perplexity.md) | tools |
 | [Grok](grok.md) | tools |
 | [Muse](muse.md) | tools |
+
+## Manual setup
+
+For a client without a guide, add this server to its MCP settings. The exact syntax varies by client.
+
+```json
+{
+  "mcpServers": {
+    "quietwinners": {
+      "type": "http",
+      "url": "https://mcp.quietwinners.com/mcp"
+    }
+  }
+}
+```
+
+If too many requests from one IP address fail to sign in within a minute, the server answers HTTP 429 before any tool runs. Wait a minute, then reconnect.

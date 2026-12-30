@@ -8,7 +8,42 @@ The server offers the teardown, direct data, playbook, and project tools (18 of 
 
 - Node.js 22.13 or later (uses Node's built-in `node:sqlite` module; no native build step or external database required).
 
+## Connect your agent
+
+The package is on npm as `quietwinners`. Install the skills on their own, because the plugin also adds the cloud server, then add the local server. In Claude Code:
+
+```bash
+npx skills add quietwinners/quietwinners -g -a claude-code
+claude mcp add --scope user quietwinners -- npx -y quietwinners
+```
+
+Any other client that runs stdio servers takes the same command:
+
+```json
+{
+  "mcpServers": {
+    "quietwinners": {
+      "command": "npx",
+      "args": ["-y", "quietwinners"]
+    }
+  }
+}
+```
+
+Each guide under [install/](../../install/README.md) has the steps for one client. `npx skills` needs Node.js 22.20 or later.
+
+To run it from a checkout instead, build it once and use `node /path/to/quietwinners/packages/local/dist/cli.js` wherever this page says `quietwinners`:
+
+```bash
+git clone https://github.com/quietwinners/quietwinners
+cd quietwinners
+npm ci
+npm run build:packages
+```
+
 ## Commands
+
+With npx, put `npx -y` in front of each command.
 
 ```bash
 # Run the local MCP server over stdio (default)
@@ -20,6 +55,7 @@ quietwinners serve
 quietwinners serve --port 3478
 
 # Start the local web viewer with a local Streamable HTTP MCP endpoint at /mcp
+# (prints a bearer token at startup, which clients send in the Authorization header)
 quietwinners serve --mcp
 
 # List sites and saved teardowns in your local SQLite database
