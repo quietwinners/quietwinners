@@ -64,7 +64,7 @@ Thanks for your interest in contributing to Quiet Winners.
 - `npm run check-text`: list every piece of tool, skill and plugin wording that is still missing.
 - `npm run report`: regenerate `docs/registry-report.md`.
 
-Requires Node.js 22.13 or later.
+Requires Node.js 22.13 or later. The tests are TypeScript files that Node.js runs directly, which needs 22.18 or later.
 
 ### Versions
 
