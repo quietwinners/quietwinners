@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://quietwinners.com"><img src="docs/images/overview.webp" alt="Quiet Winners connects your projects, founder playbooks, and teardown reports to Claude Code, ChatGPT, Codex, Cursor (now Grok Build), OpenClaw, Hermes Agent, and any other MCP agent"></a>
+  <a href="https://quietwinners.com"><img src="docs/images/overview.webp" alt="Quiet Winners connects your projects, playbooks, and teardown reports to Claude Code, ChatGPT, Codex, Cursor (now Grok Build), OpenClaw, Hermes Agent, and any other MCP agent"></a>
 </p>
 
 ## Install
@@ -30,40 +30,63 @@ Set up Quiet Winners MCP: https://quietwinners.com/mcp/install.md
 
 It picks the right setup for your app and tells you when to sign in with a free account. To install by hand, follow the [guide for your app](install/README.md).
 
-## What you can ask
+## What you can do
 
-| Ask your agent | What you get |
-| --- | --- |
-| Which sites grew the most this month? | The monthly leaderboard, with each site's traffic, category, and growth engine |
-| Tear down `example.com`. How did it grow, and what does it earn? | A report in your language, researched and written by your agent |
-| My trial converts at 2%. What should I try next? | Tactics other founders tried, picked to fit your product, and which one to test first |
-| Save the tactics in this post: `<link>` | Your own playbooks, with steps and evidence checked against the post |
+### Find what's taking off
 
-Teardowns and saved playbooks need an agent that can load skills, such as Claude Code, Codex, or Cursor (now Grok Build).
+Spot real demand before you build. Every month we rank thousands of fast-growing sites and show what each one does, how much traffic it gained, and what drives it.
+
+> **Ask:** Which sites grew the most this month?
+
+<p align="center">
+  <img src="docs/images/leaderboard.webp" alt="The monthly leaderboard: each site with its growth engine, category, monthly visits, and change from the month before">
+</p>
+
+### See how any site grows and earns
+
+Your agent researches the site and writes a report on where its users come from, how it makes money, and what it would take to build. Sources are numbered, and estimates are marked.
+
+> **Ask:** Tear down `example.com`. How did it grow, and what does it earn?
 
 <p align="center">
   <img src="docs/images/report.webp" alt="First screen of a teardown report: revenue, monthly visits, team size, growth engine, and biggest dependency, with numbered sources and marks for estimates">
 </p>
 
-<p align="center"><sub>The first screen of the fermi.gg teardown. Numbers in circles are sources, and estimates are marked.</sub></p>
+### Learn from what others have tried
+
+Skip the guesswork with 4,000+ ready-to-use playbooks: who tried it, on what product, and what came of it. Your agent picks the ones that fit your product and tells you what to test first. Share a post or a podcast, and it turns that into playbooks of your own.
+
+> **Ask:** My trial converts at 2%. What should I try next?
+
+<p align="center">
+  <img src="docs/images/playbooks.webp" alt="The playbook library: tactics from acquisition to retention, each with its category and evidence">
+</p>
+
+Teardowns and saved playbooks need an agent that can load skills, such as Claude Code, Codex, or Cursor (now Grok Build).
 
 ## Cloud or self-hosted
 
 | | Cloud | Self-hosted |
-| --- | --- | --- |
-| Teardowns with your own AI | Yes | Yes |
-| Your own playbooks | Yes | Yes, as files on your machine |
-| Leaderboard and official reports | Yes | No |
-| Founder playbook library | Yes | No |
-| Traffic, search, and ad data | Credits | Your own API keys |
-| Revenue and growth engine estimates | Credits | No |
-| Account | Free to start, paid plans for more | Not needed |
+| --- | :---: | :---: |
+| In-depth teardowns of any site, run by your own AI | ✅ Uses credits | ✅ No credits |
+| A private playbook library that learns from your own results | ✅ | ✅ Markdown files you own |
+| Monthly leaderboard and official reports | ✅ | Cloud only |
+| 4,000+ ready-to-use playbooks | ✅ | Cloud only |
+| Research methods and skills | ✅ | ✅ Edit them as you like |
+| Project memory for your AI | ✅ | ✅ |
+| Traffic and search data | Built in, paid with credits | Your own API keys |
+| Custom data sources | No | ✅ Write your own |
+| Reports | Online, in My reports | Local viewer and offline HTML |
+| Cost | Free to start, paid plans for more | Free, MIT licensed |
+| Setup | Paste one line, then sign in | Node.js or Docker, no account |
+| Your data | In your private account | On your own machine |
+| Updates | Automatic | Pull new versions yourself |
 
 On the cloud, your agent shows the price and waits for your OK before it spends credits on a teardown.
 
 ### Run it yourself
 
-With Node.js 22.20 or later:
+The research methods, skills, report page, and local server are all in this repository under the MIT license. With Node.js 22.20 or later:
 
 ```bash
 # Add the skills to the agents you use
@@ -73,7 +96,22 @@ npx skills add quietwinners/quietwinners
 npx -y quietwinners serve
 ```
 
-Then add `npx -y quietwinners` to your agent as a local MCP server. The [self-hosting guide](packages/local/README.md) covers that step, API keys, and Docker.
+Then add `npx -y quietwinners` to your agent as a local MCP server. The [self-hosting guide](packages/local/README.md) covers that step and Docker.
+
+### Bring your own data keys
+
+Free public sources work out of the box. Add a key to get more, and pay the provider directly.
+
+| Key | What it adds |
+| --- | --- |
+| [Similarweb](https://docs.similarweb.com/) | Visits, traffic channels, countries, and rivals |
+| [Ahrefs](https://docs.ahrefs.com/) | Backlinks and search rankings |
+| [Semrush](https://developer.semrush.com/) | Search rankings and keyword volume |
+| [Firecrawl](https://docs.firecrawl.dev/) | Pricing and product pages that need a browser to load |
+| [Tavily](https://docs.tavily.com/) | Mentions, reviews, and similar sites from web search |
+| [Quiet Winners](packages/local/README.md#quiet-winners-data-key) | Traffic, search, ads, social, and more with one key, paid with credits |
+
+Set keys on the Settings page of the report viewer or as environment variables. Similarweb, Ahrefs, and Semrush support is experimental. See [how keys are used](packages/local/README.md#data-provider-routing).
 
 ## Privacy
 
