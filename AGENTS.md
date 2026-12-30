@@ -15,4 +15,4 @@
 - Install guides in `install/` are generated from `install/hosts.json`. Edit that file and run `npm run build`; do not edit the guides by hand.
 - Each folder in `examples/` is a complete sample teardown: `draft.json` (what `save_teardown_report` receives, without the plan fields), `evidence.json` and, when figures cite findings, `findings.json`. `npm run check` validates them.
 - Regenerate `docs/registry-report.md` with `npm run report` instead of editing it by hand.
-- Write commit messages as a short English summary of the change itself.
+- Write commit messages in English as `type(scope): summary`, in lowercase after the colon, such as `fix(local): read prices with a decimal comma`. Types: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`. Wording in `plugin/` and `tools/` is part of the product, so a change to it is `feat` or `fix`, not `docs`. The scope is optional and names the area: `core`, `local`, `renderer`, `web`, `report`, `playbooks`, `skills`, `tools`, `registry`, `contract`, `install`, `plugin`, `evals`, `scripts`, `readme`, `deps`. The summary describes the change itself.
