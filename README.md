@@ -16,6 +16,15 @@
   <a href="packages/local/README.md">Self-hosting</a>
 </p>
 
+<p align="center">
+  <a href="https://quietwinners.com">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/demo-overview-still.webp">
+      <img src="https://raw.githubusercontent.com/quietwinners/quietwinners/media/demo-overview.webp" alt="Demo: from one chat, find fast-growing game sites, tear one down, turn a report into playbooks, and use them to improve a paywall">
+    </picture>
+  </a>
+</p>
+
 ## Install
 
 Paste this into Claude Code, Codex, Cursor (now Grok Build), or any other agent:
@@ -35,7 +44,10 @@ Spot real demand before you build. Every month we rank thousands of fast-growing
 > **Ask:** Which sites grew the most this month?
 
 <p align="center">
-  <img src="docs/images/leaderboard.webp" alt="The monthly leaderboard: each site with its growth engine, category, monthly visits, and change from the month before">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/demo-leaderboard-still.webp">
+    <img src="https://raw.githubusercontent.com/quietwinners/quietwinners/media/demo-leaderboard.webp" alt="Demo: the agent answers with three fast-growing game sites and their traffic gains, then opens the full monthly leaderboard">
+  </picture>
 </p>
 
 ### See how any site grows and earns
@@ -45,7 +57,10 @@ Your agent researches the site and writes a report on where its users come from,
 > **Ask:** Tear down `example.com`. How did it grow, and what does it earn?
 
 <p align="center">
-  <img src="docs/images/report.webp" alt="First screen of a teardown report: revenue, monthly visits, team size, growth engine, and biggest dependency, with numbered sources and marks for estimates">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/demo-teardown-still.webp">
+    <img src="https://raw.githubusercontent.com/quietwinners/quietwinners/media/demo-teardown.webp" alt="Demo: the agent researches boreen.ie chapter by chapter, then opens the finished report">
+  </picture>
 </p>
 
 ### Learn from what others have tried
@@ -55,7 +70,17 @@ Skip the guesswork with 4,000+ ready-to-use playbooks: who tried it, on what pro
 > **Ask:** My trial converts at 2%. What should I try next?
 
 <p align="center">
-  <img src="docs/images/playbooks.webp" alt="The playbook library: tactics from acquisition to retention, each with its category and evidence">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/demo-apply-still.webp">
+    <img src="https://raw.githubusercontent.com/quietwinners/quietwinners/media/demo-apply.webp" alt="Demo: the agent picks two playbooks for a paywall, applies them, and shows the updated page">
+  </picture>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/demo-distill-still.webp">
+    <img src="https://raw.githubusercontent.com/quietwinners/quietwinners/media/demo-distill.webp" alt="Demo: the agent reads an industry report, extracts three playbooks with their results, and saves them to the playbook library">
+  </picture>
 </p>
 
 Teardowns and saved playbooks need an agent that can load skills, such as Claude Code, Codex, or Cursor (now Grok Build).
