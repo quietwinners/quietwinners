@@ -41,7 +41,7 @@ It picks the right setup for your app and tells you when to sign in with a free 
 
 Spot real demand before you build. Every month we rank thousands of fast-growing sites and show what each one does, how much traffic it gained, and what drives it.
 
-> **Ask:** Which sites grew the most this month?
+> **Ask:** Which game sites are growing fastest right now?
 
 <p align="center">
   <picture>
@@ -54,7 +54,7 @@ Spot real demand before you build. Every month we rank thousands of fast-growing
 
 Your agent researches the site and writes a report on where its users come from, how it makes money, and what it would take to build. Sources are numbered, and estimates are marked.
 
-> **Ask:** Tear down `example.com`. How did it grow, and what does it earn?
+> **Ask:** Tear down `boreen.ie`. How does it grow and make money?
 
 <p align="center">
   <picture>
@@ -63,23 +63,29 @@ Your agent researches the site and writes a report on where its users come from,
   </picture>
 </p>
 
-### Learn from what others have tried
+### Distill links into playbooks
 
-Skip the guesswork with 4,000+ ready-to-use playbooks: who tried it, on what product, and what came of it. Your agent picks the ones that fit your product and tells you what to test first. Share a post or a podcast, and it turns that into playbooks of your own.
+Share any article, post, or podcast. Your agent pulls out the tactics worth reusing, with who tried them and what came of it, and saves them as playbooks of your own.
 
-> **Ask:** My trial converts at 2%. What should I try next?
-
-<p align="center">
-  <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/demo-apply-still.webp">
-    <img src="https://raw.githubusercontent.com/quietwinners/quietwinners/media/demo-apply.webp" alt="Demo: the agent picks two playbooks for a paywall, applies them, and shows the updated page">
-  </picture>
-</p>
+> **Ask:** Extract proven playbooks from `https://www.revenuecat.com/state-of-subscription-apps` and save them.
 
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/demo-distill-still.webp">
     <img src="https://raw.githubusercontent.com/quietwinners/quietwinners/media/demo-distill.webp" alt="Demo: the agent reads an industry report, extracts three playbooks with their results, and saves them to the playbook library">
+  </picture>
+</p>
+
+### Let your AI run the playbook
+
+Skip the guesswork with 4,000+ ready-to-use playbooks: who tried it, on what product, and what came of it. Your agent picks the ones that fit your product, tells you what to test first, and can make the change for you.
+
+> **Ask:** I want more people to start a trial. What should I change?
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/demo-apply-still.webp">
+    <img src="https://raw.githubusercontent.com/quietwinners/quietwinners/media/demo-apply.webp" alt="Demo: the agent picks two playbooks for a paywall, applies them, and shows the updated page">
   </picture>
 </p>
 
