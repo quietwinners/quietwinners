@@ -166,7 +166,7 @@ export function PlaybookDetailBody({
   const section = (kind: string, heading: string, children: ReactNode) => (
     <section className="qw-pb-section" data-section-kind={kind}>
       <SectionTag className="qw-pb-h2">{heading}</SectionTag>
-      {children}
+      <div className="qw-pb-section-body">{children}</div>
     </section>
   );
 
@@ -423,11 +423,21 @@ export function PlaybookDetailBody({
   const lead = plainPlaybookText(asTrimmedText(playbook.summary));
   const updated = asTrimmedText(updatedAt) || asTrimmedText(playbook.updatedAt);
   const risingSites = playbook.risingSitesCount ?? 0;
+  const customTags = asTextList(playbook.customTags);
+  const hasMarks = Boolean(playbook.isSample || risingSites > 0 || tags.length || customTags.length);
+  const hasInlineSlots = Boolean(
+    actionBridgeSlot || statusSelectorSlot || (hideTopLine && headerActionsSlot),
+  );
 
   return (
     <div className={joinClasses("qw-ui qw-playbook qw-playbook--detail", className)}>
       <CiteScope as="div" className="qw-pb-cite-scope">
-        <article className="qw-pb-article" data-entry-kind={isClaim ? "claim_check" : "tactic"}>
+        {/* The main category goes on the whole page, so a host that colors categories can color the page by it */}
+        <article
+          className="qw-pb-article"
+          data-entry-kind={isClaim ? "claim_check" : "tactic"}
+          data-tag-group={tags[0]?.groupId ?? undefined}
+        >
           {showTopBar ? (
             <div className="qw-pb-top-line">
               <div className="qw-pb-top-left">
@@ -448,36 +458,39 @@ export function PlaybookDetailBody({
           ) : null}
 
           <header className="qw-pb-overview">
-            <div className="qw-pb-meta-line">
-              <div className="qw-pb-meta-left">
-                {playbook.isSample ? (
-                  <span className="qw-pb-sample-badge" data-sample="true">
-                    {t("workspace.playbooks.freeSample")}
-                  </span>
-                ) : null}
-                {risingSites > 0 ? (
-                  <span className="qw-pb-rising-badge" data-rising-sites={risingSites}>
-                    {t("workspace.playbooks.risingSites", { count: risingSites })}
-                  </span>
-                ) : null}
-                <TagPills tags={tags} customTags={asTextList(playbook.customTags)} />
-              </div>
-              {updated ? (
-                <span className="qw-pb-ver-meta">
-                  {t("workspace.playbooks.updatedOn", { date: formatters.formatDate(updated) })}
-                </span>
-              ) : null}
-            </div>
             <TitleTag className="qw-pb-detail-title">{playbook.title}</TitleTag>
-            {lead ? <p className="qw-pb-lead">{lead}</p> : null}
-            <FactGrid items={facts} kind={isClaim ? "claim" : "at-a-glance"} rows />
-            {actionBridgeSlot || statusSelectorSlot || (hideTopLine && headerActionsSlot) ? (
-              <div className="qw-pb-inline-slots">
-                {actionBridgeSlot}
-                {statusSelectorSlot}
-                {hideTopLine ? headerActionsSlot : null}
+            {hasMarks || updated || hasInlineSlots ? (
+              <div className="qw-pb-meta-line">
+                {hasMarks ? (
+                  <div className="qw-pb-meta-left">
+                    {playbook.isSample ? (
+                      <span className="qw-pb-sample-badge" data-sample="true">
+                        {t("workspace.playbooks.freeSample")}
+                      </span>
+                    ) : null}
+                    {risingSites > 0 ? (
+                      <span className="qw-pb-rising-badge" data-rising-sites={risingSites}>
+                        {t("workspace.playbooks.risingSites", { count: risingSites })}
+                      </span>
+                    ) : null}
+                    <TagPills tags={tags} customTags={customTags} />
+                  </div>
+                ) : null}
+                {updated ? (
+                  <span className="qw-pb-ver-meta">
+                    {t("workspace.playbooks.updatedOn", { date: formatters.formatDate(updated) })}
+                  </span>
+                ) : null}
+                {hasInlineSlots ? (
+                  <div className="qw-pb-inline-slots">
+                    {actionBridgeSlot}
+                    {statusSelectorSlot}
+                    {hideTopLine ? headerActionsSlot : null}
+                  </div>
+                ) : null}
               </div>
             ) : null}
+            {lead ? <p className="qw-pb-lead">{lead}</p> : null}
           </header>
 
           {status === "superseded" ? (
@@ -496,6 +509,13 @@ export function PlaybookDetailBody({
               </div>
             </div>
           ) : null}
+
+          <FactGrid
+            items={facts}
+            kind={isClaim ? "claim" : "at-a-glance"}
+            rows
+            className="qw-pb-glance"
+          />
 
           {accessNoticeSlot ? <div className="qw-access-notice">{accessNoticeSlot}</div> : null}
           {sidebarExtraSlot ? (
@@ -713,7 +733,9 @@ export function PlaybookDetailBody({
                     "related",
                     t("workspace.playbooks.relatedHeading"),
                     <>
-                      {related.length > 0 ? <RelatedPlaybooks items={related} /> : null}
+                      {related.length > 0 ? (
+                        <RelatedPlaybooks key={playbook.slug} items={related} />
+                      ) : null}
                       {relatedNoteSlot}
                     </>,
                   )

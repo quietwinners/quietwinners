@@ -198,6 +198,7 @@ export const ES_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.related.alternative": "Otra forma",
   "workspace.playbooks.related.prerequisite": "Base previa",
   "workspace.playbooks.related.nextStep": "Continuación",
+  "workspace.playbooks.related.showMore": "{count, plural, one {Ver # playbook más} other {Ver # playbooks más}}",
   "workspace.playbooks.notesHeading": "Notas",
   "workspace.playbooks.proof.year": "{year}",
   "workspace.playbooks.proof.years": "{from}–{to}",

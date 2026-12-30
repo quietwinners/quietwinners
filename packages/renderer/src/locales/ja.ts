@@ -199,6 +199,7 @@ export const JA_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.related.alternative": "別の方法",
   "workspace.playbooks.related.prerequisite": "前提",
   "workspace.playbooks.related.nextStep": "次の施策",
+  "workspace.playbooks.related.showMore": "残り{count}件のプレイブックを表示",
   "workspace.playbooks.notesHeading": "メモ",
   "workspace.playbooks.proof.year": "{year}年",
   "workspace.playbooks.proof.years": "{from}〜{to}年",

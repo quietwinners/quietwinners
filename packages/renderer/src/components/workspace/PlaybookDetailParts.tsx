@@ -20,6 +20,7 @@ import {
   ArrowRight,
   ArrowRightLeft,
   Check,
+  ChevronDown,
   Copy,
   CornerDownRight,
   Database,
@@ -81,15 +82,17 @@ export function FactGrid({
   items,
   kind,
   rows = false,
+  className,
 }: {
   items: readonly FactItem[];
   kind: string;
+  className?: string;
   /** One fact per row, name on the left: for facts of very different lengths, which leave a gap side by side. */
   rows?: boolean;
 }) {
   if (items.length === 0) return null;
   return (
-    <PlaybookCitedBlock data-section-kind={kind}>
+    <PlaybookCitedBlock className={className} data-section-kind={kind}>
       <dl className={joinClasses("qw-pb-facts", rows && "qw-pb-facts--rows")}>
         {items.map((item) => (
           <div key={item.key} data-fact={item.key}>
@@ -880,11 +883,25 @@ const RELATION_KINDS: Record<PlaybookLinkRelation, { label: string; Icon: Lucide
   next_step: { label: "workspace.playbooks.related.nextStep", Icon: CornerDownRight },
 };
 
+/** How many related playbooks show before the reader asks for the rest. */
+const RELATED_FIRST = 4;
+
 export function RelatedPlaybooks({ items }: { items: readonly RelatedPlaybook[] }) {
   const { t } = useRendererContext();
-  return (
-    <ul className="qw-pb-related">
-      {items.map((item) => {
+  const [unfolded, setUnfolded] = useState(false);
+  const list = useRef<HTMLUListElement>(null);
+  // A single one left over is shown as well: a button in its place would take about the same room.
+  const rest = items.length > RELATED_FIRST + 1 ? items.length - RELATED_FIRST : 0;
+  const shown = rest > 0 && !unfolded ? items.slice(0, RELATED_FIRST) : items;
+
+  // The button is gone once pressed, so the keyboard goes on from the first playbook it brought up.
+  useEffect(() => {
+    if (unfolded) list.current?.children[RELATED_FIRST]?.querySelector("a")?.focus({ preventScroll: true });
+  }, [unfolded]);
+
+  const cards = (
+    <ul ref={list} className="qw-pb-related">
+      {shown.map((item) => {
         const kind = item.relation ? RELATION_KINDS[item.relation] : undefined;
         // What a playbook is to this one takes a sentence. Where nothing says it, the summary stands in.
         const why = kind ? item.why : "";
@@ -915,6 +932,17 @@ export function RelatedPlaybooks({ items }: { items: readonly RelatedPlaybook[] 
         );
       })}
     </ul>
+  );
+  return (
+    <>
+      {cards}
+      {rest > 0 && !unfolded ? (
+        <button type="button" className="qw-pb-related-more" onClick={() => setUnfolded(true)}>
+          {t("workspace.playbooks.related.showMore", { count: rest })}
+          <ChevronDown size={15} aria-hidden="true" />
+        </button>
+      ) : null}
+    </>
   );
 }
 

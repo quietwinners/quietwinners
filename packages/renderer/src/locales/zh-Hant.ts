@@ -198,6 +198,7 @@ export const ZH_HANT_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.related.alternative": "其他解法",
   "workspace.playbooks.related.prerequisite": "前置基礎",
   "workspace.playbooks.related.nextStep": "後續延伸",
+  "workspace.playbooks.related.showMore": "展開其餘 {count} 則打法",
   "workspace.playbooks.notesHeading": "備註",
   "workspace.playbooks.proof.year": "{year} 年",
   "workspace.playbooks.proof.years": "{from}–{to} 年",

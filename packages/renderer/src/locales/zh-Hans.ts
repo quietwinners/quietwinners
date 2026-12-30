@@ -198,6 +198,7 @@ export const ZH_HANS_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.related.alternative": "其他解法",
   "workspace.playbooks.related.prerequisite": "前置基础",
   "workspace.playbooks.related.nextStep": "后续延伸",
+  "workspace.playbooks.related.showMore": "展开其余 {count} 条打法",
   "workspace.playbooks.notesHeading": "备注",
   "workspace.playbooks.proof.year": "{year} 年",
   "workspace.playbooks.proof.years": "{from}–{to} 年",

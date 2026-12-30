@@ -198,6 +198,7 @@ export const KO_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.related.alternative": "다른 방법",
   "workspace.playbooks.related.prerequisite": "선행 단계",
   "workspace.playbooks.related.nextStep": "후속 단계",
+  "workspace.playbooks.related.showMore": "플레이북 {count}개 더 보기",
   "workspace.playbooks.notesHeading": "메모",
   "workspace.playbooks.proof.year": "{year}년",
   "workspace.playbooks.proof.years": "{from}~{to}년",

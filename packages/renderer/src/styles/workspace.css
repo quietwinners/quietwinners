@@ -1743,10 +1743,17 @@
   color: var(--qw-ink, #171a24);
 }
 
+/* The single playbook page keeps to two left edges: names of sections and facts on the first, everything
+   to read on the second. The names stay in view while their section scrolls by. Rank comes from size,
+   weight and space. A host that colors categories sets --qw-pb-accent and --qw-pb-accent-line by the
+   data-tag-group of the article; the step numbers take them. */
+.qw-ui .qw-pb-article {
+  --qw-pb-rail: 124px;
+  --qw-pb-rail-gap: 20px;
+}
+
 .qw-ui .qw-pb-overview {
-  padding: 24px 28px 28px;
-  border-radius: 16px;
-  background: var(--qw-stage, #f7f8fa);
+  padding-bottom: 32px;
 }
 
 .qw-ui .qw-pb-meta-line {
@@ -1755,11 +1762,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
-  margin-bottom: 14px;
+  margin-top: 14px;
 }
 
+/* However many there are, they wrap on the left and the version keeps the right */
 .qw-ui .qw-pb-meta-left {
-  display: inline-flex;
+  display: flex;
+  flex: 1 1 0;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
@@ -1783,10 +1792,10 @@
 }
 
 .qw-ui .qw-pb-lead {
-  margin: 12px 0 0;
-  font-size: 16px;
-  line-height: 1.72;
-  color: var(--qw-ink-secondary, #4c5261);
+  margin: 20px 0 0;
+  font-size: 16.5px;
+  line-height: 1.78;
+  color: var(--qw-ink, #171a24);
 }
 
 .qw-ui .qw-pb-facts {
@@ -1812,8 +1821,8 @@
 
 /* One fact per row: names line up on the left, however long each one runs */
 .qw-ui .qw-pb-facts--rows {
-  grid-template-columns: fit-content(11rem) minmax(0, 1fr);
-  gap: 10px 24px;
+  grid-template-columns: var(--qw-pb-rail, 124px) minmax(0, 1fr);
+  gap: 14px var(--qw-pb-rail-gap, 20px);
   align-items: baseline;
 }
 
@@ -1840,10 +1849,36 @@
   color: var(--qw-ink-muted, #646975);
 }
 
-.qw-ui .qw-pb-overview .qw-pb-facts {
-  margin-top: 22px;
-  padding-top: 20px;
-  border-top: 1px solid var(--qw-border-strong, #dde1ea);
+.qw-ui .qw-pb-glance {
+  padding: 22px 0 24px;
+  border-top: 1px solid var(--qw-border, #e9ecf2);
+}
+
+.qw-ui .qw-pb-glance dt {
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.qw-ui .qw-pb-glance dd {
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: var(--qw-ink-secondary, #4c5261);
+}
+
+.qw-ui .qw-pb-glance .qw-pb-proof[data-proof="proven"] {
+  color: var(--qw-ink, #171a24);
+}
+
+/* On a page about a belief, what holds instead is the point; the belief itself must not read as advice */
+.qw-ui .qw-pb-glance [data-fact="reality"] dt {
+  font-weight: 620;
+  color: var(--qw-ink, #171a24);
+}
+
+.qw-ui .qw-pb-glance [data-fact="reality"] dd {
+  font-size: 15.5px;
+  line-height: 1.76;
+  color: var(--qw-ink, #171a24);
 }
 
 .qw-ui .qw-pb-inline-slots {
@@ -1851,7 +1886,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 10px;
-  margin-top: 20px;
+  max-width: 100%;
 }
 
 .qw-ui .qw-pb-extra-slot {
@@ -1870,20 +1905,52 @@
   margin-top: 5px;
 }
 
-/* One heading size, one text size, one gap between sections */
+/* One heading size, one text size, one line between sections */
 
 .qw-ui .qw-pb-section {
-  margin-top: 40px;
+  display: grid;
+  grid-template-columns: var(--qw-pb-rail, 124px) minmax(0, 1fr);
+  column-gap: var(--qw-pb-rail-gap, 20px);
+  padding: 30px 0 34px;
+  border-top: 1px solid var(--qw-border, #e9ecf2);
   scroll-margin-top: 68px;
 }
 
+/* A body with no name to put beside it takes the whole width */
+.qw-ui .qw-pb-section > :only-child {
+  grid-column: 1 / -1;
+}
+
+.qw-ui .qw-pb-section-body {
+  min-width: 0;
+}
+
+/* A table belongs to the cases above it: its caption is a line over the table, not a section of its own */
+.qw-ui .qw-pb-section[data-section-kind="comparison"] {
+  display: block;
+  margin: -6px 0 0 calc(var(--qw-pb-rail, 124px) + var(--qw-pb-rail-gap, 20px));
+  padding-top: 0;
+  border-top: 0;
+}
+
 .qw-ui .qw-pb-h2 {
-  margin: 0 0 12px;
-  font-size: 19px;
+  position: sticky;
+  top: 24px;
+  align-self: start;
+  margin: 0;
+  font-size: 16.5px;
   font-weight: 680;
-  letter-spacing: -0.02em;
-  line-height: 1.35;
+  letter-spacing: -0.01em;
+  line-height: 26px;
   color: var(--qw-ink, #171a24);
+}
+
+.qw-ui .qw-pb-section[data-section-kind="comparison"] > .qw-pb-h2 {
+  position: static;
+  margin-bottom: 4px;
+  font-size: 15px;
+  font-weight: 620;
+  line-height: 1.55;
 }
 
 .qw-ui .qw-pb-text,
@@ -1894,13 +1961,13 @@
 
 .qw-ui .qw-pb-text {
   margin: 0;
-  font-size: 15px;
-  line-height: 1.75;
+  font-size: 15.5px;
+  line-height: 1.76;
   color: var(--qw-ink-body, #272b36);
 }
 
 .qw-ui .qw-pb-text + .qw-pb-text {
-  margin-top: 6px;
+  margin-top: 10px;
 }
 
 .qw-ui .qw-pb-text > strong:first-child {
@@ -1939,6 +2006,7 @@
 .qw-ui .qw-pb-link:focus-visible,
 .qw-ui .qw-pb-back-link:focus-visible,
 .qw-ui .qw-pb-related-card:focus-visible,
+.qw-ui .qw-pb-related-more:focus-visible,
 .qw-ui .qw-pb-case-name:focus-visible,
 .qw-ui .qw-pb-source-title a:focus-visible,
 .qw-ui .qw-cite-pill:focus-visible,
@@ -1999,13 +2067,12 @@
   color: var(--qw-ink-faint, #959bad);
 }
 
+/* What came of it heads the case; who it was is the line above, in the same size whether or not there is a result */
 .qw-ui .qw-pb-case-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 2px 16px;
-  margin: 0 0 2px;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 0 0 5px;
   line-height: 26px;
 }
 
@@ -2026,16 +2093,17 @@
 }
 
 .qw-ui .qw-pb-case-caveat {
-  margin-top: 4px;
+  margin-top: 6px;
   font-size: 14px;
-  color: var(--qw-ink-secondary, #4c5261);
+  line-height: 1.7;
+  color: var(--qw-ink-muted, #646975);
 }
 
 .qw-ui .qw-pb-case-data-sources {
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  margin: 6px 0 0;
+  margin: 9px 0 0;
   font-size: 12.5px;
   line-height: 1.5;
   color: var(--qw-ink-muted, #646975);
@@ -2145,10 +2213,9 @@
   white-space: pre-line;
 }
 
-.qw-ui .qw-pb-case-name,
-.qw-ui .qw-pb-step-title {
-  font-size: 15.5px;
-  font-weight: 620;
+.qw-ui .qw-pb-case-name {
+  font-size: 14px;
+  font-weight: 600;
   line-height: 26px;
   color: var(--qw-ink, #171a24);
   text-decoration: none;
@@ -2159,13 +2226,24 @@
 }
 
 .qw-ui .qw-pb-case-metric {
-  font-size: 14px;
-  color: var(--qw-ink-secondary, #4c5261);
-  font-variant-numeric: tabular-nums;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  line-height: 1.55;
+  color: var(--qw-ink, #171a24);
+  font-variant-numeric: lining-nums;
+}
+
+.qw-ui [data-section-kind="proof"] > .qw-pb-item-row-marked + .qw-pb-item-row-marked {
+  margin-top: 30px;
 }
 
 .qw-ui .qw-pb-step-title {
-  margin: 0 0 2px;
+  margin: 0 0 3px;
+  font-size: 16.5px;
+  font-weight: 650;
+  line-height: 26px;
+  color: var(--qw-ink, #171a24);
 }
 
 /* A numbered list keeps its own 18px below a paragraph; a single step sits closer to what it needs */
@@ -2178,10 +2256,10 @@
 }
 
 .qw-ui .qw-pb-steps .qw-pb-marker {
-  font-size: 15.5px;
-  font-weight: 620;
-  color: var(--qw-ink, #171a24);
-  font-variant-numeric: tabular-nums;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--qw-pb-accent, var(--qw-ink, #171a24));
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .qw-ui .qw-pb-steps > .qw-pb-item-row-marked:not(:last-child)::before {
@@ -2191,7 +2269,7 @@
   bottom: -20px;
   left: 10px;
   width: 1px;
-  background: var(--qw-border-strong, #dde1ea);
+  background: var(--qw-pb-accent-line, var(--qw-border-strong, #dde1ea));
 }
 
 /* Copyable material is the only box in the body */
@@ -2364,15 +2442,28 @@
   color: var(--qw-ink-muted, #646975);
 }
 
-/* Closing part */
+/* Closing part: what to read next, on a ground of its own under the page */
 
 .qw-ui .qw-pb-closing {
-  margin-top: 44px;
-  border-top: 1px solid var(--qw-border-strong, #dde1ea);
+  margin-top: 20px;
+  padding: 34px 28px 40px;
+  border-radius: 16px;
+  background: var(--qw-stage, #f7f8fa);
 }
 
 .qw-ui .qw-pb-closing .qw-pb-section {
-  margin-top: 32px;
+  display: block;
+  padding: 0;
+  border-top: 0;
+}
+
+.qw-ui .qw-pb-closing .qw-pb-section + .qw-pb-section {
+  margin-top: 38px;
+}
+
+.qw-ui .qw-pb-closing .qw-pb-h2 {
+  position: static;
+  margin-bottom: 14px;
 }
 
 .qw-ui .qw-pb-related {
@@ -2391,6 +2482,7 @@
   padding: 16px 18px 18px;
   border: 1px solid var(--qw-border-strong, #dde1ea);
   border-radius: 14px;
+  background: var(--qw-surface, #ffffff);
   color: inherit;
   text-decoration: none;
   transition: border-color 140ms ease, background-color 140ms ease;
@@ -2484,6 +2576,40 @@
   -webkit-line-clamp: 2;
 }
 
+.qw-ui .qw-pb-related-more {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  margin: 18px auto 0;
+  padding: 0 14px 0 18px;
+  border: 1px solid var(--qw-border-strong, #dde1ea);
+  border-radius: 999px;
+  background: var(--qw-surface, #ffffff);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--qw-ink-secondary, #4c5261);
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease;
+}
+
+.qw-ui .qw-pb-related-more svg {
+  color: var(--qw-ink-muted, #646975);
+  transition: transform 140ms ease;
+}
+
+.qw-ui .qw-pb-related-more:hover {
+  border-color: var(--qw-cta, #4b379b);
+  color: var(--qw-link, #4b379b);
+}
+
+.qw-ui .qw-pb-related-more:hover svg {
+  color: inherit;
+  transform: translateY(2px);
+}
+
 .qw-ui .qw-pb-sources > .qw-pb-item-row-marked + .qw-pb-item-row-marked {
   margin-top: 14px;
 }
@@ -2494,7 +2620,7 @@
 }
 
 .qw-ui .qw-pb-source-title {
-  font-size: 15px;
+  font-size: 14.5px;
   line-height: 26px;
   color: var(--qw-ink, #171a24);
 }
@@ -3780,12 +3906,35 @@
   }
 }
 
-@media (max-width: 559.98px) {
-  .qw-ui .qw-pb-meta-line {
-    flex-wrap: wrap;
+@media (max-width: 639.98px) {
+  /* No room beside the text: each name goes above its section or fact, and the version below the topics. */
+  .qw-ui .qw-pb-section {
+    display: block;
+    padding: 26px 0 30px;
   }
 
-  /* No room beside the text: each name goes above its fact. */
+  .qw-ui .qw-pb-h2 {
+    position: static;
+    margin-bottom: 12px;
+    font-size: 19px;
+  }
+
+  .qw-ui .qw-pb-section[data-section-kind="comparison"] {
+    margin-left: 0;
+  }
+
+  .qw-ui .qw-pb-meta-left {
+    flex: 0 1 auto;
+  }
+
+  .qw-ui .qw-pb-case-metric {
+    font-size: 16.5px;
+  }
+
+  .qw-ui .qw-pb-closing {
+    padding: 28px 18px 32px;
+  }
+
   .qw-ui .qw-pb-facts--rows {
     grid-template-columns: minmax(0, 1fr);
     gap: 14px;
@@ -3850,10 +3999,6 @@
   .qw-ui .qw-pb-item-actions {
     justify-content: flex-start;
     padding: 0 4px 12px;
-  }
-
-  .qw-ui .qw-pb-overview {
-    padding: 18px 18px 20px;
   }
 
   .qw-ui .qw-timeline-obs-line {

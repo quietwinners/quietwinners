@@ -599,7 +599,10 @@ test("PlaybookCardView draws a tactic as overview, body and closing, with materi
     'class="qw-pb-top-line"',
     'class="qw-pb-overview"',
     "Single-Purpose Free Tool Pages</h1>",
+    'class="qw-pb-meta-line"',
     'class="qw-pb-lead"',
+    "</header>",
+    'class="qw-pb-glance"',
     'data-fact="best-for"',
     'data-fact="skip-if"',
     'data-fact="time"',
@@ -975,6 +978,12 @@ test("other playbooks come at the end, in one list, each with what it is to this
   assertOrder(plain, ['data-section-kind="related"', "Title of pb_other", "Summary of pb_other"]);
   assert.equal(plain.includes("qw-pb-related-kind"), false);
   assert.equal(page([]).includes('data-section-kind="related"'), false);
+
+  // A long list starts with four and a button for the rest; five show whole
+  const many = page(Array.from({ length: 7 }, (_, index) => ({ id: `pb_n${index}`, why: "" })));
+  assert.equal(many.match(/class="qw-pb-related-card"/g).length, 4);
+  assert.match(visibleText(many), /Show 3 more playbooks/);
+  assert.equal(html.includes("qw-pb-related-more"), false);
 
   const keys = ["related.eitherOr", "related.alternative", "related.prerequisite", "related.nextStep", "howTo.prerequisites"];
   for (const [locale, messages] of Object.entries(RENDERER_LOCALES)) {
