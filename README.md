@@ -56,6 +56,7 @@ Teardowns and saved playbooks need an agent that can load skills, such as Claude
 | Leaderboard and official reports | Yes | No |
 | Founder playbook library | Yes | No |
 | Traffic, search, and ad data | Credits | Your own API keys |
+| Revenue and growth engine estimates | Credits | No |
 | Account | Free to start, paid plans for more | Not needed |
 
 On the cloud, your agent shows the price and waits for your OK before it spends credits on a teardown.
