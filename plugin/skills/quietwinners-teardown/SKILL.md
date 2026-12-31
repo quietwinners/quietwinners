@@ -7,7 +7,7 @@ description: Tear down any website with Quiet Winners data and methods to explai
 
 Explain how one website makes money and grows, backed by evidence. Findings stay in private **Site Research** and can be reused; `mode` plans also save a private report to **My reports**.
 
-The tools come from the Quiet Winners MCP server (`quietwinners`). If you have none of them, wait 10 seconds and look again, since some clients connect in the background. Still none means it is not connected: say so, point to the setup guides under `install/` in `quietwinners/quietwinners`, and do not tear the site down from memory or web search instead.
+The tools come from the Quiet Winners MCP server (`quietwinners`). If you have none of them, wait 10 seconds and look again: tools can load a few seconds after a session starts. Still none means it is not installed, or this app is not signed in: say so, point to https://quietwinners.com/mcp/install.md, and do not tear the site down from memory or web search instead.
 
 Tool descriptions, `next` hints, and error messages explain how each call works and what each code means. Follow them; this file covers what they leave out. A **research item** is one thing to find out about a site, with an id such as `traffic.visits`; the fields call it `question`.
 
