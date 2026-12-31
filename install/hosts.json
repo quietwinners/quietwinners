@@ -217,10 +217,17 @@
       ],
       "sign_in": [
         {
-          "text": "Sign in once; add --no-browser if the machine has no browser. In a Codex session you can also run /mcp login {{server_name}}.",
+          "text": "In the CLI or the IDE extension, sign in once; add --no-browser if the machine has no browser. In a Codex session you can also run /mcp login {{server_name}}.",
           "lang": "bash",
           "code": [
             "codex mcp login {{server_name}}"
+          ]
+        },
+        {
+          "text": "For the ChatGPT desktop app, sign in separately: in the app, open Settings, then MCP servers, and choose Authenticate next to {{server_name}}. From a shell, run this instead:",
+          "lang": "bash",
+          "code": [
+            "codex mcp login --enable secret_auth_storage {{server_name}}"
           ]
         }
       ],

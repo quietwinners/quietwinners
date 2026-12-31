@@ -34,10 +34,16 @@ codex mcp add quietwinners --url https://mcp.quietwinners.com/mcp
 
 ## Sign in
 
-Sign in once; add --no-browser if the machine has no browser. In a Codex session you can also run /mcp login quietwinners.
+In the CLI or the IDE extension, sign in once; add --no-browser if the machine has no browser. In a Codex session you can also run /mcp login quietwinners.
 
 ```bash
 codex mcp login quietwinners
+```
+
+For the ChatGPT desktop app, sign in separately: in the app, open Settings, then MCP servers, and choose Authenticate next to quietwinners. From a shell, run this instead:
+
+```bash
+codex mcp login --enable secret_auth_storage quietwinners
 ```
 
 ## Update
