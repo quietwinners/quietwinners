@@ -19,6 +19,10 @@ export const LIMITS = {
   messageWarn: 240,
   messageHard: 600,
   guide: 1200,
+  // One reply of get_tool_guide, the same line the playbook tools keep to (PLAYBOOK_ANSWER_CHARS in packages/core).
+  toolGuide: 44850,
+  // A parameter of a tool with "listed_depth" says what to send, in a line or two; how to write it well is in the guide.
+  listedParamSentences: 2,
 };
 
 export const TEXT_FILES = {
@@ -59,7 +63,7 @@ export function loadContract(root) {
   const tools = new Map();
   const strayFiles = [];
   for (const file of readdirSync(dir).sort()) {
-    if (!file.endsWith('.json') || ['index.json', 'shared.json', 'messages.json'].includes(file)) continue;
+    if (!file.endsWith('.json') || ['index.json', 'shared.json', 'messages.json', 'guides.json'].includes(file)) continue;
     const name = file.slice(0, -'.json'.length);
     if (!allTools(index).includes(name)) strayFiles.push(file);
     tools.set(name, readJson(join(dir, file)));
@@ -358,12 +362,13 @@ export function paramText(text, tool, path) {
 }
 
 // A parameter whose fields repeat another's says "Same fields as `x`", and its own fields go without
-// wording: they are described once, at `x`. Returns the path there, or null when nothing says so.
+// wording: they are described once, at `x`. "Same fields as `x` on `tool`" points to a parameter of
+// another tool. Returns the path there, after "tool#" for another tool, or null when nothing says so.
 export function describedAt(text, tool, path) {
   for (let at = path.lastIndexOf('.'); at !== -1; at = path.lastIndexOf('.', at - 1)) {
     const parent = path.slice(0, at).replace(/(\[\])+$/, '');
-    const same = /Same fields as `([^`]+)`/.exec(paramText(text, tool, parent).body ?? '');
-    if (same) return `${same[1]}${path.slice(parent.length)}`;
+    const same = /Same fields as `([^`]+)`(?: on `([^`]+)`)?/.exec(paramText(text, tool, parent).body ?? '');
+    if (same) return `${same[2] ? `${same[2]}#` : ''}${same[1]}${path.slice(parent.length)}`;
   }
   return null;
 }
@@ -475,11 +480,16 @@ function composeOutput(src, context, problems, where) {
   });
 }
 
-function withDescriptions(schema, tool, text) {
+// How many levels down a parameter sits: 1 for "content", 3 for "content.proof[].subject".
+export const levelOf = (path) => path.split('.').length;
+
+// A tool may set "listed_depth": below that level its parameters go without wording, and the guide of
+// the tool (tools/guides.json) says what belongs in them.
+function withDescriptions(schema, tool, text, depth = Infinity) {
   const out = clone(schema);
   for (const path of propertyPaths(out)) {
     const node = nodeAt(out, path);
-    if (!node) continue;
+    if (!node || levelOf(path) > depth) continue;
     const t = paramText(text, tool, path);
     if (isPlaceholder(t.body) && describedAt(text, tool, path)) continue;
     const desc = wording(t.body);
@@ -490,6 +500,22 @@ function withDescriptions(schema, tool, text) {
     Object.assign(node, { description: desc, ...rest });
   }
   return out;
+}
+
+// The parameters of a tool with "listed_depth" as a server lists them: every field with its type, its
+// values and which ones are required, and wording down to that depth. Lengths, patterns and counts stay
+// out, since the server checks calls against the full schema and says what is wrong. The fields
+// themselves stay in at every depth: some hosts refuse an object that names none.
+function listedInput(schema) {
+  const listed = (node) => {
+    const out = {};
+    for (const key of ['description', 'type', 'enum']) if (node[key] !== undefined) out[key] = clone(node[key]);
+    if (node.properties) out.properties = Object.fromEntries(Object.entries(node.properties).map(([name, child]) => [name, listed(child)]));
+    if (node.required?.length) out.required = [...node.required];
+    if (node.items) out.items = listed(node.items);
+    return out;
+  };
+  return { ...listed(schema), additionalProperties: false };
 }
 
 // The error, notice and next-step codes the given tools can send, in the order of tools/messages.json.
@@ -532,7 +558,7 @@ export function buildContract(c, { tools: toolNames = c.index.tools } = {}) {
     // so a field holding them is generated from the one list the tool declares.
     const toolCtx = src.item_errors ? { ...ctx, contractLists: { ...contractLists, item_errors: src.item_errors } } : ctx;
     let input = applyMarkers(resolveRefs(clone(src.input), c.shared.$defs, problems, where), toolCtx, problems, where);
-    input = withDescriptions(input, name, c.text);
+    input = withDescriptions(input, name, c.text, src.listed_depth);
     const outputSchema = composeOutput(src, toolCtx, problems, where);
     const title = wording(sectionBody(doc, 'Title'));
     const localDescription = sectionBody(doc, 'Local description');
@@ -567,6 +593,8 @@ export function buildContract(c, { tools: toolNames = c.index.tools } = {}) {
         // Fields holding a page or a chapter: their text follows the object as it is, one line per line,
         // instead of standing in it as a single line of escaped JSON.
         ...(src.text_after ? { text_after: src.text_after } : {}),
+        // What a server lists as the parameters instead of `definition.inputSchema`, which calls are checked against.
+        ...(src.listed_depth ? { listed_input: listedInput(input) } : {}),
         errors: src.errors ?? [],
         ...(src.item_errors ? { item_errors: src.item_errors } : {}),
         ...(src.background_result
@@ -719,6 +747,11 @@ export function renderReference(contract) {
         const node = nodeAt(d.inputSchema, p);
         out(`| \`${p}\` | ${cell(typeOf(node))} | ${required.has(p) ? 'yes' : 'no'} | ${cell(limitsOf(node))} | ${cell(node.description)} |`);
       }
+      if (k.listed_input) {
+        out();
+        const guided = contract.tools.find((t) => t.definition.name === 'get_tool_guide')?.definition.inputSchema.properties.tool.enum.includes(d.name);
+        out(`Servers list these parameters without their limits, and the ones without a description by name, type and values only. What goes in them is in ${guided ? 'the guide of the tool: see [\`get_tool_guide\`](#get_tool_guide)' : 'what the tool itself returns first'}.`);
+      }
     } else {
       out('No parameters.');
     }
@@ -839,7 +872,7 @@ export function scaffoldText(c) {
     if (!src) continue;
     const parsed = c.text.tools.get(name);
     const input = resolveRefs(clone(src.input), c.shared.$defs, [], name);
-    const paths = propertyPaths(input);
+    const paths = propertyPaths(input).filter((p) => levelOf(p) <= (src.listed_depth ?? Infinity));
     const own = parsed.sections.get('Parameters')?.subs ?? new Map();
     const subs = paths.filter((p) => !shared.has(p) || own.has(p)).map((p) => ({ name: p, body: keepSub(parsed, 'Parameters', p) }));
     for (const [p, body] of own) if (!paths.includes(p) && !isPlaceholder(body)) subs.push({ name: p, body });

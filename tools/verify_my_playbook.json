@@ -6,6 +6,7 @@
   "text_only": true,
   "text_after": ["source.content"],
   "always_load": false,
+  "listed_depth": 2,
   "annotations": {
     "readOnlyHint": false,
     "destructiveHint": false,

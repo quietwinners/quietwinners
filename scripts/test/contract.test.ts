@@ -247,7 +247,7 @@ test('save_teardown_report returns spent_credits, and the registry has no learn-
   const contract = json(join(ROOT, 'contract', 'tools.json'));
   assert.equal(contract.interface_version, '1.0.0');
   assert.equal(contract.registry_version, '1.0.0');
-  assert.equal(contract.tools.length, 23);
+  assert.equal(contract.tools.length, 24);
 
   const tools = builtTools();
   const savedSchema = tools.save_teardown_report.outputSchema.oneOf.find((v) => v.properties?.status?.const === 'saved');
@@ -300,7 +300,7 @@ test('creating, updating and verifying a private playbook are tools of their own
   const contract = json(join(ROOT, 'contract', 'tools.json'));
   assert.equal(contract.interface_version, '1.0.0');
   assert.equal(contract.registry_version, '1.0.0');
-  assert.equal(contract.tools.length, 23);
+  assert.equal(contract.tools.length, 24);
 
   const tools = builtTools();
   const byName = Object.fromEntries(contract.tools.map((t) => [t.definition.name, t]));
@@ -427,7 +427,7 @@ test('creating, updating and verifying a private playbook are tools of their own
     'integer',
   );
 
-  // 2. save_my_playbook (create + note + my_notes, no patch; compact size well below 46 KB)
+  // 2. save_my_playbook (create + note + my_notes, no patch)
   assert.equal(byName.save_my_playbook.definition.annotations.readOnlyHint, false);
   assert.equal(byName.save_my_playbook.definition.annotations.destructiveHint, false);
   assert.equal(byName.save_my_playbook.contract.spends_credits, false);
@@ -453,14 +453,11 @@ test('creating, updating and verifying a private playbook are tools of their own
     assert.equal(moved in tools.save_my_playbook.inputSchema.properties, false, `save_my_playbook should not expose ${moved}`);
     assert.equal(moved in tools.update_my_playbook.inputSchema.properties, true, `update_my_playbook missing ${moved}`);
   }
-  const saveMcpSize = Buffer.byteLength(
-    JSON.stringify({
-      name: tools.save_my_playbook.name,
-      description: tools.save_my_playbook.description,
-      parameters: tools.save_my_playbook.inputSchema,
-    }),
-  );
-  assert.ok(saveMcpSize < 35000, `save_my_playbook schema should stay compact (< 35 KB), got ${saveMcpSize} bytes`);
+  // What a client loads before it can call one of these: what goes in each field is in the guide, not here.
+  for (const [name, most] of [['save_my_playbook', 16000], ['update_my_playbook', 29000], ['verify_my_playbook', 19000]]) {
+    const size = Buffer.byteLength(JSON.stringify({ name, description: tools[name].description, parameters: byName[name].contract.listed_input }));
+    assert.ok(size < most, `${name} should stay compact (< ${most} bytes), got ${size}`);
+  }
   assert.ok(!('body_markdown' in tools.save_my_playbook.inputSchema.properties), 'save_my_playbook uses structured content, not raw body_markdown');
   assert.deepEqual(tools.save_my_playbook.inputSchema.properties.content.required, [
     'entry_kind',
@@ -556,7 +553,7 @@ test('creating, updating and verifying a private playbook are tools of their own
     ['team_size', /2 to 5/],
     ['time_to_results', /2 weeks to 3 months/],
   ]) {
-    assert.match(contentProps.conditions.properties[field].description, cutoff, field);
+    assert.match(contentProps.conditions.description, cutoff, field);
     assert.match(rubric.split('\n').find((line) => line.startsWith(`| \`${field}\` |`)), cutoff, field);
   }
   assert.deepEqual(contentProps.conditions.properties.budget.enum, [

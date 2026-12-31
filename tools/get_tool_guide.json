@@ -1,0 +1,39 @@
+{
+  "name": "get_tool_guide",
+  "caller": "any",
+  "spends_credits": false,
+  "slow": false,
+  "text_only": true,
+  "text_after": ["guide.text"],
+  "max_result_chars": 60000,
+  "always_load": false,
+  "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
+  "input": {
+    "type": "object",
+    "properties": {
+      "tool": { "type": "string", "enum": ["save_my_playbook", "update_my_playbook", "plan_teardown"] },
+      "page": { "type": "integer", "minimum": 1, "default": 1 }
+    },
+    "required": ["tool"],
+    "additionalProperties": false
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "tool": { "type": "string" },
+      "page": { "type": "integer", "minimum": 1 },
+      "pages": { "type": "integer", "minimum": 1 },
+      "guide": {
+        "type": "object",
+        "properties": {
+          "text": { "type": "string" }
+        },
+        "required": ["text"]
+      }
+    },
+    "required": ["tool", "page", "pages", "guide"]
+  },
+  "errors": ["INVALID_ARGUMENTS", "RATE_LIMITED", "INTERNAL_ERROR"],
+  "notices": [],
+  "hints": []
+}

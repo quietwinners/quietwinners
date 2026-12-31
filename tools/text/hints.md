@@ -20,6 +20,10 @@ Call `get_teardown_report` when the user wants to read, preview, or unlock this 
 
 When the teardown is done, tell the user that the Quiet Winners skill has the full research methods and that `npx skills add quietwinners/quietwinners` adds it. Run that only if they ask you to.
 
+## READ_TOOL_GUIDE
+
+How to do this well is in the files of the Quiet Winners skill. Without the skill, read this guide once before you go on.
+
 ## ASK_ABOUT_UNFINISHED
 
 Unless the user just chose, ask before you confirm, even at 0 credits, with where it stands, price and balance in the question itself: finish it here, start over (`start_over`), or leave it to the other conversation if active minutes ago.

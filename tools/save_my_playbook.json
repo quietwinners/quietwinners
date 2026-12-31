@@ -4,6 +4,7 @@
   "spends_credits": false,
   "slow": false,
   "always_load": false,
+  "listed_depth": 2,
   "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
   "input": {
     "type": "object",
@@ -234,5 +235,5 @@
     "INTERNAL_ERROR"
   ],
   "notices": [],
-  "hints": ["SHARE_LINK", "VERIFY_PLAYBOOK", "INSPECT_PRIVATE_PLAYBOOKS", "ALIGN_WITH_OFFICIAL"]
+  "hints": ["SHARE_LINK", "VERIFY_PLAYBOOK", "READ_TOOL_GUIDE", "INSPECT_PRIVATE_PLAYBOOKS", "ALIGN_WITH_OFFICIAL"]
 }

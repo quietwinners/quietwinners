@@ -213,19 +213,37 @@ describe("the skill an agent has", () => {
   const plan = (extra) => call("plan_teardown", { site: "acme.example", mode: "quick", host_capabilities: { browser: false, subagents: false }, ...extra });
   const codes = ({ value }) => (value.notices ?? []).map((n) => n.code);
 
-  it("is asked for when none is named, with a short guide to go on without it", async () => {
+  it("is asked for when none is named, and the short guide to go on without it is one call away", async () => {
     const out = await plan({});
     assert.ok(codes(out).includes("SKILL_NOT_INSTALLED"));
-    assert.equal(out.value.quick_guide, MCP_CONTRACT.skillGuide);
-    assert.match(out.value.quick_guide, /`get_site_research`/);
+    assert.ok(!("quick_guide" in out.value));
+    const step = out.value.next.find((s) => s.hint === "READ_TOOL_GUIDE");
+    assert.equal(step.tool, "get_tool_guide");
+    const guide = await runtime.dispatch(step.tool, step.args);
+    assert.ok(guide.value.guide.text.includes(MCP_CONTRACT.skillGuide));
+    assert.match(guide.value.guide.text, /`get_site_research`/);
   });
 
   it("is called out of date when it is older than the tools expect, and left alone otherwise", async () => {
     const old = await plan({ skill_version: "0.0.9" });
     assert.ok(codes(old).includes("SKILL_OUTDATED"));
-    assert.ok(!("quick_guide" in old.value));
+    assert.ok(!(old.value.next ?? []).some((s) => s.hint === "READ_TOOL_GUIDE"));
     const current = await plan({ skill_version: MCP_CONTRACT.minSkillVersion });
     assert.deepEqual(codes(current).filter((code) => code.startsWith("SKILL_")), []);
+  });
+});
+
+describe("a playbook turned down for what it says", () => {
+  it("names the field, as before, and where to read how", async () => {
+    const save = (args) => call("save_my_playbook", { action: "create", title: "Put a calculator first", summary: "Put a calculator first.", ...args });
+    const out = await save({ content: { ...draft([]), knowledge_status: "proven", tags: ["free_tools"] } });
+    assert.equal(out.error.code, "PLAYBOOK_VALIDATION_FAILED");
+    assert.ok(out.error.data.issues.some((issue) => issue.path.startsWith("content.")));
+    assert.deepEqual(out.error.next.map((s) => [s.tool, s.args]), [["get_tool_guide", { tool: "save_my_playbook" }]]);
+    // An argument of the wrong shape is told by its field alone
+    const shape = await save({ content: draft([{ subject: "Example Calc", outcome: "great", takeaway: "It grew." }]) });
+    assert.match(field(shape, "content.proof[0].outcome"), /positive/);
+    assert.equal(shape.error.next, undefined);
   });
 });
 

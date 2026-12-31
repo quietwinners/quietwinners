@@ -30,7 +30,8 @@
     "verify_my_playbook",
     "get_my_projects",
     "save_my_project",
-    "query_site_data"
+    "query_site_data",
+    "get_tool_guide"
   ],
   "unreleased": [
     "request_hosted_teardown",

@@ -830,25 +830,27 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
       verified_at: { verified_at: undefined },
       date_note: { published_at: null },
     };
-    const said = (tool, field) => {
-      const prefix = tool === "verify_my_playbook" ? "patch.append_sources[]." : "content.sources[].";
+    // Each tool says so on the list itself, and the rubric what goes in each detail.
+    const said = (tool) => {
+      const path = tool === "save_my_playbook" ? "content.sources" : "patch.append_sources";
       const text = readFileSync(resolve(REPO_ROOT, `tools/text/${tool}.md`), "utf8");
-      return text.split(`\n### ${prefix}${field}\n\n`)[1]?.split("\n")[0] ?? "";
+      return text.split(`\n### ${path}\n\n`)[1]?.split("\n")[0] ?? "";
     };
-    for (const [field, over] of Object.entries(missing)) {
-      assert.deepEqual(sentBackFor(over), [field]);
-      for (const tool of ["save_my_playbook", "update_my_playbook", "verify_my_playbook"]) assert.match(said(tool, field), /^Required\b/, `${tool} ${field}`);
+    for (const over of Object.values(missing)) assert.equal(sentBackFor(over).length, 1);
+    for (const [field, over] of Object.entries(missing)) assert.deepEqual(sentBackFor(over), [field]);
+    for (const tool of ["save_my_playbook", "update_my_playbook", "verify_my_playbook"]) {
+      assert.match(said(tool), /`author`.*`publisher` and `verified_at` \(the YYYY-MM-DD day you read it\) are required/, tool);
+      assert.match(said(tool), /`published_at` needs a `date_note` on what the page says about its date, unless it is a full YYYY-MM-DD date/, tool);
     }
     // A month without a day takes a note as well, and a page nobody signed goes by whoever is behind it.
     assert.deepEqual(sentBackFor({ published_at: "2026-09" }), ["date_note"]);
     assert.deepEqual(sentBackFor({ published_at: "2026-09", date_note: "Dated September 2026, no day given" }), []);
     assert.deepEqual(sentBackFor({ url: null }), ["locator"]);
-    for (const tool of ["save_my_playbook", "update_my_playbook", "verify_my_playbook"]) {
-      assert.match(said(tool, "published_at"), /YYYY-MM or null, either one with a `date_note`/, tool);
-      assert.match(said(tool, "date_note"), /unless `published_at` is a full date/, tool);
-      assert.match(said(tool, "author"), /who signed the page or, when nobody did.*the organization behind it/, tool);
-      assert.match(said(tool, "url"), /null.*`locator`/, tool);
-    }
+    const rubric = readFileSync(resolve(REPO_ROOT, "plugin/skills/quietwinners-playbook/references/playbook-rubric.md"), "utf8");
+    assert.match(rubric, /- `published_at`: `YYYY-MM-DD`\. When the page gives less, `YYYY-MM` or null, either one with a `date_note`/);
+    assert.match(rubric, /- `author`: who signed the page or, when nobody did.*the organization behind it/);
+    assert.match(rubric, /- `url`: the public address, or null with a `locator`/);
+    assert.match(said("verify_my_playbook"), /whoever signed the page or, when nobody did, the organization behind it/);
     // The user's own notes go without: the server fills these in.
     for (const origin of ["first_party_internal", "synthesis"])
       assert.deepEqual(sentBackFor({ origin, author: undefined, publisher: undefined, verified_at: undefined, published_at: null, url: null }), []);
@@ -887,10 +889,10 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     assert.match(report.trimEnd(), /then ask with your choice tool which ones to save\."$/);
     assert.match(read("plugin/agents/writer.md"), /each with its three cells on a line of its own/);
 
-    for (const tool of ["save_my_playbook", "update_my_playbook", "verify_my_playbook"]) {
-      const metric = read(`tools/text/${tool}.md`).split(/\n(?=### )/).find((part) => /^### \S*proof\[\]\.metric\n/.test(part));
-      assert.match(metric ?? "", /Without one, leave it out; never write `Not measured`\./, tool);
-    }
+    assert.match(bar, /`metric` is a result of this tactic, never overall site traffic; without one, leave it out/);
+    assert.match(bar, /\*\*Metric:\*\* `Not measured` \| .*no `metric` \|/);
+    for (const text of [read("plugin/skills/quietwinners-playbook/references/reviewer-brief.md"), PLAYBOOK_REVIEW_CHECKLIST.method.join(" ")])
+      assert.match(text, /A case without a result of this move goes without a `?metric`?, never `?Not measured`?\./);
   });
 
   test("encodes source-URL quote matching, user chat language, and complete official rule conditions in checklist, agent, and skills", () => {
@@ -995,14 +997,21 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     for (const text of [reviewerBriefMd, reviewerAgentMd]) assert.match(text, /Leave the `origin` of a source as it is unless it is plainly wrong.*never `first_party_internal`, which is the user's own unpublished data\./);
     // A report goes by the name of whoever published it, and what ran across years has both of them.
     for (const text of [promptOf("q2"), reviewerBriefMd]) assert.match(text, /the name alone \(for a report, a survey or a platform's own numbers, whoever published it/);
-    for (const tool of ["save_my_playbook", "update_my_playbook", "verify_my_playbook"]) {
-      const parts = readFileSync(resolve(REPO_ROOT, `tools/text/${tool}.md`), "utf8").split(/\n(?=### )/);
-      const field = (name) => parts.find((part) => new RegExp(`^### \\S*proof\\[\\]\\.${name}\\n`).test(part)) ?? "";
-      assert.match(field("subject"), /whoever published it: `Example Billing`, not `Example Billing app report`/, tool);
-      assert.match(field("when"), /`2021`, `2021-02`.* `2021-2022` when it ran across years.*For a report, the time its numbers cover/s, tool);
-      assert.doesNotMatch(field("product"), /when `subject` is a study or a platform/, tool);
-      assert.match(parts.find((part) => /^### \S*sources\[\]\.origin\n/.test(part)) ?? "", /`first_party_internal` \(the user's own unpublished data.*What stands on a public page is never `first_party_internal`\. Right: `author_claim` for a founder's post.*or `controlled_test` when the post reports one\. Wrong: `first_party_internal`/, tool);
-      assert.match(parts.find((part) => /^### \S*steps\[\]\.caution\n/.test(part)) ?? "", /Only an official rule this step has to follow/, tool);
+    const fieldOf = (name) => rubricMd.split("\n").find((line) => line.startsWith(`| \`proof[].${name}\` |`)) ?? "";
+    assert.match(fieldOf("subject"), /for a report, whoever published it/);
+    assert.match(rubricMd, /A case named `Example Billing subscription app report`.*\*\*Case:\*\* `Example Billing`/);
+    assert.match(fieldOf("when"), /`2021`, `2021-02`.* `2021-2022` when it ran across years/);
+    assert.match(rubricMd, /`when` the time the numbers cover, not the day the report came out/);
+    assert.doesNotMatch(fieldOf("product"), /when `subject` is a study or a platform/);
+    assert.match(rubricMd, /Write `caution` only for an official rule the step has to follow/);
+    // A reviewer has the brief or the checklist, and neither the rubric nor more than a line on each parameter
+    for (const text of [PLAYBOOK_REVIEW_CHECKLIST.method.join(" "), reviewerBriefMd, reviewerAgentMd]) {
+      assert.match(text, /A step's `?caution`? is only an official rule the step has to follow, linked to its source, a trap the source names, or a mistake that causes real loss, and its numbers come from a platform rule or a quote in `?proof`?/);
+      for (const origin of [/`?official_doc`? is a platform's own rules or docs/, /`?observed_external`? something seen live or measured from outside/, /`?synthesis`? deduced from several sources/]) assert.match(text, origin);
+    }
+    for (const text of [promptOf("q2"), reviewerBriefMd]) {
+      assert.match(text, /in a few words such as `?ski tracking app, subscription`?, or `?billing service for subscription apps`? for whoever published a report/);
+      assert.match(text, /for a report, the time its numbers cover/);
     }
     // However old the source, the question is whether a builder can still do it (q5).
     assert.match(promptOf("q5"), /Can a builder still do this today, however old the source\?/i);
@@ -1023,10 +1032,8 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     }
     assert.match(reviewerBriefMd, /Cases with no `site`.*the reviewer opens no website\. Include the subject's own website, not that of the company behind an app, once you have opened it/);
     assert.match(rubricMd, /an app that has none goes without, even when the company that makes it has one[\s\S]*\*\*Case website\*\*[^\n]*`example-studio\.com` for `Example Puzzle`[^\n]*`example-studio\.com` for a case on `Example Studio` itself/);
-    for (const tool of ["save_my_playbook", "update_my_playbook", "verify_my_playbook"]) {
-      const site = readFileSync(resolve(REPO_ROOT, `tools/text/${tool}.md`), "utf8").split(/\n(?=### )/).find((part) => /^### \S*proof\[\]\.site\n/.test(part));
-      assert.match(site ?? "", /exactly what `subject` names.*leave it out.*an app that has none.*even when the company that makes it has one.*Right: example-ski\.com.*Wrong: example-focus\.com, guessed from the name.*or example-studio\.com for `Example Puzzle`, a game that studio makes/is, tool);
-    }
+    assert.match(fieldOf("site"), /exactly what `subject` names.*Leave it out when you cannot tell/);
+    assert.match(rubricMd, /\*\*Case website\*\*[^\n]*`example-focus\.com` for `Example Focus`, guessed from the name[^\n]*`example-ski\.com` for `Example Ski`, the link on its name/);
     // A source the server read only in part is checked like one it could not fetch, for the part that is missing.
     for (const text of [PLAYBOOK_REVIEW_CHECKLIST.method.join(" "), reviewerBriefMd, reviewerAgentMd])
       assert.match(text, /could not be fetched.*detail`? says the server read only the beginning, check what is missing against.*raw source excerpts.*say in the `?note`? what you could not read/);
@@ -1130,11 +1137,12 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     assert.match(rubric, new RegExp(`### Clear on the first read\n[\\s\\S]*${example("Start dunning within a day", "Start dunning \\(")}[\\s\\S]*${example("Sign-ups rose 3% to 5%", "Sign-ups rose from 3% to 5% of visitors")}`));
     assert.match(rubric, /\*\*Clear on the first read\*\*: Would someone from another field have to stop anywhere/);
     // Readers see why a link is there once it has a relation, and get no note between editors
-    for (const tool of ["save_my_playbook", "update_my_playbook", "verify_my_playbook"]) {
-      const why = text(`tools/text/${tool}.md`).split(/\n(?=### )/).find((part) => /^### \S*related\[\]\.why\n/.test(part));
-      assert.match(why ?? "", /`relation`[^.]*readers see it|Readers see it[^.]*`relation`/, tool);
-      assert.match(why, /write it for them[\s\S]*never as a[^.]* note such as `Sibling tactic from the same article`/i, tool);
+    assert.match(text("tools/text/save_my_playbook.md"), /With a `relation`, readers see `why` under the title, so write it for them\./);
+    const q6 = PLAYBOOK_REVIEW_CHECKLIST.questions.find((q) => q.question === "q6").prompt;
+    for (const said of [rubric, brief, q6]) {
+      assert.match(said, /write it for them, never as a note (?:to yourself )?such as `?Sibling tactic from the same article`?/i);
+      assert.match(said, /on an `?either_or`? it says which products should pick that one|on an `?either_or`?, which products should pick that one/i);
+      assert.match(said, /on an `?alternative`?,? how that way differs and when it is the better pick/i);
     }
-    assert.match(rubric, /Write it for them, never as a note to yourself such as `Sibling tactic from the same article`/);
   });
 });

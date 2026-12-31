@@ -23,6 +23,7 @@ import {
   describedAt,
   isPlaceholder,
   keywordPaths,
+  levelOf,
   loadContract,
   propertyPaths,
   registryIds,
@@ -84,6 +85,9 @@ for (const name of listed) {
   if (src.text_after !== undefined && !(src.text_only && Array.isArray(src.text_after) && src.text_after.length)) {
     fail(`${where}: "text_after" is a list of result fields and needs "text_only"`);
   }
+  if (src.listed_depth !== undefined && !(Number.isInteger(src.listed_depth) && src.listed_depth > 0)) {
+    fail(`${where}: "listed_depth" is the number of parameter levels with wording, or left out`);
+  }
   if (src.max_result_chars !== undefined && !(Number.isInteger(src.max_result_chars) && src.max_result_chars > 0 && src.max_result_chars <= LIMITS.resultChars)) {
     fail(`${where}: "max_result_chars" must be an integer up to ${LIMITS.resultChars}`);
   }
@@ -144,7 +148,22 @@ function checkRequired(node, where, rootProps = {}) {
     else if (v && typeof v === 'object') checkRequired(v, where, {});
   }
 }
+// Some hosts refuse a tool whose parameters hold an object that names no field, or a list that does not
+// say what it lists.
+function checkOpenShapes(node, where) {
+  const types = [node.type].flat();
+  if (types.includes('object') && !Object.keys(node.properties ?? {}).length) fail(`${where}: an object that names no field; some clients reject it`);
+  if (types.includes('array') && !node.items?.type) fail(`${where}: a list that does not say what it lists; some clients reject it`);
+  for (const [name, child] of Object.entries(node.properties ?? {})) checkOpenShapes(child, `${where}.${name}`);
+  if (node.items) checkOpenShapes(node.items, `${where}[]`);
+}
 for (const { definition: d, contract: k } of contract.tools) {
+  const listed = k.listed_input ?? d.inputSchema;
+  if (Object.keys(listed.properties ?? {}).length) checkOpenShapes(listed, `${d.name} input`);
+  if (k.listed_input) {
+    const [all, shown] = [d.inputSchema, k.listed_input].map((schema) => propertyPaths(schema).join('\n'));
+    if (all !== shown) fail(`${d.name}: the listed parameters are not the ones calls are checked against`);
+  }
   checkRequired(d.inputSchema, `${d.name} input`);
   checkRequired(d.outputSchema, `${d.name} output`);
   if (k.background_result) checkRequired(k.background_result, `${d.name} background result`);
@@ -363,10 +382,27 @@ for (const { definition: d } of contract.tools) {
   }
   const own = doc.sections.get('Parameters')?.subs ?? new Map();
   for (const p of own.keys()) if (!paths.includes(p)) fail(`${file}: "${p}" is not a parameter of ${name}`);
+  const depth = c.tools.get(name)?.listed_depth;
+  if (depth) {
+    for (const [section, subs] of [['Parameters', own], ['Local parameters', doc.sections.get('Local parameters')?.subs ?? new Map()]]) {
+      for (const [p, body] of subs) {
+        if (levelOf(p) > depth) warn(`${file} ${section}: "${p}" is below level ${depth}, where servers list no wording; say it in the guide of the tool`);
+        else if (sentences(body).length > LIMITS.listedParamSentences) warn(`${file} ${section} ${p}: over ${LIMITS.listedParamSentences} sentences; say how to write it well in the guide of the tool`);
+      }
+    }
+  }
   for (const p of paths) {
+    if (levelOf(p) > (depth ?? Infinity)) continue;
     const ownBody = own.get(p);
     const hasShared = c.text.shared.sections.has(p);
     let elsewhere = ownBody === undefined && !hasShared ? describedAt(c.text, name, p) : null;
+    if (elsewhere?.includes('#')) {
+      const [tool, there] = elsewhere.split('#');
+      if (!paramPaths.get(tool)?.includes(there) || isPlaceholder(c.text.tools.get(tool).sections.get('Parameters')?.subs.get(there))) {
+        fail(`${file}: ${p} is said to repeat ${there} of ${tool}, which has no wording; write it`);
+      }
+      continue;
+    }
     if (elsewhere) {
       // It may repeat a parameter that repeats another in turn; somewhere it has to be written.
       for (let hops = 0; hops < 5 && elsewhere && paths.includes(elsewhere) && !own.has(elsewhere); hops += 1) elsewhere = describedAt(c.text, name, elsewhere);

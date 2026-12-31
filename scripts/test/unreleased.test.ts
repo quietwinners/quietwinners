@@ -40,7 +40,7 @@ function enumValues(node, into = new Set()) {
 
 test('an unreleased tool and the codes only it uses are in nothing a client reads', () => {
   assert.deepEqual(problems, []);
-  assert.equal(index.tools.length, 23);
+  assert.equal(index.tools.length, 24);
   assert.equal(index.unreleased.length, 8);
   assert.deepEqual(contract.tools.map((t) => t.definition.name), index.tools);
   assert.deepEqual(unreleased.tools.map((t) => t.definition.name), index.unreleased);

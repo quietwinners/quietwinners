@@ -112,7 +112,7 @@ const answers = {
 };
 const answersText = `${JSON.stringify(answers, null, 2)}\n`;
 
-const CONTRACT_FILES = ['registry/registry.json', 'contract/tools.json', 'contract/snapshots.json', 'contract/answers.schema.json'];
+const CONTRACT_FILES = ['registry/registry.json', 'contract/tools.json', 'contract/snapshots.json', 'contract/answers.schema.json', 'contract/guides.json'];
 const sha256 = (text) => `sha256:${createHash('sha256').update(text).digest('hex')}`;
 const contentOf = (path) => (path === 'contract/answers.schema.json' ? answersText : existsSync(join(ROOT, path)) ? read(path) : null);
 const missing = CONTRACT_FILES.filter((p) => contentOf(p) === null);

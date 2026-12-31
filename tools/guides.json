@@ -1,0 +1,21 @@
+{
+  "save_my_playbook": {
+    "title": "How to write a Quiet Winners playbook",
+    "parts": [
+      { "file": "plugin/skills/quietwinners-playbook/references/playbook-rubric.md", "from": "## 2. Tactic or claim check?", "second_page": ["## 6. Examples"] },
+      { "file": "plugin/skills/quietwinners-playbook/references/basis-and-fit.md" }
+    ]
+  },
+  "update_my_playbook": {
+    "title": "How to edit a Quiet Winners playbook",
+    "parts": [
+      { "file": "plugin/skills/quietwinners-playbook/references/editing-playbooks.md", "from": "## Evolving a private playbook (`evolve`)" }
+    ]
+  },
+  "plan_teardown": {
+    "title": "How to work through a Quiet Winners teardown",
+    "parts": [
+      { "file": "tools/text/server.md", "section": "Guide without the skill" }
+    ]
+  }
+}

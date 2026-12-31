@@ -6,7 +6,8 @@ import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { PLAYBOOK_REVIEW_CHECKLIST, validatePlaybookContent } from "../dist/browser.js";
+import { PLAYBOOK_REVIEW_CHECKLIST,
+  TOOL_GUIDES, validatePlaybookContent } from "../dist/browser.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const read = (path) => readFileSync(join(ROOT, path), "utf8");
@@ -144,8 +145,9 @@ describe("em dashes in a playbook written in English", () => {
     const rubric = read(`${skill}/references/playbook-rubric.md`);
     const brief = read(`${skill}/references/reviewer-brief.md`);
     const q8 = PLAYBOOK_REVIEW_CHECKLIST.questions.find((q) => q.question === "q8").prompt;
-    const saving = read("tools/text/save_my_playbook.md");
-    const editing = read("tools/text/update_my_playbook.md");
+    // What an agent without the skill reads before it writes or edits
+    const [saving] = TOOL_GUIDES.save_my_playbook;
+    const [editing] = TOOL_GUIDES.update_my_playbook;
     for (const [name, text] of Object.entries({ rubric, brief, q8, saving, editing, agent: read("plugin/agents/playbook-reviewer.md") })) {
       assert.match(text, /em dash(?:es)?\b[\s\S]{0,260}?a comma, a colon, parentheses,? or two sentences/i, name);
       // What must not be touched is told in the same breath
@@ -158,12 +160,11 @@ describe("em dashes in a playbook written in English", () => {
     assert.match(PLAYBOOK_REVIEW_CHECKLIST.method.join(" "), /do not add optional polish or bloat, except that em dashes in English all come out \(q8\)/);
     assert.match(read(`${skill}/SKILL.md`), /In English, what you write has no em dashes \(rubric \u00a74\)/);
     assert.match(read(`${skill}/references/editing-playbooks.md`), /`EM_DASHES` warning in `quality_report` names the fields/);
-    // A cloud and a self-hosted description each, word for word the same
-    for (const [text, rule] of [[saving, "No em dashes in English."], [editing, "In an English playbook nothing you write has an em dash"]]) assert.equal(text.split(rule).length - 1, 2, rule);
+    assert.match(read("tools/text/save_my_playbook.md"), /in English, without em dashes/);
     // An agent writes the way its instructions are written: they have one only where they show what is meant
     const shown = /\(\u2014\)|`[^`\n]*\u2014[^`\n]*`/g;
     const files = ["SKILL.md", ...["playbook-rubric", "basis-and-fit", "batch-intake", "editing-playbooks", "library-tidy", "official-updates", "reviewer-brief", "teardown-handoff"].map((name) => `references/${name}.md`)];
-    const texts = [...files.map((name) => [name, read(`${skill}/${name}`)]), ["checklist", JSON.stringify(PLAYBOOK_REVIEW_CHECKLIST)], ["save", saving], ["update", editing], ["verify", read("tools/text/verify_my_playbook.md")]];
+    const texts = [...files.map((name) => [name, read(`${skill}/${name}`)]), ["checklist", JSON.stringify(PLAYBOOK_REVIEW_CHECKLIST)], ["save", read("tools/text/save_my_playbook.md")], ["update", read("tools/text/update_my_playbook.md")], ["save guide", saving], ["update guide", editing], ["verify", read("tools/text/verify_my_playbook.md")]];
     for (const [name, text] of texts) assert.doesNotMatch(text.replace(shown, ""), /\u2014/, name);
   });
 });

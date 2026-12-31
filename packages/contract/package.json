@@ -29,6 +29,7 @@
     "./contract/tools.json": "./contract/tools.json",
     "./contract/snapshots.json": "./contract/snapshots.json",
     "./contract/answers.schema.json": "./contract/answers.schema.json",
+    "./contract/guides.json": "./contract/guides.json",
     "./contract/manifest.json": "./contract/manifest.json",
     "./package.json": "./package.json"
   },
@@ -37,6 +38,7 @@
     "contract/tools.json",
     "contract/snapshots.json",
     "contract/answers.schema.json",
+    "contract/guides.json",
     "contract/manifest.json"
   ],
   "publishConfig": {

@@ -2,7 +2,7 @@
 
 ## SKILL_NOT_INSTALLED
 
-No `skill_version` was sent, so the Quiet Winners skill looks uninstalled. `quick_guide` in this reply is the short version of its steps. Adding the skill, which has the full research methods, is up to the user.
+No `skill_version` was sent, so the Quiet Winners skill looks uninstalled. `get_tool_guide` with `tool` `plan_teardown` has the short version of its steps. Adding the skill, which has the full research methods, is up to the user.
 
 ## SKILL_OUTDATED
 

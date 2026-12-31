@@ -118,12 +118,12 @@ describe("registry & closure snapshots", () => {
     }
   });
 
-  test("defaultRegistry loads all 107 questions, blocks, watch metadata, and 23 tools", () => {
+  test("defaultRegistry loads all 107 questions, blocks, watch metadata, and 24 tools", () => {
     assert.equal(reg.questions.size, 107);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
     assert.equal(MCP_CONTRACT.interfaceVersion, "1.0.0");
-    assert.equal(MCP_CONTRACT.tools.length, 23);
-    assert.equal(MCP_TOOL_NAMES.length, 23);
+    assert.equal(MCP_CONTRACT.tools.length, 24);
+    assert.equal(MCP_TOOL_NAMES.length, 24);
     assert.equal(MCP_ERROR_CODES.length, 45);
     assert.equal(reg.questions.get("traffic.visits")?.watchMaxFrequency, "monthly");
     assert.equal(reg.questions.get("pricing.plans")?.watchDetect, "host_ai_only");

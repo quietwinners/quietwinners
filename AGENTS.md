@@ -6,6 +6,14 @@
 - Unit and question ids use snake_case (`revenue_claims.points`). Capability, preset and view ids use hyphenated words (`who-built-it`).
 - Run `npm run check` after every change. It must pass.
 - Tool structure (names, parameters, results, annotations, codes) lives in `tools/*.json`. All tool wording lives in `tools/text/*.md`. A wording change edits only `tools/text/`; a structure change leaves existing wording alone and adds headings with `npm run scaffold-text`.
+- `"listed_depth": 2` in a tool's file means that servers list its parameters with wording on the first two levels only, and check calls against all of it. When an agent fills in such a tool wrongly, put the rule where it belongs, not into a longer description:
+
+  | What went wrong | Where the rule goes |
+  |---|---|
+  | A program can tell right from wrong: a format, a missing field, two fields that contradict each other | A check on the server, and its error message |
+  | It takes judgment: whether something counts as a case, how to word where a result comes from | The skill file the guide of the tool is built from (`tools/guides.json`) |
+  | The name of a field misleads | The description of that parameter, still in one or two sentences |
+- `get_tool_guide` returns the guides in `contract/guides.json`, built from the files of the skills for agents that do not have them. Edit those files, not the guides, and keep each page under the limit the build checks: say a thing once, and move whole examples to a second page.
 - After changing anything in `tools/` or `registry/`, run `npm run build` and commit the regenerated files in `contract/`, `docs/tools.md` and `evals/mocks/` with it. Do not edit generated files by hand.
 - Tool names, parameter names, codes and enum values are a public interface, additive-only starting from the first public release: add new ones instead of renaming or removing existing ones.
 - `plugin/` is the folder people install, all of it and nothing else: put what only this repository needs somewhere else.

@@ -91,7 +91,9 @@ for (const [skill, count] of covered) if (count < CASES_PER_SKILL) fail(`evals: 
 // ---------------------------------------------------------------- the tool list
 
 // One tool per line. The output schemas stay out: clients do not show them to the model.
-const lines = [...tools.values()].map((tool) => tool.definition).filter((tool) => mocked.has(tool.name)).map(({ outputSchema, ...tool }) => JSON.stringify(tool));
+const lines = [...tools.values()]
+  .filter(({ definition }) => mocked.has(definition.name))
+  .map(({ definition: { outputSchema, ...tool }, contract: { listed_input: listed } }) => JSON.stringify(listed ? { ...tool, inputSchema: listed } : tool));
 const target = `evals/mocks/${server}/_tools.json`;
 const next = `{ "tools": [\n${lines.join(',\n')}\n] }\n`;
 if (!errors.length && (!existsSync(join(ROOT, target)) || read(target) !== next)) {

@@ -15,6 +15,7 @@ export * from "./evidenceDetail.js";
 export * from "./evidenceVisibility.js";
 export * from "./figureValues.js";
 export * from "./freshness.js";
+export * from "./guides.js";
 export * from "./hackerNews.js";
 export * from "./handlers.js";
 export * from "./host.js";

@@ -1,5 +1,6 @@
 // Machine-readable MCP contract loader backed by @quietwinners/contract.
 import answersJson from "@quietwinners/contract/contract/answers.schema.json" with { type: "json" };
+import guidesJson from "@quietwinners/contract/contract/guides.json" with { type: "json" };
 import snapshotsJson from "@quietwinners/contract/contract/snapshots.json" with { type: "json" };
 import toolsJson from "@quietwinners/contract/contract/tools.json" with { type: "json" };
 import registryJson from "@quietwinners/contract/registry/registry.json" with { type: "json" };
@@ -26,6 +27,11 @@ export interface McpToolTerms {
   slow: boolean;
   /** Replies are text laid out by line, never structured content; the tool list then has no `outputSchema`. */
   text_only?: boolean;
+  /**
+   * The parameters as `tools/list` gives them, when they are not `definition.inputSchema`: without the
+   * limits, and with wording on the upper levels only. Calls are checked against `definition.inputSchema`.
+   */
+  listed_input?: Record<string, unknown>;
   /** Fields of a text-only reply whose text follows the object instead of standing in it. */
   text_after?: string[];
   errors: string[];
@@ -107,6 +113,7 @@ export const MCP_TOOL_NAMES = [
   "get_my_projects",
   "save_my_project",
   "query_site_data",
+  "get_tool_guide",
 ] as const;
 
 export type McpToolName = (typeof MCP_TOOL_NAMES)[number];
@@ -188,15 +195,22 @@ export const MCP_CONTRACT = {
   instructions: contract.server.instructions,
   /** Server instructions for a self-hosted server, which offers only `SELF_HOSTED_TOOL_NAMES`. */
   localInstructions: contract.server.local_instructions,
-  /** How to run a teardown without the skill; `plan_teardown` gives it to an agent that has none. */
+  /** How to run a teardown without the skill: what `get_tool_guide` gives for `plan_teardown`. */
   skillGuide: contract.server.skill_guide,
   /** The tools as a server lists them. */
   tools: contract.tools.map((entry): ListedTool => {
-    if (!entry.contract.text_only) return entry.definition;
-    const { outputSchema: _outputSchema, ...listed } = entry.definition;
-    return listed;
+    const { listed_input: listedInput, text_only: textOnly } = entry.contract;
+    const { outputSchema, ...listed } = entry.definition;
+    return {
+      ...listed,
+      ...(listedInput ? { inputSchema: listedInput } : {}),
+      ...(textOnly ? {} : { outputSchema }),
+    };
   }),
 } as const;
+
+/** The guides `get_tool_guide` gives, page by page, under the name of the tool they are about. */
+export const TOOL_GUIDES = guidesJson as Readonly<Record<string, readonly string[]>>;
 
 export const ANSWERS_SCHEMA = answersJson as unknown as {
   $defs: Record<string, Record<string, unknown>>;

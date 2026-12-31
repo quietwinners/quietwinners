@@ -4,7 +4,6 @@ import { createHash, randomUUID } from "node:crypto";
 import {
   defaultRegistry,
   isMcpToolName,
-  MCP_CONTRACT,
   MCP_TOOL_NAMES,
   type McpErrorCode,
   mcpErrorEntry,
@@ -95,6 +94,7 @@ import {
   resolveDraftFigures,
   type ShownFigure,
 } from "./figureValues.js";
+import { getToolGuide, guideAfterError } from "./guides.js";
 import { checkAnalyzableHost, normalizeHost, type NormalizedSite } from "./host.js";
 import {
   failedOnServer,
@@ -641,7 +641,7 @@ async function handlePlanTeardown(
   const next: McpNextStep[] = [];
   if (!skill) {
     notices.push(notice("SKILL_NOT_INSTALLED"));
-    next.push(nextStep("INSTALL_SKILL"));
+    next.push(nextStep("READ_TOOL_GUIDE", { tool: "plan_teardown" }), nextStep("INSTALL_SKILL"));
   } else if (isSkillOutdated(args.skill_version)) {
     notices.push(notice("SKILL_OUTDATED"));
   }
@@ -720,7 +720,6 @@ async function handlePlanTeardown(
       official_report: official,
       plan_token: token,
       plan_token_expires_at: expiresAt.toISOString(),
-      ...(skill ? {} : { quick_guide: MCP_CONTRACT.skillGuide }),
     },
     { notices, next },
   );
@@ -7556,7 +7555,7 @@ export function createToolDispatcher(ports: CorePorts) {
       const { data, next, message } = toolCaseOutcome(name, {
         code: error.code,
         data: error.data,
-        next: error.next,
+        next: error.next ?? guideAfterError(name, error.code, args),
         message: error.detailMessage,
       });
       throw new McpToolError(error.code, data, next, message);
@@ -7595,6 +7594,8 @@ export function createToolDispatcher(ports: CorePorts) {
         return handleSaveTeardownReport(ports, reg, args);
       case "get_task_result":
         return handleGetTaskResult(ports, args);
+      case "get_tool_guide":
+        return getToolGuide(args);
       case "search_playbooks":
         return handleSearchPlaybooks(ports, args);
       case "get_playbook":

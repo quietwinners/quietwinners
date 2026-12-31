@@ -4,7 +4,7 @@ Readers want to know what someone else's result is worth on their own product. `
 
 ## `basis`: where the evidence comes from
 
-Readers see this sentence next to the status. It tells them who tried the move, on what product, how it was measured and in which year, so that they can judge how close that is to their own case. Write one short sentence, and leave out a year or a product the source does not give. The year an article came out is when something was published, not when it was done.
+Readers see this sentence next to the status. It tells them who tried the move, on what product, how it was measured and in which year, so that they can judge how close that is to their own case. Write one short sentence, under 300 characters and far fewer in most entries, and leave out a year or a product the source does not give. The year an article came out is when something was published, not when it was done.
 
 | What is on record | Avoid | Write instead |
 |---|---|---|
@@ -43,18 +43,14 @@ Asking on the cancel page why people leave is a move with nothing more to say: `
 
 ## What goes where
 
+Where an official rule, a platform's numbers, a special fact about one case, an opposite result or an objection goes is in [playbook-rubric.md](playbook-rubric.md) §4.
+
 | What you know | Where it goes |
 |---|---|
-| Why it works, as the source tells it, where `best_for` does not already say it | `why_it_works`, with its quote. What you work out yourself shows only in what `best_for` and `skip_if` say |
-| Nobody can start without it, such as an account, a permission, or customers to ask | `how_to.prerequisites`, as a state readers can hold their own product against: `Steady traffic from search every month`, not `Do SEO first` |
+| Why it works, as the source tells it, where `best_for` does not already say it | `why_it_works`, with its quote |
+| Nobody can start without it, such as an account, a permission, or customers to ask | `how_to.prerequisites`, as a state readers can hold their own product against, not a task |
 | It can be done, but does nothing or backfires | `skip_if` |
 | What goes wrong along the way | the `caution` of that step |
-| How an official rule says it has to be done | the `caution` or `detail` of the step it governs, linked to the rule, or `best_for` or `skip_if` when it decides who can use the move at all ([playbook-rubric.md](playbook-rubric.md) §4). It is no case, except on a `claim_check` |
-| What a platform, a survey or a study counted | a case in `proof`, named after whoever published it |
-| Something special about one case, such as a price cut the same week | the `caveat` of that case: it is a fact, with its quote |
-| It went the other way for someone | one more case in `proof`, with its `product` and its own `outcome` |
-| Someone argues against it, with nothing tried | `objections`: who says it, what they say, and their own words. Where you can tell for which products they are right, that is in `best_for` and `skip_if` |
 | Another way of making the same decision, or another move that does the same job | a playbook of its own, linked as `either_or` or `alternative` ([playbook-rubric.md](playbook-rubric.md) §2) |
-| Someone only advises it, and nobody is named who did it | `basis`, on an `idea`: it is no case |
 
 A `claim_check` has no `skip_if`, and its `best_for` names who tends to make the mistake.
