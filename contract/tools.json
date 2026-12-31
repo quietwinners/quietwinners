@@ -1496,7 +1496,7 @@
       "definition": {
         "name": "plan_teardown",
         "title": "Plan and quote a site teardown",
-        "description": "Plan and price a Quiet Winners teardown of a website: its research items, cards and automatic data. Read-only: nothing is spent until `confirm_teardown_plan`. For the main agent.\n\nUse when the user asks to tear down a site, see how it grew or makes money, or decide whether to build one, also when one was started before: what is known is reused and only the rest priced. Default `mode` is `full`, or the scope of what is `unfinished`; set it only for a fast check (`quick`). For traffic or age alone use `lookup_site_traffic`.\n\nReturns `scope`, `cards_preview`, `auto_fetched_on_confirm`, `agent_triggered_sources` (items alike in `batch_by` bill as one), `usage_charges` (`site_screenshots`, `evidence_screenshots`), `judgments`, `quote` (`credits`, the cap `max_credits`, `balance_credits`), `host_effort` (`tokens_low`-`tokens_high`, mostly cached; `minutes_low`-`minutes_high`), `full_mode_comparison` and `plan_token`. A source with `max_items` is quoted at most; unused credits return. `official_report` (`exists`, `purchased`, `price_credits`, `data_as_of`, `data_age_days`, `freshness`, `monthly_visits` then and now) is Quiet Winners' own. If it `exists`, say so first, however old, with its price and the date of its data: it may already answer the question. Recommend it unless `freshness` is `dated` (over 60 days). `exists` or `on_board` `false` means this account sees none, not that there is none: never bring it up.\n\n`unfinished` is set when an earlier teardown of this site stopped partway or is running in another conversation: how far it got, its spend, what starting over costs. Confirming ends it, so the user chooses first.\n\nPut price, cap, balance and time in the question itself; confirm after a yes. A 0-credit quote with nothing `unfinished` needs none.\n\nExamples:\n```json\n{\"site\":\"example.com\",\"mode\":\"full\",\"host_capabilities\":{\"browser\":true,\"subagents\":true},\"skill_version\":\"0.1.0\"}\n{\"site\":\"example.com\",\"mode\":\"quick\",\"host_capabilities\":{\"browser\":true,\"subagents\":false}}\n{\"site\":\"example.com\",\"focus\":[\"how-much-it-makes\"],\"host_capabilities\":{\"browser\":false,\"subagents\":false}}\n```",
+        "description": "Plan and price a Quiet Winners teardown of a website: its research items, cards and automatic data. Read-only: nothing is spent until `confirm_teardown_plan`. For the main agent.\n\nUse when the user asks to tear down a site, see how it grew or makes money, or decide whether to build one, also when one was started before: what is known is reused and only the rest priced. Default `mode` is `full`, or the scope of what is `unfinished`; set it only for a fast check (`quick`). For traffic or age alone use `lookup_site_traffic`.\n\nReturns `scope`, `cards_preview`, `auto_fetched_on_confirm`, `agent_triggered_sources` (items alike in `batch_by` bill as one), `usage_charges` (`site_screenshots`, `evidence_screenshots`), `judgments`, `quote` (`credits`, the cap `max_credits`, `balance_credits`), `host_effort` (`tokens_low`-`tokens_high`, mostly cached; `minutes_low`-`minutes_high`), `full_mode_comparison` and `plan_token`. On a low balance, `focus_within_balance` has the single questions it still covers. A source with `max_items` is quoted at most; unused credits return. `official_report` (`exists`, `purchased`, `price_credits`, `data_as_of`, `data_age_days`, `freshness`, `monthly_visits` then and now) is Quiet Winners' own. If it `exists`, say so first, however old, with its price and the date of its data: it may already answer the question. Recommend it unless `freshness` is `dated` (over 60 days). `exists` or `on_board` `false` means this account sees none, not that there is none: never bring it up.\n\n`unfinished` is set when an earlier teardown of this site stopped partway or is running in another conversation: how far it got, its spend, what starting over costs. Confirming ends it, so the user chooses first.\n\nPut price, cap, balance and time in the question itself; confirm after a yes. A 0-credit quote with nothing `unfinished` needs none.\n\nExamples:\n```json\n{\"site\":\"example.com\",\"mode\":\"full\",\"host_capabilities\":{\"browser\":true,\"subagents\":true},\"skill_version\":\"0.1.0\"}\n{\"site\":\"example.com\",\"mode\":\"quick\",\"host_capabilities\":{\"browser\":true,\"subagents\":false}}\n{\"site\":\"example.com\",\"focus\":[\"how-much-it-makes\"],\"host_capabilities\":{\"browser\":false,\"subagents\":false}}\n```",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -2098,6 +2098,37 @@
                 "questions",
                 "hands_on"
               ]
+            },
+            "focus_within_balance": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 3,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "focus": {
+                    "type": "string"
+                  },
+                  "credits": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "minutes_low": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "minutes_high": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "focus",
+                  "credits",
+                  "minutes_low",
+                  "minutes_high"
+                ]
+              }
             },
             "plan_token": {
               "type": "string",
@@ -27287,7 +27318,7 @@
     {
       "code": "ADD_CREDITS",
       "tool": null,
-      "message": "The balance is `missing_credits` short. Say what this costs, what they have, and any cheaper way that fits their balance. Then close with one line of its own, in the user's language: a bold link to `top_up_url` saying that `top_up_usd` dollars buys `top_up_credits` credits and, with `enough_for`, about how many of these the balance then covers. When `args` has `plans_url`, add one plain sentence below it that links there: `plan`, at `monthly_price_usd` dollars a month, also opens every playbook and the whole leaderboard and brings `monthly_credits` credits. Do not urge.",
+      "message": "The balance is `missing_credits` short. Say the cost, what they have, and what the balance still covers: only what `focus_within_balance` lists; never quote more to look. Then close with one line of its own, in the user's language: a bold link to `top_up_url` saying that `top_up_usd` dollars buys `top_up_credits` credits and, with `enough_for`, about how many of these that covers. When `args` has `plans_url`, add one plain sentence that links there: `plan`, `monthly_price_usd` dollars a month, opens every playbook and the whole leaderboard and brings `monthly_credits` credits. Do not urge.",
       "local_message": "The data provider this server called reports too few credits for this. Tell the user which provider it is; adding credits there is up to them."
     },
     {

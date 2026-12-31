@@ -138,7 +138,7 @@ Call `plan_teardown` to plan this site again. Findings that are still fresh in s
 
 ## ADD_CREDITS
 
-The balance is `missing_credits` short. Say what this costs, what they have, and any cheaper way that fits their balance. Then close with one line of its own, in the user's language: a bold link to `top_up_url` saying that `top_up_usd` dollars buys `top_up_credits` credits and, with `enough_for`, about how many of these the balance then covers. When `args` has `plans_url`, add one plain sentence below it that links there: `plan`, at `monthly_price_usd` dollars a month, also opens every playbook and the whole leaderboard and brings `monthly_credits` credits. Do not urge.
+The balance is `missing_credits` short. Say the cost, what they have, and what the balance still covers: only what `focus_within_balance` lists; never quote more to look. Then close with one line of its own, in the user's language: a bold link to `top_up_url` saying that `top_up_usd` dollars buys `top_up_credits` credits and, with `enough_for`, about how many of these that covers. When `args` has `plans_url`, add one plain sentence that links there: `plan`, `monthly_price_usd` dollars a month, opens every playbook and the whole leaderboard and brings `monthly_credits` credits. Do not urge.
 
 ### Local
 

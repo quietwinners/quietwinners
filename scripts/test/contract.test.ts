@@ -1086,6 +1086,15 @@ test('a low balance and a locked item come with a link to give and the figures t
   for (const name of said.ADD_CREDITS) assert.ok(data('INSUFFICIENT_CREDITS').includes(name), name);
   for (const name of said.UNLOCK_WITH_MEMBERSHIP.slice(1)) assert.ok(data('MEMBERSHIP_REQUIRED').includes(name), name);
 
+  // One quote lists what a low balance still covers, so that the agent does not quote one question after another.
+  const plan = contract.tools.find((t) => t.definition.name === 'plan_teardown').definition;
+  const covered = plan.outputSchema.properties.focus_within_balance;
+  assert.deepEqual([covered.minItems, covered.maxItems, covered.items.required], [1, 3, ['focus', 'credits', 'minutes_low', 'minutes_high']]);
+  assert.ok(!plan.outputSchema.required.includes('focus_within_balance'));
+  const teardownSkill = readFileSync(join(ROOT, 'plugin', 'skills', 'quietwinners-teardown', 'SKILL.md'), 'utf8');
+  for (const text of [plan.description, hint('ADD_CREDITS').message, teardownSkill]) assert.match(text, /`focus_within_balance`/);
+  for (const text of [hint('ADD_CREDITS').message, teardownSkill]) assert.match(text, /never quote (more|other scopes)/i);
+
   // Every price comes from the server: wording with a price in it goes stale.
   for (const text of [...contract.hints, ...contract.errors, ...contract.notices].map((e) => e.message)) {
     assert.doesNotMatch(text, /\$\d/, text.slice(0, 60));

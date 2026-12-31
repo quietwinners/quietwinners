@@ -209,6 +209,22 @@
           { "type": "null" }
         ]
       },
+      "focus_within_balance": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 3,
+        "items": {
+          "type": "object",
+          "properties": {
+            "focus": { "type": "string" },
+            "credits": { "$ref": "#/$defs/credits" },
+            "minutes_low": { "type": "integer", "minimum": 0 },
+            "minutes_high": { "type": "integer", "minimum": 0 }
+          },
+          "required": ["focus", "credits", "minutes_low", "minutes_high"],
+          "additionalProperties": false
+        }
+      },
       "plan_token": { "$ref": "#/$defs/plan_token" },
       "plan_token_expires_at": { "$ref": "#/$defs/datetime" },
       "quick_guide": { "type": "string" }
