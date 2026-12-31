@@ -377,13 +377,19 @@ if (plugin) {
 }
 // Claude Code keeps the copy of a plugin it has until the version changes, so once a version is out
 // (tagged plugin-vX.Y.Z), what the plugin installs may only change together with that number.
+// People install from the default branch, so without a tag a version there counts as out too, as a warning.
 if (plugin && exists('.git')) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
   const git = (...args) => spawnSync('git', ['-C', ROOT, ...args], { encoding: 'utf8', env });
+  const changedSince = (ref) => git('diff', '--name-only', ref, '--', 'plugin').stdout.split('\n').filter(Boolean);
   const tag = `plugin-v${plugin.version}`;
   if (git('rev-parse', '--quiet', '--verify', `refs/tags/${tag}`).status === 0) {
-    const changed = git('diff', '--name-only', tag, '--', 'plugin').stdout.split('\n').filter(Boolean);
+    const changed = changedSince(tag);
     if (changed.length) fail(`plugin/.claude-plugin/plugin.json: ${changed.length} file(s) changed since ${tag} (${changed[0]}); raise the version, or installed plugins never get them`);
+  } else {
+    const published = git('show', 'origin/main:plugin/.claude-plugin/plugin.json');
+    const changed = published.status === 0 && JSON.parse(published.stdout).version === plugin.version ? changedSince('origin/main') : [];
+    if (changed.length) warn(`plugin/.claude-plugin/plugin.json: ${changed.length} file(s) differ from version ${plugin.version} on origin/main (${changed[0]}); raise the version, or installed plugins never get them`);
   }
 }
 // The skill tells the server its version, and the server says which one it still works with.

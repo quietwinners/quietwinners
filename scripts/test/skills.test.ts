@@ -256,7 +256,13 @@ test('a released plugin version cannot carry other skills, and the versions agre
   git('commit', '--quiet', '-m', 'one', '--no-verify');
   edit(dir, 'plugin/commands/qw-site.md', (s) => `${s}\nSay hello.\n`);
   assert.equal(check(dir).status, 0, 'a version that is not out yet may change');
+  // Without a tag, the version on the default branch of the remote is the one people have: a reminder, not a refusal
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  const reminded = check(dir);
+  assert.equal(reminded.status, 0, reminded.out);
+  assert.match(reminded.out, /warning: .*1 file\(s\) differ from version [\d.]+ on origin\/main \(plugin\/commands\/qw-site\.md\); raise the version/);
   git('checkout', '--quiet', '--', 'plugin/commands');
+  assert.doesNotMatch(check(dir).out, /on origin\/main/);
   git('tag', `plugin-v${version}`);
   assert.equal(check(dir).status, 0);
   edit(dir, 'plugin/commands/qw-site.md', (s) => `${s}\nSay hello.\n`);
