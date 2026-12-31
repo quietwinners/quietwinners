@@ -7,7 +7,7 @@ description: Find tactics real founders tried, on which products and with what r
 
 The Quiet Winners library records what founders tried on their own products and what happened. None of it applies automatically. Your job is to find the playbooks relevant to where this user is stuck and judge whether each one holds up for their product.
 
-The tools come from the Quiet Winners MCP server (`quietwinners`). If they are not available, note in one line that Quiet Winners is not connected, point to the setup guides under `install/` in `quietwinners/quietwinners`, and answer from general knowledge without attributing it to the library. On a self-hosted server, the library is the user's local files: search them or open their tags with `mode` `index` (there is no catalog there).
+The tools come from the Quiet Winners MCP server (`quietwinners`). If you have none of them, wait 10 seconds and look again, since some clients connect in the background. Still none means it is not connected: say so in one line, point to the setup guides under `install/` in `quietwinners/quietwinners`, and answer from general knowledge without attributing it to the library. On a self-hosted server, the library is the user's local files: search them or open their tags with `mode` `index` (there is no catalog there).
 
 Pass the user's `language` on every call, and use the names and titles it returns.
 

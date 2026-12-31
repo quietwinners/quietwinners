@@ -7,7 +7,7 @@ description: Browse Quiet Winners monthly leaderboards, read official reports, a
 
 Browse the monthly leaderboards of fast-growing websites, look up one site's traffic, domain age or other data, and read official teardown reports.
 
-The tools below come from the Quiet Winners MCP server (`quietwinners`). If you have none of them, the server is not connected: say so, point to the setup guides under `install/` in `quietwinners/quietwinners`, and do not answer from memory or web search instead. On a self-hosted server, leaderboards, traffic lookups and official reports are missing: say that they live in the cloud version, and offer a teardown.
+The tools below come from the Quiet Winners MCP server (`quietwinners`). If you have none of them, wait 10 seconds and look again, since some clients connect in the background. Still none means it is not connected: say so, point to the setup guides under `install/` in `quietwinners/quietwinners`, and do not answer from memory or web search instead. On a self-hosted server, leaderboards, traffic lookups and official reports are missing: say that they live in the cloud version, and offer a teardown.
 
 ## When to use
 

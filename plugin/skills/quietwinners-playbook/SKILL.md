@@ -7,7 +7,7 @@ description: Turn growth articles, threads, site teardowns, official playbooks, 
 
 Turn product and growth lessons into **standalone private playbooks**: one move a reader can try on their own product, and what came of it for those who tried. The move is written for a reader who never saw the source; who tried it, on what product, and with what result goes in `proof`; anything tied to the user's own project, words, or data goes in `my_notes`. Saves locally (`QUIETWINNERS_PLAYBOOKS_DIR`) or hosted (Pro/Max) at zero credits.
 
-The tools come from the Quiet Winners MCP server (`quietwinners`). If you have none of them, it is not connected: say so and point to the setup guides under `install/` in `quietwinners/quietwinners`. Nothing can be saved until then.
+The tools come from the Quiet Winners MCP server (`quietwinners`). If you have none of them, wait 10 seconds and look again, since some clients connect in the background. Still none means it is not connected: say so and point to the setup guides under `install/` in `quietwinners/quietwinners`. Nothing can be saved until then.
 
 Two types: a **`tactic`** is something to carry out; a **`claim_check`** corrects a market-wide belief and has no steps or conditions.
 
@@ -15,7 +15,6 @@ Two types: a **`tactic`** is something to carry out; a **`claim_check`** correct
 - Read [references/reviewer-brief.md](references/reviewer-brief.md) when running post-save verification (`VERIFY_PLAYBOOK`).
 - Read [references/editing-playbooks.md](references/editing-playbooks.md) only when editing (`evolve`), forking, logging own runs, rolling back, archiving, or auditing.
 - Read [references/official-updates.md](references/official-updates.md) when syncing official updates, or when a result carries `ALIGN_WITH_OFFICIAL`: finish what the user asked first.
-- Read [references/batch-intake.md](references/batch-intake.md) when the user hands over many items at once.
 - **Match the user's chat language**: write every chat reply to the user (triage lists, clarifying questions, final link summaries) and every reader-facing field of a new playbook in the language the user is using in this chat. An edit to an existing playbook stays in that playbook's language ([references/editing-playbooks.md](references/editing-playbooks.md)).
 - Hand off when another skill fits: `quietwinners-advisor` to pick playbooks, judge product fit, or recommend tactics; `quietwinners-board` for leaderboard, traffic, and report lookups; `quietwinners-teardown` for full site investigations.
 
