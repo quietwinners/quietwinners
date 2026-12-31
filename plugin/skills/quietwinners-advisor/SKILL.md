@@ -39,7 +39,7 @@ Hand off when another skill fits: `quietwinners-playbook` to save, edit, or tidy
 3. `get_playbook` with `detail` `card` compares up to 20 promising titles side by side.
 4. `get_playbook` in full opens the 1 to 3 playbooks to act on now.
 
-From a card, follow `related`: mutually exclusive options (`either_or`), other ways to the same goal (`alternative`), what must be in place first (`prerequisite`), and logical next moves (`next_step`). Pass `include_private` when the user has playbooks of their own. Read `my_version` instead of the official copy, and skip anything marked `invalidated_for_me`.
+From a card, follow `related`: mutually exclusive options (`either_or`), other ways to the same goal (`alternative`), what must be in place first (`prerequisite`), and logical next moves (`next_step`). Pass `include_private` when the user has playbooks of their own. Read `my_version` instead of the official copy, and skip anything marked `invalidated_for_me`. When a reply carries `ALIGN_WITH_OFFICIAL`, answer the user first, then compare those entries as `quietwinners-playbook` describes.
 
 ## Choose
 

@@ -153,12 +153,13 @@ test('answer values that look like tool names are allowed', () => {
 
 test('the skill version must match the plugin version', () => {
   const dir = copy();
-  edit(dir, `${TEARDOWN}/SKILL.md`, (s) => s.replace('`0.1.0`', '`0.2.0`'));
+  const { version } = JSON.parse(readFileSync(join(dir, 'plugin/.claude-plugin/plugin.json'), 'utf8'));
+  edit(dir, `${TEARDOWN}/SKILL.md`, (s) => s.replace(`\`${version}\``, '`99.0.0`'));
   const r = check(dir);
   assert.equal(r.status, 1, r.out);
-  assert.match(r.out, /mentions version 0\.2\.0, but the plugin version is 0\.1\.0/);
-  edit(dir, `${TEARDOWN}/SKILL.md`, (s) => s.replaceAll('`0.1.0`', '`0.2.0`'));
-  assert.match(check(dir).out, /must state the skill version 0\.1\.0/);
+  assert.ok(r.out.includes(`mentions version 99.0.0, but the plugin version is ${version}`), r.out);
+  edit(dir, `${TEARDOWN}/SKILL.md`, (s) => s.replaceAll(`\`${version}\``, '`99.0.0`'));
+  assert.ok(check(dir).out.includes(`must state the skill version ${version}`));
 });
 
 test('a reference file over its length target warns without failing', () => {
