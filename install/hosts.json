@@ -224,7 +224,7 @@
           ]
         },
         {
-          "text": "For the ChatGPT desktop app, sign in separately: in the app, open Settings, then MCP servers, and choose Authenticate next to {{server_name}}. From a shell, run this instead:",
+          "text": "In the ChatGPT desktop app, open Settings, then MCP servers, and choose Authenticate next to {{server_name}}. To do it from a shell, add the flag below, or the app will not see the sign-in. To check, run codex mcp list with the same flag: it should show OAuth. If Codex says Unknown feature flag, leave it out.",
           "lang": "bash",
           "code": [
             "codex mcp login --enable secret_auth_storage {{server_name}}"
@@ -388,7 +388,8 @@
       "notes": [
         "Cursor is now called Grok Build. The plugin files, the marketplace and the install links still use the Cursor name.",
         "Plugin commands appear while Settings > Agents > Third-Party Imports > Include Third-Party Plugins, Skills, and Other Configs is on, which is the default.",
-        "A marketplace imported from GitHub may not pick up new versions yet; the cloned copy updates with git pull."
+        "A marketplace imported from GitHub may not pick up new versions yet; the cloned copy updates with git pull.",
+        "Cloud Agents keep their own MCP sign-ins, separate from the ones on your machine."
       ],
       "docs": [
         {
@@ -474,7 +475,7 @@
           "text": "Add the remote MCP server:",
           "lang": "bash",
           "code": [
-            "openclaw mcp add {{server_name}} --url {{server_url}} --transport streamable-http"
+            "openclaw mcp add {{server_name}} --url {{server_url}} --transport streamable-http --auth oauth"
           ]
         },
         {
@@ -637,7 +638,7 @@
           "text": "In an active session, reload MCP servers without restarting:",
           "lang": "text",
           "code": [
-            "/reload-mcp"
+            "/reload mcp"
           ]
         }
       ],
@@ -744,7 +745,7 @@
       ],
       "sign_in": [
         {
-          "text": "In the App, open Customizations, then Installed, then MCP Servers, choose Authenticate, sign in in your browser and paste the code back into the App. In the CLI, run /mcp, choose the server marked Auth Needed and choose Authenticate."
+          "text": "In the App, open Plugins, then Installed. Under MCP Servers, choose Authenticate, sign in in your browser and paste the code back into the App. If MCP Servers is not there, switch Interface Layout to Software Engineering in Settings, under General. In the CLI, run /mcp, choose the server marked Auth Needed and choose Authenticate."
         }
       ],
       "update": [

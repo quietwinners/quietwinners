@@ -40,7 +40,7 @@ In the CLI or the IDE extension, sign in once; add --no-browser if the machine h
 codex mcp login quietwinners
 ```
 
-For the ChatGPT desktop app, sign in separately: in the app, open Settings, then MCP servers, and choose Authenticate next to quietwinners. From a shell, run this instead:
+In the ChatGPT desktop app, open Settings, then MCP servers, and choose Authenticate next to quietwinners. To do it from a shell, add the flag below, or the app will not see the sign-in. To check, run codex mcp list with the same flag: it should show OAuth. If Codex says Unknown feature flag, leave it out.
 
 ```bash
 codex mcp login --enable secret_auth_storage quietwinners

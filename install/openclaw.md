@@ -18,7 +18,7 @@ Add the Quiet Winners MCP server to OpenClaw and install the skills.
 Add the remote MCP server:
 
 ```bash
-openclaw mcp add quietwinners --url https://mcp.quietwinners.com/mcp --transport streamable-http
+openclaw mcp add quietwinners --url https://mcp.quietwinners.com/mcp --transport streamable-http --auth oauth
 ```
 
 Install the skills (pick OpenClaw when prompted):

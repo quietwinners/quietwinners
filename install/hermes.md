@@ -54,7 +54,7 @@ hermes mcp login quietwinners
 In an active session, reload MCP servers without restarting:
 
 ```text
-/reload-mcp
+/reload mcp
 ```
 
 ## Update

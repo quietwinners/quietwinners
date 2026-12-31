@@ -46,7 +46,7 @@ Instead of the CLI, add the server to ~/.gemini/config/mcp_config.json (all work
 
 ## Sign in
 
-In the App, open Customizations, then Installed, then MCP Servers, choose Authenticate, sign in in your browser and paste the code back into the App. In the CLI, run /mcp, choose the server marked Auth Needed and choose Authenticate.
+In the App, open Plugins, then Installed. Under MCP Servers, choose Authenticate, sign in in your browser and paste the code back into the App. If MCP Servers is not there, switch Interface Layout to Software Engineering in Settings, under General. In the CLI, run /mcp, choose the server marked Auth Needed and choose Authenticate.
 
 ## Update
 
