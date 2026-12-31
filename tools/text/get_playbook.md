@@ -106,7 +106,7 @@ Optional version to list changes from, such as `upstream.version` or `official_r
 
 ### language
 
-The user's language as a BCP 47 tag (such as zh-Hans), used for cards: titles, summaries, fit fields, and `url` return in that language when available, otherwise English.
+The user's language as a BCP 47 tag (such as zh-Hans). Card titles, summaries, fit fields, and `url` return in that language when available, otherwise English; with `detail` `full`, so do the titles and summaries in `related_playbooks`.
 
 ### fields
 

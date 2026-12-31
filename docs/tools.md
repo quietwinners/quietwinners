@@ -889,7 +889,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `version` | integer | no | min 1 | Optional earlier official version to read, such as the base version a private copy was forked from (`upstream` in `get_my_playbooks`). Works with `playbook_id` only; returns `latest_version` and `latest_version_label` under the same access rules. |
 | `changes_since` | integer | no | min 1 | Optional version to list changes from, such as `upstream.version` or `official_relations[].version`. Works with `playbook_id` only; returns `changes` with each later official version's `version_label`, `change_type` (`new`, `wording`, `addition`, `correction`, `scope`, or `withdrawal`), and `note`. |
 | `fields` | array of string | no | at most 20 items | With `detail` `full`: optional list of top-level `content` sections (`at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `how_to`, `sources`) to keep while dropping the rest to save tokens. |
-| `language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | The user's language as a BCP 47 tag (such as zh-Hans), used for cards: titles, summaries, fit fields, and `url` return in that language when available, otherwise English. |
+| `language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | The user's language as a BCP 47 tag (such as zh-Hans). Card titles, summaries, fit fields, and `url` return in that language when available, otherwise English; with `detail` `full`, so do the titles and summaries in `related_playbooks`. |
 
 On a self-hosted server these parameters read:
 

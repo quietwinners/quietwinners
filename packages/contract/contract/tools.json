@@ -9394,7 +9394,7 @@
               }
             },
             "language": {
-              "description": "The user's language as a BCP 47 tag (such as zh-Hans), used for cards: titles, summaries, fit fields, and `url` return in that language when available, otherwise English.",
+              "description": "The user's language as a BCP 47 tag (such as zh-Hans). Card titles, summaries, fit fields, and `url` return in that language when available, otherwise English; with `detail` `full`, so do the titles and summaries in `related_playbooks`.",
               "type": "string",
               "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
             }
