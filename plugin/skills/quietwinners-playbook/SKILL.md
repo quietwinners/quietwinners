@@ -1,6 +1,6 @@
 ---
 name: quietwinners-playbook
-description: Turn growth articles, threads, site teardowns, official playbooks, and experiment outcomes into private playbooks in Quiet Winners. Use when a user shares a growth post or URL to save, wants to extract tactics from a teardown, fork an official playbook, record test results, or tidy or audit their playbook library.
+description: Use when a user shares a growth post or URL to save, wants to extract tactics from a teardown, fork an official playbook, record test results, or tidy or audit their playbook library. Turn growth articles, threads, site teardowns, official playbooks, and experiment outcomes into private playbooks in Quiet Winners.
 ---
 
 # Quiet Winners playbook

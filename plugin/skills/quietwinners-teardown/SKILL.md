@@ -1,6 +1,6 @@
 ---
 name: quietwinners-teardown
-description: Tear down any website with Quiet Winners data and methods to explain how it grew, makes money, acquires users, and how long a first version takes, saving the result to My reports. Use when a user asks to "tear down example.com", "how did example.com grow", "how does example.com make money", or "I want to build something like example.com".
+description: Use when a user asks to "tear down example.com", "how did example.com grow", "how does example.com make money", or "I want to build something like example.com". Tear down any website with Quiet Winners data and methods to explain how it grew, makes money, acquires users, and how long a first version takes, saving the result to My reports.
 ---
 
 # Quiet Winners teardown

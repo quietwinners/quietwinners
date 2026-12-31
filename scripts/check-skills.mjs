@@ -210,6 +210,8 @@ for (const name of skillDirs) {
   else if (!/^TODO\b/.test(fm.description) && fm.description.length > LIMITS.description) {
     fail(`${file}: description has ${fm.description.length} characters, over the limit of ${LIMITS.description}`);
   }
+  // Agents with many skills installed show only the start of each description, some just 60 characters.
+  if (fm.description && !/^(TODO\b|Use when )/.test(fm.description)) fail(`${file}: start the description with "Use when …", because agents cut off its end`);
   const t = tokens(text);
   if (t > LIMITS.skillTokens) fail(`${file}: about ${t} tokens, over the limit of ${LIMITS.skillTokens}`);
   else if (t > LIMITS.skillTokensWarn) warn(`${file}: about ${t} tokens, close to the limit of ${LIMITS.skillTokens}`);

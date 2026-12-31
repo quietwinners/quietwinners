@@ -53,6 +53,7 @@ for (const [name, mutate, pattern] of [
   ['a missing playbook skill', (d) => rmSync(join(d, 'plugin', 'skills', 'quietwinners-playbook'), { recursive: true }), /quietwinners-playbook: missing/],
   ['a skill whose name does not match its folder', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace('name: quietwinners-teardown', 'name: teardown')), /front matter name must be "quietwinners-teardown"/],
   ['a description over 400 characters', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace(/^description: .*$/m, `description: ${'x'.repeat(401)}`)), /over the limit of 400/],
+  ['a description that does not say when to use the skill first', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace(/^description: .*$/m, 'description: Tear down a website. Use when a user asks for it.')), /start the description with "Use when/],
   ['a main file over 5,000 tokens', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => `${s}\n${'word '.repeat(4000)}\n`), /over the limit of 5000/],
   ['a link to a file that does not exist', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => `${s}\nSee [notes](references/notes.md).\n`), /links to plugin\/skills\/quietwinners-teardown\/references\/notes\.md, which does not exist/],
   ['a reference file SKILL.md does not link to', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace('[usage](references/usage.md)', 'usage')), /references\/usage\.md: not linked from plugin\/skills\/quietwinners-teardown\/SKILL\.md/],

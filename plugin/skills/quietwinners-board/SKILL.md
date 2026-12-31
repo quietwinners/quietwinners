@@ -1,6 +1,6 @@
 ---
 name: quietwinners-board
-description: Browse Quiet Winners monthly leaderboards, read official reports, and look up a site's traffic, registration date and other data. Use when a user asks "which sites are growing", "example.com's traffic or registration date", or "is there a report on example.com".
+description: Use when a user asks "which sites are growing", "example.com's traffic or registration date", or "is there a report on example.com". Browse Quiet Winners monthly leaderboards, read official reports, and look up a site's traffic, registration date and other data.
 ---
 
 # Quiet Winners leaderboard, traffic, and official reports

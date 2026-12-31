@@ -1,6 +1,6 @@
 ---
 name: quietwinners-advisor
-description: Find tactics real founders tried, on which products and with what results, and pick what fits the user's product. Use when a user asks what to do next or how to get users, conversions, or revenue, wants an idea vetted before spending on it, wants a growth plan, asks if a playbook fits, or has you draft a pricing page, paywall, launch post, or cold email, even without saying "playbook".
+description: Use when a user asks what to do next or how to get users, conversions, or revenue, wants an idea vetted before spending on it, wants a growth plan, asks if a playbook fits, or has you draft a pricing page, paywall, launch post, or cold email, even without saying "playbook". Find tactics real founders tried, on which products and with what results, and pick what fits the user's product.
 ---
 
 # Quiet Winners advisor
