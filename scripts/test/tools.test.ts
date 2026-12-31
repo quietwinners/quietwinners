@@ -73,7 +73,7 @@ test('shared wording applies to every tool that does not write its own', () => {
   edit(dir, 'tools/text/shared.md', (md) => setSection(md, '## plan_id', 'The plan id that confirm_teardown_plan returned.'));
   assert.equal(run(dir, 'build-tools.mjs').status, 0);
   const contract = JSON.parse(read(dir, 'contract/tools.json'));
-  for (const name of ['query_data_source', 'record_findings', 'run_site_judgment', 'save_teardown_report']) {
+  for (const name of ['run_site_judgment', 'save_teardown_report']) {
     const d = contract.tools.find((t) => t.definition.name === name).definition;
     assert.equal(d.inputSchema.properties.plan_id.description, 'The plan id that confirm_teardown_plan returned.', name);
   }

@@ -37,6 +37,10 @@ Examples:
 
 ## Parameters
 
+### plan_id
+
+From `confirm_teardown_plan`, on every call for that plan.
+
 ### question
 
 Source to query. On-demand: `traffic.rivals`, `social.founder_accounts`, `social.mentions`, `demand_terms.volume`. To read without `items`: `social.site_mentions`, `social.company_posts`, `store.reviews`, `reviews_data.ratings`. Any automatic one that failed, with `retry`. To correct an automatic one, with `items`: `ads.libraries` (`name` or `url`), `store.metrics`, `store.pricing`, `store.versions`, `store.reviews` (store `url`), `timeline_data.page_changes` (page `url`), `social.company_accounts` (`url`), `team_data.headcount`, `team_data.distribution` (company `url`), `reviews_data.ratings` (review `url`).
@@ -47,19 +51,19 @@ Batch of lookups for `question`. Pass only fields that source needs: `rival_site
 
 ### items[].rival_site
 
-Website of a rival (such as rival-a.example). Used with `traffic.rivals` only.
+Website of a rival (such as rival-a.example).
 
 ### items[].keyword
 
-Search keyword or phrase. Used with `demand_terms.volume`.
+Search keyword or phrase.
 
 ### items[].country
 
-Two-letter uppercase ISO country code (such as US or GB). Used with `demand_terms.volume`.
+Two-letter uppercase ISO country code (such as US or GB).
 
 ### items[].language
 
-BCP 47 language tag (such as en or ja). Used with `demand_terms.volume`.
+BCP 47 language tag (such as en or ja).
 
 ### items[].name
 
@@ -67,7 +71,7 @@ Founder name (with `social.founder_accounts` alongside `url`), or advertiser nam
 
 ### items[].url
 
-With `social.founder_accounts`, alongside `name`: the founder's X, TikTok, Instagram or LinkedIn profile, or a personal site, which leads to every account it links to. Followers are counted on those four platforms only. On any other a query just checks that the profile is there, so open it yourself instead. With `social.mentions`, alone: a Reddit post or YouTube video to read with its comments, or a public X, TikTok, YouTube or Instagram account to read what it posted, with views and likes. When fixing an automatic source: the exact page or account.
+With `social.founder_accounts`, alongside `name`: the founder's X, TikTok, Instagram or LinkedIn profile, or a personal site, which leads to every account it links to. Followers are counted on those four platforms only; open profiles on others yourself. With `social.mentions`, alone: a Reddit post or YouTube video to read with its comments, or a public X, TikTok, YouTube or Instagram account to read what it posted, with views and likes. When fixing an automatic source: the exact page or account.
 
 ### items[].query
 
@@ -75,27 +79,27 @@ Search string for `social.mentions`. The site's address and names are searched a
 
 ### items[].platform
 
-Platform to search with `social.mentions`: `reddit`, `x`, `youtube`, `tiktok` or `hacker_news`. One search covers one platform.
+One search covers one platform.
 
 ### items[].since
 
-Earliest date (YYYY-MM-DD) for the mentions search. Choose it for what you want to know instead of copying an example: the month a site launched to see how it started, or the last half year to see what people say now. Used with `social.mentions`.
+Earliest date (YYYY-MM-DD) for the mentions search. Choose it for what you want to know instead of copying an example: the month a site launched to see how it started, or the last half year to see what people say now.
 
 ### refs
 
-Posts, videos, comments and reviews already read for this site, by their short numbers (such as s1-4), instead of `items`. Returns each in full, a post with every comment read so far, whichever card read them; never charged. The first half alone, such as s7, stands for everything that lookup brought: a thread with its comments, or all posts read from an account. Leave out both `items` and `refs` to list all that `question` fetched. Up to 20 per call.
+Posts, videos, comments and reviews already read for this site, by their short numbers (such as s1-4), instead of `items`. Returns each in full, a post with every comment read so far; never charged. The first half alone, such as s7, stands for everything that lookup brought: a thread with its comments, or all posts read from an account. Up to 20 per call.
 
 ### retry
 
-Set true, without `items`, to have an automatic source fetched once more when it failed (its `note` says so): the same lookup the server made when the plan was confirmed, at the price quoted for it, charged only when an answer comes back. A source that has its answer by now is returned as it is, free.
+Set true, without `items`, to have an automatic source fetched once more when it failed (its `note` says so), at the price quoted for it, charged only when an answer comes back.
 
 ### cursor
 
-The `next_cursor` of a reply, copied exactly, for the next page of `records` or `index`. It already identifies the lookup, so leave out `items`; when paging through `refs`, send the same `refs` again. Paging is free.
+The `next_cursor` of a reply, copied exactly, for the next page of `records` or `index`. It already identifies the lookup, so leave out `items`; when paging through `refs`, send the same `refs` again.
 
 ### limit
 
-Maximum `records` per page, for each entry in `items`. Omit for the default.
+Maximum `records` per page, for each entry in `items`.
 
 ## Local parameters
 
@@ -105,4 +109,4 @@ With `social.founder_accounts`, alongside `name` (only a Quiet Winners data key 
 
 ### items[].platform
 
-Platform to search with `social.mentions`: `hacker_news` is free; `reddit`, `x`, `youtube` and `tiktok` need one of your own data keys. A web search key gives only an excerpt of each post.
+`hacker_news` is free; `reddit`, `x`, `youtube` and `tiktok` need one of your own data keys. A web search key gives only an excerpt of each post.

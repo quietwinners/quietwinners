@@ -331,27 +331,27 @@ Annotations: readOnlyHint false, destructiveHint true, idempotentHint false, ope
 
 | parameter | type | required | limits | description |
 |---|---|---|---|---|
-| `plan_id` | string | yes | up to 64 characters | Plan id returned by `confirm_teardown_plan`. Pass it on every call for that plan. |
+| `plan_id` | string | yes | up to 64 characters | From `confirm_teardown_plan`, on every call for that plan. |
 | `question` | one of `admission.identity`, `timeline_data.registered`, `timeline_data.first_seen`, `timeline_data.first_mentions`, `timeline_data.page_changes`, `traffic.visits`, `traffic.channels`, `traffic.geo_device`, `traffic.rivals`, `search.overview`, `search.clusters`, `ads.libraries`, `store.metrics`, `store.pricing`, `store.versions`, `store.reviews`, `social.company_accounts`, `social.founder_accounts`, `social.site_mentions`, `social.company_posts`, `social.mentions`, `team_data.headcount`, `team_data.distribution`, `stack.fingerprint`, `reviews_data.ratings`, `peers.similar`, `demand_terms.volume`, `traction.time` | yes |  | Source to query. On-demand: `traffic.rivals`, `social.founder_accounts`, `social.mentions`, `demand_terms.volume`. To read without `items`: `social.site_mentions`, `social.company_posts`, `store.reviews`, `reviews_data.ratings`. Any automatic one that failed, with `retry`. To correct an automatic one, with `items`: `ads.libraries` (`name` or `url`), `store.metrics`, `store.pricing`, `store.versions`, `store.reviews` (store `url`), `timeline_data.page_changes` (page `url`), `social.company_accounts` (`url`), `team_data.headcount`, `team_data.distribution` (company `url`), `reviews_data.ratings` (review `url`). |
 | `items` | array of object | no | at least 1 item; at most 10 items | Batch of lookups for `question`. Pass only fields that source needs: `rival_site` (`traffic.rivals`); `keyword`, `country`, `language` (`demand_terms.volume`); `name`, `url` (`social.founder_accounts`); `query`, `platform`, `since`, or the `url` of a post, video or account alone (`social.mentions`); `url` (or `name` for `ads.libraries`) when fixing an automatic source. |
-| `items[].rival_site` | string | no | up to 253 characters | Website of a rival (such as rival-a.example). Used with `traffic.rivals` only. |
-| `items[].keyword` | string | no | up to 100 characters | Search keyword or phrase. Used with `demand_terms.volume`. |
-| `items[].country` | string | no | pattern `^[A-Z]{2}$` | Two-letter uppercase ISO country code (such as US or GB). Used with `demand_terms.volume`. |
-| `items[].language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | BCP 47 language tag (such as en or ja). Used with `demand_terms.volume`. |
+| `items[].rival_site` | string | no | up to 253 characters | Website of a rival (such as rival-a.example). |
+| `items[].keyword` | string | no | up to 100 characters | Search keyword or phrase. |
+| `items[].country` | string | no | pattern `^[A-Z]{2}$` | Two-letter uppercase ISO country code (such as US or GB). |
+| `items[].language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | BCP 47 language tag (such as en or ja). |
 | `items[].name` | string | no | up to 100 characters | Founder name (with `social.founder_accounts` alongside `url`), or advertiser name when fixing `ads.libraries`. |
-| `items[].url` | string | no | up to 2048 characters; pattern `^https?://\S+$` | With `social.founder_accounts`, alongside `name`: the founder's X, TikTok, Instagram or LinkedIn profile, or a personal site, which leads to every account it links to. Followers are counted on those four platforms only. On any other a query just checks that the profile is there, so open it yourself instead. With `social.mentions`, alone: a Reddit post or YouTube video to read with its comments, or a public X, TikTok, YouTube or Instagram account to read what it posted, with views and likes. When fixing an automatic source: the exact page or account. |
+| `items[].url` | string | no | up to 2048 characters; pattern `^https?://\S+$` | With `social.founder_accounts`, alongside `name`: the founder's X, TikTok, Instagram or LinkedIn profile, or a personal site, which leads to every account it links to. Followers are counted on those four platforms only; open profiles on others yourself. With `social.mentions`, alone: a Reddit post or YouTube video to read with its comments, or a public X, TikTok, YouTube or Instagram account to read what it posted, with views and likes. When fixing an automatic source: the exact page or account. |
 | `items[].query` | string | no | up to 200 characters | Search string for `social.mentions`. The site's address and names are searched already (`social.site_mentions`), so look for the rest: a rival, the founder, how people describe the need, or, where people talk about the site, its name plus one topic such as refund or cancel. When the name also means other things, add a word for what the site does. On X, OR between words works only in capitals. |
-| `items[].platform` | one of `reddit`, `x`, `youtube`, `tiktok`, `hacker_news` | no |  | Platform to search with `social.mentions`: `reddit`, `x`, `youtube`, `tiktok` or `hacker_news`. One search covers one platform. |
-| `items[].since` | string | no |  | Earliest date (YYYY-MM-DD) for the mentions search. Choose it for what you want to know instead of copying an example: the month a site launched to see how it started, or the last half year to see what people say now. Used with `social.mentions`. |
-| `refs` | array of string | no | at least 1 item; at most 20 items | Posts, videos, comments and reviews already read for this site, by their short numbers (such as s1-4), instead of `items`. Returns each in full, a post with every comment read so far, whichever card read them; never charged. The first half alone, such as s7, stands for everything that lookup brought: a thread with its comments, or all posts read from an account. Leave out both `items` and `refs` to list all that `question` fetched. Up to 20 per call. |
-| `retry` | boolean | no |  | Set true, without `items`, to have an automatic source fetched once more when it failed (its `note` says so): the same lookup the server made when the plan was confirmed, at the price quoted for it, charged only when an answer comes back. A source that has its answer by now is returned as it is, free. |
-| `cursor` | string | no | up to 512 characters | The `next_cursor` of a reply, copied exactly, for the next page of `records` or `index`. It already identifies the lookup, so leave out `items`; when paging through `refs`, send the same `refs` again. Paging is free. |
-| `limit` | integer | no | default 25; min 1; max 25 | Maximum `records` per page, for each entry in `items`. Omit for the default. |
+| `items[].platform` | one of `reddit`, `x`, `youtube`, `tiktok`, `hacker_news` | no |  | One search covers one platform. |
+| `items[].since` | string | no |  | Earliest date (YYYY-MM-DD) for the mentions search. Choose it for what you want to know instead of copying an example: the month a site launched to see how it started, or the last half year to see what people say now. |
+| `refs` | array of string | no | at least 1 item; at most 20 items | Posts, videos, comments and reviews already read for this site, by their short numbers (such as s1-4), instead of `items`. Returns each in full, a post with every comment read so far; never charged. The first half alone, such as s7, stands for everything that lookup brought: a thread with its comments, or all posts read from an account. Up to 20 per call. |
+| `retry` | boolean | no |  | Set true, without `items`, to have an automatic source fetched once more when it failed (its `note` says so), at the price quoted for it, charged only when an answer comes back. |
+| `cursor` | string | no | up to 512 characters | The `next_cursor` of a reply, copied exactly, for the next page of `records` or `index`. It already identifies the lookup, so leave out `items`; when paging through `refs`, send the same `refs` again. |
+| `limit` | integer | no | default 25; min 1; max 25 | Maximum `records` per page, for each entry in `items`. |
 
 On a self-hosted server these parameters read:
 
 - `items[].url`: With `social.founder_accounts`, alongside `name` (only a Quiet Winners data key answers it): the founder's X, TikTok, Instagram or LinkedIn profile, or a personal site, which leads to every account it links to. Followers are counted on those four platforms only; open profiles on others yourself. With `social.mentions`, alone: a Reddit post or YouTube video to read with its comments (only a Quiet Winners data key reads it). When fixing an automatic source: the exact page or account.
-- `items[].platform`: Platform to search with `social.mentions`: `hacker_news` is free; `reddit`, `x`, `youtube` and `tiktok` need one of your own data keys. A web search key gives only an excerpt of each post.
+- `items[].platform`: `hacker_news` is free; `reddit`, `x`, `youtube` and `tiktok` need one of your own data keys. A web search key gives only an excerpt of each post.
 
 Returns one of: `done`, `pending`.
 - `done`: `task_id`, `plan_id`, `question`, `warnings`, `results`, `charged_credits`, `billed_batches`, `plan`
@@ -367,9 +367,11 @@ Per-item error codes: `INVALID_ARGUMENTS`, `SITE_RESTRICTED`, `SOURCE_UNAVAILABL
 
 Save evidence and findings in your private Quiet Winners site research. For whoever works a card: a research subagent, or the main agent when it works alone. Charges only new screenshots (`usage_charges`) and skips them past the cap.
 
-Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back with a `reason_code`, and smaller parts that arrived broken are listed in `warnings`; the rest is saved: resend only those. Your own judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) go here too. Each research item holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
+Before your first record, read how: `references/worker-brief.md` in the Quiet Winners teardown skill, or, without the skill, `get_tool_guide` with `tool` `record_findings`.
 
-Returns a `summary`, `warnings`, the `evidence_id` of each evidence item, findings (`accepted`, or `rejected` with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), `progress` (the plan's counts and spend; `missing` lists what your `card` still owes), `suggested_queries`, and `charged_credits`.
+Quotes stay word for word. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. What does not fit comes back with a `reason_code`, broken parts are in `warnings`, and the rest is saved: resend only those. Your own judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) go here too. Each research item holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
+
+Returns the `evidence_id` of each evidence item, each finding as `accepted` or `rejected` (with `problems`, and a `method_ref` when the research itself falls short), `progress` (`missing` lists what your `card` still owes), `suggested_queries` and `charged_credits`.
 
 Examples:
 ```json
@@ -381,9 +383,11 @@ On a self-hosted server the description reads:
 
 Save evidence and findings in this self-hosted server's Quiet Winners site research. For whoever works a card: a research subagent, or the main agent when it works alone.
 
-Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back with a `reason_code`, and smaller parts that arrived broken are listed in `warnings`; the rest is saved: resend only those. Your own judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) go here too. Each research item holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
+Before your first record, read how: `references/worker-brief.md` in the Quiet Winners teardown skill, or, without the skill, `get_tool_guide` with `tool` `record_findings`.
 
-Returns a `summary`, `warnings`, the `evidence_id` of each evidence item, findings (`accepted`, or `rejected` with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), `progress` (the plan's counts; `missing` lists what your `card` still owes), and `suggested_queries`.
+Quotes stay word for word. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. What does not fit comes back with a `reason_code`, broken parts are in `warnings`, and the rest is saved: resend only those. Your own judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) go here too. Each research item holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
+
+Returns the `evidence_id` of each evidence item, each finding as `accepted` or `rejected` (with `problems`, and a `method_ref` when the research itself falls short), `progress` (`missing` lists what your `card` still owes) and `suggested_queries`.
 
 Examples:
 ```json
@@ -395,71 +399,73 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint true, ope
 
 | parameter | type | required | limits | description |
 |---|---|---|---|---|
-| `plan_id` | string | yes | up to 64 characters | Plan id returned by `confirm_teardown_plan`. Pass it on every call for that plan. |
-| `card` | string | no | up to 64 characters | Name of the card you are working on, from `cards` of `confirm_teardown_plan` or as the main agent named it. Optional; it records who found what and lets a follow-up card pick up where this one stopped. |
-| `evidence` | array of object | no | at most 40 items | Batch of verbatim page quotes or hands-on observations to save before or alongside `findings` (up to 40 per call). Omit when citing existing `evidence_id` values only. |
-| `evidence[].ref` | string | yes | pattern `^[A-Za-df-z0-9_-][A-Za-z0-9_-]{0,31}$` | Temporary id unique within this call (such as q1); must not start with lowercase "e" so it never collides with permanent `evidence_id` values. Cite it inside this call; the server returns permanent `evidence_id` values. To quote one passage of a post you read with `query_data_source`, use the number of the post (such as s3-7). |
-| `evidence[].kind` | one of `quote`, `observation` | yes |  | Evidence type: `quote` (verbatim web excerpt) or `observation` (hands-on browser test steps). |
-| `evidence[].url` | string | yes | up to 2048 characters; pattern `^https?://\S+$` | Full URL of the page where the `quote` appears or the `observation` took place. |
-| `evidence[].quote` | string | no | up to 500 characters | **Copy the text word for word in the source page's original language; never translate or paraphrase it.** Required for `quote`. Open the page at `url` and copy from it, never from a search snippet. Keep to one short contiguous excerpt (up to 125 chars, or your fetch tool's verbatim limit if lower) without joining separate passages with ellipses. Of a post you read with `query_data_source`, copy the words that make your point, wherever they stand in it: the server keeps the whole post, adds who wrote it and when, and shows readers these words. Omit for `observation`. |
-| `evidence[].steps` | array of string | no | at most 12 items | Ordered list of what you did and what the page showed, one step per item. Required for `observation`; omit for `quote`. Readers see the steps word for word in the report's list of sources: write them in the report's language, for someone who was not there. Leave out who did the check or passed it on, tool names, window sizes, ids, and status codes (say "the page is gone" instead). Good: `["Opened the pricing page signed out.", "It lists three plans, the cheapest at $9 a month."]`. Bad: `["Main agent's browser check, 1280x800, passed on as notes.", "GET /pricing (HTTP 200), compared with e15."]`. |
-| `evidence[].screenshot` | boolean | no | default false | Set true only when the report should display this public page as an image; each new capture costs credits (repeated requests for the same page reuse it free). Never set it for a page that shows nudity or sexual content. Most quotes need none. For a screen only a browser can reach, the main agent uses `prepare_evidence_upload`. When the reply says `failed` or `skipped`, the evidence is still saved and `screenshot_note` gives the reason. |
-| `evidence[].logged_in` | boolean | no |  | For an `observation`: true when anything in `steps` only shows after signing in to the site, false when all of it is visible signed out. The report tells readers which it was, so always say. |
-| `evidence[].source_name` | string | no | up to 80 characters | Name readers know the source by (such as Trustpilot or The Guardian). Omit when the page's domain says enough. |
-| `evidence[].title` | string | no | up to 300 characters | Title of the page, video or post, as it stands there, for an `observation` too. Readers see it in the list of sources: give it when you know it, leave it out when there is none, and never make one up, such as "Pricing page check". |
-| `evidence[].author` | string | no | up to 120 characters | Who said or wrote the quoted words, by the name or handle on the page. Give it when you know it, leave it out when the page does not say, and never guess. |
-| `evidence[].published_at` | string | no | pattern `^[0-9]{4}(-(0[1-9]\|1[0-2])(-(0[1-9]\|[12][0-9]\|3[01]))?)?$` | Date the source gives for itself: YYYY, YYYY-MM or YYYY-MM-DD. Give it whenever there is one. |
-| `evidence[].data_as_of` | string | no | pattern `^[0-9]{4}(-(0[1-9]\|1[0-2])(-(0[1-9]\|[12][0-9]\|3[01]))?)?$` | Date the number or claim refers to, when it differs from the publication date: YYYY, YYYY-MM or YYYY-MM-DD. |
-| `evidence[].counts_what` | string | no | up to 200 characters | What a quoted number counts, when the quote alone does not say: who, where, over which period (such as "paying teams, worldwide"). |
-| `evidence[].operator_relation` | one of `affiliated`, `none_found` | no |  | Whether the person quoted is tied to the site: `affiliated`, or `none_found` after you checked. Omit when unchecked. |
-| `evidence[].relation_note` | string | no | up to 200 characters | How that person is tied to the site, or what you checked. |
-| `findings` | array of object | no | at most 25 items | Answers to research items to save (up to 25 per call). Send each one as soon as it is settled, in the same turn as your next lookups: the first shows whether the format is right, and nothing is lost if you are cut off. Omit when registering `evidence` alone first. |
-| `findings[].finding_id` | string | yes | pattern `^[A-Za-z0-9_-]{1,64}$` | An id you choose. Reuse it when you send the same finding again after a timeout or a rejection. When another research item already has it, the reply gives the finding a new one: cite the id in the reply. Never start with board- or d- (reserved for server-written findings). |
-| `findings[].base_version` | integer | no | min 1 | Version of the answer this one replaces, from `current` or `get_site_research`. The answer keeps its original `finding_id`. Omit for a research item without an answer. |
-| `findings[].question` | string | yes | pattern `^[a-z][a-z_]*\.[a-z][a-z_]*$` | Research item id in unit.name format (such as `usage.voices` or `pricing.plans`). Must be part of the active plan. |
-| `findings[].param` | string | no | up to 120 characters | Parameter value for research items that take one, such as a rival hostname or candidate angle id. Omit for the others. |
-| `findings[].level` | one of `quick`, `deep` | yes |  | Depth answered: `quick` (main answer only) or `deep` (all required `sub_items` answered with evidence). |
-| `findings[].status` | one of `supported`, `uncertain`, `refuted`, `not_found`, `not_applicable` | yes |  | Outcome: `supported` (backed by evidence), `uncertain` (inconclusive; requires `derivation`), `refuted` (disproved by evidence), `not_found` (every required source was read and it is not there; requires `search_scope`), or `not_applicable` (does not apply; requires `reason`). |
-| `findings[].claim_type` | one of `verified`, `self_reported`, `estimated` | no |  | Source basis: `verified` (independent or verifiable record), `self_reported` (operator or founder claim without outside proof), or `estimated` (estimate or synthesis; requires `derivation`). Omit for `not_found` or `not_applicable`. |
-| `findings[].value` | any | no |  | Structured answer in the registry format of the research item (date, enum, list, range, or text). A list can also be sent as JSON text, all of it in one string. Omit for `not_found` or `not_applicable`. |
-| `findings[].statement` | string | yes | up to 500 characters | One- or two-sentence factual conclusion summarizing the finding (required; aim for under 300 characters). Write in English by default; Chinese is allowed only when both the site and report language are Chinese. |
-| `findings[].evidence` | array of string | no | at most 50 items | Supporting permanent `evidence_id` values from earlier calls, same-call temporary `ref` ids, or the `ref` of a post from `query_data_source` (such as s3-7), which is saved as evidence here. When one passage of a long post makes your point, register that passage under `evidence` with the same `ref`. Required for supported, refuted, or evidence-backed claims. |
-| `findings[].sub_items` | array of object | no | at most 12 items | Required when `level` is `deep` on research items with registry sub-items; include every required sub-item. Omit for `quick`. The list can also be sent as JSON text, all of it in one string: `"sub_items": "[{\"id\":\"outcomes\",\"answer\":\"...\"}]"`. If a reply says that a list arrived without its content, send it this way at once and in every later call. |
-| `findings[].sub_items[].id` | string | yes | pattern `^[a-z][a-z0-9_]*$` | Registry sub-item id (snake_case) defined for this research item. |
-| `findings[].sub_items[].status` | one of `found`, `inferred`, `not_found` | no | default "found" | Sub-item outcome: `found` (default; directly backed by evidence), `inferred` (reasoned from cited evidence; requires finding `derivation`), or `not_found` (nothing turned up in the required checks; requires finding `search_scope` and may omit `evidence`). |
-| `findings[].sub_items[].answer` | string | yes | up to 1000 characters | Short factual answer for this sub-item (aim for under 500 characters). |
-| `findings[].sub_items[].evidence` | array of string | no | at most 30 items | Permanent `evidence_id` values, same-call `ref` ids, or post `ref`s from `query_data_source` backing this sub-item. |
-| `findings[].derivation` | string | no | up to 1000 characters | How an estimate, uncertain conclusion, or inferred sub-item was worked out, or what it rests on. Required when `status` is `uncertain`, `claim_type` is `estimated`, or any sub-item is `inferred`; optional otherwise. |
-| `findings[].search_scope` | object | no |  | Where you looked. Required when `status` or any sub-item is `not_found`; also send it with an `uncertain` answer when a source could not be read or everything has been checked. |
-| `findings[].search_scope.source_types` | array of string | yes | at most 12 items | Registry source type ids from the research item's sources (such as community, review_sites, our_data) that answered at least once, even with nothing in them. |
-| `findings[].search_scope.failed_source_types` | array of string | no | at most 12 items | Source types you tried but could not read: an error, a timeout, a block, a login wall. While a required one is listed here, an item it leaves open is `uncertain`, not `not_found`. |
-| `findings[].search_scope.queries` | array of string | no | at most 12 items | Exact search queries or page URLs checked while searching. |
-| `findings[].search_scope.exhausted` | boolean | no | default false | Set true when every sensible source has been checked and the basis is still thin, so nobody sends another card after it. |
-| `findings[].reason` | string | no | up to 500 characters | Brief explanation of why this research item does not apply. Required when `status` is `not_applicable`; omit otherwise. |
-| `findings[].event_date` | string | no |  | Optional YYYY-MM-DD date when the event, claim, or metric occurred. Omit if unknown or not applicable. |
-| `wrap_up` | object | no |  | What a card leaves behind, sent once when it is done (with its last findings or alone); send {} when there is nothing. A later card on the same research items receives it. Each of its lists can also be sent as JSON text, all of it in one string. |
-| `wrap_up.unfinished` | array of object | no | at most 40 items | Research items that still miss something. |
-| `wrap_up.unfinished[].question` | string | no | pattern `^[a-z][a-z_]*\.[a-z][a-z_]*$` | Id of the research item the gap belongs to. |
-| `wrap_up.unfinished[].missing` | string | yes | up to 1000 characters | What is missing. |
-| `wrap_up.unfinished[].next_step` | string | yes | up to 1000 characters | How to get it: the page, the query, the person to look for. |
-| `wrap_up.leads` | array of object | no | at most 40 items | Things you came across outside your research items that could change the picture. |
-| `wrap_up.leads[].seen` | string | yes | up to 1000 characters | What you saw. |
-| `wrap_up.leads[].source` | string | yes | up to 1000 characters | Where: the URL, or the query and site. |
-| `wrap_up.leads[].why` | string | yes | up to 1000 characters | Why it is worth following. |
-| `wrap_up.dead_ends` | array of object | no | at most 60 items | Ways that led nowhere, so nobody takes them again. |
-| `wrap_up.dead_ends[].kind` | one of `blocked`, `empty`, `wrong_entity` | yes |  | `blocked` (could not be read), `empty` (read, nothing there) or `wrong_entity` (about another company or person of the same name). |
-| `wrap_up.dead_ends[].target` | string | yes | up to 1000 characters | What you were looking for, or whom you ran into. |
-| `wrap_up.dead_ends[].source` | string | yes | up to 1000 characters | The page, site or query you tried. |
-| `wrap_up.dead_ends[].scope` | string | no | up to 1000 characters | How far you looked: pages, dates, search terms. |
-| `wrap_up.dead_ends[].result` | string | yes | up to 1000 characters | What came back. |
-| `settle_leads` | array of object | no | at least 1 item; at most 40 items | For the main agent: what becomes of leads listed in `open_leads`. Leads left open when the report is saved count as not used. |
-| `settle_leads[].lead_id` | string | yes | pattern `^l[1-9][0-9]*$` | Lead id from `open_leads` (such as l3). |
-| `settle_leads[].decision` | one of `new_card`, `existing_card`, `concluded`, `parked`, `not_used` | yes |  | `new_card` (sent a card after it), `existing_card` (added to a card still running), `concluded` (settled from evidence at hand), `parked` (waiting for something; say what in `note`) or `not_used`. |
-| `settle_leads[].note` | string | no | up to 1000 characters | One line on the reason, or on what a parked lead waits for. |
+| `plan_id` | string | yes | up to 64 characters | From `confirm_teardown_plan`, on every call for that plan. |
+| `card` | string | no | up to 64 characters | Name of the card you work on, from `confirm_teardown_plan` or the main agent. |
+| `evidence` | array of object | no | at most 40 items | Quotes and observations, up to 40. |
+| `evidence[].ref` | string | yes | pattern `^[A-Za-df-z0-9_-][A-Za-z0-9_-]{0,31}$` | Your own id in this call (q1), never starting with e; for words of a post, its number (s3-7). |
+| `evidence[].kind` | one of `quote`, `observation` | yes |  |  |
+| `evidence[].url` | string | yes | up to 2048 characters; pattern `^https?://\S+$` |  |
+| `evidence[].quote` | string | no | up to 500 characters | One short passage copied word for word from the page at `url`: never translated, joined with an ellipsis or taken from a search snippet. |
+| `evidence[].steps` | array of string | no | at most 12 items | For an `observation`: what you did and saw, one step per item, in the report's language, without tool names or status codes. |
+| `evidence[].screenshot` | boolean | no | default false | Each new page costs credits: only for one the report should show. |
+| `evidence[].logged_in` | boolean | no |  | For an `observation`: whether any step shows only after signing in. |
+| `evidence[].source_name` | string | no | up to 80 characters |  |
+| `evidence[].title` | string | no | up to 300 characters | As it stands on the page, never made up. |
+| `evidence[].author` | string | no | up to 120 characters |  |
+| `evidence[].published_at` | string | no | pattern `^[0-9]{4}(-(0[1-9]\|1[0-2])(-(0[1-9]\|[12][0-9]\|3[01]))?)?$` |  |
+| `evidence[].data_as_of` | string | no | pattern `^[0-9]{4}(-(0[1-9]\|1[0-2])(-(0[1-9]\|[12][0-9]\|3[01]))?)?$` |  |
+| `evidence[].counts_what` | string | no | up to 200 characters |  |
+| `evidence[].operator_relation` | one of `affiliated`, `none_found` | no |  |  |
+| `evidence[].relation_note` | string | no | up to 200 characters |  |
+| `findings` | array of object | no | at most 25 items | Answers, up to 25. Send each as soon as it is settled. |
+| `findings[].finding_id` | string | yes | pattern `^[A-Za-z0-9_-]{1,64}$` | Your own id; keep it when you send the finding again. |
+| `findings[].base_version` | integer | no | min 1 | Version of the answer this one replaces. |
+| `findings[].question` | string | yes | pattern `^[a-z][a-z_]*\.[a-z][a-z_]*$` | Research item id, such as `pricing.plans`. |
+| `findings[].param` | string | no | up to 120 characters |  |
+| `findings[].level` | one of `quick`, `deep` | yes |  |  |
+| `findings[].status` | one of `supported`, `uncertain`, `refuted`, `not_found`, `not_applicable` | yes |  | `not_found` only when every required source was read; `uncertain` when one could not be and nothing else settles it. |
+| `findings[].claim_type` | one of `verified`, `self_reported`, `estimated` | no |  |  |
+| `findings[].value` | any | no |  | In the format of the research item. A list can go as JSON text. |
+| `findings[].statement` | string | yes | up to 500 characters | The conclusion in one or two sentences, in English unless site and report are Chinese. |
+| `findings[].evidence` | array of string | no | at most 50 items | Ids (e12), `ref`s of this call, or numbers of posts (s3-7). |
+| `findings[].sub_items` | array of object | no | at most 12 items | Every one the item requires, when `level` is `deep`. If the list arrives empty, send it as JSON text in one string. |
+| `findings[].sub_items[].id` | string | yes | pattern `^[a-z][a-z0-9_]*$` |  |
+| `findings[].sub_items[].status` | one of `found`, `inferred`, `not_found` | no | default "found" |  |
+| `findings[].sub_items[].answer` | string | yes | up to 1000 characters |  |
+| `findings[].sub_items[].evidence` | array of string | no | at most 30 items |  |
+| `findings[].derivation` | string | no | up to 1000 characters | How you worked it out, for `uncertain`, `estimated` and `inferred`. |
+| `findings[].search_scope` | object | no |  | Where you looked, for `not_found`. |
+| `findings[].search_scope.source_types` | array of string | yes | at most 12 items |  |
+| `findings[].search_scope.failed_source_types` | array of string | no | at most 12 items |  |
+| `findings[].search_scope.queries` | array of string | no | at most 12 items |  |
+| `findings[].search_scope.exhausted` | boolean | no | default false |  |
+| `findings[].reason` | string | no | up to 500 characters | Why it is `not_applicable`. |
+| `findings[].event_date` | string | no |  |  |
+| `wrap_up` | object | no |  | What the card leaves behind, sent once at its end; {} when nothing. |
+| `wrap_up.unfinished` | array of object | no | at most 40 items |  |
+| `wrap_up.unfinished[].question` | string | no | pattern `^[a-z][a-z_]*\.[a-z][a-z_]*$` |  |
+| `wrap_up.unfinished[].missing` | string | yes | up to 1000 characters |  |
+| `wrap_up.unfinished[].next_step` | string | yes | up to 1000 characters |  |
+| `wrap_up.leads` | array of object | no | at most 40 items |  |
+| `wrap_up.leads[].seen` | string | yes | up to 1000 characters |  |
+| `wrap_up.leads[].source` | string | yes | up to 1000 characters |  |
+| `wrap_up.leads[].why` | string | yes | up to 1000 characters |  |
+| `wrap_up.dead_ends` | array of object | no | at most 60 items |  |
+| `wrap_up.dead_ends[].kind` | one of `blocked`, `empty`, `wrong_entity` | yes |  |  |
+| `wrap_up.dead_ends[].target` | string | yes | up to 1000 characters |  |
+| `wrap_up.dead_ends[].source` | string | yes | up to 1000 characters |  |
+| `wrap_up.dead_ends[].scope` | string | no | up to 1000 characters |  |
+| `wrap_up.dead_ends[].result` | string | yes | up to 1000 characters |  |
+| `settle_leads` | array of object | no | at least 1 item; at most 40 items | For the main agent: what becomes of each of `open_leads`; for `parked`, `note` says what it waits for. |
+| `settle_leads[].lead_id` | string | yes | pattern `^l[1-9][0-9]*$` |  |
+| `settle_leads[].decision` | one of `new_card`, `existing_card`, `concluded`, `parked`, `not_used` | yes |  |  |
+| `settle_leads[].note` | string | no | up to 1000 characters |  |
+
+Servers list these parameters without their limits, and the ones without a description by name, type and values only. What goes in them is in the guide of the tool: see [`get_tool_guide`](#get_tool_guide).
 
 On a self-hosted server these parameters read:
 
-- `evidence[].screenshot`: Ignored on a self-hosted server, which takes no screenshots: save the quote or observation as text. The main agent sends images with `prepare_evidence_upload`.
+- `evidence[].screenshot`: Ignored: a self-hosted server takes no screenshots.
 
 Returns one of: `done`, `pending`.
 - `done`: `plan_id`, `card`, `summary`, `warnings`, `evidence`, `findings`, `progress`, `leads`, `suggested_queries`, `charged_credits`
@@ -629,11 +635,13 @@ Errors: `INVALID_ARGUMENTS`, `PLAN_NOT_FOUND`, `PLAN_REPLACED`, `RATE_LIMITED`, 
 
 **Validate or save a teardown report**
 
-Check a draft Quiet Winners teardown report, then save it to the user's private My reports. For the main agent or writing subagent. A call with a draft only checks it and keeps it 24 hours under the reply's `draft_id`. To add or correct, send that `draft_id` with only what changed (chapters, figures, `edits` of sentences); it is merged, checked again, and gets a new `draft_id`. Parts that arrive broken are left out and come first in `warnings`. To save, once `ok` and `complete` are true, send only `plan_id`, `idempotency_key`, and `draft_id`: the server checks once more against current research, saves, and completes the plan, so record what you still can first; the report lists what stays open. `focus`-only plans have no report; close them via `confirm_teardown_plan` (`complete`). Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`.
+Check a draft Quiet Winners teardown report, then save it to the user's private My reports. For the main agent or writing subagent. Spends no credits and never publishes.
 
-Build it up on one draft: (1) `figures`, for refs and `shows`; (2) `one_pager`, for length; (3) the chapters; then clear `errors` with small changes and review `warnings`.
+Before you write, read how: `references/writing.md` in the Quiet Winners teardown skill, or, without the skill, `get_tool_guide` with `tool` `save_teardown_report`.
 
-Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept `f:` or `b:` `ref` only (plus positive `value` on `calc`; lists go in `refs`). In `table`, `bull_bear` and `probe_log`, write `text` in the report's language, or e12 to print a quote as it stands. Verify numbers in prose and `text` yourself. `one_pager`, subtitles, and headings have hard length caps; chapters warn (`SOFT_LIMIT_EXCEEDED`) and fail past 5x. Reminders (open research items, short chapters) never stop a save.
+A call with a draft only checks it and keeps it 24 hours under the reply's `draft_id`. To add or correct, send that `draft_id` with only what changed (chapters, figures, `edits` of sentences); it is merged, checked again, and gets a new `draft_id`. Parts that arrive broken are left out and come first in `warnings`. To save, once `ok` and `complete` are true, send only `plan_id`, `idempotency_key`, and `draft_id`: the server checks once more against current research, saves, and completes the plan, so record what you still can first; the report lists what stays open. `focus`-only plans have no report; close them via `confirm_teardown_plan` (`complete`). Slow calls return `pending` with `task_id` for `get_task_result`.
+
+Build it up on one draft: (1) `figures`, for refs and `shows`; (2) `one_pager`, for length; (3) the chapters; then clear `errors` with small changes and review `warnings`. Verify numbers in prose and `text` yourself. `one_pager`, subtitles, and headings have hard length caps; chapters warn and fail past 5x. Reminders (open research items, short chapters) never stop a save.
 
 Examples:
 ```json
@@ -647,78 +655,76 @@ Annotations: readOnlyHint false, destructiveHint true, idempotentHint true, open
 | parameter | type | required | limits | description |
 |---|---|---|---|---|
 | `plan_id` | string | yes | up to 64 characters | Plan id returned by `confirm_teardown_plan`. Pass it on every call for that plan. |
-| `idempotency_key` | string | yes | up to 64 characters | Stable key (8-64 characters) for this report. Checks do not use it up. Reuse the exact same key when retrying a save after a timeout so the report is saved only once. |
-| `draft_id` | string | no | up to 64 characters | Id of a draft from an earlier reply. With changes it is corrected and checked again; with only `plan_id` and `idempotency_key` it is saved. Leave it out for a first draft. To go on with a draft another agent began, read it first: `get_task_result` with this id as `task_id` lists all its figures and chapters. |
+| `idempotency_key` | string | yes | up to 64 characters | Stable key (8-64 characters) for this report; checks do not use it up. Reuse the exact same key when retrying a save after a timeout, so the report is saved only once. |
+| `draft_id` | string | no | up to 64 characters | Id of a draft from an earlier reply: with changes it is corrected and checked again, with only `plan_id` and `idempotency_key` it is saved. Leave it out for a first draft; to go on with one another agent began, read it first with `get_task_result`, its id as `task_id`. |
 | `edits` | array of object | no | at least 1 item; at most 60 items | Corrections to single passages of the draft named by `draft_id`, made in order after everything else in the call. Any text readers see can be edited; ids, references and dates cannot. |
-| `edits[].find` | string | yes | up to 2000 characters | Words of the draft, copied exactly. They must occur once in the whole draft; add words around them if they do not. |
+| `edits[].find` | string | yes | up to 2000 characters | Words of the draft, copied exactly, that occur once in the whole draft. Add words around them if they do not. |
 | `edits[].replace` | string | yes | up to 4000 characters | What to put there instead; empty to delete. |
 | `remove_figures` | array of string | no | at least 1 item; at most 40 items | Ids of figures to take out of the draft named by `draft_id`. Also edit out their `[fig:...]` lines. |
 | `language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | Report language as a BCP 47 tag (such as en or zh-Hans). Write directly in the user's language; omit to use the default. |
-| `one_pager` | object | no |  | One-page summary that opens the report; a draft without it can be checked but not saved. Keep `headline` under 20 words and each text below it to two or three sentences, about 50 words (30 and 110 characters in Chinese, 50 and 140 in Japanese, 15 and 37 words in Korean). Combined cap, excluding bracketed evidence ids: 260 words (300 words in Spanish, 300 words in Portuguese, 190 words in Korean, 740 characters in Japanese, 570 characters in Chinese). Cite at least one evidence id (`[e12]`) per factual sentence; leave ids out of `headline`, and never put `[fig:...]` tags here. |
-| `one_pager.headline` | string | yes | up to 200 characters | One sentence saying what the site does and the main takeaway (hard length limit enforced). Leave evidence ids out here and back the facts in the texts below it. |
-| `one_pager.intro` | string | yes | up to 900 characters | What the site is, for someone who has never heard of it: what it does, who it is for, what it charges, who runs it, and when it launched. Write it from what site research already has and leave out what it does not say. Growth, revenue and risks come in the next three. |
+| `one_pager` | object | no |  | One-page summary that opens the report; a draft without it can be checked but not saved, and together its texts take, without evidence ids, at most 260 words (300 words in Spanish, 300 words in Portuguese, 190 words in Korean, 740 characters in Japanese, 570 characters in Chinese). Cite an evidence id (`[e12]`) in every factual sentence, and never put `[fig:...]` tags here. |
+| `one_pager.headline` | string | yes | up to 200 characters | What the site does and the main takeaway, in one sentence under 20 words. No evidence ids. |
+| `one_pager.intro` | string | yes | up to 900 characters | What the site is, for someone who has never heard of it: what it does, who it is for, what it charges, who runs it, and when it launched. |
 | `one_pager.how_it_grew` | string | yes | up to 900 characters | Why the site took off, and which channels bring its visitors. |
-| `one_pager.what_it_earns` | string | yes | up to 900 characters | What the site earns, how that has moved, and whether the figure is verified, self-reported, or estimated. When no figure is known, say so and give what is, such as its prices. |
-| `one_pager.build_your_own` | string | yes | up to 900 characters | What it takes to do the same: the effort to ship a paid first version (how long a coding assistant works and how long the person does, as two times), then the biggest dependency or risk. |
-| `chapters` | array of object | no | at most 12 items | Ordered list of report chapters. Optional for `quick` teardowns (which may save `one_pager` only). With `draft_id`, send only the chapters to add or replace, together or one at a time. |
-| `chapters[].key` | string | yes | pattern `^[a-z][a-z0-9-]{0,39}$` | Lowercase chapter slug (standard keys: `overview`, `demand`, `growth`, `entry`, `playbook`, `build`, or another short slug). Referenced by `figures[].chapter`. |
-| `chapters[].title` | string | yes | up to 80 characters | Concise chapter title (hard length limit enforced). For the six standard keys the page prints its own chapter name, and this title only when `subtitle` is missing, so never send readers to a chapter by it. |
-| `chapters[].subtitle` | string | no | up to 120 characters | Optional short subtitle giving the chapter's main point, phrased naturally in the report language (hard length limit enforced; see `lengths` in the reply). |
-| `chapters[].sections` | array of object | yes | at least 1 item; at most 12 items | Ordered list of sections in the chapter; at least one section is required per chapter. The list can also be sent as JSON text, all of it in one string: `"sections": "[{\"heading\":\"...\",\"body\":\"...\"}]"`. If a reply says that a list arrived without its content, send it this way at once and in every later call. |
-| `chapters[].sections[].heading` | string | yes | up to 80 characters | Short section heading, phrased naturally in the report language (hard length limit enforced). |
-| `chapters[].sections[].body` | string | yes | up to 20000 characters | Section prose using paragraphs, bullet lists, and bold emphasis only. Put text readers copy whole in a fenced code block with no evidence ids or figures inside; the `build` chapter needs one holding the whole starter prompt. Cite evidence as `[e12]` or `[e12, e15]`. In the paragraph before a figure, say what it shows and link it inline with `[fig:figure-id]`; then place it once, on a standalone paragraph holding only `[fig:figure-id]`, inside its `figures[].chapter`; then say why it is so and what it means. Skip buzzwords and stiff contrasts, and claim causes only when evidence supports them. |
-| `chapters[].sections[].takeaway` | string | no | up to 400 characters | Optional one-sentence takeaway adding a point the body does not already sum up. |
-| `figures` | array of object | no | at most 40 items | Structured charts, tables, quote cards, media, and data blocks placed in chapters. Check `figures` alone first so the server resolves numbers before you write prose. With `draft_id`, send only the figures to add or replace. The reply lists the figures of this call, and any other whose values changed since the last check, with the values the server looked up (`shows`). What you wrote or quoted is not sent back: a figure of words alone comes back as its `id`, and so does a `data_block`, which is filled in when the report is saved. |
-| `figures[].id` | string | yes | pattern `^[a-z][a-z0-9-]{0,39}$` | Lowercase slug unique within the report; placed once on a standalone `[fig:figure-id]` paragraph in its chapter and linkable inline as `[fig:figure-id]`. |
-| `figures[].chapter` | string | yes | pattern `^[a-z][a-z0-9-]{0,39}$` | Chapter `key` where this figure belongs. That chapter can come in a later call; until it does, a reminder names it. |
-| `figures[].kind` | one of `table`, `kpis`, `bars`, `line`, `share`, `change`, `calc`, `quotes`, `bull_bear`, `probe_log`, `build_plan`, `screenshot`, `media`, `data_block` | yes |  | Figure type: `table`, `kpis` (metric cards), `bars` (horizontal bars), `line` (trend), `share` (2-7 parts ring chart), `change` (two-column before/after), `calc` (left-to-right arithmetic with 2-4 single-number `rows`, 1-3 `ops`, and figure-level `result`), `quotes` (quote cards via `refs`), `bull_bear` (two-column contrast via `relation`), `probe_log` (hands-on steps, each with what came out), `build_plan` (roadmap of 3-8 rows with `step` and `time`, plus `not_in_first`), `screenshot` or `media` (saved images and files via `refs`), or `data_block` (server block via `block`). |
-| `figures[].block` | one of `traffic-block`, `seo-panel`, `cluster-panel`, `ads-panel`, `product-panel` | no |  | Server-rendered data block to embed when `kind` is `data_block`: one that `get_site_research` lists in `available_blocks`. Omit for all other kinds. |
-| `figures[].title` | string | yes | up to 80 characters | Short figure title saying what the data shows, not just the topic, phrased naturally in the report language (hard length limit enforced). |
-| `figures[].takeaway` | string | no | up to 200 characters | Optional one-sentence takeaway when `title` cannot carry the full point. |
-| `figures[].columns` | array of string | no | at most 8 items | Column headers for multi-column figures (`table`, `change`, `bull_bear`, `probe_log`), in the report's language: one for each cell of a row, none for the row label. Rows labelled by rival with a price cell and a platform cell take `["Price", "Platform"]`, not `["Rival", "Price", "Platform"]`. `change` and `bull_bear` take exactly two columns: `change` puts before first and after second; `bull_bear` matches the first side of `relation` on the left. Omit for other kinds. |
-| `figures[].rows` | array of object | no | at most 30 items | Data rows for row-based figures (`table`, `kpis`, `bars`, `line`, `share`, `change`, `calc`, `bull_bear`, `probe_log`, `build_plan`). Omit for `quotes`, `screenshot`, `media`, and `data_block`. The list can also be sent as JSON text, all of it in one string: `"rows": "[{\"label\":\"Pro\",\"cells\":[{\"text\":\"$12 a month\"}]}]"`. If a reply says that a list arrived without its content, send it this way at once and in every later call. |
-| `figures[].rows[].label` | string | yes | up to 80 characters | Short label for the row (such as a metric, channel, step, or rival), in the report's language; search terms and product names stay as they are. Only where the page words dates itself, write them in digits: in a `line`, `2026-03` or `2026-03-14`; in a `table` with a date on every row, also `2026` when that is all the source gives. A `bull_bear` does not print the label, so its two cells have to say what they are about. |
-| `figures[].rows[].cells` | array of object | yes | at most 8 items | Ordered cells for this row; each cell sets exactly one of `ref` (finding, data item, or quote evidence), `text` (words in the report's language; disallowed in numeric figures `kpis`, `bars`, `line`, `share`, `change`, or `calc`), or `value` (positive constant, allowed only in `calc` rows). A `build_plan` row takes one `text` cell, which says more about the step or gives the condition of a `gate`, and `ref` cells for its sources, which may be lists. |
-| `figures[].rows[].cells[].ref` | string | no | pattern `^(e[1-9][0-9]*\|f:[A-Za-z0-9_-]{1,64}\|b:[a-z][a-z_]*\.[a-z][a-z_]*(\.[a-z][a-z_]*)?)$` | Site research reference for a cell. Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept only finding ids (`f:finding_id`) or data items (`b:<question id>` or `b:<question id>.<field>`, using registry field names); list-valued ones go in figure-level `refs` instead. In a `table`, `bull_bear`, or `probe_log`, an evidence id (such as e12) prints its quote and a finding prints as it was recorded, each in the language it is in: use one where that wording is the point, and `text` for prices, counts and plain facts. |
-| `figures[].rows[].cells[].text` | string | no | up to 200 characters | What the cell says, in the report's language: one point, clear to someone who sees only this figure. Prices and counts go here too in a `table`, `bull_bear`, or `probe_log`: keep the value exactly as site research has it, with its unit and thousands separators, and name its evidence in the row's `refs`, not in the cell. Disallowed in numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`), which take numbers by `ref`. Omit when `ref` or `value` is set. Good: "No team accounts and no Android app". Bad: "no team/Android". |
-| `figures[].rows[].cells[].value` | number | no | min 0 | Positive constant (> 0) for a `calc` row only (such as 12 for months in a year); explain it in the row `label`. Every other number comes through `ref`, and at least one `calc` row must use `ref`. Omit for other kinds or when `ref` or `text` is set. |
-| `figures[].rows[].refs` | array of string | no | at most 10 items | Evidence ids (such as e12) behind the `text` cells of this row. Give them on every row that types a price, count, date or other fact to check; a cell with a `ref` brings its own. The ones readers can open become numbers at the end of the row. A finding (`f:finding_id`) or data item (`b:<question id>`) works too, even one that found nothing, but only its first evidence shows. Good: `{"label":"Pro","cells":[{"text":"$12 a month, paid yearly"}],"refs":["e12"]}`. Only for `table`, `probe_log`, `build_plan` and `bull_bear`; a `bull_bear` shows them on the side without a `ref`, or else on both. |
-| `figures[].rows[].verdict` | one of `strong`, `partial`, `weak`, `none`, `stopped`, `not_tried` | no |  | Optional badge for how something the site did turned out: `strong` (worked), `partial` (partly worked), `weak`, `none` (did not work), `stopped` (the site gave it up), or `not_tried` (the site never used it). For `table` rows, on every row or none. The page draws it above the text of the last column, moves that column next to the row labels and sorts the rows from best to worst, so put the result there and anything still unproven in an earlier column. Leave it out for ideas a newcomer could try: `stopped` beside one says that someone tried it and gave up. |
-| `figures[].rows[].step` | one of `work`, `wait`, `gate` | no |  | Step type for each `build_plan` row: `work` (active implementation), `wait` (waiting period), or `gate` (approval or outside prerequisite). Omit for other kinds. |
-| `figures[].rows[].time` | object | no |  | How long a `build_plan` step takes: drawn as a bar on `work` rows and added up into the total, printed as a wait on `wait` rows. On `work` rows give only the person's own time: a coding assistant's hours go in the prose, because the two are never added up. The row names what the time rests on, in its `refs` or in the `ref` of a cell, usually the finding on `build_time.estimate`. Leave it out on `gate` rows, on other kinds, and when the value of a cell's `ref` is itself a time: `refs` give the row its sources, never a time. |
-| `figures[].rows[].time.low` | number | yes | min 0 | Lower end of the range, above zero, or the whole time when there is only one number. |
-| `figures[].rows[].time.high` | number | no | min 0 | Upper end of the range. Omit it when there is only one number. |
-| `figures[].rows[].time.unit` | one of `hours`, `days`, `weeks`, `months` | yes |  | Unit of both ends. The report draws `weeks` as days: 5 to a week on `work` rows, which count working days, and 7 on `wait` rows. `shows` lists the time as readers see it. |
-| `figures[].relation` | one of `claim_vs_record`, `promise_vs_terms`, `for_vs_against`, `can_vs_cannot`, `option_vs_option` | no |  | Two-column contrast framing for `bull_bear` figures: `claim_vs_record`, `promise_vs_terms`, `for_vs_against`, `can_vs_cannot`, or `option_vs_option`. Draw the first two only where the sides clash in several points: a claim that holds up, or a number that is nearly the same, needs no figure. Omit for other kinds. |
-| `figures[].ops` | array of one of `+`, `-`, `*`, `/` | no | at least 1 item; at most 3 items | One to three arithmetic operators (`+`, `-`, `*`, `/`) between consecutive `rows` in a `calc` figure, evaluated left to right. Always one fewer than `rows` (2-4 rows, each with one `ref` or positive constant `value`, and at least one `ref` row). Omit for other kinds. |
-| `figures[].result` | object | no |  | Required for `calc` figures and omitted for all other kinds: sets the reader-facing `label` and `unit` for the number computed from `rows` and `ops`. |
-| `figures[].result.label` | string | yes | up to 80 characters | Reader-facing name for the computed number in the report's `language` (such as Annual visits or Visits per team member). |
-| `figures[].result.unit` | one of `number`, `people`, `visits_per_month`, `percent`, `percentage_points`, `multiple`, `milliseconds`, `seconds`, `minutes`, `hours`, `days`, `months`, `years`, `age`, `megabytes`, `gigabytes`, `currency_amount` | yes |  | Display unit for the computed number: `number` for plain counts, `people` or `visits_per_month` for headcount and traffic, `percent`, `percentage_points`, or `multiple` for shares and ratios, `currency_amount` for money (currency comes from inputs), or the matching time (`milliseconds`, `seconds`, `minutes`, `hours`, `days`, `months`, `years`, `age`) or size (`megabytes`, `gigabytes`) unit. |
-| `figures[].refs` | array of string | no | at most 20 items | Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verbatim quotes, screenshots captured via `record_findings` or sent with `prepare_evidence_upload`, or media collected with automatic data. List-valued data items go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. In a `table` or `probe_log` such rows print the data's own field names, so write them yourself as `text`. Omit when not needed. |
-| `figures[].passages` | array of string | no | at most 20 items | Which words of a long post to show, copied from it exactly, one string for each passage. Without it a card shows a quote as `get_site_research` lists it, and of a long post that is mostly the opening. The server looks the words up in the whole of every quote in this figure, shows them there with an ellipsis for what is left out, and says so when no quote has them. Read a post whole with `evidence_ids` of `get_site_research`. For `quotes`, and for cells that print an evidence id. Good: `["most people make one label and never come back"]`. Bad: a summary, or a translation. |
-| `figures[].not_in_first` | array of string | no | at most 8 items | Features the site has that the first version in a `build_plan` leaves for later, a few words each, printed in one line below the figure. Omit for other kinds. |
-| `include_scorecard` | boolean | no | default false | Set to true to render the five-dimension scorecard from the `scores` findings stored in site research, each with its `score_basis`. Omit or leave false if no scorecard was evaluated. |
-| `cover_lines` | object | no |  | Short lines that word four key facts for readers at the top of the report, in the report language. Findings are written in research shorthand, so without its line a fact is left out or shown only in general terms. Write a few plain words each, not a sentence, with no evidence ids or figures: the report lists the sources of the finding next to the line. |
-| `cover_lines.growth_engine` | string | no | up to 80 characters | What brings most of the growth, from `engine.primary` (such as "Free converter pages that rank on Google"). Say how it works instead of naming the pattern. |
+| `one_pager.what_it_earns` | string | yes | up to 900 characters | What the site earns, how that has moved, and whether the figure is verified, self-reported, or estimated. |
+| `one_pager.build_your_own` | string | yes | up to 900 characters | The effort to ship a paid first version, as two times (a coding assistant's and the person's), then the biggest dependency or risk. |
+| `chapters` | array of object | no | at most 12 items | Report chapters in order; `quick` teardowns can do without. With `draft_id`, send only the chapters to add or replace, together or one at a time. |
+| `chapters[].key` | string | yes | pattern `^[a-z][a-z0-9-]{0,39}$` | `overview`, `demand`, `growth`, `entry`, `playbook`, `build`, or another short lowercase slug. |
+| `chapters[].title` | string | yes | up to 80 characters | Short chapter title. For the six standard keys the page prints its own name instead, so never send readers to a chapter by it. |
+| `chapters[].subtitle` | string | no | up to 120 characters | The chapter's main point in a few words, in the report language. |
+| `chapters[].sections` | array of object | yes | at least 1 item; at most 12 items | At least one section, its `body` in paragraphs, bullet lists and bold only. If a reply says that the list arrived without its content, send it as JSON text, all of it in one string, at once and in every later call. |
+| `chapters[].sections[].heading` | string | yes | up to 80 characters |  |
+| `chapters[].sections[].body` | string | yes | up to 20000 characters |  |
+| `chapters[].sections[].takeaway` | string | no | up to 400 characters |  |
+| `figures` | array of object | no | at most 40 items | Charts, tables, quote cards, media and data blocks placed in chapters; with `draft_id`, only the ones to add or replace. Check them alone first, so the server looks up the numbers (`shows`) before you write prose. |
+| `figures[].id` | string | yes | pattern `^[a-z][a-z0-9-]{0,39}$` | Lowercase slug, unique within the report. Place the figure once in its chapter, as a paragraph holding only `[fig:figure-id]`. |
+| `figures[].chapter` | string | yes | pattern `^[a-z][a-z0-9-]{0,39}$` | `key` of the chapter the figure belongs to, which can come in a later call. |
+| `figures[].kind` | one of `table`, `kpis`, `bars`, `line`, `share`, `change`, `calc`, `quotes`, `bull_bear`, `probe_log`, `build_plan`, `screenshot`, `media`, `data_block` | yes |  | What to draw. `calc` takes 2-4 `rows` with one number each, `ops` and a `result`; `build_plan` 3-8 `rows` with `step` and `time`; `data_block` a `block`; `quotes`, `screenshot` and `media` `refs`. |
+| `figures[].block` | one of `traffic-block`, `seo-panel`, `cluster-panel`, `ads-panel`, `product-panel` | no |  | For `data_block`: one that `get_site_research` lists in `available_blocks`. |
+| `figures[].title` | string | yes | up to 80 characters | What the data shows, in a few words in the report language, not just the topic. |
+| `figures[].takeaway` | string | no | up to 200 characters | One sentence, only when `title` cannot carry the full point. |
+| `figures[].columns` | array of string | no | at most 8 items | For `table`, `change`, `bull_bear` and `probe_log`: one header for each cell of a row, none for the row label. `change` (before, after) and `bull_bear` take exactly two. |
+| `figures[].rows` | array of object | no | at most 30 items | Rows of every kind but `quotes`, `screenshot`, `media` and `data_block`. If a reply says that the list arrived without its content, send it as JSON text, all of it in one string, at once and in every later call. |
+| `figures[].rows[].label` | string | yes | up to 80 characters |  |
+| `figures[].rows[].cells` | array of object | yes | at most 8 items |  |
+| `figures[].rows[].cells[].ref` | string | no | pattern `^(e[1-9][0-9]*\|f:[A-Za-z0-9_-]{1,64}\|b:[a-z][a-z_]*\.[a-z][a-z_]*(\.[a-z][a-z_]*)?)$` |  |
+| `figures[].rows[].cells[].text` | string | no | up to 200 characters |  |
+| `figures[].rows[].cells[].value` | number | no | min 0 |  |
+| `figures[].rows[].refs` | array of string | no | at most 10 items |  |
+| `figures[].rows[].verdict` | one of `strong`, `partial`, `weak`, `none`, `stopped`, `not_tried` | no |  |  |
+| `figures[].rows[].step` | one of `work`, `wait`, `gate` | no |  |  |
+| `figures[].rows[].time` | object | no |  |  |
+| `figures[].rows[].time.low` | number | yes | min 0 |  |
+| `figures[].rows[].time.high` | number | no | min 0 |  |
+| `figures[].rows[].time.unit` | one of `hours`, `days`, `weeks`, `months` | yes |  |  |
+| `figures[].relation` | one of `claim_vs_record`, `promise_vs_terms`, `for_vs_against`, `can_vs_cannot`, `option_vs_option` | no |  | For `bull_bear`: what its two sides are to each other. |
+| `figures[].ops` | array of one of `+`, `-`, `*`, `/` | no | at least 1 item; at most 3 items | For `calc`: the operators between its rows, one fewer than rows, worked out from left to right. |
+| `figures[].result` | object | no |  | For `calc`: the name and unit readers see on the computed number. |
+| `figures[].result.label` | string | yes | up to 80 characters |  |
+| `figures[].result.unit` | one of `number`, `people`, `visits_per_month`, `percent`, `percentage_points`, `multiple`, `milliseconds`, `seconds`, `minutes`, `hours`, `days`, `months`, `years`, `age`, `megabytes`, `gigabytes`, `currency_amount` | yes |  |  |
+| `figures[].refs` | array of string | no | at most 20 items | Evidence ids of the quotes, or of the one image or file, to show. A list-valued data item goes here too (`b:<question id>`), and the server turns it into rows. |
+| `figures[].passages` | array of string | no | at most 20 items | Words of a long post to show, copied from it exactly, one string for each passage. |
+| `figures[].not_in_first` | array of string | no | at most 8 items | For `build_plan`: features of the site the first version leaves for later, a few words each. |
+| `include_scorecard` | boolean | no | default false | Set to true to show the five-dimension scorecard from the recorded `scores` findings, each with its `score_basis`. Omit when none were recorded. |
+| `cover_lines` | object | no |  | Four key facts for the top of the report, a few plain words each in the report language, with no evidence ids or figures. A fact without its line is left out or shown only in general terms. |
+| `cover_lines.growth_engine` | string | no | up to 80 characters | What brings most of the growth, from `engine.primary` (such as "Free converter pages that rank on Google"). |
 | `cover_lines.top_dependency` | string | no | up to 80 characters | What the site depends on most, from `top_dependency.fact` (such as "Google search"). |
-| `cover_lines.team_size` | string | no | up to 80 characters | How big the team is, from `team.shape` (such as "One founder" or "About 12 people"). Without it the report falls back on the headcount of the company page. Omit it when no finding says so. |
+| `cover_lines.team_size` | string | no | up to 80 characters | How big the team is, from `team.shape` (such as "One founder"). Omit it when no finding says so. |
 | `cover_lines.funding` | string | no | up to 80 characters | How the site is funded, from `team.funding` (such as "Self-funded"). Omit it when no finding says so. |
-| `score_basis` | object | no |  | Why each dimension got its score, in one or two sentences for readers, shown with the scorecard. When `include_scorecard` is true, every dimension that has a score needs one. Give the facts behind the score with evidence ids (`[e12]`); leave out the score itself, rubric wording, research item ids, and figures. |
-| `score_basis.demand` | string | no | up to 400 characters | Why `scores.demand` came out as it did: who uses or pays for the site, and how well that is proven. |
-| `score_basis.growth` | string | no | up to 400 characters | Why `scores.growth` came out as it did: which moves brought users, and how well that is proven. |
-| `score_basis.entry` | string | no | up to 400 characters | Why `scores.entry` came out as it did: what current options leave open for a newcomer, or what blocks the way. |
-| `score_basis.playbook` | string | no | up to 400 characters | Why `scores.playbook` came out as it did: what a newcomer could copy, and what they could not get. |
-| `score_basis.build` | string | no | up to 400 characters | Why `scores.build` came out as it did: what one person with an AI coding assistant can put together quickly, and what slows them down. |
-| `timeline` | array of object | no | at most 20 items | Chronological key moments shown at the top of the `overview` chapter (or the first chapter when `overview` is absent). Supply 3-12 dated milestones in `full` teardowns and whenever `overview` is written; leave out `[fig:...]` tags. |
-| `timeline[].date` | string | no | pattern `^[0-9]{4}(-(0[1-9]\|1[0-2])(-(0[1-9]\|[12][0-9]\|3[01]))?)?$` | Event date as YYYY, YYYY-MM, or YYYY-MM-DD. Omit only when the exact date is unknown and set `timing_note` instead. |
-| `timeline[].timing_note` | string | no | up to 60 characters | Short timing label when `date` is unknown (such as "Early 2024"), or brief timing context shown beneath `date`. Carries no evidence ids or figures. |
-| `timeline[].kind` | one of `identity`, `product`, `deal`, `growth`, `public` | yes |  | Event category: `identity` (domain, founding, ownership, or rebrand), `product` (launch, major release, pivot, or pricing change), `deal` (funding, acquisition, or partnership), `growth` (traffic inflection, viral wave, or channel launch), or `public` (press, lawsuit, outage, or policy incident). |
-| `timeline[].event` | string | yes | up to 240 characters | One concise sentence describing what happened, written directly in the report `language`. Cite evidence via `refs` (or inline `[e12]`). |
+| `score_basis` | object | no |  | Why each dimension got its score: the facts behind it in one or two sentences for readers, with evidence ids. With `include_scorecard`, every dimension that has a score needs one. |
+| `score_basis.demand` | string | no | up to 400 characters | Who uses or pays for the site, and how well that is proven. |
+| `score_basis.growth` | string | no | up to 400 characters | Which moves brought users, and how well that is proven. |
+| `score_basis.entry` | string | no | up to 400 characters | What current options leave open for a newcomer, or what blocks the way. |
+| `score_basis.playbook` | string | no | up to 400 characters | What a newcomer could copy, and what they could not get. |
+| `score_basis.build` | string | no | up to 400 characters | What one person with an AI coding assistant can put together quickly, and what slows them down. |
+| `timeline` | array of object | no | at most 20 items | Key moments in order, shown at the top of `overview`. Give 3-12 in `full` teardowns and whenever `overview` is written. |
+| `timeline[].date` | string | no | pattern `^[0-9]{4}(-(0[1-9]\|1[0-2])(-(0[1-9]\|[12][0-9]\|3[01]))?)?$` | YYYY, YYYY-MM, or YYYY-MM-DD. Omit it only when the exact date is unknown, and set `timing_note` instead. |
+| `timeline[].timing_note` | string | no | up to 60 characters | Short label when `date` is unknown (such as "Early 2024"), or a few words of context beside it. |
+| `timeline[].kind` | one of `identity`, `product`, `deal`, `growth`, `public` | yes |  | What kind of event it is. |
+| `timeline[].event` | string | yes | up to 240 characters | One concise sentence on what happened, in the report language. |
 | `timeline[].refs` | array of string | no | at most 10 items | Evidence ids (such as e12) backing this event. |
 
-On a self-hosted server these parameters read:
-
-- `figures[].refs`: Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verbatim quotes, images sent with `prepare_evidence_upload`, or media collected with automatic data. List-valued data items go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. In a `table` or `probe_log` such rows print the data's own field names, so write them yourself as `text`. Omit when not needed.
+Servers list these parameters without their limits, and the ones without a description by name, type and values only. What goes in them is in the guide of the tool: see [`get_tool_guide`](#get_tool_guide).
 
 Returns one of: `checked`, `saved`, `pending`.
 - `checked`: `plan_id`, `ok`, `complete`, `draft_id`, `errors`, `warnings`, `figures`, `lengths`
@@ -793,41 +799,41 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 
 | parameter | type | required | limits | description |
 |---|---|---|---|---|
-| `mode` | one of `catalog`, `index`, `list` | no | default "list" | `list` (default) searches by keywords and filters, `catalog` returns the live two-level tag directory, and `index` lists every title under `tags`. |
-| `depth` | one of `guide`, `titles`, `steps` | no |  | With `catalog`: omit for all tags (used when filing a playbook); `guide` for populated tags with when-to-use notes; `steps` adds each tag's ordered `steps` and `when_not` note. `has_map` flags tags grouped by step. If the reply hits the size cap, descriptions drop first, then `when_not`, then `steps` on smaller tags (all still available via `guide` or `index`). With `index`: `titles` (default), or `steps` for group names and counts only. A step with `total` 0 simply has nothing assigned yet: check `rest` before concluding the library lacks it. |
-| `tag` | string | no | up to 64 characters | Single tag slug or alias, shorthand for a one-item `tags` list. |
-| `query` | string | no | up to 400 characters | Three to six keywords to search for, such as `churn cancellation win-back`. Use standard English terms for the topic or a company name, never a full sentence or conversational phrasing. Matches each word independently across titles, tag names, `summary`, `best_for`, and `basis`; hyphens and plurals are normalized. |
-| `project_id` | string | no | up to 64 characters | Optional project id from `get_my_projects`. In `index`, flags tactics the project is testing or dropped (`project_status`). In `list` without `query` or `tags`, excludes playbooks the project cannot afford or ruled out and returns remaining `tag_counts` per tag (including on free accounts). |
-| `context_override` | object | no |  | Optional budget and channel exclusions to use for this call instead of the saved project's, without editing project memory. |
-| `context_override.budget_tier` | one of `bootstrapped`, `low`, `medium`, `high` | no |  | Optional marketing budget of the user's project: `bootstrapped`, `low`, `medium`, or `high`. Without `query` or `tags`, excludes playbooks above that budget. To filter any list by a playbook's own cost, use `budget`. |
-| `context_override.exclusions` | object | no |  | Optional channels the user has ruled out. |
-| `context_override.exclusions.channels` | array of string | no | at most 20 items | Optional tags the user has ruled out (such as paid ads or cold email). Excludes a playbook when all of its tags are ruled out. |
-| `tags` | array of string | no | at least 1 item; at most 10 items | Optional list of up to 10 tag slugs or aliases (read live slugs from `mode` `catalog`), or up to 4 with `index`. Parent tags automatically include their child tags. |
+| `mode` | one of `catalog`, `index`, `list` | no | default "list" | `list` (default) searches by keywords and filters, `catalog` returns the tag directory, and `index` lists every title under `tags`. |
+| `depth` | one of `guide`, `titles`, `steps` | no |  | With `catalog`: omit for all tags (used when filing a playbook); `guide` for populated tags with when-to-use notes; `steps` adds each tag's ordered `steps` and `when_not` note. `has_map` flags tags grouped by step. A long reply leaves out descriptions, `when_not` and some `steps`: `guide` and `index` have them. With `index`: `titles` (default), or `steps` for group names and counts only. A step with `total` 0 has nothing assigned yet: check `rest` before concluding the library lacks it. |
+| `tag` | string | no | up to 64 characters | One tag, short for a one-item `tags` list. |
+| `query` | string | no | up to 400 characters | Three to six keywords to search for, such as `churn cancellation win-back`. Use standard English terms for the topic or a company name, never a full sentence or conversational phrasing. Matches each word independently across titles, tag names, `summary`, `best_for`, and `basis`. |
+| `project_id` | string | no | up to 64 characters | Project id from `get_my_projects`. In `index`, flags tactics the project is testing or dropped (`project_status`). In `list` without `query` or `tags`, excludes playbooks the project cannot afford or ruled out and returns `tag_counts` of the rest. |
+| `context_override` | object | no |  | Budget and channel exclusions to use for this call instead of the saved project's, without editing project memory. |
+| `context_override.budget_tier` | one of `bootstrapped`, `low`, `medium`, `high` | no |  | Marketing budget of the user's project. Without `query` or `tags`, excludes playbooks above that budget. To filter any list by a playbook's own cost, use `budget`. |
+| `context_override.exclusions` | object | no |  | Channels the user has ruled out. |
+| `context_override.exclusions.channels` | array of string | no | at most 20 items | Tags the user has ruled out (such as paid ads or cold email). Excludes a playbook when all of its tags are ruled out. |
+| `tags` | array of string | no | at least 1 item; at most 10 items | Up to 10 tag slugs or aliases (read live slugs from `mode` `catalog`), or up to 4 with `index`. Parent tags automatically include their child tags. |
 | `groups` | array of string | no | at least 1 item; at most 21 items | With `index` and a single tag: the `key` of each group whose full title list you want. Requires Pro or Max. |
-| `area` | one of `research`, `product`, `qa_infra`, `acquisition`, `conversion`, `retention`, `analytics`, `ops` | no |  | Optional filter by the area of work that tags belong to: `research`, `product`, `qa_infra`, `acquisition`, `conversion`, `retention`, `analytics`, or `ops`. |
-| `budget` | one of `zero_budget`, `low_budget`, `high_budget` | no |  | Optional filter on what a tactic costs to run: `zero_budget`, `low_budget`, or `high_budget`. The user's own marketing budget goes in `context_override.budget_tier`. |
-| `cadence` | one of `one_off`, `monthly`, `weekly`, `daily` | no |  | Optional cadence filter: `one_off`, `monthly`, `weekly`, or `daily`. |
-| `team_size` | one of `solo`, `small_team`, `large_team` | no |  | Optional minimum team size filter: `solo`, `small_team`, or `large_team`. |
-| `time_to_results` | one of `short_term`, `mid_term`, `long_term` | no |  | Optional time-to-results filter: `short_term`, `mid_term`, or `long_term`. |
-| `with_rising_sites` | boolean | no | default false | Return only playbooks that at least one rising site is known to use (`rising_sites_count` above 0). It drops every other one, however well it fits, so set it only when the user asks for such examples. Defaults to false. |
-| `sort` | one of `updated`, `rising_sites` | no |  | Sort order in `list` mode. Omit for closest match first with `query`, or category-balanced rotation without `query`. `updated` puts newest first and `rising_sites` puts those with the most rising site examples first; with `query`, playbooks matching fewer than half the terms still rank last. |
-| `include_private` | boolean | no | default false | When true, also includes the user's own playbooks (metadata only): as `private_playbooks` in `list` (closest match first with `query`), or `private_index` (titles carrying these tags) in `index`. Call `get_my_playbooks` for full bodies. Defaults to false. |
-| `include_superseded` | boolean | no | default false | Include playbooks marked `superseded`. Defaults to false. |
-| `language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | The user's language as a BCP 47 tag (such as zh-Hans). Tag names, notes, titles, and summaries return in that language when available, otherwise English. Use the returned names and titles when replying to the user. |
-| `cursor` | string | no | up to 512 characters | `next_cursor` from the previous page of the same call, in `list` or in `index` with `groups`. Omit for the first page. |
+| `area` | one of `research`, `product`, `qa_infra`, `acquisition`, `conversion`, `retention`, `analytics`, `ops` | no |  | Filter by the area of work that tags belong to. |
+| `budget` | one of `zero_budget`, `low_budget`, `high_budget` | no |  | Filter on what a tactic costs to run. The user's own marketing budget goes in `context_override.budget_tier`. |
+| `cadence` | one of `one_off`, `monthly`, `weekly`, `daily` | no |  | Filter by how often it is done. |
+| `team_size` | one of `solo`, `small_team`, `large_team` | no |  | Filter by the smallest team that can do it. |
+| `time_to_results` | one of `short_term`, `mid_term`, `long_term` | no |  | Filter by the time until results show. |
+| `with_rising_sites` | boolean | no | default false | Return only playbooks that at least one rising site is known to use. It drops every other one, however well it fits, so set it only when the user asks for such examples. |
+| `sort` | one of `updated`, `rising_sites` | no |  | Sort order in `list` mode. Omit for closest match first with `query`, or category-balanced rotation without `query`. `updated` puts newest first and `rising_sites` puts those with the most rising site examples first. |
+| `include_private` | boolean | no | default false | When true, also includes the user's own playbooks (metadata only): as `private_playbooks` in `list` (closest match first with `query`), or `private_index` (titles carrying these tags) in `index`. Call `get_my_playbooks` for full bodies. |
+| `include_superseded` | boolean | no | default false | Include playbooks marked `superseded`. |
+| `language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | The user's language as a BCP 47 tag (such as zh-Hans). Tag names, notes, titles, and summaries return in that language when available, otherwise English; reply with the names and titles they return. |
+| `cursor` | string | no | up to 512 characters | `next_cursor` from the previous page of the same call, in `list` or in `index` with `groups`. |
 | `limit` | integer | no | default 20; min 1; max 30 | Maximum items to return per page. Defaults and caps vary by tool; omit for the default. |
 
 On a self-hosted server these parameters read:
 
 - `groups`: With `index` and a single tag: the `key` of each group whose full title list you want.
-- `project_id`: Optional project id from `get_my_projects`. In `index`, flags tactics the project is testing or dropped (`project_status`). In `list` without `query` or `tags`, excludes playbooks the project cannot afford or ruled out.
-- `include_private`: When true, `list` also includes the user's own playbooks as `private_playbooks` (metadata only, closest match first with `query`). `index` already includes them. Call `get_my_playbooks` for full bodies. Defaults to false.
+- `project_id`: Project id from `get_my_projects`. In `index`, flags tactics the project is testing or dropped (`project_status`). In `list` without `query` or `tags`, excludes playbooks the project cannot afford or ruled out.
+- `include_private`: When true, `list` also includes the user's own playbooks as `private_playbooks` (metadata only, closest match first with `query`). `index` already includes them. Call `get_my_playbooks` for full bodies.
 - `mode`: `list` (default) searches the user's local playbook files, and `index` lists every title under `tags`. `catalog` exists only in the Quiet Winners cloud version and returns no entries on a self-hosted server.
 - `depth`: With `index`: `titles` (default), or `steps` for group names and counts only. Other values belong to the cloud tag catalog.
-- `tags`: Optional list of up to 10 tag slugs matching tags already carried by the user's own playbooks (see `get_my_playbooks`).
-- `with_rising_sites`: Rising site examples live in the Quiet Winners cloud version, so `true` returns no playbooks on a self-hosted server. Defaults to false.
+- `tags`: Up to 10 tag slugs matching tags already carried by the user's own playbooks (see `get_my_playbooks`).
+- `with_rising_sites`: Rising site examples live in the Quiet Winners cloud version, so `true` returns no playbooks on a self-hosted server.
 - `language`: No effect on a self-hosted server: the named tag catalog lives in the Quiet Winners cloud version.
-- `sort`: Sort order in `list` mode. Omit for closest match first with `query`, or category-balanced rotation without `query`. `updated` puts newest first; with `query`, playbooks matching fewer than half the terms still rank last. `rising_sites` relies on rising site examples, available only in the cloud version.
+- `sort`: Sort order in `list` mode. Omit for closest match first with `query`, or category-balanced rotation without `query`. `updated` puts newest first. `rising_sites` relies on rising site examples, available only in the cloud version.
 
 Returns: `mode`, `as_of_month`, `storage`, `catalog_size`, `total`, `next_cursor`, `catalog`, `index`, `matched_tags`, `tag_counts`, `playbooks`, `locked`, `private_playbooks`, `private_index`, `local_guidance`.
 Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
@@ -1925,6 +1931,8 @@ Call it once, before the work, when the Quiet Winners skill is not installed. Wi
 - `save_my_playbook`: before you write a playbook.
 - `update_my_playbook`: before you edit or fork one, or log the user's own run.
 - `plan_teardown`: before you work through a teardown.
+- `record_findings`: before you research a card and record it.
+- `save_teardown_report`: before you write a teardown report.
 
 The guide is for you, not for the user. When the user wants to know how to grow or launch something, use `search_playbooks`.
 
@@ -1932,8 +1940,8 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 
 | parameter | type | required | limits | description |
 |---|---|---|---|---|
-| `tool` | one of `save_my_playbook`, `update_my_playbook`, `plan_teardown` | yes |  | The tool whose guide you want. |
-| `page` | integer | no | default 1; min 1 | Page of the guide, 1 unless you ask for another. Page 2 of `save_my_playbook` holds two complete examples. |
+| `tool` | one of `save_my_playbook`, `update_my_playbook`, `plan_teardown`, `record_findings`, `save_teardown_report` | yes |  | The tool whose guide you want. |
+| `page` | integer | no | default 1; min 1 | Page of the guide, 1 unless you ask for another. Page 2 of `save_my_playbook` holds two complete examples, of `record_findings` the format of each research item, of `save_teardown_report` how to draw figures. |
 
 Returns: `tool`, `page`, `pages`, `guide`.
 Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.

@@ -10,12 +10,7 @@ Quiet Winners has data on websites and tactics real founders tried. Use it when 
 
 To explain a site or how to build one like it, read its official report or tear it down. It also has a monthly leaderboard and other data about a site, and saves playbooks and the user's project decisions.
 
-`search_playbooks` holds those tactics, with outcomes. Check it before answering from general knowledge when the user:
-- asks what to do next, or describes a symptom (30 sign-ups, no paying users);
-- wants to improve a metric or make a specific call (a 2% trial conversion rate, a paywall before onboarding);
-- is about to spend time or money on a launch, ads or a pricing change, even if they have not asked you to check;
-- asks you to draft something others have tested (a pricing page, paywall, launch post or cold email): search once first, and do not mention it if nothing clearly fits;
-- reports back on a tactic they tried.
+`search_playbooks` holds those tactics, with outcomes. Check it before answering from general knowledge whenever the user asks what to do next, names a symptom or a metric (30 sign-ups, no paying users; a 2% trial conversion rate), weighs a specific call such as a launch, ads, a price or a paywall, even if they have not asked you to check, wants something drafted that others have tested (a pricing page, paywall, launch post or cold email), or reports back on a tactic they tried. For a draft, search once first, and do not mention it if nothing clearly fits.
 
 Rules for every tool:
 1. Ask first. Before spending credits or saving to the user's projects and playbooks, say plainly what it costs or changes and wait for a yes, unless the tool's description says it needs none. Put cost and balance in the question itself. A confirmed teardown plan covers spending within its cap. Scheduled runs only read.
@@ -44,6 +39,6 @@ Speak plainly: no field names, ids or counts of research items, just which topic
 1. These steps are enough to go on. The user can add the full methods with `npx skills add quietwinners/quietwinners`; leave that to them.
 2. Ask the user, with price, cap, balance and minutes in the question itself, and call `confirm_teardown_plan` once they agree (right away when `quote.credits` is 0). With `unfinished` in the reply, say first how far that teardown got and let them choose: finish it here, start over, or leave it.
 3. While data collects, read the site's homepage and pricing page. Then call `get_task_result`.
-4. Work the `cards` in the order of `step`, one research subagent each where you have them: read `get_site_research` with `detail` `card`, research, and save verbatim quotes and answers with `record_findings`. Use `query_data_source` for `agent_triggered_sources`.
-5. Compare the answers with `detail` `overview`. Call `run_site_judgment` for what `ready_judgments` lists, and record your own judgments with `record_findings`.
-6. With a `mode`, save the report with `save_teardown_report` (check the draft, then send its `draft_id`) and share the link. With only a `focus`, close the plan with `confirm_teardown_plan` (`complete`) and answer in chat.
+4. Read `get_tool_guide` for `record_findings`, then work the `cards` in `step` order, one research subagent each where you have them (give it that guide): start from `get_site_research` with `detail` `card`, and save verbatim quotes and answers.
+5. Compare the answers with `detail` `overview`, and settle its `open_leads`. Call `run_site_judgment` for what `ready_judgments` lists, and record your own judgments with `record_findings`.
+6. With a `mode`, read `get_tool_guide` for `save_teardown_report`, check the draft, save it by its `draft_id` and share the link. With only a `focus`, close the plan with `confirm_teardown_plan` (`complete`) and answer in chat.

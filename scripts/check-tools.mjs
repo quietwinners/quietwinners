@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   LIMITS,
+  OVER_LISTED_BYTES,
   SERVER_SECTIONS,
   TEXT_FILES,
   TOOL_SECTIONS,
@@ -21,10 +22,13 @@ import {
   allTools,
   buildContract,
   describedAt,
+  hasWording,
   isPlaceholder,
   keywordPaths,
   levelOf,
+  listedBytes,
   loadContract,
+  localListed,
   propertyPaths,
   registryIds,
   resolveRefs,
@@ -87,6 +91,9 @@ for (const name of listed) {
   }
   if (src.listed_depth !== undefined && !(Number.isInteger(src.listed_depth) && src.listed_depth > 0)) {
     fail(`${where}: "listed_depth" is the number of parameter levels with wording, or left out`);
+  }
+  if (src.listed_also !== undefined && !(src.listed_depth && Array.isArray(src.listed_also) && src.listed_also.length)) {
+    fail(`${where}: "listed_also" is a list of parameters below "listed_depth" that keep a line of wording`);
   }
   if (src.max_result_chars !== undefined && !(Number.isInteger(src.max_result_chars) && src.max_result_chars > 0 && src.max_result_chars <= LIMITS.resultChars)) {
     fail(`${where}: "max_result_chars" must be an integer up to ${LIMITS.resultChars}`);
@@ -163,6 +170,12 @@ for (const { definition: d, contract: k } of contract.tools) {
   if (k.listed_input) {
     const [all, shown] = [d.inputSchema, k.listed_input].map((schema) => propertyPaths(schema).join('\n'));
     if (all !== shown) fail(`${d.name}: the listed parameters are not the ones calls are checked against`);
+  }
+  if (!OVER_LISTED_BYTES.has(d.name)) {
+    for (const [server, schema] of [['', listed], [' on a self-hosted server', localListed(listed, k.local_parameters)]]) {
+      const bytes = listedBytes(schema);
+      if (bytes > LIMITS.listedParamBytes) warn(`${d.name}: its parameters come to ${bytes} bytes${server}, over ${LIMITS.listedParamBytes}, so Codex shows them without any description; say less there, or say it in the guide of the tool`);
+    }
   }
   checkRequired(d.inputSchema, `${d.name} input`);
   checkRequired(d.outputSchema, `${d.name} output`);
@@ -382,17 +395,19 @@ for (const { definition: d } of contract.tools) {
   }
   const own = doc.sections.get('Parameters')?.subs ?? new Map();
   for (const p of own.keys()) if (!paths.includes(p)) fail(`${file}: "${p}" is not a parameter of ${name}`);
-  const depth = c.tools.get(name)?.listed_depth;
+  const src = c.tools.get(name);
+  const depth = src?.listed_depth;
+  for (const p of src?.listed_also ?? []) if (!paths.includes(p) || levelOf(p) <= depth) fail(`tools/${name}.json: "listed_also" names "${p}", which is not a parameter below level ${depth}`);
   if (depth) {
     for (const [section, subs] of [['Parameters', own], ['Local parameters', doc.sections.get('Local parameters')?.subs ?? new Map()]]) {
       for (const [p, body] of subs) {
-        if (levelOf(p) > depth) warn(`${file} ${section}: "${p}" is below level ${depth}, where servers list no wording; say it in the guide of the tool`);
+        if (!hasWording(src, p)) warn(`${file} ${section}: "${p}" is below level ${depth}, where servers list no wording; say it in the guide of the tool`);
         else if (sentences(body).length > LIMITS.listedParamSentences) warn(`${file} ${section} ${p}: over ${LIMITS.listedParamSentences} sentences; say how to write it well in the guide of the tool`);
       }
     }
   }
   for (const p of paths) {
-    if (levelOf(p) > (depth ?? Infinity)) continue;
+    if (!hasWording(src, p)) continue;
     const ownBody = own.get(p);
     const hasShared = c.text.shared.sections.has(p);
     let elsewhere = ownBody === undefined && !hasShared ? describedAt(c.text, name, p) : null;

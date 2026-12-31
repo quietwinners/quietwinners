@@ -76,7 +76,7 @@ Copy this checklist into your notes and tick it off:
 
 ## Compare answers
 
-- **Leads** are settled the turn you read them (`settle_leads`): a new card, a card still out, concluded from what is there, or parked with what it waits for.
+- **Leads** (`open_leads`) are settled the turn you read them, with `settle_leads` of `record_findings`: `new_card` sent after it, `existing_card` still out that takes it on, `concluded` from what is there, `parked` with what it waits for in `note`, or `not_used`. What is still open when the report is saved counts as not used.
 - **Look for**: answers that contradict each other; a key conclusion resting on one self-reported or estimated answer; an important research item not found, or marked `source_failed`; and what shows only across cards: the same account or affiliate in two places, a source that lost its credit after others cited it.
 - **Trust an answer** unless you have a concrete reason to reopen it. Never settle a contradiction by picking a side: have both checked again, then the stronger kind of source wins, and equals stand as disputed. An operator's word that is newer than a record usually means the record lags.
 - **Send a follow-up card** only when you can say which judgment its answer would change; keep that to yourself, because it biases the card. Tell it whether to check named sources or to investigate, its `questions`, how strong evidence has to be, how far to look before `not_found`, and the finding and evidence ids in doubt.

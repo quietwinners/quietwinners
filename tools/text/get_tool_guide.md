@@ -14,6 +14,8 @@ Call it once, before the work, when the Quiet Winners skill is not installed. Wi
 - `save_my_playbook`: before you write a playbook.
 - `update_my_playbook`: before you edit or fork one, or log the user's own run.
 - `plan_teardown`: before you work through a teardown.
+- `record_findings`: before you research a card and record it.
+- `save_teardown_report`: before you write a teardown report.
 
 The guide is for you, not for the user. When the user wants to know how to grow or launch something, use `search_playbooks`.
 
@@ -25,4 +27,4 @@ The tool whose guide you want.
 
 ### page
 
-Page of the guide, 1 unless you ask for another. Page 2 of `save_my_playbook` holds two complete examples.
+Page of the guide, 1 unless you ask for another. Page 2 of `save_my_playbook` holds two complete examples, of `record_findings` the format of each research item, of `save_teardown_report` how to draw figures.

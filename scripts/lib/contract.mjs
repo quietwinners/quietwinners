@@ -23,7 +23,13 @@ export const LIMITS = {
   toolGuide: 44850,
   // A parameter of a tool with "listed_depth" says what to send, in a line or two; how to write it well is in the guide.
   listedParamSentences: 2,
+  // Codex takes every description out of a tool's parameters when they are larger than this, in bytes.
+  listedParamBytes: 5000,
 };
+
+// Tools whose parameters stay over LIMITS.listedParamBytes even in short: for them Codex gets the names,
+// types and values alone, and the guide of the tool or the skill says the rest.
+export const OVER_LISTED_BYTES = new Set(['save_my_playbook', 'update_my_playbook', 'verify_my_playbook', 'save_teardown_report']);
 
 export const TEXT_FILES = {
   server: 'server.md',
@@ -484,12 +490,15 @@ function composeOutput(src, context, problems, where) {
 export const levelOf = (path) => path.split('.').length;
 
 // A tool may set "listed_depth": below that level its parameters go without wording, and the guide of
-// the tool (tools/guides.json) says what belongs in them.
-function withDescriptions(schema, tool, text, depth = Infinity) {
+// the tool (tools/guides.json) says what belongs in them. "listed_also" names the few further down that
+// get a line all the same, because leaving it to the guide costs too much when an agent skips it.
+export const hasWording = (src, path) => levelOf(path) <= (src?.listed_depth ?? Infinity) || Boolean(src?.listed_also?.includes(path));
+
+function withDescriptions(schema, tool, text, src) {
   const out = clone(schema);
   for (const path of propertyPaths(out)) {
     const node = nodeAt(out, path);
-    if (!node || levelOf(path) > depth) continue;
+    if (!node || !hasWording(src, path)) continue;
     const t = paramText(text, tool, path);
     if (isPlaceholder(t.body) && describedAt(text, tool, path)) continue;
     const desc = wording(t.body);
@@ -516,6 +525,29 @@ function listedInput(schema) {
     return out;
   };
   return { ...listed(schema), additionalProperties: false };
+}
+
+// The keys of a parameter schema Codex passes on to the model; it measures the size without the others.
+const CODEX_KEYS = ['type', 'description', 'enum', 'items', 'minItems', 'properties', 'required', 'additionalProperties', 'anyOf', 'oneOf', 'allOf'];
+
+/** Bytes the listed parameters of a tool come to when Codex measures them against LIMITS.listedParamBytes. */
+export function listedBytes(schema) {
+  const kept = (node) => {
+    if (Array.isArray(node)) return node.map(kept);
+    if (!node || typeof node !== 'object') return node;
+    const out = Object.fromEntries(CODEX_KEYS.filter((key) => node[key] !== undefined).map((key) => [key, key === 'properties' ? Object.fromEntries(Object.entries(node[key]).map(([name, child]) => [name, kept(child)])) : kept(node[key])]));
+    if (node.const !== undefined) out.enum = [node.const];
+    // What says nothing about its type goes through empty, without its description
+    return ['type', 'enum', 'items', 'properties', 'required', 'additionalProperties', 'anyOf', 'oneOf', 'allOf'].some((key) => out[key] !== undefined) ? out : {};
+  };
+  return Buffer.byteLength(JSON.stringify(kept(schema)));
+}
+
+/** The parameters a self-hosted server lists: the same, with its own wording where it has any. */
+export function localListed(schema, localParameters = {}) {
+  const out = clone(schema);
+  for (const [path, body] of Object.entries(localParameters)) if (nodeAt(out, path)) nodeAt(out, path).description = body;
+  return out;
 }
 
 // The error, notice and next-step codes the given tools can send, in the order of tools/messages.json.
@@ -558,7 +590,7 @@ export function buildContract(c, { tools: toolNames = c.index.tools } = {}) {
     // so a field holding them is generated from the one list the tool declares.
     const toolCtx = src.item_errors ? { ...ctx, contractLists: { ...contractLists, item_errors: src.item_errors } } : ctx;
     let input = applyMarkers(resolveRefs(clone(src.input), c.shared.$defs, problems, where), toolCtx, problems, where);
-    input = withDescriptions(input, name, c.text, src.listed_depth);
+    input = withDescriptions(input, name, c.text, src);
     const outputSchema = composeOutput(src, toolCtx, problems, where);
     const title = wording(sectionBody(doc, 'Title'));
     const localDescription = sectionBody(doc, 'Local description');
@@ -872,7 +904,7 @@ export function scaffoldText(c) {
     if (!src) continue;
     const parsed = c.text.tools.get(name);
     const input = resolveRefs(clone(src.input), c.shared.$defs, [], name);
-    const paths = propertyPaths(input).filter((p) => levelOf(p) <= (src.listed_depth ?? Infinity));
+    const paths = propertyPaths(input).filter((p) => hasWording(src, p));
     const own = parsed.sections.get('Parameters')?.subs ?? new Map();
     const subs = paths.filter((p) => !shared.has(p) || own.has(p)).map((p) => ({ name: p, body: keepSub(parsed, 'Parameters', p) }));
     for (const [p, body] of own) if (!paths.includes(p) && !isPlaceholder(body)) subs.push({ name: p, body });

@@ -36,43 +36,43 @@ In `list` mode, returns `total`, `next_cursor` while there is more, compact summ
 
 ### mode
 
-`list` (default) searches by keywords and filters, `catalog` returns the live two-level tag directory, and `index` lists every title under `tags`.
+`list` (default) searches by keywords and filters, `catalog` returns the tag directory, and `index` lists every title under `tags`.
 
 ### depth
 
-With `catalog`: omit for all tags (used when filing a playbook); `guide` for populated tags with when-to-use notes; `steps` adds each tag's ordered `steps` and `when_not` note. `has_map` flags tags grouped by step. If the reply hits the size cap, descriptions drop first, then `when_not`, then `steps` on smaller tags (all still available via `guide` or `index`). With `index`: `titles` (default), or `steps` for group names and counts only. A step with `total` 0 simply has nothing assigned yet: check `rest` before concluding the library lacks it.
+With `catalog`: omit for all tags (used when filing a playbook); `guide` for populated tags with when-to-use notes; `steps` adds each tag's ordered `steps` and `when_not` note. `has_map` flags tags grouped by step. A long reply leaves out descriptions, `when_not` and some `steps`: `guide` and `index` have them. With `index`: `titles` (default), or `steps` for group names and counts only. A step with `total` 0 has nothing assigned yet: check `rest` before concluding the library lacks it.
 
 ### tag
 
-Single tag slug or alias, shorthand for a one-item `tags` list.
+One tag, short for a one-item `tags` list.
 
 ### query
 
-Three to six keywords to search for, such as `churn cancellation win-back`. Use standard English terms for the topic or a company name, never a full sentence or conversational phrasing. Matches each word independently across titles, tag names, `summary`, `best_for`, and `basis`; hyphens and plurals are normalized.
+Three to six keywords to search for, such as `churn cancellation win-back`. Use standard English terms for the topic or a company name, never a full sentence or conversational phrasing. Matches each word independently across titles, tag names, `summary`, `best_for`, and `basis`.
 
 ### project_id
 
-Optional project id from `get_my_projects`. In `index`, flags tactics the project is testing or dropped (`project_status`). In `list` without `query` or `tags`, excludes playbooks the project cannot afford or ruled out and returns remaining `tag_counts` per tag (including on free accounts).
+Project id from `get_my_projects`. In `index`, flags tactics the project is testing or dropped (`project_status`). In `list` without `query` or `tags`, excludes playbooks the project cannot afford or ruled out and returns `tag_counts` of the rest.
 
 ### context_override
 
-Optional budget and channel exclusions to use for this call instead of the saved project's, without editing project memory.
+Budget and channel exclusions to use for this call instead of the saved project's, without editing project memory.
 
 ### context_override.budget_tier
 
-Optional marketing budget of the user's project: `bootstrapped`, `low`, `medium`, or `high`. Without `query` or `tags`, excludes playbooks above that budget. To filter any list by a playbook's own cost, use `budget`.
+Marketing budget of the user's project. Without `query` or `tags`, excludes playbooks above that budget. To filter any list by a playbook's own cost, use `budget`.
 
 ### context_override.exclusions
 
-Optional channels the user has ruled out.
+Channels the user has ruled out.
 
 ### context_override.exclusions.channels
 
-Optional tags the user has ruled out (such as paid ads or cold email). Excludes a playbook when all of its tags are ruled out.
+Tags the user has ruled out (such as paid ads or cold email). Excludes a playbook when all of its tags are ruled out.
 
 ### tags
 
-Optional list of up to 10 tag slugs or aliases (read live slugs from `mode` `catalog`), or up to 4 with `index`. Parent tags automatically include their child tags.
+Up to 10 tag slugs or aliases (read live slugs from `mode` `catalog`), or up to 4 with `index`. Parent tags automatically include their child tags.
 
 ### groups
 
@@ -80,47 +80,47 @@ With `index` and a single tag: the `key` of each group whose full title list you
 
 ### area
 
-Optional filter by the area of work that tags belong to: `research`, `product`, `qa_infra`, `acquisition`, `conversion`, `retention`, `analytics`, or `ops`.
+Filter by the area of work that tags belong to.
 
 ### budget
 
-Optional filter on what a tactic costs to run: `zero_budget`, `low_budget`, or `high_budget`. The user's own marketing budget goes in `context_override.budget_tier`.
+Filter on what a tactic costs to run. The user's own marketing budget goes in `context_override.budget_tier`.
 
 ### cadence
 
-Optional cadence filter: `one_off`, `monthly`, `weekly`, or `daily`.
+Filter by how often it is done.
 
 ### team_size
 
-Optional minimum team size filter: `solo`, `small_team`, or `large_team`.
+Filter by the smallest team that can do it.
 
 ### time_to_results
 
-Optional time-to-results filter: `short_term`, `mid_term`, or `long_term`.
+Filter by the time until results show.
 
 ### with_rising_sites
 
-Return only playbooks that at least one rising site is known to use (`rising_sites_count` above 0). It drops every other one, however well it fits, so set it only when the user asks for such examples. Defaults to false.
+Return only playbooks that at least one rising site is known to use. It drops every other one, however well it fits, so set it only when the user asks for such examples.
 
 ### sort
 
-Sort order in `list` mode. Omit for closest match first with `query`, or category-balanced rotation without `query`. `updated` puts newest first and `rising_sites` puts those with the most rising site examples first; with `query`, playbooks matching fewer than half the terms still rank last.
+Sort order in `list` mode. Omit for closest match first with `query`, or category-balanced rotation without `query`. `updated` puts newest first and `rising_sites` puts those with the most rising site examples first.
 
 ### include_private
 
-When true, also includes the user's own playbooks (metadata only): as `private_playbooks` in `list` (closest match first with `query`), or `private_index` (titles carrying these tags) in `index`. Call `get_my_playbooks` for full bodies. Defaults to false.
+When true, also includes the user's own playbooks (metadata only): as `private_playbooks` in `list` (closest match first with `query`), or `private_index` (titles carrying these tags) in `index`. Call `get_my_playbooks` for full bodies.
 
 ### include_superseded
 
-Include playbooks marked `superseded`. Defaults to false.
+Include playbooks marked `superseded`.
 
 ### language
 
-The user's language as a BCP 47 tag (such as zh-Hans). Tag names, notes, titles, and summaries return in that language when available, otherwise English. Use the returned names and titles when replying to the user.
+The user's language as a BCP 47 tag (such as zh-Hans). Tag names, notes, titles, and summaries return in that language when available, otherwise English; reply with the names and titles they return.
 
 ### cursor
 
-`next_cursor` from the previous page of the same call, in `list` or in `index` with `groups`. Omit for the first page.
+`next_cursor` from the previous page of the same call, in `list` or in `index` with `groups`.
 
 ## Local parameters
 
@@ -130,11 +130,11 @@ With `index` and a single tag: the `key` of each group whose full title list you
 
 ### project_id
 
-Optional project id from `get_my_projects`. In `index`, flags tactics the project is testing or dropped (`project_status`). In `list` without `query` or `tags`, excludes playbooks the project cannot afford or ruled out.
+Project id from `get_my_projects`. In `index`, flags tactics the project is testing or dropped (`project_status`). In `list` without `query` or `tags`, excludes playbooks the project cannot afford or ruled out.
 
 ### include_private
 
-When true, `list` also includes the user's own playbooks as `private_playbooks` (metadata only, closest match first with `query`). `index` already includes them. Call `get_my_playbooks` for full bodies. Defaults to false.
+When true, `list` also includes the user's own playbooks as `private_playbooks` (metadata only, closest match first with `query`). `index` already includes them. Call `get_my_playbooks` for full bodies.
 
 ### mode
 
@@ -146,11 +146,11 @@ With `index`: `titles` (default), or `steps` for group names and counts only. Ot
 
 ### tags
 
-Optional list of up to 10 tag slugs matching tags already carried by the user's own playbooks (see `get_my_playbooks`).
+Up to 10 tag slugs matching tags already carried by the user's own playbooks (see `get_my_playbooks`).
 
 ### with_rising_sites
 
-Rising site examples live in the Quiet Winners cloud version, so `true` returns no playbooks on a self-hosted server. Defaults to false.
+Rising site examples live in the Quiet Winners cloud version, so `true` returns no playbooks on a self-hosted server.
 
 ### language
 
@@ -158,4 +158,4 @@ No effect on a self-hosted server: the named tag catalog lives in the Quiet Winn
 
 ### sort
 
-Sort order in `list` mode. Omit for closest match first with `query`, or category-balanced rotation without `query`. `updated` puts newest first; with `query`, playbooks matching fewer than half the terms still rank last. `rising_sites` relies on rising site examples, available only in the cloud version.
+Sort order in `list` mode. Omit for closest match first with `query`, or category-balanced rotation without `query`. `updated` puts newest first. `rising_sites` relies on rising site examples, available only in the cloud version.

@@ -7,7 +7,7 @@ A teardown report helps a founder, builder, or operator judge whether a site's d
 - Report structure: one-page conclusion, key moments, chapters, moves worth borrowing
 - Writing rules: 14 of them
 - Lengths: limits by language
-- Figures and how prose uses them
+- Figures and how prose uses them: which figure, what goes in a cell, what each field takes, text around it
 - Citing evidence
 - Language notes
 
@@ -19,9 +19,9 @@ Required to save. `headline` is the report's title, `intro` stands under it, and
 
 | Field | What it covers | Source research items |
 |---|---|---|
-| `intro` | What the site is, for someone who has never heard of it: what it does, for whom, what it charges, who runs it, when it launched | `product.*`, `audience.job`, `pricing.plans`, `team.founders`, `origin.launch` |
+| `intro` | What the site is, for someone who has never heard of it: what it does, for whom, what it charges, who runs it, when it launched. Growth, revenue and risks come in the next three | `product.*`, `audience.job`, `pricing.plans`, `team.founders`, `origin.launch` |
 | `how_it_grew` | Main growth engine and time to traction, then the channels visitors come from | `engine.primary`, `traction.time`, `traffic.visits`, `traffic.channels` |
-| `what_it_earns` | Revenue, how it has moved, and its basis (verified, self-reported, or estimated), stated only here | `revenue.fact` |
+| `what_it_earns` | Revenue, how it has moved, and its basis (verified, self-reported, or estimated), stated only here. When no figure is known, say so and give what is, such as the prices | `revenue.fact` |
 | `build_your_own` | Effort to ship a paid first version (how long a coding assistant works and how long the person does, never added up), then the single biggest dependency or risk | `build_time.estimate`, `top_dependency.fact` |
 
 - Write `intro` from answers site research already has, and leave out what it does not say (Rule 1).
@@ -34,24 +34,36 @@ The report opens with key facts and, except in `quick`, the scorecard; each scor
 
 | Field | What it says | Source research item |
 |---|---|---|
-| `cover_lines.growth_engine` | What brings most of the growth | `engine.primary` |
+| `cover_lines.growth_engine` | What brings most of the growth: how it works, not the name of the pattern | `engine.primary` |
 | `cover_lines.top_dependency` | What the site depends on most | `top_dependency.fact` |
 | `cover_lines.funding` | How the site is funded | `team.funding` |
-| `cover_lines.team_size` | How many people run it | `team.shape` |
-| `score_basis.demand`, `growth`, `entry`, `playbook`, `build` | Why the dimension got its score | `scores.*` |
+| `cover_lines.team_size` | How many people run it ("One founder", "About 12 people"). Without it the report falls back on the headcount of the company page | `team.shape` |
+| `score_basis.demand` | Who uses or pays for the site, and how well that is proven | `scores.demand` |
+| `score_basis.growth` | Which moves brought users, and how well that is proven | `scores.growth` |
+| `score_basis.entry` | What current options leave open for a newcomer, or what blocks the way | `scores.entry` |
+| `score_basis.playbook` | What a newcomer could copy, and what they could not get | `scores.playbook` |
+| `score_basis.build` | What one person with an AI coding assistant can put together quickly, and what slows them down | `scores.build` |
 
-- Cover lines: a few plain words (about 8, or 14 characters in Chinese and 25 in Japanese), not a sentence, no evidence IDs. Skip a line whose research item has no answer.
+- Cover lines: a few plain words (about 8, or 14 characters in Chinese and 25 in Japanese), not a sentence, no evidence IDs. Skip a line whose research item has no answer; one left out although there is an answer makes the report show that fact in general terms or not at all.
   - Bad: "seo-led: programmatic tool pages (~76% organic)". Good: "Free converter pages that rank on Google".
 - Score basis: one or two cited sentences with the facts behind the score. Leave out rubric wording and the names of research items, and never repeat a score, here or in prose.
   - Bad: "Tier 4 on `usage.evidence`; persistence unverified [e20]." Good: "Bakeries pay for it and praise it on forums, but nothing public shows how many renew [e20, e28]."
 
 ### Key moments (`timeline`)
 
-In `full` teardowns and whenever `overview` is written, pass 3-12 milestones in `timeline`, in order, with `refs`. The page draws them at the top of `overview`, so do not repeat them in a table there.
+In `full` teardowns and whenever `overview` is written, pass 3-12 milestones in `timeline`, in order, with `refs`. The page draws them at the top of `overview` (of the first chapter when there is no `overview`), so do not repeat them in a table there. Each takes a `date` (`2026`, `2026-03` or `2026-03-14`), one sentence as its `event`, and a `kind`:
+
+- `identity`: domain, founding, ownership, rebrand
+- `product`: launch, major release, pivot, price change
+- `deal`: funding, acquisition, partnership
+- `growth`: a turn in traffic, a viral wave, a new channel
+- `public`: press, lawsuit, outage, policy incident
+
+When the exact date is unknown, leave `date` out and write a `timing_note` ("Early 2024"); beside a `date`, the note adds a few words of context. No evidence IDs or figures go in it.
 
 ### The six chapters
 
-Use the standard `key` values, with the English `title` below or its equivalent in `language`. The page prints its own chapter names, and yours only as a headline when `subtitle` is missing, so point readers to "the next chapter" or to what a chapter covers, never to a title in quotes. Each section takes a short `heading`, a `body` (paragraphs, bullet lists and bold only; no headings or tables), and an optional one-sentence `takeaway`.
+Use the standard `key` values, with the English `title` below or its equivalent in `language`. The page prints its own chapter names, and yours only as a headline when `subtitle` is missing, so point readers to "the next chapter" or to what a chapter covers, never to a title in quotes. Each section takes a short `heading`, a `body` (paragraphs, bullet lists and bold only; no headings or tables; text readers copy whole goes in a fenced code block without evidence IDs or figures), and an optional one-sentence `takeaway`.
 
 | `key` | Title | Questions answered | Site research units / items |
 |---|---|---|---|
@@ -255,6 +267,22 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose that recites a figure'
   - Bad: "fast labels · no team/Android" under "Strengths and gaps". Good: "A label in under a minute" under "Good at", and "No team accounts, no Android app" under "Missing".
 - **A quote** (`e12`) prints as it stands, in its own language. Use one only where the wording is the point.
 - **`verdict`** says how something the site did turned out. Ideas for a newcomer take none, since "Stopped" beside one reads as if someone had tried it and given up.
+
+### What each field takes
+
+- **`rows[].label`**: short, in `language`; search terms and product names stay as they are. In a `line` it is the date, `2026-03` or `2026-03-14`. A `bull_bear` does not print it, so its two cells have to say what they are about.
+- **`rows[].cells`**: each cell sets one of `ref`, `text` or `value`.
+  - `ref` in a number figure is `f:finding_id`, `b:<question id>` or `b:<question id>.<field>`, with the field names of the data item. A list goes in the figure's own `refs`, where the server turns it into rows. In a `table` or `probe_log` such rows print the field names of the data, so write those yourself as `text`.
+  - In a `table`, `bull_bear` or `probe_log`, `e12` prints its quote and `f:finding_id` the finding as it was recorded, each in the language it is in.
+  - `value` is for `calc` alone: a constant above zero, such as 12 for the months of a year, explained in the row's `label`. At least one row of a `calc` takes a `ref`.
+- **`rows[].refs`**: the evidence IDs behind the `text` cells of the row, on every row that types a price, count, date or other fact to check: `{"label":"Pro","cells":[{"text":"$12 a month, paid yearly"}],"refs":["e12"]}`. The ones readers can open become numbers at the end of the row. A cell with a `ref` brings its own. A finding or data item works too, even one that found nothing, but only its first evidence shows. Only `table`, `probe_log`, `build_plan` and `bull_bear` take them; a `bull_bear` shows them on the side without a `ref`, or else on both.
+- **`columns`**: one header for each cell of a row, none for the row label. Rows labelled by rival with a price cell and a platform cell take `["Price", "Platform"]`, not `["Rival", "Price", "Platform"]`. In a `bull_bear`, the first side of `relation` stands on the left.
+- **`rows[].verdict`**, on every row of a `table` or on none: `strong` (worked), `partial` (partly worked), `weak`, `none` (did not work), `stopped` (the site gave it up) or `not_tried` (the site never used it). The page draws it above the text of the last column, moves that column next to the row labels and sorts the rows from best to worst. So the result goes in the last column, and what is still unproven in an earlier one.
+- **`build_plan` rows**: `step` is `work` (building), `wait` (waiting for something) or `gate` (an approval or something else needed from outside). One `text` cell says more about the step, or gives the condition of a `gate`; `ref` cells give its sources and may be lists.
+- **`rows[].time`**: `low` and `high`, or `low` alone when there is one number, in a `unit`. It is drawn as a bar on `work` rows and added up into the total, and printed as a wait on `wait` rows. `weeks` are drawn as days: 5 to a week on `work` rows, which count working days, 7 on `wait` rows; `shows` gives the time as readers see it. On `work` rows it is the person's own time: a coding assistant's hours go in the prose, because the two are never added up. The row names what the time rests on, in its `refs` or in the `ref` of a cell, usually the finding on `build_time.estimate`. Leave it out on `gate` rows, and when the value of a cell's `ref` is itself a time; `refs` name sources, never a time.
+- **`result`** of a `calc`: `label` names the computed number for readers, in `language` ("Annual visits"). `unit` is `number` for plain counts, `people` or `visits_per_month`, `percent`, `percentage_points` or `multiple` for shares and ratios, `currency_amount` for money (the currency comes from the inputs), or a unit of time or size.
+- **`passages`**: the words of a long post to show, copied from it exactly, one string for each passage. Without them a card shows the quote as `get_site_research` lists it, which of a long post is mostly the opening. The server looks the words up in the whole of every quote in the figure, puts an ellipsis for what is left out, and says so when no quote has them. Read the post whole first (`evidence_ids` of `get_site_research`). They work for `quotes` and for cells that print an evidence ID.
+  - Bad: a summary, or a translation. Good: `["most people make one label and never come back"]`
 
 ### Figure text
 

@@ -32,7 +32,10 @@ const LIMITS = { skillTokens: 5000, skillTokensWarn: 4500, description: 400, lin
 const REFERENCE_TARGETS = {
   default: 5000,
   'judgment.md': 7000,
-  'writing.md': 7000,
+  // These two also say what goes in the fields of save_teardown_report and record_findings, which the tools
+  // themselves only name.
+  'writing.md': 8700,
+  'worker-brief.md': 5800,
   'playbook-rubric.md': 7000,
 };
 const PLUGIN = 'quietwinners';
