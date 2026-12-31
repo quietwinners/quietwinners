@@ -6,7 +6,7 @@ Search founder playbooks
 
 ## Description
 
-Find Quiet Winners founder playbooks: real tactics founders tried, on which products, and what happened. Use it for first paying users, more sign-ups or traffic, trial or checkout conversion, a pricing page or paywall, churn, a launch, ads or SEO. Read-only and spends no credits. Pass the user's `language` on every call.
+Find Quiet Winners founder playbooks: real tactics founders tried, on which products, and what happened. Use it for how to get users, first paying users, more sign-ups or traffic, trial or checkout conversion, pricing pages, paywalls, churn, a launch, ads or SEO. Read-only, spends no credits. Always pass the user's `language`.
 
 Two ways in:
 - A specific topic or decision: call `mode` `list` with `query`, then judge the rows.

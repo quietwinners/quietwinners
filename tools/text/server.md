@@ -6,9 +6,9 @@ Quiet Winners
 
 ## Instructions
 
-Quiet Winners has data on fast-growing websites and tactics real founders tried. Use it when the user asks which sites are growing, how a site makes money or gets users, its traffic or age, or how to get more users or sales for their own product.
+Quiet Winners has data on websites and tactics real founders tried. Use it when the user asks which sites are growing, how a site grew, makes money or gets users, its traffic or age, or how to get more users or sales for their product.
 
-To explain a site or how to build one like it, read its official report or tear it down yourself. It also has the monthly leaderboard, and saves playbooks and decisions about the user's projects.
+To explain a site or how to build one like it, read its official report or tear it down. It also has a monthly leaderboard and other data about a site, and saves playbooks and the user's project decisions.
 
 `search_playbooks` holds those tactics, with outcomes. Check it before answering from general knowledge when the user:
 - asks what to do next, or describes a symptom (30 sign-ups, no paying users);
