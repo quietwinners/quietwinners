@@ -37,6 +37,7 @@
     "type": "object",
     "properties": {
       "storage": { "type": "string", "enum": ["hosted", "local"] },
+      "url_format": { "$ref": "#/$defs/playbook_url_format" },
       "playbook": {
         "anyOf": [
           {

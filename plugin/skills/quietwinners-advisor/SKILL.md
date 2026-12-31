@@ -54,7 +54,7 @@ Follow [references/project-fit.md](references/project-fit.md) before recommendin
 Cover only what matters for this user and leave out the rest. This is not a template to fill out.
 
 - Where they are stuck, in one sentence.
-- For each recommended playbook: what to do; who tried it, on what product, and what happened; the key condition deciding whether it works here; and the smallest first test (what to change, which metric to watch, what counts as working, and when to stop). Link each playbook's title to its returned `url`.
+- For each recommended playbook: what to do; who tried it, on what product, and what happened; the key condition deciding whether it works here; and the smallest first test (what to change, which metric to watch, what counts as working, and when to stop). Link each playbook's title to its `url`, or to `url_format` with its id filled in, never to another address.
 - For an `either_or` choice, state which side to try first based on the condition that separates them. Otherwise, briefly name one alternative path to the same goal and how it differs, even when the primary pick fits.
 - In one line, note what else you considered and why you left it out.
 - When nothing fits, say so plainly. Offer the closest match labeled as such, or offer to tear down a site that solved the same problem.

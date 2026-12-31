@@ -16,9 +16,9 @@ Compare promising titles as cards (`get_playbook`, `detail` `card`), then open t
 
 In `list`, `query` matches words, not meaning: more hits, rarer terms, and title or tag matches rank higher. `total` counts playbooks matching at least half the terms; if none do, `playbooks` is empty. `matched_tags` tallies tags across the top 50 hits. Without `query`, results take turns by tag. `project_id` alone excludes what the project cannot afford or ruled out, and returns `tag_counts`.
 
-In `index`, if a group lists fewer titles than its `total`, fetch the rest with `groups` (unless the tag includes `locked`). `project_status` flags tactics the project is testing or dropped.
+In `index`, if a group lists fewer titles than its `total`, fetch the rest with `groups` (unless the tag includes `locked`).
 
-`knowledge_status`: `idea` (reasoned out), `has_cases` (real sites do it), `proven` (measured result). `basis` states who tried it, on what product, how it was measured, and when; `best_for` and `skip_if` judge who it suits. When recommending one, link its title to `url`, cite `basis`, say whether it fits this user and why, and give a first test. Use `my_version` over the official copy; skip `invalidated_for_me`.
+`knowledge_status`: `idea` (reasoned out), `has_cases` (real sites do it), `proven` (measured result). `basis` states who tried it, on what product, how it was measured, and when; `best_for` and `skip_if` judge who it suits. Link each title you name to its `url`, or to `url_format` with its id filled in, never to another address. When recommending one, cite `basis`, say whether and why it fits this user, and give a first test. Use `my_version` over the official copy; skip `invalidated_for_me`.
 
 Free accounts open samples (`is_sample`) only. With `query` or in `index`, `locked` counts the rest and lists up to 3 titles; other lists return samples only. `include_private` adds the user's playbooks (metadata only).
 

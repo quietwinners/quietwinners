@@ -69,7 +69,7 @@ Apply [references/playbook-rubric.md](references/playbook-rubric.md) (§1-§2, �
 
 One message in the user's language, as to a teammate, in two parts:
 
-- **Already in the library**, if any: moves that official playbooks cover, each title linked to the `url` a tool returned (cards have it; never write one yourself). Never ask whether to save these; `fork` one only if the user still wants a copy.
+- **Already in the library**, if any: moves official playbooks cover, each title linked to its `url`, or to `url_format` with its id filled in, never to another address. Never ask whether to save these; `fork` one only if they still want it.
 - **What you would save**: the rest, numbered, best first. Nothing left: say so.
 
 One plain line for each of these: one concrete action (or what is true, for a myth) and the result the source actually saw, with no jargon, stacked nouns, or claim of an effect when numbers stayed flat. Example: `1. Show total shipping and tax on the cart page before checkout. One store cut drop-off from 68% to 59%.` Add extra words only when they affect the decision. A saved entry this source changes gets its own line too, with what it will say afterwards. So does a reusable move the source gives no result for, never a mention among what you skipped: say what to do and who does it. Never add that a result is missing or how the entry would be filed. Close with one line on what you skipped, and ask which to save.

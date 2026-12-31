@@ -779,9 +779,9 @@ Compare promising titles as cards (`get_playbook`, `detail` `card`), then open t
 
 In `list`, `query` matches words, not meaning: more hits, rarer terms, and title or tag matches rank higher. `total` counts playbooks matching at least half the terms; if none do, `playbooks` is empty. `matched_tags` tallies tags across the top 50 hits. Without `query`, results take turns by tag. `project_id` alone excludes what the project cannot afford or ruled out, and returns `tag_counts`.
 
-In `index`, if a group lists fewer titles than its `total`, fetch the rest with `groups` (unless the tag includes `locked`). `project_status` flags tactics the project is testing or dropped.
+In `index`, if a group lists fewer titles than its `total`, fetch the rest with `groups` (unless the tag includes `locked`).
 
-`knowledge_status`: `idea` (reasoned out), `has_cases` (real sites do it), `proven` (measured result). `basis` states who tried it, on what product, how it was measured, and when; `best_for` and `skip_if` judge who it suits. When recommending one, link its title to `url`, cite `basis`, say whether it fits this user and why, and give a first test. Use `my_version` over the official copy; skip `invalidated_for_me`.
+`knowledge_status`: `idea` (reasoned out), `has_cases` (real sites do it), `proven` (measured result). `basis` states who tried it, on what product, how it was measured, and when; `best_for` and `skip_if` judge who it suits. Link each title you name to its `url`, or to `url_format` with its id filled in, never to another address. When recommending one, cite `basis`, say whether and why it fits this user, and give a first test. Use `my_version` over the official copy; skip `invalidated_for_me`.
 
 Free accounts open samples (`is_sample`) only. With `query` or in `index`, `locked` counts the rest and lists up to 3 titles; other lists return samples only. `include_private` adds the user's playbooks (metadata only).
 
@@ -835,7 +835,7 @@ On a self-hosted server these parameters read:
 - `language`: No effect on a self-hosted server: the named tag catalog lives in the Quiet Winners cloud version.
 - `sort`: Sort order in `list` mode. Omit for closest match first with `query`, or category-balanced rotation without `query`. `updated` puts newest first. `rising_sites` relies on rising site examples, available only in the cloud version.
 
-Returns: `mode`, `as_of_month`, `storage`, `catalog_size`, `total`, `next_cursor`, `catalog`, `index`, `matched_tags`, `tag_counts`, `playbooks`, `locked`, `private_playbooks`, `private_index`, `local_guidance`.
+Returns: `mode`, `as_of_month`, `storage`, `url_format`, `catalog_size`, `total`, `next_cursor`, `catalog`, `index`, `matched_tags`, `tag_counts`, `playbooks`, `locked`, `private_playbooks`, `private_index`, `local_guidance`.
 Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `MEMBERSHIP_REQUIRED`, `PROJECT_NOT_FOUND`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
@@ -850,7 +850,7 @@ Read Quiet Winners founder playbooks found via `search_playbooks`, one by `playb
 
 `full` (default) opens up to 10 in full: structured `content` (why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), linked playbooks (`related_playbooks`), monthly stats, and site examples. Open only the 1 to 5 the current question needs; do not bulk-export the library. Pass `project_id` or `context_override` so site examples match the user's product and stage; `project_id` also filters returned `my_notes` (omit to see all notes with `project_name`).
 
-A playbook records what others tried. `basis` states in one sentence who tried it, on what product, how it was measured and when, or who proposed it. `best_for` and `skip_if` judge which products it suits and which it hurts or does nothing for. When recommending one, cite its `basis`, explain whether it fits this user and why, and give a first test.
+A playbook records what others tried. `basis` states in one sentence who tried it, on what product, how it was measured and when, or who proposed it. `best_for` and `skip_if` judge which products it suits or not. When recommending one, cite `basis`, say whether and why it fits this user, and give a first test. Link each title you name to its `url`, or to `url_format` with its id filled in, never to another address.
 
 Monthly adoption and tracking `stats` make no causal win-rate claims, and their rates run from 0 to 1 (0.34 is 34%); `benchmark`, `crash`, and `recovery` examples include `evidence_urls`. Free samples open on any tier; other hosted playbooks require Pro or Max (`MEMBERSHIP_REQUIRED`), and a sample's links to locked playbooks return only their count (`related_locked_count`) on a free account. Signed-in users also get `my_version` (their copy and whether it is behind) and `invalidated_for_me` (a private entry replaces or disproves it): advise from their copy and skip invalidated ones. Name versions to users by `version_label` (and `latest_version_label` on single reads).
 
@@ -897,7 +897,7 @@ On a self-hosted server these parameters read:
 - `include_examples`: Ignored on a self-hosted server: site examples and monthly stats live in the Quiet Winners cloud version, and a local playbook returns its own content only.
 - `version`: Not used on a self-hosted server: earlier versions of official playbooks live in the Quiet Winners cloud version.
 
-Returns: `storage`, `playbook`, `playbooks`, `cards`, `left_out_ids`, `not_found_ids`, `stats`, `examples`, `related_playbooks`, `related_locked_count`, `changes`.
+Returns: `storage`, `url_format`, `playbook`, `playbooks`, `cards`, `left_out_ids`, `not_found_ids`, `stats`, `examples`, `related_playbooks`, `related_locked_count`, `changes`.
 Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `MEMBERSHIP_REQUIRED`, `PLAYBOOK_NOT_FOUND`, `PLAYBOOK_READ_LIMIT_REACHED`, `PROJECT_NOT_FOUND`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
@@ -908,9 +908,9 @@ Errors: `INVALID_ARGUMENTS`, `MEMBERSHIP_REQUIRED`, `PLAYBOOK_NOT_FOUND`, `PLAYB
 
 List, read, or audit the user's private Quiet Winners playbooks. Read-only and spends no credits.
 
-In `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `tags`, `custom_tags`, `conditions`, `best_for`, `skip_if`, `basis`, `source_urls`, `related_ids`, and up to 3 linked titles in `see_also`) without full bodies. `basis` says who tried it, on what product, how it was measured and when, or who suggested it. Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `needs_official_check`, `include_archived`, or `include_superseded`.
+In `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `tags`, `custom_tags`, `conditions`, `best_for`, `skip_if`, `basis`, `source_urls`, `related_ids`, and up to 3 linked titles in `see_also`). `basis` says who tried it, on what product, how it was measured and when, or who suggested it. Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `needs_official_check`, `include_archived`, or `include_superseded`.
 
-Pass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), plus `related_playbooks` (the title, summary, `relation` and link reason of every playbook it links to), with optional `fields` and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (entries that fail validation and entries unverified for > 180 days).
+Pass `private_playbook_id` (or `mode` `detail`) for full structured `content` and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), plus `related_playbooks` (the title, summary, `relation` and link reason of every playbook it links to), with optional `fields` and `include_revisions` (up to five recent versions). An official playbook listed without a `url` links to `url_format` with its id filled in. Pass `mode` `audit` for health and freshness checks (entries that fail validation and entries unverified for > 180 days).
 
 A `proven` entry that was never checked against its source comes with `VERIFY_PLAYBOOK` and no `url`: run `verify_my_playbook` to get one, and link the title to it when you name the entry. Name versions by `version_label` (such as 2.1); saves take integer `base_version`. Copies on an official playbook carry `upstream` (`version`, `behind`, `current_version`, `withdrawn`). `official_relations` lists official playbooks an entry replaces, disproves, or duplicates, and those the user keeps beside it (`kept_separate`). Archived entries carry `archive_note` and, after a merge, `merged_into_playbook_id` (plus `merged_into_withdrawn`). `audit` also returns `upstream_behind_ids`, `upstream_withdrawn_ids`, `align_candidate_ids`, and `relation_recheck_ids`.
 
@@ -954,7 +954,7 @@ On a self-hosted server these parameters read:
 - `private_playbook_id`: Optional playbook id (`local_pb_<slug>`). Returns structured `content`, `my_notes`, and optional `revisions`; `body_markdown` too when the file was written or edited by hand and its text differs from `content`.
 - `include_revisions`: When true with `private_playbook_id`, returns the five most recent content versions (`revisions`) for review or `rollback_to_version`. Archiving, restoring, and checks change no text, so they renumber the current version's revision instead of adding one. Each revision carries its `version_label` and the `change_type` that produced it, when one was recorded. Defaults to false.
 
-Returns: `storage`, `playbooks`, `playbook`, `related_playbooks`, `audit`, `next_cursor`, `limits`.
+Returns: `storage`, `url_format`, `playbooks`, `playbook`, `related_playbooks`, `audit`, `next_cursor`, `limits`.
 Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `PRIVATE_PLAYBOOK_NOT_FOUND`, `PROJECT_NOT_FOUND`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
@@ -973,7 +973,7 @@ Before you write a playbook, read how: `references/playbook-rubric.md` in the Qu
 
 To edit, fork, roll back, or archive one, call `update_my_playbook`.
 
-Save only moves the official library lacks. One it already has needs no copy: the user can open it as it is, while a copy would take its place for them and miss its updates. So when they ask you to save an article, give the titles of the moves the library has, each with the `url` a tool returned for it (none yet: `get_playbook` with `detail` `card` has it; never write one yourself), and neither suggest nor offer to copy those, not even for their notes (`note` works on an official playbook). `fork` one with `update_my_playbook` only when they come back and ask for a version of their own.
+Save only moves the official library lacks. One it already has needs no copy: the user can open it as it is, while a copy would take its place for them and miss its updates. So when they ask you to save an article, give the titles of the moves the library has, each linked to its `url`, or to `url_format` with its id filled in, never to another address, and neither suggest nor offer to copy those, not even for their notes (`note` works on an official playbook). `fork` one with `update_my_playbook` only when they come back and ask for a version of their own.
 
 Ask the user once before saving, with one plain line for each playbook. Never call from scheduled runs. The body holds what any reader can use; the user's own details go in `my_notes`.
 

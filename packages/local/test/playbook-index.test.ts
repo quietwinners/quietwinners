@@ -91,6 +91,20 @@ describe("choosing among the user's own playbooks", () => {
     assert.deepEqual(found.hints, ["READ_CARDS"]);
   });
 
+  it("gives no address to fill an id into: these playbooks have no page on the hosted site", async () => {
+    const answers = [
+      await call("search_playbooks", { mode: "index", tag: "paywall" }),
+      await call("search_playbooks", { query: "payment" }),
+      await call("get_playbook", { playbook_id: fileOf(ids.early) }),
+      await call("get_playbook", { playbook_ids: [fileOf(ids.early)], detail: "card" }),
+      await call("get_my_playbooks", {}),
+    ];
+    for (const answer of answers) {
+      assert.equal(answer.storage, "local");
+      assert.equal("url_format" in answer, false);
+    }
+  });
+
   it("marks where each stands on a project, dropped ones too", async () => {
     const { index } = await call("search_playbooks", { mode: "index", tag: "paywall", project_id: project });
     const standing = new Map(index[0].groups[0].playbooks.map((row) => [row.playbook_id, row.project_status]));

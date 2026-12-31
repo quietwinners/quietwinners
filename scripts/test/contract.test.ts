@@ -658,7 +658,7 @@ test('creating, updating and verifying a private playbook are tools of their own
   // Everything a call returns: the library's rows carry nothing written by a model for this one user.
   const found = tools.search_playbooks.outputSchema.properties;
   assert.deepEqual(Object.keys(found), [
-    'mode', 'as_of_month', 'storage', 'catalog_size', 'total', 'next_cursor', 'catalog', 'index', 'matched_tags', 'tag_counts',
+    'mode', 'as_of_month', 'storage', 'url_format', 'catalog_size', 'total', 'next_cursor', 'catalog', 'index', 'matched_tags', 'tag_counts',
     'playbooks', 'locked', 'private_playbooks', 'private_index', 'local_guidance', 'notices', 'next',
   ]);
   assert.deepEqual(Object.keys(found.playbooks.items.properties), [

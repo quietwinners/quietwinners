@@ -1,5 +1,6 @@
 {
   "storage": "hosted",
+  "url_format": "https://quietwinners.com/playbooks/{playbook_id}",
   "cards": [
     {
       "playbook_id": "pb_trial_reminder",

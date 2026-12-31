@@ -58,6 +58,11 @@
       "minLength": 1,
       "maxLength": 80
     },
+    "playbook_url_format": {
+      "type": "string",
+      "pattern": "^https?://\\S+/\\{playbook_id\\}$",
+      "maxLength": 2048
+    },
     "playbook_area": {
       "type": "string",
       "enum": [
