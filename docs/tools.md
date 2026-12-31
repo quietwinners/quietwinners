@@ -762,19 +762,19 @@ Errors: `INVALID_ARGUMENTS`, `TASK_NOT_FOUND`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
 **Search founder playbooks**
 
-Find Quiet Winners founder playbooks: real tactics founders tried, on which products, and what happened. Read-only and spends no credits. Pass the user's `language` on every call.
+Find Quiet Winners founder playbooks: real tactics founders tried, on which products, and what happened. Use it for first paying users, more sign-ups or traffic, trial or checkout conversion, a pricing page or paywall, churn, a launch, ads or SEO. Read-only and spends no credits. Pass the user's `language` on every call.
 
 Two ways in:
-- Specific topic or decision (a 2% trial conversion rate, paywall before onboarding): call `mode` `list` with `query`, then judge the rows yourself. If they miss, browse by tag.
-- A symptom, a full channel plan, or a missed search: call `mode` `catalog` with `depth` `guide` to see when each tag applies, then `mode` `index` for all titles under 1 to 4 `tags`. Only the catalog confirms the library lacks a topic.
+- A specific topic or decision: call `mode` `list` with `query`, then judge the rows.
+- A symptom, a channel plan, or a missed search: call `mode` `catalog` with `depth` `guide` to see when each tag applies, then `mode` `index` for all titles under 1 to 4 `tags`. Only the catalog confirms the library lacks a topic.
 
 Compare promising titles as cards (`get_playbook`, `detail` `card`), then open the 1 to 3 to act on in full.
 
-In `list`, `query` matches words, not meaning: more hits, rarer terms, and title or tag matches rank higher. `total` counts playbooks matching at least half the terms; if none do, `playbooks` is empty. `matched_tags` tallies tags across the top 50 hits. Without `query`, results rotate one playbook per tag before repeating. `project_id` alone excludes what the project cannot afford or ruled out, and returns `tag_counts`.
+In `list`, `query` matches words, not meaning: more hits, rarer terms, and title or tag matches rank higher. `total` counts playbooks matching at least half the terms; if none do, `playbooks` is empty. `matched_tags` tallies tags across the top 50 hits. Without `query`, results take turns by tag. `project_id` alone excludes what the project cannot afford or ruled out, and returns `tag_counts`.
 
 In `index`, if a group lists fewer titles than its `total`, fetch the rest with `groups` (unless the tag includes `locked`). `project_status` flags tactics the project is testing or dropped.
 
-`knowledge_status`: `idea` (reasoned out), `has_cases` (real sites do it), `proven` (measured result). `basis` states who tried it, on what product, how it was measured, and when; `best_for` and `skip_if` judge who it suits. When recommending one, link its title to `url`, cite `basis`, explain whether it fits this user and why, and give a first test. Use `my_version` over the official copy; skip `invalidated_for_me`.
+`knowledge_status`: `idea` (reasoned out), `has_cases` (real sites do it), `proven` (measured result). `basis` states who tried it, on what product, how it was measured, and when; `best_for` and `skip_if` judge who it suits. When recommending one, link its title to `url`, cite `basis`, say whether it fits this user and why, and give a first test. Use `my_version` over the official copy; skip `invalidated_for_me`.
 
 Free accounts open samples (`is_sample`) only. With `query` or in `index`, `locked` counts the rest and lists up to 3 titles; other lists return samples only. `include_private` adds the user's playbooks (metadata only).
 

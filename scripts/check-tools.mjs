@@ -309,6 +309,10 @@ for (const f of c.text.strayFiles) fail(`tools/text/${f}: no tool or message lis
   checkText(doc.sections.get('Title')?.body, `${file} Title`, { hard: LIMITS.title, file, label: 'Title' });
   checkText(doc.sections.get('Instructions')?.body, `${file} Instructions`, { hard: LIMITS.instructions, file, label: 'Instructions' });
   checkText(doc.sections.get('Local instructions')?.body, `${file} Local instructions`, { hard: LIMITS.instructions, file, label: 'Local instructions' });
+  for (const k of ['Instructions', 'Local instructions']) {
+    const first = (doc.sections.get(k)?.body ?? '').trim().split('\n')[0];
+    if (first.length > LIMITS.instructionsFirstLine) fail(`${file} ${k}: the first line has ${first.length} characters, over the limit of ${LIMITS.instructionsFirstLine}; it has to say on its own when to use the server`);
+  }
   checkText(doc.sections.get('Guide without the skill')?.body, `${file} Guide without the skill`, { hard: LIMITS.guide, file, label: 'Guide without the skill' });
 }
 
