@@ -55,7 +55,7 @@
         "subagents"
       ],
       "requirements": [
-        "Claude Code 2.1.275 or later for the one-step install. On older versions, use the two-step install below."
+        "Claude Code 2.1.275 or later for the one-step install, or 2.1.76 or later for the two-step install below. Versions before 2.1.76 stop with \"Unrecognized keys\": run claude update in your shell first."
       ],
       "install": [
         {
@@ -188,6 +188,9 @@
       "gets": [
         "tools",
         "skills"
+      ],
+      "requirements": [
+        "Codex 0.147.0 or later. Versions 0.143 to 0.146 cannot finish the sign-in and stop with \"missing required issuer\": run codex update in your shell first, or update the ChatGPT desktop app or the IDE extension."
       ],
       "install": [
         {
