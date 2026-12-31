@@ -76,6 +76,10 @@ When true with `list` or `dedup`, returns only entries never compared with the o
 
 When true with `private_playbook_id`, returns up to five recent revisions (`revisions`) so the user can review history or pick a `rollback_to_version`. Each revision carries its `version_label` and the `change_type` that produced it, when one was recorded. Defaults to false.
 
+### language
+
+The user's language as a BCP 47 tag (such as zh-Hans). Titles and links of official playbooks come back in it when there is a translation, otherwise in English.
+
 ### include_related
 
 With `private_playbook_id`, include `related_playbooks`: the title, summary and link reason (`why`) of every playbook this one links to, except archived and replaced ones (`true` by default), the other side of the same decision (`relation` `either_or`) at the top, then other ways to do the same job (`alternative`). Read them before you advise: weigh an `either_or` against this one for the user's product, and let the user hear of the other ways even when this one suits them. Set `false` for this playbook alone.
@@ -85,6 +89,10 @@ With `private_playbook_id`, include `related_playbooks`: the title, summary and 
 Optional list of `content` sections (`at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `how_to`, `sources`) to keep in detail mode to save tokens.
 
 ## Local parameters
+
+### language
+
+No effect on a self-hosted server: official playbooks live in the Quiet Winners cloud version.
 
 ### needs_official_check
 

@@ -256,3 +256,23 @@ describe("who edited a project", () => {
     assert.equal(web.value.updated_via, "user_ui");
   });
 });
+
+describe("a new project", () => {
+  const hints = (out) => (out.value.next ?? []).map((s) => s.hint);
+  it("is saved with whatever is known, and only the reply that creates it brings up what is missing", async () => {
+    const full = await call("save_my_project", { name: "Label Lab", my_domain: "https://www.labellab.example/", pitch: "Nutrition labels for small bakeries." });
+    assert.equal(full.value.created, true);
+    assert.deepEqual(hints(full), []);
+    const bare = await call("save_my_project", { name: "Label Lab 2" });
+    assert.equal(bare.value.created, true);
+    assert.deepEqual(hints(bare), ["COMPLETE_PROJECT_PROFILE"]);
+    const idea = await call("save_my_project", { name: "Shelf Lab", pitch: "An idea: photo lists for tenants." });
+    assert.equal(idea.value.created, true);
+    assert.deepEqual(hints(idea), ["COMPLETE_PROJECT_PROFILE"]);
+    const later = await call("save_my_project", { project_id: bare.value.project_id, append_logs: [{ log_type: "decision_note", note: "Phone first." }] });
+    assert.deepEqual(hints(later), []);
+    const saved = await call("get_my_projects", { project_id: idea.value.project_id, language: "zh-Hans" });
+    assert.equal(saved.value.projects[0].my_domain ?? null, null);
+    assert.equal(saved.value.projects[0].pitch, "An idea: photo lists for tenants.");
+  });
+});

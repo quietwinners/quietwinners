@@ -660,6 +660,67 @@
       "required": ["playbook_id", "playbook_scope", "project_id", "step_notes", "runs", "updated_at"],
       "additionalProperties": false
     },
+    "playbook_official_comparison": {
+      "type": "object",
+      "properties": {
+        "playbook_id": {
+          "$ref": "#/$defs/playbook_id"
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "$ref": "#/$defs/url"
+        },
+        "official": {
+          "$ref": "#/$defs/playbook_body_counts"
+        },
+        "copy": {
+          "$ref": "#/$defs/playbook_body_counts"
+        },
+        "new_sources": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "playbook_id",
+        "title",
+        "url",
+        "official",
+        "copy",
+        "new_sources"
+      ],
+      "additionalProperties": false
+    },
+    "playbook_body_counts": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cautions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "examples": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cases": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "steps",
+        "cautions",
+        "examples",
+        "cases"
+      ],
+      "additionalProperties": false
+    },
     "playbook_same_source_match": {
       "type": "object",
       "properties": {

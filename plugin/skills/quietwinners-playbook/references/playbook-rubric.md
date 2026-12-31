@@ -239,9 +239,9 @@ Write like a teammate, not a marketing deck. Nobody should have to stop or read 
 Each entry of `sources` is one page you read, under its own `ref` (`R1`, `R2`, ...):
 
 - `title`: readers see it. Copy it from the page (or the first line of a post that has none), leave it out when there is none or you could not open the page, and never make one up from the URL.
-- `author`: who signed the page or, when nobody did, as on a help page, a rule or a company report, the organization behind it, such as `Example Store`. `publisher`: the publisher or platform, which may be the same name. Both fill themselves in on the user's own data and on `synthesis`.
+- `author`: who signed the page or, when nobody did, as on a help page, a rule or a company report, the organization behind it, such as `Example Store`. `publisher`: the publisher or platform, which may be the same name (default: its domain). Both fill themselves in on the user's own data and on `synthesis`.
 - `url`: the public address, or null with a `locator` that says where to find a source that has none.
-- `published_at`: `YYYY-MM-DD`. When the page gives less, `YYYY-MM` or null, either one with a `date_note` on what the page says about its date, such as `Dated September 2026, no day given` or `Undated help page, read in December 2026`. `verified_at`: the exact day you read it.
+- `published_at`: `YYYY-MM-DD`. When the page gives less, `YYYY-MM` or null, either one with a `date_note` on what the page says about its date, such as `Dated September 2026, no day given` or `Undated help page, read in December 2026`. `verified_at`: the day you read it (default: today).
 - `origin`: what kind of evidence it is: `official_doc` (a platform's own rules or docs), `controlled_test` (the page reports a test against a control group), `author_claim` (what an author says), `observed_external` (seen live or measured from outside), `synthesis` (deduced from several sources), or `first_party_internal`. `first_party_internal` is only the user's own unpublished data, such as their analytics, and nothing that stands on a public page: a founder's post on the numbers of their own app is an `author_claim`, or a `controlled_test` when it reports one.
 
 A tactic that rests only on `synthesis` is an `idea`. A `claim_check` that rests only on `author_claim` and `synthesis` needs two such sources to be `proven`.

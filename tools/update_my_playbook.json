@@ -41,7 +41,8 @@
       "archived": { "type": "boolean" },
       "merged_into_playbook_id": { "type": "string", "minLength": 1, "maxLength": 80 },
       "rollback_to_version": { "type": "integer", "minimum": 1 },
-      "import_key": { "type": "string", "minLength": 1, "maxLength": 120 }
+      "import_key": { "type": "string", "minLength": 1, "maxLength": 120 },
+      "language": { "$ref": "#/$defs/language" }
     },
     "required": ["action"],
     "additionalProperties": false
@@ -81,6 +82,7 @@
           "my_notes_error": { "type": ["string", "null"] },
           "preserved_notes_count": { "type": "integer", "minimum": 0 },
           "notes_notice": { "type": ["string", "null"] },
+          "official_comparison": { "$ref": "#/$defs/playbook_official_comparison" },
           "quality_report": { "$ref": "#/$defs/playbook_quality_report" },
           "normalizations": {
             "type": "array",
@@ -136,6 +138,7 @@
           },
           "my_notes": { "type": ["object", "null"] },
           "my_notes_error": { "type": ["string", "null"] },
+          "official_comparison": { "$ref": "#/$defs/playbook_official_comparison" },
           "quality_report": { "$ref": "#/$defs/playbook_quality_report" },
           "normalizations": {
             "type": "array",
@@ -195,6 +198,7 @@
             "type": "array",
             "items": { "$ref": "#/$defs/playbook_same_source_match" }
           },
+          "official_comparison": { "$ref": "#/$defs/playbook_official_comparison" },
           "quality_report": { "$ref": "#/$defs/playbook_quality_report" },
           "normalizations": {
             "type": "array",
@@ -241,6 +245,6 @@
     "SERVICE_UNAVAILABLE",
     "INTERNAL_ERROR"
   ],
-  "notices": [],
+  "notices": ["COPY_THINNER_THAN_OFFICIAL", "COPY_ADDS_NOTHING"],
   "hints": ["SHARE_LINK", "VERIFY_PLAYBOOK", "READ_TOOL_GUIDE", "INSPECT_PRIVATE_PLAYBOOKS"]
 }

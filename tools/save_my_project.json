@@ -15,6 +15,7 @@
       "pitch": { "type": "string", "minLength": 1, "maxLength": 600 },
       "matrix_columns": { "type": "array", "maxItems": 20, "uniqueItems": true, "items": { "$ref": "#/$defs/question_id" } },
       "archived": { "type": "boolean" },
+      "language": { "$ref": "#/$defs/language" },
       "dispositions": {
         "type": "array",
         "minItems": 1,
@@ -61,7 +62,19 @@
       "updated_at": { "$ref": "#/$defs/datetime" },
       "updated_via": { "type": "string" },
       "dispositions_saved": { "type": "integer", "minimum": 0 },
-      "logs_appended": { "type": "integer", "minimum": 0 }
+      "logs_appended": { "type": "integer", "minimum": 0 },
+      "playbooks": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "playbook_id": { "$ref": "#/$defs/playbook_id" },
+            "title": { "type": "string" },
+            "url": { "$ref": "#/$defs/url" }
+          },
+          "required": ["playbook_id", "title", "url"]
+        }
+      }
     },
     "required": [
       "storage",
@@ -77,5 +90,5 @@
   },
   "errors": ["INVALID_ARGUMENTS", "INSUFFICIENT_SCOPE", "PROJECT_NOT_FOUND", "PROJECT_FROZEN", "PROJECT_VERSION_CONFLICT", "PROJECT_LIMIT_REACHED", "RATE_LIMITED", "SERVICE_UNAVAILABLE", "INTERNAL_ERROR"],
   "notices": [],
-  "hints": ["INSPECT_PROJECTS"]
+  "hints": ["INSPECT_PROJECTS", "COMPLETE_PROJECT_PROFILE"]
 }

@@ -14,7 +14,7 @@ Locked leaderboard rows are hidden on the free tier; upgrade your Quiet Winners 
 
 ## OFFICIAL_REPORT_AVAILABLE
 
-An official teardown report exists for this site. In the question you ask, compare its price and the date of its data (`data_as_of`) with a self-run teardown; call `get_teardown_report` only if the user wants to preview or unlock it.
+An official teardown report exists for this site. In the question you ask, compare its price and data date (`data_as_of`, however old) with a self-run teardown; call `get_teardown_report` only if the user wants to preview or unlock it.
 
 ## OFFICIAL_REPORT_PURCHASED
 
@@ -75,3 +75,11 @@ Nothing is working on this task yet, so polling again now will not help. Stop po
 ## NO_CLOSE_MATCH
 
 No playbook matched at least half of those terms. Retry with standard English terms for the topic, or check `mode` `catalog` to see if a tag covers it: only the catalog confirms the library has nothing on a topic.
+
+## COPY_THINNER_THAN_OFFICIAL
+
+A reminder, not a refusal: this copy has fewer steps or cautions than the official playbook (`official_comparison`), and the user is shown their copy first from now on. Unless they asked to drop those, put them back.
+
+## COPY_ADDS_NOTHING
+
+A reminder, not a refusal: by count, this copy has nothing the official playbook lacks. All is well if the user asked for a copy of this very playbook, or it corrects something. Otherwise give them the link in `official_comparison` instead.

@@ -26,6 +26,10 @@ Projects live in this server's local database (`storage` `local`) and are never 
 
 Include archived projects when listing all projects (`false` by default). Ignored when `project_id` is passed.
 
+### language
+
+The user's language as a BCP 47 tag (such as zh-Hans). Titles and links of official playbooks come back in it when there is a translation, otherwise in English.
+
 ### include_matrix
 
 Assemble `matrix_snapshot` comparing `my_domain` and `core_rival` sites across `matrix_columns` from existing findings (`false` by default).
@@ -33,3 +37,9 @@ Assemble `matrix_snapshot` comparing `my_domain` and `core_rival` sites across `
 ### logs_limit
 
 Maximum recent `recent_logs` entries per project (1 to 50, default 15).
+
+## Local parameters
+
+### language
+
+No effect on a self-hosted server: official playbooks live in the Quiet Winners cloud version.

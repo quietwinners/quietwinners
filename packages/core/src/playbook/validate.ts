@@ -1475,6 +1475,12 @@ export interface ValidatePlaybookOptions {
   previousContent?: PlaybookContent;
 }
 
+/** The domain a source stands on, named as its publisher when nobody said who that is. */
+function sourceDomain(url: unknown): string | null {
+  if (typeof url !== "string" || !isValidHttpUrl(url.trim())) return null;
+  return new URL(url.trim()).hostname.replace(/^www\./, "") || null;
+}
+
 /**
  * Validates and normalizes structured PlaybookContent v3 with deterministic tiered gates and self-healing errors.
  */
@@ -2127,6 +2133,9 @@ export function validatePlaybookContent(
       if (!publisher) {
         if (isPrivateFirstPartyOrSynthesis && isMissingOrBlank(rawSrc.publisher)) {
           publisher = originRaw === "first_party_internal" ? "First-party notes" : "Personal synthesis";
+        } else if (isPrivateScope && isMissingOrBlank(rawSrc.publisher) && sourceDomain(rawSrc.url)) {
+          publisher = sourceDomain(rawSrc.url)!;
+          normalizations.push({ field: `${p}.publisher`, from: "", to: publisher });
         } else {
           issues.push({
             severity: "error",
@@ -2229,6 +2238,9 @@ export function validatePlaybookContent(
       let verified_at = typeof rawSrc.verified_at === "string" ? rawSrc.verified_at.trim() : "";
       if (isMissingOrBlank(rawSrc.verified_at) && isPrivateFirstPartyOrSynthesis) {
         verified_at = todayDay;
+      } else if (isPrivateScope && isMissingOrBlank(rawSrc.verified_at)) {
+        verified_at = todayDay;
+        normalizations.push({ field: `${p}.verified_at`, from: "", to: todayDay });
       } else if (!DAY_DATE_RE.test(verified_at)) {
         issues.push({
           severity: "error",

@@ -1,4 +1,6 @@
 // Pure project memory types and normalization shared across runtimes.
+import { type McpNextStep, nextStep } from "./outcome.js";
+
 export {
   buildProjectContextPacket,
   CONTEXT_PACKET_TOKEN_BUDGET,
@@ -28,6 +30,19 @@ export interface StoredProject {
   createdAt: string;
   updatedAt: string;
   updatedVia: string;
+}
+
+/**
+ * The reminder a new project gets when it was saved without its site address or its pitch. It comes with
+ * the reply that created the project and never again: an idea may have neither for a long time.
+ */
+export function completeProjectProfileSteps(
+  project: Pick<StoredProject, "id" | "baseVersion" | "myDomain" | "pitch">,
+): McpNextStep[] {
+  if (project.myDomain?.trim() && project.pitch?.trim()) return [];
+  return [
+    nextStep("COMPLETE_PROJECT_PROFILE", { project_id: project.id, base_version: project.baseVersion }),
+  ];
 }
 
 export interface StoredProjectDisposition {

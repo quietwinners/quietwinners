@@ -11,7 +11,8 @@
       "project_id": { "$ref": "#/$defs/project_id" },
       "include_archived": { "type": "boolean", "default": false },
       "include_matrix": { "type": "boolean", "default": false },
-      "logs_limit": { "type": "integer", "minimum": 1, "maximum": 50, "default": 15 }
+      "logs_limit": { "type": "integer", "minimum": 1, "maximum": 50, "default": 15 },
+      "language": { "$ref": "#/$defs/language" }
     },
     "additionalProperties": false
   },

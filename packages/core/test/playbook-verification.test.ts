@@ -824,12 +824,9 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
         .issues.filter((issue) => issue.severity === "error")
         .map((issue) => issue.path.replace("content.sources[0].", ""));
     assert.deepEqual(sentBackFor({}), []);
-    const missing = {
-      author: { author: undefined },
-      publisher: { publisher: undefined },
-      verified_at: { verified_at: undefined },
-      date_note: { published_at: null },
-    };
+    const missing = { author: { author: undefined }, date_note: { published_at: null } };
+    // The server works these two out: the domain of the page and today.
+    for (const filled of [{ publisher: undefined }, { verified_at: undefined }]) assert.deepEqual(sentBackFor(filled), []);
     // Each tool says so on the list itself, and the rubric what goes in each detail.
     const said = (tool) => {
       const path = tool === "save_my_playbook" ? "content.sources" : "patch.append_sources";
@@ -839,7 +836,7 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     for (const over of Object.values(missing)) assert.equal(sentBackFor(over).length, 1);
     for (const [field, over] of Object.entries(missing)) assert.deepEqual(sentBackFor(over), [field]);
     for (const tool of ["save_my_playbook", "update_my_playbook", "verify_my_playbook"]) {
-      assert.match(said(tool), /`author`.*`publisher` and `verified_at` \(the YYYY-MM-DD day you read it\) are required/, tool);
+      assert.match(said(tool), /`author`.*`publisher` defaults to the domain of the page,? (and )?`verified_at` \(the YYYY-MM-DD day you read it\) to today/, tool);
       assert.match(said(tool), /`published_at` needs a `date_note` on what the page says about its date, unless it is a full YYYY-MM-DD date/, tool);
     }
     // A month without a day takes a note as well, and a page nobody signed goes by whoever is behind it.

@@ -16,6 +16,8 @@ Before you write a playbook, read how: `references/playbook-rubric.md` in the Qu
 
 To edit, fork, roll back, or archive one, call `update_my_playbook`.
 
+Save only moves the official library lacks. One it already has needs no copy: the user can open it as it is, while a copy would take its place for them and miss its updates. So when they ask you to save an article, give the titles and links of the moves the library has, and neither suggest nor offer to copy those, not even for their notes (`note` works on an official playbook). `fork` one with `update_my_playbook` only when they come back and ask for a version of their own.
+
 Ask the user once before saving, with one plain line for each playbook. Never call from scheduled runs. The body holds what any reader can use; the user's own details go in `my_notes`.
 
 A `proven` playbook comes back as `pending_verification`, without a `url`: run `verify_my_playbook` to check it against its source and get the `url`. The others and `note` return theirs directly.
@@ -128,7 +130,7 @@ Ordered `steps`, and `prerequisites` that nobody can start without. Not allowed 
 
 ### content.sources
 
-The exact pages the quotes come from; `author`, `publisher` and `verified_at` (the YYYY-MM-DD day you read it) are required. `published_at` needs a `date_note` on what the page says about its date, unless it is a full YYYY-MM-DD date.
+The exact pages the quotes come from, each with its `author`; `publisher` defaults to the domain of the page, `verified_at` (the YYYY-MM-DD day you read it) to today. `published_at` needs a `date_note` on what the page says about its date, unless it is a full YYYY-MM-DD date.
 
 ### content.claim_verdict
 
@@ -186,6 +188,10 @@ Full replacement list of the user's own runs (not together with `append_runs`).
 
 The user's own runs to add, each with its YYYY-MM-DD date and what they tried and what happened (not together with `runs`).
 
+### language
+
+The user's language as a BCP 47 tag (such as zh-Hans). Titles and links of official playbooks come back in it when there is a translation, otherwise in English.
+
 ### allow_duplicate
 
 Set true during `create` only after `PLAYBOOK_DUPLICATE_DETECTED`, once you read the playbook with the same title and it is a distinct tactic. Defaults to false.
@@ -199,6 +205,10 @@ Set true to run every check without writing. Defaults to false.
 Optional stable key (such as `local_pb_<slug>`) for idempotent local-to-hosted import.
 
 ## Local parameters
+
+### language
+
+No effect on a self-hosted server: official playbooks live in the Quiet Winners cloud version.
 
 ### content.official_relations
 

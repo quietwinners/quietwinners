@@ -42,7 +42,8 @@
         "items": { "type": "string", "minLength": 1, "maxLength": 40 }
       },
       "limit": { "type": "integer", "minimum": 1, "maximum": 50, "default": 20 },
-      "cursor": { "$ref": "#/$defs/cursor" }
+      "cursor": { "$ref": "#/$defs/cursor" },
+      "language": { "$ref": "#/$defs/language" }
     },
     "additionalProperties": false
   },

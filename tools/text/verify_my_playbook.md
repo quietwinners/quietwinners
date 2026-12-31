@@ -174,7 +174,7 @@ Changes to single steps, matched by `id`: send only the fields that change, and 
 
 ### patch.append_sources
 
-New sources under unused ref ids (R2, R3, ...); `author` (whoever signed the page or, when nobody did, the organization behind it), `publisher` and `verified_at` (the YYYY-MM-DD day you read it) are required, and `title` only as the page has it. `published_at` needs a `date_note` on what the page says about its date, unless it is a full YYYY-MM-DD date.
+New sources under unused ref ids (R2, R3, ...); `author` (whoever signed the page or, when nobody did, the organization behind it) is required, `publisher` defaults to the domain of the page and `verified_at` (the YYYY-MM-DD day you read it) to today, and `title` only as the page has it. `published_at` needs a `date_note` on what the page says about its date, unless it is a full YYYY-MM-DD date.
 
 ### patch.update_sources
 

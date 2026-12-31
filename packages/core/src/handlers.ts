@@ -305,6 +305,7 @@ import {
 import {
   buildProjectContextPacket,
   type BudgetTier,
+  completeProjectProfileSteps,
   DEFAULT_MATRIX_COLUMNS,
   DEFAULT_PROJECT_LOGS_RETENTION,
   type PlaybookStatus,
@@ -7404,17 +7405,21 @@ async function handleSaveMyProject(
         logsRetentionLimit: DEFAULT_PROJECT_LOGS_RETENTION,
       },
     );
-    return okOutcome({
-      storage: ports.projects.storage,
-      created: true,
-      project_id: created.project.id,
-      project_status: created.project.status === "archived" ? "archived" : "active",
-      base_version: created.project.baseVersion,
-      updated_at: created.project.updatedAt,
-      updated_via: created.project.updatedVia,
-      dispositions_saved: created.dispositionsSaved,
-      logs_appended: created.logsAppended,
-    });
+    const next = completeProjectProfileSteps(created.project);
+    return okOutcome(
+      {
+        storage: ports.projects.storage,
+        created: true,
+        project_id: created.project.id,
+        project_status: created.project.status === "archived" ? "archived" : "active",
+        base_version: created.project.baseVersion,
+        updated_at: created.project.updatedAt,
+        updated_via: created.project.updatedVia,
+        dispositions_saved: created.dispositionsSaved,
+        logs_appended: created.logsAppended,
+      },
+      next.length > 0 ? { next } : {},
+    );
   }
 
   const projectId = String(args.project_id);

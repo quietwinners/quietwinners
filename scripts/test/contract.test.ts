@@ -296,6 +296,20 @@ test('get_my_projects and save_my_project carry basic project fields only', () =
   }
 });
 
+test('tools that name official playbooks take the language of the user, and a new project is saved with all that is known', () => {
+  const tools = builtTools();
+  for (const name of ['save_my_playbook', 'update_my_playbook', 'get_my_playbooks', 'get_my_projects', 'save_my_project'])
+    assert.ok('language' in tools[name].inputSchema.properties, `${name} must take language`);
+  assert.match(tools.save_my_project.description, /Create one: `name`, without `project_id`, plus `my_domain` and a short `pitch`/);
+  assert.match(tools.save_my_project.description, /neither ask for the rest nor make it up/);
+  assert.match(tools.save_my_playbook.description, /Save only moves the official library lacks\..*neither suggest nor offer to copy those/);
+  const official = tools.plan_teardown.outputSchema.properties.official_report;
+  for (const field of ['data_age_days', 'monthly_visits']) {
+    assert.ok(field in official.properties, `official_report must expose ${field}`);
+    assert.ok(!official.required.includes(field), `${field} must stay optional`);
+  }
+});
+
 test('creating, updating and verifying a private playbook are tools of their own, and save_my_playbook stays compact', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
   assert.equal(contract.interface_version, '1.0.0');
@@ -329,7 +343,7 @@ test('creating, updating and verifying a private playbook are tools of their own
   // Self-hosted parameter wording: each local parameter text belongs to a real parameter
   // and never sends the AI to a cloud-only tool
   const withLocalParams = contract.tools.filter((t) => t.contract.local_parameters).map((t) => t.definition.name).sort();
-  assert.deepEqual(withLocalParams, ['confirm_teardown_plan', 'get_my_playbooks', 'get_playbook', 'plan_teardown', 'query_data_source', 'query_site_data', 'record_findings', 'run_site_judgment', 'save_my_playbook', 'search_playbooks', 'update_my_playbook', 'verify_my_playbook']);
+  assert.deepEqual(withLocalParams, ['confirm_teardown_plan', 'get_my_playbooks', 'get_my_projects', 'get_playbook', 'plan_teardown', 'query_data_source', 'query_site_data', 'record_findings', 'run_site_judgment', 'save_my_playbook', 'save_my_project', 'search_playbooks', 'update_my_playbook', 'verify_my_playbook']);
   // search_playbooks does not point a self-hosted client to the empty tag catalog
   assert.ok(!/discover live slugs/.test(byName.search_playbooks.contract.local_parameters.tags));
   for (const name of withLocalParams) {

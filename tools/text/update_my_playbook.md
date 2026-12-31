@@ -12,7 +12,7 @@ Before you edit or fork one, read how: `references/editing-playbooks.md` in the 
 
 `action` says what to do:
 - `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `change_reason`, a partial `patch`, and `change_type` (not for `CHECK`): edits the content.
-- `fork` with `source_playbook_id` and `change_type`: the user's own copy of an official playbook.
+- `fork` with `source_playbook_id` and `change_type`: the user's own version of an official playbook, for something to add or correct, never just to have it in their list. Send additions as `patch`: every official step and caution stays. `official_comparison` in the reply says how the two compare.
 - `rollback` with `private_playbook_id`, `base_version`, and `rollback_to_version`: brings back an earlier text.
 - `archive` with `private_playbook_id`, `base_version`, `archived`, and `change_reason`: archives it, or restores it with `archived` false.
 - `mark_official_checked` with `private_playbook_ids`: records that you compared these with the official library. It changes no text and needs no yes.
@@ -177,7 +177,7 @@ Changes to single steps, matched by `id`: send only the fields that change, and 
 
 ### patch.append_sources
 
-New sources under unused ref ids (R2, R3, ...); `author`, `publisher` and `verified_at` (the YYYY-MM-DD day you read it) are required. `published_at` needs a `date_note` on what the page says about its date, unless it is a full YYYY-MM-DD date.
+New sources under unused ref ids (R2, R3, ...), each with its `author`; `publisher` defaults to the domain of the page, `verified_at` (the YYYY-MM-DD day you read it) to today. `published_at` needs a `date_note` on what the page says about its date, unless it is a full YYYY-MM-DD date.
 
 ### patch.update_sources
 
@@ -255,6 +255,10 @@ Optional 64-character SHA-256 hex digest of the current local Markdown body to r
 
 Set true during `fork` only after `PLAYBOOK_DUPLICATE_DETECTED`, once you read the playbook with the same title and it is distinct. Defaults to false.
 
+### language
+
+The user's language as a BCP 47 tag (such as zh-Hans). Titles and links of official playbooks come back in it when there is a translation, otherwise in English; a `fork` with `patch` starts from the official text in that language.
+
 ### validate_only
 
 Set true with `evolve` or `fork` to run all checks without writing. Defaults to false.
@@ -276,6 +280,10 @@ Prior version number from recent revisions to restore when `action` is `rollback
 Optional stable key (such as `local_pb_<slug>`) for idempotent local-to-hosted import.
 
 ## Local parameters
+
+### language
+
+No effect on a self-hosted server: official playbooks live in the Quiet Winners cloud version.
 
 ### action
 

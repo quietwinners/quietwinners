@@ -19,7 +19,7 @@ A self-hosted server reads the user's own playbook files instead, and says so in
 `get_my_projects` (read-only, no credits) returns each project's name, domain, and pitch, attached playbooks and their status (`playbooks`), how other sites relate to it, recent logs, a short `context_packet`, and with `include_matrix` `true` the comparison table.
 
 - **Local projects stay local**: a project with `storage` `local` is never uploaded, and its `project_id` is never sent with a hosted playbook call. `context_override` is sent as you write it, so ask before putting anything from a local project into it.
-- **Saving**: `save_my_project` spends no credits and never deletes. Show the user the exact change and wait for a yes; never call it in a scheduled run. Profile fields and `archived` need `base_version`; on `PROJECT_VERSION_CONFLICT`, read the project again and check the difference with the user. On `PROJECT_FROZEN`, stop writing and say the project is read-only.
+- **Saving**: `save_my_project` spends no credits and never deletes. Show the user the exact change and wait for a yes; never call it in a scheduled run. A new project gets its name, site address and a short pitch together, as far as the conversation or the open project shows them; what an idea or an unlaunched product does not have yet stays empty, without asking. Profile fields and `archived` need `base_version`; on `PROJECT_VERSION_CONFLICT`, read the project again and check the difference with the user. On `PROJECT_FROZEN`, stop writing and say the project is read-only.
 
 **When the saved project and local notes disagree**:
 

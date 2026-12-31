@@ -73,7 +73,7 @@ Playbooks marked `is_sample` open in full. Remaining matches return under `locke
 
 ## Afterwards
 
-Ask once if they want to track what they plan to try now. After a yes: log those one or two playbooks on the project as `testing` (`save_my_project`, `append_logs` with `log_type` `playbook_status`), and save the smallest test in `my_notes.first_test` (`save_my_playbook`, `action` `note`). Put the sequence and checkpoints of a longer plan in a single `decision_note`. Leave everything else off the project: a backlog of untouched playbooks just becomes clutter to clean up later. Never save anything in a scheduled run.
+Ask once if they want to track what they plan to try now. After a yes: log those one or two playbooks on the project as `testing` (`save_my_project`, `append_logs` with `log_type` `playbook_status`), and save the smallest test in `my_notes.first_test` (`save_my_playbook`, `action` `note`). Put the sequence and checkpoints of a longer plan in a single `decision_note`. With no saved project for this product yet, create it in the same go and show it in that one question: its name, its site address (`my_domain`) and a one- or two-sentence `pitch`, from what the user said and the open project. An idea, or a product that is not online yet, has less: save what there is, without asking for the rest. Leave everything else off the project: a backlog of untouched playbooks just becomes clutter to clean up later. Never save anything in a scheduled run.
 
 ## Limits
 

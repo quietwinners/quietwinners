@@ -4,6 +4,7 @@ export * from "./caseReports.js";
 export * from "./caseSite.js";
 export * from "./listing.js";
 export * from "./mixedOrder.js";
+export * from "./officialComparison.js";
 export * from "./patch.js";
 export * from "./render.js";
 export * from "./review.js";

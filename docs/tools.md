@@ -165,7 +165,7 @@ Plan and price a Quiet Winners teardown of a website: its research items, cards 
 
 Use when the user asks to tear down a site, see how it grew or makes money, or decide whether to build one, also when one was started before: what is known is reused and only the rest priced. Default `mode` is `full`, or the scope of what is `unfinished`; set it only for a fast check (`quick`). For traffic or age alone use `lookup_site_traffic`.
 
-Returns `scope`, `cards_preview`, `auto_fetched_on_confirm`, `agent_triggered_sources` (items alike in `batch_by` bill as one), `usage_charges` (`site_screenshots`, `evidence_screenshots`), `judgments`, `quote` (`credits`, the cap `max_credits`, `balance_credits`), `host_effort` (`tokens_low`-`tokens_high`, mostly cached; `minutes_low`-`minutes_high`), `full_mode_comparison` and `plan_token`. A source with `max_items` is quoted at most; unused credits return. `official_report` (`exists`, `purchased`, `price_credits`, `freshness`) is Quiet Winners' own. If it `exists`, say so first: it may already answer the question. `exists` or `on_board` `false` means this account sees none, not that there is none: never bring it up.
+Returns `scope`, `cards_preview`, `auto_fetched_on_confirm`, `agent_triggered_sources` (items alike in `batch_by` bill as one), `usage_charges` (`site_screenshots`, `evidence_screenshots`), `judgments`, `quote` (`credits`, the cap `max_credits`, `balance_credits`), `host_effort` (`tokens_low`-`tokens_high`, mostly cached; `minutes_low`-`minutes_high`), `full_mode_comparison` and `plan_token`. A source with `max_items` is quoted at most; unused credits return. `official_report` (`exists`, `purchased`, `price_credits`, `data_as_of`, `data_age_days`, `freshness`, `monthly_visits` then and now) is Quiet Winners' own. If it `exists`, say so first, however old, with its price and the date of its data: it may already answer the question. Recommend it unless `freshness` is `dated` (over 60 days). `exists` or `on_board` `false` means this account sees none, not that there is none: never bring it up.
 
 `unfinished` is set when an earlier teardown of this site stopped partway or is running in another conversation: how far it got, its spend, what starting over costs. Confirming ends it, so the user chooses first.
 
@@ -944,9 +944,11 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `fields` | array of string | no | at most 20 items | Optional list of `content` sections (`at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `how_to`, `sources`) to keep in detail mode to save tokens. |
 | `limit` | integer | no | default 20; min 1; max 50 | Maximum items to return per page. Defaults and caps vary by tool; omit for the default. |
 | `cursor` | string | no | up to 512 characters | Opaque `next_cursor` token from the previous call. Pass it unchanged for the next page; omit on the first call. |
+| `language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | The user's language as a BCP 47 tag (such as zh-Hans). Titles and links of official playbooks come back in it when there is a translation, otherwise in English. |
 
 On a self-hosted server these parameters read:
 
+- `language`: No effect on a self-hosted server: official playbooks live in the Quiet Winners cloud version.
 - `needs_official_check`: Official playbooks live in the Quiet Winners cloud version, so `true` returns no playbooks on a self-hosted server. Defaults to false.
 - `tags`: Optional list of tag slugs to filter the user's playbooks in `list` or `dedup` mode.
 - `private_playbook_id`: Optional playbook id (`local_pb_<slug>`). Returns structured `content`, `my_notes`, and optional `revisions`; `body_markdown` too when the file was written or edited by hand and its text differs from `content`.
@@ -970,6 +972,8 @@ Before you write a playbook, read how: `references/playbook-rubric.md` in the Qu
 - `note` with `my_notes` and either `private_playbook_id` or `playbook_id`: notes on one of the user's playbooks or an official one. How notes merge is in `references/editing-playbooks.md`, or `get_tool_guide` with `tool` `update_my_playbook`.
 
 To edit, fork, roll back, or archive one, call `update_my_playbook`.
+
+Save only moves the official library lacks. One it already has needs no copy: the user can open it as it is, while a copy would take its place for them and miss its updates. So when they ask you to save an article, give the titles and links of the moves the library has, and neither suggest nor offer to copy those, not even for their notes (`note` works on an official playbook). `fork` one with `update_my_playbook` only when they come back and ask for a version of their own.
 
 Ask the user once before saving, with one plain line for each playbook. Never call from scheduled runs. The body holds what any reader can use; the user's own details go in `my_notes`.
 
@@ -1063,7 +1067,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.how_to.steps[].examples[].good` | string or null | no |  |  |
 | `content.how_to.steps[].examples[].text` | string or null | no |  |  |
 | `content.how_to.steps[].examples[].style` | one of `prose`, `code`, `null` | no |  |  |
-| `content.sources` | array of object | no |  | The exact pages the quotes come from; `author`, `publisher` and `verified_at` (the YYYY-MM-DD day you read it) are required. `published_at` needs a `date_note` on what the page says about its date, unless it is a full YYYY-MM-DD date. |
+| `content.sources` | array of object | no |  | The exact pages the quotes come from, each with its `author`; `publisher` defaults to the domain of the page, `verified_at` (the YYYY-MM-DD day you read it) to today. `published_at` needs a `date_note` on what the page says about its date, unless it is a full YYYY-MM-DD date. |
 | `content.sources[].ref` | string | yes |  |  |
 | `content.sources[].title` | string or null | no |  |  |
 | `content.sources[].author` | string or null | no |  |  |
@@ -1137,11 +1141,13 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `allow_duplicate` | boolean | no | default false | Set true during `create` only after `PLAYBOOK_DUPLICATE_DETECTED`, once you read the playbook with the same title and it is a distinct tactic. Defaults to false. |
 | `validate_only` | boolean | no | default false | Set true to run every check without writing. Defaults to false. |
 | `import_key` | string | no | up to 120 characters | Optional stable key (such as `local_pb_<slug>`) for idempotent local-to-hosted import. |
+| `language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | The user's language as a BCP 47 tag (such as zh-Hans). Titles and links of official playbooks come back in it when there is a translation, otherwise in English. |
 
 Servers list these parameters without their limits, and the ones without a description by name, type and values only. What goes in them is in the guide of the tool: see [`get_tool_guide`](#get_tool_guide).
 
 On a self-hosted server these parameters read:
 
+- `language`: No effect on a self-hosted server: official playbooks live in the Quiet Winners cloud version.
 - `content.official_relations`: Not used on a self-hosted server: official playbooks live in the Quiet Winners cloud version.
 - `content.upstream`: Not used on a self-hosted server: official bases live in the Quiet Winners cloud version.
 - `content.tags`: 1 to 3 lowercase underscore tag slugs, the main one first (0 to 3 on an `idea` or `has_cases`). Reuse tags from `get_my_playbooks` where they fit.
@@ -1151,10 +1157,10 @@ On a self-hosted server these parameters read:
 - `import_key`: Not used on a self-hosted server.
 
 Returns one of: `saved`, `pending_verification`, `note_saved`, `validated`.
-- `saved`: `storage`, `created`, `private_playbook_id`, `url`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `conditions`, `best_for`, `base_version`, `version_label`, `archived`, `import_key`, `location`, `rolled_back_from_version`, `upstream`, `official_relations`, `merged_into_playbook_id`, `archive_note`, `same_source_playbooks`, `my_notes`, `my_notes_error`, `quality_report`, `normalizations`, `pending_verification_ids`, `updated_at`
-- `pending_verification`: `storage`, `created`, `private_playbook_id`, `title`, `entry_kind`, `knowledge_status`, `base_version`, `version_label`, `same_source_playbooks`, `my_notes`, `my_notes_error`, `quality_report`, `normalizations`, `pending_verification_ids`, `updated_at`
+- `saved`: `storage`, `created`, `private_playbook_id`, `url`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `conditions`, `best_for`, `base_version`, `version_label`, `archived`, `import_key`, `location`, `rolled_back_from_version`, `upstream`, `official_relations`, `merged_into_playbook_id`, `archive_note`, `same_source_playbooks`, `my_notes`, `my_notes_error`, `official_comparison`, `quality_report`, `normalizations`, `pending_verification_ids`, `updated_at`
+- `pending_verification`: `storage`, `created`, `private_playbook_id`, `title`, `entry_kind`, `knowledge_status`, `base_version`, `version_label`, `same_source_playbooks`, `my_notes`, `my_notes_error`, `official_comparison`, `quality_report`, `normalizations`, `pending_verification_ids`, `updated_at`
 - `note_saved`: `storage`, `playbook_id`, `private_playbook_id`, `playbook_scope`, `target_verified`, `notes_notice`, `redirected_from_playbook_id`, `url`, `my_notes`, `updated_at`
-- `validated`: `storage`, `action`, `playbook_id`, `private_playbook_id`, `playbook_scope`, `target_verified`, `notes_notice`, `redirected_from_playbook_id`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `conditions`, `best_for`, `same_source_playbooks`, `quality_report`, `normalizations`
+- `validated`: `storage`, `action`, `playbook_id`, `private_playbook_id`, `playbook_scope`, `target_verified`, `notes_notice`, `redirected_from_playbook_id`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `conditions`, `best_for`, `same_source_playbooks`, `official_comparison`, `quality_report`, `normalizations`
 Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `MEMBERSHIP_REQUIRED`, `PLAYBOOK_NOT_FOUND`, `PROJECT_NOT_FOUND`, `PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`, `PRIVATE_PLAYBOOK_NOT_FOUND`, `PRIVATE_PLAYBOOK_LIMIT_REACHED`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
@@ -1169,7 +1175,7 @@ Before you edit or fork one, read how: `references/editing-playbooks.md` in the 
 
 `action` says what to do:
 - `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `change_reason`, a partial `patch`, and `change_type` (not for `CHECK`): edits the content.
-- `fork` with `source_playbook_id` and `change_type`: the user's own copy of an official playbook.
+- `fork` with `source_playbook_id` and `change_type`: the user's own version of an official playbook, for something to add or correct, never just to have it in their list. Send additions as `patch`: every official step and caution stays. `official_comparison` in the reply says how the two compare.
 - `rollback` with `private_playbook_id`, `base_version`, and `rollback_to_version`: brings back an earlier text.
 - `archive` with `private_playbook_id`, `base_version`, `archived`, and `change_reason`: archives it, or restores it with `archived` false.
 - `mark_official_checked` with `private_playbook_ids`: records that you compared these with the official library. It changes no text and needs no yes.
@@ -1431,7 +1437,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.update_steps[].examples[].good` | string or null | no |  |  |
 | `patch.update_steps[].examples[].text` | string or null | no |  |  |
 | `patch.update_steps[].examples[].style` | one of `prose`, `code`, `null` | no |  |  |
-| `patch.append_sources` | array of object | no |  | New sources under unused ref ids (R2, R3, ...); `author`, `publisher` and `verified_at` (the YYYY-MM-DD day you read it) are required. `published_at` needs a `date_note` on what the page says about its date, unless it is a full YYYY-MM-DD date. |
+| `patch.append_sources` | array of object | no |  | New sources under unused ref ids (R2, R3, ...), each with its `author`; `publisher` defaults to the domain of the page, `verified_at` (the YYYY-MM-DD day you read it) to today. `published_at` needs a `date_note` on what the page says about its date, unless it is a full YYYY-MM-DD date. |
 | `patch.append_sources[].ref` | string | yes |  |  |
 | `patch.append_sources[].title` | string or null | no |  |  |
 | `patch.append_sources[].author` | string or null | no |  |  |
@@ -1528,11 +1534,13 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `merged_into_playbook_id` | string | no | up to 80 characters | With `action` `archive` and `archived` true: official playbook that now covers this entry. |
 | `rollback_to_version` | integer | no | min 1 | Prior version number from recent revisions to restore when `action` is `rollback`. |
 | `import_key` | string | no | up to 120 characters | Optional stable key (such as `local_pb_<slug>`) for idempotent local-to-hosted import. |
+| `language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | The user's language as a BCP 47 tag (such as zh-Hans). Titles and links of official playbooks come back in it when there is a translation, otherwise in English; a `fork` with `patch` starts from the official text in that language. |
 
 Servers list these parameters without their limits, and the ones without a description by name, type and values only. What goes in them is in the guide of the tool: see [`get_tool_guide`](#get_tool_guide).
 
 On a self-hosted server these parameters read:
 
+- `language`: No effect on a self-hosted server: official playbooks live in the Quiet Winners cloud version.
 - `action`: `evolve` edits the content, `fork` makes a copy, `rollback` brings back an earlier text, and `archive` archives or restores; each takes the fields listed for it in the description. `mark_official_checked` is not used on a self-hosted server.
 - `private_playbook_ids`: Not used on a self-hosted server: official playbooks live in the Quiet Winners cloud version.
 - `merged_into_playbook_id`: Not used on a self-hosted server: official playbooks live in the Quiet Winners cloud version.
@@ -1547,10 +1555,10 @@ On a self-hosted server these parameters read:
 - `content`: Full rebuilt playbook body for `fork`, instead of `patch`; write it in the language the user is using in this chat. Same fields as `content` on `save_my_playbook`.
 
 Returns one of: `saved`, `pending_verification`, `checked`, `validated`.
-- `saved`: `storage`, `created`, `private_playbook_id`, `url`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `conditions`, `best_for`, `base_version`, `version_label`, `archived`, `import_key`, `location`, `rolled_back_from_version`, `upstream`, `official_relations`, `merged_into_playbook_id`, `archive_note`, `same_source_playbooks`, `my_notes`, `my_notes_error`, `preserved_notes_count`, `notes_notice`, `quality_report`, `normalizations`, `pending_verification_ids`, `updated_at`
-- `pending_verification`: `storage`, `created`, `private_playbook_id`, `title`, `entry_kind`, `knowledge_status`, `base_version`, `version_label`, `same_source_playbooks`, `my_notes`, `my_notes_error`, `quality_report`, `normalizations`, `pending_verification_ids`, `updated_at`
+- `saved`: `storage`, `created`, `private_playbook_id`, `url`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `conditions`, `best_for`, `base_version`, `version_label`, `archived`, `import_key`, `location`, `rolled_back_from_version`, `upstream`, `official_relations`, `merged_into_playbook_id`, `archive_note`, `same_source_playbooks`, `my_notes`, `my_notes_error`, `preserved_notes_count`, `notes_notice`, `official_comparison`, `quality_report`, `normalizations`, `pending_verification_ids`, `updated_at`
+- `pending_verification`: `storage`, `created`, `private_playbook_id`, `title`, `entry_kind`, `knowledge_status`, `base_version`, `version_label`, `same_source_playbooks`, `my_notes`, `my_notes_error`, `official_comparison`, `quality_report`, `normalizations`, `pending_verification_ids`, `updated_at`
 - `checked`: `storage`, `private_playbook_ids`
-- `validated`: `storage`, `action`, `private_playbook_id`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `conditions`, `best_for`, `same_source_playbooks`, `quality_report`, `normalizations`
+- `validated`: `storage`, `action`, `private_playbook_id`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `conditions`, `best_for`, `same_source_playbooks`, `official_comparison`, `quality_report`, `normalizations`
 Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `MEMBERSHIP_REQUIRED`, `PLAYBOOK_NOT_FOUND`, `PROJECT_NOT_FOUND`, `PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`, `PRIVATE_PLAYBOOK_NOT_FOUND`, `PRIVATE_PLAYBOOK_VERSION_CONFLICT`, `PRIVATE_PLAYBOOK_LIMIT_REACHED`, `PRIVATE_PLAYBOOK_REVISION_NOT_FOUND`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
@@ -1687,7 +1695,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.update_steps[].examples[].good` | string or null | no |  |  |
 | `patch.update_steps[].examples[].text` | string or null | no |  |  |
 | `patch.update_steps[].examples[].style` | one of `prose`, `code`, `null` | no |  |  |
-| `patch.append_sources` | array of object | no |  | New sources under unused ref ids (R2, R3, ...); `author` (whoever signed the page or, when nobody did, the organization behind it), `publisher` and `verified_at` (the YYYY-MM-DD day you read it) are required, and `title` only as the page has it. `published_at` needs a `date_note` on what the page says about its date, unless it is a full YYYY-MM-DD date. |
+| `patch.append_sources` | array of object | no |  | New sources under unused ref ids (R2, R3, ...); `author` (whoever signed the page or, when nobody did, the organization behind it) is required, `publisher` defaults to the domain of the page and `verified_at` (the YYYY-MM-DD day you read it) to today, and `title` only as the page has it. `published_at` needs a `date_note` on what the page says about its date, unless it is a full YYYY-MM-DD date. |
 | `patch.append_sources[].ref` | string | yes |  |  |
 | `patch.append_sources[].title` | string or null | no |  |  |
 | `patch.append_sources[].author` | string or null | no |  |  |
@@ -1797,6 +1805,11 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `include_archived` | boolean | no | default false | Include archived projects when listing all projects (`false` by default). Ignored when `project_id` is passed. |
 | `include_matrix` | boolean | no | default false | Assemble `matrix_snapshot` comparing `my_domain` and `core_rival` sites across `matrix_columns` from existing findings (`false` by default). |
 | `logs_limit` | integer | no | default 15; min 1; max 50 | Maximum recent `recent_logs` entries per project (1 to 50, default 15). |
+| `language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | The user's language as a BCP 47 tag (such as zh-Hans). Titles and links of official playbooks come back in it when there is a translation, otherwise in English. |
+
+On a self-hosted server these parameters read:
+
+- `language`: No effect on a self-hosted server: official playbooks live in the Quiet Winners cloud version.
 
 Returns: `storage`, `projects`, `account_defaults`.
 Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
@@ -1808,7 +1821,7 @@ Errors: `INVALID_ARGUMENTS`, `PROJECT_NOT_FOUND`, `RATE_LIMITED`, `SERVICE_UNAVA
 **Save project profile, dispositions, or logs**
 
 Save what the user decides about their own Quiet Winners project: its profile, how other sites relate to it (`core_rival`, `reference`, `dismissed`, `due_diligence`), and a log of launches, decisions, and playbooks tried. Spends no credits and never deletes anything, but edits and archiving change what is there. What to pass:
-- Create one: `name`, without `project_id`.
+- Create one: `name`, without `project_id`, plus `my_domain` and a short `pitch` when the conversation or the open project shows them. Show the user all of it in one question. An idea, or a product that is not online yet, has less: save what there is, and neither ask for the rest nor make it up.
 - Edit the profile (`name`, `my_domain`, `pitch`, `matrix_columns`): `project_id`, `base_version`, and the fields to change.
 - Archive or restore: `project_id`, `base_version`, and `archived` true or false.
 - Record sites or notes only: `project_id` with `dispositions` or `append_logs`. No `base_version` needed.
@@ -1818,7 +1831,7 @@ Confirm the exact changes with the user first, and never call this in scheduled 
 On a self-hosted server the description reads:
 
 Save what the user decides about their own project on this self-hosted Quiet Winners server: its profile, how other sites relate to it (`core_rival`, `reference`, `dismissed`, `due_diligence`), and a log of launches, decisions, and playbooks tried. Spends no credits and never deletes anything, but edits and archiving change what is there. All of it stays in this server's local database (`storage` `local`) and is never uploaded. What to pass:
-- Create one: `name`, without `project_id`.
+- Create one: `name`, without `project_id`, plus `my_domain` and a short `pitch` when the conversation or the open project shows them. Show the user all of it in one question. An idea, or a product that is not online yet, has less: save what there is, and neither ask for the rest nor make it up.
 - Edit the profile (`name`, `my_domain`, `pitch`, `matrix_columns`): `project_id`, `base_version`, and the fields to change.
 - Archive or restore: `project_id`, `base_version`, and `archived` true or false.
 - Record sites or notes only: `project_id` with `dispositions` or `append_logs`. No `base_version` needed.
@@ -1832,10 +1845,11 @@ Annotations: readOnlyHint false, destructiveHint true, idempotentHint false, ope
 | `project_id` | string | no | up to 64 characters | Optional existing project id from `get_my_projects`. Omit to create a new project (requires `name`). |
 | `base_version` | integer | no | min 1 | Current `base_version` from `get_my_projects`. Required when editing profile fields or `archived` on an existing project; omit when creating a project or only adding `append_logs` or `dispositions`. |
 | `name` | string | no | up to 120 characters | Short project name. Required when creating a project; optional on updates. |
-| `my_domain` | string | no | up to 253 characters | Optional hostname for the user's own site (such as app.example.com). Any scheme or path is stripped. |
-| `pitch` | string | no | up to 600 characters | Optional one- or two-sentence summary of what the project does and who it serves. |
+| `my_domain` | string | no | up to 253 characters | Hostname of the user's own site (such as app.example.com); any scheme or path is stripped. Send it when you create a project whose site you know; leave it out when there is none yet. |
+| `pitch` | string | no | up to 600 characters | One or two sentences on what the project does and who it serves. Send it when you create a project, from what the user said or the open project shows. |
 | `matrix_columns` | array of string | no | at most 20 items | Optional list of research item ids (such as `traffic.visits` or `pricing.plans`) shown as columns in the comparison matrix. |
 | `archived` | boolean | no |  | `true` archives the project, `false` restores it. Requires `project_id` and `base_version`. |
+| `language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | The user's language as a BCP 47 tag (such as zh-Hans). The titles and links of the official playbooks you log (`playbooks`) come back in it when there is a translation, otherwise in English. |
 | `dispositions` | array of object | no | at least 1 item; at most 25 items | Optional list of site dispositions to save for this project, keyed by hostname (`core_rival`, `reference`, `dismissed`, or `due_diligence`). Needs no `base_version` without profile edits. |
 | `dispositions[].site` | string | yes | up to 253 characters | Target website hostname to classify for this project. Any scheme or path is stripped. |
 | `dispositions[].status` | one of `core_rival`, `reference`, `dismissed`, `due_diligence` | yes |  | Project role for the site: `core_rival`, `reference`, `dismissed`, or `due_diligence`. |
@@ -1847,7 +1861,11 @@ Annotations: readOnlyHint false, destructiveHint true, idempotentHint false, ope
 | `append_logs[].site` | string | no | up to 253 characters | Optional website hostname tied to this log entry. |
 | `append_logs[].note` | string | yes | up to 500 characters | Short plain-language note describing the decision, launch change, or playbook update (up to 500 characters). |
 
-Returns: `storage`, `created`, `project_id`, `project_status`, `base_version`, `updated_at`, `updated_via`, `dispositions_saved`, `logs_appended`.
+On a self-hosted server these parameters read:
+
+- `language`: No effect on a self-hosted server: official playbooks live in the Quiet Winners cloud version.
+
+Returns: `storage`, `created`, `project_id`, `project_status`, `base_version`, `updated_at`, `updated_via`, `dispositions_saved`, `logs_appended`, `playbooks`.
 Every result may carry `notices` and `next`, and has the contract versions in `_meta` under `com.quietwinners/versions`.
 
 Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `PROJECT_NOT_FOUND`, `PROJECT_FROZEN`, `PROJECT_VERSION_CONFLICT`, `PROJECT_LIMIT_REACHED`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
@@ -2007,7 +2025,7 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `SKILL_NOT_INSTALLED` | No `skill_version` was sent, so the Quiet Winners skill looks uninstalled. `get_tool_guide` with `tool` `plan_teardown` has the short version of its steps. Adding the skill, which has the full research methods, is up to the user. |
 | `SKILL_OUTDATED` | The Quiet Winners skill you use is behind the latest release, which has newer research methods and checks. Finish the teardown first, then tell the user; updating it is up to them. |
 | `LOCKED_ROWS_HIDDEN` | Locked leaderboard rows are hidden on the free tier; upgrade your Quiet Winners membership to see all rows, filters, and past issues. |
-| `OFFICIAL_REPORT_AVAILABLE` | An official teardown report exists for this site. In the question you ask, compare its price and the date of its data (`data_as_of`) with a self-run teardown; call `get_teardown_report` only if the user wants to preview or unlock it. |
+| `OFFICIAL_REPORT_AVAILABLE` | An official teardown report exists for this site. In the question you ask, compare its price and data date (`data_as_of`, however old) with a self-run teardown; call `get_teardown_report` only if the user wants to preview or unlock it. |
 | `OFFICIAL_REPORT_PURCHASED` | You already own the official Quiet Winners teardown report for this site; read it first with `get_teardown_report` (this quote is unchanged). |
 | `UNFINISHED_TEARDOWN` | An earlier teardown of this site is not finished (`unfinished`): it stopped partway, or another conversation is running it now. What it found is kept and used unless the user starts over. Confirming here ends it. |
 | `HANDS_ON_SKIPPED` | Because `host_capabilities.browser` is false, the `hands_on` research items were dropped from this plan and marked untested. |
@@ -2016,6 +2034,8 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `CACHED_RESULT` | Returned the saved result from an earlier identical call without charging credits again. |
 | `PARTIAL_FAILURE` | Part of this request failed or was unavailable at no charge; the rest returned normally. |
 | `PARTS_LEFT_OUT` | Parts that arrived empty or misshapen were left out; the rest was taken. Send again what `warnings` lists first, or name a figure in `remove_figures` to drop it. Write a list that arrived empty as JSON text, now and in every later call. |
+| `COPY_THINNER_THAN_OFFICIAL` | A reminder, not a refusal: this copy has fewer steps or cautions than the official playbook (`official_comparison`), and the user is shown their copy first from now on. Unless they asked to drop those, put them back. |
+| `COPY_ADDS_NOTHING` | A reminder, not a refusal: by count, this copy has nothing the official playbook lacks. All is well if the user asked for a copy of this very playbook, or it corrects something. Otherwise give them the link in `official_comparison` instead. |
 | `POSTS_NOT_RECORDED` | Posts from several earlier searches are still uncited. Record what they show with `record_findings` before searching further. |
 | `SOFT_LIMIT_EXCEEDED` | At least one chapter runs past the length target; you can still save, or trim it first. |
 | `NUMBER_MISMATCH` | A number in the draft prose may not match its cited evidence; check the flagged line before saving. |
@@ -2066,5 +2086,6 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `OFFICIAL_WITHDRAWN` | `get_my_playbooks` | An official playbook that a private copy builds on was withdrawn. Read `upstream.withdrawn` and, after asking the user, follow its `kind` per the playbook skill guide. |  |
 | `RECHECK_OFFICIAL_RELATION` | `get_playbook` | An official playbook that one of the user's entries replaces, disproves, or duplicates has changed. Read the changes via `get_playbook` with `changes_since`, then confirm or drop the link. |  |
 | `INSPECT_PROJECTS` | `get_my_projects` | Call `get_my_projects` to read the current project profile, `base_version`, `updated_at`, and `updated_via` before editing. |  |
+| `COMPLETE_PROJECT_PROFILE` | `save_my_project` | The new project was saved without its site address, its pitch, or both. If the conversation or the open project shows what is missing, offer once to add it. If the product is only an idea or not online yet, leave it, and do not bring it up again. |  |
 | `LOOKUP_REDIRECT_TARGET` | `lookup_site_traffic` | Call `lookup_site_traffic` on `redirect_target` to check monthly visits and domain age for the destination site instead. |  |
 

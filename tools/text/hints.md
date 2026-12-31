@@ -188,6 +188,10 @@ An official playbook that one of the user's entries replaces, disproves, or dupl
 
 Call `get_my_projects` to read the current project profile, `base_version`, `updated_at`, and `updated_via` before editing.
 
+## COMPLETE_PROJECT_PROFILE
+
+The new project was saved without its site address, its pitch, or both. If the conversation or the open project shows what is missing, offer once to add it. If the product is only an idea or not online yet, leave it, and do not bring it up again.
+
 ## INSPECT_WATCHLIST
 
 Call `get_watchlist` to check watched sites, active items, slot limits, and monthly credit estimates.
