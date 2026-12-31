@@ -2,11 +2,11 @@
 
 ## SKILL_NOT_INSTALLED
 
-No `skill_version` was sent, so the Quiet Winners skill looks uninstalled. Follow `quick_guide` in this reply, or install the skill for the full research methods.
+No `skill_version` was sent, so the Quiet Winners skill looks uninstalled. `quick_guide` in this reply is the short version of its steps. Adding the skill, which has the full research methods, is up to the user.
 
 ## SKILL_OUTDATED
 
-Your Quiet Winners skill is behind the latest release; update it to get current research methods and checks.
+The Quiet Winners skill you use is behind the latest release, which has newer research methods and checks. Finish the teardown first, then tell the user; updating it is up to them.
 
 ## LOCKED_ROWS_HIDDEN
 

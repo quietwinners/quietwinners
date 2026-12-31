@@ -18,7 +18,7 @@ Call `get_teardown_report` when the user wants to read, preview, or unlock this 
 
 ## INSTALL_SKILL
 
-Suggest installing the Quiet Winners skill with `npx skills add quietwinners/quietwinners` so teardowns use the full research methods.
+When the teardown is done, tell the user that the Quiet Winners skill has the full research methods and that `npx skills add quietwinners/quietwinners` adds it. Run that only if they ask you to.
 
 ## ASK_ABOUT_UNFINISHED
 
@@ -70,7 +70,7 @@ Call `query_data_source` with the suggested parameters to fetch the next on-dema
 
 ## UPLOAD_IMAGES
 
-Send each file with `curl -sS -X PUT -H "Content-Type: <content_type>" --data-binary @<file> "<upload_url>"`, then cite the `evidence_id` it prints. If the command is blocked or declined, continue with the written steps.
+Send only the screenshots you listed, each with `curl -sS -X PUT -H "Content-Type: <content_type>" --data-binary @<file> "<upload_url>"`, and cite the `evidence_id` it prints. If that is blocked or declined, go on with the written steps.
 
 ## RECORD_MISSING_QUESTIONS
 
@@ -118,7 +118,7 @@ Give the user the returned `url` as a link. A report is in their My reports: nex
 
 ### Local
 
-Share the returned `url`. It opens while the local viewer runs, as it does if this server was started with `quietwinners serve --mcp`; otherwise run `quietwinners serve` with the same data folder. After a report, offer moves worth saving.
+Share the `url`. It opens while the local viewer runs, as it does if this server was started with `quietwinners serve --mcp`; if not, the user runs `quietwinners serve` on the same data folder. After a report, offer moves worth saving.
 
 ## OPEN_CONFIRM_PAGE
 
