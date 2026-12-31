@@ -13,7 +13,7 @@ Install the Quiet Winners plugin. One install adds the MCP server, the skills, t
 
 ## Before you start
 
-- Claude Code 2.1.275 or later for the one-step install, or 2.1.76 or later for the two-step install below. Versions before 2.1.76 stop with "Unrecognized keys": run claude update in your shell first.
+- Claude Code 2.1.275 or later for the one-step install, or 2.1.76 or later for the two-step install below. Versions before 2.1.76 stop with "Unrecognized keys": run claude update in your shell first, or update the Claude desktop app.
 
 ## Install
 
