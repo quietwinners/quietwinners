@@ -11,14 +11,28 @@
       "data": {
         "balance_credits": { "$ref": "#/$defs/credits" },
         "required_credits": { "$ref": "#/$defs/credits" },
+        "missing_credits": { "$ref": "#/$defs/credits" },
         "top_up_url": { "$ref": "#/$defs/url" },
-        "plans_url": { "$ref": "#/$defs/url" }
+        "top_up_usd": { "type": "number", "minimum": 0 },
+        "top_up_credits": { "$ref": "#/$defs/credits" },
+        "enough_for": { "type": "integer", "minimum": 1 },
+        "plans_url": { "$ref": "#/$defs/url" },
+        "plan": { "type": "string" },
+        "monthly_price_usd": { "type": "number", "minimum": 0 },
+        "monthly_credits": { "$ref": "#/$defs/credits" }
       }
     },
     "MEMBERSHIP_REQUIRED": {
       "retryable": false,
       "data": {
-        "required_tier": { "$ref": "#/$defs/tier" }
+        "required_tier": { "$ref": "#/$defs/tier" },
+        "plans_url": { "$ref": "#/$defs/url" },
+        "plan": { "type": "string" },
+        "monthly_price_usd": { "type": "number", "minimum": 0 },
+        "monthly_credits": { "$ref": "#/$defs/credits" },
+        "top_up_url": { "$ref": "#/$defs/url" },
+        "top_up_usd": { "type": "number", "minimum": 0 },
+        "top_up_credits": { "$ref": "#/$defs/credits" }
       }
     },
     "RATE_LIMITED": {
@@ -440,6 +454,7 @@
     "OPEN_CONFIRM_PAGE": { "tool": null },
     "REPLAN": { "tool": "plan_teardown" },
     "ADD_CREDITS": { "tool": null },
+    "UNLOCK_WITH_MEMBERSHIP": { "tool": null },
     "OPEN_CATEGORIES": { "tool": "search_playbooks" },
     "OPEN_GROUPS": { "tool": "search_playbooks" },
     "READ_CARDS": { "tool": "get_playbook" },

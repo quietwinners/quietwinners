@@ -113,7 +113,7 @@
   "notices": [
     {
       "code": "LOCKED_ROWS_HIDDEN",
-      "message": "Locked leaderboard rows are hidden on the free tier; upgrade your Quiet Winners membership to see all rows, filters, and past issues."
+      "message": "A free account sees part of this issue: locked rows, filters, and past issues need a membership. Say so, so that the user does not take these rows for the whole list."
     }
   ]
 }

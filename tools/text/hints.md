@@ -138,7 +138,15 @@ Call `plan_teardown` to plan this site again. Findings that are still fresh in s
 
 ## ADD_CREDITS
 
-Tell the user their credit balance is too low for this step, and share `top_up_url` (buy credits) and `plans_url` (compare memberships with monthly credits) from `args`.
+The balance is `missing_credits` short. Say what this costs, what they have, and any cheaper way that fits their balance. Then close with one line of its own, in the user's language: a bold link to `top_up_url` saying that `top_up_usd` dollars buys `top_up_credits` credits and, with `enough_for`, about how many of these the balance then covers. When `args` has `plans_url`, add one plain sentence below it that links there: `plan`, at `monthly_price_usd` dollars a month, also opens every playbook and the whole leaderboard and brings `monthly_credits` credits. Do not urge.
+
+### Local
+
+The data provider this server called reports too few credits for this. Tell the user which provider it is; adding credits there is up to them.
+
+## UNLOCK_WITH_MEMBERSHIP
+
+Answer first with what this account can open, then close with one line of its own, in the user's language: a bold link to `plans_url` saying what `plan` opens for what they just asked (`locked_here`: how many this reply held back), for `monthly_price_usd` dollars a month with `monthly_credits` credits. It opens every playbook, the whole leaderboard with filters and past issues, and longer traffic history: name only what bears on the question. When `args` has `top_up_url`, buying credits opens this too, for less: link that instead. Once per conversation for the same thing. Do not urge.
 
 ## OPEN_CATEGORIES
 

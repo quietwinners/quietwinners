@@ -334,7 +334,7 @@ test('creating, updating and verifying a private playbook are tools of their own
   assert.deepEqual(withLocal, ['confirm_teardown_plan', 'get_my_playbooks', 'get_my_projects', 'get_playbook', 'get_site_research', 'get_task_result', 'plan_teardown', 'prepare_evidence_upload', 'query_data_source', 'query_site_data', 'record_findings', 'run_site_judgment', 'save_my_playbook', 'save_my_project', 'search_playbooks', 'update_my_playbook', 'verify_my_playbook']);
   for (const name of withLocal) assert.ok(!cloudOnlyNames.includes(name), `${name} is not offered on a self-hosted server`);
   const localHints = contract.hints.filter((h) => h.local_message);
-  assert.deepEqual(localHints.map((h) => h.code).sort(), ['ASK_ABOUT_UNFINISHED', 'CONFIRM_FREE_PLAN', 'QUERY_SUGGESTED_SOURCE', 'READ_PLAYBOOK', 'REPLAN', 'RUN_JUDGMENT', 'SHARE_LINK']);
+  assert.deepEqual(localHints.map((h) => h.code).sort(), ['ADD_CREDITS', 'ASK_ABOUT_UNFINISHED', 'CONFIRM_FREE_PLAN', 'QUERY_SUGGESTED_SOURCE', 'READ_PLAYBOOK', 'REPLAN', 'RUN_JUDGMENT', 'SHARE_LINK']);
   for (const text of [...contract.tools.map((t) => t.contract.local_description ?? ''), ...localHints.map((h) => h.local_message)]) {
     for (const cloudOnly of cloudOnlyNames) assert.ok(!text.includes(`\`${cloudOnly}\``), `local wording names ${cloudOnly}: ${text.slice(0, 60)}`);
   }
@@ -1066,6 +1066,47 @@ test('before credits are spent, the next step puts the amounts in the question t
   assert.match(hint('ASK_ABOUT_UNFINISHED').local_message, /no price or balance/);
   // A quote that went up comes back without its new cap: quoting again gives every amount to ask with.
   assert.match(contract.errors.find((e) => e.code === 'QUOTE_CHANGED').message, /call `plan_teardown` again/);
+});
+
+// The agent can only give a link it was handed, and what it says about it comes from the arguments.
+test('a low balance and a locked item come with a link to give and the figures to go with it', () => {
+  const contract = json(join(ROOT, 'contract', 'tools.json'));
+  const hint = (code) => contract.hints.find((h) => h.code === code);
+  const data = (code) => Object.keys(contract.errors.find((e) => e.code === code).data.properties);
+  const said = {
+    ADD_CREDITS: ['missing_credits', 'top_up_url', 'top_up_usd', 'top_up_credits', 'enough_for', 'plans_url', 'plan', 'monthly_price_usd', 'monthly_credits'],
+    UNLOCK_WITH_MEMBERSHIP: ['locked_here', 'plans_url', 'plan', 'monthly_price_usd', 'monthly_credits', 'top_up_url'],
+  };
+  for (const [code, names] of Object.entries(said)) {
+    assert.equal(hint(code).tool, null);
+    for (const name of names) assert.ok(hint(code).message.includes(`\`${name}\``), `${code} leaves out ${name}`);
+    assert.match(hint(code).message, /one line of its own/, code);
+    assert.match(hint(code).message, /Do not urge/, code);
+  }
+  for (const name of said.ADD_CREDITS) assert.ok(data('INSUFFICIENT_CREDITS').includes(name), name);
+  for (const name of said.UNLOCK_WITH_MEMBERSHIP.slice(1)) assert.ok(data('MEMBERSHIP_REQUIRED').includes(name), name);
+
+  // Every price comes from the server: wording with a price in it goes stale.
+  for (const text of [...contract.hints, ...contract.errors, ...contract.notices].map((e) => e.message)) {
+    assert.doesNotMatch(text, /\$\d/, text.slice(0, 60));
+  }
+
+  // The skills fill their example line from the same arguments.
+  const skill = (name) => readFileSync(join(ROOT, 'plugin', 'skills', name, 'SKILL.md'), 'utf8');
+  const lines = [
+    ['quietwinners-advisor', 'UNLOCK_WITH_MEMBERSHIP', 'plans_url'],
+    ['quietwinners-board', 'UNLOCK_WITH_MEMBERSHIP', 'plans_url'],
+    ['quietwinners-teardown', 'ADD_CREDITS', 'top_up_url'],
+  ];
+  for (const [name, code, link] of lines) {
+    const example = new RegExp(`\\*\\*\\[[^\\]]+\\]\\(<${link}>\\)\\*\\*`).exec(skill(name))?.[0];
+    assert.ok(example, `${name} shows no example line that links ${link}`);
+    assert.ok(skill(name).includes(`\`${code}\``), `${name} does not name ${code}`);
+    for (const [, arg] of example.matchAll(/<([a-z_]+)>/g)) assert.ok(said[code].includes(arg), `${name}: ${arg}`);
+  }
+
+  // A self-hosted server sells nothing.
+  for (const name of [...said.ADD_CREDITS, 'membership']) assert.ok(!hint('ADD_CREDITS').local_message.includes(`\`${name}\``), name);
 });
 
 test('the copy scripts ignore git variables a hook exports', () => {

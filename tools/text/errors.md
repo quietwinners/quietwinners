@@ -6,11 +6,11 @@ One or more arguments are invalid or conflict. Fix what `fields` lists and send 
 
 ## INSUFFICIENT_CREDITS
 
-The balance is below `required_credits`, so nothing ran. Add credits at `top_up_url`, compare memberships at `plans_url`, or narrow the scope: the same call fails until the balance covers it.
+The balance is below `required_credits`, so nothing ran, and the same call fails until the balance covers it. A narrower scope may cost less.
 
 ## MEMBERSHIP_REQUIRED
 
-This requires a higher Quiet Winners tier (`required_tier`); upgrade your membership or continue without member-only options.
+This needs a paid Quiet Winners membership (`required_tier`). Carry on with what this account can open.
 
 ## RATE_LIMITED
 

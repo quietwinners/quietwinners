@@ -1991,7 +1991,12 @@ describe("Provider routing: free, keyed and custom tiers, strict no-silent-fallb
       const qwFails = hostRoutedFetch({
         [SIMILARWEB_HOST]: async () => similarwebVisitsResponse(1),
         [DATA_KEY_HOST]: async (_url, init) =>
-          mcpErrorResponse(readRpc(init).id, "INSUFFICIENT_CREDITS", "Not enough credits."),
+          mcpErrorResponse(readRpc(init).id, "INSUFFICIENT_CREDITS", "Not enough credits.", {
+            required_credits: 4,
+            top_up_url: "https://hosted.example/pricing?topup=open",
+            plans_url: "https://hosted.example/pricing",
+            monthly_price_usd: 39,
+          }),
       });
       const rtQw = fileKeyRuntime(overridePath, { byokFetchImpl: qwFails.fetchImpl });
       try {
@@ -2001,6 +2006,10 @@ describe("Provider routing: free, keyed and custom tiers, strict no-silent-fallb
         });
         assert.equal(err.code, "INSUFFICIENT_CREDITS");
         assert.equal(err.data?.provider, "quietwinners");
+        // A self-hosted server passes on no prices or links to a pricing page, only which key ran dry.
+        assert.deepEqual(Object.keys(err.data), ["provider"]);
+        assert.deepEqual(err.next.map((step) => [step.hint, step.args]), [["ADD_CREDITS", undefined]]);
+        assert.doesNotMatch(JSON.stringify(err), /hosted\.example/);
         assert.equal(qwFails.count(DATA_KEY_HOST), 1);
         assert.equal(qwFails.count(SIMILARWEB_HOST), 0, "Must never fall back to Similarweb after Quiet Winners data fails");
       } finally {

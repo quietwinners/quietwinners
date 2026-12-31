@@ -10,7 +10,7 @@ The Quiet Winners skill you use is behind the latest release, which has newer re
 
 ## LOCKED_ROWS_HIDDEN
 
-Locked leaderboard rows are hidden on the free tier; upgrade your Quiet Winners membership to see all rows, filters, and past issues.
+A free account sees part of this issue: locked rows, filters, and past issues need a membership. Say so, so that the user does not take these rows for the whole list.
 
 ## OFFICIAL_REPORT_AVAILABLE
 

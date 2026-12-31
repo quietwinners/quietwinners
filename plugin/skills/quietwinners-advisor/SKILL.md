@@ -67,9 +67,13 @@ Leave out IDs, field names, and internal fit labels, and never save a user-speci
 
 Playbooks marked `is_sample` open in full. Remaining matches return under `locked` with their total count and up to 3 titles.
 
-- Answer first using the open samples and the user's own playbooks.
-- If `locked` has a nonzero count, add one brief note with that exact number, the titles returned, and that a subscription unlocks them.
-- Never guess what a locked playbook says, link to a locked playbook from a saved entry, or hold back useful advice you can already give from open playbooks.
+- Answer first using the open samples and the user's own playbooks. Never hold back useful advice you can already give, or make the answer thinner because more is locked.
+- If `locked` has a nonzero count, say how many more there are, with that exact number, and name the titles returned. Never guess what a locked playbook says, or link to a locked playbook from a saved entry.
+- When a reply carries `UNLOCK_WITH_MEMBERSHIP`, end the whole answer, after any question you ask, with one line of its own: a bold link built from its `args`, in the user's language, that says what it opens for the question they just asked, and what it costs. For example, after a question about growing on X:
+
+  `**[Read the other <locked_here> playbooks on growing on X: <plan>, $<monthly_price_usd> a month with <monthly_credits> credits](<plans_url>)**`
+- That line has one link and one reason. No list of features, no praise, no urging. Give it once per conversation for the same thing, and again only when the user runs into something else that is locked, or asks.
+- When no reply carries that hint, say nothing about plans.
 
 ## Afterwards
 
