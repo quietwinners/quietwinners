@@ -16,7 +16,7 @@ Before you write a playbook, read how: `references/playbook-rubric.md` in the Qu
 
 To edit, fork, roll back, or archive one, call `update_my_playbook`.
 
-Save only moves the official library lacks. One it already has needs no copy: the user can open it as it is, while a copy would take its place for them and miss its updates. So when they ask you to save an article, give the titles and links of the moves the library has, and neither suggest nor offer to copy those, not even for their notes (`note` works on an official playbook). `fork` one with `update_my_playbook` only when they come back and ask for a version of their own.
+Save only moves the official library lacks. One it already has needs no copy: the user can open it as it is, while a copy would take its place for them and miss its updates. So when they ask you to save an article, give the titles of the moves the library has, each with the `url` a tool returned for it (none yet: `get_playbook` with `detail` `card` has it; never write one yourself), and neither suggest nor offer to copy those, not even for their notes (`note` works on an official playbook). `fork` one with `update_my_playbook` only when they come back and ask for a version of their own.
 
 Ask the user once before saving, with one plain line for each playbook. Never call from scheduled runs. The body holds what any reader can use; the user's own details go in `my_notes`.
 
