@@ -36,15 +36,13 @@ describe("linked playbooks in a list", () => {
     (await call("save_my_playbook", { action: "create", title, summary: `${title}.`, content: { ...PLAIN, ...extra } })).private_playbook_id;
   /** Deletes the file of an entry, which leaves the links to it leading nowhere. */
   const remove = (id) => rmSync(join(dir, "playbooks", `${id.replace(/^local_pb_/, "")}.yaml`));
-  /** Every list that names playbooks, as [where, its row for this playbook]. */
+  /** Every list that names linked playbooks, as [where, its row for this playbook]. */
   const rows = async (id) => {
     const mine = (items) => items.find((item) => item.private_playbook_id === id);
     const both = await call("search_playbooks", { mode: "list", include_private: true });
-    const plain = await call("search_playbooks", { mode: "list" });
     return [
       ["get_my_playbooks", mine((await call("get_my_playbooks", {})).playbooks)],
       ["search_playbooks private_playbooks", mine(both.private_playbooks)],
-      ["search_playbooks playbooks", plain.playbooks.find((item) => item.playbook_id === id.replace(/^local_pb_/, ""))],
     ];
   };
 
@@ -175,6 +173,21 @@ describe("linked playbooks in a list", () => {
     for (const [where, row] of await rows(page)) assert.deepEqual(row.see_also, [{ id: plan, title: "Offer a yearly plan" }], where);
     const { related_playbooks } = await call("get_my_playbooks", { private_playbook_id: page });
     assert.deepEqual(related_playbooks.map((item) => item.id), [plan], "a single read names the same one");
+  });
+
+  it("leaves what is on the card out of the rows of a library list, and says what kind an entry is only when it is not a tactic", async () => {
+    const first = await save("Write the email");
+    const second = await save("Send the email", { related: [{ id: first, why: "It comes first." }] });
+    const check = await save("Emails on Tuesday get opened more", { entry_kind: "claim_check" });
+    const { playbooks } = await call("search_playbooks", { mode: "list" });
+    const row = (id) => playbooks.find((item) => item.playbook_id === id.replace(/^local_pb_/, ""));
+    for (const field of ["see_also", "conditions", "steps_count", "examples_count", "version_label", "updated_at", "requires_membership", "rising_sites_count", "entry_kind"]) {
+      assert.equal(field in row(second), false, field);
+    }
+    assert.equal(row(check).entry_kind, "claim_check");
+    const { cards } = await call("get_playbook", { playbook_ids: [row(second).playbook_id], detail: "card" });
+    assert.ok(cards[0].conditions, "the card has the conditions");
+    assert.deepEqual(cards[0].related.map((item) => item.id), [first], "and the linked ones");
   });
 
   it("keeps the short list for duplicates short, and lists a file written without links", async () => {

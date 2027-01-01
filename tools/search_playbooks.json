@@ -107,14 +107,9 @@
             "playbook_id",
             "title",
             "summary",
-            "entry_kind",
             "knowledge_status",
             "tags",
-            "conditions",
-            "is_sample",
-            "rising_sites_count",
-            "version_label",
-            "requires_membership"
+            "is_sample"
           ]
         }
       },

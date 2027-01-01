@@ -45,7 +45,6 @@ From a card, follow `related`: mutually exclusive options (`either_or`), other w
 
 Follow [references/project-fit.md](references/project-fit.md) before recommending a playbook and whenever the user asks whether one fits their product. What decides fit is whether the underlying conditions hold here, not whether the two products look alike.
 
-- Prioritize playbooks backed by rising sites on record (`rising_sites_count`, `examples`), and share what those sites did and how they performed: the user cannot get that data elsewhere.
 - If a tactic depends on something the user does not have yet, start with that prerequisite.
 - More case studies on one side of an `either_or` decision do not make it the better choice for this product.
 

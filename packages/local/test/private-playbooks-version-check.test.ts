@@ -4417,7 +4417,7 @@ describe("Version labels on self-hosted private playbooks", () => {
       const privateHits = await t.read("search_playbooks", { query: "Label Ladder", include_private: true });
       assert.equal(privateHits.private_playbooks.find((p) => p.private_playbook_id === id).version_label, "4.0");
       const fileRows = await t.read("search_playbooks", { query: "Label Ladder" });
-      assert.deepEqual(fileRows.playbooks.map((p) => p.version_label), ["4.0"]);
+      assert.equal(fileRows.playbooks.length, 1);
       const fileRead = await t.read("get_playbook", { playbook_id: fileRows.playbooks[0].playbook_id });
       assert.equal(fileRead.playbook.version_label, "4.0");
       const batchRead = await t.read("get_playbook", { playbook_ids: [fileRows.playbooks[0].playbook_id] });

@@ -94,24 +94,15 @@
       "url": "https://quietwinners.com/playbooks/show-the-yearly-price-first",
       "title": "Show the yearly price first and the monthly one as what it costs otherwise",
       "summary": "Open the page on yearly billing, write the price per month, and put what it saves next to the switch.",
-      "entry_kind": "tactic",
       "knowledge_status": "proven",
       "tags": [
         "checkout"
       ],
-      "conditions": {
-        "budget": "zero_budget",
-        "cadence": "one_off",
-        "team_size": "solo",
-        "time_to_results": "mid_term"
-      },
       "best_for": "Products people expect to use for a year.",
       "skip_if": "Seasonal tools people pay for one month at a time.",
       "basis": "Example Forms, a form builder, compared both orders on its pricing page for six weeks in 2025.",
       "is_sample": false,
-      "rising_sites_count": 1,
-      "version_label": "1.0",
-      "requires_membership": true
+      "rising_sites_count": 1
     }
   ]
 }

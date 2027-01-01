@@ -4327,29 +4327,23 @@ async function handleSearchPlaybooks(
   }
 
   const { items: localItems, next: nextCursor } = pageOf(matched, { ...args, limit }, SEARCH_PAGE_MOST);
-  const rows = await withSeeAlso(ports, localItems, localItems.map((item) => ({
+  // Only what a pick is made on: the conditions, the version and the linked playbooks are on the card and in the full text
+  const rows = localItems.map((item) => ({
     playbook_id: item.playbookId,
     title: item.title,
     summary: item.summary,
-    entry_kind: item.entryKind,
+    ...(item.entryKind === "claim_check" ? { entry_kind: item.entryKind } : {}),
     knowledge_status: item.knowledgeStatus,
     tags: [...item.tags],
-    conditions: { ...item.conditions },
     best_for: item.bestFor,
     skip_if: item.skipIf,
     basis: item.basis,
     is_sample: false,
-    rising_sites_count: 0,
     stats_period: null,
     adopted_count: null,
     source_urls: [...item.sourceUrls],
     related_ids: [...item.relatedIds],
-    steps_count: item.stepsCount,
-    examples_count: 0,
-    version_label: item.versionLabel,
-    updated_at: item.updatedAt,
-    requires_membership: false,
-  })));
+  }));
   const mine = privateHits && await withSeeAlso(
     ports,
     privateHits.map((hit) => localPrivateRaw.find((item) => item.privatePlaybookId === hit.private_playbook_id)!),

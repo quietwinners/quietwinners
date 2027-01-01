@@ -8851,14 +8851,9 @@
                   "playbook_id",
                   "title",
                   "summary",
-                  "entry_kind",
                   "knowledge_status",
                   "tags",
-                  "conditions",
-                  "is_sample",
-                  "rising_sites_count",
-                  "version_label",
-                  "requires_membership"
+                  "is_sample"
                 ]
               }
             },
@@ -9227,7 +9222,7 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "Search the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder). Read-only and spends no credits.\n\n`mode` `list` filters by `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), and `query`; page with `cursor` and `limit`. `mode` `index` lists every title under 1 to 4 `tags`, one per line: scan the titles, then compare promising ones as cards (`get_playbook`, `detail` `card`). The official tag catalog (`catalog`) and official library live in the Quiet Winners cloud version; here `catalog` returns no entries plus `local_guidance`.\n\n`query` matches words, not meaning: pass a few standard terms the playbooks would use, not the user's full sentence. More hits, rarer terms, and title or tag matches rank higher. `total` counts playbooks matching at least half the terms; weaker matches follow below them, and if none match half, `playbooks` is empty (`NO_CLOSE_MATCH`). `matched_tags` shows which tags the top 50 hits carry.\n\nIn `list` mode, returns `total`, `next_cursor` while there is more, compact summaries (`playbook_id`, `title`, `summary`, `knowledge_status`, `tags`, `conditions`, `best_for`, `skip_if`, `basis`, `version_label`, `updated_at`, `see_also`), and `local_guidance`; call `get_playbook` with a returned `playbook_id` to read one. `see_also` names up to 3 linked ones that may change the pick. `basis` says who tried it, on what product, how it was measured and when, or who suggested it. `best_for` and `skip_if` are a judgment of whom it suits. To recommend one, read it with `get_playbook`, then give its `basis`, whether it suits this user and why, and what to try first. With `include_private` true, also returns `private_playbooks` metadata only; call `get_my_playbooks` with `private_playbook_id` for the full body.",
+        "local_description": "Search the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder). Read-only and spends no credits.\n\n`mode` `list` filters by `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), and `query`; page with `cursor` and `limit`. `mode` `index` lists every title under 1 to 4 `tags`, one per line: scan the titles, then compare promising ones as cards (`get_playbook`, `detail` `card`). The official tag catalog (`catalog`) and official library live in the Quiet Winners cloud version; here `catalog` returns no entries plus `local_guidance`.\n\n`query` matches words, not meaning: pass a few standard terms the playbooks would use, not the user's full sentence. More hits, rarer terms, and title or tag matches rank higher. `total` counts playbooks matching at least half the terms; weaker matches follow below them, and if none match half, `playbooks` is empty (`NO_CLOSE_MATCH`). `matched_tags` shows which tags the top 50 hits carry.\n\nIn `list` mode, returns `total`, `next_cursor` while there is more, compact summaries (`playbook_id`, `title`, `summary`, `knowledge_status`, `tags`, `best_for`, `skip_if`, `basis`), and `local_guidance`. What a tactic costs to run and the ones it links to are on its card: call `get_playbook` with a returned `playbook_id` for the card or the full text. `basis` says who tried it, on what product, how it was measured and when, or who suggested it. `best_for` and `skip_if` are a judgment of whom it suits. To recommend one, read it with `get_playbook`, then give its `basis`, whether it suits this user and why, and what to try first. With `include_private` true, also returns `private_playbooks` metadata only; call `get_my_playbooks` with `private_playbook_id` for the full body.",
         "local_parameters": {
           "groups": "With `index` and a single tag: the `key` of each group whose full title list you want.",
           "project_id": "Project id from `get_my_projects`. In `index`, flags tactics the project is testing or dropped (`project_status`). In `list` without `query` or `tags`, excludes playbooks the project cannot afford or ruled out.",

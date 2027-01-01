@@ -1555,7 +1555,7 @@ Ship clean, fast calculators paired with a contextual CTA to your core product.
       assert.equal(found.storage, "local");
       assert.equal(found.playbooks.length, 1);
       assert.equal(found.playbooks[0].playbook_id, "free-calculators");
-      assert.equal(found.playbooks[0].requires_membership, false);
+      assert.equal(found.playbooks[0].is_sample, false);
       assert.match(found.local_guidance, /part of the Quiet Winners cloud version/);
       assertNoAccountSignIn(found.local_guidance, "search_playbooks guidance");
 

@@ -666,6 +666,8 @@ test('creating, updating and verifying a private playbook are tools of their own
     'basis', 'is_sample', 'rising_sites_count', 'stats_period', 'adopted_count', 'source_urls', 'related_ids', 'see_also',
     'steps_count', 'examples_count', 'version_label', 'updated_at', 'requires_membership', 'my_version', 'invalidated_for_me',
   ]);
+  // A list row always carries what a pick is made on. The rest is on the card and in the full text, so a server may leave it out.
+  assert.deepEqual(found.playbooks.items.required, ['playbook_id', 'title', 'summary', 'knowledge_status', 'tags', 'is_sample']);
   assert.deepEqual(Object.keys(found.catalog.properties.areas.items.properties.tags.items.properties), [
     'id', 'area_id', 'parent_id', 'name', 'description', 'ai_note', 'aliases', 'playbook_count', 'has_map', 'when_not', 'steps',
   ]);
@@ -778,7 +780,7 @@ test('playbook versions are labelled major.minor, and content edits give their c
   assert.match(tools.get_my_playbooks.inputSchema.properties.include_revisions.description, /`version_label` and the `change_type`/);
 
   const search = tools.search_playbooks.outputSchema.properties;
-  assert.ok(isLabel(search.playbooks.items.properties.version_label) && search.playbooks.items.required.includes('version_label'));
+  assert.ok(isLabel(search.playbooks.items.properties.version_label));
   const hit = search.private_playbooks.items;
   assert.ok(isLabel(hit.properties.version_label) && hit.required.includes('version_label'));
 
