@@ -165,14 +165,14 @@ function writeTags<T>(
 export function writePlaybookIndex<T>(
   tags: ReadonlyArray<PlaybookIndexTag<T>>,
   writer: PlaybookIndexWriter<T>,
-  { chars, titles }: { chars: number; titles: boolean },
+  { chars, titles, maxTitles = INDEX_TITLES_MOST }: { chars: number; titles: boolean; maxTitles?: number },
 ): { index: WrittenIndexTag[]; complete: boolean } {
   const fits = (index: WrittenIndexTag[]) => writer.sizeOf(index) <= chars;
   const count = tags.flatMap((tag) => tag.groups).reduce((sum, group) => sum + listedIn(group.playbooks, writer).length, 0);
   const named = titles ? Array.from({ length: TITLES_NAMED }, (_, at) => TITLES_NAMED - at) : [0];
   const withoutNotes = tags.map((tag) => ({ ...tag, groups: tag.groups.map((group) => ({ ...group, note: null })) }));
   for (const from of [tags, withoutNotes]) {
-    if (titles && count <= INDEX_TITLES_MOST) {
+    if (titles && count <= maxTitles) {
       const index = writeTags(from, writer, null);
       if (fits(index)) return { index, complete: true };
     }
@@ -197,7 +197,11 @@ export interface PlaybookIndexPlace {
 export function pagePlaybookIndex<T>(
   tag: PlaybookIndexTag<T>,
   writer: PlaybookIndexWriter<T>,
-  { chars, from }: { chars: number; from: PlaybookIndexPlace | null },
+  {
+    chars,
+    from,
+    maxTitles = INDEX_TITLES_MOST,
+  }: { chars: number; from: PlaybookIndexPlace | null; maxTitles?: number },
 ): { index: WrittenIndexTag[]; next: PlaybookIndexPlace | null } {
   const listedByGroup = new Map(
     tag.groups.map((group) => [group.key, listedIn(group.playbooks, writer)]),
@@ -221,7 +225,7 @@ export function pagePlaybookIndex<T>(
     });
     return [{ ...outline!, groups }];
   };
-  let end = Math.min(all.length, start + INDEX_TITLES_MOST);
+  let end = Math.min(all.length, start + Math.max(1, maxTitles));
   let index = upTo(end);
   for (let size = writer.sizeOf(index); size > chars && end > start + 1; size = writer.sizeOf(index)) {
     // By the share it is over, and at least by one

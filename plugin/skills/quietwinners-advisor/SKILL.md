@@ -64,12 +64,17 @@ Leave out IDs, field names, and internal fit labels, and never save a user-speci
 
 ## On a free account
 
-Playbooks marked `is_sample` and playbooks this account already unlocked open in full. Other official playbooks are locked, and can be opened one by one with 20 credits each (1 to 5 at a time) or all at once with Pro or Max.
+Playbooks never spend credits. Samples (`is_sample`) and playbooks this account already opened return in full. Eligible free accounts also include a one-time free-read allowance (`free_reads.remaining` of `free_reads.limit`) to open locked playbooks in full; anything beyond that needs Pro or Max.
 
-- In `mode` `index`, locked playbooks still return their `playbook_id` and `title` marked `locked` true, up to 200 unique locked titles per UTC day across `index` and `list`. If `PLAYBOOK_TITLE_LIMIT_REACHED` appears, share `title_limit.resets_at` (00:00 UTC) and continue with the open playbooks and counts.
-- In `mode` `list` with `query`, `locked` returns the match count and up to 3 titles: open the matching `tags` in `mode` `index` to see the full title list before choosing.
-- Answer first using open samples, already-unlocked playbooks, and the user's own playbooks. Never hold back useful advice you can already give, never guess what a locked playbook says, and never link to a locked playbook from a saved entry.
-- When locked titles look directly relevant to the user's question, pick the 1 to 5 best fits and call `get_playbook` on them to get the live quote (`playbooks`, `price_credits`, `balance_credits`, and a 10-minute `confirm_code`). Then offer those titles in your question with their exact titles, the total `price_credits` (20 credits each), and the user's `balance_credits`, and wait for a clear yes before calling `buy_playbooks`. Asking for growth advice, playbook ideas, or how to grow on a channel is never approval to spend credits. If `balance_credits` is below `price_credits` (`ADD_CREDITS`), share the top-up link instead.
+- In `mode` `index`, locked playbooks return their `playbook_id` and `title` marked `locked` true (up to 50 titles per call on free accounts). Check group names and counts first, then pass `groups` to open only the matching group so title lookups stay focused. If `PLAYBOOK_TITLE_LIMIT_REACHED` appears, continue with the returned titles, open playbooks, and counts without quoting a numeric cap or reset time.
+- In `mode` `list` with `query`, `locked` returns the match count and up to 3 titles: open the matching `tags` in `mode` `index` to pick from the matching group.
+- When `free_reads.remaining` is above 0 and locked titles fit the user's question, call `get_playbook` (`detail` `full`) directly without asking first. Follow four rules:
+  1. Open 1 to 3 playbooks per question (a call opens at most 3 new locked playbooks; any extra ids return titles only in `locked_playbooks`).
+  2. Spend free reads only when the user asks what to do, how to solve a growth problem, or which tactic to pick. When checking playbooks in the background while drafting a pricing page, paywall, launch post, or cold email, read open samples and already-unlocked playbooks only.
+  3. Never spend free reads in a scheduled run.
+  4. Close your answer with one plain line saying how many free reads were used and how many remain. When `free_reads.limit` is 0, never say the user used up free reads.
+- `detail` `card` does not spend free reads or summarize locked playbooks: use cards for open or already-unlocked playbooks, and open locked picks directly with `detail` `full`.
+- Never hold back useful advice you can already give, never guess what a locked playbook says, and never link to a locked playbook from a saved entry.
 - When a reply carries `UNLOCK_WITH_MEMBERSHIP`, end the whole answer, after any question you ask, with one line of its own: a bold link built from its `args`, in the user's language, that says what it opens for the question they just asked, and what it costs. For example, after a question about growing on X:
 
   `**[Read the other <locked_here> playbooks on growing on X: <plan>, $<monthly_price_usd> a month with <monthly_credits> credits](<plans_url>)**`

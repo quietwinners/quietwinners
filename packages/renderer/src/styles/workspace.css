@@ -2561,6 +2561,23 @@
   color: var(--qw-ink, #171a24);
 }
 
+.qw-ui .qw-pb-related-card--locked {
+  justify-content: center;
+  background: var(--qw-stage, #f7f8fa);
+}
+
+.qw-ui .qw-pb-related-locked-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.qw-ui .qw-pb-related-lock {
+  flex: none;
+  margin-top: 4px;
+  color: var(--qw-ink-muted, #646975);
+}
+
 .qw-ui .qw-pb-related-why,
 .qw-ui .qw-pb-related-summary {
   margin-top: 6px;

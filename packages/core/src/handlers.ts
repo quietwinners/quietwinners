@@ -7516,7 +7516,6 @@ export const CLOUD_ONLY_TOOL_NAMES: ReadonlySet<McpToolName> = new Set<McpToolNa
   "buy_teardown_report",
   "get_account_credits",
   "lookup_site_traffic",
-  "buy_playbooks",
   "send_feedback",
 ]);
 

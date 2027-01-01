@@ -78,7 +78,7 @@ No playbook matched at least half of those terms. Retry with standard English te
 
 ## PLAYBOOK_TITLE_LIMIT_REACHED
 
-Today's `title_limit.daily_limit` locked playbook titles are used up. Open playbooks and counts still return; locked titles reset at `title_limit.resets_at` (00:00 UTC). Pro and Max have no title cap.
+Free title browsing for new locked playbooks has reached its limit. Previously seen titles, open playbooks, counts, and up to 3 preview titles for unvisited tags or searches still return. Pro and Max open all titles and playbooks.
 
 ## COPY_THINNER_THAN_OFFICIAL
 

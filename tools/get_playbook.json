@@ -106,6 +106,8 @@
         }
       },
       "cards": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/playbook_card" } },
+      "locked_playbooks": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/playbook_locked_title" } },
+      "free_reads": { "$ref": "#/$defs/playbook_free_reads" },
       "left_out_ids": { "type": "array", "items": { "type": "string" } },
       "not_found_ids": {
         "type": "array",
@@ -155,5 +157,5 @@
   },
   "errors": ["INVALID_ARGUMENTS", "MEMBERSHIP_REQUIRED", "PLAYBOOK_NOT_FOUND", "PLAYBOOK_READ_LIMIT_REACHED", "PROJECT_NOT_FOUND", "RATE_LIMITED", "SERVICE_UNAVAILABLE", "INTERNAL_ERROR"],
   "notices": [],
-  "hints": ["READ_PLAYBOOK", "TEARDOWN_THIS_SITE", "UNLOCK_PLAYBOOKS_AFTER_USER_AGREES", "ADD_CREDITS", "UNLOCK_WITH_MEMBERSHIP"]
+  "hints": ["READ_PLAYBOOK", "TEARDOWN_THIS_SITE", "UNLOCK_WITH_MEMBERSHIP"]
 }

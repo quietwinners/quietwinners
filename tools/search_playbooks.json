@@ -114,7 +114,7 @@
         }
       },
       "locked": { "$ref": "#/$defs/playbook_locked" },
-      "title_limit": { "$ref": "#/$defs/playbook_title_limit" },
+      "free_reads": { "$ref": "#/$defs/playbook_free_reads" },
       "private_playbooks": {
         "type": "array",
         "items": { "$ref": "#/$defs/private_playbook_search_hit" }

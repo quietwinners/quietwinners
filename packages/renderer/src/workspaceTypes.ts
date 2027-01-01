@@ -199,6 +199,12 @@ export interface PlaybookRelatedData {
   tags?: readonly PlaybookTagData[];
 }
 
+export interface PlaybookLockedRelatedData {
+  id: string;
+  title: string;
+  href: string;
+}
+
 export interface PlaybookSummaryData {
   id: string;
   slug: string;
@@ -442,6 +448,8 @@ export interface PlaybookCardViewProps {
   relatedHref?: (playbookId: string) => string | null | undefined;
   /** Resolves what to show for a related playbook. Entries that resolve to nothing stay hidden. */
   relatedPlaybook?: (playbookId: string) => PlaybookRelatedData | null | undefined;
+  /** Locked related playbooks shown by title and link only (no summary or relation note). */
+  lockedRelated?: readonly PlaybookLockedRelatedData[];
   /** Shown under the related playbooks. The section stays for it when none of them can be shown. */
   relatedNoteSlot?: ReactNode;
   onSelectPlaybook?: (item: PlaybookSummaryData) => void;

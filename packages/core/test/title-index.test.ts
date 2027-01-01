@@ -262,4 +262,23 @@ describe("the groups of a tag, page by page", () => {
       [["links", 6, []]],
     );
   });
+
+  test("respects a lower maxTitles cap when outlining and paging", () => {
+    const library = many(70, (at) => ({ tags: [at < 40 ? "links" : "on_page"] }));
+    const outlined = writePlaybookIndex([seo(library)], writer, { chars: 42_000, titles: true, maxTitles: 50 });
+    assert.equal(outlined.complete, false);
+    assert.deepEqual(
+      outlined.index[0].groups.map((group) => [group.key, group.total, group.playbooks.length]),
+      [
+        ["links", 40, 3],
+        ["on_page", 30, 3],
+      ],
+    );
+    const paged = pagePlaybookIndex(seo(library), writer, { chars: 42_000, from: null, maxTitles: 50 });
+    assert.equal(paged.index[0].groups.flatMap(ids).length, 50);
+    assert.ok(paged.next !== null);
+    const rest = pagePlaybookIndex(seo(library), writer, { chars: 42_000, from: paged.next, maxTitles: 50 });
+    assert.equal(rest.index[0].groups.flatMap(ids).length, 20);
+    assert.equal(rest.next, null);
+  });
 });

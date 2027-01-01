@@ -26,6 +26,7 @@ import {
   Database,
   GitBranch,
   Layers,
+  Lock,
   type LucideIcon,
 } from "lucide-react";
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
@@ -873,6 +874,7 @@ interface RelatedPlaybook extends PlaybookRelatedData {
   href: string;
   relation?: PlaybookLinkRelation;
   why?: string;
+  locked?: boolean;
 }
 
 /** What the corner of a card shows for each kind of link. */
@@ -902,6 +904,18 @@ export function RelatedPlaybooks({ items }: { items: readonly RelatedPlaybook[] 
   const cards = (
     <ul ref={list} className="qw-pb-related">
       {shown.map((item) => {
+        if (item.locked) {
+          return (
+            <li key={item.id} data-locked="true">
+              <RendererLink href={item.href} className="qw-pb-related-card qw-pb-related-card--locked">
+                <strong className="qw-pb-related-locked-title">
+                  <Lock size={14} className="qw-pb-related-lock" aria-hidden="true" />
+                  <span>{item.title}</span>
+                </strong>
+              </RendererLink>
+            </li>
+          );
+        }
         const kind = item.relation ? RELATION_KINDS[item.relation] : undefined;
         // What a playbook is to this one takes a sentence. Where nothing says it, the summary stands in.
         const why = kind ? item.why : "";

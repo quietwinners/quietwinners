@@ -235,21 +235,22 @@
       "required": ["title", "url", "knowledge_status", "tags", "requires_membership"],
       "additionalProperties": false
     },
-    "playbook_title_limit": {
+    "playbook_free_reads": {
       "type": "object",
       "properties": {
-        "daily_limit": { "type": "integer", "minimum": 0 },
-        "seen_today": { "type": "integer", "minimum": 0 },
-        "resets_at": { "$ref": "#/$defs/datetime" }
+        "used_this_call": { "type": "integer", "minimum": 0 },
+        "remaining": { "type": "integer", "minimum": 0 },
+        "limit": { "type": "integer", "minimum": 0 }
       },
-      "required": ["daily_limit", "seen_today", "resets_at"],
+      "required": ["remaining", "limit"],
       "additionalProperties": false
     },
-    "playbook_quote_item": {
+    "playbook_locked_title": {
       "type": "object",
       "properties": {
         "playbook_id": { "$ref": "#/$defs/playbook_id" },
-        "title": { "type": "string" }
+        "title": { "type": "string" },
+        "url": { "$ref": "#/$defs/url" }
       },
       "required": ["playbook_id", "title"],
       "additionalProperties": false
@@ -299,10 +300,12 @@
             "properties": {
               "id": { "type": "string" },
               "title": { "type": "string" },
+              "url": { "$ref": "#/$defs/url" },
+              "locked": { "type": "boolean" },
               "relation": { "$ref": "#/$defs/playbook_link_relation" },
               "why": { "type": "string" }
             },
-            "required": ["id", "title", "why"],
+            "required": ["id", "title"],
             "additionalProperties": false
           }
         },
@@ -1213,13 +1216,15 @@
         "id": { "type": "string" },
         "storage": { "type": "string", "enum": ["hosted", "local"] },
         "title": { "type": "string" },
+        "url": { "$ref": "#/$defs/url" },
+        "locked": { "type": "boolean" },
         "summary": { "type": "string" },
         "tags": { "type": "array", "items": { "type": "string" } },
         "knowledge_status": { "type": ["string", "null"] },
         "relation": { "$ref": "#/$defs/playbook_link_relation" },
         "why": { "type": "string" }
       },
-      "required": ["id", "storage", "title", "summary", "why"],
+      "required": ["id", "storage", "title"],
       "additionalProperties": false
     },
     "playbook_audit_report": {

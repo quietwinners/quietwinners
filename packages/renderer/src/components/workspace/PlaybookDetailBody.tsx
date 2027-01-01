@@ -80,6 +80,7 @@ export function PlaybookDetailBody({
   headingLevel = 1,
   relatedHref,
   relatedPlaybook,
+  lockedRelated,
   relatedNoteSlot,
   onInspect,
   headerActionsSlot,
@@ -375,12 +376,21 @@ export function PlaybookDetailBody({
     return data && asTrimmedText(data.title) && href ? { ...data, id, href } : null;
   };
   const replacement = relatedItem(asTrimmedText(superseded?.by));
-  const related = inReadingOrder(records<PlaybookContent["related"][number]>(content?.related)).flatMap((item) => {
+  const openRelated = inReadingOrder(records<PlaybookContent["related"][number]>(content?.related)).flatMap((item) => {
     const resolved = relatedItem(asTrimmedText(item.id));
     return resolved
       ? [{ ...resolved, relation: item.relation, why: plainPlaybookText(asTrimmedText(item.why)) }]
       : [];
   });
+  const openRelatedIds = new Set(openRelated.map((item) => item.id));
+  const lockedRelatedItems = (lockedRelated ?? []).flatMap((item) => {
+    const id = asTrimmedText(item.id);
+    const title = asTrimmedText(item.title);
+    const href = sanitizeRendererHref(item.href, false);
+    if (!id || !title || !href || openRelatedIds.has(id)) return [];
+    return [{ id, title, href, locked: true as const }];
+  });
+  const related = [...openRelated, ...lockedRelatedItems];
   const facts = [...overviewFacts, needsFact, isIdea ? null : timeFact, evidenceFact].filter(
     (item): item is FactItem => item !== null,
   );
