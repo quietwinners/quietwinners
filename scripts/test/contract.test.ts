@@ -247,7 +247,7 @@ test('save_teardown_report returns spent_credits, and the registry has no learn-
   const contract = json(join(ROOT, 'contract', 'tools.json'));
   assert.equal(contract.interface_version, '1.0.0');
   assert.equal(contract.registry_version, '1.0.0');
-  assert.equal(contract.tools.length, 24);
+  assert.equal(contract.tools.length, 25);
 
   const tools = builtTools();
   const savedSchema = tools.save_teardown_report.outputSchema.oneOf.find((v) => v.properties?.status?.const === 'saved');
@@ -314,7 +314,7 @@ test('creating, updating and verifying a private playbook are tools of their own
   const contract = json(join(ROOT, 'contract', 'tools.json'));
   assert.equal(contract.interface_version, '1.0.0');
   assert.equal(contract.registry_version, '1.0.0');
-  assert.equal(contract.tools.length, 24);
+  assert.equal(contract.tools.length, 25);
 
   const tools = builtTools();
   const byName = Object.fromEntries(contract.tools.map((t) => [t.definition.name, t]));
@@ -322,14 +322,14 @@ test('creating, updating and verifying a private playbook are tools of their own
   // Self-hosted servers get their own instructions that leave out the cloud-only tools
   const local = contract.server.local_instructions;
   assert.ok(typeof local === 'string' && local.length > 200, 'server.local_instructions must be written');
-  for (const cloudOnly of ['search_leaderboard', 'get_teardown_report', 'buy_teardown_report', 'get_account_credits', 'lookup_site_traffic']) {
+  for (const cloudOnly of ['search_leaderboard', 'get_teardown_report', 'buy_teardown_report', 'get_account_credits', 'lookup_site_traffic', 'buy_playbooks']) {
     assert.ok(!local.includes(`\`${cloudOnly}\``), `local instructions must not name ${cloudOnly}`);
   }
   assert.ok(!/quietwinners login/.test(JSON.stringify(contract)), 'the contract must not tell anyone to run quietwinners login');
 
   // Self-hosted wording: tools and next steps it offers have local text that never sends
   // the AI to a cloud-only tool, and failed automatic sources say why in the finished task
-  const cloudOnlyNames = ['search_leaderboard', 'get_teardown_report', 'buy_teardown_report', 'get_account_credits', 'lookup_site_traffic'];
+  const cloudOnlyNames = ['search_leaderboard', 'get_teardown_report', 'buy_teardown_report', 'get_account_credits', 'lookup_site_traffic', 'buy_playbooks'];
   const withLocal = contract.tools.filter((t) => t.contract.local_description).map((t) => t.definition.name).sort();
   assert.deepEqual(withLocal, ['confirm_teardown_plan', 'get_my_playbooks', 'get_my_projects', 'get_playbook', 'get_site_research', 'get_task_result', 'plan_teardown', 'prepare_evidence_upload', 'query_data_source', 'query_site_data', 'record_findings', 'run_site_judgment', 'save_my_playbook', 'save_my_project', 'search_playbooks', 'update_my_playbook', 'verify_my_playbook']);
   for (const name of withLocal) assert.ok(!cloudOnlyNames.includes(name), `${name} is not offered on a self-hosted server`);
@@ -659,7 +659,7 @@ test('creating, updating and verifying a private playbook are tools of their own
   const found = tools.search_playbooks.outputSchema.properties;
   assert.deepEqual(Object.keys(found), [
     'mode', 'as_of_month', 'storage', 'url_format', 'catalog_size', 'total', 'next_cursor', 'catalog', 'index', 'matched_tags', 'tag_counts',
-    'playbooks', 'locked', 'private_playbooks', 'private_index', 'local_guidance', 'notices', 'next',
+    'playbooks', 'locked', 'title_limit', 'private_playbooks', 'private_index', 'local_guidance', 'notices', 'next',
   ]);
   assert.deepEqual(Object.keys(found.playbooks.items.properties), [
     'playbook_id', 'url', 'title', 'summary', 'entry_kind', 'knowledge_status', 'tags', 'conditions', 'best_for', 'skip_if',
@@ -673,8 +673,13 @@ test('creating, updating and verifying a private playbook are tools of their own
   ]);
   // Of a playbook the reader's plan does not open, a call names the title and little else.
   const locked = found.locked.properties.playbooks.items;
-  assert.deepEqual(Object.keys(locked.properties), ['title', 'url', 'knowledge_status', 'tags', 'requires_membership']);
+  assert.deepEqual(Object.keys(locked.properties), ['playbook_id', 'title', 'url', 'knowledge_status', 'tags', 'requires_membership']);
   assert.equal(found.locked.properties.playbooks.maxItems, 3);
+  assert.ok('buy_playbooks' in tools);
+  assert.equal(byName.buy_playbooks.definition.annotations.destructiveHint, true);
+  assert.equal(byName.buy_playbooks.contract.spends_credits, true);
+  assert.ok(byName.get_playbook.contract.hints.includes('UNLOCK_PLAYBOOKS_AFTER_USER_AGREES'));
+  assert.ok(byName.search_playbooks.contract.notices.includes('PLAYBOOK_TITLE_LIMIT_REACHED'));
   // Thirty rows stay under what a client shows in the conversation; the order without a sort depends on the call.
   assert.deepEqual([tools.search_playbooks.inputSchema.properties.limit.default, tools.search_playbooks.inputSchema.properties.limit.maximum], [20, 30]);
   assert.equal(tools.search_playbooks.inputSchema.properties.sort.default, undefined);

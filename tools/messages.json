@@ -32,7 +32,21 @@
         "monthly_credits": { "$ref": "#/$defs/credits" },
         "top_up_url": { "$ref": "#/$defs/url" },
         "top_up_usd": { "type": "number", "minimum": 0 },
-        "top_up_credits": { "$ref": "#/$defs/credits" }
+        "top_up_credits": { "$ref": "#/$defs/credits" },
+        "unit_price_credits": { "$ref": "#/$defs/credits" },
+        "price_credits": { "$ref": "#/$defs/credits" },
+        "balance_credits": { "$ref": "#/$defs/credits" },
+        "enough_balance": { "type": "boolean" },
+        "missing_credits": { "$ref": "#/$defs/credits" },
+        "enough_for": { "type": "integer", "minimum": 1 },
+        "max_unlock_batch": { "type": "integer", "minimum": 1 },
+        "playbooks": {
+          "type": "array",
+          "maxItems": 5,
+          "items": { "$ref": "#/$defs/playbook_quote_item" }
+        },
+        "confirm_code": { "$ref": "#/$defs/confirm_code" },
+        "confirm_code_expires_at": { "$ref": "#/$defs/datetime" }
       }
     },
     "RATE_LIMITED": {
@@ -422,7 +436,8 @@
     "PARTIAL_ITEMS_STOPPED": {},
     "DOMAIN_REDIRECTS": {},
     "TASK_NOT_STARTED": {},
-    "NO_CLOSE_MATCH": {}
+    "NO_CLOSE_MATCH": {},
+    "PLAYBOOK_TITLE_LIMIT_REACHED": {}
   },
   "hints": {
     "TEARDOWN_THIS_SITE": { "tool": "plan_teardown" },
@@ -459,6 +474,7 @@
     "OPEN_GROUPS": { "tool": "search_playbooks" },
     "READ_CARDS": { "tool": "get_playbook" },
     "READ_PLAYBOOK": { "tool": "get_playbook" },
+    "UNLOCK_PLAYBOOKS_AFTER_USER_AGREES": { "tool": "buy_playbooks" },
     "INSPECT_PRIVATE_PLAYBOOKS": { "tool": "get_my_playbooks" },
     "VERIFY_PLAYBOOK": { "tool": "verify_my_playbook" },
     "MERGE_OFFICIAL_UPDATE": { "tool": "get_playbook" },

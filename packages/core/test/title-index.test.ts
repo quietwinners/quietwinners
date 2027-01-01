@@ -240,4 +240,26 @@ describe("the groups of a tag, page by page", () => {
     assert.equal(rest(library.filter((one) => one.id !== next.after)).length, 99);
     assert.deepEqual(rest([]), []);
   });
+
+  test("honor writer.listed while keeping full group totals even when nothing is listed", () => {
+    const library = many(10, (at) => ({ tags: [at < 6 ? "links" : "on_page"] }));
+    const openOnly = { ...writer, listed: (one) => one.id === "pb_001" };
+    const partial = pagePlaybookIndex(seo(library, ["links", "on_page"]), openOnly, { chars: 42_000, from: null });
+    assert.equal(partial.next, null);
+    assert.deepEqual(
+      partial.index[0].groups.map((group) => [group.key, group.total, ids(group)]),
+      [
+        ["links", 6, ["pb_001"]],
+        ["on_page", 4, []],
+      ],
+    );
+
+    const noneListed = { ...writer, listed: () => false };
+    const capped = pagePlaybookIndex(seo(library, ["links"]), noneListed, { chars: 42_000, from: null });
+    assert.equal(capped.next, null);
+    assert.deepEqual(
+      capped.index[0].groups.map((group) => [group.key, group.total, ids(group)]),
+      [["links", 6, []]],
+    );
+  });
 });

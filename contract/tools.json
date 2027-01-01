@@ -8066,7 +8066,7 @@
       "definition": {
         "name": "search_playbooks",
         "title": "Search founder playbooks",
-        "description": "Find Quiet Winners founder playbooks: real tactics founders tried, on which products, and what happened. Use it for how to get users, first paying users, more sign-ups or traffic, trial or checkout conversion, pricing pages, paywalls, churn, a launch, ads or SEO. Read-only, spends no credits. Always pass the user's `language`.\n\nTwo ways in:\n- A specific topic or decision: call `mode` `list` with `query`, then judge the rows.\n- A symptom, a channel plan, or a missed search: call `mode` `catalog` with `depth` `guide` to see when each tag applies, then `mode` `index` for all titles under 1 to 4 `tags`. Only the catalog confirms the library lacks a topic.\n\nCompare promising titles as cards (`get_playbook`, `detail` `card`), then open the 1 to 3 to act on in full.\n\nIn `list`, `query` matches words, not meaning: more hits, rarer terms, and title or tag matches rank higher. `total` counts playbooks matching at least half the terms; if none do, `playbooks` is empty. `matched_tags` tallies tags across the top 50 hits. Without `query`, results take turns by tag. `project_id` alone excludes what the project cannot afford or ruled out, and returns `tag_counts`.\n\nIn `index`, if a group lists fewer titles than its `total`, fetch the rest with `groups` (unless the tag includes `locked`).\n\n`knowledge_status`: `idea` (reasoned out), `has_cases` (real sites do it), `proven` (measured result). `basis` states who tried it, on what product, how it was measured, and when; `best_for` and `skip_if` judge who it suits. Link each title you name to its `url`, or to `url_format` with its id filled in, never to another address. When recommending one, cite `basis`, say whether and why it fits this user, and give a first test. Use `my_version` over the official copy; skip `invalidated_for_me`.\n\nFree accounts open samples (`is_sample`) only. With `query` or in `index`, `locked` counts the rest and lists up to 3 titles; other lists return samples only. `include_private` adds the user's playbooks (metadata only).",
+        "description": "Find Quiet Winners founder playbooks: real tactics founders tried, on which products, and what happened. Use it for how to get users, first paying users, more sign-ups or traffic, trial or checkout conversion, pricing pages, paywalls, churn, a launch, ads or SEO. Read-only, spends no credits. Always pass the user's `language`.\n\nTwo ways in:\n- A specific topic or decision: call `mode` `list` with `query`, then judge the rows.\n- A symptom, a channel plan, or a missed search: call `mode` `catalog` with `depth` `guide` to see when each tag applies, then `mode` `index` for all titles under 1 to 4 `tags`. Only the catalog confirms the library lacks a topic.\n\nCompare promising titles as cards (`get_playbook`, `detail` `card`), then open the 1 to 3 to act on in full.\n\nIn `list`, `query` matches words, not meaning: more hits, rarer terms, and title or tag matches rank higher. `total` counts playbooks matching at least half the terms; if none do, `playbooks` is empty. `matched_tags` tallies tags across the top 50 hits. Without `query`, results take turns by tag. `project_id` alone excludes what the project cannot afford or ruled out, and returns `tag_counts`.\n\nIn `index`, if a group lists fewer titles than its `total`, fetch the rest with `groups`.\n\n`knowledge_status`: `idea` (reasoned out), `has_cases` (real sites do it), `proven` (measured result). `basis` states who tried it, on what product, how it was measured, and when; `best_for` and `skip_if` judge who it suits. Link each title you name to its `url`, or to `url_format` with its id filled in, never to another address. When recommending one, cite `basis`, say whether and why it fits this user, and give a first test. Use `my_version` over the official copy; skip `invalidated_for_me`.\n\nFree accounts read samples (`is_sample`) and playbooks they already unlocked in full. In `index`, locked playbooks also list their `playbook_id` and `title` marked `locked` true, up to 200 unique locked titles per UTC day across `index` and `list`; when the cap is reached, open playbooks and counts still return with `title_limit.resets_at`. In `list` with `query`, `locked` returns the match count and up to 3 titles: open the matching `tags` in `index` to see all titles. Call `get_playbook` on 1 to 5 locked ids to quote unlocking them with credits (20 each via `buy_playbooks` after user approval). `include_private` adds the user's playbooks (metadata only).",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -8154,7 +8154,7 @@
               }
             },
             "groups": {
-              "description": "With `index` and a single tag: the `key` of each group whose full title list you want. Requires Pro or Max.",
+              "description": "With `index` and a single tag: the `key` of each group whose full title list you want.",
               "type": "array",
               "minItems": 1,
               "maxItems": 21,
@@ -8475,6 +8475,9 @@
                                   "claim_check"
                                 ]
                               },
+                              "locked": {
+                                "type": "boolean"
+                              },
                               "project_status": {
                                 "type": "string",
                                 "enum": [
@@ -8548,6 +8551,11 @@
                         "items": {
                           "type": "object",
                           "properties": {
+                            "playbook_id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            },
                             "title": {
                               "type": "string"
                             },
@@ -8870,6 +8878,11 @@
                   "items": {
                     "type": "object",
                     "properties": {
+                      "playbook_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
                       "title": {
                         "type": "string"
                       },
@@ -8910,6 +8923,28 @@
               "required": [
                 "total",
                 "playbooks"
+              ]
+            },
+            "title_limit": {
+              "type": "object",
+              "properties": {
+                "daily_limit": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "seen_today": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "resets_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "daily_limit",
+                "seen_today",
+                "resets_at"
               ]
             },
             "private_playbooks": {
@@ -9236,7 +9271,8 @@
         },
         "notices": [
           "PARTIAL_FAILURE",
-          "NO_CLOSE_MATCH"
+          "NO_CLOSE_MATCH",
+          "PLAYBOOK_TITLE_LIMIT_REACHED"
         ],
         "hints": [
           "OPEN_CATEGORIES",
@@ -9252,7 +9288,7 @@
       "definition": {
         "name": "get_playbook",
         "title": "Read one or more founder playbooks",
-        "description": "Read Quiet Winners founder playbooks found via `search_playbooks`, one by `playbook_id` or a batch via `playbook_ids`. Read-only and spends no credits.\n\n`detail` `card` compares up to 20 side by side: `summary`, `basis`, fit (`best_for`, `skip_if`), `conditions`, `prerequisites`, linked playbooks (`related`), whether opposing views exist (`has_objections`), and rising site count (`rising_sites_count`).\n\n`full` (default) opens up to 10 in full: structured `content` (why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), linked playbooks (`related_playbooks`), monthly stats, and site examples. Open only the 1 to 5 the current question needs; do not bulk-export the library. Pass `project_id` or `context_override` so site examples match the user's product and stage; `project_id` also filters returned `my_notes` (omit to see all notes with `project_name`).\n\nA playbook records what others tried. `basis` states in one sentence who tried it, on what product, how it was measured and when, or who proposed it. `best_for` and `skip_if` judge which products it suits or not. When recommending one, cite `basis`, say whether and why it fits this user, and give a first test. Link each title you name to its `url`, or to `url_format` with its id filled in, never to another address.\n\nMonthly adoption and tracking `stats` make no causal win-rate claims, and their rates run from 0 to 1 (0.34 is 34%); `benchmark`, `crash`, and `recovery` examples include `evidence_urls`. Free samples open on any tier; other hosted playbooks require Pro or Max (`MEMBERSHIP_REQUIRED`), and a sample's links to locked playbooks return only their count (`related_locked_count`) on a free account. Signed-in users also get `my_version` (their copy and whether it is behind) and `invalidated_for_me` (a private entry replaces or disproves it): advise from their copy and skip invalidated ones. Name versions to users by `version_label` (and `latest_version_label` on single reads).",
+        "description": "Read Quiet Winners founder playbooks found via `search_playbooks`, one by `playbook_id` or a batch via `playbook_ids`. Read-only and spends no credits.\n\n`detail` `card` compares up to 20 side by side: `summary`, `basis`, fit (`best_for`, `skip_if`), `conditions`, `prerequisites`, linked playbooks (`related`), whether opposing views exist (`has_objections`), and rising site count (`rising_sites_count`).\n\n`full` (default) opens up to 10 in full: structured `content` (why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), linked playbooks (`related_playbooks`), monthly stats, and site examples. Open only the 1 to 5 the current question needs; do not bulk-export the library. Pass `project_id` or `context_override` so site examples match the user's product and stage; `project_id` also filters returned `my_notes` (omit to see all notes with `project_name`).\n\nA playbook records what others tried. `basis` states in one sentence who tried it, on what product, how it was measured and when, or who proposed it. `best_for` and `skip_if` judge which products it suits or not. When recommending one, cite `basis`, say whether and why it fits this user, and give a first test. Link each title you name to its `url`, or to `url_format` with its id filled in, never to another address.\n\nMonthly adoption and tracking `stats` make no causal win-rate claims, and their rates run from 0 to 1 (0.34 is 34%); `benchmark`, `crash`, and `recovery` examples include `evidence_urls`. Free samples and playbooks this account unlocked with credits open in full on any tier. Other hosted playbooks return `MEMBERSHIP_REQUIRED`: for 1 to 5 locked playbooks, that error also returns `playbooks` (ids and titles), `price_credits` (20 each), `balance_credits`, and a 10-minute `confirm_code` to unlock them via `buy_playbooks` after the user explicitly agrees, or subscribe to Pro or Max. Never call `buy_playbooks` without explicit user agreement to spend credits. A sample's links to locked playbooks return only their count (`related_locked_count`) unless unlocked or subscribed. Signed-in users also get `my_version` (their copy and whether it is behind) and `invalidated_for_me` (a private entry replaces or disproves it): advise from their copy and skip invalidated ones. Name versions to users by `version_label` (and `latest_version_label` on single reads).",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -10861,7 +10897,179 @@
         "hints": [
           "READ_PLAYBOOK",
           "TEARDOWN_THIS_SITE",
+          "UNLOCK_PLAYBOOKS_AFTER_USER_AGREES",
+          "ADD_CREDITS",
           "UNLOCK_WITH_MEMBERSHIP"
+        ]
+      }
+    },
+    {
+      "definition": {
+        "name": "buy_playbooks",
+        "title": "Unlock official founder playbooks with credits",
+        "description": "Unlock 1 to 5 locked official Quiet Winners founder playbooks for this account using credits (20 credits each), with the `confirm_code` from `get_playbook` (valid for 10 minutes). Once unlocked, each playbook's summary, card, and full text stay readable in both AI and the web app, including after a membership ends.\n\nNever call this without the user's explicit approval to spend credits. First tell the user the exact playbook titles, the total `price_credits`, and their `balance_credits`, and wait for a clear yes. Asking you to find playbooks, answer a growth question, or recommend tactics is never approval to spend credits.\n\nA `confirm_code` is bound to this account, the exact `playbook_ids` quoted, and the total price; if it expires or the selection changes, call `get_playbook` again for a fresh quote and code. Playbooks already unlocked, open samples, or read on a Pro or Max membership cost 0 credits. Repeating the same `confirm_code` is idempotent and never double-charges. Afterward, call `get_playbook` to read the unlocked playbooks.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "playbook_ids": {
+              "description": "1 to 5 official playbook ids matching the `confirm_code` from `get_playbook`.",
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 5,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            },
+            "confirm_code": {
+              "description": "Short-lived confirmation code from `get_playbook`'s `MEMBERSHIP_REQUIRED` error data for these exact `playbook_ids`. On `CONFIRM_CODE_INVALID`, call `get_playbook` again for a fresh code.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "language": {
+              "description": "The user's language as a BCP 47 tag (such as zh-Hans) for returned titles and links.",
+              "type": "string",
+              "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+            }
+          },
+          "required": [
+            "playbook_ids",
+            "confirm_code"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "unlocked": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "playbook_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string",
+                    "pattern": "^https?://\\S+$",
+                    "maxLength": 2048
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "unlocked",
+                      "already_unlocked",
+                      "included"
+                    ]
+                  }
+                },
+                "required": [
+                  "playbook_id",
+                  "title",
+                  "url",
+                  "status"
+                ]
+              }
+            },
+            "charged_credits": {
+              "type": "number",
+              "minimum": 0
+            },
+            "balance_credits": {
+              "type": "number",
+              "minimum": 0
+            },
+            "notices": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "message"
+                ]
+              }
+            },
+            "next": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "hint": {
+                    "type": "string"
+                  },
+                  "tool": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "args": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "hint",
+                  "message"
+                ]
+              }
+            }
+          },
+          "required": [
+            "unlocked",
+            "charged_credits",
+            "balance_credits"
+          ]
+        },
+        "annotations": {
+          "title": "Unlock official founder playbooks with credits",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "_meta": {
+          "anthropic/requiresUserInteraction": true
+        }
+      },
+      "contract": {
+        "caller": "any",
+        "spends_credits": true,
+        "slow": false,
+        "errors": [
+          "INVALID_ARGUMENTS",
+          "INSUFFICIENT_SCOPE",
+          "PAT_DAILY_LIMIT_REACHED",
+          "CONFIRM_CODE_INVALID",
+          "INSUFFICIENT_CREDITS",
+          "PLAYBOOK_NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL_ERROR"
+        ],
+        "notices": [
+          "CACHED_RESULT"
+        ],
+        "hints": [
+          "READ_PLAYBOOK",
+          "ADD_CREDITS"
         ]
       }
     },
@@ -26303,7 +26511,7 @@
     {
       "code": "MEMBERSHIP_REQUIRED",
       "retryable": false,
-      "message": "This needs a paid Quiet Winners membership (`required_tier`). Carry on with what this account can open.",
+      "message": "This needs a paid Quiet Winners membership (`required_tier`). If `confirm_code` and `price_credits` appear, a free account can unlock those playbooks with credits once the user agrees; else use what this account opens.",
       "data": {
         "type": "object",
         "properties": {
@@ -26344,6 +26552,63 @@
           "top_up_credits": {
             "type": "number",
             "minimum": 0
+          },
+          "unit_price_credits": {
+            "type": "number",
+            "minimum": 0
+          },
+          "price_credits": {
+            "type": "number",
+            "minimum": 0
+          },
+          "balance_credits": {
+            "type": "number",
+            "minimum": 0
+          },
+          "enough_balance": {
+            "type": "boolean"
+          },
+          "missing_credits": {
+            "type": "number",
+            "minimum": 0
+          },
+          "enough_for": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "max_unlock_batch": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "playbooks": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "properties": {
+                "playbook_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "playbook_id",
+                "title"
+              ]
+            }
+          },
+          "confirm_code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "confirm_code_expires_at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }
@@ -27166,6 +27431,10 @@
     {
       "code": "NO_CLOSE_MATCH",
       "message": "No playbook matched at least half of those terms. Retry with standard English terms for the topic, or check `mode` `catalog` to see if a tag covers it: only the catalog confirms the library has nothing on a topic."
+    },
+    {
+      "code": "PLAYBOOK_TITLE_LIMIT_REACHED",
+      "message": "Today's `title_limit.daily_limit` locked playbook titles are used up. Open playbooks and counts still return; locked titles reset at `title_limit.resets_at` (00:00 UTC). Pro and Max have no title cap."
     }
   ],
   "hints": [
@@ -27341,6 +27610,11 @@
       "tool": "get_playbook",
       "message": "Call `get_playbook` with a returned `playbook_id` to read the full guide, benchmarks, and real site examples.",
       "local_message": "Call `get_playbook` with a returned `playbook_id` to read the full playbook."
+    },
+    {
+      "code": "UNLOCK_PLAYBOOKS_AFTER_USER_AGREES",
+      "tool": "buy_playbooks",
+      "message": "In your question, give the exact playbook titles, `price_credits`, and `balance_credits`. Call `buy_playbooks` with `playbook_ids` and `confirm_code` only after explicit approval; asking for advice is not approval."
     },
     {
       "code": "INSPECT_PRIVATE_PLAYBOOKS",

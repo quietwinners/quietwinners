@@ -35,7 +35,7 @@ Hand off when another skill fits: `quietwinners-playbook` to save, edit, or tidy
 **Browse by tag**:
 
 1. `mode` `catalog` with `depth` `guide` shows when to look under each tag. Read the whole list and pick 1 to 4 tags, erring on the side of one extra tag rather than missing one: anything under an unopened tag stays unseen. For multi-channel questions, `depth` `steps` shows how each area breaks down.
-2. `mode` `index` with those `tags` lists every title under them. Read them all. If a group returns fewer titles than its `total`, fetch the rest with `groups` (unless the tag has `locked`, meaning the rest requires a subscription).
+2. `mode` `index` with those `tags` lists every title under them. Read them all. If a group returns fewer titles than its `total`, fetch the rest with `groups`.
 3. `get_playbook` with `detail` `card` compares up to 20 promising titles side by side.
 4. `get_playbook` in full opens the 1 to 3 playbooks to act on now.
 
@@ -64,10 +64,12 @@ Leave out IDs, field names, and internal fit labels, and never save a user-speci
 
 ## On a free account
 
-Playbooks marked `is_sample` open in full. Remaining matches return under `locked` with their total count and up to 3 titles.
+Playbooks marked `is_sample` and playbooks this account already unlocked open in full. Other official playbooks are locked, and can be opened one by one with 20 credits each (1 to 5 at a time) or all at once with Pro or Max.
 
-- Answer first using the open samples and the user's own playbooks. Never hold back useful advice you can already give, or make the answer thinner because more is locked.
-- If `locked` has a nonzero count, say how many more there are, with that exact number, and name the titles returned. Never guess what a locked playbook says, or link to a locked playbook from a saved entry.
+- In `mode` `index`, locked playbooks still return their `playbook_id` and `title` marked `locked` true, up to 200 unique locked titles per UTC day across `index` and `list`. If `PLAYBOOK_TITLE_LIMIT_REACHED` appears, share `title_limit.resets_at` (00:00 UTC) and continue with the open playbooks and counts.
+- In `mode` `list` with `query`, `locked` returns the match count and up to 3 titles: open the matching `tags` in `mode` `index` to see the full title list before choosing.
+- Answer first using open samples, already-unlocked playbooks, and the user's own playbooks. Never hold back useful advice you can already give, never guess what a locked playbook says, and never link to a locked playbook from a saved entry.
+- When locked titles look directly relevant to the user's question, pick the 1 to 5 best fits and call `get_playbook` on them to get the live quote (`playbooks`, `price_credits`, `balance_credits`, and a 10-minute `confirm_code`). Then offer those titles in your question with their exact titles, the total `price_credits` (20 credits each), and the user's `balance_credits`, and wait for a clear yes before calling `buy_playbooks`. Asking for growth advice, playbook ideas, or how to grow on a channel is never approval to spend credits. If `balance_credits` is below `price_credits` (`ADD_CREDITS`), share the top-up link instead.
 - When a reply carries `UNLOCK_WITH_MEMBERSHIP`, end the whole answer, after any question you ask, with one line of its own: a bold link built from its `args`, in the user's language, that says what it opens for the question they just asked, and what it costs. For example, after a question about growing on X:
 
   `**[Read the other <locked_here> playbooks on growing on X: <plan>, $<monthly_price_usd> a month with <monthly_credits> credits](<plans_url>)**`

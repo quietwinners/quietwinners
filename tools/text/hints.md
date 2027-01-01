@@ -168,6 +168,10 @@ Call `get_playbook` with a returned `playbook_id` to read the full guide, benchm
 
 Call `get_playbook` with a returned `playbook_id` to read the full playbook.
 
+## UNLOCK_PLAYBOOKS_AFTER_USER_AGREES
+
+In your question, give the exact playbook titles, `price_credits`, and `balance_credits`. Call `buy_playbooks` with `playbook_ids` and `confirm_code` only after explicit approval; asking for advice is not approval.
+
 ## INSPECT_PRIVATE_PLAYBOOKS
 
 Call `get_my_playbooks` with `private_playbook_id` to read the full entry, `base_version`, or recent revisions before editing.

@@ -118,12 +118,12 @@ describe("registry & closure snapshots", () => {
     }
   });
 
-  test("defaultRegistry loads all 107 questions, blocks, watch metadata, and 24 tools", () => {
+  test("defaultRegistry loads all 107 questions, blocks, watch metadata, and 25 tools", () => {
     assert.equal(reg.questions.size, 107);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
     assert.equal(MCP_CONTRACT.interfaceVersion, "1.0.0");
-    assert.equal(MCP_CONTRACT.tools.length, 24);
-    assert.equal(MCP_TOOL_NAMES.length, 24);
+    assert.equal(MCP_CONTRACT.tools.length, 25);
+    assert.equal(MCP_TOOL_NAMES.length, 25);
     assert.equal(MCP_ERROR_CODES.length, 45);
     assert.equal(reg.questions.get("traffic.visits")?.watchMaxFrequency, "monthly");
     assert.equal(reg.questions.get("pricing.plans")?.watchDetect, "host_ai_only");
@@ -2269,13 +2269,14 @@ describe("operator clues, watch estimates and the tools a self-hosted server off
     assert.equal(eventEstimate.totalMonthlyUnits, 0);
   });
 
-  test("a self-hosted server leaves out the 5 cloud-only tools and refuses them if called", async () => {
+  test("a self-hosted server leaves out the 6 cloud-only tools and refuses them if called", async () => {
     const cloudOnly = [
       "search_leaderboard",
       "get_teardown_report",
       "buy_teardown_report",
       "get_account_credits",
       "lookup_site_traffic",
+      "buy_playbooks",
     ];
     assert.deepEqual([...CLOUD_ONLY_TOOL_NAMES].sort(), [...cloudOnly].sort());
     assert.equal(SELF_HOSTED_TOOL_NAMES.length, MCP_TOOL_NAMES.length - cloudOnly.length);

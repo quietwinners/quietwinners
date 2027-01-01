@@ -205,6 +205,7 @@
         "title": { "type": "string" },
         "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
         "entry_kind": { "$ref": "#/$defs/playbook_entry_kind" },
+        "locked": { "type": "boolean" },
         "project_status": { "$ref": "#/$defs/playbook_status" },
         "my_version": { "$ref": "#/$defs/playbook_my_version" },
         "invalidated_for_me": { "$ref": "#/$defs/playbook_invalidated_for_me" }
@@ -224,6 +225,7 @@
     "playbook_locked_row": {
       "type": "object",
       "properties": {
+        "playbook_id": { "$ref": "#/$defs/playbook_id" },
         "title": { "type": "string" },
         "url": { "$ref": "#/$defs/url" },
         "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
@@ -231,6 +233,25 @@
         "requires_membership": { "type": "boolean" }
       },
       "required": ["title", "url", "knowledge_status", "tags", "requires_membership"],
+      "additionalProperties": false
+    },
+    "playbook_title_limit": {
+      "type": "object",
+      "properties": {
+        "daily_limit": { "type": "integer", "minimum": 0 },
+        "seen_today": { "type": "integer", "minimum": 0 },
+        "resets_at": { "$ref": "#/$defs/datetime" }
+      },
+      "required": ["daily_limit", "seen_today", "resets_at"],
+      "additionalProperties": false
+    },
+    "playbook_quote_item": {
+      "type": "object",
+      "properties": {
+        "playbook_id": { "$ref": "#/$defs/playbook_id" },
+        "title": { "type": "string" }
+      },
+      "required": ["playbook_id", "title"],
       "additionalProperties": false
     },
     "private_playbook_index": {

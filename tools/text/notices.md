@@ -76,6 +76,10 @@ Nothing is working on this task yet, so polling again now will not help. Stop po
 
 No playbook matched at least half of those terms. Retry with standard English terms for the topic, or check `mode` `catalog` to see if a tag covers it: only the catalog confirms the library has nothing on a topic.
 
+## PLAYBOOK_TITLE_LIMIT_REACHED
+
+Today's `title_limit.daily_limit` locked playbook titles are used up. Open playbooks and counts still return; locked titles reset at `title_limit.resets_at` (00:00 UTC). Pro and Max have no title cap.
+
 ## COPY_THINNER_THAN_OFFICIAL
 
 A reminder, not a refusal: this copy has fewer steps or cautions than the official playbook (`official_comparison`), and the user is shown their copy first from now on. Unless they asked to drop those, put them back.

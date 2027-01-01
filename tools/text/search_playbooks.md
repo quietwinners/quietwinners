@@ -16,11 +16,11 @@ Compare promising titles as cards (`get_playbook`, `detail` `card`), then open t
 
 In `list`, `query` matches words, not meaning: more hits, rarer terms, and title or tag matches rank higher. `total` counts playbooks matching at least half the terms; if none do, `playbooks` is empty. `matched_tags` tallies tags across the top 50 hits. Without `query`, results take turns by tag. `project_id` alone excludes what the project cannot afford or ruled out, and returns `tag_counts`.
 
-In `index`, if a group lists fewer titles than its `total`, fetch the rest with `groups` (unless the tag includes `locked`).
+In `index`, if a group lists fewer titles than its `total`, fetch the rest with `groups`.
 
 `knowledge_status`: `idea` (reasoned out), `has_cases` (real sites do it), `proven` (measured result). `basis` states who tried it, on what product, how it was measured, and when; `best_for` and `skip_if` judge who it suits. Link each title you name to its `url`, or to `url_format` with its id filled in, never to another address. When recommending one, cite `basis`, say whether and why it fits this user, and give a first test. Use `my_version` over the official copy; skip `invalidated_for_me`.
 
-Free accounts open samples (`is_sample`) only. With `query` or in `index`, `locked` counts the rest and lists up to 3 titles; other lists return samples only. `include_private` adds the user's playbooks (metadata only).
+Free accounts read samples (`is_sample`) and playbooks they already unlocked in full. In `index`, locked playbooks also list their `playbook_id` and `title` marked `locked` true, up to 200 unique locked titles per UTC day across `index` and `list`; when the cap is reached, open playbooks and counts still return with `title_limit.resets_at`. In `list` with `query`, `locked` returns the match count and up to 3 titles: open the matching `tags` in `index` to see all titles. Call `get_playbook` on 1 to 5 locked ids to quote unlocking them with credits (20 each via `buy_playbooks` after user approval). `include_private` adds the user's playbooks (metadata only).
 
 ## Local description
 
@@ -76,7 +76,7 @@ Up to 10 tag slugs or aliases (read live slugs from `mode` `catalog`), or up to 
 
 ### groups
 
-With `index` and a single tag: the `key` of each group whose full title list you want. Requires Pro or Max.
+With `index` and a single tag: the `key` of each group whose full title list you want.
 
 ### area
 

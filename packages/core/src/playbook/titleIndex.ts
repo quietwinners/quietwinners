@@ -199,7 +199,12 @@ export function pagePlaybookIndex<T>(
   writer: PlaybookIndexWriter<T>,
   { chars, from }: { chars: number; from: PlaybookIndexPlace | null },
 ): { index: WrittenIndexTag[]; next: PlaybookIndexPlace | null } {
-  const all = tag.groups.flatMap((group) => group.playbooks.map((playbook) => ({ group: group.key, playbook })));
+  const listedByGroup = new Map(
+    tag.groups.map((group) => [group.key, listedIn(group.playbooks, writer)]),
+  );
+  const all = tag.groups.flatMap((group) =>
+    (listedByGroup.get(group.key) ?? []).map((playbook) => ({ group: group.key, playbook })),
+  );
   // The library may have changed since the last page: go on after its last title, or from the count when that is gone
   const last = from
     ? all.findIndex((entry) => entry.group === from.group && writer.id(entry.playbook) === from.after)
@@ -210,7 +215,9 @@ export function pagePlaybookIndex<T>(
     const page = all.slice(start, end);
     const groups = outline!.groups.flatMap((group) => {
       const rows = page.filter((entry) => entry.group === group.key).map((entry) => writer.row(entry.playbook));
-      return rows.length || (!from && group.total === 0) ? [{ ...group, playbooks: rows }] : [];
+      return rows.length || (!from && (listedByGroup.get(group.key)?.length ?? 0) === 0)
+        ? [{ ...group, playbooks: rows }]
+        : [];
     });
     return [{ ...outline!, groups }];
   };

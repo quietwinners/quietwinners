@@ -106,6 +106,7 @@ export const MCP_TOOL_NAMES = [
   "get_task_result",
   "search_playbooks",
   "get_playbook",
+  "buy_playbooks",
   "get_my_playbooks",
   "save_my_playbook",
   "update_my_playbook",

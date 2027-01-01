@@ -10,7 +10,7 @@ The balance is below `required_credits`, so nothing ran, and the same call fails
 
 ## MEMBERSHIP_REQUIRED
 
-This needs a paid Quiet Winners membership (`required_tier`). Carry on with what this account can open.
+This needs a paid Quiet Winners membership (`required_tier`). If `confirm_code` and `price_credits` appear, a free account can unlock those playbooks with credits once the user agrees; else use what this account opens.
 
 ## RATE_LIMITED
 

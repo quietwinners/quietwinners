@@ -400,7 +400,7 @@ test('annotations say what a call can undo, and buying asks the user every time'
   // Both change or close what is there, which "not destructive" would deny
   for (const name of ['save_my_project', 'save_teardown_report']) assert.equal(byName[name].annotations.destructiveHint, true, name);
   const asking = contract.tools.filter((t) => t.definition._meta?.['anthropic/requiresUserInteraction'] === true).map((t) => t.definition.name);
-  assert.deepEqual(asking, ['buy_teardown_report']);
+  assert.deepEqual(asking, ['buy_teardown_report', 'buy_playbooks']);
 });
 
 test('an error that says to wait for a reset is not marked as one to send again', () => {

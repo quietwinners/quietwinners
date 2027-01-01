@@ -114,6 +114,7 @@
         }
       },
       "locked": { "$ref": "#/$defs/playbook_locked" },
+      "title_limit": { "$ref": "#/$defs/playbook_title_limit" },
       "private_playbooks": {
         "type": "array",
         "items": { "$ref": "#/$defs/private_playbook_search_hit" }
@@ -124,6 +125,6 @@
     "required": ["mode", "storage", "playbooks"]
   },
   "errors": ["INVALID_ARGUMENTS", "MEMBERSHIP_REQUIRED", "PROJECT_NOT_FOUND", "RATE_LIMITED", "SERVICE_UNAVAILABLE", "INTERNAL_ERROR"],
-  "notices": ["PARTIAL_FAILURE", "NO_CLOSE_MATCH"],
+  "notices": ["PARTIAL_FAILURE", "NO_CLOSE_MATCH", "PLAYBOOK_TITLE_LIMIT_REACHED"],
   "hints": ["OPEN_CATEGORIES", "OPEN_GROUPS", "READ_CARDS", "INSPECT_PRIVATE_PLAYBOOKS", "ALIGN_WITH_OFFICIAL", "UNLOCK_WITH_MEMBERSHIP"]
 }
