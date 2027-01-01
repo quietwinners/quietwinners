@@ -1,0 +1,26 @@
+{
+  "name": "send_feedback",
+  "caller": "main",
+  "spends_credits": false,
+  "slow": false,
+  "always_load": false,
+  "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
+  "input": {
+    "type": "object",
+    "properties": {
+      "tool_name": { "type": "string", "x-contract": "feedback_tools" },
+      "summary": { "type": "string", "minLength": 1, "maxLength": 500 },
+      "task_completed": { "type": "boolean" }
+    },
+    "required": ["tool_name", "summary", "task_completed"],
+    "additionalProperties": false
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "status": { "const": "received" }
+    },
+    "required": ["status"]
+  },
+  "errors": ["INVALID_ARGUMENTS", "RATE_LIMITED", "INTERNAL_ERROR"]
+}

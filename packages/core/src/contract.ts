@@ -114,6 +114,7 @@ export const MCP_TOOL_NAMES = [
   "save_my_project",
   "query_site_data",
   "get_tool_guide",
+  "send_feedback",
 ] as const;
 
 export type McpToolName = (typeof MCP_TOOL_NAMES)[number];
