@@ -2,13 +2,12 @@
 
 <!-- Generated from install/hosts.json by npm run build. Edit that file instead of this one. -->
 
-Install the Quiet Winners plugin in Antigravity. One command adds the MCP server, the skills and the commands, and shares them across the App, the CLI, the IDE and the editor extensions.
+Install the Quiet Winners plugin in Antigravity. One command adds the MCP server and the skills, and shares them across the App, the CLI, the IDE and the editor extensions.
 
 ## What you get
 
 - The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks (which automatically check saved playbooks against their original sources using your AI's own quota), project memory and teardown plans.
 - The Quiet Winners skills, which tell your agent how to research sites, pick playbooks that fit your product, save new ones and check them against their original sources, and write reports.
-- Four slash commands: qw-teardown, qw-site, qw-board and qw-playbook.
 
 ## Install
 

@@ -2,7 +2,7 @@
   "name": "quietwinners",
   "displayName": "Quiet Winners",
   "version": "0.2.0",
-  "description": "Research how fast-growing websites grow, make money, and can be built with the Quiet Winners MCP server. Includes ten skills (teardown, rising sites, saving playbooks, and seven lifecycle advisors), three subagents (researcher, writer, and playbook-reviewer), and four commands.",
+  "description": "Research how fast-growing websites grow, make money, and can be built with the Quiet Winners MCP server. Includes ten skills (teardown, rising sites, saving playbooks, and seven lifecycle advisors) and three subagents (researcher, writer, and playbook-reviewer).",
   "author": { "name": "Quiet Winners", "url": "https://quietwinners.com" },
   "homepage": "https://quietwinners.com",
   "privacyPolicyUrl": "https://quietwinners.com/privacy",

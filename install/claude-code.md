@@ -2,13 +2,12 @@
 
 <!-- Generated from install/hosts.json by npm run build. Edit that file instead of this one. -->
 
-Install the Quiet Winners plugin. One install adds the MCP server, the skills, the slash commands and the subagents.
+Install the Quiet Winners plugin. One install adds the MCP server, the skills and the subagents.
 
 ## What you get
 
 - The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks (which automatically check saved playbooks against their original sources using your AI's own quota), project memory and teardown plans.
 - The Quiet Winners skills, which tell your agent how to research sites, pick playbooks that fit your product, save new ones and check them against their original sources, and write reports.
-- Four slash commands: qw-teardown, qw-site, qw-board and qw-playbook.
 - The research, writing, and playbook-review subagents the teardown and playbook skills hand work to.
 
 ## Before you start
@@ -107,7 +106,6 @@ To check it, ask your agent: "Run a quick Quiet Winners teardown of example.com.
 
 ## Good to know
 
-- Plugin commands carry the plugin name: /quietwinners:qw-teardown, /quietwinners:qw-site, /quietwinners:qw-board and /quietwinners:qw-playbook.
 - Install either the plugin or the MCP server on its own, not both, so the tools are listed once.
 - If you copy the subagents manually alongside a standalone MCP server install, keep the server name quietwinners so their tool allowlist matches (connectors added via claude.ai use mcp__claude_ai_<name>__* prefixes and are not covered by the standalone allowlist).
 

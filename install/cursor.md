@@ -2,13 +2,12 @@
 
 <!-- Generated from install/hosts.json by npm run build. Edit that file instead of this one. -->
 
-Install the Quiet Winners plugin in Cursor, which is now called Grok Build. One install adds the MCP server, the skills, the slash commands and the subagents.
+Install the Quiet Winners plugin in Cursor, which is now called Grok Build. One install adds the MCP server, the skills and the subagents.
 
 ## What you get
 
 - The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks (which automatically check saved playbooks against their original sources using your AI's own quota), project memory and teardown plans.
 - The Quiet Winners skills, which tell your agent how to research sites, pick playbooks that fit your product, save new ones and check them against their original sources, and write reports.
-- Four slash commands: qw-teardown, qw-site, qw-board and qw-playbook.
 - The research, writing, and playbook-review subagents the teardown and playbook skills hand work to.
 
 ## Install
@@ -81,7 +80,7 @@ To check it, ask your agent: "Run a quick Quiet Winners teardown of example.com.
 ## Good to know
 
 - Cursor is now called Grok Build. The plugin files, the marketplace and the install links still use the Cursor name.
-- Plugin commands appear while Settings > Agents > Third-Party Imports > Include Third-Party Plugins, Skills, and Other Configs is on, which is the default.
+- Plugin skills appear while Settings > Agents > Third-Party Imports > Include Third-Party Plugins, Skills, and Other Configs is on, which is the default.
 - A marketplace imported from GitHub may not pick up new versions yet; the cloned copy updates with git pull.
 - Cloud Agents keep their own MCP sign-ins, separate from the ones on your machine.
 

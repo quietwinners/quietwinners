@@ -29,9 +29,8 @@ Thanks for your interest in contributing to Quiet Winners.
 - `plugin/skills/qw-save-playbook/`: the skill and rubric (`references/playbook-rubric.md`) for distilling, cross-verifying, forking, evolving, and auditing structured playbooks.
 - `plugin/skills/qw-{idea-positioning,mvp-ai-products,acquire-users,pricing-conversion,analytics-experiments,ops-compliance,founder-advisor}/`: seven topic-routed advisor skills generated from `skill-sources/` that share one full-library playbook retrieval and product-fit method (`references/project-fit.md`, `references/plans.md`).
 - `plugin/agents/`: the research and writing subagents for Claude Code. Each one's tools match the brief it follows.
-- `plugin/commands/`: the Claude Code commands `qw-teardown`, `qw-site`, `qw-board` and `qw-playbook`.
 - `plugin/.claude-plugin/`, `plugin/.cursor-plugin/` and `plugin/.mcp.json`: the plugin manifests, the icon and the MCP server address.
-- `.claude-plugin/` and `.cursor-plugin/`: the repository is its own marketplace, and these point it to `plugin/`. `.cursor-plugin/plugin.json` is for people who clone the repository into Cursor's folder for local plugins, where Cursor reads the manifest at the root of the clone: it says what the one in `plugin/` says, plus where the skills, subagents and commands are.
+- `.claude-plugin/` and `.cursor-plugin/`: the repository is its own marketplace, and these point it to `plugin/`. `.cursor-plugin/plugin.json` is for people who clone the repository into Cursor's folder for local plugins, where Cursor reads the manifest at the root of the clone: it says what the one in `plugin/` says, plus where the skills and subagents are.
 - `.claude/CLAUDE.md`: points Claude Code to `AGENTS.md`.
 - `evals/`: requests to try the plugin on with `claude plugin eval`, against a mocked server. See [evals/README.md](evals/README.md).
 - `install/`: install guides generated from `install/hosts.json` by `npm run build`.
@@ -48,7 +47,7 @@ Thanks for your interest in contributing to Quiet Winners.
 - `scripts/build-skills.mjs`: builds the seven shared advisor skills in `plugin/skills/` from `skill-sources/`.
 - `scripts/build-agents.mjs`: builds the body of `plugin/agents/playbook-reviewer.md` from the reviewer brief, which is the one to edit.
 - `scripts/build-evals.mjs`: builds the tool list of the mocked server in `evals/` from the contract, and checks the mocks and the graders against it.
-- `scripts/check-skills.mjs`: checks the skills, subagents, commands and manifests against the contract: tool names, links, the size of each `SKILL.md`, the contents of long reference files, the tools each subagent may use, and a method section for every question. It also checks that the plugin is whole in `plugin/`, with nothing else in there.
+- `scripts/check-skills.mjs`: checks the skills, subagents and manifests against the contract: tool names, links, the size of each `SKILL.md`, the contents of long reference files, the tools each subagent may use, and a method section for every question. It also checks that the plugin is whole in `plugin/`, with nothing else in there.
 - `scripts/check-examples.mjs`: validates sample teardowns in `examples/` against the contract and the checks the server runs on a draft (skipped while `examples/` is empty).
 - `scripts/check-english.mjs`: fails if any file outside the UI locale directories (`packages/renderer/src/locales/<locale>.ts` and `<locale>-report.ts`, `packages/web/src/locales/<locale>.ts`) and translated `README.<locale>.md` files contains non-English text.
 - `scripts/check-package.mjs`: packs the npm package the way `npm publish` would, installs it into a temporary project, and checks that it carries the contract files (along with `package.json`, `README.md`, and `LICENSE`) and nothing else, each importable at its path in this repository.

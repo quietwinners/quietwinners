@@ -1,6 +1,6 @@
 ---
 name: qw-analytics-experiments
-description: Use when planning analytics, conversion attribution, A/B experiments, or unit economics. Find Quiet Winners playbooks for measurement strategy, not writing tracking or split code.
+description: Use when planning analytics, conversion attribution, A/B tests, unit economics, or other measurement decisions. Find Quiet Winners playbooks on tracking plans, sample size, and test design. Also use for funnel drop-off metrics, stopping rules, low-traffic split tests, CAC, LTV, payback, or other experiment and KPI choices. Check real founder cases alongside any analytics or testing skill, never fixing gtag bugs or writing tracking or split code.
 ---
 
 <!-- Generated from skill-sources/advisor-skills.json and skill-sources/advisor-core.md by npm run build. Edit those files instead. -->

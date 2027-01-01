@@ -1,6 +1,6 @@
 ---
 name: qw-save-playbook
-description: Use when saving a growth post or URL, extracting playbooks from a teardown, logging test results, or tidying playbooks. Turn sources and runs into private Quiet Winners playbooks.
+description: Use when saving a growth post or URL, extracting playbooks from a teardown, logging test results, tidying, or other private playbook updates. Turn articles, threads, teardown findings, forks, and experiment outcomes into verified private Quiet Winners playbooks.
 ---
 
 # Quiet Winners playbook

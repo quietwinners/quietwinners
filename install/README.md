@@ -8,11 +8,11 @@ Quiet Winners works in any agent that can connect to a remote MCP server. The se
 
 | Agent | What you get |
 | --- | --- |
-| [Claude Code](claude-code.md) | tools, skills, commands, subagents |
+| [Claude Code](claude-code.md) | tools, skills, subagents |
 | [Codex](codex.md) | tools, skills |
-| [Cursor (now Grok Build)](cursor.md) | tools, skills, commands, subagents |
-| [Claude on the web, desktop and mobile](claude-apps.md) | tools, skills, commands |
-| [Antigravity](antigravity.md) | tools, skills, commands |
+| [Cursor (now Grok Build)](cursor.md) | tools, skills, subagents |
+| [Claude on the web, desktop and mobile](claude-apps.md) | tools, skills |
+| [Antigravity](antigravity.md) | tools, skills |
 | [VS Code with GitHub Copilot](vs-code.md) | tools, skills |
 
 ## Skills and MCP settings

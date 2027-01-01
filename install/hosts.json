@@ -16,13 +16,11 @@
     "parts": {
       "tools": "The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks (which automatically check saved playbooks against their original sources using your AI's own quota), project memory and teardown plans.",
       "skills": "The Quiet Winners skills, which tell your agent how to research sites, pick playbooks that fit your product, save new ones and check them against their original sources, and write reports.",
-      "commands": "Four slash commands: qw-teardown, qw-site, qw-board and qw-playbook.",
       "subagents": "The research, writing, and playbook-review subagents the teardown and playbook skills hand work to."
     },
     "short": {
       "tools": "tools",
       "skills": "skills",
-      "commands": "commands",
       "subagents": "subagents"
     },
     "requirements": "Before you start",
@@ -47,11 +45,10 @@
       "id": "claude-code",
       "name": "Claude Code",
       "tier": 1,
-      "summary": "Install the Quiet Winners plugin. One install adds the MCP server, the skills, the slash commands and the subagents.",
+      "summary": "Install the Quiet Winners plugin. One install adds the MCP server, the skills and the subagents.",
       "gets": [
         "tools",
         "skills",
-        "commands",
         "subagents"
       ],
       "requirements": [
@@ -165,7 +162,6 @@
         }
       ],
       "notes": [
-        "Plugin commands carry the plugin name: /{{plugin}}:qw-teardown, /{{plugin}}:qw-site, /{{plugin}}:qw-board and /{{plugin}}:qw-playbook.",
         "Install either the plugin or the MCP server on its own, not both, so the tools are listed once.",
         "If you copy the subagents manually alongside a standalone MCP server install, keep the server name {{server_name}} so their tool allowlist matches (connectors added via claude.ai use mcp__claude_ai_<name>__* prefixes and are not covered by the standalone allowlist)."
       ],
@@ -304,11 +300,10 @@
       "id": "cursor",
       "name": "Cursor (now Grok Build)",
       "tier": 1,
-      "summary": "Install the Quiet Winners plugin in Cursor, which is now called Grok Build. One install adds the MCP server, the skills, the slash commands and the subagents.",
+      "summary": "Install the Quiet Winners plugin in Cursor, which is now called Grok Build. One install adds the MCP server, the skills and the subagents.",
       "gets": [
         "tools",
         "skills",
-        "commands",
         "subagents"
       ],
       "install": [
@@ -390,7 +385,7 @@
       ],
       "notes": [
         "Cursor is now called Grok Build. The plugin files, the marketplace and the install links still use the Cursor name.",
-        "Plugin commands appear while Settings > Agents > Third-Party Imports > Include Third-Party Plugins, Skills, and Other Configs is on, which is the default.",
+        "Plugin skills appear while Settings > Agents > Third-Party Imports > Include Third-Party Plugins, Skills, and Other Configs is on, which is the default.",
         "A marketplace imported from GitHub may not pick up new versions yet; the cloned copy updates with git pull.",
         "Cloud Agents keep their own MCP sign-ins, separate from the ones on your machine."
       ],
@@ -412,8 +407,7 @@
       "summary": "Add the Quiet Winners marketplace to Claude to get the skills and the tools in chat, or add the MCP server as a custom connector to get the tools only.",
       "gets": [
         "tools",
-        "skills",
-        "commands"
+        "skills"
       ],
       "install": [
         {
@@ -717,11 +711,10 @@
       "id": "antigravity",
       "name": "Antigravity",
       "tier": 1,
-      "summary": "Install the Quiet Winners plugin in Antigravity. One command adds the MCP server, the skills and the commands, and shares them across the App, the CLI, the IDE and the editor extensions.",
+      "summary": "Install the Quiet Winners plugin in Antigravity. One command adds the MCP server and the skills, and shares them across the App, the CLI, the IDE and the editor extensions.",
       "gets": [
         "tools",
-        "skills",
-        "commands"
+        "skills"
       ],
       "install": [
         {

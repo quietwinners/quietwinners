@@ -44,7 +44,7 @@ const SERVER_PREFIX = 'mcp__quietwinners__';
 test('the repository as committed passes', () => {
   const r = check(copy());
   assert.equal(r.status, 0, r.out);
-  assert.match(r.out, /Skill check passed: 10 skills, 3 agents, 4 commands\./);
+  assert.match(r.out, /Skill check passed: 10 skills, 3 agents\./);
 });
 
 for (const [name, mutate, pattern] of [
@@ -57,7 +57,7 @@ for (const [name, mutate, pattern] of [
   ['a description with an unquoted hash comment', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace(/^description: .*$/m, 'description: Use when ranking #1 on a leaderboard.')), /contains an unquoted "#" comment marker/],
   ['a description with an unescaped inner double quote', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace(/^description: .*$/m, 'description: "Use when "tearing" down a site."')), /has an unescaped quote inside double quotes/],
   ['a description starting with a YAML indicator', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace(/^description: .*$/m, 'description: [Use when tearing down a site]')), /starts with a YAML indicator character/],
-  ['a description over 190 characters', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace(/^description: .*$/m, `description: Use when ${'x'.repeat(185)}`)), /over the limit of 190/],
+  ['a description over 450 characters', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace(/^description: .*$/m, `description: Use when ${'x'.repeat(445)}`)), /over the limit of 450/],
   ['a description that does not say when to use the skill first', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace(/^description: .*$/m, 'description: Tear down a website. Use when a user asks for it.')), /start the description with "Use when/],
   ['a main file over 5,000 tokens', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => `${s}\n${'word '.repeat(4000)}\n`), /over the limit of 5000/],
   ['a link to a file that does not exist', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => `${s}\nSee [notes](references/notes.md).\n`), /links to plugin\/skills\/qw-website-teardown\/references\/notes\.md, which does not exist/],
@@ -80,7 +80,7 @@ for (const [name, mutate, pattern] of [
   ['a missing pointer to the rules', (d) => rmSync(join(d, '.claude'), { recursive: true }), /\.claude\/CLAUDE\.md: must import the rules/],
   ['a tool that does not exist', (d) => edit(d, 'plugin/skills/qw-rising-sites/SKILL.md', (s) => `${s}\nCall \`get_site_data\`.\n`), /"get_site_data" is not a tool/],
   ['an unknown qw skill name in a skill file', (d) => edit(d, 'plugin/skills/qw-rising-sites/SKILL.md', (s) => `${s}\nHand off to \`qw-nonexistent\`.\n`), /"qw-nonexistent" is not a skill/],
-  ['an old quietwinners skill name in a command file', (d) => edit(d, 'plugin/commands/qw-board.md', (s) => `${s}\nUse \`quietwinners-board\`.\n`), /"quietwinners-board" is not a skill/],
+  ['an old quietwinners skill name in a skill file', (d) => edit(d, 'plugin/skills/qw-rising-sites/SKILL.md', (s) => `${s}\nUse \`quietwinners-board\`.\n`), /"quietwinners-board" is not a skill/],
   ['a research agent with a tool its brief forbids (plugin prefix)', (d) => edit(d, 'plugin/agents/researcher.md', (s) => s.replace('tools: Read,', `tools: Read, ${PREFIX}save_teardown_report,`)), /forbids save_teardown_report, but the agent's tools include it/],
   ['a research agent with a tool its brief forbids (standalone prefix)', (d) => edit(d, 'plugin/agents/researcher.md', (s) => s.replace('tools: Read,', `tools: Read, ${SERVER_PREFIX}save_teardown_report,`)), /forbids save_teardown_report, but the agent's tools include it/],
   ['a research agent missing a plugin-prefixed tool its brief allows', (d) => edit(d, 'plugin/agents/researcher.md', (s) => s.replace(`, ${PREFIX}record_findings`, '')), /allows record_findings, but the agent's tools leave out mcp__plugin_quietwinners_quietwinners__record_findings/],
@@ -88,8 +88,7 @@ for (const [name, mutate, pattern] of [
   ['a playbook-reviewer agent with a tool its brief forbids', (d) => edit(d, 'plugin/agents/playbook-reviewer.md', (s) => s.replace(`${PREFIX}verify_my_playbook`, `${PREFIX}verify_my_playbook, ${PREFIX}save_my_playbook`)), /forbids save_my_playbook, but the agent's tools include it/],
   ['a playbook-reviewer agent missing verify_my_playbook', (d) => edit(d, 'plugin/agents/playbook-reviewer.md', (s) => s.replace(`, ${SERVER_PREFIX}verify_my_playbook`, '')), /allows verify_my_playbook, but the agent's tools leave out mcp__quietwinners__verify_my_playbook/],
   ['an agent tool with an unknown MCP prefix', (d) => edit(d, 'plugin/agents/writer.md', (s) => s.replace(`${PREFIX}save_teardown_report`, 'mcp__other__save_teardown_report')), /"mcp__other__save_teardown_report" is not a known tool/],
-  ['a missing command', (d) => rmSync(join(d, 'plugin', 'commands', 'qw-site.md')), /plugin\/commands\/qw-site\.md: missing/],
-  ['a missing playbook command', (d) => rmSync(join(d, 'plugin', 'commands', 'qw-playbook.md')), /plugin\/commands\/qw-playbook\.md: missing/],
+  ['a stray commands folder inside the plugin', (d) => { cpSync(join(d, 'plugin/agents'), join(d, 'plugin/commands'), { recursive: true }); }, /plugin\/commands: not a part of the plugin/],
   ['an MCP address that differs from the contract', (d) => editJson(d, 'plugin/.mcp.json', (m) => { m.mcpServers.quietwinners.url = 'https://example.com/mcp'; }), /plugin\/\.mcp\.json: url must be/],
   ['a marketplace that points at the whole repository', (d) => editJson(d, '.claude-plugin/marketplace.json', (m) => { m.plugins[0].source = './'; }), /the plugin source must be "\.\/plugin"/],
   ['a Cursor marketplace that points at the whole repository', (d) => editJson(d, '.cursor-plugin/marketplace.json', (m) => { m.plugins[0].source = './'; }), /the plugin source must be "plugin"/],
@@ -227,7 +226,7 @@ test('a long file passes with its sections in its contents, and code that looks 
 test('--strict fails while placeholders are left, and passes once they are filled', () => {
   const dir = copy();
   // Leave one placeholder whatever the state of the repository, so the first half tests something.
-  edit(dir, 'plugin/commands/qw-site.md', (s) => `${s}\nTODO: one more line.\n`);
+  edit(dir, 'plugin/agents/writer.md', (s) => `${s}\nTODO: one more line.\n`);
   const before = check(dir, '--strict');
   assert.equal(before.status, 1);
   assert.match(before.out, /placeholder\(s\) left/);
@@ -241,7 +240,7 @@ test('--strict fails while placeholders are left, and passes once they are fille
   }
   for (const [path, lines] of files) write(dir, `${TEARDOWN}/${path}`, lines.join('\n'));
   const fill = (s) => s.replace(/\bTODO\b[^\n]*/g, 'Written.');
-  for (const path of [`${TEARDOWN}/SKILL.md`, 'plugin/skills/qw-rising-sites/SKILL.md', 'plugin/skills/qw-rising-sites/references/projects.md', 'plugin/skills/qw-save-playbook/SKILL.md', 'plugin/skills/qw-save-playbook/references/playbook-rubric.md', `${TEARDOWN}/references/worker-brief.md`, `${TEARDOWN}/references/writer-brief.md`, `${TEARDOWN}/references/writing.md`, 'plugin/agents/researcher.md', 'plugin/agents/writer.md', 'plugin/commands/qw-board.md', 'plugin/commands/qw-playbook.md', 'plugin/commands/qw-site.md', 'plugin/commands/qw-teardown.md']) {
+  for (const path of [`${TEARDOWN}/SKILL.md`, 'plugin/skills/qw-rising-sites/SKILL.md', 'plugin/skills/qw-rising-sites/references/projects.md', 'plugin/skills/qw-save-playbook/SKILL.md', 'plugin/skills/qw-save-playbook/references/playbook-rubric.md', `${TEARDOWN}/references/worker-brief.md`, `${TEARDOWN}/references/writer-brief.md`, `${TEARDOWN}/references/writing.md`, 'plugin/agents/researcher.md', 'plugin/agents/writer.md']) {
     edit(dir, path, fill);
   }
   for (const path of MANIFESTS) editJson(dir, path, (m) => { m.description = 'Written.'; });
@@ -261,21 +260,21 @@ test('a released plugin version cannot carry other skills, and the versions agre
   git('init', '--quiet');
   git('add', '-A');
   git('commit', '--quiet', '-m', 'one', '--no-verify');
-  edit(dir, 'plugin/commands/qw-site.md', (s) => `${s}\nSay hello.\n`);
+  edit(dir, 'plugin/agents/writer.md', (s) => `${s}\nSay hello.\n`);
   assert.equal(check(dir).status, 0, 'a version that is not out yet may change');
   // Without a tag, the version on the default branch of the remote is the one people have: a reminder, not a refusal
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
   const reminded = check(dir);
   assert.equal(reminded.status, 0, reminded.out);
-  assert.match(reminded.out, /warning: .*1 file\(s\) differ from version [\d.]+ on origin\/main \(plugin\/commands\/qw-site\.md\); raise the version/);
-  git('checkout', '--quiet', '--', 'plugin/commands');
+  assert.match(reminded.out, /warning: .*1 file\(s\) differ from version [\d.]+ on origin\/main \(plugin\/agents\/writer\.md\); raise the version/);
+  git('checkout', '--quiet', '--', 'plugin/agents');
   assert.doesNotMatch(check(dir).out, /on origin\/main/);
   git('tag', `plugin-v${version}`);
   assert.equal(check(dir).status, 0);
-  edit(dir, 'plugin/commands/qw-site.md', (s) => `${s}\nSay hello.\n`);
+  edit(dir, 'plugin/agents/writer.md', (s) => `${s}\nSay hello.\n`);
   const refused = check(dir);
   assert.equal(refused.status, 1);
-  assert.match(refused.out, /1 file\(s\) changed since plugin-v[\d.]+ \(plugin\/commands\/qw-site\.md\); raise the version/);
+  assert.match(refused.out, /1 file\(s\) changed since plugin-v[\d.]+ \(plugin\/agents\/writer\.md\); raise the version/);
   const next = version.replace(/\d+$/, (n) => String(Number(n) + 1));
   for (const path of MANIFESTS) editJson(dir, path, (m) => { m.version = next; });
   assert.match(check(dir).out, new RegExp(`skill_version must be the plugin version ${next}`));

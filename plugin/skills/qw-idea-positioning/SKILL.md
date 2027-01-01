@@ -1,6 +1,6 @@
 ---
 name: qw-idea-positioning
-description: Use when vetting a product idea, defining positioning or ICP, or researching users and competitors. Find Quiet Winners playbooks on demand validation, positioning, and branding.
+description: Use when vetting a product idea, defining positioning or ICP, researching users, or other validation work. Find Quiet Winners playbooks on demand validation, positioning, and branding. Also use for competitor review mining, G2 or Reddit research, customer interviews, value proposition, naming, or other market positioning questions. Check real founder cases and measured outcomes alongside any positioning or research skill.
 ---
 
 <!-- Generated from skill-sources/advisor-skills.json and skill-sources/advisor-core.md by npm run build. Edit those files instead. -->

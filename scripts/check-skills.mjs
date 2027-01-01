@@ -5,7 +5,7 @@
 // - every reference file is linked from its SKILL.md itself, and one over 100 lines opens with a
 //   table of contents that names its sections;
 // - every unit in the registry has its method file, with a section for each of its questions;
-// - tool names mentioned in skills, briefs, agents and commands exist;
+// - tool names mentioned in skills, briefs and agents exist;
 // - each subagent's tool list matches its brief: the tools the brief allows are there and the
 //   tools it forbids are not;
 // - the plugin manifests agree with each other and point at the server in tools/index.json;
@@ -26,7 +26,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const STRICT = process.argv.includes('--strict');
 const LIST_MISSING = process.argv.includes('--missing');
 
-const LIMITS = { skillTokens: 5000, skillTokensWarn: 4500, description: 190, linesWithoutContents: 100 };
+const LIMITS = { skillTokens: 5000, skillTokensWarn: 4500, description: 450, linesWithoutContents: 100 };
 // Reference files have soft targets: going over only warns. Every research subagent reads the files
 // it is given in full, so growth costs the user's quota on every teardown.
 const REFERENCE_TARGETS = {
@@ -54,7 +54,6 @@ const REQUIRED_SKILLS = [
   'qw-ops-compliance',
   'qw-founder-advisor',
 ];
-const COMMANDS = ['qw-board', 'qw-playbook', 'qw-site', 'qw-teardown'];
 const AGENT_BRIEFS = {
   researcher: `${TEARDOWN}/references/worker-brief.md`,
   writer: `${TEARDOWN}/references/writer-brief.md`,
@@ -341,7 +340,7 @@ for (const [file, ids] of questionsByFile) {
   }
 }
 
-// ---------------------------------------------------------------- agents and commands
+// ---------------------------------------------------------------- agents
 
 for (const [name, brief] of Object.entries(AGENT_BRIEFS)) {
   const file = `plugin/agents/${name}.md`;
@@ -386,19 +385,6 @@ for (const [name, brief] of Object.entries(AGENT_BRIEFS)) {
   for (const t of forbidden) {
     if (pluginMcp.has(t) || serverMcp.has(t)) fail(`${file}: ${brief} forbids ${t}, but the agent's tools include it`);
   }
-}
-for (const name of COMMANDS) {
-  const file = `plugin/commands/${name}.md`;
-  if (!exists(file)) {
-    fail(`${file}: missing`);
-    continue;
-  }
-  const text = read(file);
-  notePlaceholders(file, text);
-  checkToolNames(file, text);
-  checkSkillNames(file, text, KNOWN_SKILLS);
-  const fm = frontmatter(text, file);
-  if (!fm.description) fail(`${file}: front matter needs a description`);
 }
 
 // ---------------------------------------------------------------- plugin manifests
@@ -495,7 +481,7 @@ if (cursorMarket) {
 // In Cursor people clone the whole repository into the folder for local plugins, and Cursor reads the
 // manifest at the root of the clone. So the one of the plugin is there too, plus where its parts are.
 const cloned = json('.cursor-plugin/plugin.json');
-const PARTS_FROM_ROOT = { skills: './plugin/skills/', agents: './plugin/agents/', commands: './plugin/commands/' };
+const PARTS_FROM_ROOT = { skills: './plugin/skills/', agents: './plugin/agents/' };
 if (cursor && cloned && !isDeepStrictEqual(cloned, { ...cursor, ...PARTS_FROM_ROOT })) {
   fail(`.cursor-plugin/plugin.json: must say what plugin/.cursor-plugin/plugin.json says, plus ${JSON.stringify(PARTS_FROM_ROOT)}`);
 }
@@ -505,12 +491,12 @@ if (!/^https:\/\//.test(index.server?.url ?? '')) fail('tools/index.json: server
 
 // Installing the plugin copies all of plugin/ and nothing else. What is missing there reaches nobody, and
 // what does not belong there reaches everybody: with a lockfile in it, Claude Code would install packages.
-const PLUGIN_PARTS = ['.claude-plugin', '.cursor-plugin', '.mcp.json', 'LICENSE', 'README.md', 'agents', 'commands', 'skills'];
+const PLUGIN_PARTS = ['.claude-plugin', '.cursor-plugin', '.mcp.json', 'LICENSE', 'README.md', 'agents', 'skills'];
 for (const name of ['README.md', 'LICENSE']) if (!exists(`plugin/${name}`)) fail(`plugin/${name}: missing`);
 for (const name of exists('plugin') ? readdirSync(join(ROOT, 'plugin')) : []) {
   if (!PLUGIN_PARTS.includes(name) && name !== '.DS_Store') fail(`plugin/${name}: not a part of the plugin, so it stays out of the folder people install`);
 }
-for (const part of ['skills', 'agents', 'commands', '.mcp.json', '.claude-plugin/plugin.json']) {
+for (const part of ['skills', 'agents', '.mcp.json', '.claude-plugin/plugin.json']) {
   if (exists(part) && (statSync(join(ROOT, part)).isFile() || walk(part).length)) fail(`${part}: belongs in plugin/, the one folder people install`);
 }
 if (exists('plugin/LICENSE') && read('plugin/LICENSE') !== read('LICENSE')) fail('plugin/LICENSE: must be a copy of LICENSE');
@@ -532,4 +518,4 @@ if (errors.length) {
   console.error(`Skill check failed: ${errors.length} problem(s).`);
   process.exit(1);
 }
-console.log(`Skill check passed: ${skillDirs.length} skills, ${Object.keys(AGENT_BRIEFS).length} agents, ${COMMANDS.length} commands.`);
+console.log(`Skill check passed: ${skillDirs.length} skills, ${Object.keys(AGENT_BRIEFS).length} agents.`);

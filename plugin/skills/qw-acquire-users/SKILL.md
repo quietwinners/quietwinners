@@ -1,6 +1,6 @@
 ---
 name: qw-acquire-users
-description: Use when growing on X, Reddit, SEO, AI search, content, cold email, ads, or a Product Hunt launch. Find Quiet Winners playbooks on what founders tried to get traffic and users.
+description: Use when growing on X, Reddit, SEO, AI search, ads, cold email, launches, or other acquisition channels. Find Quiet Winners playbooks on what founders tried to get traffic and users. Also use for GEO, ChatGPT or Perplexity citations, programmatic SEO, Google or Meta ads, ROAS, PR, affiliates, referrals, content, or other growth channels. Check real founder cases and measured outcomes alongside any marketing skill.
 ---
 
 <!-- Generated from skill-sources/advisor-skills.json and skill-sources/advisor-core.md by npm run build. Edit those files instead. -->
