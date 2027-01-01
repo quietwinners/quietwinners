@@ -61,8 +61,13 @@ Start a new Kimi Code session, run this and sign in in your browser:
 Update the skills:
 
 ```bash
-npx skills remove --global quietwinners/quietwinners
 npx skills add quietwinners/quietwinners -g -a kimi-code-cli
+```
+
+If you upgraded from the old quietwinners-* skill names, remove them:
+
+```bash
+npx skills remove --global quietwinners-teardown quietwinners-board quietwinners-playbook quietwinners-advisor -a kimi-code-cli
 ```
 
 ## Remove
@@ -70,7 +75,7 @@ npx skills add quietwinners/quietwinners -g -a kimi-code-cli
 Delete the quietwinners entry from ~/.kimi-code/mcp.json, then remove the skills:
 
 ```bash
-npx skills remove --global quietwinners/quietwinners
+npx skills remove --global qw-website-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-founder-advisor
 ```
 
 ## Check that it works

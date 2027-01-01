@@ -533,8 +533,14 @@
           "text": "Update the skills:",
           "lang": "bash",
           "code": [
-            "npx skills remove --global {{repo}}",
             "npx skills add {{repo}} -g"
+          ]
+        },
+        {
+          "text": "If you upgraded from the old quietwinners-* skill names, remove them:",
+          "lang": "bash",
+          "code": [
+            "npx skills remove --global quietwinners-teardown quietwinners-board quietwinners-playbook quietwinners-advisor"
           ]
         }
       ],
@@ -544,7 +550,7 @@
           "lang": "bash",
           "code": [
             "openclaw mcp logout {{server_name}}",
-            "npx skills remove --global {{repo}}"
+            "npx skills remove --global qw-website-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-founder-advisor"
           ]
         }
       ],
@@ -954,8 +960,14 @@
           "text": "Update the skills:",
           "lang": "bash",
           "code": [
-            "npx skills remove --global {{repo}}",
             "npx skills add {{repo}} -g -a kimi-code-cli"
+          ]
+        },
+        {
+          "text": "If you upgraded from the old quietwinners-* skill names, remove them:",
+          "lang": "bash",
+          "code": [
+            "npx skills remove --global quietwinners-teardown quietwinners-board quietwinners-playbook quietwinners-advisor -a kimi-code-cli"
           ]
         }
       ],
@@ -964,7 +976,7 @@
           "text": "Delete the {{server_name}} entry from ~/.kimi-code/mcp.json, then remove the skills:",
           "lang": "bash",
           "code": [
-            "npx skills remove --global {{repo}}"
+            "npx skills remove --global qw-website-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-founder-advisor"
           ]
         }
       ],
@@ -1056,8 +1068,14 @@
           "text": "Update the skills:",
           "lang": "bash",
           "code": [
-            "npx skills remove --global {{repo}}",
             "npx skills add {{repo}} -g -a opencode"
+          ]
+        },
+        {
+          "text": "If you upgraded from the old quietwinners-* skill names, remove them:",
+          "lang": "bash",
+          "code": [
+            "npx skills remove --global quietwinners-teardown quietwinners-board quietwinners-playbook quietwinners-advisor -a opencode"
           ]
         }
       ],
@@ -1067,7 +1085,7 @@
           "lang": "bash",
           "code": [
             "opencode mcp logout {{server_name}}",
-            "npx skills remove --global {{repo}}"
+            "npx skills remove --global qw-website-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-founder-advisor"
           ]
         }
       ],
@@ -1141,8 +1159,14 @@
           "text": "Update the skills:",
           "lang": "bash",
           "code": [
-            "npx skills remove --global {{repo}}",
             "npx skills add {{repo}} -g -a gemini-cli"
+          ]
+        },
+        {
+          "text": "If you upgraded from the old quietwinners-* skill names, remove them:",
+          "lang": "bash",
+          "code": [
+            "npx skills remove --global quietwinners-teardown quietwinners-board quietwinners-playbook quietwinners-advisor -a gemini-cli"
           ]
         }
       ],
@@ -1151,7 +1175,7 @@
           "text": "Delete the {{server_name}} entry from ~/.gemini/settings.json, then remove the skills:",
           "lang": "bash",
           "code": [
-            "npx skills remove --global {{repo}}"
+            "npx skills remove --global qw-website-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-founder-advisor"
           ]
         }
       ],
@@ -1416,8 +1440,14 @@
           "text": "Update the skills:",
           "lang": "bash",
           "code": [
-            "npx skills remove {{repo}}",
             "npx skills add {{repo}}"
+          ]
+        },
+        {
+          "text": "If you upgraded from the old quietwinners-* skill names, remove them:",
+          "lang": "bash",
+          "code": [
+            "npx skills remove quietwinners-teardown quietwinners-board quietwinners-playbook quietwinners-advisor"
           ]
         }
       ],
@@ -1426,7 +1456,7 @@
           "text": "Remove the skills, then remove the server from your agent's settings:",
           "lang": "bash",
           "code": [
-            "npx skills remove {{repo}}"
+            "npx skills remove qw-website-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-founder-advisor"
           ]
         }
       ],

@@ -56,8 +56,13 @@ opencode mcp auth quietwinners
 Update the skills:
 
 ```bash
-npx skills remove --global quietwinners/quietwinners
 npx skills add quietwinners/quietwinners -g -a opencode
+```
+
+If you upgraded from the old quietwinners-* skill names, remove them:
+
+```bash
+npx skills remove --global quietwinners-teardown quietwinners-board quietwinners-playbook quietwinners-advisor -a opencode
 ```
 
 ## Remove
@@ -66,7 +71,7 @@ Sign out, delete the quietwinners entry from opencode.json, then remove the skil
 
 ```bash
 opencode mcp logout quietwinners
-npx skills remove --global quietwinners/quietwinners
+npx skills remove --global qw-website-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-founder-advisor
 ```
 
 ## Check that it works

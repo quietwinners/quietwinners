@@ -68,8 +68,13 @@ openclaw mcp login quietwinners
 Update the skills:
 
 ```bash
-npx skills remove --global quietwinners/quietwinners
 npx skills add quietwinners/quietwinners -g
+```
+
+If you upgraded from the old quietwinners-* skill names, remove them:
+
+```bash
+npx skills remove --global quietwinners-teardown quietwinners-board quietwinners-playbook quietwinners-advisor
 ```
 
 ## Remove
@@ -78,7 +83,7 @@ Sign out, remove the quietwinners entry from openclaw.json (or Settings > MCP in
 
 ```bash
 openclaw mcp logout quietwinners
-npx skills remove --global quietwinners/quietwinners
+npx skills remove --global qw-website-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-founder-advisor
 ```
 
 ## Check that it works

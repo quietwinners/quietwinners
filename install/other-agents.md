@@ -41,8 +41,13 @@ Sign in with your client's built-in sign-in tool, its CLI login command, or its 
 Update the skills:
 
 ```bash
-npx skills remove quietwinners/quietwinners
 npx skills add quietwinners/quietwinners
+```
+
+If you upgraded from the old quietwinners-* skill names, remove them:
+
+```bash
+npx skills remove quietwinners-teardown quietwinners-board quietwinners-playbook quietwinners-advisor
 ```
 
 ## Remove
@@ -50,7 +55,7 @@ npx skills add quietwinners/quietwinners
 Remove the skills, then remove the server from your agent's settings:
 
 ```bash
-npx skills remove quietwinners/quietwinners
+npx skills remove qw-website-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-founder-advisor
 ```
 
 ## Check that it works
