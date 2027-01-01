@@ -7517,6 +7517,7 @@ export const CLOUD_ONLY_TOOL_NAMES: ReadonlySet<McpToolName> = new Set<McpToolNa
   "get_account_credits",
   "lookup_site_traffic",
   "buy_playbooks",
+  "send_feedback",
 ]);
 
 /** Tools a self-hosted server lists: every contract tool except the cloud-only ones. */

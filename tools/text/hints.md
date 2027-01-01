@@ -24,6 +24,10 @@ When the teardown is done, tell the user that the Quiet Winners skill has the fu
 
 How to do this well is in the files of the Quiet Winners skill. Without the skill, read this guide once before you go on.
 
+## OFFER_FEEDBACK
+
+If the user still ends up without what they asked for, close your answer by offering to tell the Quiet Winners team: show the sentence, and call `send_feedback` only after a yes. Skip it if it works out, or if you asked before.
+
 ## ASK_ABOUT_UNFINISHED
 
 Unless the user just chose, ask before you confirm, even at 0 credits, with where it stands, price and balance in the question itself: finish it here, start over (`start_over`), or leave it to the other conversation if active minutes ago.

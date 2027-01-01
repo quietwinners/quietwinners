@@ -247,7 +247,7 @@ test('save_teardown_report returns spent_credits, and the registry has no learn-
   const contract = json(join(ROOT, 'contract', 'tools.json'));
   assert.equal(contract.interface_version, '1.0.0');
   assert.equal(contract.registry_version, '1.0.0');
-  assert.equal(contract.tools.length, 25);
+  assert.equal(contract.tools.length, 26);
 
   const tools = builtTools();
   const savedSchema = tools.save_teardown_report.outputSchema.oneOf.find((v) => v.properties?.status?.const === 'saved');
@@ -314,7 +314,7 @@ test('creating, updating and verifying a private playbook are tools of their own
   const contract = json(join(ROOT, 'contract', 'tools.json'));
   assert.equal(contract.interface_version, '1.0.0');
   assert.equal(contract.registry_version, '1.0.0');
-  assert.equal(contract.tools.length, 25);
+  assert.equal(contract.tools.length, 26);
 
   const tools = builtTools();
   const byName = Object.fromEntries(contract.tools.map((t) => [t.definition.name, t]));
@@ -322,14 +322,14 @@ test('creating, updating and verifying a private playbook are tools of their own
   // Self-hosted servers get their own instructions that leave out the cloud-only tools
   const local = contract.server.local_instructions;
   assert.ok(typeof local === 'string' && local.length > 200, 'server.local_instructions must be written');
-  for (const cloudOnly of ['search_leaderboard', 'get_teardown_report', 'buy_teardown_report', 'get_account_credits', 'lookup_site_traffic', 'buy_playbooks']) {
+  for (const cloudOnly of ['search_leaderboard', 'get_teardown_report', 'buy_teardown_report', 'get_account_credits', 'lookup_site_traffic', 'buy_playbooks', 'send_feedback']) {
     assert.ok(!local.includes(`\`${cloudOnly}\``), `local instructions must not name ${cloudOnly}`);
   }
   assert.ok(!/quietwinners login/.test(JSON.stringify(contract)), 'the contract must not tell anyone to run quietwinners login');
 
   // Self-hosted wording: tools and next steps it offers have local text that never sends
   // the AI to a cloud-only tool, and failed automatic sources say why in the finished task
-  const cloudOnlyNames = ['search_leaderboard', 'get_teardown_report', 'buy_teardown_report', 'get_account_credits', 'lookup_site_traffic', 'buy_playbooks'];
+  const cloudOnlyNames = ['search_leaderboard', 'get_teardown_report', 'buy_teardown_report', 'get_account_credits', 'lookup_site_traffic', 'buy_playbooks', 'send_feedback'];
   const withLocal = contract.tools.filter((t) => t.contract.local_description).map((t) => t.definition.name).sort();
   assert.deepEqual(withLocal, ['confirm_teardown_plan', 'get_my_playbooks', 'get_my_projects', 'get_playbook', 'get_site_research', 'get_task_result', 'plan_teardown', 'prepare_evidence_upload', 'query_data_source', 'query_site_data', 'record_findings', 'run_site_judgment', 'save_my_playbook', 'save_my_project', 'search_playbooks', 'update_my_playbook', 'verify_my_playbook']);
   for (const name of withLocal) assert.ok(!cloudOnlyNames.includes(name), `${name} is not offered on a self-hosted server`);

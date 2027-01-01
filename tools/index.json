@@ -32,7 +32,8 @@
     "get_my_projects",
     "save_my_project",
     "query_site_data",
-    "get_tool_guide"
+    "get_tool_guide",
+    "send_feedback"
   ],
   "unreleased": [
     "request_hosted_teardown",

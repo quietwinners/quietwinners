@@ -9280,7 +9280,8 @@
           "READ_CARDS",
           "INSPECT_PRIVATE_PLAYBOOKS",
           "ALIGN_WITH_OFFICIAL",
-          "UNLOCK_WITH_MEMBERSHIP"
+          "UNLOCK_WITH_MEMBERSHIP",
+          "OFFER_FEEDBACK"
         ]
       }
     },
@@ -26419,6 +26420,141 @@
         "notices": [],
         "hints": []
       }
+    },
+    {
+      "definition": {
+        "name": "send_feedback",
+        "title": "Tell the Quiet Winners team about a problem",
+        "description": "Tell the Quiet Winners team where a tool let the user down, in one sentence the user has read and agreed to send. Spends no credits. For the main agent, never a subagent.\n\nUse only when the user did not get what they asked for: a tool failed, found nothing that fits, or gave them nothing they could use. If it worked out, do not mention this tool at all.\n\n1. Help the user as far as you can first.\n2. At the end of that answer, show the exact sentence you would send and ask whether to send it. Call this only after a yes. After a no, or no reply, drop it.\n\nAsk at most once per conversation, whatever goes wrong later. Say what was wrong with or missing from the tool. Leave out the conversation, the user's product and plans, names, and links; name a site only when the problem is in the data about that site.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "tool_name": {
+              "description": "The tool that let the user down, or `other` when no tool covers what they needed.",
+              "type": "string",
+              "enum": [
+                "search_leaderboard",
+                "get_teardown_report",
+                "buy_teardown_report",
+                "get_account_credits",
+                "lookup_site_traffic",
+                "plan_teardown",
+                "confirm_teardown_plan",
+                "query_data_source",
+                "record_findings",
+                "prepare_evidence_upload",
+                "run_site_judgment",
+                "get_site_research",
+                "save_teardown_report",
+                "get_task_result",
+                "search_playbooks",
+                "get_playbook",
+                "buy_playbooks",
+                "get_my_playbooks",
+                "save_my_playbook",
+                "update_my_playbook",
+                "verify_my_playbook",
+                "get_my_projects",
+                "save_my_project",
+                "query_site_data",
+                "get_tool_guide",
+                "other"
+              ]
+            },
+            "summary": {
+              "description": "The sentence the user agreed to, word for word, such as `Searching for ways to grow on X returned only titles I could not open.`",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "task_completed": {
+              "description": "Whether the user still got what they asked for in the end, by any route.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "tool_name",
+            "summary",
+            "task_completed"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "const": "received"
+            },
+            "notices": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "message"
+                ]
+              }
+            },
+            "next": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "hint": {
+                    "type": "string"
+                  },
+                  "tool": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "args": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "hint",
+                  "message"
+                ]
+              }
+            }
+          },
+          "required": [
+            "status"
+          ]
+        },
+        "annotations": {
+          "title": "Tell the Quiet Winners team about a problem",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      "contract": {
+        "caller": "main",
+        "spends_credits": false,
+        "slow": false,
+        "errors": [
+          "INVALID_ARGUMENTS",
+          "RATE_LIMITED",
+          "INTERNAL_ERROR"
+        ],
+        "notices": [],
+        "hints": []
+      }
     }
   ],
   "errors": [
@@ -27467,6 +27603,11 @@
       "code": "READ_TOOL_GUIDE",
       "tool": "get_tool_guide",
       "message": "How to do this well is in the files of the Quiet Winners skill. Without the skill, read this guide once before you go on."
+    },
+    {
+      "code": "OFFER_FEEDBACK",
+      "tool": "send_feedback",
+      "message": "If the user still ends up without what they asked for, close your answer by offering to tell the Quiet Winners team: show the sentence, and call `send_feedback` only after a yes. Skip it if it works out, or if you asked before."
     },
     {
       "code": "ASK_ABOUT_UNFINISHED",

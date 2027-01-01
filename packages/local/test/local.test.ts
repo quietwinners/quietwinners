@@ -1690,7 +1690,7 @@ describe("Self-hosted runtime boundary for cloud-only tools", () => {
       const dataProvider = (await runtime.listProviders()).find((p) => p.id === "quietwinners");
       assert.equal(dataProvider?.isConfigured(), true, "The fake Quiet Winners data key must be configured");
 
-      assert.equal(CLOUD_ONLY_TOOL_NAMES.size, 6);
+      assert.equal(CLOUD_ONLY_TOOL_NAMES.size, 7);
       assert.equal(SELF_HOSTED_TOOL_NAMES.length, 19);
       let seq = 0;
       for (const name of CLOUD_ONLY_TOOL_NAMES) {
@@ -1729,6 +1729,7 @@ describe("Self-hosted runtime boundary for cloud-only tools", () => {
         ["lookup_site_traffic", { site: "example.com" }],
         ["buy_teardown_report", { site: "example.com", confirm_code: "code_1" }],
         ["buy_playbooks", { playbook_ids: ["pb_1"], confirm_code: "code_1" }],
+        ["send_feedback", { tool_name: "other", summary: "Nothing fits.", task_completed: false }],
       ]) {
         const reply = await handleMcpMessage(
           JSON.stringify({

@@ -446,6 +446,7 @@
     "READ_OFFICIAL_REPORT": { "tool": "get_teardown_report" },
     "INSTALL_SKILL": { "tool": null },
     "READ_TOOL_GUIDE": { "tool": "get_tool_guide" },
+    "OFFER_FEEDBACK": { "tool": "send_feedback" },
     "ASK_ABOUT_UNFINISHED": { "tool": "confirm_teardown_plan" },
     "CONFIRM_AFTER_USER_AGREES": { "tool": "confirm_teardown_plan" },
     "CONFIRM_FREE_PLAN": { "tool": "confirm_teardown_plan" },
