@@ -37,7 +37,7 @@ const edit = (dir, path, fn) => {
 test('the repository as committed passes', () => {
   const r = run(copy(), '--check');
   assert.equal(r.status, 0, r.out);
-  assert.match(r.out, /Eval check passed: 31 cases, 12 mocked tools\./);
+  assert.match(r.out, /Eval check passed: 34 cases, 12 mocked tools\./);
 });
 
 test('a change to a mocked tool reaches the tool list, and one to another tool does not', () => {

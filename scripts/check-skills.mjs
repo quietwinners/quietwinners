@@ -26,7 +26,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const STRICT = process.argv.includes('--strict');
 const LIST_MISSING = process.argv.includes('--missing');
 
-const LIMITS = { skillTokens: 5000, skillTokensWarn: 4500, description: 400, linesWithoutContents: 100 };
+const LIMITS = { skillTokens: 5000, skillTokensWarn: 4500, description: 190, linesWithoutContents: 100 };
 // Reference files have soft targets: going over only warns. Every research subagent reads the files
 // it is given in full, so growth costs the user's quota on every teardown.
 const REFERENCE_TARGETS = {
@@ -133,8 +133,20 @@ function frontmatter(text, where) {
     const quotedSingle = raw.startsWith("'") && raw.endsWith("'") && raw.length >= 2;
     if ((raw.startsWith('"') && !quotedDouble) || (raw.startsWith("'") && !quotedSingle)) {
       fail(`${where}: front matter "${key}" has an unclosed quote`);
-    } else if (!quotedDouble && !quotedSingle && /:\s|:$/.test(raw)) {
-      fail(`${where}: front matter "${key}" contains an unquoted colon that breaks YAML parsers`);
+    } else if (quotedDouble && /(?:^|[^\\])"/.test(raw.slice(1, -1))) {
+      fail(`${where}: front matter "${key}" has an unescaped quote inside double quotes`);
+    } else if (quotedSingle && /(?:^|[^'])'(?:$|[^'])/.test(raw.slice(1, -1))) {
+      fail(`${where}: front matter "${key}" has an unescaped quote inside single quotes`);
+    } else if (!quotedDouble && !quotedSingle) {
+      if (/:\s|:$/.test(raw)) {
+        fail(`${where}: front matter "${key}" contains an unquoted colon that breaks YAML parsers`);
+      }
+      if (/(?:^|\s)#/.test(raw)) {
+        fail(`${where}: front matter "${key}" contains an unquoted "#" comment marker that breaks YAML parsers`);
+      }
+      if ((key === 'name' || key === 'description') && /^[[\]{}>|*&!%@]/.test(raw)) {
+        fail(`${where}: front matter "${key}" starts with a YAML indicator character and must be quoted`);
+      }
     }
     out[key] = quotedDouble || quotedSingle ? raw.slice(1, -1) : raw;
   }
@@ -231,9 +243,12 @@ function briefTools(text, heading) {
 const skillDirs = exists(SKILLS_DIR)
   ? readdirSync(join(ROOT, SKILLS_DIR), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)
   : [];
-const KNOWN_SKILLS = new Set(skillDirs);
+const KNOWN_SKILLS = new Set(REQUIRED_SKILLS);
 for (const required of REQUIRED_SKILLS) {
   if (!skillDirs.includes(required)) fail(`${SKILLS_DIR}/${required}: missing`);
+}
+for (const dir of skillDirs) {
+  if (!KNOWN_SKILLS.has(dir)) fail(`${SKILLS_DIR}/${dir}: unexpected skill directory not listed in REQUIRED_SKILLS`);
 }
 for (const name of skillDirs) {
   const file = `${SKILLS_DIR}/${name}/SKILL.md`;

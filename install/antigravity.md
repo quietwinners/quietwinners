@@ -76,7 +76,15 @@ Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" I
 
 The self-hosted server runs on your own machine with no Quiet Winners account; paid data comes from the API keys you add (see the README of https://github.com/quietwinners/quietwinners). Build it once from a checkout of the repository with `npm ci` and then `npm run build:packages`, and connect your agent to it instead of the hosted server. Install the skills on their own rather than through a plugin, because a plugin also adds the hosted server.
 
-Copy in the skills as above, then add the self-hosted server to ~/.gemini/config/mcp_config.json (all workspaces) or .agents/mcp_config.json in a workspace:
+Clone this repository and copy the three self-hosted skills into ~/.gemini/config/skills (or .agents/skills in one workspace):
+
+```bash
+git clone https://github.com/quietwinners/quietwinners quietwinners-repo
+mkdir -p ~/.gemini/config/skills
+cp -R quietwinners-repo/plugin/skills/qw-website-teardown quietwinners-repo/plugin/skills/qw-save-playbook quietwinners-repo/plugin/skills/qw-founder-advisor ~/.gemini/config/skills/
+```
+
+Then add the self-hosted server to ~/.gemini/config/mcp_config.json (all workspaces) or .agents/mcp_config.json in a workspace:
 
 ```json
 {

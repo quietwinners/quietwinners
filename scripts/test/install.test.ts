@@ -111,6 +111,35 @@ test('guides that link to skill folders on GitHub link to the core skills in the
   for (const path of linked) assert.ok(existsSync(join(ROOT, path, 'SKILL.md')), path);
 });
 
+test('every qw-* skill name in install/hosts.json exists, remove commands cover all skills, and rm commands avoid shell globs', () => {
+  const data = JSON.parse(readFileSync(join(ROOT, 'install', 'hosts.json'), 'utf8'));
+  const actualSkills = readdirSync(join(ROOT, 'plugin', 'skills'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort();
+  const actualSet = new Set(actualSkills);
+  const allCodeLines = (section) => (Array.isArray(section) ? section.flatMap((step) => step.code ?? []) : []);
+
+  for (const host of data.hosts) {
+    for (const key of ['install', 'update', 'remove', 'self_hosted']) {
+      for (const line of allCodeLines(host[key])) {
+        for (const [, name] of line.matchAll(/\b(qw-[a-z0-9-]+)\b/g)) {
+          assert.ok(actualSet.has(name), `${host.id}.${key}: unknown skill "${name}"`);
+        }
+        if (/^rm\s/.test(line.trim())) {
+          assert.equal(line.includes('*'), false, `${host.id}.${key}: rm command must list explicit skill names instead of shell globs: ${line}`);
+        }
+      }
+    }
+    const removeSkills = [...new Set(
+      allCodeLines(host.remove).flatMap((line) => [...line.matchAll(/\b(qw-[a-z0-9-]+)\b/g)].map((m) => m[1])),
+    )].sort();
+    if (removeSkills.length) {
+      assert.deepEqual(removeSkills, actualSkills, `${host.id}.remove must list all skills`);
+    }
+  }
+});
+
 test('a guide leaves scheduled prompts out until servers list the tool they call', () => {
   const data = JSON.parse(readFileSync(join(ROOT, 'install', 'hosts.json'), 'utf8'));
   const index = JSON.parse(readFileSync(join(ROOT, 'tools', 'index.json'), 'utf8'));

@@ -1,6 +1,6 @@
 ---
 name: qw-pricing-conversion
-description: Use when fixing pricing, free trials, paywalls, signup, onboarding, checkout, or churn and retention. Find Quiet Winners playbooks on monetization, CRO, and win-back flows.
+description: Use when writing or fixing pricing, free trials, paywalls, signup, onboarding, checkout, or churn. Find Quiet Winners playbooks on monetization, CRO, and win-back flows.
 ---
 
 <!-- Generated from skill-sources/advisor-skills.json and skill-sources/advisor-core.md by npm run build. Edit those files instead. -->

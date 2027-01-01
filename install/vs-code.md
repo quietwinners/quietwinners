@@ -71,7 +71,15 @@ Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" I
 
 The self-hosted server runs on your own machine with no Quiet Winners account; paid data comes from the API keys you add (see the README of https://github.com/quietwinners/quietwinners). Build it once from a checkout of the repository with `npm ci` and then `npm run build:packages`, and connect your agent to it instead of the hosted server. Install the skills on their own rather than through a plugin, because a plugin also adds the hosted server.
 
-Copy in the skills as above, then add the self-hosted server to ~/.copilot/mcp-config.json or to .mcp.json at the root of one workspace:
+Clone this repository and copy the three self-hosted skills into ~/.copilot/skills:
+
+```bash
+git clone https://github.com/quietwinners/quietwinners quietwinners-repo
+mkdir -p ~/.copilot/skills
+cp -R quietwinners-repo/plugin/skills/qw-website-teardown quietwinners-repo/plugin/skills/qw-save-playbook quietwinners-repo/plugin/skills/qw-founder-advisor ~/.copilot/skills/
+```
+
+Then add the self-hosted server to ~/.copilot/mcp-config.json or to .mcp.json at the root of one workspace:
 
 ```json
 {

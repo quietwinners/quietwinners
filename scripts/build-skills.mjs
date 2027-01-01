@@ -44,7 +44,9 @@ for (const entry of skills) {
   else if (seen.has(entry.name)) fail(`${where}: duplicate skill name`);
   else seen.add(entry.name);
   if (!entry?.title) fail(`${where}: missing title`);
+  else if (/[\r\n]/.test(entry.title)) fail(`${where}: title must be a single line`);
   if (!entry?.description) fail(`${where}: missing description`);
+  else if (/[\r\n]/.test(entry.description)) fail(`${where}: description must be a single line`);
   if (!entry?.name || !entry?.title || !entry?.description) continue;
 
   const body = coreBody.replaceAll('{{title}}', entry.title);
@@ -72,8 +74,38 @@ if (errors.length) {
 }
 
 let stale = 0;
+const GENERATED_MARKER = `<!-- Generated from ${MANIFEST} and ${corePath} by npm run build.`;
+if (existsSync(join(ROOT, SKILLS_DIR))) {
+  for (const dirent of readdirSync(join(ROOT, SKILLS_DIR), { withFileTypes: true })) {
+    if (!dirent.isDirectory() || seen.has(dirent.name)) continue;
+    const skillMd = join(ROOT, SKILLS_DIR, dirent.name, 'SKILL.md');
+    if (existsSync(skillMd) && readFileSync(skillMd, 'utf8').includes(GENERATED_MARKER)) {
+      const rel = `${SKILLS_DIR}/${dirent.name}`;
+      if (CHECK) {
+        console.error(`${rel}: orphaned generated advisor skill not in ${MANIFEST}; run npm run build`);
+        stale += 1;
+      } else {
+        rmSync(join(ROOT, rel), { recursive: true, force: true });
+      }
+    }
+  }
+}
 for (const entry of skills) {
-  const refsTarget = join(ROOT, SKILLS_DIR, entry.name, 'references');
+  const skillRoot = join(ROOT, SKILLS_DIR, entry.name);
+  if (existsSync(skillRoot)) {
+    for (const existing of readdirSync(skillRoot)) {
+      if (existing !== 'SKILL.md' && existing !== 'references') {
+        const rel = `${SKILLS_DIR}/${entry.name}/${existing}`;
+        if (CHECK) {
+          console.error(`${rel}: unexpected file in generated skill directory; run npm run build`);
+          stale += 1;
+        } else {
+          rmSync(join(skillRoot, existing), { recursive: true, force: true });
+        }
+      }
+    }
+  }
+  const refsTarget = join(skillRoot, 'references');
   if (existsSync(refsTarget)) {
     for (const existing of readdirSync(refsTarget)) {
       if (!refNames.includes(existing)) {

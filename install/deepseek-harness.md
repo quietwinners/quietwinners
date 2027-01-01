@@ -39,7 +39,8 @@ Sign in from the Connectors page, in your browser.
 Remove old Quiet Winners skill folders, pull the latest skills, and copy them again:
 
 ```bash
-rm -rf ~/.agents/skills/quietwinners-* ~/.agents/skills/qw-*
+rm -rf ~/.agents/skills/quietwinners-teardown ~/.agents/skills/quietwinners-board ~/.agents/skills/quietwinners-playbook ~/.agents/skills/quietwinners-advisor
+rm -rf ~/.agents/skills/qw-website-teardown ~/.agents/skills/qw-rising-sites ~/.agents/skills/qw-save-playbook ~/.agents/skills/qw-idea-positioning ~/.agents/skills/qw-mvp-ai-products ~/.agents/skills/qw-acquire-users ~/.agents/skills/qw-pricing-conversion ~/.agents/skills/qw-analytics-experiments ~/.agents/skills/qw-ops-compliance ~/.agents/skills/qw-founder-advisor
 git -C quietwinners-repo pull
 cp -R quietwinners-repo/plugin/skills/* ~/.agents/skills/
 ```
@@ -49,7 +50,8 @@ cp -R quietwinners-repo/plugin/skills/* ~/.agents/skills/
 Remove the server on the Connectors page, then remove the skills:
 
 ```bash
-rm -rf ~/.agents/skills/quietwinners-* ~/.agents/skills/qw-*
+rm -rf ~/.agents/skills/quietwinners-teardown ~/.agents/skills/quietwinners-board ~/.agents/skills/quietwinners-playbook ~/.agents/skills/quietwinners-advisor
+rm -rf ~/.agents/skills/qw-website-teardown ~/.agents/skills/qw-rising-sites ~/.agents/skills/qw-save-playbook ~/.agents/skills/qw-idea-positioning ~/.agents/skills/qw-mvp-ai-products ~/.agents/skills/qw-acquire-users ~/.agents/skills/qw-pricing-conversion ~/.agents/skills/qw-analytics-experiments ~/.agents/skills/qw-ops-compliance ~/.agents/skills/qw-founder-advisor
 ```
 
 ## Check that it works

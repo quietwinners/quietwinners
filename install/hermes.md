@@ -62,7 +62,8 @@ In an active session, reload MCP servers without restarting:
 Remove old Quiet Winners skill folders, pull the latest skills, and copy them again:
 
 ```bash
-rm -rf ~/.hermes/skills/quietwinners-* ~/.hermes/skills/qw-*
+rm -rf ~/.hermes/skills/quietwinners-teardown ~/.hermes/skills/quietwinners-board ~/.hermes/skills/quietwinners-playbook ~/.hermes/skills/quietwinners-advisor
+rm -rf ~/.hermes/skills/qw-website-teardown ~/.hermes/skills/qw-rising-sites ~/.hermes/skills/qw-save-playbook ~/.hermes/skills/qw-idea-positioning ~/.hermes/skills/qw-mvp-ai-products ~/.hermes/skills/qw-acquire-users ~/.hermes/skills/qw-pricing-conversion ~/.hermes/skills/qw-analytics-experiments ~/.hermes/skills/qw-ops-compliance ~/.hermes/skills/qw-founder-advisor
 git -C quietwinners-repo pull
 cp -R quietwinners-repo/plugin/skills/* ~/.hermes/skills/
 ```
@@ -72,7 +73,8 @@ cp -R quietwinners-repo/plugin/skills/* ~/.hermes/skills/
 Delete the quietwinners entry from ~/.hermes/config.yaml, then remove the skills:
 
 ```bash
-rm -rf ~/.hermes/skills/quietwinners-* ~/.hermes/skills/qw-*
+rm -rf ~/.hermes/skills/quietwinners-teardown ~/.hermes/skills/quietwinners-board ~/.hermes/skills/quietwinners-playbook ~/.hermes/skills/quietwinners-advisor
+rm -rf ~/.hermes/skills/qw-website-teardown ~/.hermes/skills/qw-rising-sites ~/.hermes/skills/qw-save-playbook ~/.hermes/skills/qw-idea-positioning ~/.hermes/skills/qw-mvp-ai-products ~/.hermes/skills/qw-acquire-users ~/.hermes/skills/qw-pricing-conversion ~/.hermes/skills/qw-analytics-experiments ~/.hermes/skills/qw-ops-compliance ~/.hermes/skills/qw-founder-advisor
 ```
 
 ## Check that it works
@@ -83,9 +85,12 @@ Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" I
 
 The self-hosted server runs on your own machine with no Quiet Winners account; paid data comes from the API keys you add (see the README of https://github.com/quietwinners/quietwinners). Build it once from a checkout of the repository with `npm ci` and then `npm run build:packages`, and connect your agent to it instead of the hosted server. Install the skills on their own rather than through a plugin, because a plugin also adds the hosted server.
 
-Copy in the skills as above, then add the self-hosted server:
+Clone this repository, copy the three self-hosted skills into ~/.hermes/skills, then add the self-hosted server:
 
 ```bash
+git clone https://github.com/quietwinners/quietwinners quietwinners-repo
+mkdir -p ~/.hermes/skills
+cp -R quietwinners-repo/plugin/skills/qw-website-teardown quietwinners-repo/plugin/skills/qw-save-playbook quietwinners-repo/plugin/skills/qw-founder-advisor ~/.hermes/skills/
 hermes mcp add quietwinners --command node --args /path/to/quietwinners/packages/local/dist/cli.js mcp
 ```
 

@@ -70,3 +70,15 @@ test('a change to advisor-core reaches all generated advisor skills', () => {
   assert.match(read(dir, SKILL), /Always pass the user's `language`/);
   assert.match(read(dir, 'plugin/skills/qw-acquire-users/SKILL.md'), /Always pass the user's `language`/);
 });
+
+test('an orphaned generated advisor skill folder and stray root file are caught and cleaned', () => {
+  const dir = copy();
+  cpSync(join(dir, 'plugin/skills/qw-founder-advisor'), join(dir, 'plugin/skills/qw-retired-advisor'), { recursive: true });
+  writeFileSync(join(dir, 'plugin/skills/qw-founder-advisor/stray.md'), '# Stray\n');
+  const check = run(dir, '--check');
+  assert.equal(check.status, 1);
+  assert.match(check.out, /qw-retired-advisor: orphaned generated advisor skill/);
+  assert.match(check.out, /qw-founder-advisor\/stray\.md: unexpected file in generated skill directory/);
+  assert.equal(run(dir).status, 0);
+  assert.equal(run(dir, '--check').status, 0);
+});
