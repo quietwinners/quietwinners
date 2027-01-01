@@ -48,7 +48,7 @@ One tag, short for a one-item `tags` list.
 
 ### query
 
-Three to six keywords to search for, such as `churn cancellation win-back`. Use standard English terms for the topic or a company name, never a full sentence or conversational phrasing. Matches each word independently across titles, tag names, `summary`, `best_for`, and `basis`.
+Three to six keywords, such as `churn cancellation win-back`: standard English terms for the topic, or a company name, never a full sentence. Each word is matched on its own in titles, tag names, `summary`, `best_for`, and `basis`.
 
 ### project_id
 
@@ -60,7 +60,7 @@ Budget and channel exclusions to use for this call instead of the saved project'
 
 ### context_override.budget_tier
 
-Marketing budget of the user's project. Without `query` or `tags`, excludes playbooks above that budget. To filter any list by a playbook's own cost, use `budget`.
+Marketing budget of the user's project. Without `query` or `tags`, excludes playbooks above it.
 
 ### context_override.exclusions
 
@@ -100,15 +100,15 @@ Filter by the time until results show.
 
 ### with_rising_sites
 
-Return only playbooks that at least one rising site is known to use. It drops every other one, however well it fits, so set it only when the user asks for such examples.
+Only playbooks a rising site is known to use. Drops all others, however well they fit: set it only when the user asks for such examples.
 
 ### sort
 
-Sort order in `list` mode. Omit for closest match first with `query`, or category-balanced rotation without `query`. `updated` puts newest first and `rising_sites` puts those with the most rising site examples first.
+Order of a `list`. Omit for closest match first with `query`, or a mix of categories without it. `updated` puts newest first, `rising_sites` those with the most rising site examples.
 
 ### include_private
 
-When true, also includes the user's own playbooks (metadata only): as `private_playbooks` in `list` (closest match first with `query`), or `private_index` (titles carrying these tags) in `index`. Call `get_my_playbooks` for full bodies.
+Also return the user's own playbooks (metadata only): `private_playbooks` in `list`, `private_index` in `index`. Call `get_my_playbooks` for full bodies.
 
 ### include_superseded
 
