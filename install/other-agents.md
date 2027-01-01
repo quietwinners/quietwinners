@@ -2,7 +2,7 @@
 
 <!-- Generated from install/hosts.json by npm run build. Edit that file instead of this one. -->
 
-Any agent that connects to remote MCP servers can use the tools, and any agent that loads Agent Skills can run teardowns. The skills installer below supports more than 70 agents.
+Works in any agent that supports plugins, Agent Skills or remote MCP servers. Pick the highest option your client supports.
 
 ## What you get
 
@@ -15,13 +15,15 @@ Any agent that connects to remote MCP servers can use the tools, and any agent t
 
 ## Install
 
-Install the skills. The installer asks which skills to install, for which agents, and where:
+1. Plugin or bundle (best, if supported): check your client's own docs or --help for Claude Code plugin support (.claude-plugin/plugin.json and .mcp.json in the plugin/ folder) and install from https://github.com/quietwinners/quietwinners.
+
+2. Separate skills and MCP server (if plugins are not supported): install the skills (supports more than 70 agents):
 
 ```bash
 npx skills add quietwinners/quietwinners
 ```
 
-Then add the MCP server in your agent's settings with these values:
+Then add the remote MCP server in your agent's settings with these values (use this step on its own if your client does not load skills):
 
 ```text
 name: quietwinners
@@ -32,7 +34,7 @@ sign-in: OAuth
 
 ## Sign in
 
-Sign in when your agent asks, or from its MCP settings.
+Sign in with your client's built-in sign-in tool, its CLI login command, or its MCP settings page.
 
 ## Update
 

@@ -32,6 +32,10 @@ Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" I
 
 ChatGPT connects only to remote servers, so it cannot use the self-hosted server. Use an agent that can start a local MCP server.
 
+## Good to know
+
+- Business, Enterprise and Edu workspaces also support Agent Skills under Plugins, then Skills: zip the skill folders from plugin/skills in https://github.com/quietwinners/quietwinners and upload them there.
+
 ## Official documentation
 
 - [Connect to custom MCP servers](https://developers.openai.com/api/docs/guides/custom-mcp-server)

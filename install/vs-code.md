@@ -2,7 +2,7 @@
 
 <!-- Generated from install/hosts.json by npm run build. Edit that file instead of this one. -->
 
-Add the Quiet Winners MCP server to GitHub Copilot in VS Code and copy in the skills.
+Install the Quiet Winners plugin in VS Code with GitHub Copilot. One install adds the MCP server and the skills.
 
 ## What you get
 
@@ -11,7 +11,24 @@ Add the Quiet Winners MCP server to GitHub Copilot in VS Code and copy in the sk
 
 ## Install
 
-Add the server to ~/.copilot/mcp-config.json for all workspaces, or to .mcp.json at the root of one workspace:
+Turn on Agent Plugins and add this repository as a marketplace in your VS Code settings.json:
+
+```json
+{
+  "chat.plugins.enabled": true,
+  "chat.plugins.marketplaces": [
+    "quietwinners/quietwinners"
+  ]
+}
+```
+
+Run Chat: Open Customizations from the Command Palette, open Plugins, and install Quiet Winners.
+
+### Other ways to install
+
+Or install directly from source: run Chat: Install Plugin from Source from the Command Palette and enter https://github.com/quietwinners/quietwinners.
+
+To add the MCP server on its own, add it to ~/.copilot/mcp-config.json for all workspaces, or to .mcp.json at the root of one workspace:
 
 ```json
 {
@@ -24,7 +41,7 @@ Add the server to ~/.copilot/mcp-config.json for all workspaces, or to .mcp.json
 }
 ```
 
-Get the skills from this repository and copy them into ~/.copilot/skills:
+And copy the skills from this repository into ~/.copilot/skills:
 
 ```bash
 git clone https://github.com/quietwinners/quietwinners quietwinners-repo
@@ -38,20 +55,13 @@ When VS Code offers it, choose Authenticate among the server's actions in the ch
 
 ## Update
 
-Pull the latest skills and copy them again:
-
-```bash
-git -C quietwinners-repo pull
-cp -R quietwinners-repo/plugin/skills/* ~/.copilot/skills/
-```
+Run Chat: Open Customizations from the Command Palette, open Plugins, and update Quiet Winners.
 
 ## Remove
 
-Delete the quietwinners entry from the file you added it to, then remove the skills:
+Run Chat: Open Customizations from the Command Palette, open Plugins, and uninstall Quiet Winners.
 
-```bash
-rm -r ~/.copilot/skills/quietwinners-teardown ~/.copilot/skills/quietwinners-board ~/.copilot/skills/quietwinners-playbook ~/.copilot/skills/quietwinners-advisor
-```
+If you added the MCP server and skills on their own, delete the quietwinners entry from your MCP config file and remove the Quiet Winners folders from ~/.copilot/skills/.
 
 ## Check that it works
 
@@ -83,5 +93,6 @@ To check it, ask your agent: "Run a quick Quiet Winners teardown of example.com.
 
 ## Official documentation
 
+- [Agent plugins in VS Code](https://code.visualstudio.com/docs/copilot/customization/agent-plugins)
 - [MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration)
 - [Agent skills reference](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference)

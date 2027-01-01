@@ -12,6 +12,8 @@ Quiet Winners works in any agent that can connect to a remote MCP server. The se
 | [Codex](codex.md) | tools, skills |
 | [Cursor (now Grok Build)](cursor.md) | tools, skills, commands, subagents |
 | [Claude on the web, desktop and mobile](claude-apps.md) | tools, skills, commands |
+| [Antigravity](antigravity.md) | tools, skills, commands |
+| [VS Code with GitHub Copilot](vs-code.md) | tools, skills |
 
 ## Skills and MCP settings
 
@@ -19,12 +21,10 @@ Quiet Winners works in any agent that can connect to a remote MCP server. The se
 | --- | --- |
 | [OpenClaw](openclaw.md) | tools, skills |
 | [Hermes Agent](hermes.md) | tools, skills |
-| [Antigravity](antigravity.md) | tools, skills |
 | [DeepSeek Harness](deepseek-harness.md) | tools, skills |
 | [Kimi Code](kimi-code.md) | tools, skills |
 | [OpenCode](opencode.md) | tools, skills |
 | [Gemini CLI](gemini-cli.md) | tools, skills |
-| [VS Code with GitHub Copilot](vs-code.md) | tools, skills |
 | [Manus](manus.md) | tools, skills |
 | [Other agents](other-agents.md) | tools, skills |
 

@@ -2,37 +2,31 @@
 
 <!-- Generated from install/hosts.json by npm run build. Edit that file instead of this one. -->
 
-Add the Quiet Winners MCP server to Antigravity and copy in the skills. The App, the CLI, the IDE and the editor extensions share one configuration.
+Install the Quiet Winners plugin in Antigravity. One command adds the MCP server, the skills and the commands, and shares them across the App, the CLI, the IDE and the editor extensions.
 
 ## What you get
 
 - The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks (which automatically check saved playbooks against their original sources using your AI's own quota), project memory and teardown plans.
 - The Quiet Winners skills, which tell your agent how to research sites, pick playbooks that fit your product, save new ones and check them against their original sources, and write reports.
+- Four slash commands: qw-teardown, qw-site, qw-board and qw-playbook.
 
 ## Install
 
-Add the MCP server from the Antigravity CLI:
+Install the plugin from the Antigravity CLI:
+
+```bash
+agy plugin install https://github.com/quietwinners/quietwinners
+```
+
+### Other ways to install
+
+To add only the MCP server without the plugin, add it from the CLI:
 
 ```bash
 agy mcp add --type http quietwinners https://mcp.quietwinners.com/mcp
 ```
 
-Get the skills from this repository:
-
-```bash
-git clone https://github.com/quietwinners/quietwinners quietwinners-repo
-```
-
-Copy them into ~/.gemini/config/skills for all workspaces, or into .agents/skills in one workspace:
-
-```bash
-mkdir -p ~/.gemini/config/skills
-cp -R quietwinners-repo/plugin/skills/* ~/.gemini/config/skills/
-```
-
-### Other ways to install
-
-Instead of the CLI, add the server to ~/.gemini/config/mcp_config.json (all workspaces) or .agents/mcp_config.json in a workspace:
+Or add the server to ~/.gemini/config/mcp_config.json (all workspaces) or .agents/mcp_config.json in a workspace:
 
 ```json
 {
@@ -44,26 +38,35 @@ Instead of the CLI, add the server to ~/.gemini/config/mcp_config.json (all work
 }
 ```
 
+To copy only the skills without the plugin, clone this repository and copy them into ~/.gemini/config/skills (or .agents/skills in one workspace):
+
+```bash
+git clone https://github.com/quietwinners/quietwinners quietwinners-repo
+mkdir -p ~/.gemini/config/skills
+cp -R quietwinners-repo/plugin/skills/* ~/.gemini/config/skills/
+```
+
 ## Sign in
 
-In the App, open Plugins, then Installed. Under MCP Servers, choose Authenticate, sign in in your browser and paste the code back into the App. If MCP Servers is not there, switch Interface Layout to Software Engineering in Settings, under General. In the CLI, run /mcp, choose the server marked Auth Needed and choose Authenticate.
+In the App, open Plugins, then Installed, open quietwinners and choose Sign in (or choose Authenticate next to quietwinners under MCP Servers; if MCP Servers is not shown, switch Interface Layout to Software Engineering in Settings, under General). If the plugin does not appear yet, refresh or restart the App. In the CLI, run /plugin, expand quietwinners under Installed, and choose Sign in (or run /mcp, choose quietwinners and choose Authenticate).
 
 ## Update
 
-Pull the latest skills and copy them again:
+Run the install command again to replace the plugin with the latest version:
 
 ```bash
-git -C quietwinners-repo pull
-cp -R quietwinners-repo/plugin/skills/* ~/.gemini/config/skills/
+agy plugin install https://github.com/quietwinners/quietwinners
 ```
 
 ## Remove
 
-Delete the quietwinners entry from mcp_config.json, then remove the skills:
+Uninstall the plugin:
 
 ```bash
-rm -r ~/.gemini/config/skills/quietwinners-teardown ~/.gemini/config/skills/quietwinners-board ~/.gemini/config/skills/quietwinners-playbook ~/.gemini/config/skills/quietwinners-advisor
+agy plugin uninstall quietwinners
 ```
+
+If you added the MCP server and skills on their own, delete the quietwinners entry from mcp_config.json and remove the Quiet Winners folders from ~/.gemini/config/skills/.
 
 ## Check that it works
 
@@ -94,5 +97,6 @@ To check it, ask your agent: "Run a quick Quiet Winners teardown of example.com.
 
 ## Official documentation
 
+- [Plugins in Antigravity](https://antigravity.google/docs/plugins)
 - [MCP in Antigravity](https://antigravity.google/docs/mcp)
 - [Skills in Antigravity](https://antigravity.google/docs/skills)

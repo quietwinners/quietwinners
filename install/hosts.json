@@ -702,22 +702,31 @@
     {
       "id": "antigravity",
       "name": "Antigravity",
-      "tier": 2,
-      "summary": "Add the Quiet Winners MCP server to Antigravity and copy in the skills. The App, the CLI, the IDE and the editor extensions share one configuration.",
+      "tier": 1,
+      "summary": "Install the Quiet Winners plugin in Antigravity. One command adds the MCP server, the skills and the commands, and shares them across the App, the CLI, the IDE and the editor extensions.",
       "gets": [
         "tools",
-        "skills"
+        "skills",
+        "commands"
       ],
       "install": [
         {
-          "text": "Add the MCP server from the Antigravity CLI:",
+          "text": "Install the plugin from the Antigravity CLI:",
+          "lang": "bash",
+          "code": [
+            "agy plugin install {{repo_url}}"
+          ]
+        },
+        {
+          "text": "To add only the MCP server without the plugin, add it from the CLI:",
+          "more": true,
           "lang": "bash",
           "code": [
             "agy mcp add --type http {{server_name}} {{server_url}}"
           ]
         },
         {
-          "text": "Instead of the CLI, add the server to ~/.gemini/config/mcp_config.json (all workspaces) or .agents/mcp_config.json in a workspace:",
+          "text": "Or add the server to ~/.gemini/config/mcp_config.json (all workspaces) or .agents/mcp_config.json in a workspace:",
           "more": true,
           "lang": "json",
           "code": [
@@ -731,16 +740,11 @@
           ]
         },
         {
-          "text": "Get the skills from this repository:",
+          "text": "To copy only the skills without the plugin, clone this repository and copy them into ~/.gemini/config/skills (or .agents/skills in one workspace):",
+          "more": true,
           "lang": "bash",
           "code": [
-            "git clone {{repo_url}} quietwinners-repo"
-          ]
-        },
-        {
-          "text": "Copy them into ~/.gemini/config/skills for all workspaces, or into .agents/skills in one workspace:",
-          "lang": "bash",
-          "code": [
+            "git clone {{repo_url}} quietwinners-repo",
             "mkdir -p ~/.gemini/config/skills",
             "cp -R quietwinners-repo/plugin/skills/* ~/.gemini/config/skills/"
           ]
@@ -748,26 +752,28 @@
       ],
       "sign_in": [
         {
-          "text": "In the App, open Plugins, then Installed. Under MCP Servers, choose Authenticate, sign in in your browser and paste the code back into the App. If MCP Servers is not there, switch Interface Layout to Software Engineering in Settings, under General. In the CLI, run /mcp, choose the server marked Auth Needed and choose Authenticate."
+          "text": "In the App, open Plugins, then Installed, open {{plugin}} and choose Sign in (or choose Authenticate next to {{server_name}} under MCP Servers; if MCP Servers is not shown, switch Interface Layout to Software Engineering in Settings, under General). If the plugin does not appear yet, refresh or restart the App. In the CLI, run /plugin, expand {{plugin}} under Installed, and choose Sign in (or run /mcp, choose {{server_name}} and choose Authenticate)."
         }
       ],
       "update": [
         {
-          "text": "Pull the latest skills and copy them again:",
+          "text": "Run the install command again to replace the plugin with the latest version:",
           "lang": "bash",
           "code": [
-            "git -C quietwinners-repo pull",
-            "cp -R quietwinners-repo/plugin/skills/* ~/.gemini/config/skills/"
+            "agy plugin install {{repo_url}}"
           ]
         }
       ],
       "remove": [
         {
-          "text": "Delete the {{server_name}} entry from mcp_config.json, then remove the skills:",
+          "text": "Uninstall the plugin:",
           "lang": "bash",
           "code": [
-            "rm -r ~/.gemini/config/skills/quietwinners-teardown ~/.gemini/config/skills/quietwinners-board ~/.gemini/config/skills/quietwinners-playbook ~/.gemini/config/skills/quietwinners-advisor"
+            "agy plugin uninstall {{plugin}}"
           ]
+        },
+        {
+          "text": "If you added the MCP server and skills on their own, delete the {{server_name}} entry from mcp_config.json and remove the Quiet Winners folders from ~/.gemini/config/skills/."
         }
       ],
       "scheduled_tasks": [
@@ -801,6 +807,10 @@
         "Antigravity asks you before each MCP tool call unless you change that setting."
       ],
       "docs": [
+        {
+          "title": "Plugins in Antigravity",
+          "url": "https://antigravity.google/docs/plugins"
+        },
         {
           "title": "MCP in Antigravity",
           "url": "https://antigravity.google/docs/mcp"
@@ -998,7 +1008,22 @@
       ],
       "install": [
         {
-          "text": "Add the MCP server to opencode.json in your project, or to ~/.config/opencode/opencode.json for all projects:",
+          "text": "Add the remote MCP server for all projects:",
+          "lang": "bash",
+          "code": [
+            "opencode mcp add {{server_name}} --global --url {{server_url}}"
+          ]
+        },
+        {
+          "text": "Install the skills for all projects:",
+          "lang": "bash",
+          "code": [
+            "npx skills add {{repo}} -g -a opencode"
+          ]
+        },
+        {
+          "text": "Or add the MCP server to opencode.json in your project, or to ~/.config/opencode/opencode.json for all projects:",
+          "more": true,
           "lang": "json",
           "code": [
             "{",
@@ -1010,13 +1035,6 @@
             "    }",
             "  }",
             "}"
-          ]
-        },
-        {
-          "text": "Install the skills for all projects:",
-          "lang": "bash",
-          "code": [
-            "npx skills add {{repo}} -g -a opencode"
           ]
         }
       ],
@@ -1157,15 +1175,35 @@
     {
       "id": "vs-code",
       "name": "VS Code with GitHub Copilot",
-      "tier": 2,
-      "summary": "Add the Quiet Winners MCP server to GitHub Copilot in VS Code and copy in the skills.",
+      "tier": 1,
+      "summary": "Install the Quiet Winners plugin in VS Code with GitHub Copilot. One install adds the MCP server and the skills.",
       "gets": [
         "tools",
         "skills"
       ],
       "install": [
         {
-          "text": "Add the server to ~/.copilot/mcp-config.json for all workspaces, or to .mcp.json at the root of one workspace:",
+          "text": "Turn on Agent Plugins and add this repository as a marketplace in your VS Code settings.json:",
+          "lang": "json",
+          "code": [
+            "{",
+            "  \"chat.plugins.enabled\": true,",
+            "  \"chat.plugins.marketplaces\": [",
+            "    \"{{repo}}\"",
+            "  ]",
+            "}"
+          ]
+        },
+        {
+          "text": "Run Chat: Open Customizations from the Command Palette, open Plugins, and install Quiet Winners."
+        },
+        {
+          "text": "Or install directly from source: run Chat: Install Plugin from Source from the Command Palette and enter {{repo_url}}.",
+          "more": true
+        },
+        {
+          "text": "To add the MCP server on its own, add it to ~/.copilot/mcp-config.json for all workspaces, or to .mcp.json at the root of one workspace:",
+          "more": true,
           "lang": "json",
           "code": [
             "{",
@@ -1179,7 +1217,8 @@
           ]
         },
         {
-          "text": "Get the skills from this repository and copy them into ~/.copilot/skills:",
+          "text": "And copy the skills from this repository into ~/.copilot/skills:",
+          "more": true,
           "lang": "bash",
           "code": [
             "git clone {{repo_url}} quietwinners-repo",
@@ -1195,21 +1234,15 @@
       ],
       "update": [
         {
-          "text": "Pull the latest skills and copy them again:",
-          "lang": "bash",
-          "code": [
-            "git -C quietwinners-repo pull",
-            "cp -R quietwinners-repo/plugin/skills/* ~/.copilot/skills/"
-          ]
+          "text": "Run Chat: Open Customizations from the Command Palette, open Plugins, and update Quiet Winners."
         }
       ],
       "remove": [
         {
-          "text": "Delete the {{server_name}} entry from the file you added it to, then remove the skills:",
-          "lang": "bash",
-          "code": [
-            "rm -r ~/.copilot/skills/quietwinners-teardown ~/.copilot/skills/quietwinners-board ~/.copilot/skills/quietwinners-playbook ~/.copilot/skills/quietwinners-advisor"
-          ]
+          "text": "Run Chat: Open Customizations from the Command Palette, open Plugins, and uninstall Quiet Winners."
+        },
+        {
+          "text": "If you added the MCP server and skills on their own, delete the {{server_name}} entry from your MCP config file and remove the Quiet Winners folders from ~/.copilot/skills/."
         }
       ],
       "self_hosted": [
@@ -1233,6 +1266,10 @@
         "These steps are for the Copilot harness, which new chat sessions in VS Code use by default."
       ],
       "docs": [
+        {
+          "title": "Agent plugins in VS Code",
+          "url": "https://code.visualstudio.com/docs/copilot/customization/agent-plugins"
+        },
         {
           "title": "MCP configuration reference",
           "url": "https://code.visualstudio.com/docs/agents/reference/mcp-configuration"
@@ -1332,7 +1369,7 @@
       "id": "other-agents",
       "name": "Other agents",
       "tier": 2,
-      "summary": "Any agent that connects to remote MCP servers can use the tools, and any agent that loads Agent Skills can run teardowns. The skills installer below supports more than 70 agents.",
+      "summary": "Works in any agent that supports plugins, Agent Skills or remote MCP servers. Pick the highest option your client supports.",
       "gets": [
         "tools",
         "skills"
@@ -1342,14 +1379,17 @@
       ],
       "install": [
         {
-          "text": "Install the skills. The installer asks which skills to install, for which agents, and where:",
+          "text": "1. Plugin or bundle (best, if supported): check your client's own docs or --help for Claude Code plugin support (.claude-plugin/plugin.json and .mcp.json in the plugin/ folder) and install from {{repo_url}}."
+        },
+        {
+          "text": "2. Separate skills and MCP server (if plugins are not supported): install the skills (supports more than 70 agents):",
           "lang": "bash",
           "code": [
             "npx skills add {{repo}}"
           ]
         },
         {
-          "text": "Then add the MCP server in your agent's settings with these values:",
+          "text": "Then add the remote MCP server in your agent's settings with these values (use this step on its own if your client does not load skills):",
           "lang": "text",
           "code": [
             "name: {{server_name}}",
@@ -1361,7 +1401,7 @@
       ],
       "sign_in": [
         {
-          "text": "Sign in when your agent asks, or from its MCP settings."
+          "text": "Sign in with your client's built-in sign-in tool, its CLI login command, or its MCP settings page."
         }
       ],
       "update": [
@@ -1443,6 +1483,9 @@
         }
       ],
       "self_hosted": "ChatGPT connects only to remote servers, so it cannot use the self-hosted server. Use an agent that can start a local MCP server.",
+      "notes": [
+        "Business, Enterprise and Edu workspaces also support Agent Skills under Plugins, then Skills: zip the skill folders from plugin/skills in {{repo_url}} and upload them there."
+      ],
       "docs": [
         {
           "title": "Connect to custom MCP servers",

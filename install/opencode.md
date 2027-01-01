@@ -15,7 +15,21 @@ Add the Quiet Winners MCP server to OpenCode and install the skills.
 
 ## Install
 
-Add the MCP server to opencode.json in your project, or to ~/.config/opencode/opencode.json for all projects:
+Add the remote MCP server for all projects:
+
+```bash
+opencode mcp add quietwinners --global --url https://mcp.quietwinners.com/mcp
+```
+
+Install the skills for all projects:
+
+```bash
+npx skills add quietwinners/quietwinners -g -a opencode
+```
+
+### Other ways to install
+
+Or add the MCP server to opencode.json in your project, or to ~/.config/opencode/opencode.json for all projects:
 
 ```json
 {
@@ -27,12 +41,6 @@ Add the MCP server to opencode.json in your project, or to ~/.config/opencode/op
     }
   }
 }
-```
-
-Install the skills for all projects:
-
-```bash
-npx skills add quietwinners/quietwinners -g -a opencode
 ```
 
 ## Sign in
