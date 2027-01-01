@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 // These tests also run inside git hooks: child processes get none of the variables a hook exports.
 const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
-const SKILL = 'plugin/skills/quietwinners-playbook/references';
+const SKILL = 'plugin/skills/qw-save-playbook/references';
 const made = [];
 after(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
 
@@ -82,9 +82,9 @@ test('long wording, or wording below the listed levels, is pointed out and does 
 });
 
 test('the brief for a card holds the rules its tool only names, and the guide adds what the method files say', () => {
-  const brief = readFileSync(join(ROOT, 'plugin/skills/quietwinners-teardown/references/worker-brief.md'), 'utf8');
+  const brief = readFileSync(join(ROOT, 'plugin/skills/qw-website-teardown/references/worker-brief.md'), 'utf8');
   for (const file of ['worker-brief.md', 'writer-brief.md', 'writing.md']) {
-    const text = readFileSync(join(ROOT, 'plugin/skills/quietwinners-teardown/references', file), 'utf8');
+    const text = readFileSync(join(ROOT, 'plugin/skills/qw-website-teardown/references', file), 'utf8');
     assert.doesNotMatch(text, /parameter (?:has|holds|gives|explains)|as `\w+` explains/, `${file} sends its reader to a parameter, whose wording some clients leave out`);
   }
   const [first, second] = guides(ROOT).record_findings;

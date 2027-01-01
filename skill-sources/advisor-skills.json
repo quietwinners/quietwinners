@@ -1,0 +1,41 @@
+{
+  "core": "skill-sources/advisor-core.md",
+  "references_dir": "skill-sources/advisor-references",
+  "skills": [
+    {
+      "name": "qw-idea-positioning",
+      "title": "Quiet Winners idea validation and positioning",
+      "description": "Use when vetting a product idea, defining positioning or ICP, or researching users and competitors. Find Quiet Winners playbooks on demand validation, positioning, and branding."
+    },
+    {
+      "name": "qw-mvp-ai-products",
+      "title": "Quiet Winners MVP, product, and AI decisions",
+      "description": "Use when scoping an MVP, planning product or AI app tradeoffs, model evals, MCP, or LLM cost cuts. Quiet Winners playbooks for product decisions only, never coding, bugs, or tests."
+    },
+    {
+      "name": "qw-acquire-users",
+      "title": "Quiet Winners user acquisition",
+      "description": "Use when growing on X, Reddit, SEO, AI search, content, cold email, ads, or a Product Hunt launch. Find Quiet Winners playbooks on what founders tried to get traffic and users."
+    },
+    {
+      "name": "qw-pricing-conversion",
+      "title": "Quiet Winners pricing, conversion, and retention",
+      "description": "Use when fixing pricing, free trials, paywalls, signup, onboarding, checkout, or churn and retention. Find Quiet Winners playbooks on monetization, CRO, and win-back flows."
+    },
+    {
+      "name": "qw-analytics-experiments",
+      "title": "Quiet Winners analytics and experiments",
+      "description": "Use when planning analytics, conversion attribution, A/B experiments, or unit economics. Find Quiet Winners playbooks for measurement strategy, not writing tracking or split code."
+    },
+    {
+      "name": "qw-ops-compliance",
+      "title": "Quiet Winners business ops and compliance",
+      "description": "Use when deciding on ops automation, hiring, payment risk, platform rules, tax, or selling a product. Find Quiet Winners playbooks for business ops, never webhook debugging or scripts."
+    },
+    {
+      "name": "qw-founder-advisor",
+      "title": "Quiet Winners founder advisor",
+      "description": "Use when stuck on unclear bottlenecks, wanting a full growth plan, or asking what to try next. Main Quiet Winners playbook advisor covering all areas across the whole library."
+    }
+  ]
+}

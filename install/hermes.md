@@ -59,9 +59,10 @@ In an active session, reload MCP servers without restarting:
 
 ## Update
 
-Pull the latest skills and copy them again:
+Remove old Quiet Winners skill folders, pull the latest skills, and copy them again:
 
 ```bash
+rm -rf ~/.hermes/skills/quietwinners-* ~/.hermes/skills/qw-*
 git -C quietwinners-repo pull
 cp -R quietwinners-repo/plugin/skills/* ~/.hermes/skills/
 ```
@@ -71,7 +72,7 @@ cp -R quietwinners-repo/plugin/skills/* ~/.hermes/skills/
 Delete the quietwinners entry from ~/.hermes/config.yaml, then remove the skills:
 
 ```bash
-rm -r ~/.hermes/skills/quietwinners-teardown ~/.hermes/skills/quietwinners-board ~/.hermes/skills/quietwinners-playbook ~/.hermes/skills/quietwinners-advisor
+rm -rf ~/.hermes/skills/quietwinners-* ~/.hermes/skills/qw-*
 ```
 
 ## Check that it works

@@ -18,10 +18,11 @@
 - After changing anything in `tools/` or `registry/`, run `npm run build` and commit the regenerated files in `contract/`, `docs/tools.md` and `evals/mocks/` with it. Do not edit generated files by hand.
 - Tool names, parameter names, codes and enum values are a public interface, additive-only starting from the first public release: add new ones instead of renaming or removing existing ones.
 - `plugin/` is the folder people install, all of it and nothing else: put what only this repository needs somewhere else.
-- Each unit in the registry names its method file (`method`, relative to `plugin/skills/quietwinners-teardown/`). Give every question of the unit a `## <question id>` section there.
-- Start the `description` of a skill with "Use when …", and keep the first line of the server instructions readable on its own: many agents show only the beginning of either.
+- Each unit in the registry names its method file (`method`, relative to `plugin/skills/qw-website-teardown/`). Give every question of the unit a `## <question id>` section there.
+- Start the `description` of a skill with "Use when …", avoid unquoted `: ` in YAML front matter, and keep the first line of the server instructions readable on its own: many agents show only the beginning of either.
+- The seven `qw-*` advisor skills under `plugin/skills/` are generated from `skill-sources/advisor-skills.json`, `skill-sources/advisor-core.md`, and `skill-sources/advisor-references/` by `npm run build` (`scripts/build-skills.mjs`). Edit those source files instead of the generated advisor skill folders.
 - Keep each `SKILL.md` under 5,000 tokens; move detail into `references/`. Link every reference file from `SKILL.md` itself, and open one that runs over 100 lines with a `## Contents` list of its sections.
-- A subagent in `plugin/agents/` lists exactly the MCP tools its brief in `plugin/skills/quietwinners-teardown/references/` allows. Change both together. The body of `plugin/agents/playbook-reviewer.md` is built from `plugin/skills/quietwinners-playbook/references/reviewer-brief.md`: edit that brief and run `npm run build`.
+- A subagent in `plugin/agents/` lists exactly the MCP tools its brief in `plugin/skills/qw-website-teardown/references/` allows. Change both together. The body of `plugin/agents/playbook-reviewer.md` is built from `plugin/skills/qw-save-playbook/references/reviewer-brief.md`: edit that brief and run `npm run build`.
 - Install guides in `install/` are generated from `install/hosts.json`. Edit that file and run `npm run build`; do not edit the guides by hand.
 - Each folder in `examples/` is a complete sample teardown: `draft.json` (what `save_teardown_report` receives, without the plan fields), `evidence.json` and, when figures cite findings, `findings.json`. `npm run check` validates them.
 - Regenerate `docs/registry-report.md` with `npm run report` instead of editing it by hand.

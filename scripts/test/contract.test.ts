@@ -559,7 +559,7 @@ test('creating, updating and verifying a private playbook are tools of their own
   assert.equal(contentProps.tags.type, 'array');
   assert.equal(contentProps.tags.maxItems, 3);
   const rubric = readFileSync(
-    join(ROOT, 'plugin', 'skills', 'quietwinners-playbook', 'references', 'playbook-rubric.md'),
+    join(ROOT, 'plugin', 'skills', 'qw-save-playbook', 'references', 'playbook-rubric.md'),
     'utf8',
   );
   for (const [field, cutoff] of [
@@ -1098,7 +1098,7 @@ test('a low balance and a locked item come with a link to give and the figures t
   const covered = plan.outputSchema.properties.focus_within_balance;
   assert.deepEqual([covered.minItems, covered.maxItems, covered.items.required], [1, 3, ['focus', 'credits', 'minutes_low', 'minutes_high']]);
   assert.ok(!plan.outputSchema.required.includes('focus_within_balance'));
-  const teardownSkill = readFileSync(join(ROOT, 'plugin', 'skills', 'quietwinners-teardown', 'SKILL.md'), 'utf8');
+  const teardownSkill = readFileSync(join(ROOT, 'plugin', 'skills', 'qw-website-teardown', 'SKILL.md'), 'utf8');
   for (const text of [plan.description, hint('ADD_CREDITS').message, teardownSkill]) assert.match(text, /`focus_within_balance`/);
   for (const text of [hint('ADD_CREDITS').message, teardownSkill]) assert.match(text, /never quote (more|other scopes)/i);
 
@@ -1109,10 +1109,11 @@ test('a low balance and a locked item come with a link to give and the figures t
 
   // The skills fill their example line from the same arguments.
   const skill = (name) => readFileSync(join(ROOT, 'plugin', 'skills', name, 'SKILL.md'), 'utf8');
+  const advisorSkills = JSON.parse(readFileSync(join(ROOT, 'skill-sources', 'advisor-skills.json'), 'utf8')).skills.map((s) => s.name);
   const lines = [
-    ['quietwinners-advisor', 'UNLOCK_WITH_MEMBERSHIP', 'plans_url'],
-    ['quietwinners-board', 'UNLOCK_WITH_MEMBERSHIP', 'plans_url'],
-    ['quietwinners-teardown', 'ADD_CREDITS', 'top_up_url'],
+    ...advisorSkills.map((name) => [name, 'UNLOCK_WITH_MEMBERSHIP', 'plans_url']),
+    ['qw-rising-sites', 'UNLOCK_WITH_MEMBERSHIP', 'plans_url'],
+    ['qw-website-teardown', 'ADD_CREDITS', 'top_up_url'],
   ];
   for (const [name, code, link] of lines) {
     const example = new RegExp(`\\*\\*\\[[^\\]]+\\]\\(<${link}>\\)\\*\\*`).exec(skill(name))?.[0];

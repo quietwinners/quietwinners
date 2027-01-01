@@ -40,7 +40,8 @@ Gemini CLI opens your browser to sign in the first time it connects. To sign in 
 Update the skills:
 
 ```bash
-npx skills update -g
+npx skills remove --global quietwinners/quietwinners
+npx skills add quietwinners/quietwinners -g -a gemini-cli
 ```
 
 ## Remove

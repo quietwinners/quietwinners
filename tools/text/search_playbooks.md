@@ -6,7 +6,7 @@ Search founder playbooks
 
 ## Description
 
-Find Quiet Winners founder playbooks: real tactics founders tried, on which products, and what happened. Use it for how to get users, first paying users, more sign-ups or traffic, trial or checkout conversion, pricing pages, paywalls, churn, a launch, ads or SEO. Read-only, spends no credits. Always pass the user's `language`.
+Find Quiet Winners founder playbooks on what builders tried and what happened. Use it for positioning, MVP or AI product tradeoffs, model evals, MCP, acquisition (social, SEO, GEO, cold email, ads, launches), pricing, paywalls, signup, onboarding, churn, analytics, A/B tests, ops automation, compliance, or cost cuts. Read-only, spends no credits. Always pass the user's `language`.
 
 Two ways in:
 - A specific topic or decision: call `mode` `list` with `query`, then judge the rows.
@@ -16,7 +16,7 @@ Compare promising titles as cards (`get_playbook`, `detail` `card`), then open t
 
 In `list`, `query` matches words, not meaning: more hits, rarer terms, and title or tag matches rank higher. `total` counts playbooks matching at least half the terms; if none do, `playbooks` is empty. `matched_tags` tallies tags across the top 50 hits. Without `query`, results take turns by tag. `project_id` alone excludes what the project cannot afford or ruled out, and returns `tag_counts`.
 
-In `index`, if a group lists fewer titles than its `total`, fetch the rest with `groups`.
+In `index`, check group names and counts first, then pass `groups` to open only the matching group.
 
 `knowledge_status`: `idea` (reasoned out), `has_cases` (real sites do it), `proven` (measured result). `basis` states who tried it, on what product, how it was measured, and when; `best_for` and `skip_if` judge who it suits. Link each title you name to its `url`, or to `url_format` with its id filled in, never to another address. When recommending one, cite `basis`, say whether and why it fits this user, and give a first test. Use `my_version` over the official copy; skip `invalidated_for_me`.
 

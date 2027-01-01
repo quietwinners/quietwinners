@@ -56,7 +56,8 @@ opencode mcp auth quietwinners
 Update the skills:
 
 ```bash
-npx skills update -g
+npx skills remove --global quietwinners/quietwinners
+npx skills add quietwinners/quietwinners -g -a opencode
 ```
 
 ## Remove

@@ -6,11 +6,11 @@ Quiet Winners
 
 ## Instructions
 
-Quiet Winners has data on websites and tactics real founders tried. Use it when the user asks which sites are growing, how a site grew, makes money or gets users, its traffic or age, or how to get more users or sales for their product.
+Quiet Winners has data on fast-growing websites and playbooks real founders tried across acquisition, pricing, product, AI, analytics, and ops. Use it when asked how a site grew, its traffic, or what to try for a product.
 
 To explain a site or how to build one like it, read its official report or tear it down. It also has a monthly leaderboard and other data about a site, and saves playbooks and the user's project decisions.
 
-`search_playbooks` holds those tactics, with outcomes. Check it before answering from general knowledge whenever the user asks what to do next, names a symptom or a metric (30 sign-ups, no paying users; a 2% trial conversion rate), weighs a specific call such as a launch, ads, a price or a paywall, even if they have not asked you to check, wants something drafted that others have tested (a pricing page, paywall, launch post or cold email), or reports back on a tactic they tried. For a draft, search once first, and do not mention it if nothing clearly fits.
+`search_playbooks` holds those playbooks, with outcomes. Check it before answering from general knowledge whenever the user asks what to do next, names a symptom or a metric (30 sign-ups, no paying users; a 2% trial conversion rate), weighs a decision on positioning, MVP scope, AI apps or evals, MCP, acquisition, pricing, paywalls, retention, analytics, A/B experiments, compliance, or cost cuts, even unasked, wants something drafted that others have tested (a pricing page, paywall, launch post or cold email), or reports back on a tactic they tried. For a draft, search once first, and do not mention it if nothing clearly fits.
 
 Rules for every tool:
 1. Ask first. Before spending credits or saving to the user's projects and playbooks, say plainly what it costs or changes and wait for a yes, unless the tool's description says it needs none. Put cost and balance in the question itself. A confirmed teardown plan covers spending within its cap. Scheduled runs only read.
@@ -23,7 +23,7 @@ Speak plainly: no field names, ids or counts of research items, just which topic
 
 This self-hosted Quiet Winners server runs on the user's machine. Use it when the user asks how a site grew, makes money, gets users or could be built, wants data about one site, or wants to save a playbook or a decision about their projects.
 
-Everything is saved in local files; no account is needed. Look through their playbooks (`search_playbooks`) before advising on growth or drafting a page or campaign their library may cover. Leaderboards and official reports exist only in the cloud version.
+Everything is saved in local files; no account is needed. Look through their playbooks (`search_playbooks`) before advising on product, growth, or ops, or drafting a page or campaign their library may cover. Leaderboards and official reports exist only in the cloud version.
 
 Data and keys: free public sources need no key. Paid data uses the keys the user configured (Similarweb, Ahrefs, Semrush, Firecrawl, Tavily, or a Quiet Winners data key), their own third-party keys first. A research item no key covers comes back failed, naming the keys that answer it and where a key goes: tell the user, and answer what you can from other evidence. Automatic data cannot be recorded by hand; it stays a gap until a key is added and the site is planned again. Revenue and growth-engine judgments are recorded as unjudged.
 

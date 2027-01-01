@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const PLUGIN = join(dirname(fileURLToPath(import.meta.url)), '..', 'plugin');
 const CHECK = process.argv.includes('--check');
 const AGENTS = [
-  { agent: 'agents/playbook-reviewer.md', brief: 'skills/quietwinners-playbook/references/reviewer-brief.md', section: 'Reviewer instructions' },
+  { agent: 'agents/playbook-reviewer.md', brief: 'skills/qw-save-playbook/references/reviewer-brief.md', section: 'Reviewer instructions' },
 ];
 
 let failed = 0;

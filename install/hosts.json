@@ -159,7 +159,7 @@
           "text": "Install the skills for all projects, then add the self-hosted server for your user. Keep the server name {{server_name}} so the subagents' tool allowlist matches if you copy them from plugin/agents/.",
           "lang": "bash",
           "code": [
-            "npx skills add {{repo}} -g -a claude-code",
+            "npx skills add {{repo}} -g -a claude-code --skill qw-website-teardown qw-save-playbook qw-founder-advisor",
             "claude mcp add --scope user {{server_name}} -- node /path/to/quietwinners/packages/local/dist/cli.js mcp"
           ]
         }
@@ -276,7 +276,7 @@
           "text": "Install the skills, then add the self-hosted server:",
           "lang": "bash",
           "code": [
-            "npx skills add {{repo}} -g -a codex",
+            "npx skills add {{repo}} -g -a codex --skill qw-website-teardown qw-save-playbook qw-founder-advisor",
             "codex mcp add {{server_name}} -- node /path/to/quietwinners/packages/local/dist/cli.js mcp"
           ]
         }
@@ -370,7 +370,7 @@
           "text": "Install the skills, then add the self-hosted server to ~/.cursor/mcp.json:",
           "lang": "bash",
           "code": [
-            "npx skills add {{repo}} -g -a cursor"
+            "npx skills add {{repo}} -g -a cursor --skill qw-website-teardown qw-save-playbook qw-founder-advisor"
           ]
         },
         {
@@ -533,7 +533,8 @@
           "text": "Update the skills:",
           "lang": "bash",
           "code": [
-            "npx skills update -g"
+            "npx skills remove --global {{repo}}",
+            "npx skills add {{repo}} -g"
           ]
         }
       ],
@@ -647,9 +648,10 @@
       ],
       "update": [
         {
-          "text": "Pull the latest skills and copy them again:",
+          "text": "Remove old Quiet Winners skill folders, pull the latest skills, and copy them again:",
           "lang": "bash",
           "code": [
+            "rm -rf ~/.hermes/skills/quietwinners-* ~/.hermes/skills/qw-*",
             "git -C quietwinners-repo pull",
             "cp -R quietwinners-repo/plugin/skills/* ~/.hermes/skills/"
           ]
@@ -660,7 +662,7 @@
           "text": "Delete the {{server_name}} entry from ~/.hermes/config.yaml, then remove the skills:",
           "lang": "bash",
           "code": [
-            "rm -r ~/.hermes/skills/quietwinners-teardown ~/.hermes/skills/quietwinners-board ~/.hermes/skills/quietwinners-playbook ~/.hermes/skills/quietwinners-advisor"
+            "rm -rf ~/.hermes/skills/quietwinners-* ~/.hermes/skills/qw-*"
           ]
         }
       ],
@@ -860,9 +862,10 @@
       ],
       "update": [
         {
-          "text": "Pull the latest skills and copy them again:",
+          "text": "Remove old Quiet Winners skill folders, pull the latest skills, and copy them again:",
           "lang": "bash",
           "code": [
+            "rm -rf ~/.agents/skills/quietwinners-* ~/.agents/skills/qw-*",
             "git -C quietwinners-repo pull",
             "cp -R quietwinners-repo/plugin/skills/* ~/.agents/skills/"
           ]
@@ -873,7 +876,7 @@
           "text": "Remove the server on the Connectors page, then remove the skills:",
           "lang": "bash",
           "code": [
-            "rm -r ~/.agents/skills/quietwinners-teardown ~/.agents/skills/quietwinners-board ~/.agents/skills/quietwinners-playbook ~/.agents/skills/quietwinners-advisor"
+            "rm -rf ~/.agents/skills/quietwinners-* ~/.agents/skills/qw-*"
           ]
         }
       ],
@@ -951,7 +954,8 @@
           "text": "Update the skills:",
           "lang": "bash",
           "code": [
-            "npx skills update -g"
+            "npx skills remove --global {{repo}}",
+            "npx skills add {{repo}} -g -a kimi-code-cli"
           ]
         }
       ],
@@ -1052,7 +1056,8 @@
           "text": "Update the skills:",
           "lang": "bash",
           "code": [
-            "npx skills update -g"
+            "npx skills remove --global {{repo}}",
+            "npx skills add {{repo}} -g -a opencode"
           ]
         }
       ],
@@ -1136,7 +1141,8 @@
           "text": "Update the skills:",
           "lang": "bash",
           "code": [
-            "npx skills update -g"
+            "npx skills remove --global {{repo}}",
+            "npx skills add {{repo}} -g -a gemini-cli"
           ]
         }
       ],
@@ -1297,28 +1303,28 @@
           "text": "Open Skills, choose Add, then Import from GitHub. Import the teardown skill from this folder:",
           "lang": "text",
           "code": [
-            "{{repo_url}}/tree/main/plugin/skills/quietwinners-teardown"
+            "{{repo_url}}/tree/main/plugin/skills/qw-website-teardown"
           ]
         },
         {
           "text": "Import the leaderboard skill the same way:",
           "lang": "text",
           "code": [
-            "{{repo_url}}/tree/main/plugin/skills/quietwinners-board"
+            "{{repo_url}}/tree/main/plugin/skills/qw-rising-sites"
           ]
         },
         {
           "text": "Import the advisor skill the same way:",
           "lang": "text",
           "code": [
-            "{{repo_url}}/tree/main/plugin/skills/quietwinners-advisor"
+            "{{repo_url}}/tree/main/plugin/skills/qw-founder-advisor"
           ]
         },
         {
           "text": "Import the playbook skill the same way:",
           "lang": "text",
           "code": [
-            "{{repo_url}}/tree/main/plugin/skills/quietwinners-playbook"
+            "{{repo_url}}/tree/main/plugin/skills/qw-save-playbook"
           ]
         },
         {
@@ -1348,6 +1354,7 @@
       ],
       "self_hosted": "Manus connects from the cloud, so it cannot reach a self-hosted server on your machine. Use an agent that can start a local MCP server.",
       "notes": [
+        "The four skills above cover every tool and the full playbook library; the other topic advisor skills share the same method as qw-founder-advisor.",
         "Tasks in Manus use its own credits, which are separate from your Quiet Winners credits."
       ],
       "docs": [
@@ -1409,7 +1416,8 @@
           "text": "Update the skills:",
           "lang": "bash",
           "code": [
-            "npx skills update"
+            "npx skills remove {{repo}}",
+            "npx skills add {{repo}}"
           ]
         }
       ],

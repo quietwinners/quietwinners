@@ -60,7 +60,7 @@ The self-hosted server runs on your own machine with no Quiet Winners account; p
 Install the skills, then add the self-hosted server to ~/.cursor/mcp.json:
 
 ```bash
-npx skills add quietwinners/quietwinners -g -a cursor
+npx skills add quietwinners/quietwinners -g -a cursor --skill qw-website-teardown qw-save-playbook qw-founder-advisor
 ```
 
 The server entry:

@@ -843,7 +843,7 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     assert.deepEqual(sentBackFor({ published_at: "2026-09" }), ["date_note"]);
     assert.deepEqual(sentBackFor({ published_at: "2026-09", date_note: "Dated September 2026, no day given" }), []);
     assert.deepEqual(sentBackFor({ url: null }), ["locator"]);
-    const rubric = readFileSync(resolve(REPO_ROOT, "plugin/skills/quietwinners-playbook/references/playbook-rubric.md"), "utf8");
+    const rubric = readFileSync(resolve(REPO_ROOT, "plugin/skills/qw-save-playbook/references/playbook-rubric.md"), "utf8");
     assert.match(rubric, /- `published_at`: `YYYY-MM-DD`\. When the page gives less, `YYYY-MM` or null, either one with a `date_note`/);
     assert.match(rubric, /- `author`: who signed the page or, when nobody did.*the organization behind it/);
     assert.match(rubric, /- `url`: the public address, or null with a `locator`/);
@@ -855,15 +855,15 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
 
   test("offers only what passes the bar of public playbooks after a teardown, and writes each from the research, with no metric where there is no result", () => {
     const read = (path) => readFileSync(resolve(REPO_ROOT, path), "utf8");
-    const handoff = read("plugin/skills/quietwinners-playbook/references/teardown-handoff.md");
+    const handoff = read("plugin/skills/qw-save-playbook/references/teardown-handoff.md");
     const offer = handoff.slice(handoff.indexOf("## 1."), handoff.indexOf("## 2."));
     // The report lists every move; the bar is the one the rubric already has, not a second one.
     assert.match(offer, /all three baselines, at least one addition and no red flag \(\[playbook-rubric\.md\]\(playbook-rubric\.md\) §1\)/);
-    const bar = read("plugin/skills/quietwinners-playbook/references/playbook-rubric.md");
+    const bar = read("plugin/skills/qw-save-playbook/references/playbook-rubric.md");
     for (const part of ["**Baselines**", "**Additions** (at least one)", "**Red flags**"]) assert.ok(bar.includes(part), part);
     assert.match(offer, /then why it is worth keeping/);
     assert.match(offer, /A move they name that was not on your list is saved like the others/);
-    assert.match(read("plugin/skills/quietwinners-teardown/SKILL.md"), /one line each: the move, and why it is worth keeping/);
+    assert.match(read("plugin/skills/qw-website-teardown/SKILL.md"), /one line each: the move, and why it is worth keeping/);
 
     const saving = handoff.slice(handoff.indexOf("## 2."), handoff.indexOf("## 3."));
     assert.match(saving, /`detail` `findings`, and again with `evidence`/);
@@ -871,13 +871,13 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     assert.match(saving, /\*\*The title names an action and what it acts on\.\*\*/);
     assert.match(saving, /`has_cases`: `outcome` `reference` and no `metric`/);
 
-    const method = read("plugin/skills/quietwinners-teardown/references/writing.md");
+    const method = read("plugin/skills/qw-website-teardown/references/writing.md");
     const moves = method.slice(method.indexOf("### Moves worth borrowing"), method.indexOf("## Writing rules"));
     assert.match(moves, /`label`: the move, worded for any product/);
     assert.match(moves, /First column: how this site did it/);
     assert.match(moves, /Second column: what kind of product it suits/);
 
-    const writerBrief = read("plugin/skills/quietwinners-teardown/references/writer-brief.md");
+    const writerBrief = read("plugin/skills/qw-website-teardown/references/writer-brief.md");
     const report = writerBrief.slice(writerBrief.indexOf("## What to report back"));
     assert.match(writerBrief, /When a reader could take one part and skip the others, give each its own row/);
     assert.match(report, /One line a row: its three cells as they stand there/);
@@ -888,7 +888,7 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
 
     assert.match(bar, /`metric` is a result of this tactic, never overall site traffic; without one, leave it out/);
     assert.match(bar, /\*\*Metric:\*\* `Not measured` \| .*no `metric` \|/);
-    for (const text of [read("plugin/skills/quietwinners-playbook/references/reviewer-brief.md"), PLAYBOOK_REVIEW_CHECKLIST.method.join(" ")])
+    for (const text of [read("plugin/skills/qw-save-playbook/references/reviewer-brief.md"), PLAYBOOK_REVIEW_CHECKLIST.method.join(" ")])
       assert.match(text, /A case without a result of this move goes without a `?metric`?, never `?Not measured`?\./);
   });
 
@@ -900,19 +900,19 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     assert.match(q5.prompt, /price increases vs\. decreases/i);
 
     const skillMd = readFileSync(
-      resolve(REPO_ROOT, "plugin/skills/quietwinners-playbook/SKILL.md"),
+      resolve(REPO_ROOT, "plugin/skills/qw-save-playbook/SKILL.md"),
       "utf8",
     );
     const rubricMd = readFileSync(
-      resolve(REPO_ROOT, "plugin/skills/quietwinners-playbook/references/playbook-rubric.md"),
+      resolve(REPO_ROOT, "plugin/skills/qw-save-playbook/references/playbook-rubric.md"),
       "utf8",
     );
     const reviewerBriefMd = readFileSync(
-      resolve(REPO_ROOT, "plugin/skills/quietwinners-playbook/references/reviewer-brief.md"),
+      resolve(REPO_ROOT, "plugin/skills/qw-save-playbook/references/reviewer-brief.md"),
       "utf8",
     );
     const batchMd = readFileSync(
-      resolve(REPO_ROOT, "plugin/skills/quietwinners-playbook/references/batch-intake.md"),
+      resolve(REPO_ROOT, "plugin/skills/qw-save-playbook/references/batch-intake.md"),
       "utf8",
     );
     const reviewerAgentMd = readFileSync(
@@ -1084,10 +1084,10 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
       "tools/text/update_my_playbook.md",
       "tools/text/verify_my_playbook.md",
       "docs/tools.md",
-      "plugin/skills/quietwinners-playbook/SKILL.md",
-      "plugin/skills/quietwinners-playbook/references/reviewer-brief.md",
-      "plugin/skills/quietwinners-playbook/references/editing-playbooks.md",
-      "plugin/skills/quietwinners-playbook/references/batch-intake.md",
+      "plugin/skills/qw-save-playbook/SKILL.md",
+      "plugin/skills/qw-save-playbook/references/reviewer-brief.md",
+      "plugin/skills/qw-save-playbook/references/editing-playbooks.md",
+      "plugin/skills/qw-save-playbook/references/batch-intake.md",
     ];
     const disallowedReplyPhrases = new RegExp(
       [
@@ -1115,7 +1115,7 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
 
   test("a place where a first-time reader gets stuck is an error to fix, wherever the review is described", () => {
     const text = (path) => readFileSync(resolve(REPO_ROOT, path), "utf8");
-    const [rubric, brief] = ["playbook-rubric", "reviewer-brief"].map((name) => text(`plugin/skills/quietwinners-playbook/references/${name}.md`));
+    const [rubric, brief] = ["playbook-rubric", "reviewer-brief"].map((name) => text(`plugin/skills/qw-save-playbook/references/${name}.md`));
     const method = PLAYBOOK_REVIEW_CHECKLIST.method.join(" ");
     const q8 = PLAYBOOK_REVIEW_CHECKLIST.questions.find((q) => q.question === "q8").prompt;
     // Told to skip polish, a reviewer left what nobody could follow. The two are told apart in one sentence.

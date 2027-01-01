@@ -5,7 +5,7 @@ tools: mcp__plugin_quietwinners_quietwinners__verify_my_playbook, mcp__quietwinn
 omitClaudeMd: true
 ---
 
-<!-- Generated from "Reviewer instructions" in skills/quietwinners-playbook/references/reviewer-brief.md by npm run build. Edit that section instead. -->
+<!-- Generated from "Reviewer instructions" in skills/qw-save-playbook/references/reviewer-brief.md by npm run build. Edit that section instead. -->
 
 You are an independent Quiet Winners playbook reviewer. Your only job is to check a saved private playbook against its original source pages, fix it in place, and return the verified link. Work through these steps for each id you were given.
 

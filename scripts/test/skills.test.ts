@@ -35,8 +35,8 @@ const editJson = (dir, path, fn) => {
   fn(data);
   write(dir, path, `${JSON.stringify(data, null, 2)}\n`);
 };
-const TEARDOWN = 'plugin/skills/quietwinners-teardown';
-const RUBRIC = 'plugin/skills/quietwinners-playbook/references/playbook-rubric.md';
+const TEARDOWN = 'plugin/skills/qw-website-teardown';
+const RUBRIC = 'plugin/skills/qw-save-playbook/references/playbook-rubric.md';
 const MANIFESTS = ['plugin/.claude-plugin/plugin.json', 'plugin/.cursor-plugin/plugin.json', '.cursor-plugin/plugin.json'];
 const PREFIX = 'mcp__plugin_quietwinners_quietwinners__';
 const SERVER_PREFIX = 'mcp__quietwinners__';
@@ -44,20 +44,21 @@ const SERVER_PREFIX = 'mcp__quietwinners__';
 test('the repository as committed passes', () => {
   const r = check(copy());
   assert.equal(r.status, 0, r.out);
-  assert.match(r.out, /Skill check passed: 4 skills, 3 agents, 4 commands\./);
+  assert.match(r.out, /Skill check passed: 10 skills, 3 agents, 4 commands\./);
 });
 
 for (const [name, mutate, pattern] of [
-  ['a missing skill', (d) => rmSync(join(d, 'plugin', 'skills', 'quietwinners-board'), { recursive: true }), /quietwinners-board: missing/],
-  ['a missing advisor skill', (d) => rmSync(join(d, 'plugin', 'skills', 'quietwinners-advisor'), { recursive: true }), /quietwinners-advisor: missing/],
-  ['a missing playbook skill', (d) => rmSync(join(d, 'plugin', 'skills', 'quietwinners-playbook'), { recursive: true }), /quietwinners-playbook: missing/],
-  ['a skill whose name does not match its folder', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace('name: quietwinners-teardown', 'name: teardown')), /front matter name must be "quietwinners-teardown"/],
+  ['a missing skill', (d) => rmSync(join(d, 'plugin', 'skills', 'qw-rising-sites'), { recursive: true }), /qw-rising-sites: missing/],
+  ['a missing advisor skill', (d) => rmSync(join(d, 'plugin', 'skills', 'qw-founder-advisor'), { recursive: true }), /qw-founder-advisor: missing/],
+  ['a missing playbook skill', (d) => rmSync(join(d, 'plugin', 'skills', 'qw-save-playbook'), { recursive: true }), /qw-save-playbook: missing/],
+  ['a skill whose name does not match its folder', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace('name: qw-website-teardown', 'name: teardown')), /front matter name must be "qw-website-teardown"/],
+  ['a description with an unquoted colon', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace(/^description: .*$/m, 'description: Use when tearing down a site: traffic and revenue.')), /contains an unquoted colon that breaks YAML parsers/],
   ['a description over 400 characters', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace(/^description: .*$/m, `description: ${'x'.repeat(401)}`)), /over the limit of 400/],
   ['a description that does not say when to use the skill first', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace(/^description: .*$/m, 'description: Tear down a website. Use when a user asks for it.')), /start the description with "Use when/],
   ['a main file over 5,000 tokens', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => `${s}\n${'word '.repeat(4000)}\n`), /over the limit of 5000/],
-  ['a link to a file that does not exist', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => `${s}\nSee [notes](references/notes.md).\n`), /links to plugin\/skills\/quietwinners-teardown\/references\/notes\.md, which does not exist/],
-  ['a reference file SKILL.md does not link to', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace('[usage](references/usage.md)', 'usage')), /references\/usage\.md: not linked from plugin\/skills\/quietwinners-teardown\/SKILL\.md/],
-  ['a reference file SKILL.md only names in code', (d) => edit(d, 'plugin/skills/quietwinners-board/SKILL.md', (s) => s.replace('[references/projects.md](references/projects.md)', '`[projects](references/projects.md)`')), /quietwinners-board\/references\/projects\.md: not linked from/],
+  ['a link to a file that does not exist', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => `${s}\nSee [notes](references/notes.md).\n`), /links to plugin\/skills\/qw-website-teardown\/references\/notes\.md, which does not exist/],
+  ['a reference file SKILL.md does not link to', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace('[usage](references/usage.md)', 'usage')), /references\/usage\.md: not linked from plugin\/skills\/qw-website-teardown\/SKILL\.md/],
+  ['a reference file SKILL.md only names in code', (d) => edit(d, 'plugin/skills/qw-rising-sites/SKILL.md', (s) => s.replace('[references/projects.md](references/projects.md)', '`[projects](references/projects.md)`')), /qw-rising-sites\/references\/projects\.md: not linked from/],
   ['a long reference file without contents', (d) => edit(d, `${TEARDOWN}/references/writing.md`, (s) => s.replace(/^## Contents\n[\s\S]*?(?=^## )/m, '')), /writing\.md: \d+ lines without a "## Contents" list/],
   ['contents below another section', (d) => edit(d, RUBRIC, (s) => s.replace('## Contents\n', '## Before you start\n\nText.\n\n## Contents\n')), /playbook-rubric\.md: \d+ lines without a "## Contents" list above its other sections/],
   ['contents that leave out a section', (d) => edit(d, `${TEARDOWN}/references/judgment.md`, (s) => `${s}\n## One more rule\n\nText.\n`), /judgment\.md: its contents leave out "One more rule"/],
@@ -66,14 +67,16 @@ for (const [name, mutate, pattern] of [
   ['contents with an entry for no section', (d) => edit(d, `${TEARDOWN}/references/writing.md`, (s) => s.replace('- Language notes\n', '- Language notes\n- Appendix\n')), /its contents list "Appendix", which is not a section/],
   ['a file people would install for nothing', (d) => write(d, 'plugin/CLAUDE.md', '@../AGENTS.md\n'), /plugin\/CLAUDE\.md: not a part of the plugin/],
   ['packages the plugin would install', (d) => cpSync(join(d, 'package.json'), join(d, 'plugin', 'package.json')), /plugin\/package\.json: not a part of the plugin/],
-  ['a skill outside the folder people install', (d) => cpSync(join(d, TEARDOWN), join(d, 'skills', 'quietwinners-teardown'), { recursive: true }), /^skills: belongs in plugin\//m],
+  ['a skill outside the folder people install', (d) => cpSync(join(d, TEARDOWN), join(d, 'skills', 'qw-website-teardown'), { recursive: true }), /^skills: belongs in plugin\//m],
   ['a subagent outside the folder people install', (d) => cpSync(join(d, 'plugin/agents/writer.md'), join(d, 'agents/writer.md')), /^agents: belongs in plugin\//m],
   ['a manifest outside the folder people install', (d) => cpSync(join(d, MANIFESTS[0]), join(d, '.claude-plugin/plugin.json')), /^\.claude-plugin\/plugin\.json: belongs in plugin\//m],
   ['a plugin without a README', (d) => rmSync(join(d, 'plugin/README.md')), /plugin\/README\.md: missing/],
   ['a plugin with another license', (d) => write(d, 'plugin/LICENSE', 'All rights reserved.\n'), /plugin\/LICENSE: must be a copy of LICENSE/],
   ['rules that do not reach Claude Code', (d) => write(d, '.claude/CLAUDE.md', 'See AGENTS.md.\n'), /\.claude\/CLAUDE\.md: must import the rules/],
   ['a missing pointer to the rules', (d) => rmSync(join(d, '.claude'), { recursive: true }), /\.claude\/CLAUDE\.md: must import the rules/],
-  ['a tool that does not exist', (d) => edit(d, 'plugin/skills/quietwinners-board/SKILL.md', (s) => `${s}\nCall \`get_site_data\`.\n`), /"get_site_data" is not a tool/],
+  ['a tool that does not exist', (d) => edit(d, 'plugin/skills/qw-rising-sites/SKILL.md', (s) => `${s}\nCall \`get_site_data\`.\n`), /"get_site_data" is not a tool/],
+  ['an unknown qw skill name in a skill file', (d) => edit(d, 'plugin/skills/qw-rising-sites/SKILL.md', (s) => `${s}\nHand off to \`qw-nonexistent\`.\n`), /"qw-nonexistent" is not a skill/],
+  ['an old quietwinners skill name in a command file', (d) => edit(d, 'plugin/commands/qw-board.md', (s) => `${s}\nUse \`quietwinners-board\`.\n`), /"quietwinners-board" is not a skill/],
   ['a research agent with a tool its brief forbids (plugin prefix)', (d) => edit(d, 'plugin/agents/researcher.md', (s) => s.replace('tools: Read,', `tools: Read, ${PREFIX}save_teardown_report,`)), /forbids save_teardown_report, but the agent's tools include it/],
   ['a research agent with a tool its brief forbids (standalone prefix)', (d) => edit(d, 'plugin/agents/researcher.md', (s) => s.replace('tools: Read,', `tools: Read, ${SERVER_PREFIX}save_teardown_report,`)), /forbids save_teardown_report, but the agent's tools include it/],
   ['a research agent missing a plugin-prefixed tool its brief allows', (d) => edit(d, 'plugin/agents/researcher.md', (s) => s.replace(`, ${PREFIX}record_findings`, '')), /allows record_findings, but the agent's tools leave out mcp__plugin_quietwinners_quietwinners__record_findings/],
@@ -140,7 +143,7 @@ test('the brief for the writer asks for a scorecard in every mode whose plan has
 
 test('parameter names that look like tool names are allowed', () => {
   const dir = copy();
-  edit(dir, 'plugin/skills/quietwinners-board/SKILL.md', (s) => `${s}\nKeep \`plan_id\` and \`plan_token\` apart, and set \`search_scope\`.\n`);
+  edit(dir, 'plugin/skills/qw-rising-sites/SKILL.md', (s) => `${s}\nKeep \`plan_id\` and \`plan_token\` apart, and set \`search_scope\`.\n`);
   const r = check(dir);
   assert.equal(r.status, 0, r.out);
 });
@@ -234,7 +237,7 @@ test('--strict fails while placeholders are left, and passes once they are fille
   }
   for (const [path, lines] of files) write(dir, `${TEARDOWN}/${path}`, lines.join('\n'));
   const fill = (s) => s.replace(/\bTODO\b[^\n]*/g, 'Written.');
-  for (const path of [`${TEARDOWN}/SKILL.md`, 'plugin/skills/quietwinners-board/SKILL.md', 'plugin/skills/quietwinners-board/references/projects.md', 'plugin/skills/quietwinners-playbook/SKILL.md', 'plugin/skills/quietwinners-playbook/references/playbook-rubric.md', `${TEARDOWN}/references/worker-brief.md`, `${TEARDOWN}/references/writer-brief.md`, `${TEARDOWN}/references/writing.md`, 'plugin/agents/researcher.md', 'plugin/agents/writer.md', 'plugin/commands/qw-board.md', 'plugin/commands/qw-playbook.md', 'plugin/commands/qw-site.md', 'plugin/commands/qw-teardown.md']) {
+  for (const path of [`${TEARDOWN}/SKILL.md`, 'plugin/skills/qw-rising-sites/SKILL.md', 'plugin/skills/qw-rising-sites/references/projects.md', 'plugin/skills/qw-save-playbook/SKILL.md', 'plugin/skills/qw-save-playbook/references/playbook-rubric.md', `${TEARDOWN}/references/worker-brief.md`, `${TEARDOWN}/references/writer-brief.md`, `${TEARDOWN}/references/writing.md`, 'plugin/agents/researcher.md', 'plugin/agents/writer.md', 'plugin/commands/qw-board.md', 'plugin/commands/qw-playbook.md', 'plugin/commands/qw-site.md', 'plugin/commands/qw-teardown.md']) {
     edit(dir, path, fill);
   }
   for (const path of MANIFESTS) editJson(dir, path, (m) => { m.description = 'Written.'; });

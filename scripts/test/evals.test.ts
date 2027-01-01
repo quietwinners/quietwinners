@@ -37,7 +37,7 @@ const edit = (dir, path, fn) => {
 test('the repository as committed passes', () => {
   const r = run(copy(), '--check');
   assert.equal(r.status, 0, r.out);
-  assert.match(r.out, /Eval check passed: 13 cases, 12 mocked tools\./);
+  assert.match(r.out, /Eval check passed: 31 cases, 12 mocked tools\./);
 });
 
 test('a change to a mocked tool reaches the tool list, and one to another tool does not', () => {
@@ -72,10 +72,10 @@ for (const [name, mutate, pattern] of [
   ['an error in words the contract no longer uses', (d) => edit(d, `${RESTRICTED}/mocks/quietwinners/plan_teardown.md`, (s) => s.replace('Tell the user why', 'Say why')), /plan_teardown\.md: SITE_RESTRICTED reads otherwise in the contract/],
   ['a grader that counts calls to a misspelt tool', (d) => edit(d, 'evals/teardown-asks-before-spending/graders/waits-for-a-yes.md', (s) => s.replace('confirm_teardown_plan', 'confirm_plan')), /waits-for-a-yes\.md: mcp__plugin_quietwinners_quietwinners__confirm_plan is not a mocked tool/],
   ['a grader that names a tool without its full name', (d) => edit(d, 'evals/playbook-saves-a-quick-idea/graders/looks-for-a-duplicate-first.md', (s) => s.replace('before: mcp__plugin_quietwinners_quietwinners__', 'before: ')), /looks-for-a-duplicate-first\.md: get_my_playbooks is not a mocked tool/],
-  ['a grader that expects a skill nobody has', (d) => edit(d, 'evals/board-looks-up-traffic/graders/uses-the-skill.md', (s) => s.replace('quietwinners-board', 'quietwinners-traffic')), /uses-the-skill\.md: input_match names no skill/],
+  ['a grader that expects a skill nobody has', (d) => edit(d, 'evals/board-looks-up-traffic/graders/uses-the-skill.md', (s) => s.replace('qw-rising-sites', 'qw-traffic')), /uses-the-skill\.md: input_match names no skill/],
   ['a case without graders', (d) => rmSync(join(d, 'evals/board-looks-up-traffic/graders'), { recursive: true }), /evals\/board-looks-up-traffic: no grader/],
   ['a case without a prompt', (d) => edit(d, 'evals/board-looks-up-traffic/prompt.md', (s) => s.replace(/\n---\n[\s\S]*$/, '\n---\n')), /prompt\.md: no prompt/],
-  ['a skill with fewer than three cases', (d) => rmSync(join(d, 'evals/board-looks-up-traffic'), { recursive: true }), /2 case\(s\) expect quietwinners-board, fewer than 3/],
+  ['a skill with fewer than three cases', (d) => rmSync(join(d, 'evals/board-looks-up-traffic'), { recursive: true }), /2 case\(s\) expect qw-rising-sites, fewer than 3/],
 ]) {
   test(`the check rejects ${name}`, () => {
     const dir = copy();

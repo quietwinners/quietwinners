@@ -41,7 +41,8 @@ Sign in with your client's built-in sign-in tool, its CLI login command, or its 
 Update the skills:
 
 ```bash
-npx skills update
+npx skills remove quietwinners/quietwinners
+npx skills add quietwinners/quietwinners
 ```
 
 ## Remove

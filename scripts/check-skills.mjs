@@ -40,8 +40,20 @@ const REFERENCE_TARGETS = {
 };
 const PLUGIN = 'quietwinners';
 const SKILLS_DIR = 'plugin/skills';
-const TEARDOWN = 'plugin/skills/quietwinners-teardown';
-const PLAYBOOK = 'plugin/skills/quietwinners-playbook';
+const TEARDOWN = 'plugin/skills/qw-website-teardown';
+const PLAYBOOK = 'plugin/skills/qw-save-playbook';
+const REQUIRED_SKILLS = [
+  'qw-website-teardown',
+  'qw-rising-sites',
+  'qw-save-playbook',
+  'qw-idea-positioning',
+  'qw-mvp-ai-products',
+  'qw-acquire-users',
+  'qw-pricing-conversion',
+  'qw-analytics-experiments',
+  'qw-ops-compliance',
+  'qw-founder-advisor',
+];
 const COMMANDS = ['qw-board', 'qw-playbook', 'qw-site', 'qw-teardown'];
 const AGENT_BRIEFS = {
   researcher: `${TEARDOWN}/references/worker-brief.md`,
@@ -99,7 +111,8 @@ if (exists('contract/answers.schema.json')) collectSchemaNames(JSON.parse(read('
 
 // ---------------------------------------------------------------- helpers
 
-// A small YAML-like front matter: "key: value" lines between two "---" lines.
+// Strict single-line YAML front matter check: catches invalid lines and unquoted ": " in scalars
+// that break strict YAML parsers (such as skills installers).
 function frontmatter(text, where) {
   const m = /^---\n([\s\S]*?)\n---\n/.exec(text);
   if (!m) {
@@ -108,8 +121,22 @@ function frontmatter(text, where) {
   }
   const out = {};
   for (const line of m[1].split('\n')) {
+    if (!line.trim()) continue;
     const kv = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(line);
-    if (kv) out[kv[1]] = kv[2].trim();
+    if (!kv) {
+      fail(`${where}: front matter line is not valid YAML: "${line}"`);
+      continue;
+    }
+    const key = kv[1];
+    const raw = kv[2].trim();
+    const quotedDouble = raw.startsWith('"') && raw.endsWith('"') && raw.length >= 2;
+    const quotedSingle = raw.startsWith("'") && raw.endsWith("'") && raw.length >= 2;
+    if ((raw.startsWith('"') && !quotedDouble) || (raw.startsWith("'") && !quotedSingle)) {
+      fail(`${where}: front matter "${key}" has an unclosed quote`);
+    } else if (!quotedDouble && !quotedSingle && /:\s|:$/.test(raw)) {
+      fail(`${where}: front matter "${key}" contains an unquoted colon that breaks YAML parsers`);
+    }
+    out[key] = quotedDouble || quotedSingle ? raw.slice(1, -1) : raw;
   }
   return out;
 }
@@ -179,6 +206,13 @@ function checkToolNames(file, text) {
   }
 }
 
+// Skill names referenced in backticks (qw-* or quietwinners-*) must exist under plugin/skills/.
+function checkSkillNames(file, text, knownSkills) {
+  for (const m of text.matchAll(/`((?:quietwinners|qw)-[a-z0-9-]+)`/g)) {
+    if (!knownSkills.has(m[1])) fail(`${file}: "${m[1]}" is not a skill`);
+  }
+}
+
 // Tool names listed under a "## <heading>" in a brief.
 // A brief either lists its tools and the ones it forbids, or names the few it needs "and nothing else".
 function onlyTools(text) {
@@ -197,7 +231,8 @@ function briefTools(text, heading) {
 const skillDirs = exists(SKILLS_DIR)
   ? readdirSync(join(ROOT, SKILLS_DIR), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)
   : [];
-for (const required of ['quietwinners-teardown', 'quietwinners-board', 'quietwinners-playbook', 'quietwinners-advisor']) {
+const KNOWN_SKILLS = new Set(skillDirs);
+for (const required of REQUIRED_SKILLS) {
   if (!skillDirs.includes(required)) fail(`${SKILLS_DIR}/${required}: missing`);
 }
 for (const name of skillDirs) {
@@ -236,6 +271,7 @@ for (const file of skillFiles) {
   notePlaceholders(file, text);
   checkLinks(file, text);
   checkToolNames(file, text);
+  checkSkillNames(file, text, KNOWN_SKILLS);
 }
 
 // ---------------------------------------------------------------- method files
@@ -301,6 +337,7 @@ for (const [name, brief] of Object.entries(AGENT_BRIEFS)) {
   const text = read(file);
   notePlaceholders(file, text);
   checkToolNames(file, text);
+  checkSkillNames(file, text, KNOWN_SKILLS);
   const fm = frontmatter(text, file);
   if (fm.name !== name) fail(`${file}: front matter name must be "${name}"`);
   if (!fm.description) fail(`${file}: front matter needs a description`);
@@ -344,6 +381,7 @@ for (const name of COMMANDS) {
   const text = read(file);
   notePlaceholders(file, text);
   checkToolNames(file, text);
+  checkSkillNames(file, text, KNOWN_SKILLS);
   const fm = frontmatter(text, file);
   if (!fm.description) fail(`${file}: front matter needs a description`);
 }

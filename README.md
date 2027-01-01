@@ -116,8 +116,8 @@ On the cloud, your agent shows the price and waits for your OK before it spends 
 The research methods, skills, report page, and local server are all in this repository under the MIT license. With Node.js 22.20 or later:
 
 ```bash
-# Add the skills to the agents you use
-npx skills add quietwinners/quietwinners
+# Add the self-hosted skills to the agents you use
+npx skills add quietwinners/quietwinners --skill qw-website-teardown qw-save-playbook qw-founder-advisor
 
 # Read your reports at http://127.0.0.1:3478
 npx -y quietwinners serve

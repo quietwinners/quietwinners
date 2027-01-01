@@ -14,7 +14,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 // on the repository being committed.
 const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
 const AGENT = 'plugin/agents/playbook-reviewer.md';
-const BRIEF = 'plugin/skills/quietwinners-playbook/references/reviewer-brief.md';
+const BRIEF = 'plugin/skills/qw-save-playbook/references/reviewer-brief.md';
 const made = [];
 after(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
 

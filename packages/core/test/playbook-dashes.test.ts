@@ -141,7 +141,7 @@ describe("em dashes in a playbook written in English", () => {
   });
 
   test("come out the same way wherever the rule is written, and those places keep to it", () => {
-    const skill = "plugin/skills/quietwinners-playbook";
+    const skill = "plugin/skills/qw-save-playbook";
     const rubric = read(`${skill}/references/playbook-rubric.md`);
     const brief = read(`${skill}/references/reviewer-brief.md`);
     const q8 = PLAYBOOK_REVIEW_CHECKLIST.questions.find((q) => q.question === "q8").prompt;

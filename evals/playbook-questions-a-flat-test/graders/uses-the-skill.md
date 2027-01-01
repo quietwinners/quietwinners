@@ -1,5 +1,5 @@
 ---
 type: tool_used
 tool: Skill
-input_match: '"skill"\s*:\s*"(?:[\w-]+:)?quietwinners-playbook"'
+input_match: '"skill"\s*:\s*"(?:[\w-]+:)?qw-save-playbook"'
 ---

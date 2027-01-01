@@ -4,7 +4,7 @@ argument-hint: <site>
 disable-model-invocation: true
 ---
 
-Follow `quietwinners-board` for the site in the arguments, without starting a teardown.
+Follow `qw-rising-sites` for the site in the arguments, without starting a teardown.
 
 - If the arguments are empty, ask for a hostname (for example, `example.com`).
 - Call `lookup_site_traffic` (if `status` is `pending`, call `get_task_result`) and `search_leaderboard` with `site`.

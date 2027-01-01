@@ -61,7 +61,8 @@ Start a new Kimi Code session, run this and sign in in your browser:
 Update the skills:
 
 ```bash
-npx skills update -g
+npx skills remove --global quietwinners/quietwinners
+npx skills add quietwinners/quietwinners -g -a kimi-code-cli
 ```
 
 ## Remove
