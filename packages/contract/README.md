@@ -10,6 +10,7 @@ Its package version is the contract version, independent of the CLI and runtime 
 - `@quietwinners/contract/contract/tools.json`
 - `@quietwinners/contract/contract/snapshots.json`
 - `@quietwinners/contract/contract/answers.schema.json`
+- `@quietwinners/contract/contract/guides.json`
 - `@quietwinners/contract/contract/manifest.json`
 
 ## Use

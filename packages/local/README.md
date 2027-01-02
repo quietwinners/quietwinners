@@ -2,7 +2,7 @@
 
 Self-hosted Quiet Winners MCP server, SQLite site research store, data provider router, web report viewer, and standalone HTML exporter. It runs entirely on your machine and needs no Quiet Winners account: free public sources work without keys, and paid data comes from the API keys you add, including an optional Quiet Winners data key.
 
-The server offers the teardown, direct data, playbook, and project tools (18 of the 23 contract tools). Leaderboards, official reports, and account credits are only in the Quiet Winners cloud version.
+The server offers the teardown, direct data, playbook, and project tools (19 of the 25 contract tools). Leaderboards, official reports, and account credits are only in the Quiet Winners cloud version.
 
 ## Requirements
 
