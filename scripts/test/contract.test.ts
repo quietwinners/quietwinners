@@ -325,10 +325,10 @@ test('creating, updating and verifying a private playbook are tools of their own
   for (const cloudOnly of ['search_leaderboard', 'get_teardown_report', 'buy_teardown_report', 'get_account_credits', 'lookup_site_traffic', 'send_feedback']) {
     assert.ok(!local.includes(`\`${cloudOnly}\``), `local instructions must not name ${cloudOnly}`);
   }
-  // Hosted server instructions front-load scenario triggers + coding boundary inside 512 chars, keep every hard rule inside 2,000 chars, and list the exact shipped skill names
+  // Hosted server instructions front-load scenario triggers, co-use, and coding boundary inside 512 chars, keep every hard rule inside 2,000 chars, and list the exact shipped skill names
   const hostedInstr = contract.server.instructions;
-  const scenariosIdx = hostedInstr.indexOf('\n- Decisions');
-  assert.ok(scenariosIdx > 0 && scenariosIdx <= 512, `lead pitch, value contrast, and coding boundary must finish by 512 chars, got ${scenariosIdx}`);
+  const scenariosIdx = hostedInstr.indexOf('\n\nUse it for:');
+  assert.ok(scenariosIdx > 0 && scenariosIdx <= 512, `lead pitch, value contrast, co-use, and coding boundary must finish by 512 chars, got ${scenariosIdx}`);
   const skillMapIdx = hostedInstr.indexOf('\n\nSkills and tool map');
   assert.ok(skillMapIdx > 0 && skillMapIdx <= 2000, `hard rules in server instructions must finish by 2000 chars, got ${skillMapIdx}`);
   const shippedSkills = readdirSync(join(ROOT, 'plugin', 'skills')).sort();
