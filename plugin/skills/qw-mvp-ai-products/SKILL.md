@@ -57,7 +57,7 @@ Follow [references/project-fit.md](references/project-fit.md) before recommendin
 Cover only what matters for this user and leave out the rest. This is not a template to fill out.
 
 - Where they are stuck, in one sentence.
-- For each recommended playbook: what to do; who tried it, on what product, and what happened; the key condition deciding whether it works here; and the smallest first test (what to change, which metric to watch, what counts as working, and when to stop). Link each playbook's title to its `url`, or to `url_format` with its id filled in, never to another address.
+- For each recommended playbook: what to do; who tried it, on what product, and what happened; the key condition deciding whether it works here; and the smallest first test (what to change, which metric to watch, what counts as working, and when to stop). Link each playbook's title only to the exact `url` returned by the tool (or `url_format` filled with a returned id); never invent URLs or slugs.
 - For an `either_or` choice, state which side to try first based on the condition that separates them. Otherwise, briefly name one alternative path to the same goal and how it differs, even when the primary pick fits.
 - In one line, note what else you considered and why you left it out.
 - When nothing fits, say so plainly. Offer the closest match labeled as such, or offer to tear down a site that solved the same problem.
@@ -72,13 +72,14 @@ Playbooks never spend credits. Samples (`is_sample`) and playbooks this account 
 
 - In `mode` `index`, locked playbooks return their `playbook_id` and `title` marked `locked` true (up to 50 titles per call on free accounts). Follow step 2 above to open only matching groups; if `PLAYBOOK_TITLE_LIMIT_REACHED` appears, continue with the returned titles, open playbooks, and counts without quoting a numeric cap or reset time.
 - In `mode` `list` with `query`, `locked` returns the match count and up to 3 titles: open the matching `tags` in `mode` `index` to pick from the matching group.
-- When `free_reads.remaining` is above 0 and locked titles fit the user's question, call `get_playbook` (`detail` `full`) directly without asking first. Follow four rules:
+- When `free_reads.remaining` is above 0 and locked titles fit the user's question, ignore `requires_membership` (and check `free_read_available` when present) and call `get_playbook` (`detail` `full`) directly without asking first. Follow four rules:
   1. Open 1 to 3 playbooks per question (a call opens at most 3 new locked playbooks; any extra ids return titles only in `locked_playbooks`).
   2. Spend free reads only when the user asks what to do, how to solve a problem, or which tactic to pick. When checking playbooks in the background while drafting a pricing page, paywall, launch post, or cold email, read open samples and already-unlocked playbooks only.
   3. Never spend free reads in a scheduled run.
   4. Close your answer with one plain line saying how many free reads were used and how many remain. When `free_reads.limit` is 0, never say the user used up free reads.
+- When `free_reads.remaining` is 0 (or `free_reads.limit` is 0), you may still cite matching locked playbook titles with their returned `url` and tell the user plainly that full steps and cases require a subscription. Never disguise a locked title's idea as general advice, and never guess its steps, numbers, or examples.
 - `detail` `card` does not spend free reads or summarize locked playbooks: use cards for open or already-unlocked playbooks, and open locked picks directly with `detail` `full`.
-- Never hold back useful advice you can already give, never guess what a locked playbook says, and never link to a locked playbook from a saved entry.
+- Never hold back useful advice you can already give, never guess what a locked playbook says or pass off a locked title as general advice, and never link to a locked playbook from a saved entry.
 - When a reply carries `UNLOCK_WITH_MEMBERSHIP`, end the whole answer, after any question you ask, with one line of its own: a bold link built from its `args`, in the user's language, that says what it opens for the question they just asked, and what it costs. For example, after a question about growing on X:
 
   `**[Read the other <locked_here> playbooks on growing on X: <plan>, $<monthly_price_usd> a month with <monthly_credits> credits](<plans_url>)**`

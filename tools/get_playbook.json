@@ -44,6 +44,7 @@
             "type": "object",
             "properties": {
               "playbook_id": { "$ref": "#/$defs/playbook_id" },
+              "url": { "$ref": "#/$defs/url" },
               "title": { "type": "string" },
               "summary": { "type": "string" },
               "version": { "type": "integer", "minimum": 1 },
@@ -76,6 +77,7 @@
               "type": "object",
               "properties": {
                 "playbook_id": { "$ref": "#/$defs/playbook_id" },
+                "url": { "$ref": "#/$defs/url" },
                 "title": { "type": "string" },
                 "summary": { "type": "string" },
                 "version": { "type": "integer", "minimum": 1 },

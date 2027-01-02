@@ -325,6 +325,13 @@ test('creating, updating and verifying a private playbook are tools of their own
   for (const cloudOnly of ['search_leaderboard', 'get_teardown_report', 'buy_teardown_report', 'get_account_credits', 'lookup_site_traffic', 'send_feedback']) {
     assert.ok(!local.includes(`\`${cloudOnly}\``), `local instructions must not name ${cloudOnly}`);
   }
+  // Hosted server instructions keep every hard rule inside the first 2,000 chars and list the exact shipped skill names
+  const hostedInstr = contract.server.instructions;
+  const skillMapIdx = hostedInstr.indexOf('\n\nSkills and tool map');
+  assert.ok(skillMapIdx > 0 && skillMapIdx <= 2000, `hard rules in server instructions must finish by 2000 chars, got ${skillMapIdx}`);
+  const shippedSkills = readdirSync(join(ROOT, 'plugin', 'skills')).sort();
+  const mentionedSkills = [...new Set(hostedInstr.match(/\bqw-[a-z0-9-]+\b/g) ?? [])].sort();
+  assert.deepEqual(mentionedSkills, shippedSkills, 'server instructions skill map must match plugin/skills');
   assert.ok(!/quietwinners login/.test(JSON.stringify(contract)), 'the contract must not tell anyone to run quietwinners login');
 
   // Self-hosted wording: tools and next steps it offers have local text that never sends
@@ -673,10 +680,14 @@ test('creating, updating and verifying a private playbook are tools of their own
   ]);
   // Of a playbook the reader's plan does not open, a call names the title and little else.
   const locked = found.locked.properties.playbooks.items;
-  assert.deepEqual(Object.keys(locked.properties), ['playbook_id', 'title', 'url', 'knowledge_status', 'tags', 'requires_membership']);
+  assert.deepEqual(Object.keys(locked.properties), ['playbook_id', 'title', 'url', 'knowledge_status', 'tags', 'requires_membership', 'free_read_available']);
   assert.equal(found.locked.properties.playbooks.maxItems, 3);
+  assert.ok(byName.search_playbooks.contract.hints.includes('OPEN_FREE_PLAYBOOKS'));
+  assert.equal(contract.hints.find((h) => h.code === 'OPEN_FREE_PLAYBOOKS')?.tool, 'get_playbook');
   assert.equal(byName.get_playbook.definition.annotations.readOnlyHint, true);
   assert.equal(byName.get_playbook.contract.spends_credits, false);
+  assert.ok('url' in byName.get_playbook.definition.outputSchema.properties.playbook.properties);
+  assert.ok('url' in byName.get_playbook.definition.outputSchema.properties.playbooks.items.properties.playbook.properties);
   assert.ok('free_reads' in byName.get_playbook.definition.outputSchema.properties);
   assert.ok('locked_playbooks' in byName.get_playbook.definition.outputSchema.properties);
   assert.ok(byName.search_playbooks.contract.notices.includes('PLAYBOOK_TITLE_LIMIT_REACHED'));

@@ -5,8 +5,9 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const LIMITS = {
-  // OpenClaw gives the model only the first 2,000 characters, Claude Code 2.1.84 to 2.1.295 the first 2,048.
-  instructions: 2000,
+  // Keep critical rules inside the first 2,000 characters (OpenClaw cuts at 2,000, older Claude Code at 2,048),
+  // and keep the full instructions well under Claude Code's 4,096-character cap.
+  instructions: 3500,
   // Codex 0.167 and later shows the model only the first line, cut at 250 characters, until it searches for tools.
   instructionsFirstLine: 250,
   description: 4096,

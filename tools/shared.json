@@ -230,7 +230,8 @@
         "url": { "$ref": "#/$defs/url" },
         "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
         "tags": { "type": "array", "items": { "type": "string" } },
-        "requires_membership": { "type": "boolean" }
+        "requires_membership": { "type": "boolean" },
+        "free_read_available": { "type": "boolean" }
       },
       "required": ["title", "url", "knowledge_status", "tags", "requires_membership"],
       "additionalProperties": false

@@ -460,6 +460,7 @@
     "OPEN_CATEGORIES": { "tool": "search_playbooks" },
     "OPEN_GROUPS": { "tool": "search_playbooks" },
     "READ_CARDS": { "tool": "get_playbook" },
+    "OPEN_FREE_PLAYBOOKS": { "tool": "get_playbook" },
     "READ_PLAYBOOK": { "tool": "get_playbook" },
     "INSPECT_PRIVATE_PLAYBOOKS": { "tool": "get_my_playbooks" },
     "VERIFY_PLAYBOOK": { "tool": "verify_my_playbook" },

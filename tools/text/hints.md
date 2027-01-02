@@ -150,7 +150,7 @@ The data provider this server called reports too few credits for this. Tell the 
 
 ## UNLOCK_WITH_MEMBERSHIP
 
-Answer first with what this account can open, then close with one line of its own, in the user's language: a bold link to `plans_url` saying what `plan` opens for what they just asked (`locked_here`: how many this reply held back), for `monthly_price_usd` dollars a month with `monthly_credits` credits. It opens every playbook, the whole leaderboard with filters and past issues, and longer traffic history: name only what bears on the question. When `args` has `top_up_url`, buying credits opens this too, for less: link that instead. Once per conversation for the same thing. Do not urge.
+Answer first with what this account can open; you may name matching locked playbook titles with their `url` and note full steps need a subscription, without guessing their content. Then end with one line of its own, in the user's language: a bold link to `plans_url` saying what `plan` opens here (`locked_here`: held back), for `monthly_price_usd` dollars a month with `monthly_credits` credits. Name only what bears on the question (playbooks, full leaderboard, or longer traffic history). If `args` has `top_up_url`, link that instead. Once per conversation. Do not urge.
 
 ## OPEN_CATEGORIES
 
@@ -163,6 +163,10 @@ Too many titles for one reply: each group shows its count and first few titles. 
 ## READ_CARDS
 
 Pick promising titles and compare them side by side: call `get_playbook` with `detail` `card` and up to 20 `playbook_ids`.
+
+## OPEN_FREE_PLAYBOOKS
+
+This account has `free_reads` left (`remaining` above 0). For a user question, ignore `requires_membership` on locked playbooks and call `get_playbook` with `detail` `full` on 1 to 3 relevant ids without asking first.
 
 ## READ_PLAYBOOK
 

@@ -97,7 +97,7 @@ for (const [name, file, heading, body, pattern] of [
   ['a numeric level', 'tools/text/record_findings.md', '## Description', 'Quiet Winners records. Answer `usage.voices@2`. Done.', /numeric level/],
   ['a mode that does not exist', 'tools/text/plan_teardown.md', '## Description', 'Quiet Winners plans. Use `find-direction`. Done.', /not a mode, focus, view or chapter id/],
   ['a guide over its limit', 'tools/text/server.md', '## Guide without the skill', 'x'.repeat(1201), /over the limit/],
-  ['instructions over 2,000 characters', 'tools/text/server.md', '## Instructions', `Use it.\n${'x'.repeat(2000)}`, /over the limit of 2000/],
+  ['instructions over 3,500 characters', 'tools/text/server.md', '## Instructions', `Use it.\n${'x'.repeat(3500)}`, /over the limit of 3500/],
   ['a first line of the instructions over 250 characters', 'tools/text/server.md', '## Local instructions', 'x'.repeat(251), /the first line has 251 characters/],
 ]) {
   test(`the check rejects ${name}`, () => {
