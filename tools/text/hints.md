@@ -150,7 +150,7 @@ The data provider this server called reports too few credits for this. Tell the 
 
 ## UNLOCK_WITH_MEMBERSHIP
 
-Answer first with what this account can open; you may name matching locked playbook titles with their `url` and note full steps need a subscription, without guessing their content. Then end with one line of its own, in the user's language: a bold link to `plans_url` saying what `plan` opens here (`locked_here`: held back), for `monthly_price_usd` dollars a month with `monthly_credits` credits. Name only what bears on the question (playbooks, full leaderboard, or longer traffic history). If `args` has `top_up_url`, link that instead. Once per conversation. Do not urge.
+Answer first with what this account can open. When locked playbooks match, link 2 to 3 closest titles (`url` or `url_format` + `playbook_id`) as useful directions, noting full steps need a plan without guessing details. End with one line of its own, in the user's language: a bold link to `plans_url` saying what `plan` opens (`locked_here`: held back) for `monthly_price_usd` dollars a month with `monthly_credits` credits (name only what applies: playbooks, full leaderboard, or traffic history; if `args` has `top_up_url`, link that instead). Once per conversation. Do not urge.
 
 ## OPEN_CATEGORIES
 
