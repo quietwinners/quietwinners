@@ -9446,7 +9446,7 @@
               "default": true
             },
             "include_related": {
-              "description": "Include `related_playbooks`: the title, summary and link reason (`why`) of every readable playbook this one links to, except archived and replaced ones (`true` by default), the other side of the same decision (`relation` `either_or`) at the top, then other ways to do the same job (`alternative`). Locked linked playbooks list title, `url`, and `locked` true without summary or `why`; link relevant ones by title and `url` as adjacent directions worth checking (noting full steps are not open yet, without guessing `why` or steps). Read them before you advise: weigh an `either_or` against this one for the user's product, and let the user hear of the other ways even when this one suits them. Set `false` for this playbook alone.",
+              "description": "Include `related_playbooks`: the title, summary and link reason (`why`) of every readable playbook this one links to, except archived and replaced ones (`true` by default), the other side of the same decision (`relation` `either_or`) at the top, then other ways to do the same job (`alternative`). Locked linked playbooks list title, `url`, and `locked` true without summary or `why`. Read them before you advise: weigh an `either_or` against this one for the user's product, and let the user hear of the other ways even when this one suits them. Set `false` for this playbook alone.",
               "type": "boolean",
               "default": true
             },
