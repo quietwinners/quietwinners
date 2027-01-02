@@ -1,6 +1,6 @@
 ---
 name: qw-mvp-ai-products
-description: Use when scoping an MVP, planning product or AI tradeoffs, model evals, MCP, LLM costs, or other product decisions. Find Quiet Winners playbooks on what founders shipped, cut, or tested for reliability and margins. Also use for v1 cuts, hallucination guardrails, model routing, UX tradeoffs, or other product strategy calls. Product decisions and real founder cases only, never writing code, refactoring retries, fixing bugs, or unit tests.
+description: Use when cutting AI or LLM costs, scoping an MVP, AI tradeoffs, evals, MCP, or other product decisions. Find Quiet Winners playbooks on what founders shipped, cut, or tested for reliability and margins. Also use for v1 cuts, hallucination guardrails, model routing, UX tradeoffs, or other product strategy calls. Product decisions and real founder cases only, never writing code, refactoring retries, fixing bugs, or unit tests.
 ---
 
 <!-- Generated from skill-sources/advisor-skills.json and skill-sources/advisor-core.md by npm run build. Edit those files instead. -->
