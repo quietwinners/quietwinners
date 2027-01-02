@@ -117,7 +117,7 @@ The research methods, skills, report page, and local server are all in this repo
 
 ```bash
 # Add the self-hosted skills to the agents you use
-npx skills add quietwinners/quietwinners --skill qw-website-teardown qw-save-playbook qw-founder-advisor
+npx skills add quietwinners/quietwinners --skill qw-web-teardown qw-save-playbook qw-playbooks
 
 # Read your reports at http://127.0.0.1:3478
 npx -y quietwinners serve

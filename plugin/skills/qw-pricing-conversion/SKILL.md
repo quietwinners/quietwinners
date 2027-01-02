@@ -1,6 +1,7 @@
 ---
 name: qw-pricing-conversion
 description: Use when fixing pricing, conversion, or retention (e.g. paywalls, churn, CRO). Find Quiet Winners playbooks on monetization, CRO, and win-back moves. Also use for trials, freemium vs paid tiers, annual discounts, signup, onboarding, checkout, cancel flows, retention emails, upsells, or other revenue leaks. Check real founder cases and measured outcomes alongside any pricing, paywall, or CRO skill.
+user-invocable: false
 ---
 
 <!-- Generated from skill-sources/advisor-skills.json and skill-sources/advisor-core.md by npm run build. Edit those files instead. -->
@@ -15,7 +16,7 @@ The tools come from the Quiet Winners MCP server (`quietwinners`). If you have n
 
 Pass the user's `language` on every call, and use the names and titles it returns.
 
-Hand off when another skill fits: `qw-save-playbook` to save, edit, or tidy playbooks; `qw-website-teardown` to investigate how a specific site grew; `qw-rising-sites` for leaderboards, traffic lookups, and official reports.
+Hand off when another skill fits: `qw-save-playbook` to save, edit, or tidy playbooks; `qw-web-teardown` to investigate how a specific site grew; `qw-rising-sites` for leaderboards, traffic lookups, and official reports.
 
 ## Start with where they are
 

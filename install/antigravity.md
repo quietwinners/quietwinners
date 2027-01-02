@@ -80,7 +80,7 @@ Clone this repository and copy the three self-hosted skills into ~/.gemini/confi
 ```bash
 git clone https://github.com/quietwinners/quietwinners quietwinners-repo
 mkdir -p ~/.gemini/config/skills
-cp -R quietwinners-repo/plugin/skills/qw-website-teardown quietwinners-repo/plugin/skills/qw-save-playbook quietwinners-repo/plugin/skills/qw-founder-advisor ~/.gemini/config/skills/
+cp -R quietwinners-repo/plugin/skills/qw-web-teardown quietwinners-repo/plugin/skills/qw-save-playbook quietwinners-repo/plugin/skills/qw-playbooks ~/.gemini/config/skills/
 ```
 
 Then add the self-hosted server to ~/.gemini/config/mcp_config.json (all workspaces) or .agents/mcp_config.json in a workspace:

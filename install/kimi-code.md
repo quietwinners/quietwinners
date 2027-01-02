@@ -75,7 +75,7 @@ npx skills remove --global quietwinners-teardown quietwinners-board quietwinners
 Delete the quietwinners entry from ~/.kimi-code/mcp.json, then remove the skills:
 
 ```bash
-npx skills remove --global qw-website-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-founder-advisor -a kimi-code-cli
+npx skills remove --global qw-web-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-playbooks -a kimi-code-cli
 ```
 
 ## Check that it works
@@ -89,7 +89,7 @@ The self-hosted server runs on your own machine with no Quiet Winners account; p
 Install the skills, then add the self-hosted server to ~/.kimi-code/mcp.json:
 
 ```bash
-npx skills add quietwinners/quietwinners -g -a kimi-code-cli --skill qw-website-teardown qw-save-playbook qw-founder-advisor
+npx skills add quietwinners/quietwinners -g -a kimi-code-cli --skill qw-web-teardown qw-save-playbook qw-playbooks
 ```
 
 Then add the server entry to ~/.kimi-code/mcp.json:

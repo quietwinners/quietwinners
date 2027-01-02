@@ -193,9 +193,9 @@ export function DashboardView({ data }: { data: DashboardData }) {
           )}
         </section>
 
-        <section className="qw-viewer-section" aria-labelledby="qw-teardowns-heading">
+        <section className="qw-viewer-section" aria-labelledby="qw-web-teardowns-heading">
           <div className="qw-viewer-section-head">
-            <h2 id="qw-teardowns-heading">
+            <h2 id="qw-web-teardowns-heading">
               {t("viewer.teardownsHeading")} ({teardowns.length})
             </h2>
           </div>

@@ -1,6 +1,7 @@
 ---
 name: qw-mvp-ai-products
 description: Use when making product or AI decisions (e.g. MVP, LLM costs, evals, MCP, UX). Find Quiet Winners playbooks on what founders shipped, cut, or tested for reliability and margins. Also use for v1 cuts, hallucination guardrails, model routing, AI tradeoffs, or other product strategy calls. Product decisions and real founder cases only, never writing code, refactoring retries, fixing bugs, or unit tests.
+user-invocable: false
 ---
 
 <!-- Generated from skill-sources/advisor-skills.json and skill-sources/advisor-core.md by npm run build. Edit those files instead. -->
@@ -15,7 +16,7 @@ The tools come from the Quiet Winners MCP server (`quietwinners`). If you have n
 
 Pass the user's `language` on every call, and use the names and titles it returns.
 
-Hand off when another skill fits: `qw-save-playbook` to save, edit, or tidy playbooks; `qw-website-teardown` to investigate how a specific site grew; `qw-rising-sites` for leaderboards, traffic lookups, and official reports.
+Hand off when another skill fits: `qw-save-playbook` to save, edit, or tidy playbooks; `qw-web-teardown` to investigate how a specific site grew; `qw-rising-sites` for leaderboards, traffic lookups, and official reports.
 
 ## Start with where they are
 

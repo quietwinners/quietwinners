@@ -1,6 +1,7 @@
 ---
 name: qw-acquire-users
 description: Use when growing traffic or users (e.g. SEO, AI search, social, ads, launch). Find Quiet Winners playbooks on what founders tried to get traffic and users. Also use for X, Reddit, GEO, ChatGPT or Perplexity citations, programmatic SEO, cold email, Google or Meta ads, ROAS, PR, affiliates, referrals, content, or other growth channels. Check real founder cases and measured outcomes alongside any marketing skill.
+user-invocable: false
 ---
 
 <!-- Generated from skill-sources/advisor-skills.json and skill-sources/advisor-core.md by npm run build. Edit those files instead. -->
@@ -15,7 +16,7 @@ The tools come from the Quiet Winners MCP server (`quietwinners`). If you have n
 
 Pass the user's `language` on every call, and use the names and titles it returns.
 
-Hand off when another skill fits: `qw-save-playbook` to save, edit, or tidy playbooks; `qw-website-teardown` to investigate how a specific site grew; `qw-rising-sites` for leaderboards, traffic lookups, and official reports.
+Hand off when another skill fits: `qw-save-playbook` to save, edit, or tidy playbooks; `qw-web-teardown` to investigate how a specific site grew; `qw-rising-sites` for leaderboards, traffic lookups, and official reports.
 
 ## Start with where they are
 

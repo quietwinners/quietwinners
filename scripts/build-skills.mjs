@@ -47,6 +47,9 @@ for (const entry of skills) {
   else if (/[\r\n]/.test(entry.title)) fail(`${where}: title must be a single line`);
   if (!entry?.description) fail(`${where}: missing description`);
   else if (/[\r\n]/.test(entry.description)) fail(`${where}: description must be a single line`);
+  if (entry?.user_invocable !== undefined && typeof entry.user_invocable !== 'boolean') {
+    fail(`${where}: user_invocable must be a boolean`);
+  }
   if (!entry?.name || !entry?.title || !entry?.description) continue;
 
   const body = coreBody.replaceAll('{{title}}', entry.title);
@@ -54,6 +57,7 @@ for (const entry of skills) {
     '---',
     `name: ${entry.name}`,
     `description: ${entry.description}`,
+    ...(entry.user_invocable === false ? ['user-invocable: false'] : []),
     '---',
     '',
     `<!-- Generated from ${MANIFEST} and ${corePath} by npm run build. Edit those files instead. -->`,

@@ -84,7 +84,7 @@ The self-hosted server runs on your own machine with no Quiet Winners account; p
 Install the skills, then add the self-hosted server:
 
 ```bash
-npx skills add quietwinners/quietwinners -g -a codex --skill qw-website-teardown qw-save-playbook qw-founder-advisor
+npx skills add quietwinners/quietwinners -g -a codex --skill qw-web-teardown qw-save-playbook qw-playbooks
 codex mcp add quietwinners -- node /path/to/quietwinners/packages/local/dist/cli.js mcp
 ```
 

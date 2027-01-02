@@ -40,10 +40,10 @@ const REFERENCE_TARGETS = {
 };
 const PLUGIN = 'quietwinners';
 const SKILLS_DIR = 'plugin/skills';
-const TEARDOWN = 'plugin/skills/qw-website-teardown';
+const TEARDOWN = 'plugin/skills/qw-web-teardown';
 const PLAYBOOK = 'plugin/skills/qw-save-playbook';
 const REQUIRED_SKILLS = [
-  'qw-website-teardown',
+  'qw-web-teardown',
   'qw-rising-sites',
   'qw-save-playbook',
   'qw-idea-positioning',
@@ -52,8 +52,16 @@ const REQUIRED_SKILLS = [
   'qw-pricing-conversion',
   'qw-analytics-experiments',
   'qw-ops-compliance',
-  'qw-founder-advisor',
+  'qw-playbooks',
 ];
+const BACKGROUND_ONLY_SKILLS = new Set([
+  'qw-idea-positioning',
+  'qw-mvp-ai-products',
+  'qw-acquire-users',
+  'qw-pricing-conversion',
+  'qw-analytics-experiments',
+  'qw-ops-compliance',
+]);
 const AGENT_BRIEFS = {
   researcher: `${TEARDOWN}/references/worker-brief.md`,
   writer: `${TEARDOWN}/references/writer-brief.md`,
@@ -264,6 +272,12 @@ for (const name of skillDirs) {
   }
   // Agents with many skills installed show only the start of each description, some just 60 characters.
   if (fm.description && !/^(TODO\b|Use when )/.test(fm.description)) fail(`${file}: start the description with "Use when …", because agents cut off its end`);
+  if (BACKGROUND_ONLY_SKILLS.has(name) && fm['user-invocable'] !== 'false') {
+    fail(`${file}: topic advisor skill must set "user-invocable: false" so slash menus stay focused on the four core skills`);
+  }
+  if (!BACKGROUND_ONLY_SKILLS.has(name) && fm['user-invocable'] === 'false') {
+    fail(`${file}: core skill must stay user-invocable`);
+  }
   const t = tokens(text);
   if (t > LIMITS.skillTokens) fail(`${file}: about ${t} tokens, over the limit of ${LIMITS.skillTokens}`);
   else if (t > LIMITS.skillTokensWarn) warn(`${file}: about ${t} tokens, close to the limit of ${LIMITS.skillTokens}`);

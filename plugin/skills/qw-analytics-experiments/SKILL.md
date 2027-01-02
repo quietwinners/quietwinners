@@ -1,6 +1,7 @@
 ---
 name: qw-analytics-experiments
 description: Use when planning analytics or experiments (e.g. tracking, attribution, A/B). Find Quiet Winners playbooks on tracking plans, sample size, and test design. Also use for funnel drop-off metrics, stopping rules, low-traffic split tests, unit economics, CAC, LTV, payback, or other experiment and KPI choices. Check real founder cases alongside any analytics or testing skill, never fixing gtag bugs or writing tracking or split code.
+user-invocable: false
 ---
 
 <!-- Generated from skill-sources/advisor-skills.json and skill-sources/advisor-core.md by npm run build. Edit those files instead. -->
@@ -15,7 +16,7 @@ The tools come from the Quiet Winners MCP server (`quietwinners`). If you have n
 
 Pass the user's `language` on every call, and use the names and titles it returns.
 
-Hand off when another skill fits: `qw-save-playbook` to save, edit, or tidy playbooks; `qw-website-teardown` to investigate how a specific site grew; `qw-rising-sites` for leaderboards, traffic lookups, and official reports.
+Hand off when another skill fits: `qw-save-playbook` to save, edit, or tidy playbooks; `qw-web-teardown` to investigate how a specific site grew; `qw-rising-sites` for leaderboards, traffic lookups, and official reports.
 
 ## Start with where they are
 

@@ -13,7 +13,7 @@ The server offers the teardown, direct data, playbook, and project tools (18 of 
 The package is on npm as `quietwinners`. Install the skills on their own, because the plugin also adds the cloud server, then add the local server. In Claude Code:
 
 ```bash
-npx skills add quietwinners/quietwinners -g -a claude-code --skill qw-website-teardown qw-save-playbook qw-founder-advisor
+npx skills add quietwinners/quietwinners -g -a claude-code --skill qw-web-teardown qw-save-playbook qw-playbooks
 claude mcp add --scope user quietwinners -- npx -y quietwinners
 ```
 

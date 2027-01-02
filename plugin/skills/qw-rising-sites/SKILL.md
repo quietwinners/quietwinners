@@ -16,7 +16,7 @@ The tools below come from the Quiet Winners MCP server (`quietwinners`). If you 
 - Get other data about one site, such as its ads or search terms.
 - Read an official Quiet Winners teardown report.
 
-If the user wants a full breakdown of how a site grew, makes money, competes, or can be built, and no official report answers it, switch to `qw-website-teardown` instead of guessing from a leaderboard row.
+If the user wants a full breakdown of how a site grew, makes money, competes, or can be built, and no official report answers it, switch to `qw-web-teardown` instead of guessing from a leaderboard row.
 
 If the user asks for something none of your tools does, such as watching a site for changes or finding out who runs it, say that this connection does not offer it. Do not improvise it.
 
@@ -51,7 +51,7 @@ Use `get_teardown_report` (read-only, no credits):
 2. When `access.purchased` is `false`, chapter prose is left out, even on an open leaderboard row. Quote `price_credits` and `balance_credits` in plain words, wait for a clear yes, then call `buy_teardown_report` with `site` and `confirm_code`. The code lasts 10 minutes.
 3. Read chapters one at a time via `chapter` (`overview`, `demand`, `growth`, `entry`, `playbook`, or `build`). While `chapter.next_cursor` is present, pass it as `cursor` for the next part. Chapters are large, so read only the ones the question needs. Quotes past ~800 characters are cut (`quote_truncated`, `quote_length`); open the evidence `url` for the full text.
 
-A report bought on the web or here before comes back `already_owned` at zero cost. On `REPORT_NOT_FOUND`, say that this account has no report to read on the site, not that none exists, and offer a teardown with `qw-website-teardown`.
+A report bought on the web or here before comes back `already_owned` at zero cost. On `REPORT_NOT_FOUND`, say that this account has no report to read on the site, not that none exists, and offer a teardown with `qw-web-teardown`.
 
 ## Playbooks and the user's own projects
 

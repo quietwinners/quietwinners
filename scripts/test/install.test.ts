@@ -102,9 +102,9 @@ test('guides that link to skill folders on GitHub link to the core skills in the
   const guides = readdirSync(join(ROOT, 'install')).filter((name) => name.endsWith('.md')).map((name) => readFileSync(join(ROOT, 'install', name), 'utf8')).join('\n');
   const linked = new Set([...guides.matchAll(/\/tree\/main\/(\S*skills\/\S+)$/gm)].map((m) => m[1]));
   const coreSkills = [
-    'plugin/skills/qw-website-teardown',
+    'plugin/skills/qw-web-teardown',
     'plugin/skills/qw-rising-sites',
-    'plugin/skills/qw-founder-advisor',
+    'plugin/skills/qw-playbooks',
     'plugin/skills/qw-save-playbook',
   ];
   assert.deepEqual([...linked].sort(), coreSkills.sort());

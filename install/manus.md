@@ -16,7 +16,7 @@ Open Connectors, choose Create, then Add MCP by URL. Give it a name, paste https
 Open Skills, choose Add, then Import from GitHub. Import the teardown skill from this folder:
 
 ```text
-https://github.com/quietwinners/quietwinners/tree/main/plugin/skills/qw-website-teardown
+https://github.com/quietwinners/quietwinners/tree/main/plugin/skills/qw-web-teardown
 ```
 
 Import the leaderboard skill the same way:
@@ -28,7 +28,7 @@ https://github.com/quietwinners/quietwinners/tree/main/plugin/skills/qw-rising-s
 Import the advisor skill the same way:
 
 ```text
-https://github.com/quietwinners/quietwinners/tree/main/plugin/skills/qw-founder-advisor
+https://github.com/quietwinners/quietwinners/tree/main/plugin/skills/qw-playbooks
 ```
 
 Import the playbook skill the same way:
@@ -68,7 +68,7 @@ Manus connects from the cloud, so it cannot reach a self-hosted server on your m
 
 ## Good to know
 
-- The four skills above cover every tool and the full playbook library; the other topic advisor skills share the same method as qw-founder-advisor.
+- The four skills above cover every tool and the full playbook library; the other topic advisor skills share the same method as qw-playbooks.
 - Tasks in Manus use its own credits, which are separate from your Quiet Winners credits.
 
 ## Official documentation

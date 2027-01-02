@@ -54,7 +54,7 @@ npx skills remove --global quietwinners-teardown quietwinners-board quietwinners
 Delete the quietwinners entry from ~/.gemini/settings.json, then remove the skills:
 
 ```bash
-npx skills remove --global qw-website-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-founder-advisor -a gemini-cli
+npx skills remove --global qw-web-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-playbooks -a gemini-cli
 ```
 
 ## Check that it works
@@ -68,7 +68,7 @@ The self-hosted server runs on your own machine with no Quiet Winners account; p
 Install the skills, then add the self-hosted server for all your projects:
 
 ```bash
-npx skills add quietwinners/quietwinners -g -a gemini-cli --skill qw-website-teardown qw-save-playbook qw-founder-advisor
+npx skills add quietwinners/quietwinners -g -a gemini-cli --skill qw-web-teardown qw-save-playbook qw-playbooks
 gemini mcp add --scope user quietwinners node /path/to/quietwinners/packages/local/dist/cli.js mcp
 ```
 

@@ -1,6 +1,7 @@
 ---
 name: qw-ops-compliance
 description: Use when handling business ops or compliance (e.g. automation, risk, tax). Find Quiet Winners playbooks on running and protecting a product business. Also use for hiring, payment risk, Stripe disputes, app store or platform rules, support ops, contractor hires, privacy rules, exits, or other operational risks. Business ops decisions only, never debugging webhook signatures, writing SQL, migrations, or scripts.
+user-invocable: false
 ---
 
 <!-- Generated from skill-sources/advisor-skills.json and skill-sources/advisor-core.md by npm run build. Edit those files instead. -->
@@ -15,7 +16,7 @@ The tools come from the Quiet Winners MCP server (`quietwinners`). If you have n
 
 Pass the user's `language` on every call, and use the names and titles it returns.
 
-Hand off when another skill fits: `qw-save-playbook` to save, edit, or tidy playbooks; `qw-website-teardown` to investigate how a specific site grew; `qw-rising-sites` for leaderboards, traffic lookups, and official reports.
+Hand off when another skill fits: `qw-save-playbook` to save, edit, or tidy playbooks; `qw-web-teardown` to investigate how a specific site grew; `qw-rising-sites` for leaderboards, traffic lookups, and official reports.
 
 ## Start with where they are
 

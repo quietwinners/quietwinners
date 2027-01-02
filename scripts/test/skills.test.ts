@@ -35,7 +35,7 @@ const editJson = (dir, path, fn) => {
   fn(data);
   write(dir, path, `${JSON.stringify(data, null, 2)}\n`);
 };
-const TEARDOWN = 'plugin/skills/qw-website-teardown';
+const TEARDOWN = 'plugin/skills/qw-web-teardown';
 const RUBRIC = 'plugin/skills/qw-save-playbook/references/playbook-rubric.md';
 const MANIFESTS = ['plugin/.claude-plugin/plugin.json', 'plugin/.cursor-plugin/plugin.json', '.cursor-plugin/plugin.json'];
 const PREFIX = 'mcp__plugin_quietwinners_quietwinners__';
@@ -65,10 +65,12 @@ test('every skill description opens with a self-contained first sentence of at m
 
 for (const [name, mutate, pattern] of [
   ['a missing skill', (d) => rmSync(join(d, 'plugin', 'skills', 'qw-rising-sites'), { recursive: true }), /qw-rising-sites: missing/],
-  ['a missing advisor skill', (d) => rmSync(join(d, 'plugin', 'skills', 'qw-founder-advisor'), { recursive: true }), /qw-founder-advisor: missing/],
+  ['a missing advisor skill', (d) => rmSync(join(d, 'plugin', 'skills', 'qw-playbooks'), { recursive: true }), /qw-playbooks: missing/],
   ['a missing playbook skill', (d) => rmSync(join(d, 'plugin', 'skills', 'qw-save-playbook'), { recursive: true }), /qw-save-playbook: missing/],
+  ['a topic advisor missing user-invocable false', (d) => edit(d, 'plugin/skills/qw-acquire-users/SKILL.md', (s) => s.replace('user-invocable: false\n', '')), /topic advisor skill must set "user-invocable: false"/],
+  ['a core skill marked user-invocable false', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace('---\n\n', 'user-invocable: false\n---\n\n')), /core skill must stay user-invocable/],
   ['an unexpected extra skill folder', (d) => cpSync(join(d, TEARDOWN), join(d, 'plugin', 'skills', 'qw-extra'), { recursive: true }), /qw-extra: unexpected skill directory/],
-  ['a skill whose name does not match its folder', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace('name: qw-website-teardown', 'name: teardown')), /front matter name must be "qw-website-teardown"/],
+  ['a skill whose name does not match its folder', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace('name: qw-web-teardown', 'name: teardown')), /front matter name must be "qw-web-teardown"/],
   ['a description with an unquoted colon', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace(/^description: .*$/m, 'description: Use when tearing down a site: traffic and revenue.')), /contains an unquoted colon that breaks YAML parsers/],
   ['a description with an unquoted hash comment', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace(/^description: .*$/m, 'description: Use when ranking #1 on a leaderboard.')), /contains an unquoted "#" comment marker/],
   ['a description with an unescaped inner double quote', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace(/^description: .*$/m, 'description: "Use when "tearing" down a site."')), /has an unescaped quote inside double quotes/],
@@ -76,8 +78,8 @@ for (const [name, mutate, pattern] of [
   ['a description over 450 characters', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace(/^description: .*$/m, `description: Use when ${'x'.repeat(445)}`)), /over the limit of 450/],
   ['a description that does not say when to use the skill first', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace(/^description: .*$/m, 'description: Tear down a website. Use when a user asks for it.')), /start the description with "Use when/],
   ['a main file over 5,000 tokens', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => `${s}\n${'word '.repeat(4000)}\n`), /over the limit of 5000/],
-  ['a link to a file that does not exist', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => `${s}\nSee [notes](references/notes.md).\n`), /links to plugin\/skills\/qw-website-teardown\/references\/notes\.md, which does not exist/],
-  ['a reference file SKILL.md does not link to', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace('[usage](references/usage.md)', 'usage')), /references\/usage\.md: not linked from plugin\/skills\/qw-website-teardown\/SKILL\.md/],
+  ['a link to a file that does not exist', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => `${s}\nSee [notes](references/notes.md).\n`), /links to plugin\/skills\/qw-web-teardown\/references\/notes\.md, which does not exist/],
+  ['a reference file SKILL.md does not link to', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace('[usage](references/usage.md)', 'usage')), /references\/usage\.md: not linked from plugin\/skills\/qw-web-teardown\/SKILL\.md/],
   ['a reference file SKILL.md only names in code', (d) => edit(d, 'plugin/skills/qw-rising-sites/SKILL.md', (s) => s.replace('[references/projects.md](references/projects.md)', '`[projects](references/projects.md)`')), /qw-rising-sites\/references\/projects\.md: not linked from/],
   ['a long reference file without contents', (d) => edit(d, `${TEARDOWN}/references/writing.md`, (s) => s.replace(/^## Contents\n[\s\S]*?(?=^## )/m, '')), /writing\.md: \d+ lines without a "## Contents" list/],
   ['contents below another section', (d) => edit(d, RUBRIC, (s) => s.replace('## Contents\n', '## Before you start\n\nText.\n\n## Contents\n')), /playbook-rubric\.md: \d+ lines without a "## Contents" list above its other sections/],
@@ -87,7 +89,7 @@ for (const [name, mutate, pattern] of [
   ['contents with an entry for no section', (d) => edit(d, `${TEARDOWN}/references/writing.md`, (s) => s.replace('- Language notes\n', '- Language notes\n- Appendix\n')), /its contents list "Appendix", which is not a section/],
   ['a file people would install for nothing', (d) => write(d, 'plugin/CLAUDE.md', '@../AGENTS.md\n'), /plugin\/CLAUDE\.md: not a part of the plugin/],
   ['packages the plugin would install', (d) => cpSync(join(d, 'package.json'), join(d, 'plugin', 'package.json')), /plugin\/package\.json: not a part of the plugin/],
-  ['a skill outside the folder people install', (d) => cpSync(join(d, TEARDOWN), join(d, 'skills', 'qw-website-teardown'), { recursive: true }), /^skills: belongs in plugin\//m],
+  ['a skill outside the folder people install', (d) => cpSync(join(d, TEARDOWN), join(d, 'skills', 'qw-web-teardown'), { recursive: true }), /^skills: belongs in plugin\//m],
   ['a subagent outside the folder people install', (d) => cpSync(join(d, 'plugin/agents/writer.md'), join(d, 'agents/writer.md')), /^agents: belongs in plugin\//m],
   ['a manifest outside the folder people install', (d) => cpSync(join(d, MANIFESTS[0]), join(d, '.claude-plugin/plugin.json')), /^\.claude-plugin\/plugin\.json: belongs in plugin\//m],
   ['a plugin without a README', (d) => rmSync(join(d, 'plugin/README.md')), /plugin\/README\.md: missing/],

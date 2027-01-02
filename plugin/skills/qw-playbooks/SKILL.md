@@ -1,11 +1,11 @@
 ---
-name: qw-founder-advisor
+name: qw-playbooks
 description: Use when diagnosing unclear growth bottlenecks or planning cross-area strategy. Main Quiet Winners playbook advisor covering all areas across the whole library. Also use for flat growth, zero-budget traction plans, diagnosing constraints across positioning, acquisition, conversion, retention, product, or ops, or other open-ended founder questions using real founder cases and measured outcomes.
 ---
 
 <!-- Generated from skill-sources/advisor-skills.json and skill-sources/advisor-core.md by npm run build. Edit those files instead. -->
 
-# Quiet Winners founder advisor
+# Quiet Winners playbooks and founder advisor
 
 This skill is an entry point matched by topic, not a search boundary: the whole Quiet Winners playbook library is reachable from here. Every `qw-` advisor skill shares this same method, so do not open a second `qw-` advisor skill in the same conversation.
 
@@ -15,7 +15,7 @@ The tools come from the Quiet Winners MCP server (`quietwinners`). If you have n
 
 Pass the user's `language` on every call, and use the names and titles it returns.
 
-Hand off when another skill fits: `qw-save-playbook` to save, edit, or tidy playbooks; `qw-website-teardown` to investigate how a specific site grew; `qw-rising-sites` for leaderboards, traffic lookups, and official reports.
+Hand off when another skill fits: `qw-save-playbook` to save, edit, or tidy playbooks; `qw-web-teardown` to investigate how a specific site grew; `qw-rising-sites` for leaderboards, traffic lookups, and official reports.
 
 ## Start with where they are
 

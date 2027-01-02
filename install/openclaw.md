@@ -83,7 +83,7 @@ Sign out, remove the quietwinners entry from openclaw.json (or Settings > MCP in
 
 ```bash
 openclaw mcp logout quietwinners
-npx skills remove --global qw-website-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-founder-advisor -a openclaw
+npx skills remove --global qw-web-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-playbooks -a openclaw
 ```
 
 ## Check that it works
@@ -97,7 +97,7 @@ The self-hosted server runs on your own machine with no Quiet Winners account; p
 Install the skills, then add the self-hosted server:
 
 ```bash
-npx skills add quietwinners/quietwinners -g -a openclaw --skill qw-website-teardown qw-save-playbook qw-founder-advisor
+npx skills add quietwinners/quietwinners -g -a openclaw --skill qw-web-teardown qw-save-playbook qw-playbooks
 openclaw mcp add quietwinners --command node --arg /path/to/quietwinners/packages/local/dist/cli.js --arg mcp
 ```
 

@@ -156,7 +156,7 @@
           "text": "Install the skills for all projects, then add the self-hosted server for your user. Keep the server name {{server_name}} so the subagents' tool allowlist matches if you copy them from plugin/agents/.",
           "lang": "bash",
           "code": [
-            "npx skills add {{repo}} -g -a claude-code --skill qw-website-teardown qw-save-playbook qw-founder-advisor",
+            "npx skills add {{repo}} -g -a claude-code --skill qw-web-teardown qw-save-playbook qw-playbooks",
             "claude mcp add --scope user {{server_name}} -- node /path/to/quietwinners/packages/local/dist/cli.js mcp"
           ]
         }
@@ -272,7 +272,7 @@
           "text": "Install the skills, then add the self-hosted server:",
           "lang": "bash",
           "code": [
-            "npx skills add {{repo}} -g -a codex --skill qw-website-teardown qw-save-playbook qw-founder-advisor",
+            "npx skills add {{repo}} -g -a codex --skill qw-web-teardown qw-save-playbook qw-playbooks",
             "codex mcp add {{server_name}} -- node /path/to/quietwinners/packages/local/dist/cli.js mcp"
           ]
         }
@@ -365,7 +365,7 @@
           "text": "Install the skills, then add the self-hosted server to ~/.cursor/mcp.json:",
           "lang": "bash",
           "code": [
-            "npx skills add {{repo}} -g -a cursor --skill qw-website-teardown qw-save-playbook qw-founder-advisor"
+            "npx skills add {{repo}} -g -a cursor --skill qw-web-teardown qw-save-playbook qw-playbooks"
           ]
         },
         {
@@ -544,7 +544,7 @@
           "lang": "bash",
           "code": [
             "openclaw mcp logout {{server_name}}",
-            "npx skills remove --global qw-website-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-founder-advisor -a openclaw"
+            "npx skills remove --global qw-web-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-playbooks -a openclaw"
           ]
         }
       ],
@@ -564,7 +564,7 @@
           "text": "Install the skills, then add the self-hosted server:",
           "lang": "bash",
           "code": [
-            "npx skills add {{repo}} -g -a openclaw --skill qw-website-teardown qw-save-playbook qw-founder-advisor",
+            "npx skills add {{repo}} -g -a openclaw --skill qw-web-teardown qw-save-playbook qw-playbooks",
             "openclaw mcp add {{server_name}} --command node --arg /path/to/quietwinners/packages/local/dist/cli.js --arg mcp"
           ]
         }
@@ -653,7 +653,7 @@
           "lang": "bash",
           "code": [
             "rm -rf ~/.hermes/skills/quietwinners-teardown ~/.hermes/skills/quietwinners-board ~/.hermes/skills/quietwinners-playbook ~/.hermes/skills/quietwinners-advisor",
-            "rm -rf ~/.hermes/skills/qw-website-teardown ~/.hermes/skills/qw-rising-sites ~/.hermes/skills/qw-save-playbook ~/.hermes/skills/qw-idea-positioning ~/.hermes/skills/qw-mvp-ai-products ~/.hermes/skills/qw-acquire-users ~/.hermes/skills/qw-pricing-conversion ~/.hermes/skills/qw-analytics-experiments ~/.hermes/skills/qw-ops-compliance ~/.hermes/skills/qw-founder-advisor",
+            "rm -rf ~/.hermes/skills/qw-web-teardown ~/.hermes/skills/qw-rising-sites ~/.hermes/skills/qw-save-playbook ~/.hermes/skills/qw-idea-positioning ~/.hermes/skills/qw-mvp-ai-products ~/.hermes/skills/qw-acquire-users ~/.hermes/skills/qw-pricing-conversion ~/.hermes/skills/qw-analytics-experiments ~/.hermes/skills/qw-ops-compliance ~/.hermes/skills/qw-playbooks",
             "git -C quietwinners-repo pull",
             "cp -R quietwinners-repo/plugin/skills/* ~/.hermes/skills/"
           ]
@@ -665,7 +665,7 @@
           "lang": "bash",
           "code": [
             "rm -rf ~/.hermes/skills/quietwinners-teardown ~/.hermes/skills/quietwinners-board ~/.hermes/skills/quietwinners-playbook ~/.hermes/skills/quietwinners-advisor",
-            "rm -rf ~/.hermes/skills/qw-website-teardown ~/.hermes/skills/qw-rising-sites ~/.hermes/skills/qw-save-playbook ~/.hermes/skills/qw-idea-positioning ~/.hermes/skills/qw-mvp-ai-products ~/.hermes/skills/qw-acquire-users ~/.hermes/skills/qw-pricing-conversion ~/.hermes/skills/qw-analytics-experiments ~/.hermes/skills/qw-ops-compliance ~/.hermes/skills/qw-founder-advisor"
+            "rm -rf ~/.hermes/skills/qw-web-teardown ~/.hermes/skills/qw-rising-sites ~/.hermes/skills/qw-save-playbook ~/.hermes/skills/qw-idea-positioning ~/.hermes/skills/qw-mvp-ai-products ~/.hermes/skills/qw-acquire-users ~/.hermes/skills/qw-pricing-conversion ~/.hermes/skills/qw-analytics-experiments ~/.hermes/skills/qw-ops-compliance ~/.hermes/skills/qw-playbooks"
           ]
         }
       ],
@@ -687,7 +687,7 @@
           "code": [
             "git clone {{repo_url}} quietwinners-repo",
             "mkdir -p ~/.hermes/skills",
-            "cp -R quietwinners-repo/plugin/skills/qw-website-teardown quietwinners-repo/plugin/skills/qw-save-playbook quietwinners-repo/plugin/skills/qw-founder-advisor ~/.hermes/skills/",
+            "cp -R quietwinners-repo/plugin/skills/qw-web-teardown quietwinners-repo/plugin/skills/qw-save-playbook quietwinners-repo/plugin/skills/qw-playbooks ~/.hermes/skills/",
             "hermes mcp add {{server_name}} --command node --args /path/to/quietwinners/packages/local/dist/cli.js mcp"
           ]
         }
@@ -801,7 +801,7 @@
           "code": [
             "git clone {{repo_url}} quietwinners-repo",
             "mkdir -p ~/.gemini/config/skills",
-            "cp -R quietwinners-repo/plugin/skills/qw-website-teardown quietwinners-repo/plugin/skills/qw-save-playbook quietwinners-repo/plugin/skills/qw-founder-advisor ~/.gemini/config/skills/"
+            "cp -R quietwinners-repo/plugin/skills/qw-web-teardown quietwinners-repo/plugin/skills/qw-save-playbook quietwinners-repo/plugin/skills/qw-playbooks ~/.gemini/config/skills/"
           ]
         },
         {
@@ -880,7 +880,7 @@
           "lang": "bash",
           "code": [
             "rm -rf ~/.agents/skills/quietwinners-teardown ~/.agents/skills/quietwinners-board ~/.agents/skills/quietwinners-playbook ~/.agents/skills/quietwinners-advisor",
-            "rm -rf ~/.agents/skills/qw-website-teardown ~/.agents/skills/qw-rising-sites ~/.agents/skills/qw-save-playbook ~/.agents/skills/qw-idea-positioning ~/.agents/skills/qw-mvp-ai-products ~/.agents/skills/qw-acquire-users ~/.agents/skills/qw-pricing-conversion ~/.agents/skills/qw-analytics-experiments ~/.agents/skills/qw-ops-compliance ~/.agents/skills/qw-founder-advisor",
+            "rm -rf ~/.agents/skills/qw-web-teardown ~/.agents/skills/qw-rising-sites ~/.agents/skills/qw-save-playbook ~/.agents/skills/qw-idea-positioning ~/.agents/skills/qw-mvp-ai-products ~/.agents/skills/qw-acquire-users ~/.agents/skills/qw-pricing-conversion ~/.agents/skills/qw-analytics-experiments ~/.agents/skills/qw-ops-compliance ~/.agents/skills/qw-playbooks",
             "git -C quietwinners-repo pull",
             "cp -R quietwinners-repo/plugin/skills/* ~/.agents/skills/"
           ]
@@ -892,7 +892,7 @@
           "lang": "bash",
           "code": [
             "rm -rf ~/.agents/skills/quietwinners-teardown ~/.agents/skills/quietwinners-board ~/.agents/skills/quietwinners-playbook ~/.agents/skills/quietwinners-advisor",
-            "rm -rf ~/.agents/skills/qw-website-teardown ~/.agents/skills/qw-rising-sites ~/.agents/skills/qw-save-playbook ~/.agents/skills/qw-idea-positioning ~/.agents/skills/qw-mvp-ai-products ~/.agents/skills/qw-acquire-users ~/.agents/skills/qw-pricing-conversion ~/.agents/skills/qw-analytics-experiments ~/.agents/skills/qw-ops-compliance ~/.agents/skills/qw-founder-advisor"
+            "rm -rf ~/.agents/skills/qw-web-teardown ~/.agents/skills/qw-rising-sites ~/.agents/skills/qw-save-playbook ~/.agents/skills/qw-idea-positioning ~/.agents/skills/qw-mvp-ai-products ~/.agents/skills/qw-acquire-users ~/.agents/skills/qw-pricing-conversion ~/.agents/skills/qw-analytics-experiments ~/.agents/skills/qw-ops-compliance ~/.agents/skills/qw-playbooks"
           ]
         }
       ],
@@ -986,7 +986,7 @@
           "text": "Delete the {{server_name}} entry from ~/.kimi-code/mcp.json, then remove the skills:",
           "lang": "bash",
           "code": [
-            "npx skills remove --global qw-website-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-founder-advisor -a kimi-code-cli"
+            "npx skills remove --global qw-web-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-playbooks -a kimi-code-cli"
           ]
         }
       ],
@@ -995,7 +995,7 @@
           "text": "Install the skills, then add the self-hosted server to ~/.kimi-code/mcp.json:",
           "lang": "bash",
           "code": [
-            "npx skills add {{repo}} -g -a kimi-code-cli --skill qw-website-teardown qw-save-playbook qw-founder-advisor"
+            "npx skills add {{repo}} -g -a kimi-code-cli --skill qw-web-teardown qw-save-playbook qw-playbooks"
           ]
         },
         {
@@ -1102,7 +1102,7 @@
           "lang": "bash",
           "code": [
             "opencode mcp logout {{server_name}}",
-            "npx skills remove --global qw-website-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-founder-advisor -a opencode"
+            "npx skills remove --global qw-web-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-playbooks -a opencode"
           ]
         }
       ],
@@ -1111,7 +1111,7 @@
           "text": "Install the skills, then add the self-hosted server to opencode.json:",
           "lang": "bash",
           "code": [
-            "npx skills add {{repo}} -g -a opencode --skill qw-website-teardown qw-save-playbook qw-founder-advisor"
+            "npx skills add {{repo}} -g -a opencode --skill qw-web-teardown qw-save-playbook qw-playbooks"
           ]
         },
         {
@@ -1199,7 +1199,7 @@
           "text": "Delete the {{server_name}} entry from ~/.gemini/settings.json, then remove the skills:",
           "lang": "bash",
           "code": [
-            "npx skills remove --global qw-website-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-founder-advisor -a gemini-cli"
+            "npx skills remove --global qw-web-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-playbooks -a gemini-cli"
           ]
         }
       ],
@@ -1208,7 +1208,7 @@
           "text": "Install the skills, then add the self-hosted server for all your projects:",
           "lang": "bash",
           "code": [
-            "npx skills add {{repo}} -g -a gemini-cli --skill qw-website-teardown qw-save-playbook qw-founder-advisor",
+            "npx skills add {{repo}} -g -a gemini-cli --skill qw-web-teardown qw-save-playbook qw-playbooks",
             "gemini mcp add --scope user {{server_name}} node /path/to/quietwinners/packages/local/dist/cli.js mcp"
           ]
         }
@@ -1307,7 +1307,7 @@
           "code": [
             "git clone {{repo_url}} quietwinners-repo",
             "mkdir -p ~/.copilot/skills",
-            "cp -R quietwinners-repo/plugin/skills/qw-website-teardown quietwinners-repo/plugin/skills/qw-save-playbook quietwinners-repo/plugin/skills/qw-founder-advisor ~/.copilot/skills/"
+            "cp -R quietwinners-repo/plugin/skills/qw-web-teardown quietwinners-repo/plugin/skills/qw-save-playbook quietwinners-repo/plugin/skills/qw-playbooks ~/.copilot/skills/"
           ]
         },
         {
@@ -1361,7 +1361,7 @@
           "text": "Open Skills, choose Add, then Import from GitHub. Import the teardown skill from this folder:",
           "lang": "text",
           "code": [
-            "{{repo_url}}/tree/main/plugin/skills/qw-website-teardown"
+            "{{repo_url}}/tree/main/plugin/skills/qw-web-teardown"
           ]
         },
         {
@@ -1375,7 +1375,7 @@
           "text": "Import the advisor skill the same way:",
           "lang": "text",
           "code": [
-            "{{repo_url}}/tree/main/plugin/skills/qw-founder-advisor"
+            "{{repo_url}}/tree/main/plugin/skills/qw-playbooks"
           ]
         },
         {
@@ -1412,7 +1412,7 @@
       ],
       "self_hosted": "Manus connects from the cloud, so it cannot reach a self-hosted server on your machine. Use an agent that can start a local MCP server.",
       "notes": [
-        "The four skills above cover every tool and the full playbook library; the other topic advisor skills share the same method as qw-founder-advisor.",
+        "The four skills above cover every tool and the full playbook library; the other topic advisor skills share the same method as qw-playbooks.",
         "Tasks in Manus use its own credits, which are separate from your Quiet Winners credits."
       ],
       "docs": [
@@ -1490,7 +1490,7 @@
           "text": "Remove the skills, then remove the server from your agent's settings:",
           "lang": "bash",
           "code": [
-            "npx skills remove qw-website-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-founder-advisor"
+            "npx skills remove qw-web-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-playbooks"
           ]
         }
       ],
@@ -1510,7 +1510,7 @@
           "text": "Install the three self-hosted skills:",
           "lang": "bash",
           "code": [
-            "npx skills add {{repo}} --skill qw-website-teardown qw-save-playbook qw-founder-advisor"
+            "npx skills add {{repo}} --skill qw-web-teardown qw-save-playbook qw-playbooks"
           ]
         },
         {

@@ -7,13 +7,13 @@ Quiet Winners connects your AI agent to monthly leaderboards of fast-growing web
 Ask your agent in plain language to:
 
 - **Find fast-growing websites** on the monthly leaderboard, check estimated monthly traffic and domain age, or read official teardown reports (`qw-rising-sites`).
-- **Tear down any website** to see where its users come from, how it earns, how it competes, and what building a first version would take (`qw-website-teardown`).
-- **Pick proven tactics that fit your product** across seven lifecycle advisor skills covering ideas and positioning (`qw-idea-positioning`), MVP and AI product decisions (`qw-mvp-ai-products`), user acquisition (`qw-acquire-users`), pricing and conversion (`qw-pricing-conversion`), analytics and experiments (`qw-analytics-experiments`), business operations and compliance (`qw-ops-compliance`), and cross-area growth diagnosis (`qw-founder-advisor`).
+- **Tear down any website** to see where its users come from, how it earns, how it competes, and what building a first version would take (`qw-web-teardown`).
+- **Pick proven tactics that fit your product** across seven lifecycle advisor skills covering ideas and positioning (`qw-idea-positioning`), MVP and AI product decisions (`qw-mvp-ai-products`), user acquisition (`qw-acquire-users`), pricing and conversion (`qw-pricing-conversion`), analytics and experiments (`qw-analytics-experiments`), business operations and compliance (`qw-ops-compliance`), and cross-area growth diagnosis (`qw-playbooks`).
 - **Save and verify your own playbooks** by distilling articles, threads, teardown findings, and experiment results into private playbooks checked against their original sources (`qw-save-playbook`).
 
 ## What is included
 
-- **10 `qw-*` skills** (`skills/`): `qw-website-teardown`, `qw-rising-sites`, `qw-save-playbook`, and seven lifecycle advisors.
+- **10 `qw-*` skills** (`skills/`): `qw-web-teardown`, `qw-rising-sites`, `qw-save-playbook`, `qw-playbooks`, and six topic advisors (`user-invocable: false` so slash menus stay clean while automatic matching covers every domain).
 - **3 subagents** (`agents/`): `researcher` for parallel site research, `writer` for report drafting, and `playbook-reviewer` for checking saved playbooks against their original sources.
 - **MCP server config** (`.mcp.json`): connects to `https://mcp.quietwinners.com/mcp` over Streamable HTTP with OAuth.
 

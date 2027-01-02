@@ -863,7 +863,7 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     for (const part of ["**Baselines**", "**Additions** (at least one)", "**Red flags**"]) assert.ok(bar.includes(part), part);
     assert.match(offer, /then why it is worth keeping/);
     assert.match(offer, /A move they name that was not on your list is saved like the others/);
-    assert.match(read("plugin/skills/qw-website-teardown/SKILL.md"), /one line each: the move, and why it is worth keeping/);
+    assert.match(read("plugin/skills/qw-web-teardown/SKILL.md"), /one line each: the move, and why it is worth keeping/);
 
     const saving = handoff.slice(handoff.indexOf("## 2."), handoff.indexOf("## 3."));
     assert.match(saving, /`detail` `findings`, and again with `evidence`/);
@@ -871,13 +871,13 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     assert.match(saving, /\*\*The title names an action and what it acts on\.\*\*/);
     assert.match(saving, /`has_cases`: `outcome` `reference` and no `metric`/);
 
-    const method = read("plugin/skills/qw-website-teardown/references/writing.md");
+    const method = read("plugin/skills/qw-web-teardown/references/writing.md");
     const moves = method.slice(method.indexOf("### Moves worth borrowing"), method.indexOf("## Writing rules"));
     assert.match(moves, /`label`: the move, worded for any product/);
     assert.match(moves, /First column: how this site did it/);
     assert.match(moves, /Second column: what kind of product it suits/);
 
-    const writerBrief = read("plugin/skills/qw-website-teardown/references/writer-brief.md");
+    const writerBrief = read("plugin/skills/qw-web-teardown/references/writer-brief.md");
     const report = writerBrief.slice(writerBrief.indexOf("## What to report back"));
     assert.match(writerBrief, /When a reader could take one part and skip the others, give each its own row/);
     assert.match(report, /One line a row: its three cells as they stand there/);

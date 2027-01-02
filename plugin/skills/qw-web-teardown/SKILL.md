@@ -1,5 +1,5 @@
 ---
-name: qw-website-teardown
+name: qw-web-teardown
 description: Use when tearing down a site (e.g. growth, revenue, pricing, build effort). Research how any website grew, makes money, or could be built with Quiet Winners data and evidence, then save a structured report.
 ---
 

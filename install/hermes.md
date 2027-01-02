@@ -63,7 +63,7 @@ Remove old Quiet Winners skill folders, pull the latest skills, and copy them ag
 
 ```bash
 rm -rf ~/.hermes/skills/quietwinners-teardown ~/.hermes/skills/quietwinners-board ~/.hermes/skills/quietwinners-playbook ~/.hermes/skills/quietwinners-advisor
-rm -rf ~/.hermes/skills/qw-website-teardown ~/.hermes/skills/qw-rising-sites ~/.hermes/skills/qw-save-playbook ~/.hermes/skills/qw-idea-positioning ~/.hermes/skills/qw-mvp-ai-products ~/.hermes/skills/qw-acquire-users ~/.hermes/skills/qw-pricing-conversion ~/.hermes/skills/qw-analytics-experiments ~/.hermes/skills/qw-ops-compliance ~/.hermes/skills/qw-founder-advisor
+rm -rf ~/.hermes/skills/qw-web-teardown ~/.hermes/skills/qw-rising-sites ~/.hermes/skills/qw-save-playbook ~/.hermes/skills/qw-idea-positioning ~/.hermes/skills/qw-mvp-ai-products ~/.hermes/skills/qw-acquire-users ~/.hermes/skills/qw-pricing-conversion ~/.hermes/skills/qw-analytics-experiments ~/.hermes/skills/qw-ops-compliance ~/.hermes/skills/qw-playbooks
 git -C quietwinners-repo pull
 cp -R quietwinners-repo/plugin/skills/* ~/.hermes/skills/
 ```
@@ -74,7 +74,7 @@ Delete the quietwinners entry from ~/.hermes/config.yaml, then remove the skills
 
 ```bash
 rm -rf ~/.hermes/skills/quietwinners-teardown ~/.hermes/skills/quietwinners-board ~/.hermes/skills/quietwinners-playbook ~/.hermes/skills/quietwinners-advisor
-rm -rf ~/.hermes/skills/qw-website-teardown ~/.hermes/skills/qw-rising-sites ~/.hermes/skills/qw-save-playbook ~/.hermes/skills/qw-idea-positioning ~/.hermes/skills/qw-mvp-ai-products ~/.hermes/skills/qw-acquire-users ~/.hermes/skills/qw-pricing-conversion ~/.hermes/skills/qw-analytics-experiments ~/.hermes/skills/qw-ops-compliance ~/.hermes/skills/qw-founder-advisor
+rm -rf ~/.hermes/skills/qw-web-teardown ~/.hermes/skills/qw-rising-sites ~/.hermes/skills/qw-save-playbook ~/.hermes/skills/qw-idea-positioning ~/.hermes/skills/qw-mvp-ai-products ~/.hermes/skills/qw-acquire-users ~/.hermes/skills/qw-pricing-conversion ~/.hermes/skills/qw-analytics-experiments ~/.hermes/skills/qw-ops-compliance ~/.hermes/skills/qw-playbooks
 ```
 
 ## Check that it works
@@ -90,7 +90,7 @@ Clone this repository, copy the three self-hosted skills into ~/.hermes/skills, 
 ```bash
 git clone https://github.com/quietwinners/quietwinners quietwinners-repo
 mkdir -p ~/.hermes/skills
-cp -R quietwinners-repo/plugin/skills/qw-website-teardown quietwinners-repo/plugin/skills/qw-save-playbook quietwinners-repo/plugin/skills/qw-founder-advisor ~/.hermes/skills/
+cp -R quietwinners-repo/plugin/skills/qw-web-teardown quietwinners-repo/plugin/skills/qw-save-playbook quietwinners-repo/plugin/skills/qw-playbooks ~/.hermes/skills/
 hermes mcp add quietwinners --command node --args /path/to/quietwinners/packages/local/dist/cli.js mcp
 ```
 

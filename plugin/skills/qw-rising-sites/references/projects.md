@@ -2,7 +2,7 @@
 
 ## Growth playbooks
 
-When the user asks what to do for their own product, which playbooks to try, or whether one fits, switch to `qw-founder-advisor`. To save or edit one, switch to `qw-save-playbook`.
+When the user asks what to do for their own product, which playbooks to try, or whether one fits, switch to `qw-playbooks`. To save or edit one, switch to `qw-save-playbook`.
 
 To look something up in the Quiet Winners library (read-only, no credits):
 

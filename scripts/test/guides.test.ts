@@ -82,9 +82,9 @@ test('long wording, or wording below the listed levels, is pointed out and does 
 });
 
 test('the brief for a card holds the rules its tool only names, and the guide adds what the method files say', () => {
-  const brief = readFileSync(join(ROOT, 'plugin/skills/qw-website-teardown/references/worker-brief.md'), 'utf8');
+  const brief = readFileSync(join(ROOT, 'plugin/skills/qw-web-teardown/references/worker-brief.md'), 'utf8');
   for (const file of ['worker-brief.md', 'writer-brief.md', 'writing.md']) {
-    const text = readFileSync(join(ROOT, 'plugin/skills/qw-website-teardown/references', file), 'utf8');
+    const text = readFileSync(join(ROOT, 'plugin/skills/qw-web-teardown/references', file), 'utf8');
     assert.doesNotMatch(text, /parameter (?:has|holds|gives|explains)|as `\w+` explains/, `${file} sends its reader to a parameter, whose wording some clients leave out`);
   }
   const [first, second] = guides(ROOT).record_findings;

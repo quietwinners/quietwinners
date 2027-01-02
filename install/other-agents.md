@@ -55,7 +55,7 @@ npx skills remove quietwinners-teardown quietwinners-board quietwinners-playbook
 Remove the skills, then remove the server from your agent's settings:
 
 ```bash
-npx skills remove qw-website-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-founder-advisor
+npx skills remove qw-web-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-playbooks
 ```
 
 ## Check that it works
@@ -69,7 +69,7 @@ The self-hosted server runs on your own machine with no Quiet Winners account; p
 Install the three self-hosted skills:
 
 ```bash
-npx skills add quietwinners/quietwinners --skill qw-website-teardown qw-save-playbook qw-founder-advisor
+npx skills add quietwinners/quietwinners --skill qw-web-teardown qw-save-playbook qw-playbooks
 ```
 
 Then add a local MCP server in your agent's settings with these values:

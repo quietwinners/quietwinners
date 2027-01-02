@@ -98,7 +98,7 @@ The self-hosted server runs on your own machine with no Quiet Winners account; p
 Install the skills for all projects, then add the self-hosted server for your user. Keep the server name quietwinners so the subagents' tool allowlist matches if you copy them from plugin/agents/.
 
 ```bash
-npx skills add quietwinners/quietwinners -g -a claude-code --skill qw-website-teardown qw-save-playbook qw-founder-advisor
+npx skills add quietwinners/quietwinners -g -a claude-code --skill qw-web-teardown qw-save-playbook qw-playbooks
 claude mcp add --scope user quietwinners -- node /path/to/quietwinners/packages/local/dist/cli.js mcp
 ```
 

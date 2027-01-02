@@ -71,7 +71,7 @@ Sign out, delete the quietwinners entry from opencode.json, then remove the skil
 
 ```bash
 opencode mcp logout quietwinners
-npx skills remove --global qw-website-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-founder-advisor -a opencode
+npx skills remove --global qw-web-teardown qw-rising-sites qw-save-playbook qw-idea-positioning qw-mvp-ai-products qw-acquire-users qw-pricing-conversion qw-analytics-experiments qw-ops-compliance qw-playbooks -a opencode
 ```
 
 ## Check that it works
@@ -85,7 +85,7 @@ The self-hosted server runs on your own machine with no Quiet Winners account; p
 Install the skills, then add the self-hosted server to opencode.json:
 
 ```bash
-npx skills add quietwinners/quietwinners -g -a opencode --skill qw-website-teardown qw-save-playbook qw-founder-advisor
+npx skills add quietwinners/quietwinners -g -a opencode --skill qw-web-teardown qw-save-playbook qw-playbooks
 ```
 
 Then add the server entry to opencode.json:

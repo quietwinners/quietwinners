@@ -76,7 +76,7 @@ Clone this repository and copy the three self-hosted skills into ~/.copilot/skil
 ```bash
 git clone https://github.com/quietwinners/quietwinners quietwinners-repo
 mkdir -p ~/.copilot/skills
-cp -R quietwinners-repo/plugin/skills/qw-website-teardown quietwinners-repo/plugin/skills/qw-save-playbook quietwinners-repo/plugin/skills/qw-founder-advisor ~/.copilot/skills/
+cp -R quietwinners-repo/plugin/skills/qw-web-teardown quietwinners-repo/plugin/skills/qw-save-playbook quietwinners-repo/plugin/skills/qw-playbooks ~/.copilot/skills/
 ```
 
 Then add the self-hosted server to ~/.copilot/mcp-config.json or to .mcp.json at the root of one workspace:

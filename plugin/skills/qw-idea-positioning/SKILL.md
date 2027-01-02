@@ -1,6 +1,7 @@
 ---
 name: qw-idea-positioning
 description: Use when validating ideas or positioning (e.g. ICP, demand, research, naming). Find Quiet Winners playbooks on demand validation, positioning, and branding. Also use for competitor review mining, G2 or Reddit research, customer interviews, value proposition, or other market positioning questions. Check real founder cases and measured outcomes alongside any positioning or research skill.
+user-invocable: false
 ---
 
 <!-- Generated from skill-sources/advisor-skills.json and skill-sources/advisor-core.md by npm run build. Edit those files instead. -->
@@ -15,7 +16,7 @@ The tools come from the Quiet Winners MCP server (`quietwinners`). If you have n
 
 Pass the user's `language` on every call, and use the names and titles it returns.
 
-Hand off when another skill fits: `qw-save-playbook` to save, edit, or tidy playbooks; `qw-website-teardown` to investigate how a specific site grew; `qw-rising-sites` for leaderboards, traffic lookups, and official reports.
+Hand off when another skill fits: `qw-save-playbook` to save, edit, or tidy playbooks; `qw-web-teardown` to investigate how a specific site grew; `qw-rising-sites` for leaderboards, traffic lookups, and official reports.
 
 ## Start with where they are
 
