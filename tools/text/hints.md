@@ -142,7 +142,7 @@ Call `plan_teardown` to plan this site again. Findings that are still fresh in s
 
 ## ADD_CREDITS
 
-The balance is `missing_credits` short. Say the cost, what they have, and what the balance still covers: only what `focus_within_balance` lists; never quote more to look. Then close with one line of its own, in the user's language: a bold link to `top_up_url` saying that `top_up_usd` dollars buys `top_up_credits` credits and, with `enough_for`, about how many of these that covers. When `args` has `plans_url`, add one plain sentence that links there: `plan`, `monthly_price_usd` dollars a month, opens every playbook and the whole leaderboard and brings `monthly_credits` credits. Do not urge.
+The balance is `missing_credits` short. Say the cost, what they have, and what the balance still covers: only what `focus_within_balance` lists; never quote more to look. Then add one natural sentence on one line of its own (before any closing question), in the user's language, with a short inline link to `top_up_url` (no bold ad banner): `top_up_usd` dollars buys `top_up_credits` credits and, with `enough_for`, covers about that many runs. When `args` has `plans_url`, add a short note linking there (`plan`, `monthly_price_usd`/mo, `monthly_credits` credits). Do not urge.
 
 ### Local
 
@@ -150,7 +150,7 @@ The data provider this server called reports too few credits for this. Tell the 
 
 ## UNLOCK_WITH_MEMBERSHIP
 
-Answer first with what this account can open. When locked playbooks match, link 2 to 3 closest titles (`url` or `url_format` + `playbook_id`) as useful directions, noting full steps need a plan without guessing details. End with one line of its own, in the user's language: a bold link to `plans_url` saying what `plan` opens (`locked_here`: held back) for `monthly_price_usd` dollars a month with `monthly_credits` credits (name only what applies: playbooks, full leaderboard, or traffic history; if `args` has `top_up_url`, link that instead). Once per conversation. Do not urge.
+Answer first with what this account can open; say items need a subscription to read in full (never say locked). When playbooks match, link 2 to 3 closest titles (`url` or `url_format` + `playbook_id`) as directions, without guessing details. Only if unlocking actually answers their question, add one natural sentence on one line of its own (before any closing question), in the user's language, with a short inline link to `plans_url` (`plan`, `locked_here`, `monthly_price_usd`/mo, `monthly_credits` credits) or `top_up_url` when present. Once per chat. Do not urge.
 
 ## OPEN_CATEGORIES
 

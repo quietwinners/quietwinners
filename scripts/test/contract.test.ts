@@ -1129,8 +1129,9 @@ test('a low balance and a locked item come with a link to give and the figures t
     ['qw-website-teardown', 'ADD_CREDITS', 'top_up_url'],
   ];
   for (const [name, code, link] of lines) {
-    const example = new RegExp(`\\*\\*\\[[^\\]]+\\]\\(<${link}>\\)\\*\\*`).exec(skill(name))?.[0];
+    const example = new RegExp(`\`[^\`\\n]*\\[[^\\]]+\\]\\(<${link}>\\)[^\`\\n]*\``).exec(skill(name))?.[0];
     assert.ok(example, `${name} shows no example line that links ${link}`);
+    assert.ok(!example.includes('**['), `${name} example should use a plain inline link, not a bold banner`);
     assert.ok(skill(name).includes(`\`${code}\``), `${name} does not name ${code}`);
     for (const [, arg] of example.matchAll(/<([a-z_]+)>/g)) assert.ok(said[code].includes(arg), `${name}: ${arg}`);
   }
