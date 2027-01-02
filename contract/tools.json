@@ -19195,7 +19195,7 @@
         "annotations": {
           "title": "Update, fork, roll back, or archive a private playbook",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
           "idempotentHint": false,
           "openWorldHint": false
         }

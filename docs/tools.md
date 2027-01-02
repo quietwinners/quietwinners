@@ -1201,7 +1201,7 @@ To create a playbook, or save notes on one, call `save_my_playbook`.
 
 Ask the user before applying changes; never call from scheduled or automated runs. Content edits to a `proven` playbook, raising one to that status, and forking one come back as `pending_verification`, without a `url`: run `verify_my_playbook` to check the text against its source and get the `url`. Tags, `my_notes`, `CHECK`, `archive`, `rollback`, and edits to any other playbook skip that and return `saved`.
 
-Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, openWorldHint false.
+Annotations: readOnlyHint false, destructiveHint true, idempotentHint false, openWorldHint false.
 
 | parameter | type | required | limits | description |
 |---|---|---|---|---|

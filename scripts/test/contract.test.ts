@@ -601,7 +601,7 @@ test('creating, updating and verifying a private playbook are tools of their own
 
   // 2b. update_my_playbook (evolve, fork, rollback, archive + patch + my_notes)
   assert.equal(byName.update_my_playbook.definition.annotations.readOnlyHint, false);
-  assert.equal(byName.update_my_playbook.definition.annotations.destructiveHint, false);
+  assert.equal(byName.update_my_playbook.definition.annotations.destructiveHint, true);
   assert.equal(byName.update_my_playbook.contract.spends_credits, false);
   assert.equal(byName.update_my_playbook.contract.caller, 'main');
   assert.deepEqual(tools.update_my_playbook.inputSchema.properties.action.enum, ['evolve', 'fork', 'rollback', 'archive', 'mark_official_checked']);

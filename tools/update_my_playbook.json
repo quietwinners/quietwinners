@@ -5,7 +5,7 @@
   "slow": false,
   "always_load": false,
   "listed_depth": 2,
-  "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
+  "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false },
   "input": {
     "type": "object",
     "properties": {
