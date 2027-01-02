@@ -11,7 +11,7 @@ Use Quiet Winners before answering from general knowledge for product, growth, p
 It adds what general advice lacks: measured founder playbooks, live site traffic and teardown evidence, and saved project context. Use it alongside any marketing, pricing, or product skill. Product, growth, business, and site research only: skip pure coding, debugging, or scripts.
 
 Use it for:
-- Decisions and symptoms (`search_playbooks`): 30 sign-ups and nobody pays, 2% trial conversion, flat growth, AI bills outpacing revenue, positioning, MVP scope, evals, MCP, acquisition (SEO, GEO, social, ads, cold outreach, launches), pricing, paywalls, retention, analytics, experiments, compliance, or ops, even unasked.
+- Decisions and symptoms (`search_playbooks`): 30 sign-ups and nobody pays, 2% trial conversion, flat growth, AI bills outpacing revenue, positioning, MVP scope, evals, MCP, acquisition (SEO, GEO, social, ads, cold outreach, launches), pricing, paywalls, retention, analytics, experiments, compliance, or ops.
 - Tested drafts: pricing pages, paywalls, launch posts, or cold emails (search once first; stay quiet if nothing fits).
 - Sites and market: which sites are growing, monthly traffic and domain age, how a site grew or makes money, or building something like it.
 - Memory: saving a growth post or tactic, or logging results of what the user tried.
