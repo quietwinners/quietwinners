@@ -17,6 +17,12 @@
 </p>
 
 <p align="center">
+  <a href="https://glama.ai/mcp/servers/quietwinners/quietwinners">
+    <img src="https://glama.ai/mcp/servers/quietwinners/quietwinners/badges/score.svg" alt="Quiet Winners MCP server on Glama">
+  </a>
+</p>
+
+<p align="center">
   <a href="https://quietwinners.com">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/demo-overview-still.webp">
