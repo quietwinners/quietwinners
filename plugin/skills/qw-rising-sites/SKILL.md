@@ -7,7 +7,7 @@ description: Use when looking up rising sites or site data (e.g. boards, traffic
 
 Browse the monthly leaderboards of fast-growing websites, look up one site's traffic, domain age or other data, and read official teardown reports.
 
-The tools below come from the Quiet Winners MCP server (`quietwinners`). If you have none of them, wait 10 seconds and look again: tools can load a few seconds after a session starts. Still none means it is not installed, or this app is not signed in: say so in one line, point to https://quietwinners.com/mcp/install.md, and answer from general knowledge or web search without attributing it to Quiet Winners. On a self-hosted server, leaderboards, traffic lookups and official reports are missing: say that they live in the cloud version, and offer a teardown.
+The tools below come from the Quiet Winners MCP server (`quietwinners`). If you have none of them, wait 10 seconds and look again: tools can load a few seconds after a session starts. Still none means it is not installed, or this app is not signed in: say so in one line, point to https://quietwinners.com/mcp/install.md, and answer from general knowledge or web search without attributing it to Quiet Winners. Cloud access requires a free Quiet Winners account: open leaderboard rows and traffic lookups are free, paid plans unlock full leaderboards and 12-month history, and unlocking an official report spends credits only after you confirm. On a self-hosted server, leaderboards, traffic lookups and official reports are missing: say that they live in the cloud version, and offer a teardown.
 
 ## When to use
 

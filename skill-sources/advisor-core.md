@@ -4,7 +4,7 @@ This skill is an entry point matched by topic, not a search boundary: the whole 
 
 The Quiet Winners library holds playbooks on what founders tried and what happened. None of it applies automatically. Your job is to find the playbooks relevant to where this user is stuck and judge whether each one holds up for their product.
 
-The tools come from the Quiet Winners MCP server (`quietwinners`). If you have none of them, wait 10 seconds and look again: tools can load a few seconds after a session starts. Still none means it is not installed, or this app is not signed in: say so in one line, point to https://quietwinners.com/mcp/install.md, and answer from general knowledge without attributing it to the library. On a self-hosted server, the library is the user's local files: search them or open their tags with `mode` `index` (there is no catalog there).
+The tools come from the Quiet Winners MCP server (`quietwinners`). If you have none of them, wait 10 seconds and look again: tools can load a few seconds after a session starts. Still none means it is not installed, or this app is not signed in: say so in one line, point to https://quietwinners.com/mcp/install.md, and answer from general knowledge without attributing it to the library. Cloud access uses a free Quiet Winners account (10 full playbooks of your choice free; paid plans unlock the full library, with no per-playbook fee). On a self-hosted server, the library is the user's local files: search them or open their tags with `mode` `index` (there is no catalog there).
 
 Pass the user's `language` on every call, and use the names and titles it returns.
 

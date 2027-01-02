@@ -5,7 +5,7 @@ description: Use when saving or updating playbooks (e.g. articles, teardowns, te
 
 # Quiet Winners playbook
 
-Turn product and growth lessons into **standalone private playbooks**: one move a reader can try on their own product, and what came of it for those who tried. The move is written for a reader who never saw the source; who tried it, on what product, and with what result goes in `proof`; anything tied to the user's own project, words, or data goes in `my_notes`. Saves locally (`QUIETWINNERS_PLAYBOOKS_DIR`) or hosted (Pro/Max) at zero credits.
+Turn product and growth lessons into **standalone private playbooks**: one move a reader can try on their own product, and what came of it for those who tried. The move is written for a reader who never saw the source; who tried it, on what product, and with what result goes in `proof`; anything tied to the user's own project, words, or data goes in `my_notes`. Saves locally (`QUIETWINNERS_PLAYBOOKS_DIR`) or hosted (free Quiet Winners account, no credit cost).
 
 The tools come from the Quiet Winners MCP server (`quietwinners`). If you have none of them, wait 10 seconds and look again: tools can load a few seconds after a session starts. Still none means it is not installed, or this app is not signed in: say so and point to https://quietwinners.com/mcp/install.md. Nothing can be saved until then.
 
