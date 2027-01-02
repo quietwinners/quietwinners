@@ -1100,7 +1100,7 @@ test('a low balance and a locked item come with a link to give and the figures t
   for (const [code, names] of Object.entries(said)) {
     assert.equal(hint(code).tool, null);
     for (const name of names) assert.ok(hint(code).message.includes(`\`${name}\``), `${code} leaves out ${name}`);
-    assert.match(hint(code).message, /one line of its own/, code);
+    assert.match(hint(code).message, /inline link/, code);
     assert.match(hint(code).message, /Do not urge/, code);
   }
   for (const name of said.ADD_CREDITS) assert.ok(data('INSUFFICIENT_CREDITS').includes(name), name);

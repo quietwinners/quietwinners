@@ -142,7 +142,7 @@ Call `plan_teardown` to plan this site again. Findings that are still fresh in s
 
 ## ADD_CREDITS
 
-The balance is `missing_credits` short. Say the cost, what they have, and what the balance still covers: only what `focus_within_balance` lists; never quote more to look. Then add one natural sentence on one line of its own (before any closing question), in the user's language, with a short inline link to `top_up_url` (no bold ad banner): `top_up_usd` dollars buys `top_up_credits` credits and, with `enough_for`, covers about that many runs. When `args` has `plans_url`, add a short note linking there (`plan`, `monthly_price_usd`/mo, `monthly_credits` credits). Do not urge.
+The balance is `missing_credits` short. Say the cost, what they have, and what the balance still covers: only what `focus_within_balance` lists; never quote more to look. Weave a short inline link to `top_up_url` naturally into that reply in the user's language (no bold ad banner): `top_up_usd` dollars buys `top_up_credits` credits and, with `enough_for`, covers about that many runs. When `args` has `plans_url`, mention that option inline (`plan`, `monthly_price_usd`/mo, `monthly_credits` credits). Do not urge.
 
 ### Local
 
@@ -150,7 +150,7 @@ The data provider this server called reports too few credits for this. Tell the 
 
 ## UNLOCK_WITH_MEMBERSHIP
 
-Answer first with what this account can open; say items need a subscription to read in full (never say locked). When playbooks match, link 2 to 3 closest titles (`url` or `url_format` + `playbook_id`) as directions, without guessing details. Only if unlocking actually answers their question, add one natural sentence on one line of its own (before any closing question), in the user's language, with a short inline link to `plans_url` (`plan`, `locked_here`, `monthly_price_usd`/mo, `monthly_credits` credits) or `top_up_url` when present. Once per chat. Do not urge.
+Answer first with what this account can open; when playbooks match, link 2 to 3 closest titles (`url` or `url_format` + `playbook_id`) without guessing details. When gated items cover their question, note full access needs a subscription (never say locked) and weave the inline link to `plans_url` (`plan`, `locked_here`, `monthly_price_usd`/mo, `monthly_credits` credits; or `top_up_url` when present) naturally into that sentence in their language (once per chat, no bold banner). Skip the link only when paid data does not cover their question. Do not urge.
 
 ## OPEN_CATEGORIES
 

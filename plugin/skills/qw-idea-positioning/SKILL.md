@@ -82,10 +82,10 @@ Playbooks never spend credits (do not mention credits to the user for playbooks)
 - In `related_playbooks` of an open playbook, locked entries carry `title` and `url`: link relevant ones as adjacent directions worth exploring (saying full steps require a subscription, never "locked") without guessing their link reason or content.
 - `detail` `card` does not spend free reads or summarize locked playbooks: use cards for open or already-unlocked playbooks, and open locked picks directly with `detail` `full`.
 - Never hold back useful advice you can already give, and never link to a locked playbook from a saved entry.
-- When a reply carries `UNLOCK_WITH_MEMBERSHIP` and unlocking actually helps answer what the user asked, place one natural, conversational sentence on its own line right below the recommended directions (before any closing follow-up question), in the user's language, using a short inline link rather than a bold whole-sentence banner or colon-separated spec sheet. For example, after a question about growing on X:
+- When a reply carries `UNLOCK_WITH_MEMBERSHIP` and gated playbooks cover what the user asked for, weave the inline link to `plans_url` naturally into the sentence where you note that full steps require a subscription (never a bold banner or colon spec sheet), in the user's language. For example, after linking relevant playbooks on growing on X:
 
-  `If you want the full steps and real cases across all <locked_here> playbooks on growing on X, you can upgrade to [<plan>](<plans_url>) ($<monthly_price_usd>/month, <monthly_credits> credits).`
-- Skip the upgrade line if the paid data would not actually answer what the user asked. One link and one reason, no feature list, no praise, no urging. Give it once per conversation for the same topic, and again only when the user runs into something else that needs a subscription, or asks.
+  `Full steps and real cases across all <locked_here> playbooks on growing on X require a [<plan>](<plans_url>) subscription ($<monthly_price_usd>/month, <monthly_credits> credits).`
+- Skip the link only if the paid data does not cover what the user asked for. One link and one reason, no feature list, no praise, no urging. Give it once per conversation for the same topic, and again only when the user runs into something else that needs a subscription, or asks.
 - When no reply carries that hint, say nothing about plans.
 
 ## Afterwards
