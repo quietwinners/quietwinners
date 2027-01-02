@@ -4,6 +4,8 @@
 
 <h1 align="center">Quiet Winners</h1>
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-quietwinners-quietwinners-cdf52476/badge.svg)](https://www.tensorblock.co/mcp/servers/github-quietwinners-quietwinners-cdf52476)
+
 <p align="center">
   <strong>Find rising sites and proven playbooks to grow with your AI.</strong><br>
   Open source skills and an MCP server. Use our cloud, or run it on your own machine.
