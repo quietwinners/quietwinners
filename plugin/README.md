@@ -1,17 +1,38 @@
-# Quiet Winners plugin
+# Quiet Winners
 
-Quiet Winners connects your AI agent to growth data, structured research methods, and evidence checks so it can find fast-growing websites and break down how they grow, make money, and can be built.
+Quiet Winners connects your AI agent to monthly leaderboards of fast-growing websites, 4,000+ proven founder playbooks, structured website teardown methods, and project memory.
 
-This folder is what gets installed:
+## What it does
 
-- `skills/`: ten `qw-*` skills covering website teardowns (`qw-website-teardown`), monthly leaderboards and traffic lookups (`qw-rising-sites`), saving and tidying playbooks (`qw-save-playbook`), and seven lifecycle advisors (`qw-idea-positioning`, `qw-mvp-ai-products`, `qw-acquire-users`, `qw-pricing-conversion`, `qw-analytics-experiments`, `qw-ops-compliance`, and `qw-founder-advisor`).
-- `agents/`: the subagents that research a site, write the report, and check a saved playbook against its source.
-- `.mcp.json`: the address of the Quiet Winners MCP server. Sign in with your [Quiet Winners](https://quietwinners.com) account when prompted on first use.
+Ask your agent in plain language to:
 
-To install it in Claude Code:
+- **Find fast-growing websites** on the monthly leaderboard, check estimated monthly traffic and domain age, or read official teardown reports (`qw-rising-sites`).
+- **Tear down any website** to see where its users come from, how it earns, how it competes, and what building a first version would take (`qw-website-teardown`).
+- **Pick proven tactics that fit your product** across seven lifecycle advisor skills covering ideas and positioning (`qw-idea-positioning`), MVP and AI product decisions (`qw-mvp-ai-products`), user acquisition (`qw-acquire-users`), pricing and conversion (`qw-pricing-conversion`), analytics and experiments (`qw-analytics-experiments`), business operations and compliance (`qw-ops-compliance`), and cross-area growth diagnosis (`qw-founder-advisor`).
+- **Save and verify your own playbooks** by distilling articles, threads, teardown findings, and experiment results into private playbooks checked against their original sources (`qw-save-playbook`).
+
+## What is included
+
+- **10 `qw-*` skills** (`skills/`): `qw-website-teardown`, `qw-rising-sites`, `qw-save-playbook`, and seven lifecycle advisors.
+- **3 subagents** (`agents/`): `researcher` for parallel site research, `writer` for report drafting, and `playbook-reviewer` for checking saved playbooks against their original sources.
+- **MCP server config** (`.mcp.json`): connects to `https://mcp.quietwinners.com/mcp` over Streamable HTTP with OAuth.
+
+## Account, credits, and public research
+
+- **Free account required**: sign in with a free [Quiet Winners](https://quietwinners.com) account when prompted on first use. Free accounts include open monthly leaderboard sites, free traffic lookups, public playbook samples plus 10 full playbooks of your choice, unlimited private playbooks, and sign-up credits.
+- **Paid plans and credits**: Pro and Max unlock the full monthly leaderboard, all 4,000+ proven playbooks at 0 credits, 12-month traffic history, and monthly credits. Unlocking an official report, running a cloud website teardown, or querying paid site data spends credits; your agent always quotes the credit cost and waits for your approval before spending any credits. See [pricing](https://quietwinners.com/pricing) for current plans and credit top-ups.
+- **Public founder and company research**: website teardowns look up publicly available business information about a site's founders, team, and company alongside traffic, pricing, and product evidence.
+
+## Install and legal
+
+In Claude Code:
 
 ```text
 /plugin install quietwinners --marketplace quietwinners/quietwinners
 ```
 
-The [README of the repository](https://github.com/quietwinners/quietwinners#readme) covers other clients, what to ask, and the self-hosted server.
+See the [repository README](https://github.com/quietwinners/quietwinners#readme) for setup in Cursor (now Grok Build), Codex, Antigravity, VS Code, Claude, and other clients, as well as the MIT-licensed self-hosted server.
+
+- [Privacy Policy](https://quietwinners.com/privacy)
+- [Terms of Service](https://quietwinners.com/terms)
+- Support: support@quietwinners.com

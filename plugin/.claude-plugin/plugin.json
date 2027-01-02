@@ -6,6 +6,7 @@
   "author": { "name": "Quiet Winners", "url": "https://quietwinners.com" },
   "homepage": "https://quietwinners.com",
   "privacyPolicyUrl": "https://quietwinners.com/privacy",
+  "termsOfServiceUrl": "https://quietwinners.com/terms",
   "repository": "https://github.com/quietwinners/quietwinners",
   "license": "MIT",
   "keywords": ["mcp", "teardown", "leaderboard", "playbook", "growth", "website-research"]

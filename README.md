@@ -33,7 +33,7 @@ Paste this into Claude Code, Codex, Cursor (now Grok Build), or any other agent:
 Set up Quiet Winners MCP: https://quietwinners.com/mcp/install.md
 ```
 
-It picks the right setup for your app and tells you when to sign in with a free account. To install by hand, follow the [guide for your app](install/README.md).
+It picks the right setup for your app and prompts you to sign in with a free account, which includes 10 full playbooks of your choice and sign-up credits to try an official report or teardown. To install by hand, follow the [guide for your app](install/README.md).
 
 ## What you can do
 
@@ -89,7 +89,7 @@ Skip the guesswork with 4,000+ ready-to-use playbooks: who tried it, on what pro
   </picture>
 </p>
 
-Teardowns and saved playbooks need an agent that can load skills, such as Claude Code, Codex, or Cursor (now Grok Build).
+Teardowns and saved playbooks work best in an agent that can load skills, such as Claude Code, Codex, or Cursor (now Grok Build).
 
 ## Cloud or self-hosted
 
@@ -99,17 +99,17 @@ Teardowns and saved playbooks need an agent that can load skills, such as Claude
 | Revenue and growth engine estimates | ✅ Uses credits | Cloud only |
 | A private playbook library that learns from your own results | ✅ | ✅ Markdown files you own |
 | Monthly leaderboard and official reports | ✅ | Cloud only |
-| 4,000+ ready-to-use playbooks | ✅ | Cloud only |
-| Research methods and skills | ✅ | ✅ Edit them as you like |
+| 4,000+ ready-to-use playbooks | ✅ 10 free full reads + samples; all on Pro & Max | Cloud only |
+| Research methods and 10 `qw-*` skills | ✅ | ✅ 3 self-hosted skills, editable |
 | Project memory for your AI | ✅ | ✅ |
 | Traffic and search data | Built in, paid with credits | One key from us, or your own |
 | Reports | Online, in My reports | Local viewer and offline HTML |
-| Cost | Free to start, paid plans for more | Free, MIT licensed |
+| Cost | Free account (10 full playbooks + sign-up credits); Pro & Max for full access | Free, MIT licensed |
 | Setup | Paste one line, then sign in | Node.js or Docker |
 | Your data | In your private account | On your own machine |
 | Updates | Automatic | Pull new versions yourself |
 
-On the cloud, your agent shows the price and waits for your OK before it spends credits on a teardown.
+Start with a free account to browse open leaderboard sites, check site traffic, read 10 full playbooks of your choice, save unlimited private playbooks, and use sign-up credits on an official report or a teardown. On the cloud, your agent shows the credit cost and waits for your OK before spending credits. See [pricing](https://quietwinners.com/pricing) for current plans.
 
 ### Run it yourself
 

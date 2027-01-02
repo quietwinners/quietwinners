@@ -412,6 +412,7 @@ if (plugin) {
   if (!SEMVER.test(plugin.version ?? '')) fail('plugin/.claude-plugin/plugin.json: version must be a semantic version');
   for (const k of ['description', 'author', 'license', 'privacyPolicyUrl']) if (!plugin[k]) fail(`plugin/.claude-plugin/plugin.json: missing "${k}"`);
   if (plugin.privacyPolicyUrl && !/^https:\/\//.test(plugin.privacyPolicyUrl)) fail('plugin/.claude-plugin/plugin.json: privacyPolicyUrl must be an https URL');
+  if (plugin.termsOfServiceUrl && !/^https:\/\//.test(plugin.termsOfServiceUrl)) fail('plugin/.claude-plugin/plugin.json: termsOfServiceUrl must be an https URL');
   if (/^TODO\b/.test(plugin.description ?? '')) placeholders.set('plugin/.claude-plugin/plugin.json', 1);
 }
 // Claude Code keeps the copy of a plugin it has until the version changes, so once a version is out
@@ -458,6 +459,7 @@ if (cursor) {
   if (/^TODO\b/.test(cursor.description ?? '')) placeholders.set('plugin/.cursor-plugin/plugin.json', 1);
   for (const k of Object.keys(cursor)) if (!CURSOR_PLUGIN_KEYS.has(k)) fail(`plugin/.cursor-plugin/plugin.json: Cursor does not accept the key "${k}"`);
   for (const k of Object.keys(cursor.author ?? {})) if (!['name', 'email'].includes(k)) fail(`plugin/.cursor-plugin/plugin.json: author takes only name and email, not "${k}"`);
+  if (cursor.logo && !exists(`plugin/${cursor.logo.replace(/^\.\//, '')}`)) fail(`plugin/.cursor-plugin/plugin.json: logo "${cursor.logo}" does not exist under plugin/`);
   // Cursor looks for mcp.json, not .mcp.json, so the server is written into the manifest itself.
   const server = cursor.mcpServers?.[SERVER];
   if (!server) fail(`plugin/.cursor-plugin/plugin.json: mcpServers must name the "${SERVER}" server`);
@@ -481,7 +483,11 @@ if (cursorMarket) {
 // In Cursor people clone the whole repository into the folder for local plugins, and Cursor reads the
 // manifest at the root of the clone. So the one of the plugin is there too, plus where its parts are.
 const cloned = json('.cursor-plugin/plugin.json');
-const PARTS_FROM_ROOT = { skills: './plugin/skills/', agents: './plugin/agents/' };
+const PARTS_FROM_ROOT = {
+  skills: './plugin/skills/',
+  agents: './plugin/agents/',
+  ...(cursor?.logo ? { logo: `./plugin/${cursor.logo.replace(/^\.\//, '')}` } : {}),
+};
 if (cursor && cloned && !isDeepStrictEqual(cloned, { ...cursor, ...PARTS_FROM_ROOT })) {
   fail(`.cursor-plugin/plugin.json: must say what plugin/.cursor-plugin/plugin.json says, plus ${JSON.stringify(PARTS_FROM_ROOT)}`);
 }
@@ -491,7 +497,7 @@ if (!/^https:\/\//.test(index.server?.url ?? '')) fail('tools/index.json: server
 
 // Installing the plugin copies all of plugin/ and nothing else. What is missing there reaches nobody, and
 // what does not belong there reaches everybody: with a lockfile in it, Claude Code would install packages.
-const PLUGIN_PARTS = ['.claude-plugin', '.cursor-plugin', '.mcp.json', 'LICENSE', 'README.md', 'agents', 'skills'];
+const PLUGIN_PARTS = ['.claude-plugin', '.cursor-plugin', '.mcp.json', 'LICENSE', 'README.md', 'agents', 'assets', 'skills'];
 for (const name of ['README.md', 'LICENSE']) if (!exists(`plugin/${name}`)) fail(`plugin/${name}: missing`);
 for (const name of exists('plugin') ? readdirSync(join(ROOT, 'plugin')) : []) {
   if (!PLUGIN_PARTS.includes(name) && name !== '.DS_Store') fail(`plugin/${name}: not a part of the plugin, so it stays out of the folder people install`);

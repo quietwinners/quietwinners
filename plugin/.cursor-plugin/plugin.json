@@ -8,6 +8,7 @@
   },
   "homepage": "https://quietwinners.com",
   "repository": "https://github.com/quietwinners/quietwinners",
+  "logo": "assets/icon.png",
   "license": "MIT",
   "keywords": [
     "mcp",
