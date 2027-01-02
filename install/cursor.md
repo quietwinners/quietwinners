@@ -82,7 +82,7 @@ To check it, ask your agent: "Run a quick Quiet Winners teardown of example.com.
 - Cursor is now called Grok Build. The plugin files, the marketplace and the install links still use the Cursor name.
 - Plugin skills appear while Settings > Agents > Third-Party Imports > Include Third-Party Plugins, Skills, and Other Configs is on, which is the default.
 - A marketplace imported from GitHub may not pick up new versions yet; the cloned copy updates with git pull.
-- Cloud Agents keep their own MCP sign-ins, separate from the ones on your machine.
+- In Cloud Agents, skip local clones: add https://mcp.quietwinners.com/mcp in your account or web UI MCP settings (Dashboard > Plugins & MCPs for team setups) and sign in with OAuth. Cloud Agents keep their own MCP sign-ins, separate from your machine.
 
 ## Official documentation
 

@@ -163,7 +163,8 @@
       ],
       "notes": [
         "Install either the plugin or the MCP server on its own, not both, so the tools are listed once.",
-        "If you copy the subagents manually alongside a standalone MCP server install, keep the server name {{server_name}} so their tool allowlist matches (connectors added via claude.ai use mcp__claude_ai_<name>__* prefixes and are not covered by the standalone allowlist)."
+        "If you copy the subagents manually alongside a standalone MCP server install, keep the server name {{server_name}} so their tool allowlist matches (connectors added via claude.ai use mcp__claude_ai_<name>__* prefixes and are not covered by the standalone allowlist).",
+        "On Claude Code on the web, skip local installs: add {{server_url}} under claude.ai > Customize > Connectors and sign in."
       ],
       "docs": [
         {
@@ -279,7 +280,8 @@
       ],
       "notes": [
         "Plugins are available on ChatGPT Plus, Pro, Business and Enterprise plans.",
-        "Codex uses a skill when your request matches its description; you can also type $ to pick one."
+        "Codex uses a skill when your request matches its description; you can also type $ to pick one.",
+        "In Codex Cloud, skip local CLI installs: add {{server_url}} in your ChatGPT or Codex account settings on the web (on supported plans) and sign in with OAuth."
       ],
       "docs": [
         {
@@ -387,7 +389,7 @@
         "Cursor is now called Grok Build. The plugin files, the marketplace and the install links still use the Cursor name.",
         "Plugin skills appear while Settings > Agents > Third-Party Imports > Include Third-Party Plugins, Skills, and Other Configs is on, which is the default.",
         "A marketplace imported from GitHub may not pick up new versions yet; the cloned copy updates with git pull.",
-        "Cloud Agents keep their own MCP sign-ins, separate from the ones on your machine."
+        "In Cloud Agents, skip local clones: add {{server_url}} in your account or web UI MCP settings (Dashboard > Plugins & MCPs for team setups) and sign in with OAuth. Cloud Agents keep their own MCP sign-ins, separate from your machine."
       ],
       "docs": [
         {
@@ -1523,6 +1525,9 @@
             "arguments: /path/to/quietwinners/packages/local/dist/cli.js mcp"
           ]
         }
+      ],
+      "notes": [
+        "In a cloud agent or ephemeral container whose files do not sync back to your account, skip local installs: add {{server_url}} in your client's account or web UI MCP settings and sign in with OAuth."
       ],
       "docs": [
         {

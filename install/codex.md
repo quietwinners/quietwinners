@@ -94,6 +94,7 @@ To check it, ask your agent: "Run a quick Quiet Winners teardown of example.com.
 
 - Plugins are available on ChatGPT Plus, Pro, Business and Enterprise plans.
 - Codex uses a skill when your request matches its description; you can also type $ to pick one.
+- In Codex Cloud, skip local CLI installs: add https://mcp.quietwinners.com/mcp in your ChatGPT or Codex account settings on the web (on supported plans) and sign in with OAuth.
 
 ## Official documentation
 

@@ -108,6 +108,7 @@ To check it, ask your agent: "Run a quick Quiet Winners teardown of example.com.
 
 - Install either the plugin or the MCP server on its own, not both, so the tools are listed once.
 - If you copy the subagents manually alongside a standalone MCP server install, keep the server name quietwinners so their tool allowlist matches (connectors added via claude.ai use mcp__claude_ai_<name>__* prefixes and are not covered by the standalone allowlist).
+- On Claude Code on the web, skip local installs: add https://mcp.quietwinners.com/mcp under claude.ai > Customize > Connectors and sign in.
 
 ## Official documentation
 

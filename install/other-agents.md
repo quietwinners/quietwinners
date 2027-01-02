@@ -83,6 +83,10 @@ arguments: /path/to/quietwinners/packages/local/dist/cli.js mcp
 
 To check it, ask your agent: "Run a quick Quiet Winners teardown of example.com." The plan should quote 0 credits; data that needs a key you have not added is reported with the keys that would supply it.
 
+## Good to know
+
+- In a cloud agent or ephemeral container whose files do not sync back to your account, skip local installs: add https://mcp.quietwinners.com/mcp in your client's account or web UI MCP settings and sign in with OAuth.
+
 ## Official documentation
 
 - [The skills installer](https://github.com/vercel-labs/skills)
