@@ -57,7 +57,7 @@ Apply [references/playbook-rubric.md](references/playbook-rubric.md) (§1-§2, �
 
 ### Step 3: Live tag catalog, deduplication, and other results
 
-1. Call `search_playbooks` (`mode` `catalog`; pass the user's `language` on every call) once when connected for live tags, aliases, and `ai_note` boundaries. Never guess slugs.
+1. Call `search_playbooks` (`mode` `catalog`; send the user's `language` on every call) once when connected for live tags, aliases, and `ai_note` boundaries. Never guess slugs.
 2. **Same-tag sweep**: check whether this tactic is already saved.
    - *User's own*: pass the candidate's tags, their parents, and child tags of any parent (at most 10 per call) to `get_my_playbooks` (`mode` `dedup`, `include_superseded` `true`, `limit` 50) and read every page.
    - *Official*: open the candidate's tags and parents via `search_playbooks` (`mode` `index`, up to 4 per call). Read every title under its direct tags; under a parent, check `rest` and relevant groups (`groups` expands cut groups). Read cards (`get_playbook`, `detail` `card`) for potential duplicates, plus one English-keyword `query` search. On a free account, compare only open or unlocked playbooks: `locked` titles are for Step 7 only, never for content or links.
