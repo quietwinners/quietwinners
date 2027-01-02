@@ -1,6 +1,6 @@
 ---
 name: qw-rising-sites
-description: Use when asked which sites are growing, a site's traffic, domain age, official reports, or other Quiet Winners site data. Browse monthly leaderboards, traffic history, registration dates, and official reports without starting a full teardown.
+description: Use when looking up rising sites or site data (e.g. boards, traffic, reports). Browse Quiet Winners monthly leaderboards, traffic history, domain age, and official reports without starting a full teardown.
 ---
 
 # Quiet Winners leaderboard, traffic, and official reports

@@ -1,6 +1,6 @@
 ---
 name: qw-founder-advisor
-description: Use when stuck on unclear bottlenecks, flat growth, wanting a full growth plan, or other open-ended founder questions. Main Quiet Winners playbook advisor covering all areas across the whole library. Also use for zero-budget traction plans, diagnosing constraints across positioning, acquisition, conversion, retention, product, or ops, or other cross-area strategy calls using real founder cases and measured outcomes.
+description: Use when diagnosing unclear growth bottlenecks or planning cross-area strategy. Main Quiet Winners playbook advisor covering all areas across the whole library. Also use for flat growth, zero-budget traction plans, diagnosing constraints across positioning, acquisition, conversion, retention, product, or ops, or other open-ended founder questions using real founder cases and measured outcomes.
 ---
 
 <!-- Generated from skill-sources/advisor-skills.json and skill-sources/advisor-core.md by npm run build. Edit those files instead. -->

@@ -1,6 +1,6 @@
 ---
 name: qw-ops-compliance
-description: Use when handling ops automation, payment risk, compliance, platform rules, tax, hiring, exits, or other business ops issues. Find Quiet Winners playbooks on running and protecting a product business. Also use for Stripe disputes, app store or platform policy limits, support ops, contractor hires, privacy rules, or other operational risks. Business ops decisions only, never debugging webhook signatures, writing SQL, migrations, or scripts.
+description: Use when handling business ops or compliance (e.g. automation, risk, tax). Find Quiet Winners playbooks on running and protecting a product business. Also use for hiring, payment risk, Stripe disputes, app store or platform rules, support ops, contractor hires, privacy rules, exits, or other operational risks. Business ops decisions only, never debugging webhook signatures, writing SQL, migrations, or scripts.
 ---
 
 <!-- Generated from skill-sources/advisor-skills.json and skill-sources/advisor-core.md by npm run build. Edit those files instead. -->

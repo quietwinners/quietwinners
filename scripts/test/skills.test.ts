@@ -1,7 +1,7 @@
 // Tests for scripts/check-skills.mjs. Each test copies the repository to a temporary directory,
 // breaks one thing and runs the check there. Run with: node --test scripts/test/*.test.ts
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -45,6 +45,22 @@ test('the repository as committed passes', () => {
   const r = check(copy());
   assert.equal(r.status, 0, r.out);
   assert.match(r.out, /Skill check passed: 10 skills, 3 agents\./);
+});
+
+test('every skill description opens with a self-contained first sentence of at most 80 characters', () => {
+  const skillsDir = join(ROOT, 'plugin', 'skills');
+  for (const name of readdirSync(skillsDir).sort()) {
+    const md = readFileSync(join(skillsDir, name, 'SKILL.md'), 'utf8');
+    const desc = /^description:\s*(.+)$/m.exec(md)?.[1]?.trim() ?? '';
+    assert.ok(desc.startsWith('Use when '), `${name}: missing "Use when " description`);
+    const end = desc.replace(/\be\.g\./g, 'eg  ').indexOf('.');
+    assert.ok(end > 0, `${name}: description has no first-sentence period`);
+    const firstSentence = desc.slice(0, end + 1);
+    assert.ok(
+      firstSentence.length <= 80,
+      `${name}: first sentence is ${firstSentence.length} chars (limit 80): ${firstSentence}`,
+    );
+  }
 });
 
 for (const [name, mutate, pattern] of [

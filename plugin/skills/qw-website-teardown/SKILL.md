@@ -1,6 +1,6 @@
 ---
 name: qw-website-teardown
-description: Use when asked to tear down a website, how example.com grew or makes money, how to build something like it, or other site investigations. Research any site with Quiet Winners data on traffic, acquisition, pricing, and build effort, then save a structured report.
+description: Use when tearing down a site (e.g. growth, revenue, pricing, build effort). Research how any website grew, makes money, or could be built with Quiet Winners data and evidence, then save a structured report.
 ---
 
 # Quiet Winners teardown

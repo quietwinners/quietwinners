@@ -5,37 +5,37 @@
     {
       "name": "qw-idea-positioning",
       "title": "Quiet Winners idea validation and positioning",
-      "description": "Use when vetting a product idea, defining positioning or ICP, researching users, or other validation work. Find Quiet Winners playbooks on demand validation, positioning, and branding. Also use for competitor review mining, G2 or Reddit research, customer interviews, value proposition, naming, or other market positioning questions. Check real founder cases and measured outcomes alongside any positioning or research skill."
+      "description": "Use when validating ideas or positioning (e.g. ICP, demand, research, naming). Find Quiet Winners playbooks on demand validation, positioning, and branding. Also use for competitor review mining, G2 or Reddit research, customer interviews, value proposition, or other market positioning questions. Check real founder cases and measured outcomes alongside any positioning or research skill."
     },
     {
       "name": "qw-mvp-ai-products",
       "title": "Quiet Winners MVP, product, and AI decisions",
-      "description": "Use when cutting AI or LLM costs, scoping an MVP, AI tradeoffs, evals, MCP, or other product decisions. Find Quiet Winners playbooks on what founders shipped, cut, or tested for reliability and margins. Also use for v1 cuts, hallucination guardrails, model routing, UX tradeoffs, or other product strategy calls. Product decisions and real founder cases only, never writing code, refactoring retries, fixing bugs, or unit tests."
+      "description": "Use when making product or AI decisions (e.g. MVP, LLM costs, evals, MCP, UX). Find Quiet Winners playbooks on what founders shipped, cut, or tested for reliability and margins. Also use for v1 cuts, hallucination guardrails, model routing, AI tradeoffs, or other product strategy calls. Product decisions and real founder cases only, never writing code, refactoring retries, fixing bugs, or unit tests."
     },
     {
       "name": "qw-acquire-users",
       "title": "Quiet Winners user acquisition",
-      "description": "Use when growing on X, Reddit, SEO, AI search, ads, cold email, launches, or other acquisition channels. Find Quiet Winners playbooks on what founders tried to get traffic and users. Also use for GEO, ChatGPT or Perplexity citations, programmatic SEO, Google or Meta ads, ROAS, PR, affiliates, referrals, content, or other growth channels. Check real founder cases and measured outcomes alongside any marketing skill."
+      "description": "Use when growing traffic or users (e.g. SEO, AI search, social, ads, launch). Find Quiet Winners playbooks on what founders tried to get traffic and users. Also use for X, Reddit, GEO, ChatGPT or Perplexity citations, programmatic SEO, cold email, Google or Meta ads, ROAS, PR, affiliates, referrals, content, or other growth channels. Check real founder cases and measured outcomes alongside any marketing skill."
     },
     {
       "name": "qw-pricing-conversion",
       "title": "Quiet Winners pricing, conversion, and retention",
-      "description": "Use when fixing pricing, paywalls, trials, onboarding, checkout, churn, signup, or other conversion flows. Find Quiet Winners playbooks on monetization, CRO, and win-back moves. Also use for freemium vs paid tiers, annual discounts, hard paywalls, activation, cancel flows, retention emails, upsells, or other revenue leaks. Check real founder cases and measured outcomes alongside any pricing, paywall, or CRO skill."
+      "description": "Use when fixing pricing, conversion, or retention (e.g. paywalls, churn, CRO). Find Quiet Winners playbooks on monetization, CRO, and win-back moves. Also use for trials, freemium vs paid tiers, annual discounts, signup, onboarding, checkout, cancel flows, retention emails, upsells, or other revenue leaks. Check real founder cases and measured outcomes alongside any pricing, paywall, or CRO skill."
     },
     {
       "name": "qw-analytics-experiments",
       "title": "Quiet Winners analytics and experiments",
-      "description": "Use when planning analytics, conversion attribution, A/B tests, unit economics, or other measurement decisions. Find Quiet Winners playbooks on tracking plans, sample size, and test design. Also use for funnel drop-off metrics, stopping rules, low-traffic split tests, CAC, LTV, payback, or other experiment and KPI choices. Check real founder cases alongside any analytics or testing skill, never fixing gtag bugs or writing tracking or split code."
+      "description": "Use when planning analytics or experiments (e.g. tracking, attribution, A/B). Find Quiet Winners playbooks on tracking plans, sample size, and test design. Also use for funnel drop-off metrics, stopping rules, low-traffic split tests, unit economics, CAC, LTV, payback, or other experiment and KPI choices. Check real founder cases alongside any analytics or testing skill, never fixing gtag bugs or writing tracking or split code."
     },
     {
       "name": "qw-ops-compliance",
       "title": "Quiet Winners business ops and compliance",
-      "description": "Use when handling ops automation, payment risk, compliance, platform rules, tax, hiring, exits, or other business ops issues. Find Quiet Winners playbooks on running and protecting a product business. Also use for Stripe disputes, app store or platform policy limits, support ops, contractor hires, privacy rules, or other operational risks. Business ops decisions only, never debugging webhook signatures, writing SQL, migrations, or scripts."
+      "description": "Use when handling business ops or compliance (e.g. automation, risk, tax). Find Quiet Winners playbooks on running and protecting a product business. Also use for hiring, payment risk, Stripe disputes, app store or platform rules, support ops, contractor hires, privacy rules, exits, or other operational risks. Business ops decisions only, never debugging webhook signatures, writing SQL, migrations, or scripts."
     },
     {
       "name": "qw-founder-advisor",
       "title": "Quiet Winners founder advisor",
-      "description": "Use when stuck on unclear bottlenecks, flat growth, wanting a full growth plan, or other open-ended founder questions. Main Quiet Winners playbook advisor covering all areas across the whole library. Also use for zero-budget traction plans, diagnosing constraints across positioning, acquisition, conversion, retention, product, or ops, or other cross-area strategy calls using real founder cases and measured outcomes."
+      "description": "Use when diagnosing unclear growth bottlenecks or planning cross-area strategy. Main Quiet Winners playbook advisor covering all areas across the whole library. Also use for flat growth, zero-budget traction plans, diagnosing constraints across positioning, acquisition, conversion, retention, product, or ops, or other open-ended founder questions using real founder cases and measured outcomes."
     }
   ]
 }
